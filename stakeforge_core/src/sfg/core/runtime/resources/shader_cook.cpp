@@ -630,7 +630,8 @@ namespace sfg
 			}
 			break;
 		case shader_type_e::ssao:
-		case shader_type_e::ssao_upsample:
+		case shader_type_e::ssao_blur:
+		case shader_type_e::ssao_deinterleave:
 		case shader_type_e::bloom_downsample:
 		case shader_type_e::bloom_upsample:
 		case shader_type_e::clustered_light_culling:

@@ -357,12 +357,15 @@ namespace sfg
 	struct post_process_ssao_t
 	{
 		f32 radius_world			 = 0.75f;
-		f32 bias					 = 0.04f;
-		f32 intensity				 = 1.25f;
-		f32 power					 = 1.25f;
-		f32 random_rotation_strength = 1.5f;
+		f32 bias					 = 0.1f;
+		f32 intensity				 = 1.0f;
+		f32 power					 = 2.0f;
+		f32 random_rotation_strength = 1.0f;
+		f32 blur_sharpness			 = 16.0f;
+		f32 small_scale				 = 1.0f;
+		f32 large_scale				 = 1.0f;
 		u32 direction_count			 = 8;
-		u32 step_count				 = 6;
+		u32 step_count				 = 4;
 		u8	enabled					 = 1;
 	};
 

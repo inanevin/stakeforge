@@ -1251,27 +1251,28 @@ namespace sfg
 
 		if (ctx.is_ssao_enabled())
 		{
-			const vec2u16_t size		= ctx.get_size();
-			const u32		half_width	= (static_cast<u32>(size.x) + 1) / 2;
-			const u32		half_height = (static_cast<u32>(size.y) + 1) / 2;
-
+			const vec2u16_t										   size					 = ctx.get_size();
+			const f32											   inverse_focal_x		 = 1.0f / main_camera_view.proj[0];
+			const f32											   inverse_focal_y		 = 1.0f / main_camera_view.proj[5];
+			const f32											   radius				 = snapshot.post_process.ssao.radius_world;
 			const stock_world_renderer_render_pass_data_ssao_gpu_t ssao_render_pass_data = {
-				.proj				 = main_camera_view.proj,
-				.inv_proj			 = main_camera_view.inv_proj,
-				.view_matrix		 = main_camera_view.view,
-				.full_size			 = {size.x, size.y},
-				.half_size			 = {half_width, half_height},
-				.inv_full			 = {1.0f / static_cast<f32>(size.x), 1.0f / static_cast<f32>(size.y)},
-				.inv_half			 = {1.0f / static_cast<f32>(half_width), 1.0f / static_cast<f32>(half_height)},
-				.z_near				 = main_camera_view.near_plane,
-				.z_far				 = main_camera_view.far_plane,
-				.radius_world		 = snapshot.post_process.ssao.radius_world,
-				.bias				 = snapshot.post_process.ssao.bias,
-				.intensity			 = snapshot.post_process.ssao.intensity,
-				.power				 = snapshot.post_process.ssao.power,
-				.num_dirs			 = snapshot.post_process.ssao.direction_count,
-				.num_steps			 = snapshot.post_process.ssao.step_count,
-				.random_rot_strength = snapshot.post_process.ssao.random_rotation_strength,
+				.view_matrix				 = main_camera_view.view,
+				.uv_to_view					 = {2.0f * inverse_focal_x, -2.0f * inverse_focal_y, -inverse_focal_x, inverse_focal_y},
+				.full_size					 = {size.x, size.y},
+				.quarter_size				 = {(static_cast<u32>(size.x) + 3) / 4, (static_cast<u32>(size.y) + 3) / 4},
+				.inv_full					 = {1.0f / static_cast<f32>(size.x), 1.0f / static_cast<f32>(size.y)},
+				.depth_unpack				 = {main_camera_view.proj[14], main_camera_view.proj[10]},
+				.radius_to_screen			 = radius * 0.5f * main_camera_view.proj[5] * static_cast<f32>(size.y),
+				.negative_inv_radius_squared = -1.0f / (radius * radius),
+				.bias						 = snapshot.post_process.ssao.bias,
+				.intensity					 = snapshot.post_process.ssao.intensity,
+				.power						 = snapshot.post_process.ssao.power,
+				.blur_sharpness				 = snapshot.post_process.ssao.blur_sharpness,
+				.small_scale				 = snapshot.post_process.ssao.small_scale,
+				.large_scale				 = snapshot.post_process.ssao.large_scale,
+				.num_dirs					 = snapshot.post_process.ssao.direction_count,
+				.num_steps					 = snapshot.post_process.ssao.step_count,
+				.random_rot_strength		 = snapshot.post_process.ssao.random_rotation_strength,
 			};
 
 			SFG_MEMCPY(ctx.get_mapped_ssao_render_pass_data(frame_index), &ssao_render_pass_data, sizeof(stock_world_renderer_render_pass_data_ssao_gpu_t));

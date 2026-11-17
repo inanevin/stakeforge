@@ -105,12 +105,25 @@
             "editor_only": false
         },
         {
-            "name": "ssao_upsample",
-            "path": "shaders/lighting/ssao_upsample.hlsl",
+            "name": "ssao_blur",
+            "path": "shaders/lighting/ssao_blur.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
                 "type": 16,
+                "include_dirs": [
+                    "assets/shaders/"
+                ]
+            },
+            "editor_only": false
+        },
+        {
+            "name": "ssao_deinterleave",
+            "path": "shaders/lighting/ssao_deinterleave.hlsl",
+            "type": 7,
+            "config": {
+                "schema": "sfg.schema.shader",
+                "type": 34,
                 "include_dirs": [
                     "assets/shaders/"
                 ]

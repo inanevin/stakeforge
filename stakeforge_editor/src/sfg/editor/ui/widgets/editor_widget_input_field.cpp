@@ -452,7 +452,8 @@ namespace sfg
 		if (_config.is_integer)
 			std::snprintf(_text, TEXT_CAPACITY, "%lld", static_cast<long long>(_number_value));
 		else
-			std::snprintf(_text, TEXT_CAPACITY, "%.3f", static_cast<double>(_number_value));
+			std::snprintf(_text, TEXT_CAPACITY, _config.increment < 0.001f ? "%.4f" : "%.3f", static_cast<double>(_number_value));
+
 		_text_len		  = static_cast<u32>(std::strlen(_text));
 		_caret			  = _text_len;
 		_selection_anchor = _caret;

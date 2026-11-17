@@ -128,23 +128,27 @@ namespace sfg
 
 	struct stock_world_renderer_render_pass_data_ssao_gpu_t
 	{
-		mat4x4_t proj				 = mat4x4_t::identity;
-		mat4x4_t inv_proj			 = mat4x4_t::identity;
-		mat4x4_t view_matrix		 = mat4x4_t::identity;
-		u32		 full_size[2]		 = {};
-		u32		 half_size[2]		 = {};
-		f32		 inv_full[2]		 = {};
-		f32		 inv_half[2]		 = {};
-		f32		 z_near				 = 0.0f;
-		f32		 z_far				 = 0.0f;
-		f32		 radius_world		 = 0.0f;
-		f32		 bias				 = 0.0f;
-		f32		 intensity			 = 0.0f;
-		f32		 power				 = 0.0f;
-		u32		 num_dirs			 = 0;
-		u32		 num_steps			 = 0;
-		f32		 random_rot_strength = 0.0f;
+		mat4x4_t view_matrix				 = mat4x4_t::identity;
+		vec4f_t	 uv_to_view					 = vec4f_t::zero;
+		u32		 full_size[2]				 = {};
+		u32		 quarter_size[2]			 = {};
+		f32		 inv_full[2]				 = {};
+		f32		 depth_unpack[2]			 = {};
+		f32		 radius_to_screen			 = 0.0f;
+		f32		 negative_inv_radius_squared = 0.0f;
+		f32		 bias						 = 0.0f;
+		f32		 intensity					 = 0.0f;
+		f32		 power						 = 0.0f;
+		f32		 blur_sharpness				 = 0.0f;
+		f32		 small_scale				 = 0.0f;
+		f32		 large_scale				 = 0.0f;
+		u32		 num_dirs					 = 0;
+		u32		 num_steps					 = 0;
+		f32		 random_rot_strength		 = 0.0f;
+		f32		 padding					 = 0.0f;
 	};
+
+	static_assert(sizeof(stock_world_renderer_render_pass_data_ssao_gpu_t) == 160);
 
 	struct stock_world_renderer_render_pass_data_bloom_gpu_t
 	{
@@ -388,9 +392,19 @@ namespace sfg
 			return _pfd[frame_index].ao_texture;
 		}
 
-		inline gfx_handle_t get_ao_half_texture(u8 frame_index) const
+		inline gfx_handle_t get_ao_raw_texture(u8 frame_index) const
 		{
-			return _pfd[frame_index].ao_half_texture;
+			return _pfd[frame_index].ao_raw_texture;
+		}
+
+		inline gfx_handle_t get_ao_blur_texture(u8 frame_index) const
+		{
+			return _pfd[frame_index].ao_blur_texture;
+		}
+
+		inline gfx_handle_t get_ssao_depth_texture(u8 frame_index) const
+		{
+			return _pfd[frame_index].ssao_depth_texture;
 		}
 
 		inline gfx_handle_t get_ssao_semaphore(u8 frame_index) const
@@ -558,19 +572,34 @@ namespace sfg
 			return _pfd[frame_index].ao_texture_uav_index;
 		}
 
-		inline gpu_index_t get_ao_half_texture_index(u8 frame_index) const
+		inline gpu_index_t get_ao_raw_texture_index(u8 frame_index) const
 		{
-			return _pfd[frame_index].ao_half_texture_index;
+			return _pfd[frame_index].ao_raw_texture_index;
 		}
 
-		inline gpu_index_t get_ao_half_texture_uav_index(u8 frame_index) const
+		inline gpu_index_t get_ao_blur_texture_index(u8 frame_index) const
 		{
-			return _pfd[frame_index].ao_half_texture_uav_index;
+			return _pfd[frame_index].ao_blur_texture_index;
 		}
 
-		inline gpu_index_t get_ssao_noise_texture_index() const
+		inline gpu_index_t get_ssao_depth_texture_index(u8 frame_index) const
 		{
-			return _ssao_noise_texture_index;
+			return _pfd[frame_index].ssao_depth_texture_index;
+		}
+
+		inline gpu_index_t get_ao_raw_texture_uav_index(u8 frame_index) const
+		{
+			return _pfd[frame_index].ao_raw_texture_uav_index;
+		}
+
+		inline gpu_index_t get_ao_blur_texture_uav_index(u8 frame_index) const
+		{
+			return _pfd[frame_index].ao_blur_texture_uav_index;
+		}
+
+		inline gpu_index_t get_ssao_depth_texture_uav_index(u8 frame_index) const
+		{
+			return _pfd[frame_index].ssao_depth_texture_uav_index;
 		}
 
 		inline gfx_handle_t get_bloom_downsample_texture(u8 frame_index) const
@@ -643,9 +672,14 @@ namespace sfg
 			return _shaders.ssao;
 		}
 
-		inline gfx_handle_t get_ssao_upsample_shader() const
+		inline gfx_handle_t get_ssao_blur_shader() const
 		{
-			return _shaders.ssao_upsample;
+			return _shaders.ssao_blur;
+		}
+
+		inline gfx_handle_t get_ssao_deinterleave_shader() const
+		{
+			return _shaders.ssao_deinterleave;
 		}
 
 		inline gfx_handle_t get_bloom_downsample_shader() const
@@ -946,7 +980,9 @@ namespace sfg
 			gfx_handle_t gbuffer_orm														= {};
 			gfx_handle_t gbuffer_emissive													= {};
 			gfx_handle_t ao_texture															= {};
-			gfx_handle_t ao_half_texture													= {};
+			gfx_handle_t ao_raw_texture														= {};
+			gfx_handle_t ao_blur_texture													= {};
+			gfx_handle_t ssao_depth_texture													= {};
 			gfx_handle_t bloom_downsample													= {};
 			gfx_handle_t bloom_upsample														= {};
 			gfx_handle_t ssao_semaphore														= {};
@@ -965,8 +1001,12 @@ namespace sfg
 			gpu_index_t	 gbuffer_emissive_index												= NULL_GPU_INDEX;
 			gpu_index_t	 ao_texture_index													= NULL_GPU_INDEX;
 			gpu_index_t	 ao_texture_uav_index												= NULL_GPU_INDEX;
-			gpu_index_t	 ao_half_texture_index												= NULL_GPU_INDEX;
-			gpu_index_t	 ao_half_texture_uav_index											= NULL_GPU_INDEX;
+			gpu_index_t	 ao_raw_texture_index												= NULL_GPU_INDEX;
+			gpu_index_t	 ao_blur_texture_index												= NULL_GPU_INDEX;
+			gpu_index_t	 ssao_depth_texture_index											= NULL_GPU_INDEX;
+			gpu_index_t	 ao_raw_texture_uav_index											= NULL_GPU_INDEX;
+			gpu_index_t	 ao_blur_texture_uav_index											= NULL_GPU_INDEX;
+			gpu_index_t	 ssao_depth_texture_uav_index										= NULL_GPU_INDEX;
 			gpu_index_t	 bloom_downsample_index[STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT]		= {};
 			gpu_index_t	 bloom_downsample_uav_index[STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT] = {};
 			gpu_index_t	 bloom_upsample_index[STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT]		= {};
@@ -1006,24 +1046,22 @@ namespace sfg
 			gfx_handle_t debug_text				 = {};
 			gfx_handle_t debug_texture			 = {};
 			gfx_handle_t ssao					 = {};
-			gfx_handle_t ssao_upsample			 = {};
+			gfx_handle_t ssao_blur				 = {};
+			gfx_handle_t ssao_deinterleave		 = {};
 			gfx_handle_t bloom_downsample		 = {};
 			gfx_handle_t bloom_upsample			 = {};
 			gfx_handle_t clustered_light_culling = {};
 		};
 
 	private:
-		stock_world_renderer_context_frame_data_t _pfd[BACK_BUFFER_COUNT]	= {};
-		stock_world_renderer_reflection_context_t _reflection_context		= {};
-		stock_world_renderer_shadow_context_t	  _shadow_context			= {};
-		stock_world_renderer_shaders_t			  _shaders					= {};
-		world_render_context_config_t			  _config					= {};
-		world_debug_draw_config_t				  _debug_draw_config		= {};
-		gfx_handle_t							  _ssao_noise_texture		= {};
-		gfx_handle_t							  _ssao_noise_staging		= {};
-		gpu_index_t								  _ssao_noise_texture_index = NULL_GPU_INDEX;
-		ui::ui_renderer_t*						  _canvas_before_renderer	= nullptr;
-		ui::ui_renderer_t*						  _canvas_after_renderer	= nullptr;
-		u8										  _fxaa_texture				= 0;
+		stock_world_renderer_context_frame_data_t _pfd[BACK_BUFFER_COUNT] = {};
+		stock_world_renderer_reflection_context_t _reflection_context	  = {};
+		stock_world_renderer_shadow_context_t	  _shadow_context		  = {};
+		stock_world_renderer_shaders_t			  _shaders				  = {};
+		world_render_context_config_t			  _config				  = {};
+		world_debug_draw_config_t				  _debug_draw_config	  = {};
+		ui::ui_renderer_t*						  _canvas_before_renderer = nullptr;
+		ui::ui_renderer_t*						  _canvas_after_renderer  = nullptr;
+		u8										  _fxaa_texture			  = 0;
 	};
 }

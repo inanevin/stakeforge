@@ -62,10 +62,10 @@ float3 ToSRGB(float3 v)
     return PowVec3(v, INV_GAMMA);
 }
 
-// BT.601 weights as in the reference snippet (0.299, 0.587, 0.114)
+// BT.709 weights as in the reference snippet (0.2126, 0.7152, 0.0722)
 float sRGBToLuma(float3 colSRGB)
 {
-    return dot(colSRGB, float3(0.299, 0.587, 0.114));
+    return dot(colSRGB, float3(0.2126, 0.7152, 0.0722));
 }
 
 // Karis average weight = 1 / (1 + luma*0.25)
@@ -93,12 +93,15 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     // Which destination mip are we writing? (0 = first downsample level: size/2)
     const uint dstMip = (uint)sfg_constant_rp5;
 
-    // Source (mip L) size is exactly double the destination
-    float2 srcSize = float2(dstW * 2.0, dstH * 2.0);
+    // source (mip L) size can be odd
+    uint srcW = 0;
+    uint srcH = 0;
+    src.GetDimensions(srcW, srcH);
+    float2 srcSize = float2(srcW, srcH);
     float2 texel   = 1.0 / srcSize;
 
-    // Map dest pixel (mip L+1) to the center of the corresponding texel in mip L
-    float2 baseUV = (float2(p * 2) + 0.5) / srcSize;
+    // map the destination pixel center into the source texture
+    float2 baseUV = (float2(p) + 0.5) / float2(dstW, dstH);
 
     float x = texel.x;
     float y = texel.y;
@@ -121,7 +124,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     float3 l = src.SampleLevel(smp_linear, baseUV + float2(-1*x, -1*y), 0).rgb;
     float3 m = src.SampleLevel(smp_linear, baseUV + float2(+1*x, -1*y), 0).rgb;
 
-    float3 outRGB;
+    float3 outRGB = 0.0;
 
     // Karis on the first downsample level only (dstMip == 0)
     // We form the same 5 groups of 4 taps as in the reference,

@@ -782,75 +782,93 @@ namespace sfg
 
 	void stock_world_renderer_passes_t::render_ssao(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index, gpu_index_t global_cbv_index)
 	{
-		gfx_backend&	   backend = gfx_backend::get();
-		const gfx_handle_t cmd	   = ctx.get_command_buffer_ssao(frame_index);
-		const gfx_handle_t ao_half = ctx.get_ao_half_texture(frame_index);
-		const gfx_handle_t ao_full = ctx.get_ao_texture(frame_index);
+		gfx_backend&	   backend		  = gfx_backend::get();
+		const gfx_handle_t cmd			  = ctx.get_command_buffer_ssao(frame_index);
+		const gfx_handle_t depth		  = ctx.get_ssao_depth_texture(frame_index);
+		const gfx_handle_t ao_raw		  = ctx.get_ao_raw_texture(frame_index);
+		const gfx_handle_t ao_blur		  = ctx.get_ao_blur_texture(frame_index);
+		const gfx_handle_t ao_full		  = ctx.get_ao_texture(frame_index);
+		const vec2u16_t	   size			  = ctx.get_size();
+		const u32		   quarter_width  = (static_cast<u32>(size.x) + 3) / 4;
+		const u32		   quarter_height = (static_cast<u32>(size.y) + 3) / 4;
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout_compute(cmd, {.layout = render_globals_t::get_global_compute_bind_layout()});
 		backend.cmd_bind_constants_compute(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 
-		barrier_t begin_barriers[2] = {};
-		begin_barriers[0]			= {
-			.from_states = resource_state_non_ps_resource,
-			.to_states	 = resource_state_uav,
-			.texture	 = ao_half,
-			.flags		 = barrier_flags::baf_is_texture,
+		const barrier_t begin_barriers[] = {
+			{
+				.from_states = resource_state_non_ps_resource,
+				.to_states	 = resource_state_uav,
+				.texture	 = depth,
+				.flags		 = barrier_flags::baf_is_texture,
+			},
+			{
+				.from_states = resource_state_non_ps_resource,
+				.to_states	 = resource_state_uav,
+				.texture	 = ao_raw,
+				.flags		 = barrier_flags::baf_is_texture,
+			},
+			{
+				.from_states = resource_state_non_ps_resource,
+				.to_states	 = resource_state_uav,
+				.texture	 = ao_blur,
+				.flags		 = barrier_flags::baf_is_texture,
+			},
+			{
+				.from_states = resource_state_non_ps_resource,
+				.to_states	 = resource_state_uav,
+				.texture	 = ao_full,
+				.flags		 = barrier_flags::baf_is_texture,
+			},
 		};
-		begin_barriers[1] = {
-			.from_states = resource_state_non_ps_resource,
-			.to_states	 = resource_state_uav,
-			.texture	 = ao_full,
-			.flags		 = barrier_flags::baf_is_texture,
-		};
-		backend.cmd_barrier(cmd, {.barriers = begin_barriers, .barrier_count = 2});
+		backend.cmd_barrier(cmd, {.barriers = begin_barriers, .barrier_count = 4});
 
-		const vec2u16_t	  size				= ctx.get_size();
-		const u32		  half_width		= (static_cast<u32>(size.x) + 1) / 2;
-		const u32		  half_height		= (static_cast<u32>(size.y) + 1) / 2;
-		const gpu_index_t ssao_constants[5] = {
+		// split depth into sixteen interleaved layers
+		const gpu_index_t depth_constants[] = {
 			ctx.get_ssao_render_pass_data_index(frame_index),
 			ctx.get_depth_texture_index(frame_index),
-			ctx.get_gbuffer_normal_index(frame_index),
-			ctx.get_ssao_noise_texture_index(),
-			ctx.get_ao_half_texture_uav_index(frame_index),
+			ctx.get_ssao_depth_texture_uav_index(frame_index),
 		};
+		backend.cmd_bind_constants_compute(cmd, {.data = depth_constants, .offset = constant_rp0, .count = 3, .param_index = 0});
+		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_ssao_deinterleave_shader()});
+		BEGIN_DEBUG_EVENT((&backend), cmd, "world_ssao_deinterleave");
+		backend.cmd_dispatch(cmd, {.group_size_x = (quarter_width + 7) / 8, .group_size_y = (quarter_height + 7) / 8, .group_size_z = 16});
+		END_DEBUG_EVENT((&backend), cmd);
+		const barrier_t depth_read_barrier = {.from_states = resource_state_uav, .to_states = resource_state_non_ps_resource, .texture = depth, .flags = barrier_flags::baf_is_texture};
+		backend.cmd_barrier(cmd, {.barriers = &depth_read_barrier, .barrier_count = 1});
 
-		backend.cmd_bind_constants_compute(cmd, {.data = ssao_constants, .offset = constant_rp0, .count = 5, .param_index = 0});
+		// evaluate every receiver and write it back at full resolution
+		const gpu_index_t ssao_constants[] = {
+			ctx.get_ssao_render_pass_data_index(frame_index),
+			ctx.get_ssao_depth_texture_index(frame_index),
+			ctx.get_gbuffer_normal_index(frame_index),
+			ctx.get_ao_raw_texture_uav_index(frame_index),
+		};
+		backend.cmd_bind_constants_compute(cmd, {.data = ssao_constants, .offset = constant_rp0, .count = 4, .param_index = 0});
 		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_ssao_shader()});
-		BEGIN_DEBUG_EVENT((&backend), cmd, "world_ssao");
-		backend.cmd_dispatch(cmd, {.group_size_x = (half_width + 7) / 8, .group_size_y = (half_height + 7) / 8, .group_size_z = 1});
+		BEGIN_DEBUG_EVENT((&backend), cmd, "world_ssao_hbao_plus");
+		backend.cmd_dispatch(cmd, {.group_size_x = (quarter_width + 7) / 8, .group_size_y = (quarter_height + 7) / 8, .group_size_z = 16});
 		END_DEBUG_EVENT((&backend), cmd);
+		const barrier_t raw_read_barrier = {.from_states = resource_state_uav, .to_states = resource_state_non_ps_resource, .texture = ao_raw, .flags = barrier_flags::baf_is_texture};
+		backend.cmd_barrier(cmd, {.barriers = &raw_read_barrier, .barrier_count = 1});
 
-		const barrier_t half_read_barrier = {
-			.from_states = resource_state_uav,
-			.to_states	 = resource_state_non_ps_resource,
-			.texture	 = ao_half,
-			.flags		 = barrier_flags::baf_is_texture,
-		};
-		backend.cmd_barrier(cmd, {.barriers = &half_read_barrier, .barrier_count = 1});
-
-		const gpu_index_t upsample_constants[5] = {
-			ctx.get_ssao_render_pass_data_index(frame_index),
-			ctx.get_depth_texture_index(frame_index),
-			ctx.get_gbuffer_normal_index(frame_index),
-			ctx.get_ao_half_texture_index(frame_index),
-			ctx.get_ao_texture_uav_index(frame_index),
-		};
-
-		backend.cmd_bind_constants_compute(cmd, {.data = upsample_constants, .offset = constant_rp0, .count = 5, .param_index = 0});
-		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_ssao_upsample_shader()});
-		BEGIN_DEBUG_EVENT((&backend), cmd, "world_ssao_upsample");
-		backend.cmd_dispatch(cmd, {.group_size_x = (static_cast<u32>(size.x) + 7) / 8, .group_size_y = (static_cast<u32>(size.y) + 7) / 8, .group_size_z = 1});
-		END_DEBUG_EVENT((&backend), cmd);
-
-		const barrier_t full_read_barrier = {
-			.from_states = resource_state_uav,
-			.to_states	 = resource_state_non_ps_resource,
-			.texture	 = ao_full,
-			.flags		 = barrier_flags::baf_is_texture,
-		};
-		backend.cmd_barrier(cmd, {.barriers = &full_read_barrier, .barrier_count = 1});
+		// filter horizontally, then vertically
+		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_ssao_blur_shader()});
+		for (u32 axis = 0; axis < 2; ++axis)
+		{
+			const gpu_index_t blur_constants[] = {
+				ctx.get_ssao_render_pass_data_index(frame_index),
+				axis == 0 ? ctx.get_ao_raw_texture_index(frame_index) : ctx.get_ao_blur_texture_index(frame_index),
+				axis == 0 ? ctx.get_ao_blur_texture_uav_index(frame_index) : ctx.get_ao_texture_uav_index(frame_index),
+			};
+			backend.cmd_bind_constants_compute(cmd, {.data = blur_constants, .offset = constant_rp0, .count = 3, .param_index = 0});
+			backend.cmd_bind_constants_compute(cmd, {.data = &axis, .offset = constant_rp3, .count = 1, .param_index = 0});
+			BEGIN_DEBUG_EVENT((&backend), cmd, axis == 0 ? "world_ssao_blur_x" : "world_ssao_blur_y");
+			backend.cmd_dispatch(cmd, {.group_size_x = (static_cast<u32>(size.x) + 7) / 8, .group_size_y = (static_cast<u32>(size.y) + 7) / 8, .group_size_z = 1});
+			END_DEBUG_EVENT((&backend), cmd);
+			const barrier_t blur_read_barrier = {.from_states = resource_state_uav, .to_states = resource_state_non_ps_resource, .texture = axis == 0 ? ao_blur : ao_full, .flags = barrier_flags::baf_is_texture};
+			backend.cmd_barrier(cmd, {.barriers = &blur_read_barrier, .barrier_count = 1});
+		}
 		backend.close_command_buffer(cmd);
 	}
 
@@ -1252,11 +1270,10 @@ namespace sfg
 		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_bloom_upsample_shader()});
 		input_index = ctx.get_bloom_downsample_index(frame_index, STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT - 1);
 
-		for (i32 level = STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT - 1; level >= 0; --level)
+		for (i32 level = STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT - 2; level >= 0; --level)
 		{
-			const u32  width				= std::max<u32>(1, size.x >> level);
-			const u32  height				= std::max<u32>(1, size.y >> level);
-			const bool has_downsample_input = level > 0;
+			const u32 width	 = std::max<u32>(1, size.x >> (level + 1));
+			const u32 height = std::max<u32>(1, size.y >> (level + 1));
 
 			const barrier_t write_barrier = {
 				.from_states	= resource_state_non_ps_resource,
@@ -1282,9 +1299,9 @@ namespace sfg
 				.width				  = width,
 				.height				  = height,
 				.input				  = input_index,
-				.downsample_input	  = has_downsample_input ? ctx.get_bloom_downsample_index(frame_index, static_cast<u8>(level - 1)) : NULL_GPU_INDEX,
+				.downsample_input	  = ctx.get_bloom_downsample_index(frame_index, static_cast<u8>(level)),
 				.output				  = ctx.get_bloom_upsample_uav_index(frame_index, static_cast<u8>(level)),
-				.has_downsample_input = has_downsample_input ? 1u : 0u,
+				.has_downsample_input = 1u,
 			};
 
 			backend.cmd_bind_constants_compute(cmd, {.data = reinterpret_cast<const u32*>(&constants), .offset = constant_rp1, .count = 6, .param_index = 0});
@@ -1313,9 +1330,10 @@ namespace sfg
 	{
 		gfx_backend& backend = gfx_backend::get();
 
+		const bool													   bloom_active					 = ctx.is_bloom_enabled() && snapshot.post_process.bloom.enabled != 0;
 		const vec2u16_t												   size							 = ctx.get_size();
 		const stock_world_renderer_render_pass_data_post_process_gpu_t post_process_render_pass_data = {
-			.params0 = vec4f_t(snapshot.post_process.bloom.strength, snapshot.post_process.exposure_ev, snapshot.post_process.saturation, snapshot.post_process.reinhard_white_point),
+			.params0 = vec4f_t(bloom_active ? snapshot.post_process.bloom.strength : 0.0f, snapshot.post_process.exposure_ev, snapshot.post_process.saturation, snapshot.post_process.reinhard_white_point),
 			.params1 = vec4f_t(snapshot.post_process.temperature, snapshot.post_process.tint, static_cast<f32>(snapshot.post_process.tonemap_mode), 0.0f),
 			.params2 = vec4f_t(1.0f / static_cast<f32>(size.x), 1.0f / static_cast<f32>(size.y), snapshot.post_process.fxaa.fixed_threshold, snapshot.post_process.fxaa.relative_threshold),
 			.params3 = vec4f_t(snapshot.post_process.fxaa.subpixel_blending, 0.0f, 0.0f, 0.0f),
@@ -1329,7 +1347,6 @@ namespace sfg
 		const gfx_handle_t cmd				= ctx.get_command_buffer_post(frame_index);
 		const gfx_handle_t lighting_texture = ctx.get_lighting_texture(frame_index);
 		const gfx_handle_t world_texture	= ctx.get_world_texture(frame_index);
-		const bool		   bloom_active		= ctx.is_bloom_enabled() && snapshot.post_process.bloom.enabled != 0;
 		const bool		   fxaa_active		= snapshot.post_process.fxaa.enabled != 0;
 		const gfx_handle_t tonemap_target	= fxaa_active ? ctx.get_fxaa_texture(frame_index) : world_texture;
 

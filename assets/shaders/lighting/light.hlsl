@@ -743,7 +743,6 @@ float3 evaluate_directional_light(
 		surface.normal,
 		light_direction,
 		surface.albedo,
-		surface.ambient_occlusion,
 		surface.roughness,
 		surface.metallic,
 		radiance);
@@ -769,7 +768,6 @@ float3 evaluate_point_light(
 		surface.normal,
 		light_direction,
 		surface.albedo,
-		surface.ambient_occlusion,
 		surface.roughness,
 		surface.metallic,
 		radiance);
@@ -799,7 +797,6 @@ float3 evaluate_spot_light(
 		surface.normal,
 		light_direction,
 		surface.albedo,
-		surface.ambient_occlusion,
 		surface.roughness,
 		surface.metallic,
 		radiance);
@@ -864,7 +861,6 @@ float3 evaluate_area_light(
 		surface.normal,
 		light_direction,
 		surface.albedo,
-		surface.ambient_occlusion,
 		surface.roughness,
 		surface.metallic,
 		radiance);

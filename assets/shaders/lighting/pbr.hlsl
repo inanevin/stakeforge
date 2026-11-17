@@ -66,7 +66,6 @@ float3 calculate_pbr(
     float3 N,          // world normal (normalized)
     float3 L,          // from surface to light (normalized)
     float3 albedo,     // linear baseColor
-    float  ao,
     float  roughness,  // perceptual [0,1]
     float  metallic,   // [0,1]
     float3 radiance    // lightColor * attenuation * intensity
@@ -99,7 +98,7 @@ float3 calculate_pbr(
 
     // BRDF * NdotL * radiance
     float3 Lo = (diff + spec) * (NdotL * radiance);
-    float3 Lo_diff = (albedo / PI) * kD * (NdotL * radiance) * ao;
+    float3 Lo_diff = (albedo / PI) * kD * (NdotL * radiance);
     float3 Lo_spec = spec * (NdotL * radiance);
 
     return Lo_diff + Lo_spec;

@@ -25,7 +25,7 @@ namespace sfg
 		debug_line,
 		debug_text,
 		ssao,
-		ssao_upsample,
+		ssao_blur,
 		bloom_downsample,
 		bloom_upsample,
 		debug_triangle,
@@ -43,6 +43,7 @@ namespace sfg
 		editor_ui_texture,
 		custom_shader,
 		line_shader,
+		ssao_deinterleave,
 		count,
 	};
 

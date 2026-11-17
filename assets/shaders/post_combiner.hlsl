@@ -58,7 +58,7 @@ float4 PSMain(vs_output input) : SV_TARGET
 	Texture2D<float4> lighting_texture = sfg_get_texture<Texture2D<float4> >(sfg_constant_rp1);
 	Texture2D<float4> bloom_texture = sfg_get_texture<Texture2D<float4> >(sfg_constant_rp2);
 	float3 color = lighting_texture.SampleLevel(smp_linear, input.uv, 0).rgb;
-	color += bloom_texture.SampleLevel(smp_linear, input.uv, 0).rgb * rp_data.params0.x;
+	color = lerp(color, bloom_texture.SampleLevel(smp_linear, input.uv, 0).rgb, rp_data.params0.x);
 	color = apply_post_process(color, rp_data);
 	return float4(color, 1.0);
 }
