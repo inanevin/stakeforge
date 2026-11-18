@@ -35,6 +35,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/render/render_resources.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
 #include "core/runtime/resources/shader.hpp"
+#include "core/runtime/resources/texture.hpp"
 #include "core/runtime/resources/vertex.hpp"
 #include "core/runtime/ui/ui_renderer.hpp"
 
@@ -57,14 +58,20 @@ namespace sfg
 			other._pfd[i] = {};
 		}
 
-		_shaders				 = other._shaders;
-		other._shaders			 = {};
-		_config					 = other._config;
-		other._config			 = {};
-		_debug_draw_config		 = other._debug_draw_config;
-		other._debug_draw_config = {};
-		_fxaa_texture			 = other._fxaa_texture;
-		other._fxaa_texture		 = 0;
+		_shaders				  = other._shaders;
+		other._shaders			  = {};
+		_config					  = other._config;
+		other._config			  = {};
+		_debug_draw_config		  = other._debug_draw_config;
+		other._debug_draw_config  = {};
+		_smaa_input_texture		  = other._smaa_input_texture;
+		other._smaa_input_texture = 0;
+		_smaa_textures			  = other._smaa_textures;
+		other._smaa_textures	  = 0;
+		_smaa_area_index		  = other._smaa_area_index;
+		_smaa_search_index		  = other._smaa_search_index;
+		other._smaa_area_index	  = NULL_GPU_INDEX;
+		other._smaa_search_index  = NULL_GPU_INDEX;
 
 		delete _canvas_before_renderer;
 		delete _canvas_after_renderer;
@@ -255,7 +262,7 @@ namespace sfg
 			SFG_ASSERT(_pfd[i].cmd_clustered_lighting.is_null());
 			SFG_ASSERT(_pfd[i].lighting_texture.is_null());
 			SFG_ASSERT(_pfd[i].post_process_texture.is_null());
-			SFG_ASSERT(_pfd[i].fxaa_texture.is_null());
+			SFG_ASSERT(_pfd[i].smaa_input_texture.is_null());
 			SFG_ASSERT(_pfd[i].depth_texture.is_null());
 			SFG_ASSERT(_pfd[i].gbuffer_albedo.is_null());
 			SFG_ASSERT(_pfd[i].gbuffer_normal.is_null());
@@ -427,18 +434,25 @@ namespace sfg
 		_shaders.lighting						   = render_resources.get_shader_hw(sh->psos[0]);
 		sh										   = resource_manager_t::get().find_internals<shader_internals_t>("shaders/post_combiner.hlsl"_hs);
 		_shaders.post_combiner					   = render_resources.get_shader_hw(sh->psos[0]);
-		sh										   = resource_manager_t::get().find_internals<shader_internals_t>("shaders/fxaa.hlsl"_hs);
-		_shaders.fxaa							   = render_resources.get_shader_hw(sh->psos[0]);
-		sh										   = resource_manager_t::get().find_internals<shader_internals_t>("shaders/debug/debug_line.hlsl"_hs);
-		_shaders.debug_line						   = render_resources.get_shader_hw(sh->psos[0]);
-		sh										   = resource_manager_t::get().find_internals<shader_internals_t>("shaders/debug/debug_triangle.hlsl"_hs);
-		_shaders.debug_triangle					   = render_resources.get_shader_hw(sh->psos[0]);
-		sh										   = resource_manager_t::get().find_internals<shader_internals_t>("shaders/debug/debug_text.hlsl"_hs);
-		_shaders.debug_text						   = render_resources.get_shader_hw(sh->psos[0]);
-		sh										   = resource_manager_t::get().find_internals<shader_internals_t>("shaders/debug/debug_texture.hlsl"_hs);
-		_shaders.debug_texture					   = render_resources.get_shader_hw(sh->psos[0]);
-		sh										   = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/clustered_light_culling.hlsl"_hs);
-		_shaders.clustered_light_culling		   = render_resources.get_shader_hw(sh->psos[0]);
+		sh										   = resource_manager_t::get().find_internals<shader_internals_t>("shaders/smaa.hlsl"_hs);
+		for (u8 pass = 0; pass < 3; ++pass)
+			_shaders.smaa[pass] = render_resources.get_shader_hw(sh->psos[pass]);
+
+		const texture_internals_t* smaa_area   = resource_manager_t::get().find_internals<texture_internals_t>("textures/smaa/area.png"_hs);
+		const texture_internals_t* smaa_search = resource_manager_t::get().find_internals<texture_internals_t>("textures/smaa/search.png"_hs);
+		_smaa_area_index					   = render_resources.get_texture_gpu_index(smaa_area->texture, 0);
+		_smaa_search_index					   = render_resources.get_texture_gpu_index(smaa_search->texture, 0);
+
+		sh								 = resource_manager_t::get().find_internals<shader_internals_t>("shaders/debug/debug_line.hlsl"_hs);
+		_shaders.debug_line				 = render_resources.get_shader_hw(sh->psos[0]);
+		sh								 = resource_manager_t::get().find_internals<shader_internals_t>("shaders/debug/debug_triangle.hlsl"_hs);
+		_shaders.debug_triangle			 = render_resources.get_shader_hw(sh->psos[0]);
+		sh								 = resource_manager_t::get().find_internals<shader_internals_t>("shaders/debug/debug_text.hlsl"_hs);
+		_shaders.debug_text				 = render_resources.get_shader_hw(sh->psos[0]);
+		sh								 = resource_manager_t::get().find_internals<shader_internals_t>("shaders/debug/debug_texture.hlsl"_hs);
+		_shaders.debug_texture			 = render_resources.get_shader_hw(sh->psos[0]);
+		sh								 = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/clustered_light_culling.hlsl"_hs);
+		_shaders.clustered_light_culling = render_resources.get_shader_hw(sh->psos[0]);
 
 		if (config.enable_ssao != 0)
 		{
@@ -628,10 +642,13 @@ namespace sfg
 			_pfd[i]											  = {};
 		}
 
-		_shaders		   = {};
-		_config			   = {};
-		_debug_draw_config = {};
-		_fxaa_texture	   = 0;
+		_shaders			= {};
+		_config				= {};
+		_debug_draw_config	= {};
+		_smaa_input_texture = 0;
+		_smaa_textures		= 0;
+		_smaa_area_index	= NULL_GPU_INDEX;
+		_smaa_search_index	= NULL_GPU_INDEX;
 	}
 
 	void stock_world_renderer_context_t::resize(vec2u16_t size)
@@ -709,51 +726,98 @@ namespace sfg
 		create_light_cluster_buffers(frame_index, grown_capacity);
 	}
 
-	void stock_world_renderer_context_t::ensure_fxaa_texture()
+	void stock_world_renderer_context_t::ensure_smaa_input_texture()
 	{
-		if (_fxaa_texture != 0)
+		if (_smaa_input_texture != 0)
 			return;
 
-		create_fxaa_texture(_config.size);
-		_fxaa_texture = 1;
+		create_smaa_input_texture(_config.size);
+		_smaa_input_texture = 1;
 	}
 
-	void stock_world_renderer_context_t::create_fxaa_texture(vec2u16_t size)
+	void stock_world_renderer_context_t::ensure_smaa_textures()
+	{
+		if (_smaa_textures != 0)
+			return;
+
+		create_smaa_textures(_config.size);
+		_smaa_textures = 1;
+	}
+
+	void stock_world_renderer_context_t::create_smaa_textures(vec2u16_t size)
+	{
+		gfx_backend&   backend	  = gfx_backend::get();
+		const format_e formats[2] = {format_e::r8g8_unorm, format_e::r8g8b8a8_unorm};
+		const char*	   names[2]	  = {"world_smaa_edges", "world_smaa_weights"};
+		for (u8 pass = 0; pass < 2; ++pass)
+		{
+			texture_desc_t desc{
+				.texture_format = formats[pass],
+				.initial_states = resource_state_ps_resource,
+				.size			= size,
+				.flags			= texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d,
+				.views			= {{.type = view_type::sampled}, {.type = view_type::render_target}},
+				.view_count		= 2,
+				.clear_values	= {0.0f, 0.0f, 0.0f, 0.0f},
+			};
+			desc.set_name(names[pass]);
+			for (u8 frame = 0; frame < BACK_BUFFER_COUNT; ++frame)
+			{
+				SFG_ASSERT(_pfd[frame].smaa_textures[pass].is_null());
+				const gfx_handle_t texture = backend.create_texture(desc);
+				if (texture.is_null())
+				{
+					for (u8 previous_pass = 0; previous_pass <= pass; ++previous_pass)
+					{
+						const u8 frame_count = previous_pass == pass ? frame : BACK_BUFFER_COUNT;
+						for (u8 previous_frame = 0; previous_frame < frame_count; ++previous_frame)
+						{
+							backend.destroy_texture(_pfd[previous_frame].smaa_textures[previous_pass]);
+							_pfd[previous_frame].smaa_textures[previous_pass]		 = {};
+							_pfd[previous_frame].smaa_texture_indices[previous_pass] = NULL_GPU_INDEX;
+						}
+					}
+					SFG_ERR("failed to create SMAA texture: {0}", names[pass]);
+					throw std::runtime_error("failed to create SMAA texture");
+				}
+				_pfd[frame].smaa_textures[pass]		   = texture;
+				_pfd[frame].smaa_texture_indices[pass] = backend.get_texture_gpu_index(texture, 0);
+			}
+		}
+	}
+
+	void stock_world_renderer_context_t::create_smaa_input_texture(vec2u16_t size)
 	{
 		texture_desc_t desc{
-			.size = size,
+			.texture_format = format_e::r8g8b8a8_srgb,
+			.initial_states = resource_state_ps_resource,
+			.size			= size,
+			.flags			= texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d,
+			.views			= {{.type = view_type::sampled}, {.type = view_type::render_target}},
+			.view_count		= 2,
 		};
-
-		desc.texture_format = format_e::r8g8b8a8_srgb;
-		desc.initial_states = resource_state_ps_resource;
-		desc.flags			= texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d;
-		desc.view_count		= 2;
-		desc.views[0]		= {.type = view_type::sampled};
-		desc.views[1]		= {.type = view_type::render_target};
-		desc.set_name("world_fxaa_input");
+		desc.set_name("world_smaa_input");
 
 		gfx_backend& backend = gfx_backend::get();
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
-			SFG_ASSERT(_pfd[i].fxaa_texture.is_null());
-
-			_pfd[i].fxaa_texture = backend.create_texture(desc);
-
-			if (_pfd[i].fxaa_texture.is_null())
+			SFG_ASSERT(_pfd[i].smaa_input_texture.is_null());
+			_pfd[i].smaa_input_texture = backend.create_texture(desc);
+			if (_pfd[i].smaa_input_texture.is_null())
 			{
 				for (u32 previous = 0; previous < i; ++previous)
 				{
-					backend.destroy_texture(_pfd[previous].fxaa_texture);
-					_pfd[previous].fxaa_texture		  = {};
-					_pfd[previous].fxaa_texture_index = NULL_GPU_INDEX;
+					backend.destroy_texture(_pfd[previous].smaa_input_texture);
+					_pfd[previous].smaa_input_texture		= {};
+					_pfd[previous].smaa_input_texture_index = NULL_GPU_INDEX;
 				}
 
-				SFG_ERR("failed to create FXAA input texture");
-				throw std::runtime_error("failed to create FXAA input texture");
+				SFG_ERR("failed to create SMAA input texture");
+				throw std::runtime_error("failed to create SMAA input texture");
 			}
 
-			_pfd[i].fxaa_texture_index = backend.get_texture_gpu_index(_pfd[i].fxaa_texture, 0);
+			_pfd[i].smaa_input_texture_index = backend.get_texture_gpu_index(_pfd[i].smaa_input_texture, 0);
 		}
 	}
 
@@ -902,7 +966,7 @@ namespace sfg
 		{
 			SFG_ASSERT(_pfd[i].lighting_texture.is_null());
 			SFG_ASSERT(_pfd[i].post_process_texture.is_null());
-			SFG_ASSERT(_pfd[i].fxaa_texture.is_null());
+			SFG_ASSERT(_pfd[i].smaa_input_texture.is_null());
 			SFG_ASSERT(_pfd[i].depth_texture.is_null());
 			SFG_ASSERT(_pfd[i].view_model_depth_texture.is_null());
 			SFG_ASSERT(_pfd[i].gbuffer_albedo.is_null());
@@ -969,8 +1033,10 @@ namespace sfg
 			}
 		}
 
-		if (_fxaa_texture != 0)
-			create_fxaa_texture(size);
+		if (_smaa_input_texture != 0)
+			create_smaa_input_texture(size);
+		if (_smaa_textures != 0)
+			create_smaa_textures(size);
 
 		_config.size = size;
 	}
@@ -1016,15 +1082,25 @@ namespace sfg
 				backend.destroy_texture(_pfd[i].bloom_upsample);
 			}
 
-			if (_fxaa_texture != 0)
+			if (_smaa_textures != 0)
 			{
-				SFG_ASSERT(!_pfd[i].fxaa_texture.is_null());
-				backend.destroy_texture(_pfd[i].fxaa_texture);
+				for (u8 pass = 0; pass < 2; ++pass)
+				{
+					backend.destroy_texture(_pfd[i].smaa_textures[pass]);
+					_pfd[i].smaa_textures[pass]		   = {};
+					_pfd[i].smaa_texture_indices[pass] = NULL_GPU_INDEX;
+				}
+			}
+
+			if (_smaa_input_texture != 0)
+			{
+				SFG_ASSERT(!_pfd[i].smaa_input_texture.is_null());
+				backend.destroy_texture(_pfd[i].smaa_input_texture);
 			}
 
 			_pfd[i].lighting_texture		 = {};
 			_pfd[i].post_process_texture	 = {};
-			_pfd[i].fxaa_texture			 = {};
+			_pfd[i].smaa_input_texture		 = {};
 			_pfd[i].depth_texture			 = {};
 			_pfd[i].view_model_depth_texture = {};
 			_pfd[i].gbuffer_albedo			 = {};
@@ -1048,7 +1124,7 @@ namespace sfg
 
 			_pfd[i].lighting_texture_index		 = NULL_GPU_INDEX;
 			_pfd[i].post_process_texture_index	 = NULL_GPU_INDEX;
-			_pfd[i].fxaa_texture_index			 = NULL_GPU_INDEX;
+			_pfd[i].smaa_input_texture_index	 = NULL_GPU_INDEX;
 			_pfd[i].depth_texture_index			 = NULL_GPU_INDEX;
 			_pfd[i].gbuffer_albedo_index		 = NULL_GPU_INDEX;
 			_pfd[i].gbuffer_normal_index		 = NULL_GPU_INDEX;

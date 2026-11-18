@@ -580,6 +580,13 @@ namespace sfg
 				return false;
 			}
 			break;
+		case shader_type_e::smaa:
+			if (!shader_cook_variants_t::cook_smaa_shader(compile_source, include_paths, compiles, psos))
+			{
+				SFG_ERR("failed to cook SMAA shader variants: {0}", full_path);
+				return false;
+			}
+			break;
 		case shader_type_e::texture_blit:
 			if (!shader_cook_variants_t::cook_texture_blit_shader(compile_source, include_paths, compiles, psos))
 			{

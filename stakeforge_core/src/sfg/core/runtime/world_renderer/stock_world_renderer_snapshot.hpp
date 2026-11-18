@@ -100,18 +100,16 @@ namespace sfg
 		u8	enabled		  = 0;
 	};
 
-	struct stock_world_renderer_fxaa_t
+	struct stock_world_renderer_smaa_t
 	{
-		f32 fixed_threshold	   = 0.0833f;
-		f32 relative_threshold = 0.166f;
-		f32 subpixel_blending  = 0.75f;
-		u8	enabled			   = 0;
+		f32 threshold = 0.1f;
+		u8	enabled	  = 0;
 	};
 
 	struct stock_world_renderer_post_process_t
 	{
 		stock_world_renderer_ssao_t	 ssao				  = {};
-		stock_world_renderer_fxaa_t	 fxaa				  = {};
+		stock_world_renderer_smaa_t	 smaa				  = {};
 		stock_world_renderer_bloom_t bloom				  = {};
 		f32							 exposure_ev		  = 0.0f;
 		f32							 saturation			  = 1.0f;

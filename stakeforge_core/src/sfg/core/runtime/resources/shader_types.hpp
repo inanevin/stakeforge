@@ -44,6 +44,7 @@ namespace sfg
 		custom_shader,
 		line_shader,
 		ssao_deinterleave,
+		smaa,
 		count,
 	};
 

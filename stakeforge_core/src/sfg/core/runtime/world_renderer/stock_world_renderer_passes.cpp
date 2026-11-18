@@ -1335,20 +1335,22 @@ namespace sfg
 		const stock_world_renderer_render_pass_data_post_process_gpu_t post_process_render_pass_data = {
 			.params0 = vec4f_t(bloom_active ? snapshot.post_process.bloom.strength : 0.0f, snapshot.post_process.exposure_ev, snapshot.post_process.saturation, snapshot.post_process.reinhard_white_point),
 			.params1 = vec4f_t(snapshot.post_process.temperature, snapshot.post_process.tint, static_cast<f32>(snapshot.post_process.tonemap_mode), 0.0f),
-			.params2 = vec4f_t(1.0f / static_cast<f32>(size.x), 1.0f / static_cast<f32>(size.y), snapshot.post_process.fxaa.fixed_threshold, snapshot.post_process.fxaa.relative_threshold),
-			.params3 = vec4f_t(snapshot.post_process.fxaa.subpixel_blending, 0.0f, 0.0f, 0.0f),
+			.params2 = vec4f_t(1.0f / static_cast<f32>(size.x), 1.0f / static_cast<f32>(size.y), snapshot.post_process.smaa.threshold, 0.0f),
 		};
 
 		SFG_MEMCPY(ctx.get_mapped_post_process_render_pass_data(frame_index), &post_process_render_pass_data, sizeof(stock_world_renderer_render_pass_data_post_process_gpu_t));
 
-		if (snapshot.post_process.fxaa.enabled != 0)
-			ctx.ensure_fxaa_texture();
+		if (snapshot.post_process.smaa.enabled != 0)
+		{
+			ctx.ensure_smaa_input_texture();
+			ctx.ensure_smaa_textures();
+		}
 
 		const gfx_handle_t cmd				= ctx.get_command_buffer_post(frame_index);
 		const gfx_handle_t lighting_texture = ctx.get_lighting_texture(frame_index);
 		const gfx_handle_t world_texture	= ctx.get_world_texture(frame_index);
-		const bool		   fxaa_active		= snapshot.post_process.fxaa.enabled != 0;
-		const gfx_handle_t tonemap_target	= fxaa_active ? ctx.get_fxaa_texture(frame_index) : world_texture;
+		const bool		   smaa_active		= snapshot.post_process.smaa.enabled != 0;
+		const gfx_handle_t tonemap_target	= smaa_active ? ctx.get_smaa_input_texture(frame_index) : world_texture;
 
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
@@ -1406,48 +1408,67 @@ namespace sfg
 		gfx_backend&	   backend		  = gfx_backend::get();
 		const gfx_handle_t cmd			  = ctx.get_command_buffer_post(frame_index);
 		const gfx_handle_t world_texture  = ctx.get_world_texture(frame_index);
-		const gfx_handle_t tonemap_target = ctx.get_fxaa_texture(frame_index);
-		const bool		   fxaa_active	  = snapshot.post_process.fxaa.enabled != 0;
+		const gfx_handle_t tonemap_target = ctx.get_smaa_input_texture(frame_index);
+		const bool		   smaa_active	  = snapshot.post_process.smaa.enabled != 0;
 
 		backend.cmd_end_render_pass(cmd, {});
 
-		if (fxaa_active)
+		if (smaa_active)
 		{
-			const barrier_t fxaa_barriers[2] = {
-				{
-					.from_states = resource_state_render_target,
-					.to_states	 = resource_state_ps_resource,
-					.texture	 = tonemap_target,
-					.flags		 = barrier_flags::baf_is_texture,
-				},
-				{
+			const barrier_t input_barrier{
+				.from_states = resource_state_render_target,
+				.to_states	 = resource_state_ps_resource,
+				.texture	 = tonemap_target,
+				.flags		 = barrier_flags::baf_is_texture,
+			};
+			backend.cmd_barrier(cmd, {.barriers = &input_barrier, .barrier_count = 1});
+			const gpu_index_t constants[6] = {
+				ctx.get_post_process_render_pass_data_index(frame_index),
+				ctx.get_smaa_input_texture_index(frame_index),
+				ctx.get_smaa_texture_index(frame_index, 0),
+				ctx.get_smaa_texture_index(frame_index, 1),
+				ctx.get_smaa_area_index(),
+				ctx.get_smaa_search_index(),
+			};
+			backend.cmd_bind_constants(cmd, {.data = constants, .offset = constant_rp0, .count = 6, .param_index = 0});
+
+			const gfx_handle_t targets[3] = {ctx.get_smaa_texture(frame_index, 0), ctx.get_smaa_texture(frame_index, 1), world_texture};
+			const char*		   names[3]	  = {"world_smaa_edges", "world_smaa_weights", "world_smaa_blend"};
+			for (u8 pass = 0; pass < 3; ++pass)
+			{
+				BEGIN_DEBUG_EVENT((&backend), cmd, names[pass]);
+				const barrier_t write_barrier{
 					.from_states = resource_state_ps_resource,
 					.to_states	 = resource_state_render_target,
-					.texture	 = world_texture,
+					.texture	 = targets[pass],
 					.flags		 = barrier_flags::baf_is_texture,
-				},
-			};
+				};
+				backend.cmd_barrier(cmd, {.barriers = &write_barrier, .barrier_count = 1});
+				const render_pass_color_attachment_t attachment{
+					.clear_color = vec4f_t::zero,
+					.texture	 = targets[pass],
+					.load_op	 = pass < 2 ? load_op::clear : load_op::dont_care,
+					.store_op	 = store_op::store,
+					.view_index	 = 1,
+				};
+				backend.cmd_begin_render_pass(cmd, {.color_attachments = &attachment, .color_attachment_count = 1});
+				backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_smaa_shader(pass)});
+				backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
+				backend.cmd_end_render_pass(cmd, {});
+				perf_metrics_t::add_world_draw_calls(1);
 
-			backend.cmd_barrier(cmd, {.barriers = fxaa_barriers, .barrier_count = 2});
-
-			const render_pass_color_attachment_t fxaa_attachment = {
-				.texture	= world_texture,
-				.load_op	= load_op::dont_care,
-				.store_op	= store_op::store,
-				.view_index = 1,
-			};
-			const gpu_index_t fxaa_constants[2] = {
-				ctx.get_post_process_render_pass_data_index(frame_index),
-				ctx.get_fxaa_texture_index(frame_index),
-			};
-
-			backend.cmd_begin_render_pass(cmd, {.color_attachments = &fxaa_attachment, .color_attachment_count = 1});
-			backend.cmd_bind_constants(cmd, {.data = fxaa_constants, .offset = constant_rp0, .count = 2, .param_index = 0});
-			backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_fxaa_shader()});
-			perf_metrics_t::add_world_draw_calls(1);
-
-			backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
-			backend.cmd_end_render_pass(cmd, {});
+				if (pass < 2)
+				{
+					const barrier_t read_barrier{
+						.from_states = resource_state_render_target,
+						.to_states	 = resource_state_ps_resource,
+						.texture	 = targets[pass],
+						.flags		 = barrier_flags::baf_is_texture,
+					};
+					backend.cmd_barrier(cmd, {.barriers = &read_barrier, .barrier_count = 1});
+				}
+				END_DEBUG_EVENT((&backend), cmd);
+			}
 		}
 
 		END_DEBUG_EVENT((&backend), cmd);

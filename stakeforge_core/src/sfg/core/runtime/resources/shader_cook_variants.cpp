@@ -541,6 +541,32 @@ namespace sfg
 		return true;
 	}
 
+	bool shader_cook_variants_t::cook_smaa_shader(const string_t& source, const vector_t<string_t>& include_paths, vector_t<cook_compile_variant_t>& out_compiles, vector_t<cook_pso_variant_t>& out_psos)
+	{
+		const char*	   defines[] = {"SFG_SMAA_EDGES", "SFG_SMAA_WEIGHTS", "SFG_SMAA_BLEND"};
+		const format_e formats[] = {format_e::r8g8_unorm, format_e::r8g8b8a8_unorm, format_e::r8g8b8a8_srgb};
+		for (u8 i = 0; i < 3; ++i)
+		{
+			out_compiles.push_back({});
+			const bool compiled = add_compile_variant_vs_ps(out_compiles.back(), source, {defines[i]}, include_paths);
+			if (!compiled)
+				return false;
+
+			shader_desc_t desc						  = {};
+			desc.topo								  = topology::triangle_list;
+			desc.cull								  = cull_mode::none;
+			desc.front								  = front_face::ccw;
+			desc.fill								  = fill_mode::solid;
+			desc.poly_mode							  = polygon_mode::fill;
+			desc.samples							  = 1;
+			desc.depth_stencil_desc.attachment_format = format_e::undefined;
+			desc.depth_stencil_desc.flags			  = 0;
+			add_attachment(desc, formats[i], blend_attachments_t::get_none());
+			out_psos.push_back({.desc = desc, .variant_flags = 0, .compile_variant_index = i});
+		}
+		return true;
+	}
+
 	bool shader_cook_variants_t::cook_texture_blit_shader(const string_t& source, const vector_t<string_t>& include_paths, vector_t<cook_compile_variant_t>& out_compiles, vector_t<cook_pso_variant_t>& out_psos)
 	{
 		out_compiles.push_back({});

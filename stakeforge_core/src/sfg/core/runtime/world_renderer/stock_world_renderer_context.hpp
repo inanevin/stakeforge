@@ -121,10 +121,9 @@ namespace sfg
 		vec4f_t params0 = vec4f_t::zero;
 		vec4f_t params1 = vec4f_t::zero;
 		vec4f_t params2 = vec4f_t::zero;
-		vec4f_t params3 = vec4f_t::zero;
 	};
 
-	static_assert(sizeof(stock_world_renderer_render_pass_data_post_process_gpu_t) == 64);
+	static_assert(sizeof(stock_world_renderer_render_pass_data_post_process_gpu_t) == 48);
 
 	struct stock_world_renderer_render_pass_data_ssao_gpu_t
 	{
@@ -187,7 +186,8 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 		void ensure_light_cluster_capacity(u8 frame_index, u32 cluster_count);
-		void ensure_fxaa_texture();
+		void ensure_smaa_input_texture();
+		void ensure_smaa_textures();
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -362,9 +362,34 @@ namespace sfg
 			return _pfd[frame_index].post_process_texture;
 		}
 
-		inline gfx_handle_t get_fxaa_texture(u8 frame_index) const
+		inline gfx_handle_t get_smaa_texture(u8 frame_index, u8 pass) const
 		{
-			return _pfd[frame_index].fxaa_texture;
+			return _pfd[frame_index].smaa_textures[pass];
+		}
+
+		inline gpu_index_t get_smaa_texture_index(u8 frame_index, u8 pass) const
+		{
+			return _pfd[frame_index].smaa_texture_indices[pass];
+		}
+
+		inline gpu_index_t get_smaa_area_index() const
+		{
+			return _smaa_area_index;
+		}
+
+		inline gpu_index_t get_smaa_search_index() const
+		{
+			return _smaa_search_index;
+		}
+
+		inline gfx_handle_t get_smaa_shader(u8 pass) const
+		{
+			return _shaders.smaa[pass];
+		}
+
+		inline gfx_handle_t get_smaa_input_texture(u8 frame_index) const
+		{
+			return _pfd[frame_index].smaa_input_texture;
 		}
 
 		inline gfx_handle_t get_gbuffer_albedo_texture(u8 frame_index) const
@@ -452,9 +477,9 @@ namespace sfg
 			return _pfd[frame_index].post_process_texture_index;
 		}
 
-		inline gpu_index_t get_fxaa_texture_index(u8 frame_index) const
+		inline gpu_index_t get_smaa_input_texture_index(u8 frame_index) const
 		{
-			return _pfd[frame_index].fxaa_texture_index;
+			return _pfd[frame_index].smaa_input_texture_index;
 		}
 
 		inline gpu_index_t get_view_render_pass_data_index(u8 frame_index) const
@@ -640,11 +665,6 @@ namespace sfg
 		inline gfx_handle_t get_post_combiner_shader() const
 		{
 			return _shaders.post_combiner;
-		}
-
-		inline gfx_handle_t get_fxaa_shader() const
-		{
-			return _shaders.fxaa;
 		}
 
 		inline gfx_handle_t get_debug_line_shader() const
@@ -905,7 +925,8 @@ namespace sfg
 	private:
 		void create_texture(vec2u16_t size);
 		void destroy_texture();
-		void create_fxaa_texture(vec2u16_t size);
+		void create_smaa_input_texture(vec2u16_t size);
+		void create_smaa_textures(vec2u16_t size);
 		void create_light_cluster_buffers(u8 frame_index, u32 cluster_count);
 		void destroy_light_cluster_buffers(u8 frame_index);
 
@@ -972,7 +993,8 @@ namespace sfg
 			gfx_handle_t debug_text_index_buffer											= {};
 			gfx_handle_t lighting_texture													= {};
 			gfx_handle_t post_process_texture												= {};
-			gfx_handle_t fxaa_texture														= {};
+			gfx_handle_t smaa_textures[2]													= {};
+			gfx_handle_t smaa_input_texture													= {};
 			gfx_handle_t depth_texture														= {};
 			gfx_handle_t view_model_depth_texture											= {};
 			gfx_handle_t gbuffer_albedo														= {};
@@ -993,7 +1015,8 @@ namespace sfg
 			mutable u64	 clustered_lighting_semaphore_value									= 0;
 			gpu_index_t	 lighting_texture_index												= NULL_GPU_INDEX;
 			gpu_index_t	 post_process_texture_index											= NULL_GPU_INDEX;
-			gpu_index_t	 fxaa_texture_index													= NULL_GPU_INDEX;
+			gpu_index_t	 smaa_texture_indices[2]											= {NULL_GPU_INDEX, NULL_GPU_INDEX};
+			gpu_index_t	 smaa_input_texture_index											= NULL_GPU_INDEX;
 			gpu_index_t	 depth_texture_index												= NULL_GPU_INDEX;
 			gpu_index_t	 gbuffer_albedo_index												= NULL_GPU_INDEX;
 			gpu_index_t	 gbuffer_normal_index												= NULL_GPU_INDEX;
@@ -1040,7 +1063,7 @@ namespace sfg
 		{
 			gfx_handle_t lighting				 = {};
 			gfx_handle_t post_combiner			 = {};
-			gfx_handle_t fxaa					 = {};
+			gfx_handle_t smaa[3]				 = {};
 			gfx_handle_t debug_line				 = {};
 			gfx_handle_t debug_triangle			 = {};
 			gfx_handle_t debug_text				 = {};
@@ -1062,6 +1085,9 @@ namespace sfg
 		world_debug_draw_config_t				  _debug_draw_config	  = {};
 		ui::ui_renderer_t*						  _canvas_before_renderer = nullptr;
 		ui::ui_renderer_t*						  _canvas_after_renderer  = nullptr;
-		u8										  _fxaa_texture			  = 0;
+		gpu_index_t								  _smaa_area_index		  = NULL_GPU_INDEX;
+		gpu_index_t								  _smaa_search_index	  = NULL_GPU_INDEX;
+		u8										  _smaa_textures		  = 0;
+		u8										  _smaa_input_texture	  = 0;
 	};
 }

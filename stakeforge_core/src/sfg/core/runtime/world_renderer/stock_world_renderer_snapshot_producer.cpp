@@ -317,12 +317,10 @@ namespace sfg
 								.step_count				  = post_process->ssao.step_count,
 								.enabled				  = post_process->ssao.enabled,
 							},
-						.fxaa =
+						.smaa =
 							{
-								.fixed_threshold	= post_process->fxaa.fixed_threshold,
-								.relative_threshold = post_process->fxaa.relative_threshold,
-								.subpixel_blending	= post_process->fxaa.subpixel_blending,
-								.enabled			= post_process->fxaa.enabled,
+								.threshold = post_process->smaa.threshold,
+								.enabled   = post_process->smaa.enabled,
 							},
 						.bloom =
 							{

@@ -1,6 +1,47 @@
 {
     "resources": [
         {
+            "name": "smaa",
+            "path": "shaders/smaa.hlsl",
+            "type": 7,
+            "config": {
+                "schema": "sfg.schema.shader",
+                "type": 35,
+                "include_dirs": [
+                    "assets/shaders/"
+                ]
+            },
+            "editor_only": false
+        },
+        {
+            "name": "smaa_area",
+            "path": "textures/smaa/area.png",
+            "type": 8,
+            "config": {
+                "schema": "sfg.schema.texture",
+                "payload_type": 1,
+                "generate_mipmaps": false,
+                "is_linear": true,
+                "use_streaming": false,
+                "force_4_channels": true
+            },
+            "editor_only": false
+        },
+        {
+            "name": "smaa_search",
+            "path": "textures/smaa/search.png",
+            "type": 8,
+            "config": {
+                "schema": "sfg.schema.texture",
+                "payload_type": 1,
+                "generate_mipmaps": false,
+                "is_linear": true,
+                "use_streaming": false,
+                "force_4_channels": true
+            },
+            "editor_only": false
+        },
+        {
             "name": "deferred_lighting",
             "path": "shaders/lighting/deferred_lighting.hlsl",
             "type": 7,
@@ -20,19 +61,6 @@
             "config": {
                 "schema": "sfg.schema.shader",
                 "type": 10,
-                "include_dirs": [
-                    "assets/shaders/"
-                ]
-            },
-            "editor_only": false
-        },
-        {
-            "name": "fxaa",
-            "path": "shaders/fxaa.hlsl",
-            "type": 7,
-            "config": {
-                "schema": "sfg.schema.shader",
-                "type": 11,
                 "include_dirs": [
                     "assets/shaders/"
                 ]
