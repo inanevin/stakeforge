@@ -34,7 +34,8 @@ namespace sfg
 
 	struct cubemap_cook_config_t
 	{
-		f32 resolution = 512.0f;
+		f32	 resolution		  = 512.0f;
+		bool generate_mipmaps = true;
 	};
 
 	class SFG_API cubemap_cooker final

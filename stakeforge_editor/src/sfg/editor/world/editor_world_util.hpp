@@ -34,6 +34,7 @@ namespace sfg
 	class mat4x3_t;
 	struct component_system_transform_t;
 	struct vec2u16_t;
+	struct aabb_t;
 	enum class debug_draw_depth_e : u8;
 
 	class SFG_EDITOR_API editor_world_util_t final
@@ -45,6 +46,7 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
+		static aabb_t	   get_focus_bounds(const world_t& world, span_t<const entity_id_t> selected);
 		static entity_id_t install_default_scene_light(world_t& world);
 		static entity_id_t install_default_scene_dark(world_t& world, f32 spotlight_y = 5.0f);
 		static void		   collect_component_icons(world_t& world, entity_id_t editor_camera_entity, editor_world_snapshot_data_t& snapshot);

@@ -20,7 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/world/editor_world_camera_fly.hpp"
-#include "editor/editor_project.hpp"
+#include "editor/editor_settings.hpp"
 #include <sfg/core/math/aabb.hpp>
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/memory/memory.hpp>
@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 #define EDITOR_WORLD_CAMERA_FLY_MOUSE_SENSITIVITY 0.2f
+#define EDITOR_WORLD_CAMERA_FLY_PAN_SENSITIVITY	  0.00075f
 
 	void editor_world_camera_fly_t::init(world_t& world)
 	{
@@ -45,10 +46,10 @@ namespace sfg
 
 		world.get_component_table(type_id_t<component_no_serialize_t>::value).add(_camera_entity);
 
-		const vec3f_t euler	  = quat_t::to_euler(world.get_entity_rot_local(_camera_entity));
-		_camera_pitch_degrees = euler.x;
-		_camera_yaw_degrees	  = euler.y;
-		_current_move_speed	  = editor_project_t::get().settings.editor_camera_speed;
+		const vec3f_t euler	   = quat_t::to_euler(world.get_entity_rot_local(_camera_entity));
+		_camera_pitch_degrees  = euler.x;
+		_camera_yaw_degrees	   = euler.y;
+		_move_speed_multiplier = 1.0f;
 	}
 
 	void editor_world_camera_fly_t::uninit(world_t& world)
@@ -56,13 +57,15 @@ namespace sfg
 		cancel_focus();
 		world.destroy_entity(_camera_entity);
 
-		_camera_entity		  = NULL_ENTITY_ID;
-		_camera_roll_degrees  = 0.0f;
-		_direction_input	  = vec3f_t::zero;
-		_mouse_delta		  = vec2f_t::zero;
-		_camera_yaw_degrees	  = 0.0f;
-		_camera_pitch_degrees = 0.0f;
-		_current_move_speed	  = EDITOR_CAMERA_SPEED_DEFAULT;
+		_camera_entity		   = NULL_ENTITY_ID;
+		_camera_roll_degrees   = 0.0f;
+		_direction_input	   = vec3f_t::zero;
+		_mouse_delta		   = vec2f_t::zero;
+		_pan_delta			   = vec2f_t::zero;
+		_wheel_delta		   = 0.0f;
+		_camera_yaw_degrees	   = 0.0f;
+		_camera_pitch_degrees  = 0.0f;
+		_move_speed_multiplier = 1.0f;
 	}
 
 	void editor_world_camera_fly_t::pass_input(world_t& world, const editor_world_camera_input_t& input)
@@ -80,18 +83,24 @@ namespace sfg
 
 		if (input.reset)
 		{
-			_direction_input	= vec3f_t::zero;
-			_mouse_delta		= vec2f_t::zero;
-			_current_move_speed = editor_project_t::get().settings.editor_camera_speed;
+			_direction_input	   = vec3f_t::zero;
+			_mouse_delta		   = vec2f_t::zero;
+			_pan_delta			   = vec2f_t::zero;
+			_wheel_delta		   = 0.0f;
+			_move_speed_multiplier = 1.0f;
 
 			return;
 		}
 
 		_direction_input += input.direction_delta;
-		_mouse_delta += input.mouse_delta;
+		_wheel_delta += input.wheel_delta;
+		if (input.pan)
+			_pan_delta += input.mouse_delta;
+		else
+			_mouse_delta += input.mouse_delta;
 
-		if (input.set_move_speed)
-			_current_move_speed = input.move_speed;
+		if (input.set_move_speed_multiplier)
+			_move_speed_multiplier = input.move_speed_multiplier;
 	}
 
 	void editor_world_camera_fly_t::tick(world_t& world, f32 dt_seconds)
@@ -117,12 +126,19 @@ namespace sfg
 
 		vec3f_t move_dir = rotation.get_forward() * _direction_input.z + rotation.get_right() * _direction_input.x + vec3f_t::up * _direction_input.y;
 
-		if (move_dir.is_zero())
+		if (move_dir.is_zero() && _pan_delta.is_zero() && _wheel_delta == 0.0f)
 			return;
 
-		move_dir.normalize();
+		if (!move_dir.is_zero())
+			move_dir.normalize();
 
-		const vec3f_t position = world.get_entity_pos_local(_camera_entity) + move_dir * (_current_move_speed * dt_seconds);
+		const editor_world_view_settings_t& settings   = editor_settings_t::get().configurable.world_view_settings;
+		const f32							move_speed = settings.camera_speed * _move_speed_multiplier;
+		const vec3f_t						pan		   = (rotation.get_up() * _pan_delta.y - rotation.get_right() * _pan_delta.x) * (move_speed * EDITOR_WORLD_CAMERA_FLY_PAN_SENSITIVITY * settings.camera_pan_multiplier);
+		const vec3f_t						wheel	   = rotation.get_forward() * (_wheel_delta * settings.camera_wheel_speed);
+		const vec3f_t						position   = world.get_entity_pos_local(_camera_entity) + pan + wheel + move_dir * (move_speed * dt_seconds);
+		_pan_delta									   = vec2f_t::zero;
+		_wheel_delta								   = 0.0f;
 
 		world.set_entity_pos_local(_camera_entity, position);
 	}
@@ -168,12 +184,14 @@ namespace sfg
 
 		const vec3f_t angles = get_camera_euler_angles(rotation);
 
-		_camera_yaw_degrees	  = angles.y;
-		_camera_pitch_degrees = angles.x;
-		_camera_roll_degrees  = angles.z;
-		_current_move_speed	  = editor_project_t::get().settings.editor_camera_speed;
-		_direction_input	  = vec3f_t::zero;
-		_mouse_delta		  = vec2f_t::zero;
+		_camera_yaw_degrees	   = angles.y;
+		_camera_pitch_degrees  = angles.x;
+		_camera_roll_degrees   = angles.z;
+		_move_speed_multiplier = 1.0f;
+		_direction_input	   = vec3f_t::zero;
+		_mouse_delta		   = vec2f_t::zero;
+		_pan_delta			   = vec2f_t::zero;
+		_wheel_delta		   = 0.0f;
 
 		world.set_entity_pos_local(_camera_entity, position);
 		world.set_entity_rot_local(_camera_entity, rotation);
@@ -188,16 +206,24 @@ namespace sfg
 
 		calculate_focus_target(world.get_entity_pos_local(_camera_entity), world.get_entity_rot_local(_camera_entity), bounds, target_position, target_rotation);
 
-		const vec2f_t angles = get_camera_angles(target_rotation);
+		const vec3f_t center = (bounds.bounds_min + bounds.bounds_max) * 0.5f;
+		focus_on(world, center, target_rotation, vec3f_t::distance(center, target_position));
+	}
+
+	void editor_world_camera_fly_t::focus_on(world_t& world, const vec3f_t& point, const quat_t& rotation, f32 distance)
+	{
+		const vec2f_t angles = get_camera_angles(rotation);
 
 		_camera_pitch_degrees = angles.x;
 		_camera_roll_degrees  = 0.0f;
 		_camera_yaw_degrees	  = angles.y;
 		_direction_input	  = vec3f_t::zero;
 		_mouse_delta		  = vec2f_t::zero;
+		_pan_delta			  = vec2f_t::zero;
+		_wheel_delta		  = 0.0f;
 		// world.set_entity_pos_local(_camera_entity, center - rotation.get_forward() * distance);
 
-		begin_focus(world, target_position, target_rotation);
+		begin_focus(world, point - rotation.get_forward() * distance, rotation);
 	}
 
 	void editor_world_camera_fly_t::set_transform(world_t& world, const vec3f_t& position, const quat_t& rotation)
@@ -210,6 +236,8 @@ namespace sfg
 		_camera_yaw_degrees	  = angles.y;
 		_camera_roll_degrees  = angles.z;
 		_mouse_delta		  = vec2f_t::zero;
+		_pan_delta			  = vec2f_t::zero;
+		_wheel_delta		  = 0.0f;
 		_direction_input	  = vec3f_t::zero;
 
 		world.set_entity_pos_local(_camera_entity, position);

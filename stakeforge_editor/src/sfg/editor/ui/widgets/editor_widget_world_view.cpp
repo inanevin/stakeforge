@@ -32,18 +32,19 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/math/rectf.hpp>
 #include <sfg/core/platform/common_window.hpp>
-#include <sfg/core/runtime/resources/font.hpp>
-#include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/ui/input/input_router.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <sfg/core/runtime/ui/vg/vg_canvas.hpp>
 
 namespace sfg
 {
-#define EDITOR_WORLD_VIEW_AXIS_WIDGET_SCALE	  5.0f
-#define EDITOR_WORLD_VIEW_AXIS_LENGTH_SCALE	  1.75f
-#define EDITOR_WORLD_VIEW_AXIS_LABEL_OFFSET	  6.0f
-#define EDITOR_WORLD_VIEW_AXIS_LINE_THICKNESS 2.5f
+#define EDITOR_WORLD_VIEW_AXIS_WIDGET_SCALE			 7.0f
+#define EDITOR_WORLD_VIEW_AXIS_LENGTH_SCALE			 1.5f
+#define EDITOR_WORLD_VIEW_AXIS_NEGATIVE_LENGTH_SCALE 0.5f
+#define EDITOR_WORLD_VIEW_AXIS_FRAME_SIZE			 16.0f
+#define EDITOR_WORLD_VIEW_AXIS_LABEL_SCALE			 1.0f
+#define EDITOR_WORLD_VIEW_AXIS_LABEL_OFFSET			 9.0f
+#define EDITOR_WORLD_VIEW_AXIS_LINE_THICKNESS		 1.0f
 
 	namespace
 	{
@@ -107,6 +108,57 @@ namespace sfg
 
 		paint.set_custom(_world_axes, draw_world_axes, this);
 
+		const vec4f_t axis_colors[] = {theme.color_accent0, theme.color_accent_green, theme.color_accent1};
+		const char*	  axis_labels[] = {"X", "Y", "Z"};
+		for (u32 i = 0; i < std::size(_axis_frames); ++i)
+		{
+			const ui::widget_id_t frame = ui.allocate_widget();
+			_axis_frames[i]				= frame;
+			ui.set_widget_debug_name(frame, "world_axis_frame");
+			tree.attach(_world_axes, frame);
+			tree.draw_order(frame) = tree.draw_order_const(_world_axes);
+
+			ui::layout_in_t& frame_in = tree.in(frame);
+			frame_in.size_mode_x	  = ui::axis_mode_e::fixed;
+			frame_in.size_mode_y	  = ui::axis_mode_e::fixed;
+			frame_in.size_value		  = {EDITOR_WORLD_VIEW_AXIS_FRAME_SIZE, EDITOR_WORLD_VIEW_AXIS_FRAME_SIZE};
+			frame_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
+			frame_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+			frame_in.anchor_x		  = ui::anchor_e::center;
+			frame_in.anchor_y		  = ui::anchor_e::center;
+			frame_in.child_margins	  = {theme.margin_horizontal * 0.5f, theme.margin_horizontal * 0.5f, theme.margin_horizontal * 0.5f, theme.margin_horizontal * 0.5f};
+			frame_in.flags |= ui::wf_input | ui::wf_overlay;
+
+			vec4f_t color = axis_colors[i % 3];
+			color.w		  = 0.4f;
+			paint.set_rect(frame, {.fill_color_a = color, .fill_color_b = color, .rounding = theme.item_rounding});
+			color.w = 1.0f;
+			paint.set_hover_color(frame, color);
+			paint.set_press_color(frame, color);
+			ui.get_input().set_listener(frame, {.on_press = on_world_axis_press, .user_data = this});
+
+			if (i >= std::size(axis_labels))
+				continue;
+
+			const ui::widget_id_t label = ui.allocate_widget();
+			ui.set_widget_debug_name(label, "world_axis_label");
+			tree.attach(frame, label);
+			tree.draw_order(label) = tree.draw_order_const(frame);
+
+			ui::layout_in_t& label_in = tree.in(label);
+			label_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
+			label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+			label_in.pos_value		  = {0.5f, 0.5f};
+			label_in.anchor_x		  = ui::anchor_e::center;
+			label_in.anchor_y		  = ui::anchor_e::center;
+
+			ui.set_widget_text(label, axis_labels[i]);
+			paint.set_text(label,
+						   ui.widget_text(label),
+						   ui.widget_text_len(label),
+						   {.font = theme.font_title_bold, .color = theme.color_text1, .point_size = theme.text_default_px_size * EDITOR_WORLD_VIEW_AXIS_LABEL_SCALE, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		}
+
 		ui::listener_bundle_t listener = {};
 		listener.on_press			   = on_world_view_press;
 		listener.on_release			   = on_world_view_release;
@@ -154,6 +206,9 @@ namespace sfg
 		_ui->deallocate_widget(_empty_label);
 		_ui->deallocate_widget(_world_axes);
 		_ui->deallocate_widget(_world_view);
+
+		for (ui::widget_id_t& frame : _axis_frames)
+			frame = NULL_WIDGET;
 
 		_edit_world			 = {};
 		_last_resize_request = vec2u16_t::zero;
@@ -292,6 +347,8 @@ namespace sfg
 		ui::layout_tree_t&		tree			  = widget._ui->get_tree();
 
 		tree.set_visible(widget._world_axes, editor_controls);
+		if (editor_controls)
+			widget.update_world_axes();
 		tree.set_visible(widget._toolbars.get_root(), editor_controls && editor_world->get_edit_context().get_edit_type() != editor_world_edit_type_e::view_only);
 
 		if (out.size.x > 0.0f && out.size.y > 0.0f)
@@ -411,6 +468,44 @@ namespace sfg
 			editor_world_controller_t::get().get_editor_world(widget._edit_world)->get_input_controller().wheel(delta);
 	}
 
+	void editor_widget_world_view_t::update_world_axes()
+	{
+		const editor_world_t& world	  = *editor_world_controller_t::get().get_editor_world(_edit_world);
+		const quat_t		  inverse = world.get_view_rotation().inverse();
+		const vec3f_t		  axes[]  = {vec3f_t::right, vec3f_t::up, vec3f_t::forward};
+		const editor_theme_t& theme	  = editor_theme_t::get();
+		const f32			  length  = theme.item_height * EDITOR_WORLD_VIEW_AXIS_LENGTH_SCALE;
+		const f32			  size	  = theme.item_height * EDITOR_WORLD_VIEW_AXIS_WIDGET_SCALE;
+
+		for (u32 i = 0; i < std::size(_axis_frames); ++i)
+		{
+			const f32	  axis_scale  = i < 3 ? 1.0f : -EDITOR_WORLD_VIEW_AXIS_NEGATIVE_LENGTH_SCALE;
+			const vec3f_t camera_axis = inverse * axes[i % 3] * axis_scale;
+			const vec2f_t direction	  = {camera_axis.x, -camera_axis.y};
+			vec2f_t		  offset	  = direction * length;
+			if (!direction.is_zero())
+				offset += direction.normalized() * EDITOR_WORLD_VIEW_AXIS_LABEL_OFFSET;
+
+			_ui->get_tree().in(_axis_frames[i]).pos_value = vec2f_t(0.5f, 0.5f) + offset / size;
+		}
+	}
+
+	void editor_widget_world_view_t::on_world_axis_press(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
+	{
+		if (btn != ui::mouse_button_e::left)
+			return;
+
+		editor_widget_world_view_t& widget = *static_cast<editor_widget_world_view_t*>(user_data);
+		for (u32 i = 0; i < std::size(widget._axis_frames); ++i)
+		{
+			if (widget._axis_frames[i] != id)
+				continue;
+
+			editor_world_controller_t::get().get_editor_world(widget._edit_world)->request_camera_axis(static_cast<editor_world_camera_axis_e>(i));
+			return;
+		}
+	}
+
 	void editor_widget_world_view_t::draw_world_axes(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
 	{
 		const editor_widget_world_view_t& widget	   = *static_cast<editor_widget_world_view_t*>(user_data);
@@ -429,17 +524,9 @@ namespace sfg
 		const quat_t  view_inverse = editor_world->get_view_rotation().inverse();
 		const vec3f_t world_axes[] = {vec3f_t::right, vec3f_t::up, vec3f_t::forward};
 		const vec4f_t colors[]	   = {theme.color_accent0, theme.color_accent_green, theme.color_accent1};
-		const char	  labels[]	   = {'X', 'Y', 'Z'};
 
 		ui::ui_render_state_t line_state = {};
 		line_state.pipeline				 = paint.get_pipelines().default_pipeline;
-
-		const ui::glyph_raster_mode_e raster_mode = editor_text_rasterization_t::get_rasterization_type();
-		ui::ui_render_state_t		  text_state  = {};
-
-		text_state.pipeline = paint.get_pipelines().text_pipeline;
-
-		const font_runtime_t* font = resource_manager_t::get().find_runtime<font_runtime_t>(theme.font_title_bold);
 
 		for (u32 i = 0; i < 3; ++i)
 		{
@@ -453,24 +540,6 @@ namespace sfg
 			};
 
 			canvas.add_line(center, endpoint, line_paint, line_state, draw_order);
-
-			if (font == nullptr || font->face == nullptr)
-				continue;
-
-			const ui::vg_text_paint_t text_paint = {
-				.font		 = font,
-				.color		 = colors[i],
-				.size_px	 = theme.text_default_px_size * scale,
-				.raster_px	 = ui::get_text_raster_px(theme.text_default_px_size * scale),
-				.raster_mode = raster_mode,
-			};
-			const vec2f_t text_size = ui::vg_canvas_t::measure_text(labels + i, 1, text_paint);
-			vec2f_t		  label_pos = endpoint - text_size * 0.5f;
-
-			if (!direction.is_zero())
-				label_pos += direction.normalized() * (EDITOR_WORLD_VIEW_AXIS_LABEL_OFFSET * scale);
-
-			canvas.add_text(labels + i, 1, label_pos, text_paint, text_state, draw_order);
 		}
 	}
 

@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_glb_importer.hpp"
 #include "editor/editor_project_cook_options.hpp"
 #include "editor/ui/panels/editor_panel_types.hpp"
+#include "editor/world/editor_world_view_settings.hpp"
 
 #include <sfg/core/runtime/resources/audio_cook.hpp>
 #include <sfg/core/runtime/resources/cubemap_cook.hpp>
@@ -46,7 +47,8 @@ namespace sfg
 
 	struct SFG_EDITOR_API editor_settings_configurable_t
 	{
-		f32 editor_ui_scale = 1.0f;
+		editor_world_view_settings_t world_view_settings = {};
+		f32							 editor_ui_scale	 = 1.0f;
 
 		void normalize();
 

@@ -30,6 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	struct vec2u16_t;
+	struct vec3f_t;
 	struct texture_buffer_t;
 	class ostream_t;
 
@@ -46,14 +47,16 @@ namespace sfg
 			mitchell,
 		};
 
-		static void* load_from_file_ch(const char* file, u8 force_channels);
-		static void* load_from_file_ch(const char* file, vec2u16_t& out_size, u8 force_channels);
-		static void* load_from_file(const char* file, u8& out_channels);
-		static void* load_from_file(const char* file, vec2u16_t& out_size, u8& out_channels);
-		static bool	 write_png(const texture_buffer_t& buffer, u8 channels, ostream_t& stream);
-		static bool	 resize_rgba8(span_t<const u8> src, const vec2u16_t& src_size, span_t<u8> dst, const vec2u16_t& dst_size);
-		static void	 generate_mips(texture_buffer_t* out_buffers, u8 target_levels, mip_gen_filter filter, u8 channels, bool is_linear, bool premultiplied_alpha);
-		static u8	 calculate_mip_levels(u16 width, u16 height);
-		static void	 free(void* data);
+		static void*   load_from_file_ch(const char* file, u8 force_channels);
+		static void*   load_from_file_ch(const char* file, vec2u16_t& out_size, u8 force_channels);
+		static void*   load_from_file(const char* file, u8& out_channels);
+		static void*   load_from_file(const char* file, vec2u16_t& out_size, u8& out_channels);
+		static bool	   write_png(const texture_buffer_t& buffer, u8 channels, ostream_t& stream);
+		static bool	   resize_rgba8(span_t<const u8> src, const vec2u16_t& src_size, span_t<u8> dst, const vec2u16_t& dst_size);
+		static void	   generate_mips(texture_buffer_t* out_buffers, u8 target_levels, mip_gen_filter filter, u8 channels, bool is_linear, bool premultiplied_alpha);
+		static u8	   calculate_mip_levels(u16 width, u16 height);
+		static vec3f_t get_cubemap_direction(u8 face, f32 u, f32 v);
+		static void	   downsample_cubemap_rgba16f(span_t<const texture_buffer_t> source, span_t<texture_buffer_t> destination);
+		static void	   free(void* data);
 	};
 }

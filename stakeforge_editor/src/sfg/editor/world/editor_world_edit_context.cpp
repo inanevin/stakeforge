@@ -20,7 +20,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/world/editor_world_edit_context.hpp"
-#include "editor/editor_project.hpp"
 
 namespace sfg
 {
@@ -37,7 +36,6 @@ namespace sfg
 
 		_selection_generation = 0;
 		_edit_type			  = edit_type;
-		_world_view_settings  = editor_project_t::get().settings.world_view_settings;
 	}
 
 	void editor_world_edit_context_t::uninit()
@@ -53,7 +51,6 @@ namespace sfg
 		_next_guid			  = 1;
 		_selection_generation = 0;
 
-		_world_view_settings	= {};
 		_transform_control_type = editor_transform_control_type_e::move;
 		_transform_locality		= editor_transform_locality_e::local;
 		_transform_snapping		= editor_transform_snapping_e::none;

@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/math/quat.hpp>
 #include <sfg/core/math/vec2u16.hpp>
+#include <sfg/core/runtime/resources/mesh.hpp>
 #include <sfg/core/runtime/resources/physics_collision_mesh.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/resources/texture.hpp>
@@ -51,6 +52,7 @@ namespace sfg
 #define EDITOR_CONSTRAINT_GIZMO_CONE_LENGTH		  0.65f
 #define EDITOR_CONSTRAINT_GIZMO_UNBOUNDED_LIMIT	  999999.0f
 #define EDITOR_PHYSICS_DEFAULT_CONVEX_RADIUS	  0.05f
+#define EDITOR_WORLD_FOCUS_POINT_HALF_EXTENT	  0.5f
 #define EDITOR_WORLD_COMPONENT_ICON_SIZE_PX		  96.0f
 #define EDITOR_WORLD_COMPONENT_ICON_GAP_PX		  4.0f
 #define EDITOR_WORLD_ICON_AUDIO					  "editor/resources/textures/icon_audio.png"_hs
@@ -127,6 +129,83 @@ namespace sfg
 				break;
 			}
 		}
+	}
+
+	aabb_t editor_world_util_t::get_focus_bounds(const world_t& world, span_t<const entity_id_t> selected)
+	{
+		if (selected.size == 0)
+		{
+			const vec3f_t half_extent = vec3f_t::one * EDITOR_WORLD_FOCUS_POINT_HALF_EXTENT;
+
+			return aabb_t(-half_extent, half_extent);
+		}
+
+		const ecs_component_table_t& transform_table		= world.get_component_table(type_id_t<component_system_transform_t>::value);
+		const ecs_component_table_t& mesh_renderer_table	= world.get_component_table(type_id_t<component_mesh_renderer_t>::value);
+		const ecs_component_table_t& skinned_renderer_table = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value);
+		resource_manager_t&			 resource_manager		= resource_manager_t::get();
+		vec3f_t						 bounds_min				= vec3f_t::zero;
+		vec3f_t						 bounds_max				= vec3f_t::zero;
+		bool						 has_bounds				= false;
+
+		for (size_t entity_index = 0; entity_index < selected.size; ++entity_index)
+		{
+			const entity_id_t					entity	  = selected.data[entity_index];
+			const component_system_transform_t& transform = transform_table.get_as_const<component_system_transform_t>(entity);
+			resource_handle_t					mesh	  = NULL_RESOURCE_HANDLE;
+
+			if (const component_mesh_renderer_t* renderer = mesh_renderer_table.find_as_const<component_mesh_renderer_t>(entity))
+				mesh = renderer->mesh;
+			else if (const component_skinned_mesh_renderer_t* renderer = skinned_renderer_table.find_as_const<component_skinned_mesh_renderer_t>(entity))
+				mesh = renderer->mesh;
+
+			const mesh_internals_t* mesh_internals = mesh == NULL_RESOURCE_HANDLE ? nullptr : resource_manager.find_internals<mesh_internals_t>(mesh);
+
+			if (mesh_internals == nullptr)
+			{
+				const vec3f_t half_extent = vec3f_t::one * EDITOR_WORLD_FOCUS_POINT_HALF_EXTENT;
+				const vec3f_t point_min	  = transform.abs_pos - half_extent;
+				const vec3f_t point_max	  = transform.abs_pos + half_extent;
+
+				if (!has_bounds)
+				{
+					bounds_min = point_min;
+					bounds_max = point_max;
+					has_bounds = true;
+				}
+				else
+				{
+					bounds_min = vec3f_t::min(bounds_min, point_min);
+					bounds_max = vec3f_t::max(bounds_max, point_max);
+				}
+
+				continue;
+			}
+
+			for (u8 corner_index = 0; corner_index < 8; ++corner_index)
+			{
+				const vec3f_t local_corner{
+					(corner_index & 1) != 0 ? mesh_internals->local_bounds.bounds_max.x : mesh_internals->local_bounds.bounds_min.x,
+					(corner_index & 2) != 0 ? mesh_internals->local_bounds.bounds_max.y : mesh_internals->local_bounds.bounds_min.y,
+					(corner_index & 4) != 0 ? mesh_internals->local_bounds.bounds_max.z : mesh_internals->local_bounds.bounds_min.z,
+				};
+				const vec3f_t world_corner = transform.abs_mat * local_corner;
+
+				if (!has_bounds)
+				{
+					bounds_min = world_corner;
+					bounds_max = world_corner;
+					has_bounds = true;
+				}
+				else
+				{
+					bounds_min = vec3f_t::min(bounds_min, world_corner);
+					bounds_max = vec3f_t::max(bounds_max, world_corner);
+				}
+			}
+		}
+
+		return aabb_t(bounds_min, bounds_max);
 	}
 
 	entity_id_t editor_world_util_t::install_default_scene_light(world_t& world)

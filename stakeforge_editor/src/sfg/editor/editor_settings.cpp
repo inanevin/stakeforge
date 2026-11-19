@@ -53,7 +53,14 @@ namespace sfg
 
 	void editor_settings_configurable_t::normalize()
 	{
-		editor_ui_scale = math::clamp(editor_ui_scale, 0.1f, 8.0f);
+		editor_ui_scale							  = math::clamp(editor_ui_scale, 0.1f, 8.0f);
+		world_view_settings.grid_scale			  = math::clamp(world_view_settings.grid_scale, 0.01f, 100.0f);
+		world_view_settings.snap_translate		  = math::clamp(world_view_settings.snap_translate, 0.0f, 100.0f);
+		world_view_settings.snap_rotate			  = math::clamp(world_view_settings.snap_rotate, 0.0f, 100.0f);
+		world_view_settings.snap_scale			  = math::clamp(world_view_settings.snap_scale, 0.0f, 100.0f);
+		world_view_settings.camera_speed		  = math::clamp(world_view_settings.camera_speed, editor_world_view_settings_t::CAMERA_SPEED_MIN, editor_world_view_settings_t::CAMERA_SPEED_MAX);
+		world_view_settings.camera_pan_multiplier = math::clamp(world_view_settings.camera_pan_multiplier, 0.0f, 100.0f);
+		world_view_settings.camera_wheel_speed	  = math::clamp(world_view_settings.camera_wheel_speed, 0.0f, 100.0f);
 	}
 
 	bool editor_settings_t::save()
@@ -94,6 +101,14 @@ namespace sfg
 			.display_name = "Editor",
 			.fields =
 				{
+					{
+						.name		  = "world_view_settings",
+						.display_name = "World View Settings",
+						.sub_type_id  = type_id_t<editor_world_view_settings_t>::value,
+						.offset		  = offsetof(editor_settings_configurable_t, world_view_settings),
+						.size		  = sizeof(editor_world_view_settings_t),
+						.type		  = reflected_value_type_e::object,
+					},
 					{.name				= "editor_ui_scale",
 					 .display_name		= "Editor UI Scale",
 					 .offset			= offsetof(editor_settings_configurable_t, editor_ui_scale),

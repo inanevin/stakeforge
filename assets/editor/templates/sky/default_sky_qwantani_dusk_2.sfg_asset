@@ -5,7 +5,8 @@
     "sub_type": 0,
     "embedded_source": null,
     "cook_options": {
-        "resolution": 512.0
+        "resolution": 512.0,
+        "generate_mipmaps": true
     },
     "source_relative": "editor/templates/sky/default_sky_qwantani_dusk_2.hdr",
     "source_type": "file"

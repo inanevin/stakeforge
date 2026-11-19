@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/packing.hpp"
 #include "core/data/ostream.hpp"
 #include "core/gfx/common/format.hpp"
+#include "core/gfx/util/image_util.hpp"
 #include "core/io/file_system.hpp"
 #include "core/io/log.hpp"
 #include "core/math/math.hpp"
@@ -50,28 +51,6 @@ namespace sfg
 			i32	   width  = 0;
 			i32	   height = 0;
 		};
-
-		vec3f_t get_face_direction(u8 face, u16 x, u16 y, vec2u16_t size)
-		{
-			const f32 u = (2.0f * (static_cast<f32>(x) + 0.5f) / static_cast<f32>(size.x)) - 1.0f;
-			const f32 v = (2.0f * (static_cast<f32>(y) + 0.5f) / static_cast<f32>(size.y)) - 1.0f;
-
-			switch (face)
-			{
-			case 0:
-				return vec3f_t(1.0f, -v, -u).normalized();
-			case 1:
-				return vec3f_t(-1.0f, -v, u).normalized();
-			case 2:
-				return vec3f_t(u, 1.0f, v).normalized();
-			case 3:
-				return vec3f_t(u, -1.0f, -v).normalized();
-			case 4:
-				return vec3f_t(u, -v, 1.0f).normalized();
-			default:
-				return vec3f_t(-u, -v, -1.0f).normalized();
-			}
-		}
 
 		vec3f_t get_source_pixel(const hdr_source_t& source, i32 x, i32 y)
 		{
@@ -133,12 +112,25 @@ namespace sfg
 			pixel[3]   = packing_t::float_to_half(1.0f);
 		}
 
-		bool build_cubemap(const hdr_source_t& source, vec2u16_t size, cubemap_texture_block_t& block)
+		void free_texture_block(cubemap_texture_block_t& block)
+		{
+			for (u8 face = 0; face < cubemap_loader_t::FACE_COUNT; ++face)
+			{
+				for (u8 mip = 0; mip < block.mip_count; ++mip)
+				{
+					texture_buffer_t& buffer = block.buffers[face * cubemap_loader_t::MAX_MIPS + mip];
+					SFG_FREE(buffer.pixels);
+					buffer.pixels = nullptr;
+				}
+			}
+		}
+
+		bool build_cubemap(const hdr_source_t& source, vec2u16_t size, bool generate_mipmaps, cubemap_texture_block_t& block)
 		{
 			block			= {};
 			block.format	= format_e::r16g16b16a16_sfloat;
 			block.size		= size;
-			block.mip_count = 1;
+			block.mip_count = generate_mipmaps ? image_util_t::calculate_mip_levels(size.x, size.y) : 1;
 
 			for (u8 face = 0; face < cubemap_loader_t::FACE_COUNT; ++face)
 			{
@@ -146,17 +138,38 @@ namespace sfg
 
 				if (!make_buffer(size, buffer))
 				{
-					for (u8 allocated_face = 0; allocated_face < face; ++allocated_face)
-						SFG_FREE(block.buffers[allocated_face * cubemap_loader_t::MAX_MIPS].pixels);
-
+					free_texture_block(block);
 					return false;
 				}
 
 				for (u16 y = 0; y < size.y; ++y)
 				{
 					for (u16 x = 0; x < size.x; ++x)
-						write_pixel(buffer, x, y, sample_equirect(source, get_face_direction(face, x, y, size)));
+						write_pixel(buffer, x, y, sample_equirect(source, image_util_t::get_cubemap_direction(face, (x + 0.5f) / size.x, (y + 0.5f) / size.y)));
 				}
+			}
+
+			for (u8 mip = 1; mip < block.mip_count; ++mip)
+			{
+				const u16		 resolution										 = math::max<u16>(1, size.x >> mip);
+				const vec2u16_t	 mip_size										 = {resolution, resolution};
+				texture_buffer_t source_faces[cubemap_loader_t::FACE_COUNT]		 = {};
+				texture_buffer_t destination_faces[cubemap_loader_t::FACE_COUNT] = {};
+				for (u8 face = 0; face < cubemap_loader_t::FACE_COUNT; ++face)
+				{
+					texture_buffer_t& buffer	= block.buffers[face * cubemap_loader_t::MAX_MIPS + mip];
+					const bool		  allocated = make_buffer(mip_size, buffer);
+					if (!allocated)
+					{
+						free_texture_block(block);
+						return false;
+					}
+
+					source_faces[face]		= block.buffers[face * cubemap_loader_t::MAX_MIPS + mip - 1];
+					destination_faces[face] = buffer;
+				}
+
+				image_util_t::downsample_cubemap_rgba16f({.data = source_faces, .size = cubemap_loader_t::FACE_COUNT}, {.data = destination_faces, .size = cubemap_loader_t::FACE_COUNT});
 			}
 
 			return true;
@@ -180,19 +193,6 @@ namespace sfg
 				}
 			}
 		}
-
-		void free_texture_block(cubemap_texture_block_t& block)
-		{
-			for (u8 face = 0; face < cubemap_loader_t::FACE_COUNT; ++face)
-			{
-				for (u8 mip = 0; mip < block.mip_count; ++mip)
-				{
-					texture_buffer_t& buffer = block.buffers[face * cubemap_loader_t::MAX_MIPS + mip];
-					SFG_FREE(buffer.pixels);
-					buffer.pixels = nullptr;
-				}
-			}
-		}
 	}
 
 	bool cubemap_cooker::cook_from_file(const cubemap_cook_config_t& config, const char* full_path, resource_header_t& out_header, ostream_t& stream)
@@ -203,8 +203,20 @@ namespace sfg
 			return false;
 		}
 
-		const u16		resolution = static_cast<u16>(math::round(config.resolution));
-		const vec2u16_t face_size  = {resolution, resolution};
+		const u16		resolution	 = static_cast<u16>(math::round(config.resolution));
+		const vec2u16_t face_size	 = {resolution, resolution};
+		const u8		mip_count	 = config.generate_mipmaps ? image_util_t::calculate_mip_levels(resolution, resolution) : 1;
+		u64				payload_size = sizeof(format_e) + sizeof(vec2u16_t) + sizeof(u8);
+		for (u8 mip = 0; mip < mip_count; ++mip)
+		{
+			const u64 mip_resolution = math::max<u16>(1, resolution >> mip);
+			payload_size += cubemap_loader_t::FACE_COUNT * (sizeof(vec2u16_t) + sizeof(u32) * 2 + mip_resolution * mip_resolution * format_get_bpp(format_e::r16g16b16a16_sfloat));
+		}
+		if (payload_size > UINT32_MAX)
+		{
+			SFG_ERR("cubemap payload exceeds the 4 GiB storage limit for {0}; reduce resolution or disable mipmaps", full_path);
+			return false;
+		}
 
 		int	   width	= 0;
 		int	   height	= 0;
@@ -223,7 +235,7 @@ namespace sfg
 		const hdr_source_t		source = {.data = data, .width = width, .height = height};
 		cubemap_texture_block_t block  = {};
 
-		if (!build_cubemap(source, face_size, block))
+		if (!build_cubemap(source, face_size, config.generate_mipmaps, block))
 		{
 			stbi_image_free(data);
 			SFG_ERR("failed to allocate cubemap faces for {0}", full_path);
@@ -268,6 +280,14 @@ namespace sfg
 					 .max_clamp			= CUBEMAP_MAX_RESOLUTION,
 					 .clamp_granularity = 16.0f,
 					 .type				= reflected_value_type_e::f32},
+					{
+						.name		  = "generate_mipmaps",
+						.display_name = "Generate Mipmaps",
+						.tooltip	  = "Generates filtered cubemap levels for skybox blur, including samples across face edges.",
+						.offset		  = offsetof(cubemap_cook_config_t, generate_mipmaps),
+						.size		  = sizeof(bool),
+						.type		  = reflected_value_type_e::boolean,
+					},
 				},
 			.type_id   = type_id_t<cubemap_cook_config_t>::value,
 			.size	   = sizeof(cubemap_cook_config_t),

@@ -321,10 +321,20 @@ namespace sfg
 					return false;
 				break;
 			case shader_param_type_e::vec4:
-				if (args.size() != 1 && args.size() != 2)
+				if (args.size() != 1 && args.size() != 2 && args.size() != 6)
 					return false;
-				if (args.size() == 2 && !parse_param_hint(args[1], definition.hint))
-					return false;
+				if (args.size() >= 2)
+				{
+					const bool parsed_hint = parse_param_hint(args[1], definition.hint);
+					if (!parsed_hint)
+						return false;
+				}
+				if (args.size() == 6)
+				{
+					const bool parsed_default = parse_f32_args(args, 2, 4, definition.default_value);
+					if (!parsed_default)
+						return false;
+				}
 				break;
 			case shader_param_type_e::u32:
 				if ((args.size() != 4 && args.size() != 5) || !parse_u32_args(args, 1, 1, definition.default_value_u32) || !parse_u32_args(args, 2, 1, definition.min_value_u32) || !parse_u32_args(args, 3, 1, definition.max_value_u32))

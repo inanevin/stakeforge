@@ -25,7 +25,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/world/editor_world_handle.hpp"
 #include "editor/world/editor_transform.hpp"
-#include "editor/world/editor_world_view_settings.hpp"
 #include <sfg/core/data/span.hpp>
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/data/vector.hpp>
@@ -187,16 +186,6 @@ namespace sfg
 			return _physics_debug_enabled;
 		}
 
-		inline editor_world_view_settings_t& get_world_view_settings()
-		{
-			return _world_view_settings;
-		}
-
-		inline const editor_world_view_settings_t& get_world_view_settings() const
-		{
-			return _world_view_settings;
-		}
-
 		inline void set_world_view(editor_world_view_e view)
 		{
 			_world_view = view;
@@ -305,7 +294,6 @@ namespace sfg
 		gen_pool_t<editor_world_folder_t, u32, editor_world_folder_tag_t>			  _folders;
 		vector_t<editor_world_entity_metadata_t>									  _entity_metadata;
 		vector_t<entity_id_t>														  _selected_entities	  = {};
-		editor_world_view_settings_t												  _world_view_settings	  = {};
 		editor_world_handle_t														  _world				  = {};
 		entity_id_t																	  _entity_anchor		  = NULL_ENTITY_ID;
 		entity_id_t																	  _editor_camera_entity	  = NULL_ENTITY_ID;

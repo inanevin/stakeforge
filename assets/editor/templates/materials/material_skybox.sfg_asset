@@ -15,7 +15,15 @@
         "samplers": [
             {"name": "cubemap", "sampler": 1009}
         ],
-        "parameters": [],
+        "parameters": [
+            {"name": "tint", "type": "vec4", "hint": "color", "value": [1.0, 1.0, 1.0, 1.0]},
+            {"name": "exposure", "type": "f32", "value": [0.0]},
+            {"name": "saturation", "type": "f32", "value": [1.0]},
+            {"name": "blur", "type": "f32", "value": [0.0]},
+            {"name": "rotation_x", "type": "f32", "value": [0.0]},
+            {"name": "rotation_y", "type": "f32", "value": [0.0]},
+            {"name": "rotation_z", "type": "f32", "value": [0.0]}
+        ],
         "double_sided": false,
         "use_alpha_cutoff": false
     },

@@ -80,7 +80,7 @@ namespace sfg
 			editor_world_view_e					 view	 = {};
 		};
 
-		void save_project_settings();
+		void save_editor_settings();
 
 		static void on_transform_control_toggled(bool toggled, void* user_data);
 		static void on_shading_toggled(bool toggled, void* user_data);

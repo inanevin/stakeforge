@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_world_view_toolbars.hpp"
-#include "editor/editor_project.hpp"
+#include "editor/editor_settings.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_popup_controller.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
@@ -48,10 +48,10 @@ namespace sfg
 	{
 		_ui = &ui;
 
-		ui::layout_tree_t&					  tree			   = ui.get_tree();
-		ui::paint_layer_t&					  paint			   = ui.get_paint();
-		const editor_theme_t&				  theme			   = editor_theme_t::get();
-		const editor_project_settings_data_t& project_settings = editor_project_t::get().settings;
+		ui::layout_tree_t&					tree		  = ui.get_tree();
+		ui::paint_layer_t&					paint		  = ui.get_paint();
+		const editor_theme_t&				theme		  = editor_theme_t::get();
+		const editor_world_view_settings_t& view_settings = editor_settings_t::get().configurable.world_view_settings;
 
 		_root = ui.allocate_widget();
 		ui.set_widget_debug_name(_root, "world_view_toolbars");
@@ -180,7 +180,7 @@ namespace sfg
 		button_config.toggled_icon	 = ICON_GAUGE;
 		button_config.tooltip		 = "Performance Metrics";
 		button_config.toggle_enabled = true;
-		button_config.toggled		 = project_settings.world_view_perf_metrics_enabled;
+		button_config.toggled		 = view_settings.perf_metrics_enabled;
 		button_config.on_clicked	 = on_perf_metrics_toggled;
 		_perf_metrics_button.init(ui, _global_frame, button_config);
 		set_icon_button_parent_relative_height(tree, _perf_metrics_button);
@@ -224,7 +224,7 @@ namespace sfg
 		button_config.icon		   = ICON_MAGNET_OFF;
 		button_config.toggled_icon = ICON_MAGNET;
 		button_config.tooltip	   = "Snapping";
-		button_config.toggled	   = project_settings.world_view_snapping_enabled;
+		button_config.toggled	   = view_settings.snapping_enabled;
 		button_config.on_clicked   = on_snapping_toggled;
 		_snapping_button.init(ui, _controls_frame, button_config);
 		set_icon_button_parent_relative_height(tree, _snapping_button);
@@ -296,7 +296,7 @@ namespace sfg
 		button_config.icon		   = ICON_FRAME;
 		button_config.toggled_icon = ICON_FRAME;
 		button_config.tooltip	   = "Grid";
-		button_config.toggled	   = project_settings.world_view_grid_enabled;
+		button_config.toggled	   = view_settings.grid_enabled;
 		button_config.on_clicked   = on_grid_toggled;
 		_grid_button.init(ui, _view_frame, button_config);
 		set_icon_button_parent_relative_height(tree, _grid_button);
@@ -305,7 +305,7 @@ namespace sfg
 		button_config.icon		   = ICON_FRAME_DOTTED;
 		button_config.toggled_icon = ICON_FRAME_DOTTED;
 		button_config.tooltip	   = "Bounding Boxes";
-		button_config.toggled	   = project_settings.world_view_aabb_enabled;
+		button_config.toggled	   = view_settings.aabb_enabled;
 		button_config.on_clicked   = on_bounding_boxes_toggled;
 		_bounding_boxes_button.init(ui, _view_frame, button_config);
 		set_icon_button_parent_relative_height(tree, _bounding_boxes_button);
@@ -331,7 +331,7 @@ namespace sfg
 		button_config.icon		   = ICON_CUBES;
 		button_config.toggled_icon = ICON_CUBES;
 		button_config.tooltip	   = "Physics Debug";
-		button_config.toggled	   = project_settings.world_view_physics_debug_enabled;
+		button_config.toggled	   = view_settings.physics_debug_enabled;
 		button_config.on_clicked   = on_physics_debug_toggled;
 		_physics_debug_button.init(ui, _physics_frame, button_config);
 		set_icon_button_parent_relative_height(tree, _physics_debug_button);
@@ -401,14 +401,14 @@ namespace sfg
 
 		if (!_edit_world.is_null() && _edit_type != editor_world_edit_type_e::view_only)
 		{
-			editor_world_edit_context_t&		  context		   = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
-			const editor_project_settings_data_t& project_settings = editor_project_t::get().settings;
+			editor_world_edit_context_t&		context		  = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
+			const editor_world_view_settings_t& view_settings = editor_settings_t::get().configurable.world_view_settings;
 
-			context.set_transform_snapping(project_settings.world_view_snapping_enabled ? editor_transform_snapping_e::default_ : editor_transform_snapping_e::none);
-			context.set_grid_enabled(project_settings.world_view_grid_enabled);
-			context.set_bounding_boxes_enabled(project_settings.world_view_aabb_enabled);
-			context.set_physics_debug_enabled(project_settings.world_view_physics_debug_enabled);
-			editor_world_controller_t::get().get_editor_world(_edit_world)->get_world().set_stats_debug_type(project_settings.world_view_perf_metrics_enabled ? world_stats_debug_type_e::full : world_stats_debug_type_e::none);
+			context.set_transform_snapping(view_settings.snapping_enabled ? editor_transform_snapping_e::default_ : editor_transform_snapping_e::none);
+			context.set_grid_enabled(view_settings.grid_enabled);
+			context.set_bounding_boxes_enabled(view_settings.aabb_enabled);
+			context.set_physics_debug_enabled(view_settings.physics_debug_enabled);
+			editor_world_controller_t::get().get_editor_world(_edit_world)->get_world().set_stats_debug_type(view_settings.perf_metrics_enabled ? world_stats_debug_type_e::full : world_stats_debug_type_e::none);
 
 			refresh();
 		}
@@ -433,7 +433,7 @@ namespace sfg
 	{
 		editor_world_edit_context_t& context = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
 		context.set_transform_snapping(context.get_transform_snapping() == editor_transform_snapping_e::default_ ? editor_transform_snapping_e::none : editor_transform_snapping_e::default_);
-		save_project_settings();
+		save_editor_settings();
 		refresh();
 	}
 
@@ -460,20 +460,17 @@ namespace sfg
 		_perf_metrics_button.set_toggled(editor_world_controller_t::get().get_editor_world(_edit_world)->get_world().get_stats_debug_type() == world_stats_debug_type_e::full);
 	}
 
-	void editor_widget_world_view_toolbars_t::save_project_settings()
+	void editor_widget_world_view_toolbars_t::save_editor_settings()
 	{
-		const editor_world_edit_context_t& context = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
-		editor_project_t&				   project = editor_project_t::get();
+		const editor_world_edit_context_t& context	= editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
+		editor_settings_t&				   settings = editor_settings_t::get();
 
-		project.settings.world_view_snapping_enabled	  = context.get_transform_snapping() == editor_transform_snapping_e::default_;
-		project.settings.world_view_grid_enabled		  = context.is_grid_enabled();
-		project.settings.world_view_aabb_enabled		  = context.is_bounding_boxes_enabled();
-		project.settings.world_view_physics_debug_enabled = context.is_physics_debug_enabled();
+		settings.configurable.world_view_settings.snapping_enabled		= context.get_transform_snapping() == editor_transform_snapping_e::default_;
+		settings.configurable.world_view_settings.grid_enabled			= context.is_grid_enabled();
+		settings.configurable.world_view_settings.aabb_enabled			= context.is_bounding_boxes_enabled();
+		settings.configurable.world_view_settings.physics_debug_enabled = context.is_physics_debug_enabled();
 
-		if (_edit_world == editor_world_controller_t::get().get_main_world_handle())
-			project.settings.world_view_settings = context.get_world_view_settings();
-
-		if (!project.save(project._runtime.path.c_str()))
+		if (!settings.save())
 			SFG_ERR("failed to save world view settings");
 	}
 
@@ -525,18 +522,15 @@ namespace sfg
 
 	void editor_widget_world_view_toolbars_t::on_settings_edit_submitted(void* user_data)
 	{
-		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
-
-		if (toolbar._edit_world != editor_world_controller_t::get().get_main_world_handle())
-			return;
-
-		toolbar.save_project_settings();
+		editor_settings_t& settings = editor_settings_t::get();
+		settings.configurable.normalize();
+		if (!settings.save())
+			SFG_ERR("failed to save world view settings");
 	}
 
 	void editor_widget_world_view_toolbars_t::on_settings_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
-		editor_world_edit_context_t&		 context = editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_edit_context();
 
 		toolbar._settings_popup.init(ui,
 									 parent,
@@ -546,7 +540,7 @@ namespace sfg
 												 .edit_submitted = on_settings_edit_submitted,
 												 .user_data		 = &toolbar,
 											 },
-										 .settings = &context.get_world_view_settings(),
+										 .settings = &editor_settings_t::get().configurable.world_view_settings,
 									 });
 	}
 
@@ -566,40 +560,40 @@ namespace sfg
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
 		editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_edit_context().set_transform_snapping(toggled ? editor_transform_snapping_e::default_ : editor_transform_snapping_e::none);
-		toolbar.save_project_settings();
+		toolbar.save_editor_settings();
 	}
 
 	void editor_widget_world_view_toolbars_t::on_grid_toggled(bool toggled, void* user_data)
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
 		editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_edit_context().set_grid_enabled(toggled);
-		toolbar.save_project_settings();
+		toolbar.save_editor_settings();
 	}
 
 	void editor_widget_world_view_toolbars_t::on_bounding_boxes_toggled(bool toggled, void* user_data)
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
 		editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_edit_context().set_bounding_boxes_enabled(toggled);
-		toolbar.save_project_settings();
+		toolbar.save_editor_settings();
 	}
 
 	void editor_widget_world_view_toolbars_t::on_physics_debug_toggled(bool toggled, void* user_data)
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
 		editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_edit_context().set_physics_debug_enabled(toggled);
-		toolbar.save_project_settings();
+		toolbar.save_editor_settings();
 	}
 
 	void editor_widget_world_view_toolbars_t::on_perf_metrics_toggled(bool toggled, void* user_data)
 	{
-		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
-		editor_project_t&					 project = editor_project_t::get();
+		editor_widget_world_view_toolbars_t& toolbar  = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+		editor_settings_t&					 settings = editor_settings_t::get();
 
 		editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_world().set_stats_debug_type(toggled ? world_stats_debug_type_e::full : world_stats_debug_type_e::none);
 
-		project.settings.world_view_perf_metrics_enabled = toggled;
+		settings.configurable.world_view_settings.perf_metrics_enabled = toggled;
 
-		if (!project.save(project._runtime.path.c_str()))
+		if (!settings.save())
 			SFG_ERR("failed to save world view settings");
 	}
 }

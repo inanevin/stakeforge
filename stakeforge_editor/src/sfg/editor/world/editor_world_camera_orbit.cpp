@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/world/editor_world_camera_orbit.hpp"
+#include "editor/editor_settings.hpp"
 #include <sfg/core/math/aabb.hpp>
 #include <sfg/core/math/easing.hpp>
 #include <sfg/core/math/math.hpp>
@@ -106,7 +107,7 @@ namespace sfg
 		if (input.pan)
 		{
 			const quat_t rotation  = world.get_entity_rot_local(_camera_entity);
-			const f32	 pan_scale = _distance * EDITOR_WORLD_CAMERA_ORBIT_PAN_SENSITIVITY;
+			const f32	 pan_scale = _distance * EDITOR_WORLD_CAMERA_ORBIT_PAN_SENSITIVITY * editor_settings_t::get().configurable.world_view_settings.camera_pan_multiplier;
 
 			_target += (rotation.get_up() * input.mouse_delta.y - rotation.get_right() * input.mouse_delta.x) * pan_scale;
 		}
@@ -124,18 +125,24 @@ namespace sfg
 
 		calculate_focus_target(world.get_entity_pos_local(_camera_entity), world.get_entity_rot_local(_camera_entity), bounds, target_position, target_rotation);
 
-		const vec2f_t angles = get_camera_angles(target_rotation);
+		const vec3f_t center = (bounds.bounds_min + bounds.bounds_max) * 0.5f;
+		focus_on(world, center, target_rotation, vec3f_t::distance(center, target_position));
+	}
+
+	void editor_world_camera_orbit_t::focus_on(world_t& world, const vec3f_t& point, const quat_t& rotation, f32 distance)
+	{
+		const vec2f_t angles = get_camera_angles(rotation);
 
 		_camera_pitch_degrees = angles.x;
 		_camera_roll_degrees  = 0.0f;
 		_camera_yaw_degrees	  = angles.y;
-		_target				  = (bounds.bounds_min + bounds.bounds_max) * 0.5f;
-		_distance			  = vec3f_t::distance(_target, target_position);
+		_target				  = point;
+		_distance			  = distance;
 		_distance_target	  = _distance;
 		_distance_velocity	  = 0.0f;
 		_mouse_delta		  = vec2f_t::zero;
 
-		begin_focus(world, target_position, target_rotation);
+		begin_focus(world, point - rotation.get_forward() * distance, rotation);
 	}
 
 	void editor_world_camera_orbit_t::tick(world_t& world, f32 dt_seconds)

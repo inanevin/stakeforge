@@ -79,6 +79,7 @@ namespace sfg
 		void	clear_world();
 		void	refresh_world_texture();
 		void	request_world_resize(bool force);
+		void	update_world_axes();
 		vec2f_t calculate_relative_position(const vec2f_t& position) const;
 
 		static void on_world_view_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
@@ -92,6 +93,7 @@ namespace sfg
 		static void on_world_view_key(ui::input_router_t& router, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data);
 		static void on_world_view_wheel(ui::input_router_t& router, ui::widget_id_t id, f32 delta, void* user_data);
 		static void draw_world_axes(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
+		static void on_world_axis_press(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static bool on_payload_drop(const editor_payload_t& payload, void* user_data);
 
 	private:
@@ -102,6 +104,7 @@ namespace sfg
 		ui::widget_id_t						_root				 = NULL_WIDGET;
 		ui::widget_id_t						_world_view			 = NULL_WIDGET;
 		ui::widget_id_t						_world_axes			 = NULL_WIDGET;
+		ui::widget_id_t						_axis_frames[6]		 = {NULL_WIDGET, NULL_WIDGET, NULL_WIDGET, NULL_WIDGET, NULL_WIDGET, NULL_WIDGET};
 		ui::widget_id_t						_empty_label		 = NULL_WIDGET;
 		u8									_resize_ticks		 = 0;
 	};

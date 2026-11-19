@@ -29,10 +29,22 @@ namespace sfg
 {
 	struct editor_world_view_settings_t
 	{
-		f32 grid_scale	   = 1.0f;
-		f32 snap_translate = 0.0f;
-		f32 snap_rotate	   = 0.0f;
-		f32 snap_scale	   = 0.0f;
+		static constexpr f32 CAMERA_SPEED_DEFAULT = 12.0f;
+		static constexpr f32 CAMERA_SPEED_MIN	  = 0.1f;
+		static constexpr f32 CAMERA_SPEED_MAX	  = 100.0f;
+
+		f32	 grid_scale			   = 1.0f;
+		f32	 snap_translate		   = 0.0f;
+		f32	 snap_rotate		   = 0.0f;
+		f32	 snap_scale			   = 0.0f;
+		f32	 camera_speed		   = CAMERA_SPEED_DEFAULT;
+		f32	 camera_pan_multiplier = 1.0f;
+		f32	 camera_wheel_speed	   = 1.0f;
+		bool snapping_enabled	   = false;
+		bool grid_enabled		   = false;
+		bool aabb_enabled		   = false;
+		bool physics_debug_enabled = false;
+		bool perf_metrics_enabled  = false;
 
 		bool operator==(const editor_world_view_settings_t&) const = default;
 	};

@@ -25,7 +25,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
-#include <sfg/core/math/math.hpp>
 #include <sfg/core/platform/process.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/engine/engine_runtime.hpp>
@@ -41,7 +40,6 @@ namespace sfg
 	void editor_project_settings_data_t::normalize(const editor_project_settings_data_t* previous)
 	{
 		project_settings.normalize(previous != nullptr ? &previous->project_settings : nullptr);
-		editor_camera_speed = math::clamp(editor_camera_speed, EDITOR_CAMERA_SPEED_MIN, EDITOR_CAMERA_SPEED_MAX);
 	}
 
 	editor_project_t editor_project_t::make_default_project(const char* path)
@@ -332,58 +330,6 @@ namespace sfg
 			.fields =
 				{
 					{.name = "last_world_guid", .display_name = "Last World GUID", .offset = offsetof(editor_project_settings_data_t, last_world_guid), .size = sizeof(sid_t), .flags = reflected_field_flag_no_ui, .type = reflected_value_type_e::u64},
-					{
-						.name		  = "editor_camera_speed",
-						.display_name = "Editor Camera Speed",
-						.tooltip	  = "Base movement speed of the editor fly camera in world units per second. Hold Shift to boost it.",
-						.offset		  = offsetof(editor_project_settings_data_t, editor_camera_speed),
-						.size		  = sizeof(f32),
-						.flags		  = reflected_field_flag_clamped,
-						.min_clamp	  = EDITOR_CAMERA_SPEED_MIN,
-						.max_clamp	  = EDITOR_CAMERA_SPEED_MAX,
-						.type		  = reflected_value_type_e::f32,
-					},
-					{
-						.name		  = "world_view_settings",
-						.display_name = "World View Settings",
-						.sub_type_id  = type_id_t<editor_world_view_settings_t>::value,
-						.offset		  = offsetof(editor_project_settings_data_t, world_view_settings),
-						.size		  = sizeof(editor_world_view_settings_t),
-						.flags		  = reflected_field_flag_no_ui,
-						.type		  = reflected_value_type_e::object,
-					},
-					{.name		   = "world_view_snapping_enabled",
-					 .display_name = "World View Snapping",
-					 .offset	   = offsetof(editor_project_settings_data_t, world_view_snapping_enabled),
-					 .size		   = sizeof(bool),
-					 .flags		   = reflected_field_flag_no_ui,
-					 .type		   = reflected_value_type_e::boolean},
-					{.name		   = "world_view_grid_enabled",
-					 .display_name = "World View Grid",
-					 .offset	   = offsetof(editor_project_settings_data_t, world_view_grid_enabled),
-					 .size		   = sizeof(bool),
-					 .flags		   = reflected_field_flag_no_ui,
-					 .type		   = reflected_value_type_e::boolean},
-					{.name		   = "world_view_aabb_enabled",
-					 .display_name = "World View AABB",
-					 .offset	   = offsetof(editor_project_settings_data_t, world_view_aabb_enabled),
-					 .size		   = sizeof(bool),
-					 .flags		   = reflected_field_flag_no_ui,
-					 .type		   = reflected_value_type_e::boolean},
-					{.name		   = "world_view_physics_debug_enabled",
-					 .display_name = "World View Physics Debug",
-					 .offset	   = offsetof(editor_project_settings_data_t, world_view_physics_debug_enabled),
-					 .size		   = sizeof(bool),
-					 .flags		   = reflected_field_flag_no_ui,
-					 .type		   = reflected_value_type_e::boolean},
-					{
-						.name		  = "world_view_perf_metrics_enabled",
-						.display_name = "World View Performance Metrics",
-						.offset		  = offsetof(editor_project_settings_data_t, world_view_perf_metrics_enabled),
-						.size		  = sizeof(bool),
-						.flags		  = reflected_field_flag_no_ui,
-						.type		  = reflected_value_type_e::boolean,
-					},
 					{.name		   = "project_settings",
 					 .display_name = "Project",
 					 .sub_type_id  = type_id_t<project_settings_t>::value,

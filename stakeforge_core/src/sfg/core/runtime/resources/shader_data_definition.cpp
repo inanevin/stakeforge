@@ -169,7 +169,9 @@ namespace sfg
 		j["name"] = definition.param_name;
 		j["type"] = shader_param_type_to_string(definition.type);
 		j["hint"] = shader_param_hint_to_string(definition.hint);
-		if (definition.type == shader_param_type_e::f32)
+		if (definition.type == shader_param_type_e::vec4)
+			j["default"] = definition.default_value;
+		else if (definition.type == shader_param_type_e::f32)
 		{
 			j["default"] = definition.default_value[0];
 			j["min"]	 = definition.min_value[0];
@@ -189,7 +191,12 @@ namespace sfg
 		definition.type = shader_param_type_from_string(j.value<string_t>("type", "invalid"));
 		definition.hint = shader_param_hint_from_string(j.value<string_t>("hint", "none"));
 		copy_definition_name_from_string(j.value<string_t>("name", {}), definition.param_name, sizeof(definition.param_name));
-		if (definition.type == shader_param_type_e::f32)
+		if (definition.type == shader_param_type_e::vec4)
+		{
+			const auto defaults = j.value<std::array<f32, 4>>("default", {});
+			SFG_MEMCPY(definition.default_value, defaults.data(), sizeof(definition.default_value));
+		}
+		else if (definition.type == shader_param_type_e::f32)
 		{
 			definition.default_value[0] = j.value<f32>("default", 0.0f);
 			definition.min_value[0]		= j.value<f32>("min", 0.0f);

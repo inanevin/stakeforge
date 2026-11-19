@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world_camera_orbit.hpp"
 #include "editor/world/editor_world_rendering.hpp"
 #include "editor/world/editor_world_util.hpp"
+#include "editor/editor_settings.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 
@@ -56,6 +57,8 @@ namespace sfg
 {
 #define EDITOR_WORLD_SELECTED_ENTITY_INITIAL_CAPACITY 256
 #define EDITOR_WORLD_PICK_RESULT_REQUEST_SHIFT		  32
+#define EDITOR_WORLD_CAMERA_AXIS_DEFAULT_DISTANCE	  8.0f
+#define EDITOR_WORLD_CAMERA_AXIS_FOCUS_PADDING		  1.1f
 
 	void editor_world_t::init(const world_config_t& init_config, editor_world_handle_t handle, editor_world_camera_type_e camera_type, editor_world_edit_type_e edit_type, editor_world_tick_callback_t tick_callback, void* tick_callback_user_data)
 	{
@@ -188,6 +191,7 @@ namespace sfg
 	{
 		SFG_ASSERT(_camera != nullptr);
 
+		_requested_camera_axis = editor_world_camera_axis_e::invalid;
 		_camera->pass_input(_world, {.reset = true});
 
 		ecs_component_table_t& disabled = _world.get_component_table<component_disabled_t>();
@@ -233,8 +237,48 @@ namespace sfg
 
 	void editor_world_t::tick_camera(f32 dt_seconds)
 	{
+		consume_camera_axis_request();
+
 		if (is_editor_control_enabled())
 			_camera->tick(_world, dt_seconds);
+	}
+
+	void editor_world_t::consume_camera_axis_request()
+	{
+		const editor_world_camera_axis_e axis = std::exchange(_requested_camera_axis, editor_world_camera_axis_e::invalid);
+		if (axis == editor_world_camera_axis_e::invalid)
+			return;
+		if (!is_editor_control_enabled())
+			return;
+
+		_input_controller.deactivate();
+		_world.update_world_transforms();
+
+		const vec3f_t					axes[]	  = {vec3f_t::right, vec3f_t::up, vec3f_t::forward, -vec3f_t::right, -vec3f_t::up, -vec3f_t::forward};
+		const vec3f_t					direction = axes[static_cast<u8>(axis)];
+		const vec3f_t					up		  = direction.y != 0.0f ? vec3f_t::forward * direction.y : vec3f_t::up;
+		const quat_t					rotation  = quat_t::look_at(direction, vec3f_t::zero, up);
+		const span_t<const entity_id_t> selected  = _edit_context.get_selected_entities();
+		vec3f_t							point	  = _world.get_entity_pos_local(_camera->get_entity());
+		f32								distance  = EDITOR_WORLD_CAMERA_AXIS_DEFAULT_DISTANCE;
+
+		if (selected.size != 0)
+		{
+			const aabb_t			  bounds	  = editor_world_util_t::get_focus_bounds(_world, selected);
+			const component_camera_t& camera	  = _world.get_component_table<component_camera_t>().get_as_const<component_camera_t>(_camera->get_entity());
+			const vec3f_t			  extent	  = bounds.bounds_half_extent;
+			const f32				  half_width  = vec3f_t::dot(vec3f_t::abs(rotation.get_right()), extent);
+			const f32				  half_height = vec3f_t::dot(vec3f_t::abs(rotation.get_up()), extent);
+			const f32				  half_depth  = vec3f_t::dot(vec3f_t::abs(direction), extent);
+			const f32				  tangent	  = math::tan(camera.fov_degrees * DEG_2_RAD * 0.5f);
+			const f32				  aspect	  = static_cast<f32>(_render_resolution.x) / static_cast<f32>(_render_resolution.y);
+
+			point	 = (bounds.bounds_min + bounds.bounds_max) * 0.5f;
+			distance = half_depth + math::max(half_height / tangent, half_width / (tangent * aspect)) * EDITOR_WORLD_CAMERA_AXIS_FOCUS_PADDING;
+			distance = math::max(distance, half_depth + camera.near_plane + 0.1f);
+		}
+
+		_camera->focus_on(_world, point, rotation, distance);
 	}
 
 	void editor_world_t::align_camera_to_selection()
@@ -281,7 +325,7 @@ namespace sfg
 
 		if (_edit_context.get_transform_snapping() == editor_transform_snapping_e::default_)
 		{
-			const editor_world_view_settings_t& settings = _edit_context.get_world_view_settings();
+			const editor_world_view_settings_t& settings = editor_settings_t::get().configurable.world_view_settings;
 			input.snap_translate						 = settings.snap_translate;
 			input.snap_rotate							 = settings.snap_rotate;
 			input.snap_scale							 = settings.snap_scale * 0.01f;
@@ -569,7 +613,7 @@ namespace sfg
 
 		data.pick_request = _pending_pick_request;
 		data.grid		  = {
-			.scale	 = _edit_context.get_world_view_settings().grid_scale,
+			.scale	 = editor_settings_t::get().configurable.world_view_settings.grid_scale,
 			.enabled = _edit_context.is_grid_enabled(),
 		};
 		data.gizmo		= {};

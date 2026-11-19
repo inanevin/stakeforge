@@ -20,9 +20,11 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "core/gfx/util/image_util.hpp"
+#include "core/common/packing.hpp"
 #include "core/data/ostream.hpp"
 #include "core/io/log.hpp"
 #include "core/math/vec2u16.hpp"
+#include "core/math/vec3f.hpp"
 #include "core/math/math.hpp"
 #include "core/gfx/common/texture_buffer.hpp"
 #include "core/memory/memory.hpp"
@@ -36,6 +38,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/vendor/stb/stb_image.h"
 #include "core/vendor/stb/stb_image_write.h"
 #include "core/vendor/stb/stb_image_resize.h"
+#include "core/vendor/um/umHalf.h"
 
 namespace sfg
 {
@@ -44,6 +47,106 @@ namespace sfg
 		void write_png_data(void* context, void* data, int size)
 		{
 			static_cast<ostream_t*>(context)->write_raw(static_cast<const u8*>(data), static_cast<size_t>(size));
+		}
+
+		const u16* get_cubemap_pixel(span_t<const texture_buffer_t> source, u8 face, i32 x, i32 y)
+		{
+			const i32 size = source[face].size.x;
+			if (x < 0 || y < 0 || x >= size || y >= size)
+			{
+				const vec3f_t direction = image_util_t::get_cubemap_direction(face, (x + 0.5f) / size, (y + 0.5f) / size);
+				const vec3f_t absolute	= {math::abs(direction.x), math::abs(direction.y), math::abs(direction.z)};
+				f32			  u			= 0.0f;
+				f32			  v			= 0.0f;
+				if (absolute.x >= absolute.y && absolute.x >= absolute.z)
+				{
+					face = direction.x >= 0.0f ? 0 : 1;
+					u	 = (direction.x >= 0.0f ? -direction.z : direction.z) / absolute.x;
+					v	 = -direction.y / absolute.x;
+				}
+				else if (absolute.y >= absolute.z)
+				{
+					face = direction.y >= 0.0f ? 2 : 3;
+					u	 = direction.x / absolute.y;
+					v	 = (direction.y >= 0.0f ? direction.z : -direction.z) / absolute.y;
+				}
+				else
+				{
+					face = direction.z >= 0.0f ? 4 : 5;
+					u	 = (direction.z >= 0.0f ? direction.x : -direction.x) / absolute.z;
+					v	 = -direction.y / absolute.z;
+				}
+
+				x = math::clamp(static_cast<i32>((u * 0.5f + 0.5f) * size), 0, size - 1);
+				y = math::clamp(static_cast<i32>((v * 0.5f + 0.5f) * size), 0, size - 1);
+			}
+
+			const texture_buffer_t& buffer = source[face];
+			return reinterpret_cast<const u16*>(buffer.pixels + static_cast<size_t>(y) * buffer.row_pitch) + x * 4;
+		}
+	}
+
+	vec3f_t image_util_t::get_cubemap_direction(u8 face, f32 u, f32 v)
+	{
+		u = u * 2.0f - 1.0f;
+		v = v * 2.0f - 1.0f;
+		switch (face)
+		{
+		case 0:
+			return vec3f_t(1.0f, -v, -u).normalized();
+		case 1:
+			return vec3f_t(-1.0f, -v, u).normalized();
+		case 2:
+			return vec3f_t(u, 1.0f, v).normalized();
+		case 3:
+			return vec3f_t(u, -1.0f, -v).normalized();
+		case 4:
+			return vec3f_t(u, -v, 1.0f).normalized();
+		default:
+			return vec3f_t(-u, -v, -1.0f).normalized();
+		}
+	}
+
+	void image_util_t::downsample_cubemap_rgba16f(span_t<const texture_buffer_t> source, span_t<texture_buffer_t> destination)
+	{
+		SFG_ASSERT(source.size == 6 && destination.size == 6);
+		const f32 scale = static_cast<f32>(source[0].size.x) / destination[0].size.x;
+
+		for (u8 face = 0; face < 6; ++face)
+		{
+			texture_buffer_t& buffer = destination[face];
+			SFG_ASSERT(source[face].bpp == 8 && buffer.bpp == 8);
+			SFG_ASSERT(source[face].size.x == source[face].size.y && buffer.size.x == buffer.size.y);
+			for (u16 y = 0; y < buffer.size.y; ++y)
+			{
+				const f32 center_y = (y + 0.5f) * scale - 0.5f;
+				for (u16 x = 0; x < buffer.size.x; ++x)
+				{
+					const f32 center_x	 = (x + 0.5f) * scale - 0.5f;
+					f32		  color[4]	 = {};
+					f32		  weight_sum = 0.0f;
+					for (i32 sy = static_cast<i32>(math::floor(center_y - scale)) + 1; sy < center_y + scale; ++sy)
+					{
+						const f32 weight_y = 1.0f - math::abs(sy - center_y) / scale;
+						for (i32 sx = static_cast<i32>(math::floor(center_x - scale)) + 1; sx < center_x + scale; ++sx)
+						{
+							const f32  weight = weight_y * (1.0f - math::abs(sx - center_x) / scale);
+							const u16* pixel  = get_cubemap_pixel(source, face, sx, sy);
+							for (u8 channel = 0; channel < 4; ++channel)
+							{
+								HalfFloat value = 0.0f;
+								value.GetBits() = pixel[channel];
+								color[channel] += static_cast<f32>(value) * weight;
+							}
+							weight_sum += weight;
+						}
+					}
+
+					u16* pixel = reinterpret_cast<u16*>(buffer.pixels + static_cast<size_t>(y) * buffer.row_pitch) + x * 4;
+					for (u8 channel = 0; channel < 4; ++channel)
+						pixel[channel] = packing_t::float_to_half(color[channel] / weight_sum);
+				}
+			}
 		}
 	}
 

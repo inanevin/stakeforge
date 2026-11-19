@@ -120,6 +120,10 @@ namespace sfg
 		void tick_camera(f32 dt_seconds);
 		void fit_camera_to_bounds(const aabb_t& bounds);
 		void align_camera_to_selection();
+		void request_camera_axis(editor_world_camera_axis_e axis)
+		{
+			_requested_camera_axis = axis;
+		}
 		void update_gizmo_hover(vec2f_t relative_position);
 		void clear_gizmo_hover();
 		bool begin_gizmo_action(vec2f_t relative_position);
@@ -218,6 +222,7 @@ namespace sfg
 		bool get_gizmo_input(editor_gizmo_input_t& input) const;
 		void build_camera_view(world_renderer_view_t& out_view) const;
 		void consume_entity_pick_result();
+		void consume_camera_axis_request();
 
 	private:
 		editor_world_snapshot_data_t _snapshot_slots[world_renderer_t::SNAPSHOT_SLOT_COUNT] = {};
@@ -228,6 +233,7 @@ namespace sfg
 		void*						 _tick_callback_user_data = nullptr;
 		editor_world_camera_t*		 _camera				  = nullptr;
 		editor_world_camera_type_e	 _camera_type			  = editor_world_camera_type_e::fly;
+		editor_world_camera_axis_e	 _requested_camera_axis	  = editor_world_camera_axis_e::invalid;
 
 		editor_world_render_context_t _render_context = {};
 

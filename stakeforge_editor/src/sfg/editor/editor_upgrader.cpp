@@ -29,6 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
+#include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/project/project_package_meta.hpp>
 #include <sfg/core/runtime/resources/audio.hpp>
 #include <sfg/core/runtime/resources/font.hpp>
@@ -81,7 +82,8 @@ namespace sfg
 			return false;
 		}
 
-		editor_settings_t loaded = {};
+		editor_settings_t loaded					  = {};
+		bool			  migrate_world_view_settings = false;
 
 		try
 		{
@@ -92,6 +94,40 @@ namespace sfg
 			}
 
 			json.get_to(loaded);
+
+			const nlohmann::json configurable = json.value("configurable", nlohmann::json::object());
+			migrate_world_view_settings		  = !configurable.contains("world_view_settings");
+			if (migrate_world_view_settings && !loaded.last_project_path.empty())
+			{
+				if (file_system_t::exists(loaded.last_project_path.c_str()))
+				{
+					const string_t		 project_text = file_system_t::read_file_as_string(loaded.last_project_path.c_str());
+					const nlohmann::json project_json = nlohmann::json::parse(project_text, nullptr, false);
+					if (project_json.is_discarded())
+					{
+						SFG_ERR("failed to parse project {0} while migrating editor view settings", loaded.last_project_path);
+						return false;
+					}
+
+					const nlohmann::json		  project_settings = project_json.value("settings", nlohmann::json::object());
+					const nlohmann::json		  view_settings	   = project_settings.value("world_view_settings", nlohmann::json::object());
+					editor_world_view_settings_t& view			   = loaded.configurable.world_view_settings;
+					const bool					  converted		   = reflection_registry_t::get().type_from_json(type_id_t<editor_world_view_settings_t>::value, &view, nullptr, view_settings);
+					if (!converted)
+					{
+						SFG_ERR("failed to migrate world view settings from project {0}", loaded.last_project_path);
+						return false;
+					}
+
+					view.camera_speed		   = project_settings.value<f32>("editor_camera_speed", view.camera_speed);
+					view.snapping_enabled	   = project_settings.value<bool>("world_view_snapping_enabled", view.snapping_enabled);
+					view.grid_enabled		   = project_settings.value<bool>("world_view_grid_enabled", view.grid_enabled);
+					view.aabb_enabled		   = project_settings.value<bool>("world_view_aabb_enabled", view.aabb_enabled);
+					view.physics_debug_enabled = project_settings.value<bool>("world_view_physics_debug_enabled", view.physics_debug_enabled);
+					view.perf_metrics_enabled  = project_settings.value<bool>("world_view_perf_metrics_enabled", view.perf_metrics_enabled);
+					loaded.configurable.normalize();
+				}
+			}
 		}
 		catch (const nlohmann::json::exception& error)
 		{
@@ -110,6 +146,12 @@ namespace sfg
 				SFG_ERR("invalid window size for panel {0} in editor settings {1}", editor_panel_type_to_string(static_cast<editor_panel_type_e>(i)), settings);
 				return false;
 			}
+		}
+
+		if (migrate_world_view_settings)
+		{
+			if (!loaded.save())
+				return false;
 		}
 
 		editor_settings_t::get() = std::move(loaded);

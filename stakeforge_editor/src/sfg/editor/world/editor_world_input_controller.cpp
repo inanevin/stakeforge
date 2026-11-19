@@ -21,10 +21,11 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/world/editor_world_input_controller.hpp"
+#include "editor/world/editor_world_util.hpp"
 #include "editor/assets/editor_asset_spawn.hpp"
 #include "editor/commands/editor_commands_entity.hpp"
 #include "editor/commands/editor_commands_world_view.hpp"
-#include "editor/editor_project.hpp"
+#include "editor/editor_settings.hpp"
 #include "editor/editor_surface_controller.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
 #include "editor/world/editor_world.hpp"
@@ -32,13 +33,12 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/data/frame_hash_map.hpp>
 #include <sfg/core/input/input_mappings.hpp>
 #include <sfg/core/io/assert.hpp>
+#include <sfg/core/io/log.hpp>
 #include <sfg/core/math/aabb.hpp>
 #include <sfg/core/platform/common_window.hpp>
 #include <sfg/core/platform/process.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/physics/physics_types.hpp>
-#include <sfg/core/runtime/resources/mesh.hpp>
-#include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/world/ecs.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/system_components.hpp>
@@ -50,7 +50,6 @@ namespace sfg
 	window_runtime_t*				 editor_world_input_controller_t::s_event_runtime			 = nullptr;
 
 #define EDITOR_WORLD_INPUT_CAMERA_BOOST_MULTIPLIER 8.0f
-#define EDITOR_WORLD_INPUT_FOCUS_POINT_HALF_EXTENT 0.5f
 #define EDITOR_WORLD_INPUT_VISIBILITY_CAPACITY	   64
 #define EDITOR_WORLD_INPUT_ASSET_DROP_DISTANCE	   5.0f
 
@@ -104,7 +103,8 @@ namespace sfg
 			return;
 		}
 
-		if (_world->get_camera_type() == editor_world_camera_type_e::orbit && process::is_key_down(static_cast<u16>(input_code::key_lshift)))
+		const bool shift_pressed = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift));
+		if (shift_pressed)
 		{
 			begin_camera_control(*s_event_runtime, true);
 			return;
@@ -319,9 +319,10 @@ namespace sfg
 		{
 			context.set_transform_snapping(context.get_transform_snapping() == editor_transform_snapping_e::default_ ? editor_transform_snapping_e::none : editor_transform_snapping_e::default_);
 
-			editor_project_t& project					 = editor_project_t::get();
-			project.settings.world_view_snapping_enabled = context.get_transform_snapping() == editor_transform_snapping_e::default_;
-			project.save(project._runtime.path.c_str());
+			editor_settings_t& settings								   = editor_settings_t::get();
+			settings.configurable.world_view_settings.snapping_enabled = context.get_transform_snapping() == editor_transform_snapping_e::default_;
+			if (!settings.save())
+				SFG_ERR("failed to save world view settings");
 		}
 		else
 			return false;
@@ -483,8 +484,12 @@ namespace sfg
 
 		if (ev.type == window_event_type_e::delta)
 		{
-			if (active->_camera_pan_control && !process::is_key_down(static_cast<u16>(input_code::key_lshift)))
-				return true;
+			if (active->_camera_pan_control)
+			{
+				const bool shift_pressed = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift));
+				if (!shift_pressed)
+					return true;
+			}
 
 			active->pass_camera_input({.mouse_delta = {static_cast<f32>(ev.value.x), static_cast<f32>(ev.value.y)}, .pan = active->_camera_pan_control});
 			return true;
@@ -581,9 +586,8 @@ namespace sfg
 			input.direction_delta.y = -sign;
 		else if (ev.button == static_cast<u16>(input_code::key_lshift) || ev.button == static_cast<u16>(input_code::key_rshift))
 		{
-			const f32 base_speed = editor_project_t::get().settings.editor_camera_speed;
-			input.set_move_speed = true;
-			input.move_speed	 = ev.sub_type == window_event_sub_type_e::press ? base_speed * EDITOR_WORLD_INPUT_CAMERA_BOOST_MULTIPLIER : base_speed;
+			input.set_move_speed_multiplier = true;
+			input.move_speed_multiplier		= ev.sub_type == window_event_sub_type_e::press ? EDITOR_WORLD_INPUT_CAMERA_BOOST_MULTIPLIER : 1.0f;
 		}
 		else
 			return false;
@@ -602,82 +606,8 @@ namespace sfg
 
 	void editor_world_input_controller_t::focus_selection()
 	{
-		const span_t<const entity_id_t> selected = _world->get_edit_context().get_selected_entities();
-
-		if (selected.size == 0)
-		{
-			const vec3f_t half_extent(EDITOR_WORLD_INPUT_FOCUS_POINT_HALF_EXTENT);
-
-			_world->fit_camera_to_bounds(aabb_t(-half_extent, half_extent));
-			return;
-		}
-
-		const world_t&				 world					= _world->get_world();
-		const ecs_component_table_t& transform_table		= world.get_component_table(type_id_t<component_system_transform_t>::value);
-		const ecs_component_table_t& mesh_renderer_table	= world.get_component_table(type_id_t<component_mesh_renderer_t>::value);
-		const ecs_component_table_t& skinned_renderer_table = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value);
-		resource_manager_t&			 resource_manager		= resource_manager_t::get();
-		vec3f_t						 bounds_min				= vec3f_t::zero;
-		vec3f_t						 bounds_max				= vec3f_t::zero;
-		bool						 has_bounds				= false;
-
-		for (size_t entity_index = 0; entity_index < selected.size; ++entity_index)
-		{
-			const entity_id_t					entity	  = selected.data[entity_index];
-			const component_system_transform_t& transform = transform_table.get_as_const<component_system_transform_t>(entity);
-			resource_handle_t					mesh	  = NULL_RESOURCE_HANDLE;
-
-			if (const component_mesh_renderer_t* renderer = mesh_renderer_table.find_as_const<component_mesh_renderer_t>(entity))
-				mesh = renderer->mesh;
-			else if (const component_skinned_mesh_renderer_t* renderer = skinned_renderer_table.find_as_const<component_skinned_mesh_renderer_t>(entity))
-				mesh = renderer->mesh;
-
-			const mesh_internals_t* mesh_internals = mesh == NULL_RESOURCE_HANDLE ? nullptr : resource_manager.find_internals<mesh_internals_t>(mesh);
-
-			if (mesh_internals == nullptr)
-			{
-				const vec3f_t point_min = transform.abs_pos - vec3f_t(EDITOR_WORLD_INPUT_FOCUS_POINT_HALF_EXTENT);
-				const vec3f_t point_max = transform.abs_pos + vec3f_t(EDITOR_WORLD_INPUT_FOCUS_POINT_HALF_EXTENT);
-
-				if (!has_bounds)
-				{
-					bounds_min = point_min;
-					bounds_max = point_max;
-					has_bounds = true;
-				}
-				else
-				{
-					bounds_min = vec3f_t::min(bounds_min, point_min);
-					bounds_max = vec3f_t::max(bounds_max, point_max);
-				}
-
-				continue;
-			}
-
-			for (u8 corner_index = 0; corner_index < 8; ++corner_index)
-			{
-				const vec3f_t local_corner{
-					(corner_index & 1) != 0 ? mesh_internals->local_bounds.bounds_max.x : mesh_internals->local_bounds.bounds_min.x,
-					(corner_index & 2) != 0 ? mesh_internals->local_bounds.bounds_max.y : mesh_internals->local_bounds.bounds_min.y,
-					(corner_index & 4) != 0 ? mesh_internals->local_bounds.bounds_max.z : mesh_internals->local_bounds.bounds_min.z,
-				};
-				const vec3f_t world_corner = transform.abs_mat * local_corner;
-
-				if (!has_bounds)
-				{
-					bounds_min = world_corner;
-					bounds_max = world_corner;
-					has_bounds = true;
-				}
-				else
-				{
-					bounds_min = vec3f_t::min(bounds_min, world_corner);
-					bounds_max = vec3f_t::max(bounds_max, world_corner);
-				}
-			}
-		}
-
-		_world->fit_camera_to_bounds(aabb_t(bounds_min, bounds_max));
+		const aabb_t bounds = editor_world_util_t::get_focus_bounds(_world->get_world(), _world->get_edit_context().get_selected_entities());
+		_world->fit_camera_to_bounds(bounds);
 	}
 
 	void editor_world_input_controller_t::hide(span_t<const entity_id_t> entities)
