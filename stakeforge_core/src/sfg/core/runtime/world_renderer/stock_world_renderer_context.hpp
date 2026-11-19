@@ -88,7 +88,7 @@ namespace sfg
 		f32			environment_intensity				   = 1.0f;
 		gpu_index_t brdf_lut_index						   = NULL_GPU_INDEX;
 		u32			debug_cluster_heatmap				   = 0;
-		u32			pad									   = 0;
+		gpu_index_t main_view_data_index				   = NULL_GPU_INDEX;
 	};
 
 	struct stock_world_renderer_render_pass_data_fog_gpu_t

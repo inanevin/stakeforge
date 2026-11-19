@@ -51,7 +51,7 @@ namespace sfg
 #define EDITOR_CONSTRAINT_GIZMO_CONE_LENGTH		  0.65f
 #define EDITOR_CONSTRAINT_GIZMO_UNBOUNDED_LIMIT	  999999.0f
 #define EDITOR_PHYSICS_DEFAULT_CONVEX_RADIUS	  0.05f
-#define EDITOR_WORLD_COMPONENT_ICON_SIZE_PX		  42.0f
+#define EDITOR_WORLD_COMPONENT_ICON_SIZE_PX		  96.0f
 #define EDITOR_WORLD_COMPONENT_ICON_GAP_PX		  4.0f
 #define EDITOR_WORLD_ICON_AUDIO					  "editor/resources/textures/icon_audio.png"_hs
 #define EDITOR_WORLD_ICON_BULB					  "editor/resources/textures/icon_bulb.png"_hs

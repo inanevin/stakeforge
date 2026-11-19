@@ -170,8 +170,9 @@ float4 PSMain(vs_output input) : SV_TARGET
 	surface.roughness = roughness;
 	surface.metallic = metallic;
 
+	render_pass_data_view main_view_data = sfg_get_cbv<render_pass_data_view>(lighting_data.main_view_data_index);
 	scene_lighting_data scene;
-	scene.view = view_data.view;
+	scene.view = main_view_data.view;
 	scene.light_counts = lighting_data.light_counts;
 
 	// let the world lights do their thing
@@ -192,7 +193,6 @@ float4 PSMain(vs_output input) : SV_TARGET
 	{
 		lighting += evaluate_reflection_probe_lighting(
 			surface,
-			view_data.camera_pos.xyz,
 			reflection_probe_buffer,
 			lighting_data.reflection_probe_count,
 			lighting_data.brdf_lut_index,

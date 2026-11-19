@@ -49,12 +49,12 @@ namespace sfg
 		vec3f_t												 pos					= vec3f_t::zero;
 		f32													 specular_intensity		= 1.0f;
 		vec3f_t												 prev_scale				= vec3f_t::one;
-		f32													 blend_distance			= 1.0f;
 		vec3f_t												 scale					= vec3f_t::one;
 		f32													 resolution				= 256.0f;
 		vec3f_t												 extents				= {5.0f, 5.0f, 5.0f};
 		f32													 max_distance			= 0.0f;
 		f32													 near_plane				= 0.1f;
+		f32													 far_plane				= 1000.0f;
 		u32													 stable_id				= UINT32_MAX;
 		u32													 generation				= 0;
 		u32													 realtime_tick_interval = 30;

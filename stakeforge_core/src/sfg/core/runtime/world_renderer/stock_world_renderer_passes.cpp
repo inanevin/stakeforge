@@ -706,6 +706,87 @@ namespace sfg
 		BEGIN_DEBUG_EVENT((&backend), command_buffer, "world_reflection_specular_prefilter");
 		backend.cmd_bind_pipeline_compute(command_buffer, {.pipeline = reflection_context.get_specular_prefilter_shader()});
 
+		struct reflection_filter_constants_t
+		{
+			gpu_index_t source_texture_index	  = NULL_GPU_INDEX;
+			gpu_index_t destination_texture_index = NULL_GPU_INDEX;
+			u32			destination_size		  = 0;
+			u32			sample_count			  = 0;
+			f32			roughness				  = 0.0f;
+			u32			source_size				  = 0;
+			u32			downsample_mip			  = 0;
+		};
+
+		// build radiance mips with the specular texture as scratch
+		for (u8 mip = 1; mip < allocation.specular_mip_count; ++mip)
+		{
+			const u32							mip_size = std::max<u32>(1, static_cast<u32>(allocation.resolution) >> mip);
+			const reflection_filter_constants_t constants{
+				.source_texture_index	   = allocation.radiance_texture_index,
+				.destination_texture_index = allocation.specular_texture_uav_indices[mip],
+				.destination_size		   = mip_size,
+				.source_size			   = allocation.resolution,
+				.downsample_mip			   = mip,
+			};
+			backend.cmd_bind_constants_compute(command_buffer, {.data = &constants, .offset = constant_rp0, .count = 7, .param_index = 0});
+			backend.cmd_dispatch(command_buffer, {.group_size_x = (mip_size + 7) / 8, .group_size_y = (mip_size + 7) / 8, .group_size_z = STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT});
+
+			const barrier_t copy_barriers[2] = {
+				{
+					.from_states	= resource_state_uav,
+					.to_states		= resource_state_copy_source,
+					.texture		= allocation.specular_texture,
+					.flags			= barrier_flags::baf_is_texture,
+					.base_mip_level = mip,
+					.mip_count		= 1,
+				},
+				{
+					.from_states	= resource_state_non_ps_resource,
+					.to_states		= resource_state_copy_dest,
+					.texture		= allocation.radiance_texture,
+					.flags			= barrier_flags::baf_is_texture,
+					.base_mip_level = mip,
+					.mip_count		= 1,
+				},
+			};
+			backend.cmd_barrier(command_buffer, {.barriers = copy_barriers, .barrier_count = 2});
+
+			for (u8 face = 0; face < STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT; ++face)
+			{
+				backend.cmd_copy_texture_to_texture(command_buffer,
+													{
+														.source					= allocation.specular_texture,
+														.destination			= allocation.radiance_texture,
+														.source_layer			= face,
+														.destination_layer		= face,
+														.source_mip				= mip,
+														.source_total_mips		= allocation.specular_mip_count,
+														.destination_mip		= mip,
+														.destination_total_mips = allocation.specular_mip_count,
+													});
+			}
+
+			const barrier_t filter_barriers[2] = {
+				{
+					.from_states	= resource_state_copy_source,
+					.to_states		= resource_state_uav,
+					.texture		= allocation.specular_texture,
+					.flags			= barrier_flags::baf_is_texture,
+					.base_mip_level = mip,
+					.mip_count		= 1,
+				},
+				{
+					.from_states	= resource_state_copy_dest,
+					.to_states		= resource_state_non_ps_resource,
+					.texture		= allocation.radiance_texture,
+					.flags			= barrier_flags::baf_is_texture,
+					.base_mip_level = mip,
+					.mip_count		= 1,
+				},
+			};
+			backend.cmd_barrier(command_buffer, {.barriers = filter_barriers, .barrier_count = 2});
+		}
+
 		const u32 sample_count = capture_mode == stock_world_renderer_reflection_probe_capture_mode_e::realtime ? STOCK_WORLD_RENDERER_REFLECTION_REALTIME_SPECULAR_SAMPLE_COUNT : STOCK_WORLD_RENDERER_REFLECTION_SPECULAR_SAMPLE_COUNT;
 
 		for (u8 mip = 0; mip < allocation.specular_mip_count; ++mip)
@@ -713,15 +794,7 @@ namespace sfg
 			const u32 mip_size	= std::max<u32>(1, static_cast<u32>(allocation.resolution) >> mip);
 			const f32 roughness = allocation.specular_mip_count > 1 ? static_cast<f32>(mip) / static_cast<f32>(allocation.specular_mip_count - 1) : 0.0f;
 
-			const struct
-			{
-				gpu_index_t source_texture_index	  = NULL_GPU_INDEX;
-				gpu_index_t destination_texture_index = NULL_GPU_INDEX;
-				u32			destination_size		  = 0;
-				u32			sample_count			  = 0;
-				f32			roughness				  = 0.0f;
-				u32			source_size				  = 0;
-			} constants = {
+			const reflection_filter_constants_t constants{
 				.source_texture_index	   = allocation.radiance_texture_index,
 				.destination_texture_index = allocation.specular_texture_uav_indices[mip],
 				.destination_size		   = mip_size,
@@ -730,7 +803,7 @@ namespace sfg
 				.source_size			   = allocation.resolution,
 			};
 
-			backend.cmd_bind_constants_compute(command_buffer, {.data = &constants, .offset = constant_rp0, .count = 6, .param_index = 0});
+			backend.cmd_bind_constants_compute(command_buffer, {.data = &constants, .offset = constant_rp0, .count = 7, .param_index = 0});
 			backend.cmd_dispatch(command_buffer,
 								 {
 									 .group_size_x = (mip_size + 7) / 8,

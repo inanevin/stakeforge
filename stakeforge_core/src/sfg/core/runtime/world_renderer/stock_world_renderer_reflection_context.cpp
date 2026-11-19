@@ -70,6 +70,9 @@ namespace sfg
 		_config							   = other._config;
 		other._config					   = {};
 
+		_next_capture_index		  = other._next_capture_index;
+		other._next_capture_index = 0;
+
 		return *this;
 	}
 
@@ -180,6 +183,7 @@ namespace sfg
 		_diffuse_sh_buffer_index	 = NULL_GPU_INDEX;
 		_diffuse_sh_buffer_uav_index = NULL_GPU_INDEX;
 		_config						 = {};
+		_next_capture_index			 = 0;
 	}
 
 	void stock_world_renderer_reflection_context_t::begin_allocations()
@@ -246,6 +250,9 @@ namespace sfg
 
 		const vec2u16_t texture_size = {resolution, resolution};
 
+		const u8 specular_mip_count = image_util_t::calculate_mip_levels(resolution, resolution);
+		SFG_ASSERT(specular_mip_count + 1 <= TEXTURE_MAX_VIEWS);
+
 		texture_desc_t radiance_desc = {};
 		radiance_desc.texture_format = format_e::r16g16b16a16_sfloat;
 		radiance_desc.initial_states = resource_state_common;
@@ -253,15 +260,13 @@ namespace sfg
 		radiance_desc.flags			 = texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d | texture_flags::tf_cubemap;
 		radiance_desc.view_count	 = STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT + 1;
 		radiance_desc.array_length	 = STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT;
+		radiance_desc.mip_levels	 = specular_mip_count;
 
 		for (u8 face = 0; face < STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT; ++face)
 			radiance_desc.views[face] = {.type = view_type::render_target, .base_arr_level = face, .level_count = 1};
 
 		radiance_desc.views[STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT] = {.type = view_type::sampled, .base_arr_level = 0, .level_count = STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT, .mip_count = 0, .is_cubemap = 1};
 		radiance_desc.set_name("world_reflection_probe_radiance");
-
-		const u8 specular_mip_count = image_util_t::calculate_mip_levels(resolution, resolution);
-		SFG_ASSERT(specular_mip_count + 1 <= TEXTURE_MAX_VIEWS);
 
 		texture_desc_t specular_desc = {};
 		specular_desc.texture_format = format_e::r16g16b16a16_sfloat;

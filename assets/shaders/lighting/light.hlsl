@@ -57,7 +57,7 @@ static const uint SFG_GPU_REFLECTION_PROBE_FLAG_GLOBAL = 1u << 0;
 
 struct gpu_reflection_probe
 {
-	float4 position_blend_distance;
+	float4 position;
 	float4 rotation;
 	float4 extents_diffuse_intensity;
 	float specular_intensity;
@@ -477,7 +477,7 @@ float3 world_to_reflection_probe_direction(float3 direction, gpu_reflection_prob
 }
 
 uint find_reflection_probe(
-	float3 camera_position,
+	float3 world_position,
 	StructuredBuffer<gpu_reflection_probe> reflection_probe_buffer,
 	uint reflection_probe_count)
 {
@@ -485,7 +485,7 @@ uint find_reflection_probe(
 	uint local_probe_index = SFG_INVALID_GPU_INDEX;
 	float local_probe_distance = 3.402823466e+38;
 
-	// prefer the nearest local volume containing the camera
+	// prefer the nearest local volume containing the surface
 	[loop]
 	for (uint i = 0; i < reflection_probe_count; ++i)
 	{
@@ -499,12 +499,12 @@ uint find_reflection_probe(
 			continue;
 		}
 
-		const float3 local_camera_position = world_to_reflection_probe_direction(camera_position - probe.position_blend_distance.xyz, probe);
+		const float3 local_position = world_to_reflection_probe_direction(world_position - probe.position.xyz, probe);
 
-		if (any(abs(local_camera_position) > probe.extents_diffuse_intensity.xyz))
+		if (any(abs(local_position) > probe.extents_diffuse_intensity.xyz))
 			continue;
 
-		const float3 normalized_position = local_camera_position / max(probe.extents_diffuse_intensity.xyz, 0.0001.xxx);
+		const float3 normalized_position = local_position / max(probe.extents_diffuse_intensity.xyz, 0.0001.xxx);
 		const float normalized_distance = dot(normalized_position, normalized_position);
 
 		if (normalized_distance < local_probe_distance)
@@ -531,7 +531,7 @@ float3 evaluate_reflection_probe_diffuse(gpu_reflection_probe probe, float3 norm
 	if (probe.diffuse_sh_buffer_index == SFG_INVALID_GPU_INDEX || probe.diffuse_sh_coefficient_offset == SFG_INVALID_GPU_INDEX)
 		return 0.0.xxx;
 
-	StructuredBuffer<float4> diffuse_sh_buffer = sfg_get_ssbo<float4>(probe.diffuse_sh_buffer_index);
+	StructuredBuffer<float4> diffuse_sh_buffer = sfg_get_ssbo<float4>(NonUniformResourceIndex(probe.diffuse_sh_buffer_index));
 	float3 probe_normal = world_to_reflection_probe_direction(normal, probe);
 	probe_normal.z = -probe_normal.z;
 	const float basis[9] = {
@@ -556,7 +556,6 @@ float3 evaluate_reflection_probe_diffuse(gpu_reflection_probe probe, float3 norm
 
 float3 evaluate_reflection_probe_lighting(
 	surface_lighting_data surface,
-	float3 camera_position,
 	StructuredBuffer<gpu_reflection_probe> reflection_probe_buffer,
 	uint reflection_probe_count,
 	uint brdf_lut_index,
@@ -565,7 +564,7 @@ float3 evaluate_reflection_probe_lighting(
 	if (reflection_probe_count == 0 || brdf_lut_index == SFG_INVALID_GPU_INDEX)
 		return 0.0.xxx;
 
-	const uint probe_index = find_reflection_probe(camera_position, reflection_probe_buffer, reflection_probe_count);
+	const uint probe_index = find_reflection_probe(surface.world_pos, reflection_probe_buffer, reflection_probe_count);
 
 	if (probe_index == SFG_INVALID_GPU_INDEX)
 		return 0.0.xxx;
@@ -582,9 +581,29 @@ float3 evaluate_reflection_probe_lighting(
 	// sample the prefiltered specular lobe with the shared BRDF integration LUT
 	if (probe.specular_texture_index != SFG_INVALID_GPU_INDEX && probe.specular_mip_count != 0)
 	{
-		TextureCube<float4> specular_texture = sfg_get_texture<TextureCube<float4> >(probe.specular_texture_index);
+		TextureCube<float4> specular_texture = sfg_get_texture_non_uniform<TextureCube<float4> >(probe.specular_texture_index);
 		Texture2D<float4> brdf_lut = sfg_get_texture<Texture2D<float4> >(brdf_lut_index);
 		float3 reflection_direction = world_to_reflection_probe_direction(reflect(-surface.view_direction, surface.normal), probe);
+
+		if ((probe.flags & SFG_GPU_REFLECTION_PROBE_FLAG_GLOBAL) == 0)
+		{
+			const float3 local_position = world_to_reflection_probe_direction(surface.world_pos - probe.position.xyz, probe);
+			const float3 extents = probe.extents_diffuse_intensity.xyz;
+			float exit_distance = 3.402823466e+38;
+
+			[unroll]
+			for (uint axis = 0; axis < 3; ++axis)
+			{
+				if (reflection_direction[axis] != 0.0)
+				{
+					const float exit_plane = reflection_direction[axis] > 0.0 ? extents[axis] : -extents[axis];
+					exit_distance = min(exit_distance, (exit_plane - local_position[axis]) / reflection_direction[axis]);
+				}
+			}
+
+			reflection_direction = local_position + exit_distance * reflection_direction;
+		}
+
 		reflection_direction.z = -reflection_direction.z;
 		const float mip_level = surface.roughness * float(probe.specular_mip_count - 1);
 		const float3 prefiltered = specular_texture.SampleLevel(reflection_sampler, reflection_direction, mip_level).rgb;

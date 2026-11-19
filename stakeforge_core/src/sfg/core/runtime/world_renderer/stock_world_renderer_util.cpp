@@ -401,9 +401,7 @@ namespace sfg
 
 		const vec3f_t  pos				 = vec3f_t::lerp(reflection_probe.prev_pos, reflection_probe.pos, interpolation_alpha);
 		const quat_t   rot				 = quat_t::slerp(reflection_probe.prev_rot, reflection_probe.rot, interpolation_alpha);
-		const vec3f_t  scale			 = vec3f_t::lerp(reflection_probe.prev_scale, reflection_probe.scale, interpolation_alpha);
-		const vec3f_t  extents			 = vec3f_t::abs(reflection_probe.extents * scale);
-		const f32	   far_plane		 = math::max(extents.magnitude(), reflection_probe.near_plane + 0.01f);
+		const f32	   far_plane		 = math::max(reflection_probe.far_plane, reflection_probe.near_plane + 0.01f);
 		const u32	   cluster_count_x	 = (static_cast<u32>(allocation.resolution) + STOCK_WORLD_RENDERER_CLUSTER_TILE_SIZE - 1) / STOCK_WORLD_RENDERER_CLUSTER_TILE_SIZE;
 		const u32	   cluster_count_y	 = cluster_count_x;
 		const u32	   cluster_count	 = cluster_count_x * cluster_count_y * STOCK_WORLD_RENDERER_CLUSTER_DEPTH_SLICE_COUNT;
@@ -501,18 +499,16 @@ namespace sfg
 			// if not global, won't be sampled by main camera.
 			if (reflection_probe.is_global == 0)
 			{
-				const vec3f_t influence_extents = extents + vec3f_t::one * reflection_probe.blend_distance;
-
 				if (reflection_probe.max_distance > 0.0f)
 				{
 					const vec3f_t local_camera_offset = rot.conjugate() * (main_camera_view.pos - pos);
-					const vec3f_t bounds_distance	  = vec3f_t::max(vec3f_t::abs(local_camera_offset) - influence_extents, vec3f_t::zero);
+					const vec3f_t bounds_distance	  = vec3f_t::max(vec3f_t::abs(local_camera_offset) - extents, vec3f_t::zero);
 
 					if (bounds_distance.magnitude_sqr() > reflection_probe.max_distance * reflection_probe.max_distance)
 						continue;
 				}
 
-				const aabb_t   influence_bounds(-influence_extents, influence_extents);
+				const aabb_t   influence_bounds(-extents, extents);
 				const mat3x3_t rotation_matrix = mat3x3_t::rotation(rot);
 
 				if (frustum_t::test(main_camera_view.frustum, influence_bounds, rotation_matrix, pos) == frustum_result::outside)
@@ -523,7 +519,7 @@ namespace sfg
 
 			// buffer will be used for sampling
 			reflection_probe_buffer[prep_data.reflection_probe_count] = {
-				.position_blend_distance	   = {pos.x, pos.y, pos.z, reflection_probe.blend_distance},
+				.position					   = {pos.x, pos.y, pos.z, 0.0f},
 				.rotation					   = {rot.x, rot.y, rot.z, rot.w},
 				.extents_diffuse_intensity	   = {extents.x, extents.y, extents.z, reflection_probe.diffuse_intensity},
 				.specular_intensity			   = reflection_probe.specular_intensity,
@@ -550,15 +546,22 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		// find he first probe that wants to be rendered.
+		// find the next probe that wants to be rendered.
 		stock_world_renderer_reflection_context_t&	  reflection_context	= ctx.get_reflection_context();
 		stock_world_renderer_reflection_allocation_t* reflection_allocation = nullptr;
 
+		const u16 allocation_count	 = reflection_context.get_probe_max();
+		u16		  next_capture_index = reflection_context.get_next_capture_index();
+
 		out_reflection_probe = nullptr;
 
-		for (u16 allocation_index = 0; allocation_index < reflection_context.get_probe_max(); ++allocation_index)
+		for (u16 scanned_count = 0; scanned_count < allocation_count; ++scanned_count)
 		{
-			stock_world_renderer_reflection_allocation_t& candidate = reflection_context.get_allocation(allocation_index);
+			stock_world_renderer_reflection_allocation_t& candidate = reflection_context.get_allocation(next_capture_index);
+			++next_capture_index;
+
+			if (next_capture_index == allocation_count)
+				next_capture_index = 0;
 
 			if (candidate.pending_render == 0)
 				continue;
@@ -588,6 +591,8 @@ namespace sfg
 
 		reflection_allocation->pending_render = 0;
 		reflection_allocation->ready		  = 1;
+
+		reflection_context.set_next_capture_index(next_capture_index);
 
 		return reflection_allocation;
 	}
@@ -1223,6 +1228,7 @@ namespace sfg
 			.environment_intensity					= snapshot.environment.intensity,
 			.brdf_lut_index							= render_resources.get_texture_gpu_index(render_resources.get_brdf_lut(), 0),
 			.debug_cluster_heatmap					= snapshot.environment.debug_cluster_heatmap,
+			.main_view_data_index					= ctx.get_view_render_pass_data_index(frame_index),
 		};
 
 		SFG_MEMCPY(ctx.get_mapped_lighting_render_pass_data(frame_index), &lighting_render_pass_data, sizeof(stock_world_renderer_render_pass_data_lighting_gpu_t));

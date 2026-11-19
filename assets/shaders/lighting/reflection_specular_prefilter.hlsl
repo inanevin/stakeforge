@@ -97,6 +97,41 @@ void CSMain(uint3 dispatch_id : SV_DispatchThreadID)
     const float2 uv = (float2(dispatch_id.xy) + 0.5) / float(destination_size);
     const float3 normal = cubemap_direction(dispatch_id.z, uv);
 
+    const uint downsample_mip = sfg_constant_rp6;
+
+    if (downsample_mip != 0)
+    {
+        const uint source_mip = downsample_mip - 1;
+        const uint source_mip_size = max(1u, source_size >> source_mip);
+
+        if (source_mip_size == destination_size * 2)
+        {
+            destination[dispatch_id] = float4(source.SampleLevel(smp_linear, normal, float(source_mip)).rgb, 1.0);
+            return;
+        }
+
+        const float scale = float(source_mip_size) / float(destination_size);
+        const float2 footprint_min = float2(dispatch_id.xy) * scale;
+        const float2 footprint_max = float2(dispatch_id.xy + 1) * scale;
+        const uint2 first_texel = uint2(floor(footprint_min));
+        const uint2 end_texel = min(uint2(ceil(footprint_max)), source_mip_size.xx);
+        float3 color = 0.0;
+
+        for (uint y = first_texel.y; y < end_texel.y; ++y)
+        {
+            for (uint x = first_texel.x; x < end_texel.x; ++x)
+            {
+                const float2 texel = float2(x, y);
+                const float2 overlap = min(texel + 1.0, footprint_max) - max(texel, footprint_min);
+                const float3 direction = cubemap_direction(dispatch_id.z, (texel + 0.5) / float(source_mip_size));
+                color += source.SampleLevel(smp_linear, direction, float(source_mip)).rgb * overlap.x * overlap.y;
+            }
+        }
+
+        destination[dispatch_id] = float4(color / (scale * scale), 1.0);
+        return;
+    }
+
     if (roughness == 0.0)
     {
         destination[dispatch_id] = float4(source.SampleLevel(smp_linear, normal, 0.0).rgb, 1.0);

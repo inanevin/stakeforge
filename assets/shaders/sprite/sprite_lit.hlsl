@@ -112,8 +112,9 @@ float4 PSMain(vs_output IN) : SV_TARGET
     surface.roughness = 1.0;
     surface.metallic = 0.0;
 
+    render_pass_data_view main_view_data = sfg_get_cbv<render_pass_data_view>(lighting_data.main_view_data_index);
     scene_lighting_data scene;
-    scene.view = view_data.view;
+    scene.view = main_view_data.view;
     scene.light_counts = lighting_data.light_counts;
 
     float3 final_color = lighting_data.ambient_color.rgb * color.rgb;
@@ -133,7 +134,6 @@ float4 PSMain(vs_output IN) : SV_TARGET
     {
         final_color += evaluate_reflection_probe_lighting(
             surface,
-            view_data.camera_pos.xyz,
             reflection_probe_buffer,
             lighting_data.reflection_probe_count,
             lighting_data.brdf_lut_index,

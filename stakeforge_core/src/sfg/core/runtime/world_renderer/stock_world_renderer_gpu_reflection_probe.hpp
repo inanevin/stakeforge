@@ -35,7 +35,7 @@ namespace sfg
 
 	struct stock_world_renderer_gpu_reflection_probe_t
 	{
-		vec4f_t		position_blend_distance		  = vec4f_t::zero;
+		vec4f_t		position					  = vec4f_t::zero;
 		vec4f_t		rotation					  = {0.0f, 0.0f, 0.0f, 1.0f};
 		vec4f_t		extents_diffuse_intensity	  = vec4f_t::zero;
 		f32			specular_intensity			  = 0.0f;

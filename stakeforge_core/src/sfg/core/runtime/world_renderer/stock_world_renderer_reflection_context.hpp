@@ -168,6 +168,16 @@ namespace sfg
 			return _config.allocation_max;
 		}
 
+		inline u16 get_next_capture_index() const
+		{
+			return _next_capture_index;
+		}
+
+		inline void set_next_capture_index(u16 index)
+		{
+			_next_capture_index = index;
+		}
+
 		inline stock_world_renderer_reflection_allocation_t& get_allocation(u16 index)
 		{
 			return _allocations[index];
@@ -198,5 +208,6 @@ namespace sfg
 		gpu_index_t											 _diffuse_sh_buffer_index										   = NULL_GPU_INDEX;
 		gpu_index_t											 _diffuse_sh_buffer_uav_index									   = NULL_GPU_INDEX;
 		stock_world_renderer_reflection_context_config_t	 _config														   = {};
+		u16													 _next_capture_index											   = 0;
 	};
 }

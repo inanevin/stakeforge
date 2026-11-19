@@ -71,7 +71,7 @@ struct render_pass_data_lighting
     float environment_intensity;
     uint brdf_lut_index;
     uint debug_cluster_heatmap;
-    uint pad;
+    uint main_view_data_index;
 };
 
 struct render_pass_data_fog
