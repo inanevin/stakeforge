@@ -59,6 +59,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/world/world.hpp>
 #include <sfg/core/runtime/world/world_component_util.hpp>
 #include <sfg/core/runtime/world/world_init_config.hpp>
+#include <sfg/core/runtime/world_renderer/world_renderer_snapshot_timing.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 #include <tracy/Tracy.hpp>
 
@@ -77,8 +78,6 @@ namespace sfg
 
 		_previous_time_us = time_t::get_cpu_microseconds();
 		_accumulator_us	  = 0;
-		_last_fixed_step_us.store(_previous_time_us, std::memory_order_relaxed);
-		_fixed_step_us.store(0, std::memory_order_relaxed);
 	}
 
 	void editor_world_controller_t::uninit()
@@ -99,9 +98,7 @@ namespace sfg
 
 		_previous_time_us = 0;
 		_accumulator_us	  = 0;
-		_last_fixed_step_us.store(0, std::memory_order_relaxed);
-		_fixed_step_us.store(0, std::memory_order_relaxed);
-		s_instance = nullptr;
+		s_instance		  = nullptr;
 	}
 
 	editor_world_handle_t editor_world_controller_t::create_world(const world_config_t& init_config, editor_world_camera_type_e camera_type, editor_world_edit_type_e edit_type, editor_world_tick_callback_t tick_callback, void* tick_callback_user_data)
@@ -220,8 +217,6 @@ namespace sfg
 		if (_worlds.empty())
 			return false;
 
-		_render_alpha = calculate_render_alpha();
-
 		for (editor_world_t* world : _worlds)
 			world->get_world_renderer().acquire_snapshot();
 
@@ -237,8 +232,12 @@ namespace sfg
 		if (_worlds.empty())
 			return false;
 
+		const i64 now_us = time_t::get_cpu_microseconds();
 		for (editor_world_t* world : _worlds)
-			world->render(_render_alpha, frame_index, global_cbv_index, global_layout);
+		{
+			const f32 alpha = world->get_world_renderer().get_render_snapshot_timing().calculate_alpha(now_us);
+			world->render(alpha, frame_index, global_cbv_index, global_layout);
+		}
 
 		gfx_backend& backend = gfx_backend::get();
 
@@ -290,16 +289,9 @@ namespace sfg
 			}
 
 			_play_session.step(dt_seconds);
-
-			_fixed_step_us.store(fixed_us, std::memory_order_relaxed);
-			_last_fixed_step_us.store(now - _accumulator_us, std::memory_order_release);
 		}
 		else
-		{
 			_accumulator_us = 0;
-			_fixed_step_us.store(0, std::memory_order_relaxed);
-			_last_fixed_step_us.store(now, std::memory_order_release);
-		}
 
 		for (auto it = _worlds.begin_handle(); it != _worlds.end_handle(); ++it)
 		{
@@ -317,15 +309,24 @@ namespace sfg
 
 			world_t& world = editor_world->get_world();
 
-			world.tick_finalize();
+			world.update();
 			editor_world->draw_debug();
 			world.get_debug_draw().debug_draw_missing_resources(world);
 		}
 
 		resource_manager_t::get().flush_material_updates();
 
-		for (editor_world_t* editor_world : _worlds)
-			editor_world->produce_snapshot();
+		const world_renderer_snapshot_timing_t timing{
+			.last_fixed_step_us = now - _accumulator_us,
+			.fixed_step_us		= fixed_us,
+		};
+		for (auto it = _worlds.begin_handle(); it != _worlds.end_handle(); ++it)
+		{
+			const editor_world_handle_t handle			  = *it;
+			editor_world_t* const		editor_world	  = _worlds.get(handle);
+			const bool					main_world_paused = handle == _main_world && _play_session.is_paused();
+			editor_world->produce_snapshot(main_world_paused ? world_renderer_snapshot_timing_t{} : timing);
+		}
 
 		_play_session.process_game_requests();
 	}
@@ -714,25 +715,5 @@ namespace sfg
 	{
 		if (editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::world))
 			static_cast<editor_panel_world_t*>(panel)->set_world_dirty(_main_world_dirty);
-	}
-
-	f32 editor_world_controller_t::calculate_render_alpha() const
-	{
-		const i64 fixed_us = _fixed_step_us.load(std::memory_order_relaxed);
-
-		if (fixed_us <= 0)
-			return 0.0f;
-
-		const i64 last_fixed_step_us = _last_fixed_step_us.load(std::memory_order_acquire);
-		const i64 now				 = time_t::get_cpu_microseconds();
-		const f32 alpha				 = static_cast<f32>(static_cast<double>(now - last_fixed_step_us) / static_cast<double>(fixed_us));
-
-		if (alpha < 0.0f)
-			return 0.0f;
-
-		if (alpha > 1.0f)
-			return 1.0f;
-
-		return alpha;
 	}
 }

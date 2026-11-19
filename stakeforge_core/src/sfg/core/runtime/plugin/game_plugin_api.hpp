@@ -41,7 +41,7 @@ namespace sfg
 	struct shader_custom_cook_result_t;
 	enum class world_config_type_e : u8;
 
-	inline constexpr u32 GAME_PLUGIN_API_VERSION = 22;
+	inline constexpr u32 GAME_PLUGIN_API_VERSION = 23;
 
 	struct game_plugin_callbacks_t
 	{
@@ -56,8 +56,8 @@ namespace sfg
 		void (*begin_play)(world_t& world)																				   = nullptr;
 		void (*end_play)(world_t& world)																				   = nullptr;
 		void (*tick_logic)(world_t& world, f32 dt)																		   = nullptr;
-		void (*tick_physics)(world_t& world, f32 dt)																	   = nullptr;
-		void (*tick_animation)(world_t& world, f32 dt)																	   = nullptr;
+		void (*tick_post_physics)(world_t& world, f32 dt)																   = nullptr;
+		void (*tick_post_animation)(world_t& world, f32 dt)																   = nullptr;
 		void (*key_event)(world_t& world, input_code key, u16 scan_code, input_action action)							   = nullptr;
 		void (*mouse_button_event)(world_t& world, input_code button, input_action action, f32 position_x, f32 position_y) = nullptr;
 		void (*mouse_move_event)(world_t& world, f32 position_x, f32 position_y, f32 delta_x, f32 delta_y)				   = nullptr;
@@ -67,6 +67,7 @@ namespace sfg
 		void (*animation_event)(world_t& world, entity_id_t entity, sid_t event)										   = nullptr;
 		void (*canvas_event)(world_t& world, const canvas_event_t& event)												   = nullptr;
 		void (*tick_post)(world_t& world, f32 dt)																		   = nullptr;
+		void (*update)(world_t& world)																					   = nullptr;
 	};
 
 	using game_plugin_entry_fn = bool (*)(u32 api_version, game_plugin_callbacks_t& callbacks);

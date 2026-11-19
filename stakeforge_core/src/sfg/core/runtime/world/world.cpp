@@ -320,7 +320,7 @@ namespace sfg
 				plugin.physics_contact(*this, contact);
 		}
 
-		plugin.tick_physics(*this, scaled_dt);
+		plugin.tick_post_physics(*this, scaled_dt);
 	}
 
 	void world_t::tick_animation_logic(f32 dt)
@@ -334,7 +334,7 @@ namespace sfg
 		_animation_processor.sync_slot_attachments();
 
 		if (_is_playing)
-			game_plugin_runtime_t::get().tick_animation(*this, scaled_dt);
+			game_plugin_runtime_t::get().tick_post_animation(*this, scaled_dt);
 	}
 
 	void world_t::on_animation_callback(entity_id_t entity, sid_t event)
@@ -471,12 +471,15 @@ namespace sfg
 			game_plugin_runtime_t::get().tick_post(*this, scaled_dt);
 	}
 
-	void world_t::tick_finalize()
+	void world_t::update()
 	{
 		ZoneScoped;
 
 		world_util_t::sync_sprite_renderers(*this);
 		world_util_t::sync_aabbs(*this);
+
+		if (_is_playing)
+			game_plugin_runtime_t::get().update(*this);
 	}
 
 	bool world_t::refresh_main_camera(world_renderer_camera_t& out_view)

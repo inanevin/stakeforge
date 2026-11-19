@@ -28,7 +28,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_play_session.hpp"
 #include "editor/world/editor_world_handle.hpp"
 #include <sfg/core/common/size_definitions.hpp>
-#include <sfg/core/data/atomic.hpp>
 #include <sfg/core/data/span.hpp>
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/data/vector.hpp>
@@ -118,11 +117,6 @@ namespace sfg
 			return _main_world_name.c_str();
 		}
 
-		inline f32 get_alpha() const
-		{
-			return calculate_render_alpha();
-		}
-
 		inline bool is_world_valid(editor_world_handle_t handle) const
 		{
 			return _worlds.is_valid(handle);
@@ -146,7 +140,6 @@ namespace sfg
 	private:
 		friend class editor_play_session_t;
 
-		f32	 calculate_render_alpha() const;
 		void tick_preview_world(editor_world_t& editor_world, f32 dt_seconds);
 		void destroy_world_internal(editor_world_handle_t handle);
 		void destroy_main_world_internal();
@@ -174,9 +167,6 @@ namespace sfg
 		editor_world_handle_t												_main_world					   = {};
 		pool_handle_t<u32, editor_asset_deletion_listener_tag_t>			_asset_deletion_listener	   = {};
 		pool_handle_t<u32, editor_command_listener_tag_t>					_command_listener			   = {};
-		atomic_t<i64>														_last_fixed_step_us			   = 0;
-		atomic_t<i64>														_fixed_step_us				   = 0;
-		f32																	_render_alpha				   = 0.0f;
 		bool																_main_world_dirty			   = false;
 
 		static editor_world_controller_t* s_instance;

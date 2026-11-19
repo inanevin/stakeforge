@@ -100,7 +100,7 @@ namespace sfg
 		void  tick_logic(f32 dt);
 		bool  refresh_main_camera(world_renderer_camera_t& out_view);
 		void  tick_post(f32 dt);
-		void  tick_finalize();
+		void  update();
 		void  draw_stats(const world_stats_debug_data_t& data);
 		void  key_event(u16 key, u16 scan_code, u8 action);
 		void  focus_event(bool focused);
@@ -112,25 +112,25 @@ namespace sfg
 		// entity
 		// -----------------------------------------------------------------------------
 
-		void		  recreate_physical(entity_id_t id);
-		entity_guid_t generate_guid() const;
-		entity_id_t	  create_entity(const char* name = nullptr, entity_guid_t guid = NULL_ENTITY_GUID);
-		void		  destroy_entity(entity_id_t id);
-		void		  destroy_entity_tree(entity_id_t id);
-		void		  set_entity_name(entity_id_t id, const char* name);
-		entity_id_t	  get_entity_parent(entity_id_t id) const;
-		entity_guid_t get_entity_guid(entity_id_t id) const;
-		entity_id_t	  find_by_guid(entity_guid_t guid) const;
-		entity_id_t	  find_by_name(const char* name) const;
-		entity_id_t	  find_by_tag(u32 tag_index) const;
-		entity_id_t	  find_by_component(sid_t type_id) const;
+		void							  recreate_physical(entity_id_t id);
+		entity_guid_t					  generate_guid() const;
+		entity_id_t						  create_entity(const char* name = nullptr, entity_guid_t guid = NULL_ENTITY_GUID);
+		void							  destroy_entity(entity_id_t id);
+		void							  destroy_entity_tree(entity_id_t id);
+		void							  set_entity_name(entity_id_t id, const char* name);
+		entity_id_t						  get_entity_parent(entity_id_t id) const;
+		entity_guid_t					  get_entity_guid(entity_id_t id) const;
+		entity_id_t						  find_by_guid(entity_guid_t guid) const;
+		entity_id_t						  find_by_name(const char* name) const;
+		entity_id_t						  find_by_tag(u32 tag_index) const;
+		entity_id_t						  find_by_component(sid_t type_id) const;
 		template <typename T> entity_id_t find_by_component() const
 		{
 			return find_by_component(type_id_t<T>::value);
 		}
-		void		  attach_to(entity_id_t id, entity_id_t parent);
-		void		  detach(entity_id_t id);
-		void		  sync_entity_hierarchy(entity_id_t id);
+		void attach_to(entity_id_t id, entity_id_t parent);
+		void detach(entity_id_t id);
+		void sync_entity_hierarchy(entity_id_t id);
 
 		// -----------------------------------------------------------------------------
 		// resource

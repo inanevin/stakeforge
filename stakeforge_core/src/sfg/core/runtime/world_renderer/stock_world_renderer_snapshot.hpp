@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "stock_world_renderer_shadow.hpp"
 #include "stock_world_renderer_material.hpp"
 #include "world_renderer_camera.hpp"
+#include "world_renderer_snapshot_timing.hpp"
 #include "core/data/frame_vector.hpp"
 #include "core/data/inplace_vector.hpp"
 #include "core/data/span.hpp"
@@ -283,6 +284,7 @@ namespace sfg
 
 	struct stock_world_renderer_snapshot_t
 	{
+		world_renderer_snapshot_timing_t						timing			  = {};
 		engine_shadow_settings_t								shadows			  = {};
 		world_renderer_camera_t									main_view		  = {};
 		stock_world_renderer_environment_t						environment		  = {};

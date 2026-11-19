@@ -36,6 +36,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/world_renderer/stock_world_renderer_context.hpp>
 #include <sfg/core/runtime/world_renderer/world_renderer_view.hpp>
 #include <sfg/core/runtime/world_renderer/world_renderer_camera.hpp>
+#include <sfg/core/runtime/world_renderer/world_renderer_snapshot_timing.hpp>
 #include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/runtime/resources/common_resources.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
@@ -66,8 +67,6 @@ namespace sfg
 
 		_previous_time_us = time_t::get_cpu_microseconds();
 		_accumulator_us	  = 0;
-		_last_fixed_step_us.store(_previous_time_us, std::memory_order_relaxed);
-		_fixed_step_us.store(0, std::memory_order_relaxed);
 
 		_initialized = true;
 
@@ -95,12 +94,9 @@ namespace sfg
 		_main_world.unload_all_used_resources();
 		_main_world.uninit();
 
-		_package_meta = nullptr;
-		_last_fixed_step_us.store(0, std::memory_order_relaxed);
-		_fixed_step_us.store(0, std::memory_order_relaxed);
+		_package_meta	  = nullptr;
 		_previous_time_us = 0;
 		_accumulator_us	  = 0;
-		_render_alpha	  = 0.0f;
 		_initialized	  = false;
 	}
 
@@ -140,16 +136,9 @@ namespace sfg
 
 				++steps;
 			}
-
-			_fixed_step_us.store(fixed_us, std::memory_order_relaxed);
-			_last_fixed_step_us.store(now - _accumulator_us, std::memory_order_release);
 		}
 		else
-		{
 			_accumulator_us = 0;
-			_fixed_step_us.store(0, std::memory_order_relaxed);
-			_last_fixed_step_us.store(now, std::memory_order_release);
-		}
 
 		if (steps == 0)
 		{
@@ -157,7 +146,7 @@ namespace sfg
 			update_screen_camera();
 		}
 
-		_main_world.tick_finalize();
+		_main_world.update();
 
 		if (steps != 0)
 			_main_world.get_debug_draw().debug_draw_missing_resources(_main_world);
@@ -183,7 +172,7 @@ namespace sfg
 
 		resource_manager_t::get().flush_material_updates();
 
-		produce_snapshot();
+		produce_snapshot({.last_fixed_step_us = now - _accumulator_us, .fixed_step_us = fixed_us});
 	}
 
 	void game_world_controller_t::resize(vec2u16_t render_resolution)
@@ -255,17 +244,14 @@ namespace sfg
 		_main_world.update_world_transforms();
 		update_screen_camera();
 		_main_world.begin_play();
-		_main_world.tick_finalize();
+		_main_world.update();
 
 		_previous_time_us = time_t::get_cpu_microseconds();
 		_accumulator_us	  = 0;
-		_render_alpha	  = 0.0f;
-		_last_fixed_step_us.store(_previous_time_us, std::memory_order_relaxed);
-		_fixed_step_us.store(0, std::memory_order_relaxed);
 
 		resource_manager_t::get().flush_material_updates();
 
-		produce_snapshot();
+		produce_snapshot({});
 
 		return true;
 	}
@@ -291,8 +277,6 @@ namespace sfg
 		SFG_ASSERT(_initialized);
 		SFG_ASSERT(SFG_IS_RENDER_THREAD() || !SFG_IS_RENDER_RUNNING());
 
-		_render_alpha = calculate_render_alpha();
-
 		_world_renderer->acquire_snapshot();
 
 		return true;
@@ -305,7 +289,8 @@ namespace sfg
 		SFG_ASSERT(_initialized);
 		SFG_ASSERT(SFG_IS_RENDER_THREAD() || !SFG_IS_RENDER_RUNNING());
 
-		_world_renderer->render_scene(_render_alpha, frame_index, global_cbv_index, global_layout);
+		const f32 alpha = _world_renderer->get_render_snapshot_timing().calculate_alpha(time_t::get_cpu_microseconds());
+		_world_renderer->render_scene(alpha, frame_index, global_cbv_index, global_layout);
 		_world_renderer->render_post_process(frame_index, global_cbv_index, global_layout);
 		_world_renderer->render_finalize(frame_index, global_cbv_index, global_layout);
 
@@ -331,29 +316,9 @@ namespace sfg
 		screen.update_camera(view);
 	}
 
-	void game_world_controller_t::produce_snapshot()
+	void game_world_controller_t::produce_snapshot(const world_renderer_snapshot_timing_t& timing)
 	{
-		_world_renderer->produce_snapshot(_main_world, engine_runtime_t::get().get_project_settings());
+		_world_renderer->produce_snapshot(_main_world, engine_runtime_t::get().get_project_settings(), timing);
 		_world_renderer->publish_snapshot();
-	}
-
-	f32 game_world_controller_t::calculate_render_alpha() const
-	{
-		const i64 fixed_us = _fixed_step_us.load(std::memory_order_relaxed);
-
-		if (fixed_us <= 0)
-			return 0.0f;
-
-		const i64 last_fixed_step_us = _last_fixed_step_us.load(std::memory_order_acquire);
-		const i64 now				 = time_t::get_cpu_microseconds();
-		const f32 alpha				 = static_cast<f32>(static_cast<double>(now - last_fixed_step_us) / static_cast<double>(fixed_us));
-
-		if (alpha < 0.0f)
-			return 0.0f;
-
-		if (alpha > 1.0f)
-			return 1.0f;
-
-		return alpha;
 	}
 }

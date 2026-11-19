@@ -36,6 +36,7 @@ namespace sfg
 	struct world_debug_draw_config_t;
 	struct world_renderer_view_t;
 	struct world_renderer_camera_t;
+	struct world_renderer_snapshot_timing_t;
 
 	class SFG_API world_renderer_t
 	{
@@ -59,7 +60,7 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		virtual u8	 produce_snapshot(world_t& world, const project_settings_t& project_settings)																				   = 0;
+		virtual u8	 produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing)								   = 0;
 		virtual void publish_snapshot()																																			   = 0;
 		virtual void acquire_snapshot()																																			   = 0;
 		virtual void build_render_view(const world_renderer_camera_t& camera, const vec2u16_t& resolution, f32 interpolation_alpha, world_renderer_view_t& out_view) const		   = 0;
@@ -73,12 +74,13 @@ namespace sfg
 		// accessors
 		// -----------------------------------------------------------------------------
 
-		virtual vec2u16_t					 get_size() const							   = 0;
-		virtual const world_renderer_view_t& get_render_view(u8 frame_index) const		   = 0;
-		virtual gpu_index_t					 get_world_texture_final(u8 frame_index) const = 0;
-		virtual gpu_index_t					 get_world_texture_unlit(u8 frame_index) const = 0;
-		virtual gfx_handle_t				 get_depth_texture(u8 frame_index) const	   = 0;
-		virtual gpu_index_t					 get_depth_texture_index(u8 frame_index) const = 0;
-		virtual u8							 get_render_snapshot_slot() const			   = 0;
+		virtual const world_renderer_snapshot_timing_t& get_render_snapshot_timing() const			  = 0;
+		virtual vec2u16_t								get_size() const							  = 0;
+		virtual const world_renderer_view_t&			get_render_view(u8 frame_index) const		  = 0;
+		virtual gpu_index_t								get_world_texture_final(u8 frame_index) const = 0;
+		virtual gpu_index_t								get_world_texture_unlit(u8 frame_index) const = 0;
+		virtual gfx_handle_t							get_depth_texture(u8 frame_index) const		  = 0;
+		virtual gpu_index_t								get_depth_texture_index(u8 frame_index) const = 0;
+		virtual u8										get_render_snapshot_slot() const			  = 0;
 	};
 }

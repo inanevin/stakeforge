@@ -547,9 +547,9 @@ namespace sfg
 		screen.update_camera(view);
 	}
 
-	void editor_world_t::produce_snapshot()
+	void editor_world_t::produce_snapshot(const world_renderer_snapshot_timing_t& timing)
 	{
-		const u8 snapshot_slot = _world_renderer->produce_snapshot(_world, engine_runtime_t::get().get_project_settings());
+		const u8 snapshot_slot = _world_renderer->produce_snapshot(_world, engine_runtime_t::get().get_project_settings(), timing);
 
 		const entity_id_t camera_entity = world_util_t::get_active_camera(_world);
 

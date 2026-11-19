@@ -267,7 +267,6 @@ namespace sfg
 			render_thread_wait_us += time_t::get_cpu_microseconds() - wait_start_us;
 
 			backend.get_back_buffer_index(_swapchain);
-			_world_controller->acquire_render_world();
 		}
 
 		const u8		  frame_index = static_cast<u8>(_frame_counter % BACK_BUFFER_COUNT);
@@ -276,6 +275,9 @@ namespace sfg
 		const i64 wait_start_us = time_t::get_cpu_microseconds();
 		backend.wait_semaphore(pfd.semaphore_frame.sem, pfd.semaphore_frame.value);
 		render_thread_wait_us += time_t::get_cpu_microseconds() - wait_start_us;
+
+		if (!_minimized)
+			_world_controller->acquire_render_world();
 
 		render_resources.drain_requests(frame_index);
 

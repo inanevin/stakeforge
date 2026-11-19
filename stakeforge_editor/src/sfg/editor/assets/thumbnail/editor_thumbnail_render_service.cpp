@@ -392,10 +392,10 @@ namespace sfg
 	{
 		thumbnail_world.world->update_world_transforms();
 		thumbnail_world.world->tick_animation_logic(0.0f);
-		thumbnail_world.world->tick_finalize();
+		thumbnail_world.world->update();
 
 		editor_thumbnail_render_util_t::write_collision_mesh_debug_draw(thumbnail_world);
-		_world_renderer->produce_snapshot(*thumbnail_world.world, engine_runtime_t::get().get_project_settings());
+		_world_renderer->produce_snapshot(*thumbnail_world.world, engine_runtime_t::get().get_project_settings(), {});
 		_world_renderer->publish_snapshot();
 		_world_renderer->acquire_snapshot();
 	}

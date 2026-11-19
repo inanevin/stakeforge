@@ -266,8 +266,6 @@ namespace sfg
 			present_list.push_back(t.swapchain);
 		}
 
-		world_controller.acquire_render_worlds();
-
 		texture_queue_t& texture_queue = render_resources_t::get().get_texture_upload_queue();
 
 		/* time calc, globals, frame index */
@@ -278,6 +276,8 @@ namespace sfg
 		const i64 wait_start_us = time_t::get_cpu_microseconds();
 		backend.wait_semaphore(pfd.semaphore_frame.sem, pfd.semaphore_frame.value);
 		render_thread_wait_us += time_t::get_cpu_microseconds() - wait_start_us;
+
+		world_controller.acquire_render_worlds();
 
 		/* render res */
 

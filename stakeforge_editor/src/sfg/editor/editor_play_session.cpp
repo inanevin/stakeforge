@@ -37,6 +37,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/engine/engine_threads.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/resources/world_cook.hpp>
+#include <sfg/core/runtime/world_renderer/world_renderer_snapshot_timing.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
@@ -223,8 +224,8 @@ namespace sfg
 
 		resource_manager_t::get().flush_material_updates();
 
-		editor_world.get_world().tick_finalize();
-		editor_world.produce_snapshot();
+		editor_world.get_world().update();
+		editor_world.produce_snapshot({});
 		editor_surface_controller_t::get().get_input_router().reset_game_cursor();
 
 		worlds.set_main_world_dirty(_saved_world_dirty || !restored);
@@ -261,11 +262,11 @@ namespace sfg
 
 		editor_world.update_world_transforms();
 		editor_world.get_world().tick_post(0.0f);
-		editor_world.get_world().tick_finalize();
+		editor_world.get_world().update();
 
 		resource_manager_t::get().flush_material_updates();
 
-		editor_world.produce_snapshot();
+		editor_world.produce_snapshot({});
 	}
 
 	void editor_play_session_t::change_pause(bool paused)

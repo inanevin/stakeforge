@@ -28,49 +28,70 @@ struct render_pass_data_debug_line
 vs_output VSMain(vs_input input)
 {
 	vs_output output = (vs_output)0;
+	output.pos = float4(0.0, 0.0, 0.0, 1.0);
+	output.clip_distance = -1.0;
 	render_pass_data_view view_data = sfg_get_cbv<render_pass_data_view>(SFG_RENDER_PASS_VIEW);
-	
-	float4 current_view = mul(view_data.view, float4(input.position, 1.0));
-	float4 other_view = mul(view_data.view, float4(input.other_position, 1.0));
-	float endpoint = input.corner >= 2.0 ? 1.0 : -1.0;
-	float side = fmod(input.corner, 2.0) < 0.5 ? -1.0 : 1.0;
-	float near_z = -view_data.near_plane;
-	bool current_clipped = current_view.z > near_z;
-	bool other_clipped = other_view.z > near_z;
-	
-	if (current_clipped && other_clipped)
-	{
-		output.pos = float4(0.0, 0.0, 0.0, 1.0);
-		output.clip_distance = -1.0;
-		return output;
-	}
-	if (current_clipped)
-	{
-		float amount = (near_z - current_view.z) / (other_view.z - current_view.z);
-		current_view = lerp(current_view, other_view, amount);
-	}
-	if (other_clipped)
-	{
-		float amount = (near_z - other_view.z) / (current_view.z - other_view.z);
-		other_view = lerp(other_view, current_view, amount);
-	}
 
-	float4 current_clip = mul(view_data.view_proj, mul(view_data.inv_view, current_view));
-	float4 other_clip = mul(view_data.view_proj, mul(view_data.inv_view, other_view));
+	bool at_end = input.corner >= 2.0;
+	float endpoint = at_end ? 1.0 : -1.0;
+	float side = fmod(input.corner, 2.0) < 0.5 ? -1.0 : 1.0;
 	float2 viewport = view_data.viewport_size.xy;
-	float2 current_ndc = current_clip.xy / current_clip.w;
-	float2 other_ndc = other_clip.xy / other_clip.w;
-	float2 current_screen = current_ndc * float2(viewport.x, -viewport.y) * 0.5;
-	float2 other_screen = other_ndc * float2(viewport.x, -viewport.y) * 0.5;
-	float2 screen_delta = other_screen - current_screen;
-	float segment_length = length(screen_delta);
-	float2 direction_to_other = segment_length > 0.001 ? screen_delta / segment_length : float2(1.0, 0.0);
-	float2 direction = direction_to_other * -endpoint;
-	float2 normal = float2(-direction.y, direction.x);
 	float half_width = max(abs(input.signed_thickness_px) * 0.5, 0.5);
 	float extent = half_width + 1.0;
+	float2 clip_limit = 1.0 + 2.0 * extent / viewport;
+	float4 start_clip = mul(view_data.view_proj, float4(at_end ? input.other_position : input.position, 1.0));
+	float4 end_clip = mul(view_data.view_proj, float4(at_end ? input.position : input.other_position, 1.0));
+	precise float3 line_product = start_clip.wxy * end_clip.ywx;
+	precise float3 line_error = mad(-start_clip.wxy, end_clip.ywx, line_product);
+	precise float3 line_equation = mad(start_clip.ywx, end_clip.wxy, -line_product) + line_error;
+	float4 clip_planes[5] = {
+		float4(0.0, 0.0, -1.0, 1.0),
+		float4(1.0, 0.0, 0.0, clip_limit.x),
+		float4(-1.0, 0.0, 0.0, clip_limit.x),
+		float4(0.0, 1.0, 0.0, clip_limit.y),
+		float4(0.0, -1.0, 0.0, clip_limit.y)
+	};
+
+	[unroll]
+	for (uint plane_index = 0; plane_index < 5; ++plane_index)
+	{
+		float start_distance = dot(clip_planes[plane_index], start_clip);
+		float end_distance = dot(clip_planes[plane_index], end_clip);
+		bool start_outside = start_distance < 0.0;
+		bool end_outside = end_distance < 0.0;
+		if (start_outside && end_outside)
+			return output;
+
+		if (start_outside != end_outside)
+		{
+			float amount = start_distance / (start_distance - end_distance);
+			float4 clipped = lerp(start_clip, end_clip, amount);
+			if (plane_index == 0)
+				clipped.z = clipped.w;
+			else
+			{
+				uint axis = (plane_index - 1) / 2;
+				float sign = (plane_index & 1) != 0 ? -1.0 : 1.0;
+				clipped[axis] = sign * clip_limit[axis] * clipped.w;
+				clipped[1 - axis] = -mad(line_equation[axis], clipped[axis], line_equation.z * clipped.w) / line_equation[1 - axis];
+			}
+
+			if (start_outside)
+				start_clip = clipped;
+			else
+				end_clip = clipped;
+		}
+	}
+
+	float2 start_screen = start_clip.xy / start_clip.w * float2(viewport.x, -viewport.y) * 0.5;
+	float2 end_screen = end_clip.xy / end_clip.w * float2(viewport.x, -viewport.y) * 0.5;
+	float2 screen_delta = end_screen - start_screen;
+	float segment_length = length(screen_delta);
+	float2 direction = segment_length > 0.001 ? screen_delta / segment_length : float2(1.0, 0.0);
+	float2 normal = float2(-direction.y, direction.x);
 	float2 offset_pixels = direction * endpoint * extent + normal * side * extent;
 	float2 offset_ndc = offset_pixels * float2(2.0 / viewport.x, -2.0 / viewport.y);
+	float4 current_clip = at_end ? end_clip : start_clip;
 
 	output.pos = current_clip;
 	output.pos.xy += offset_ndc * current_clip.w;

@@ -22,7 +22,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
-#include <sfg/core/data/atomic.hpp>
 #include <sfg/core/gfx/common/gfx_constants.hpp>
 #include <sfg/core/math/vec2u16.hpp>
 #include <sfg/core/runtime/world_renderer/world_renderer.hpp>
@@ -89,17 +88,13 @@ namespace sfg
 
 	private:
 		void update_screen_camera();
-		void produce_snapshot();
-		f32	 calculate_render_alpha() const;
+		void produce_snapshot(const world_renderer_snapshot_timing_t& timing);
 
-		world_renderer_t*			  _world_renderer	  = nullptr;
-		world_t						  _main_world		  = {};
-		const project_package_meta_t* _package_meta		  = nullptr;
-		atomic_t<i64>				  _last_fixed_step_us = 0;
-		atomic_t<i64>				  _fixed_step_us	  = 0;
-		i64							  _previous_time_us	  = 0;
-		i64							  _accumulator_us	  = 0;
-		f32							  _render_alpha		  = 0.0f;
-		bool						  _initialized		  = false;
+		world_renderer_t*			  _world_renderer	= nullptr;
+		world_t						  _main_world		= {};
+		const project_package_meta_t* _package_meta		= nullptr;
+		i64							  _previous_time_us = 0;
+		i64							  _accumulator_us	= 0;
+		bool						  _initialized		= false;
 	};
 }

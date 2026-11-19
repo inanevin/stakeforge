@@ -51,7 +51,7 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		u8	 produce_snapshot(world_t& world, const project_settings_t& project_settings) override;
+		u8	 produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing) override;
 		void publish_snapshot() override;
 		void acquire_snapshot() override;
 		void build_render_view(const world_renderer_camera_t& camera, const vec2u16_t& resolution, f32 interpolation_alpha, world_renderer_view_t& out_view) const override;
@@ -93,6 +93,11 @@ namespace sfg
 		gpu_index_t get_depth_texture_index(u8 frame_index) const override
 		{
 			return _render_context.get_depth_texture_index(frame_index);
+		}
+
+		const world_renderer_snapshot_timing_t& get_render_snapshot_timing() const override
+		{
+			return _snapshot_slots[_consumer_slot].timing;
 		}
 
 		u8 get_render_snapshot_slot() const override

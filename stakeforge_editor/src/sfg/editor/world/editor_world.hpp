@@ -135,7 +135,7 @@ namespace sfg
 		void draw_debug();
 		void update_world_transforms();
 		void update_screen_camera();
-		void produce_snapshot();
+		void produce_snapshot(const world_renderer_snapshot_timing_t& timing);
 		void render(f32 interpolation_alpha, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout);
 
 		// -----------------------------------------------------------------------------

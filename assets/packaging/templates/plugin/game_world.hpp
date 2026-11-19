@@ -61,12 +61,13 @@ namespace game
 		static void tick_logic(sfg::world_t& world, f32 dt);
 
 		// update gameplay during the physics tick.
-		static void tick_physics(sfg::world_t& world, f32 dt);
+		static void tick_post_physics(sfg::world_t& world, f32 dt);
 
 		// update gameplay during the animation tick.
-		static void tick_animation(sfg::world_t& world, f32 dt);
+		static void tick_post_animation(sfg::world_t& world, f32 dt);
 
 		static void tick_post(sfg::world_t& world, f32 dt);
+		static void update(sfg::world_t& world);
 
 		// -----------------------------------------------------------------------------
 		// input

@@ -46,15 +46,19 @@ namespace game
 	{
 	}
 
-	void game_world_t::tick_physics(sfg::world_t& world, f32 dt)
+	void game_world_t::tick_post_physics(sfg::world_t& world, f32 dt)
 	{
 	}
 
-	void game_world_t::tick_animation(sfg::world_t& world, f32 dt)
+	void game_world_t::tick_post_animation(sfg::world_t& world, f32 dt)
 	{
 	}
 
 	void game_world_t::tick_post(sfg::world_t& world, f32 dt)
+	{
+	}
+
+	void game_world_t::update(sfg::world_t& world)
 	{
 	}
 

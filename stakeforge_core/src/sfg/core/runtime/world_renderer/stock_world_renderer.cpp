@@ -47,6 +47,7 @@ namespace sfg
 		for (stock_world_renderer_snapshot_t& snapshot : _snapshot_slots)
 		{
 			snapshot.init(config, debug_draw_config);
+			snapshot.timing	   = {};
 			snapshot.main_view = {
 				.near_plane	 = 0.1f,
 				.far_plane	 = 1000.0f,
@@ -80,10 +81,11 @@ namespace sfg
 		_render_context.resize(size);
 	}
 
-	u8 stock_world_renderer_t::produce_snapshot(world_t& world, const project_settings_t& project_settings)
+	u8 stock_world_renderer_t::produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing)
 	{
 		_snapshot_slots[_producer_slot].release_resources();
 		stock_world_renderer_snapshot_producer_t::produce(world, _snapshot_slots[_producer_slot], project_settings);
+		_snapshot_slots[_producer_slot].timing = timing;
 		return _producer_slot;
 	}
 
