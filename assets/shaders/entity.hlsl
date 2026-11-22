@@ -26,8 +26,8 @@
 
 struct gpu_entity
 {
-    float4x4 model;
-    float4x4 normal_matrix;
+    column_major float3x4 model;
+    column_major float3x3 normal_matrix;
     float4 position;
     float4 forward;
 };

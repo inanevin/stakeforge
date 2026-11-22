@@ -172,18 +172,36 @@ namespace sfg
 		u32 instance_index	 = UINT32_MAX;
 	};
 
+	struct stock_world_renderer_prep_data_entity_t
+	{
+		mat4x3_t model = mat4x3_t::identity;
+	};
+	static_assert(sizeof(stock_world_renderer_prep_data_entity_t) == 48);
+
+	struct stock_world_renderer_prep_data_renderable_t
+	{
+		vec3f_t center		 = vec3f_t::zero;
+		vec3f_t half_axis_x	 = vec3f_t::zero;
+		vec3f_t half_axis_y	 = vec3f_t::zero;
+		vec3f_t half_axis_z	 = vec3f_t::zero;
+		bool	skip_culling = false;
+	};
+	static_assert(sizeof(stock_world_renderer_prep_data_renderable_t) == 52);
+
 	struct stock_world_renderer_prep_data_t
 	{
-		frame_vector_t<stock_world_renderer_prep_view_t>   views				  = {};
-		frame_vector_t<stock_world_renderer_queue_item_t>  depth_queue			  = {};
-		frame_vector_t<stock_world_renderer_queue_item_t>  opaque_queue			  = {};
-		frame_vector_t<stock_world_renderer_queue_item_t>  transparent_queue	  = {};
-		frame_vector_t<stock_world_renderer_queue_item_t>  shadow_queue			  = {};
-		frame_vector_t<stock_world_renderer_queue_item_t>  visible_queue		  = {};
-		frame_vector_t<stock_world_renderer_queue_item_t>  view_model_depth_queue = {};
-		frame_vector_t<stock_world_renderer_queue_item_t>  view_model_queue		  = {};
-		frame_vector_t<stock_world_renderer_shadow_view_t> shadow_views			  = {};
-		u32												   reflection_probe_count = 0;
+		frame_vector_t<stock_world_renderer_prep_data_entity_t>		entities			   = {};
+		frame_vector_t<stock_world_renderer_prep_data_renderable_t> renderables			   = {};
+		frame_vector_t<stock_world_renderer_prep_view_t>			views				   = {};
+		frame_vector_t<stock_world_renderer_queue_item_t>			depth_queue			   = {};
+		frame_vector_t<stock_world_renderer_queue_item_t>			opaque_queue		   = {};
+		frame_vector_t<stock_world_renderer_queue_item_t>			transparent_queue	   = {};
+		frame_vector_t<stock_world_renderer_queue_item_t>			shadow_queue		   = {};
+		frame_vector_t<stock_world_renderer_queue_item_t>			visible_queue		   = {};
+		frame_vector_t<stock_world_renderer_queue_item_t>			view_model_depth_queue = {};
+		frame_vector_t<stock_world_renderer_queue_item_t>			view_model_queue	   = {};
+		frame_vector_t<stock_world_renderer_shadow_view_t>			shadow_views		   = {};
+		u32															reflection_probe_count = 0;
 
 		u32 visible_renderables_count = 0;
 

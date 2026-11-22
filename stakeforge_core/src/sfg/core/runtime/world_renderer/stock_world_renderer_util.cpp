@@ -45,7 +45,7 @@ namespace sfg
 	static const vec3f_t STOCK_WORLD_RENDERER_CUBEMAP_FACE_DIRECTIONS[STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT] = {vec3f_t::right, -vec3f_t::right, vec3f_t::up, -vec3f_t::up, vec3f_t::forward, -vec3f_t::forward};
 	static const vec3f_t STOCK_WORLD_RENDERER_CUBEMAP_FACE_UPS[STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT]		  = {vec3f_t::up, vec3f_t::up, -vec3f_t::forward, vec3f_t::forward, vec3f_t::up, vec3f_t::up};
 
-	void stock_world_renderer_util_t::prep_entity_buffer(stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, f32 interpolation_alpha, u8 frame_index)
+	void stock_world_renderer_util_t::prep_entity_buffer(stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, stock_world_renderer_prep_data_t& prep_data, f32 interpolation_alpha, u8 frame_index)
 	{
 		ZoneScoped;
 
@@ -53,6 +53,8 @@ namespace sfg
 		SFG_ASSERT(snapshot.entities.size() <= ctx.get_core_context().get_entity_max());
 
 		stock_world_renderer_gpu_entity_t* entity_buffer = reinterpret_cast<stock_world_renderer_gpu_entity_t*>(ctx.get_core_context().get_mapped_entity_buffer(frame_index));
+		prep_data.entities.resize(0);
+		prep_data.entities.reserve(snapshot.entities.size());
 
 		for (size_t i = 0; i < snapshot.entities.size(); ++i)
 		{
@@ -60,12 +62,13 @@ namespace sfg
 			const vec3f_t						 pos	 = vec3f_t::lerp(entity.prev_pos, entity.pos, interpolation_alpha);
 			const quat_t						 rot	 = quat_t::slerp(entity.prev_rot, entity.rot, interpolation_alpha);
 			const vec3f_t						 scale	 = vec3f_t::lerp(entity.prev_scale, entity.scale, interpolation_alpha);
-			const mat4x4_t						 model	 = mat4x4_t::transform(pos, rot, scale);
+			const mat4x3_t						 model	 = mat4x3_t::transform(pos, rot, scale);
 			const vec3f_t						 forward = rot.get_forward();
 
+			prep_data.entities.push_back({.model = model});
 			entity_buffer[i] = {
 				.model		   = model,
-				.normal_matrix = model.get_normal_matrix(),
+				.normal_matrix = model.to_linear3x3().inversed().transposed(),
 				.position	   = vec4f_t(pos.x, pos.y, pos.z, static_cast<f32>(entity.render_id)),
 				.forward	   = vec4f_t(forward.x, forward.y, forward.z, 0.0f),
 			};
@@ -671,20 +674,22 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		stock_world_renderer_gpu_entity_t* entity_buffer = reinterpret_cast<stock_world_renderer_gpu_entity_t*>(ctx.get_core_context().get_mapped_entity_buffer(frame_index));
+		{
+			ZoneScopedN("prep_render_queues_reset");
 
-		prep_data.depth_queue.resize(0);
-		prep_data.opaque_queue.resize(0);
-		prep_data.transparent_queue.resize(0);
-		prep_data.shadow_queue.resize(0);
-		prep_data.visible_queue.resize(0);
-		prep_data.view_model_depth_queue.resize(0);
-		prep_data.view_model_queue.resize(0);
-		prep_data.visible_renderables_count = 0;
+			prep_data.depth_queue.resize(0);
+			prep_data.opaque_queue.resize(0);
+			prep_data.transparent_queue.resize(0);
+			prep_data.shadow_queue.resize(0);
+			prep_data.visible_queue.resize(0);
+			prep_data.view_model_depth_queue.resize(0);
+			prep_data.view_model_queue.resize(0);
+			prep_data.visible_renderables_count = 0;
+		}
 
 		frame_vector_t<aabb_t> line_bounds = {};
 		{
-			ZoneScopedN("prep_render_queues_debug_lines");
+			ZoneScopedN("prep_render_queues_lines");
 
 			// upload line points and bound the interpolated paths
 			stock_world_renderer_line_t* mapped_lines = reinterpret_cast<stock_world_renderer_line_t*>(ctx.get_core_context().get_mapped_line_buffer(frame_index));
@@ -700,7 +705,7 @@ namespace sfg
 					vec4f_t& point	  = line.points[point_index];
 					vec3f_t	 position = {point.x, point.y, point.z};
 					if (line.entity_index != UINT32_MAX)
-						position = entity_buffer[line.entity_index].model * position;
+						position = prep_data.entities[line.entity_index].model * position;
 					if (point_index != 0)
 						line.total_length += (position - previous).magnitude();
 					minimum	 = point_index == 0 ? position : vec3f_t::min(minimum, position);
@@ -719,75 +724,107 @@ namespace sfg
 			}
 		}
 
+		{
+			ZoneScopedN("prep_render_queues_culling_cache");
+
+			prep_data.renderables.resize(0);
+			prep_data.renderables.reserve(snapshot.renderables.size());
+			for (const stock_world_renderer_renderable_t& renderable : snapshot.renderables)
+			{
+				SFG_ASSERT(renderable.entity_index < prep_data.entities.size());
+				const aabb_t&								bounds		 = renderable.type == stock_world_renderer_renderable_type_e::line ? line_bounds[renderable.payload_index] : renderable.aabb;
+				const vec3f_t								local_center = (bounds.bounds_min + bounds.bounds_max) * 0.5f;
+				const vec3f_t								local_extent = (bounds.bounds_max - bounds.bounds_min) * 0.5f;
+				stock_world_renderer_prep_data_renderable_t cached{.skip_culling = bounds.is_empty()};
+				if ((renderable.flags & stock_world_renderer_renderable_flag_world_space_aabb) != 0)
+				{
+					cached.center	   = local_center;
+					cached.half_axis_x = {local_extent.x, 0.0f, 0.0f};
+					cached.half_axis_y = {0.0f, local_extent.y, 0.0f};
+					cached.half_axis_z = {0.0f, 0.0f, local_extent.z};
+				}
+				else
+				{
+					const mat4x3_t& model = prep_data.entities[renderable.entity_index].model;
+					cached.center		  = model * local_center;
+					cached.half_axis_x	  = model.get_column(0) * local_extent.x;
+					cached.half_axis_y	  = model.get_column(1) * local_extent.y;
+					cached.half_axis_z	  = model.get_column(2) * local_extent.z;
+				}
+				prep_data.renderables.push_back(cached);
+			}
+		}
+
 		// build and sort the queues for each view
 		for (u32 view_index = 0; view_index < prep_data.views.size(); ++view_index)
 		{
+			ZoneScopedN("prep_render_queues_view");
+
 			stock_world_renderer_prep_view_t& view = prep_data.views[view_index];
 
-			prep_data.begin_view_queues(view);
-
-			for (u32 renderable_index = 0; renderable_index < snapshot.renderables.size(); ++renderable_index)
 			{
-				const stock_world_renderer_renderable_t& renderable = snapshot.renderables[renderable_index];
+				ZoneScopedN("prep_render_queues_cull_and_build");
 
-				SFG_ASSERT(renderable.entity_index < snapshot.entities.size());
+				prep_data.begin_view_queues(view);
 
-				const mat4x4_t& model = entity_buffer[renderable.entity_index].model;
-				const mat3x3_t	linear_model(model[0], model[1], model[2], model[4], model[5], model[6], model[8], model[9], model[10]);
-				const vec3f_t	position		 = model.get_translation();
-				const bool		world_space_aabb = (renderable.flags & stock_world_renderer_renderable_flag_world_space_aabb) != 0;
-
-				const aabb_t& bounds = renderable.type == stock_world_renderer_renderable_type_e::line ? line_bounds[renderable.payload_index] : renderable.aabb;
-				if (!bounds.is_empty() && (world_space_aabb ? frustum_t::test(view.frustum, bounds) : frustum_t::test(view.frustum, bounds, linear_model, position)) == frustum_result::outside)
-					continue;
-
-				if (view_index == 0)
-					++prep_data.visible_renderables_count;
-
-				const vec3f_t							local_center = (bounds.bounds_min + bounds.bounds_max) * 0.5f;
-				const vec3f_t							world_center = world_space_aabb ? local_center : model * local_center;
-				const vec4f_t							view_center	 = view.view * vec4f_t(world_center.x, world_center.y, world_center.z, 1.0f);
-				const stock_world_renderer_queue_item_t item		 = {
-					.depth			  = -view_center.z,
-					.renderable_index = renderable_index,
-				};
-
-				const bool is_view_model = (renderable.flags & stock_world_renderer_renderable_flag_view_model) != 0;
-
-				if (is_view_model)
+				for (u32 renderable_index = 0; renderable_index < snapshot.renderables.size(); ++renderable_index)
 				{
-					// only in main camera
-					if (view_index == 0 && renderable.type == stock_world_renderer_renderable_type_e::mesh)
+					const stock_world_renderer_renderable_t&		   renderable = snapshot.renderables[renderable_index];
+					const stock_world_renderer_prep_data_renderable_t& cached	  = prep_data.renderables[renderable_index];
+					if (!cached.skip_culling)
 					{
-						if ((renderable.pass_mask & stock_world_renderer_pass_flags_depth) != 0)
-							prep_data.view_model_depth_queue.push_back(item);
-
-						prep_data.view_model_queue.push_back(item);
+						const frustum_result visibility = frustum_t::test(view.frustum, cached.center, cached.half_axis_x, cached.half_axis_y, cached.half_axis_z);
+						if (visibility == frustum_result::outside)
+							continue;
 					}
+
+					if (view_index == 0)
+						++prep_data.visible_renderables_count;
+
+					const vec3f_t&							world_center = cached.center;
+					const vec4f_t							view_center	 = view.view * vec4f_t(world_center.x, world_center.y, world_center.z, 1.0f);
+					const stock_world_renderer_queue_item_t item		 = {
+						.depth			  = -view_center.z,
+						.renderable_index = renderable_index,
+					};
+
+					const bool is_view_model = (renderable.flags & stock_world_renderer_renderable_flag_view_model) != 0;
+
+					if (is_view_model)
+					{
+						// only in main camera
+						if (view_index == 0 && renderable.type == stock_world_renderer_renderable_type_e::mesh)
+						{
+							if ((renderable.pass_mask & stock_world_renderer_pass_flags_depth) != 0)
+								prep_data.view_model_depth_queue.push_back(item);
+
+							prep_data.view_model_queue.push_back(item);
+						}
+
+						if ((view.queue_flags & stock_world_renderer_queue_flag_visible) != 0 && (renderable.pass_mask & stock_world_renderer_pass_flags_id) != 0)
+							prep_data.visible_queue.push_back(item);
+
+						continue;
+					}
+
+					if ((view.queue_flags & stock_world_renderer_queue_flag_depth) != 0 && (renderable.pass_mask & stock_world_renderer_pass_flags_depth) != 0)
+						prep_data.depth_queue.push_back(item);
+
+					if ((view.queue_flags & stock_world_renderer_queue_flag_opaque) != 0 && (renderable.pass_mask & stock_world_renderer_pass_flags_gbuffer) != 0)
+						prep_data.opaque_queue.push_back(item);
+
+					if ((view.queue_flags & stock_world_renderer_queue_flag_transparent) != 0 && (renderable.pass_mask & stock_world_renderer_pass_flags_forward) != 0)
+						prep_data.transparent_queue.push_back(item);
+
+					if ((view.queue_flags & stock_world_renderer_queue_flag_shadow) != 0 && (renderable.pass_mask & stock_world_renderer_pass_flags_shadow) != 0)
+						prep_data.shadow_queue.push_back(item);
 
 					if ((view.queue_flags & stock_world_renderer_queue_flag_visible) != 0 && (renderable.pass_mask & stock_world_renderer_pass_flags_id) != 0)
 						prep_data.visible_queue.push_back(item);
-
-					continue;
 				}
 
-				if ((view.queue_flags & stock_world_renderer_queue_flag_depth) != 0 && (renderable.pass_mask & stock_world_renderer_pass_flags_depth) != 0)
-					prep_data.depth_queue.push_back(item);
-
-				if ((view.queue_flags & stock_world_renderer_queue_flag_opaque) != 0 && (renderable.pass_mask & stock_world_renderer_pass_flags_gbuffer) != 0)
-					prep_data.opaque_queue.push_back(item);
-
-				if ((view.queue_flags & stock_world_renderer_queue_flag_transparent) != 0 && (renderable.pass_mask & stock_world_renderer_pass_flags_forward) != 0)
-					prep_data.transparent_queue.push_back(item);
-
-				if ((view.queue_flags & stock_world_renderer_queue_flag_shadow) != 0 && (renderable.pass_mask & stock_world_renderer_pass_flags_shadow) != 0)
-					prep_data.shadow_queue.push_back(item);
-
-				if ((view.queue_flags & stock_world_renderer_queue_flag_visible) != 0 && (renderable.pass_mask & stock_world_renderer_pass_flags_id) != 0)
-					prep_data.visible_queue.push_back(item);
+				prep_data.end_view_queues(view);
 			}
-
-			prep_data.end_view_queues(view);
 
 			span_t<stock_world_renderer_queue_item_t> depth_draws		= prep_data.get_mutable_depth_queue(view);
 			span_t<stock_world_renderer_queue_item_t> opaque_draws		= prep_data.get_mutable_opaque_queue(view);
@@ -795,207 +832,247 @@ namespace sfg
 			span_t<stock_world_renderer_queue_item_t> shadow_draws		= prep_data.get_mutable_shadow_queue(view);
 			span_t<stock_world_renderer_queue_item_t> visible_draws		= prep_data.get_mutable_visible_queue(view);
 
-			// sort depth front to back
-			std::sort(depth_draws.begin(), depth_draws.end(), [](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) { return left.depth < right.depth; });
+			{
+				ZoneScopedN("prep_render_queues_sort_depth");
 
-			// sort opaque by material then depth
-			std::sort(opaque_draws.begin(), opaque_draws.end(), [&snapshot](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) {
-				const stock_world_renderer_renderable_t& left_renderable  = snapshot.renderables[left.renderable_index];
-				const stock_world_renderer_renderable_t& right_renderable = snapshot.renderables[right.renderable_index];
+				// sort depth front to back
+				std::sort(depth_draws.begin(), depth_draws.end(), [](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) { return left.depth < right.depth; });
+			}
 
-				return left_renderable.sort_key == right_renderable.sort_key ? left.depth < right.depth : left_renderable.sort_key < right_renderable.sort_key;
-			});
+			{
+				ZoneScopedN("prep_render_queues_sort_opaque");
 
-			// sort transparent back to front
-			std::sort(transparent_draws.begin(), transparent_draws.end(), [](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) { return left.depth > right.depth; });
+				// sort opaque by material then depth
+				std::sort(opaque_draws.begin(), opaque_draws.end(), [&snapshot](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) {
+					const stock_world_renderer_renderable_t& left_renderable  = snapshot.renderables[left.renderable_index];
+					const stock_world_renderer_renderable_t& right_renderable = snapshot.renderables[right.renderable_index];
 
-			// sort shadows by material then depth
-			std::sort(shadow_draws.begin(), shadow_draws.end(), [&snapshot](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) {
-				const stock_world_renderer_renderable_t& left_renderable  = snapshot.renderables[left.renderable_index];
-				const stock_world_renderer_renderable_t& right_renderable = snapshot.renderables[right.renderable_index];
+					return left_renderable.sort_key == right_renderable.sort_key ? left.depth < right.depth : left_renderable.sort_key < right_renderable.sort_key;
+				});
+			}
 
-				return left_renderable.sort_key == right_renderable.sort_key ? left.depth < right.depth : left_renderable.sort_key < right_renderable.sort_key;
-			});
+			{
+				ZoneScopedN("prep_render_queues_sort_transparent");
 
-			// sort visible back to front
-			std::sort(visible_draws.begin(), visible_draws.end(), [](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) { return left.depth > right.depth; });
+				// sort transparent back to front
+				std::sort(transparent_draws.begin(), transparent_draws.end(), [](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) { return left.depth > right.depth; });
+			}
+
+			{
+				ZoneScopedN("prep_render_queues_sort_shadows");
+
+				// sort shadows by material then depth
+				std::sort(shadow_draws.begin(), shadow_draws.end(), [&snapshot](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) {
+					const stock_world_renderer_renderable_t& left_renderable  = snapshot.renderables[left.renderable_index];
+					const stock_world_renderer_renderable_t& right_renderable = snapshot.renderables[right.renderable_index];
+
+					return left_renderable.sort_key == right_renderable.sort_key ? left.depth < right.depth : left_renderable.sort_key < right_renderable.sort_key;
+				});
+			}
+
+			{
+				ZoneScopedN("prep_render_queues_sort_visible");
+
+				// sort visible back to front
+				std::sort(visible_draws.begin(), visible_draws.end(), [](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) { return left.depth > right.depth; });
+			}
 		}
 
-		std::sort(prep_data.view_model_depth_queue.begin(), prep_data.view_model_depth_queue.end(), [](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) { return left.depth < right.depth; });
-		std::sort(prep_data.view_model_queue.begin(), prep_data.view_model_queue.end(), [&snapshot](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) {
-			const stock_world_renderer_renderable_t& left_renderable  = snapshot.renderables[left.renderable_index];
-			const stock_world_renderer_renderable_t& right_renderable = snapshot.renderables[right.renderable_index];
-
-			return left_renderable.sort_key == right_renderable.sort_key ? left.depth < right.depth : left_renderable.sort_key < right_renderable.sort_key;
-		});
-
-		// write mesh instances in queue order before recording any passes
-		stock_world_renderer_draw_mesh_instance_gpu_t* mapped_mesh_instances = reinterpret_cast<stock_world_renderer_draw_mesh_instance_gpu_t*>(ctx.get_core_context().get_mapped_mesh_instance_buffer(frame_index));
-		u32											   mesh_instance_count	 = 0;
-
-		auto append_mesh_instances = [&](frame_vector_t<stock_world_renderer_queue_item_t>& queue) {
-			for (stock_world_renderer_queue_item_t& item : queue)
-			{
-				const stock_world_renderer_renderable_t& renderable = snapshot.renderables[item.renderable_index];
-
-				if (renderable.type != stock_world_renderer_renderable_type_e::mesh)
-					continue;
-
-				SFG_ASSERT(mesh_instance_count < ctx.get_core_context().get_mesh_instance_max());
-
-				const stock_world_renderer_mesh_draw_t& draw = snapshot.mesh_draws[renderable.payload_index];
-
-				item.instance_index							 = mesh_instance_count;
-				mapped_mesh_instances[mesh_instance_count++] = {
-					.entity_index	= renderable.entity_index,
-					.skinning_index = draw.skinning_index,
-					.entity_id		= snapshot.entities[renderable.entity_index].entity_id,
-				};
-			}
-		};
-
-		append_mesh_instances(prep_data.depth_queue);
-		append_mesh_instances(prep_data.opaque_queue);
-		append_mesh_instances(prep_data.transparent_queue);
-		append_mesh_instances(prep_data.shadow_queue);
-		append_mesh_instances(prep_data.visible_queue);
-		append_mesh_instances(prep_data.view_model_depth_queue);
-		append_mesh_instances(prep_data.view_model_queue);
-
-		u32*	   mapped_line_instances = reinterpret_cast<u32*>(ctx.get_core_context().get_mapped_line_instance_buffer(frame_index));
-		u32		   line_instance_count	 = 0;
-		const auto append_line_instances = [&](frame_vector_t<stock_world_renderer_queue_item_t>& queue) {
-			for (stock_world_renderer_queue_item_t& item : queue)
-			{
-				const stock_world_renderer_renderable_t& renderable = snapshot.renderables[item.renderable_index];
-				if (renderable.type != stock_world_renderer_renderable_type_e::line)
-					continue;
-
-				SFG_ASSERT(line_instance_count < ctx.get_core_context().get_line_instance_max());
-				item.instance_index							 = line_instance_count;
-				mapped_line_instances[line_instance_count++] = renderable.payload_index;
-			}
-		};
-		append_line_instances(prep_data.depth_queue);
-		append_line_instances(prep_data.opaque_queue);
-		append_line_instances(prep_data.transparent_queue);
-		append_line_instances(prep_data.visible_queue);
-
-		// build sprite instances
-		stock_world_renderer_draw_sprite_instance_gpu_t* mapped_instances = reinterpret_cast<stock_world_renderer_draw_sprite_instance_gpu_t*>(ctx.get_core_context().get_mapped_sprite_instance_buffer(frame_index));
-		render_resources_t&								 render_resources = render_resources_t::get();
-		u32												 instance_count	  = 0;
-
-		auto append_sprite_instances = [&](frame_vector_t<stock_world_renderer_queue_item_t>& queue) {
-			for (stock_world_renderer_queue_item_t& item : queue)
-			{
-				const stock_world_renderer_renderable_t& renderable = snapshot.renderables[item.renderable_index];
-
-				if (renderable.type != stock_world_renderer_renderable_type_e::sprite)
-					continue;
-
-				SFG_ASSERT(instance_count < ctx.get_core_context().get_sprite_instance_max());
-
-				const stock_world_renderer_sprite_draw_t& sprite = snapshot.sprite_draws[renderable.payload_index];
-				const stock_world_renderer_entity_t&	  entity = snapshot.entities[renderable.entity_index];
-
-				item.instance_index				 = instance_count;
-				mapped_instances[instance_count] = {
-					.uv_start		  = sprite.uv_start,
-					.uv_size		  = sprite.uv_size,
-					.size			  = sprite.size,
-					.texture_index	  = render_resources.get_texture_gpu_index(sprite.texture, 0),
-					.entity_index	  = renderable.entity_index,
-					.entity_id		  = entity.entity_id,
-					.is_linear_sample = sprite.is_linear_sample,
-				};
-				++instance_count;
-			}
-		};
-
-		append_sprite_instances(prep_data.depth_queue);
-		append_sprite_instances(prep_data.opaque_queue);
-		append_sprite_instances(prep_data.transparent_queue);
-		append_sprite_instances(prep_data.shadow_queue);
-		append_sprite_instances(prep_data.visible_queue);
-
-		struct stock_world_renderer_particle_sort_item_t
 		{
-			f32 depth		   = 0.0f;
-			u32 particle_index = UINT32_MAX;
-		};
+			ZoneScopedN("prep_render_queues_sort_view_models");
 
-		// build particle instances
-		stock_world_renderer_draw_particle_instance_gpu_t*		  mapped_particle_instances = reinterpret_cast<stock_world_renderer_draw_particle_instance_gpu_t*>(ctx.get_core_context().get_mapped_particle_instance_buffer(frame_index));
-		frame_vector_t<stock_world_renderer_particle_sort_item_t> particle_sort_items		= {};
-		u32														  particle_instance_count	= 0;
+			std::sort(prep_data.view_model_depth_queue.begin(), prep_data.view_model_depth_queue.end(), [](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) { return left.depth < right.depth; });
+			std::sort(prep_data.view_model_queue.begin(), prep_data.view_model_queue.end(), [&snapshot](const stock_world_renderer_queue_item_t& left, const stock_world_renderer_queue_item_t& right) {
+				const stock_world_renderer_renderable_t& left_renderable  = snapshot.renderables[left.renderable_index];
+				const stock_world_renderer_renderable_t& right_renderable = snapshot.renderables[right.renderable_index];
 
-		const auto append_particle_instances = [&](span_t<stock_world_renderer_queue_item_t> draws, const stock_world_renderer_prep_view_t& view, bool force_sort) {
-			for (stock_world_renderer_queue_item_t& item : draws)
-			{
-				const stock_world_renderer_renderable_t& renderable = snapshot.renderables[item.renderable_index];
+				return left_renderable.sort_key == right_renderable.sort_key ? left.depth < right.depth : left_renderable.sort_key < right_renderable.sort_key;
+			});
+		}
 
-				if (renderable.type != stock_world_renderer_renderable_type_e::particle)
-					continue;
+		{
+			ZoneScopedN("prep_render_queues_mesh_instances");
 
-				const stock_world_renderer_particle_draw_t& draw		   = snapshot.particle_draws[renderable.payload_index];
-				const stock_world_renderer_material_t&		material	   = snapshot.materials[renderable.material_index];
-				const bool									sort_particles = force_sort || material.particle_variant_flags != shader_variant_flags_particle_additive;
+			// write mesh instances in queue order before recording any passes
+			stock_world_renderer_draw_mesh_instance_gpu_t* mapped_mesh_instances = reinterpret_cast<stock_world_renderer_draw_mesh_instance_gpu_t*>(ctx.get_core_context().get_mapped_mesh_instance_buffer(frame_index));
+			u32											   mesh_instance_count	 = 0;
 
-				SFG_ASSERT(particle_instance_count + draw.particle_count <= ctx.get_core_context().get_particle_instance_max());
-				item.instance_index = particle_instance_count;
-
-				// non additive particles get sorted back to front.
-				if (sort_particles)
+			auto append_mesh_instances = [&](frame_vector_t<stock_world_renderer_queue_item_t>& queue) {
+				for (stock_world_renderer_queue_item_t& item : queue)
 				{
-					particle_sort_items.resize(0);
-					particle_sort_items.reserve(draw.particle_count);
+					const stock_world_renderer_renderable_t& renderable = snapshot.renderables[item.renderable_index];
 
-					for (u32 particle_offset = 0; particle_offset < draw.particle_count; ++particle_offset)
+					if (renderable.type != stock_world_renderer_renderable_type_e::mesh)
+						continue;
+
+					SFG_ASSERT(mesh_instance_count < ctx.get_core_context().get_mesh_instance_max());
+
+					const stock_world_renderer_mesh_draw_t& draw = snapshot.mesh_draws[renderable.payload_index];
+
+					item.instance_index							 = mesh_instance_count;
+					mapped_mesh_instances[mesh_instance_count++] = {
+						.entity_index	= renderable.entity_index,
+						.skinning_index = draw.skinning_index,
+						.entity_id		= snapshot.entities[renderable.entity_index].entity_id,
+					};
+				}
+			};
+
+			append_mesh_instances(prep_data.depth_queue);
+			append_mesh_instances(prep_data.opaque_queue);
+			append_mesh_instances(prep_data.transparent_queue);
+			append_mesh_instances(prep_data.shadow_queue);
+			append_mesh_instances(prep_data.visible_queue);
+			append_mesh_instances(prep_data.view_model_depth_queue);
+			append_mesh_instances(prep_data.view_model_queue);
+		}
+
+		{
+			ZoneScopedN("prep_render_queues_line_instances");
+
+			u32*	   mapped_line_instances = reinterpret_cast<u32*>(ctx.get_core_context().get_mapped_line_instance_buffer(frame_index));
+			u32		   line_instance_count	 = 0;
+			const auto append_line_instances = [&](frame_vector_t<stock_world_renderer_queue_item_t>& queue) {
+				for (stock_world_renderer_queue_item_t& item : queue)
+				{
+					const stock_world_renderer_renderable_t& renderable = snapshot.renderables[item.renderable_index];
+					if (renderable.type != stock_world_renderer_renderable_type_e::line)
+						continue;
+
+					SFG_ASSERT(line_instance_count < ctx.get_core_context().get_line_instance_max());
+					item.instance_index							 = line_instance_count;
+					mapped_line_instances[line_instance_count++] = renderable.payload_index;
+				}
+			};
+			append_line_instances(prep_data.depth_queue);
+			append_line_instances(prep_data.opaque_queue);
+			append_line_instances(prep_data.transparent_queue);
+			append_line_instances(prep_data.visible_queue);
+		}
+
+		{
+			ZoneScopedN("prep_render_queues_sprite_instances");
+
+			// build sprite instances
+			stock_world_renderer_draw_sprite_instance_gpu_t* mapped_instances = reinterpret_cast<stock_world_renderer_draw_sprite_instance_gpu_t*>(ctx.get_core_context().get_mapped_sprite_instance_buffer(frame_index));
+			render_resources_t&								 render_resources = render_resources_t::get();
+			u32												 instance_count	  = 0;
+
+			auto append_sprite_instances = [&](frame_vector_t<stock_world_renderer_queue_item_t>& queue) {
+				for (stock_world_renderer_queue_item_t& item : queue)
+				{
+					const stock_world_renderer_renderable_t& renderable = snapshot.renderables[item.renderable_index];
+
+					if (renderable.type != stock_world_renderer_renderable_type_e::sprite)
+						continue;
+
+					SFG_ASSERT(instance_count < ctx.get_core_context().get_sprite_instance_max());
+
+					const stock_world_renderer_sprite_draw_t& sprite = snapshot.sprite_draws[renderable.payload_index];
+					const stock_world_renderer_entity_t&	  entity = snapshot.entities[renderable.entity_index];
+
+					item.instance_index				 = instance_count;
+					mapped_instances[instance_count] = {
+						.uv_start		  = sprite.uv_start,
+						.uv_size		  = sprite.uv_size,
+						.size			  = sprite.size,
+						.texture_index	  = render_resources.get_texture_gpu_index(sprite.texture, 0),
+						.entity_index	  = renderable.entity_index,
+						.entity_id		  = entity.entity_id,
+						.is_linear_sample = sprite.is_linear_sample,
+					};
+					++instance_count;
+				}
+			};
+
+			append_sprite_instances(prep_data.depth_queue);
+			append_sprite_instances(prep_data.opaque_queue);
+			append_sprite_instances(prep_data.transparent_queue);
+			append_sprite_instances(prep_data.shadow_queue);
+			append_sprite_instances(prep_data.visible_queue);
+		}
+
+		{
+			ZoneScopedN("prep_render_queues_particle_instances");
+
+			struct stock_world_renderer_particle_sort_item_t
+			{
+				f32 depth		   = 0.0f;
+				u32 particle_index = UINT32_MAX;
+			};
+
+			// build particle instances
+			stock_world_renderer_draw_particle_instance_gpu_t*		  mapped_particle_instances = reinterpret_cast<stock_world_renderer_draw_particle_instance_gpu_t*>(ctx.get_core_context().get_mapped_particle_instance_buffer(frame_index));
+			frame_vector_t<stock_world_renderer_particle_sort_item_t> particle_sort_items		= {};
+			u32														  particle_instance_count	= 0;
+
+			const auto append_particle_instances = [&](span_t<stock_world_renderer_queue_item_t> draws, const stock_world_renderer_prep_view_t& view, bool force_sort) {
+				for (stock_world_renderer_queue_item_t& item : draws)
+				{
+					const stock_world_renderer_renderable_t& renderable = snapshot.renderables[item.renderable_index];
+
+					if (renderable.type != stock_world_renderer_renderable_type_e::particle)
+						continue;
+
+					const stock_world_renderer_particle_draw_t& draw		   = snapshot.particle_draws[renderable.payload_index];
+					const stock_world_renderer_material_t&		material	   = snapshot.materials[renderable.material_index];
+					const bool									sort_particles = force_sort || material.particle_variant_flags != shader_variant_flags_particle_additive;
+
+					SFG_ASSERT(particle_instance_count + draw.particle_count <= ctx.get_core_context().get_particle_instance_max());
+					item.instance_index = particle_instance_count;
+
+					// non additive particles get sorted back to front.
+					if (sort_particles)
 					{
-						const u32							   particle_index = draw.particle_start + particle_offset;
-						const stock_world_renderer_particle_t& particle		  = snapshot.particles[particle_index];
-						const vec3f_t						   position		  = vec3f_t::lerp(particle.previous_position, particle.position, interpolation_alpha);
-						const vec4f_t						   view_position  = view.view * vec4f_t(position.x, position.y, position.z, 1.0f);
+						particle_sort_items.resize(0);
+						particle_sort_items.reserve(draw.particle_count);
 
-						particle_sort_items.push_back({.depth = -view_position.z, .particle_index = particle_index});
+						for (u32 particle_offset = 0; particle_offset < draw.particle_count; ++particle_offset)
+						{
+							const u32							   particle_index = draw.particle_start + particle_offset;
+							const stock_world_renderer_particle_t& particle		  = snapshot.particles[particle_index];
+							const vec3f_t						   position		  = vec3f_t::lerp(particle.previous_position, particle.position, interpolation_alpha);
+							const vec4f_t						   view_position  = view.view * vec4f_t(position.x, position.y, position.z, 1.0f);
+
+							particle_sort_items.push_back({.depth = -view_position.z, .particle_index = particle_index});
+						}
+
+						std::sort(particle_sort_items.begin(), particle_sort_items.end(), [](const stock_world_renderer_particle_sort_item_t& left, const stock_world_renderer_particle_sort_item_t& right) { return left.depth > right.depth; });
+
+						for (const stock_world_renderer_particle_sort_item_t& sort_item : particle_sort_items)
+						{
+							const stock_world_renderer_particle_t& particle		 = snapshot.particles[sort_item.particle_index];
+							mapped_particle_instances[particle_instance_count++] = {
+								.position = vec3f_t::lerp(particle.previous_position, particle.position, interpolation_alpha),
+								.rotation = particle.rotation,
+								.velocity = particle.velocity,
+								.size	  = particle.size,
+								.color	  = particle.color,
+							};
+						}
 					}
-
-					std::sort(particle_sort_items.begin(), particle_sort_items.end(), [](const stock_world_renderer_particle_sort_item_t& left, const stock_world_renderer_particle_sort_item_t& right) { return left.depth > right.depth; });
-
-					for (const stock_world_renderer_particle_sort_item_t& sort_item : particle_sort_items)
+					else
 					{
-						const stock_world_renderer_particle_t& particle		 = snapshot.particles[sort_item.particle_index];
-						mapped_particle_instances[particle_instance_count++] = {
-							.position = vec3f_t::lerp(particle.previous_position, particle.position, interpolation_alpha),
-							.rotation = particle.rotation,
-							.velocity = particle.velocity,
-							.size	  = particle.size,
-							.color	  = particle.color,
-						};
+						for (u32 particle_offset = 0; particle_offset < draw.particle_count; ++particle_offset)
+						{
+							const stock_world_renderer_particle_t& particle		 = snapshot.particles[draw.particle_start + particle_offset];
+							mapped_particle_instances[particle_instance_count++] = {
+								.position = vec3f_t::lerp(particle.previous_position, particle.position, interpolation_alpha),
+								.rotation = particle.rotation,
+								.velocity = particle.velocity,
+								.size	  = particle.size,
+								.color	  = particle.color,
+							};
+						}
 					}
 				}
-				else
-				{
-					for (u32 particle_offset = 0; particle_offset < draw.particle_count; ++particle_offset)
-					{
-						const stock_world_renderer_particle_t& particle		 = snapshot.particles[draw.particle_start + particle_offset];
-						mapped_particle_instances[particle_instance_count++] = {
-							.position = vec3f_t::lerp(particle.previous_position, particle.position, interpolation_alpha),
-							.rotation = particle.rotation,
-							.velocity = particle.velocity,
-							.size	  = particle.size,
-							.color	  = particle.color,
-						};
-					}
-				}
-			}
-		};
+			};
 
-		for (const stock_world_renderer_prep_view_t& view : prep_data.views)
-		{
-			append_particle_instances(prep_data.get_mutable_transparent_queue(view), view, false);
-			append_particle_instances(prep_data.get_mutable_visible_queue(view), view, true);
+			for (const stock_world_renderer_prep_view_t& view : prep_data.views)
+			{
+				append_particle_instances(prep_data.get_mutable_transparent_queue(view), view, false);
+				append_particle_instances(prep_data.get_mutable_visible_queue(view), view, true);
+			}
 		}
 	}
 
@@ -1008,6 +1085,8 @@ namespace sfg
 													   span_t<stock_world_renderer_draw_packet_t>	   packets,
 													   u32&											   draw_index)
 	{
+		ZoneScoped;
+
 		SFG_ASSERT(packets.size != 0);
 
 		render_resources_t& render_resources = render_resources_t::get();

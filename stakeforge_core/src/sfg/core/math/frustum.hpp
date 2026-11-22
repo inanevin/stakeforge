@@ -49,6 +49,7 @@ namespace sfg
 		static frustum_result test(const frustum_t& fr, const aabb_t& local_box);
 		static frustum_result test(const frustum_t& fr, const vec3f_t& position, f32 sphere_radius);
 		static frustum_result test(const frustum_t& fr, const aabb_t& local_box, const mat3x3_t& linear_model, const vec3f_t& position);
+		static frustum_result test(const frustum_t& fr, const vec3f_t& center, const vec3f_t& half_axis_x, const vec3f_t& half_axis_y, const vec3f_t& half_axis_z);
 		static frustum_result classify_obb_vs_plane(const plane_t& p, const vec3f_t& c_local, const vec3f_t& e_local, const mat3x3_t& linear_model, const vec3f_t& position);
 		static frustum_t	  extract(const mat4x4_t& view_proj);
 

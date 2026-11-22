@@ -160,7 +160,7 @@ vs_output VSMain(vs_input IN, uint instance_id : SV_InstanceID)
 #endif
 #endif
 
-    float3 world_pos = mul(entity.model, obj_pos).xyz;
+    float3 world_pos = mul(entity.model, obj_pos);
     OUT.pos = mul(view_data.view_proj, float4(world_pos, 1.0));
     OUT.uv = IN.uv;
 #ifdef WRITE_ID
@@ -168,8 +168,8 @@ vs_output VSMain(vs_input IN, uint instance_id : SV_InstanceID)
 #endif
 
 #ifndef USE_ZPREPASS
-    float3 world_normal = normalize(mul(entity.normal_matrix, float4(obj_norm, 0.0)).xyz);
-    float3 world_tangent = normalize(mul(entity.normal_matrix, float4(obj_tan, 0.0)).xyz);
+    float3 world_normal = normalize(mul(entity.normal_matrix, obj_norm));
+    float3 world_tangent = normalize(mul(entity.normal_matrix, obj_tan));
     world_tangent = normalize(world_tangent - world_normal * dot(world_normal, world_tangent));
 
     OUT.world_pos = world_pos;

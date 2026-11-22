@@ -87,13 +87,13 @@ vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
     gpu_entity entity = entity_buffer[instance.entity_index];
 
     float2 local_position = positions[vertex_id] * instance.size;
-    float3 world_position = mul(entity.model, float4(local_position, 0.0, 1.0)).xyz;
+    float3 world_position = mul(entity.model, float4(local_position, 0.0, 1.0));
 
     vs_output OUT;
     OUT.pos = mul(view_data.view_proj, float4(world_position, 1.0));
     OUT.uv = instance.uv_start + uvs[vertex_id] * instance.uv_size;
     OUT.world_pos = world_position;
-    OUT.world_normal = normalize(mul(entity.normal_matrix, float4(0.0, 0.0, 1.0, 0.0)).xyz);
+    OUT.world_normal = normalize(mul(entity.normal_matrix, float3(0.0, 0.0, 1.0)));
     OUT.texture_index = instance.texture_index;
     OUT.entity_id = instance.entity_id;
     OUT.is_linear_sample = instance.is_linear_sample;

@@ -34,6 +34,7 @@ namespace sfg
 {
 	class stock_world_renderer_context_t;
 	struct stock_world_renderer_snapshot_t;
+	struct stock_world_renderer_prep_data_t;
 	enum class format_e : u8;
 
 	struct stock_world_renderer_gi_state_t final
@@ -98,7 +99,7 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		gfx_handle_t prepare_environment(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, gfx_handle_t command, gfx_handle_t shader);
-		bool		 update_instances(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index);
+		bool		 update_instances(const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data);
 
 	private:
 		gfx_handle_t create_texture(format_e format, const char* name);

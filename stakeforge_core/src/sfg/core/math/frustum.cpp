@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/math/aabb.hpp"
 #include "core/math/mat4x4.hpp"
 #include "core/math/mat3x3.hpp"
+#include "core/math/math.hpp"
 
 namespace sfg
 {
@@ -129,6 +130,35 @@ namespace sfg
 			return frustum_result::outside;
 
 		return agg;
+	}
+
+	frustum_result frustum_t::test(const frustum_t& fr, const vec3f_t& center, const vec3f_t& half_axis_x, const vec3f_t& half_axis_y, const vec3f_t& half_axis_z)
+	{
+		frustum_result result	  = frustum_result::inside;
+		const auto	   test_plane = [&](const plane_t& plane) {
+			const f32 radius   = math::abs(vec3f_t::dot(plane.normal, half_axis_x)) + math::abs(vec3f_t::dot(plane.normal, half_axis_y)) + math::abs(vec3f_t::dot(plane.normal, half_axis_z));
+			const f32 distance = vec3f_t::dot(plane.normal, center) + plane.distance;
+			if (distance < -radius)
+				return frustum_result::outside;
+			if (distance <= radius)
+				result = frustum_result::intersects;
+			return result;
+		};
+
+		if (test_plane(fr.left) == frustum_result::outside)
+			return frustum_result::outside;
+		if (test_plane(fr.right) == frustum_result::outside)
+			return frustum_result::outside;
+		if (test_plane(fr.top) == frustum_result::outside)
+			return frustum_result::outside;
+		if (test_plane(fr.bottom) == frustum_result::outside)
+			return frustum_result::outside;
+		if (test_plane(fr.near) == frustum_result::outside)
+			return frustum_result::outside;
+		if (test_plane(fr.far) == frustum_result::outside)
+			return frustum_result::outside;
+
+		return result;
 	}
 
 	frustum_result frustum_t::classify_obb_vs_plane(const plane_t& p, const vec3f_t& c_local, const vec3f_t& e_local, const mat3x3_t& linear_model, const vec3f_t& position)

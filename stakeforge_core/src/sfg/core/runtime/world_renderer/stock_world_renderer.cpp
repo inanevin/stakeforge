@@ -164,9 +164,9 @@ namespace sfg
 		stock_world_renderer_shadow_context_t&	   shadow_context	  = ctx.get_core_context().get_shadow_context();
 		stock_world_renderer_reflection_context_t& reflection_context = ctx.get_core_context().get_reflection_context();
 
-		stock_world_renderer_util_t::prep_entity_buffer(ctx, snapshot, interpolation_alpha, frame_index);
+		stock_world_renderer_util_t::prep_entity_buffer(ctx, snapshot, prep_data, interpolation_alpha, frame_index);
 		stock_world_renderer_util_t::prep_bone_buffer(ctx, snapshot, frame_index);
-		_render_context.get_gi_context().prepare(ctx, snapshot, view, frame_index);
+		_render_context.get_gi_context().prepare(ctx, snapshot, prep_data, view, frame_index);
 
 		const vec2u16_t render_size = ctx.get_core_context().get_size();
 

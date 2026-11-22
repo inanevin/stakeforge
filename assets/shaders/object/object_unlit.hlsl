@@ -107,7 +107,7 @@ vs_output VSMain(vs_input IN, uint instance_id : SV_InstanceID)
     obj_pos = float4(IN.pos, 1.0);
 #endif
 
-    float3 world_pos = mul(entity.model, obj_pos).xyz;
+    float3 world_pos = mul(entity.model, obj_pos);
     OUT.pos = mul(view_data.view_proj, float4(world_pos, 1.0));
     OUT.uv = IN.uv;
 #ifdef WRITE_ID

@@ -22,16 +22,21 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
-#include "core/math/mat4x4.hpp"
+#include "core/math/mat4x3.hpp"
 #include "core/math/vec4f.hpp"
 
 namespace sfg
 {
 	struct stock_world_renderer_gpu_entity_t
 	{
-		mat4x4_t model		   = mat4x4_t::identity;
-		mat4x4_t normal_matrix = mat4x4_t::identity;
+		mat4x3_t model		   = mat4x3_t::identity;
+		mat3x3_t normal_matrix = mat3x3_t::identity;
 		vec4f_t	 position	   = vec4f_t::zero;
 		vec4f_t	 forward	   = vec4f_t::zero;
 	};
+	static_assert(sizeof(stock_world_renderer_gpu_entity_t) == 116);
+	static_assert(offsetof(stock_world_renderer_gpu_entity_t, model) == 0);
+	static_assert(offsetof(stock_world_renderer_gpu_entity_t, normal_matrix) == 48);
+	static_assert(offsetof(stock_world_renderer_gpu_entity_t, position) == 84);
+	static_assert(offsetof(stock_world_renderer_gpu_entity_t, forward) == 100);
 }

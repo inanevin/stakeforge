@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "stock_world_renderer_snapshot.hpp"
 #include "core/gfx/backend/backend.hpp"
 #include "core/runtime/engine/engine_threads.hpp"
+#include <tracy/Tracy.hpp>
 
 namespace sfg
 {
@@ -79,6 +80,8 @@ namespace sfg
 
 	void stock_world_renderer_context_t::tick(const stock_world_renderer_snapshot_t& snapshot)
 	{
+		ZoneScoped;
+
 		SFG_ASSERT(SFG_IS_RENDER_THREAD() || !SFG_IS_RENDER_RUNNING());
 		const bool	 requested[4] = {snapshot.post_process.smaa.enabled != 0, snapshot.post_process.ssao.enabled != 0, snapshot.post_process.bloom.enabled != 0, snapshot.environment.brixelizer_gi != 0};
 		const bool	 created[4]	  = {_smaa.is_created(), _ssao.is_created(), _bloom.is_created(), _gi.is_created()};

@@ -46,7 +46,7 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 		// impl
 		// -----------------------------------------------------------------------------
-		static void prep_entity_buffer(stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, f32 interpolation_alpha, u8 frame_index);
+		static void prep_entity_buffer(stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, stock_world_renderer_prep_data_t& prep_data, f32 interpolation_alpha, u8 frame_index);
 		static void prep_bone_buffer(stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index);
 		static void prep_shadows(stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, stock_world_renderer_prep_data_t& prep_data, const world_renderer_view_t& main_camera_view, f32 interpolation_alpha);
 		static void prep_light_buffer(stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, f32 interpolation_alpha, u8 frame_index, u32 (&light_counts)[4]);

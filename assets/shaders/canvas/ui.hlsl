@@ -75,7 +75,8 @@ VSOutput VSMain(VSInput IN)
     StructuredBuffer<gpu_entity> entities = sfg_get_ssbo<gpu_entity>(sfg_constant_rp4);
     ui_canvas_data canvas = canvas_data[item.canvas_index];
     float2 local = (canvas.origin - IN.pos) * canvas.units_per_pixel;
-    OUT.pos = mul(view_data.view_proj, mul(entities[canvas.entity_index].model, float4(local, 0.0f, 1.0f)));
+    float3 world_position = mul(entities[canvas.entity_index].model, float4(local, 0.0f, 1.0f));
+    OUT.pos = mul(view_data.view_proj, float4(world_position, 1.0f));
     OUT.pos.z *= 1.0f + float(IN.parameter_index - canvas.first_parameter) * 0.000001f;
 #else
     OUT.pos = mul(projection.projection, float4(IN.pos, 0.0f, 1.0f));

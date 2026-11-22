@@ -106,7 +106,7 @@ namespace sfg
 		create_resources(size);
 	}
 
-	void stock_world_renderer_gi_context_t::prepare(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& view, u8 frame_index)
+	void stock_world_renderer_gi_context_t::prepare(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, const world_renderer_view_t& view, u8 frame_index)
 	{
 		ZoneScoped;
 
@@ -124,7 +124,7 @@ namespace sfg
 		}
 
 		// sync geometry and live lighting settings from the snapshot
-		const bool updated = _state->update_instances(ctx, snapshot, frame_index);
+		const bool updated = _state->update_instances(snapshot, prep_data);
 
 		if (!updated)
 		{

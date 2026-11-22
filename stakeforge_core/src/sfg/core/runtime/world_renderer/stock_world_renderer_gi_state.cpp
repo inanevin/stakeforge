@@ -23,7 +23,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "stock_world_renderer_gi_state.hpp"
 #include "stock_world_renderer_context.hpp"
 #include "stock_world_renderer_draw_common.hpp"
-#include "stock_world_renderer_gpu_entity.hpp"
 #include "stock_world_renderer_snapshot.hpp"
 #include "core/data/frame_vector.hpp"
 #include "core/gfx/backend/backend.hpp"
@@ -213,7 +212,7 @@ namespace sfg
 		return environment;
 	}
 
-	bool stock_world_renderer_gi_state_t::update_instances(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index)
+	bool stock_world_renderer_gi_state_t::update_instances(const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data)
 	{
 		ZoneScoped;
 
@@ -222,8 +221,7 @@ namespace sfg
 			return false;
 
 		// only rigid opaque meshes go into the distance field for now
-		const stock_world_renderer_gpu_entity_t* entities = reinterpret_cast<const stock_world_renderer_gpu_entity_t*>(ctx.get_core_context().get_mapped_entity_buffer(frame_index));
-		frame_vector_t<u32>						 ordinals{};
+		frame_vector_t<u32> ordinals{};
 
 		{
 			ZoneScopedN("gi_prepare_ordinals");
@@ -256,9 +254,9 @@ namespace sfg
 				if (inserted)
 					instances.push_back({.key = key});
 
-				instance_t&		instance  = instances[it->second];
-				const mat4x4_t& transform = entities[renderable.entity_index].model;
-				instance.seen			  = frame;
+				instance_t&	   instance	 = instances[it->second];
+				const mat4x4_t transform = prep_data.entities[renderable.entity_index].model.to_matrix4x4();
+				instance.seen			 = frame;
 
 				const bool same_buffers = instance.mesh.vertex_buffer == mesh.vertex_buffer && instance.mesh.index_buffer == mesh.index_buffer;
 				const bool same_range	= instance.mesh.start_index == mesh.start_index && instance.mesh.start_vertex == mesh.start_vertex && instance.mesh.index_count == mesh.index_count;
