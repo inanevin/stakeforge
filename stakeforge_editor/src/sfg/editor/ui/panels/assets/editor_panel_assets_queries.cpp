@@ -66,12 +66,18 @@ namespace sfg
 			_asset_favourites_only_button.set_toggled(false);
 		}
 
-		frame_vector_t<editor_asset_node_handle_t> chain;
+		if (_asset_type_filter != editor_asset_type_e::invalid)
+		{
+			_asset_type_filter = editor_asset_type_e::invalid;
+			_asset_type_dropdown.refresh_title();
+		}
+
+		frame_vector_t<editor_asset_node_handle_t> chain = {};
 		for (editor_asset_node_handle_t current = folder; !current.is_null() && tree.is_valid(current); current = tree.parent(current))
 			chain.push_back(current);
 
-		frame_string_t<char> current_path;
-		u64					 folder_hash = 0;
+		frame_string_t<char> current_path = {};
+		u64					 folder_hash  = 0;
 		for (size_t i = chain.size(); i-- > 0;)
 		{
 			const editor_asset_node_t& node = tree.value(chain[i]);

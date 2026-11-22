@@ -147,7 +147,7 @@ namespace sfg
 		if (settings.environment_map_intensity == 0.0f)
 			return {};
 
-		const stock_world_renderer_reflection_context_t&	reflection_context = ctx.get_reflection_context();
+		const stock_world_renderer_reflection_context_t&	reflection_context = ctx.get_core_context().get_reflection_context();
 		const stock_world_renderer_reflection_allocation_t* source			   = nullptr;
 		for (const stock_world_renderer_reflection_probe_t& probe : snapshot.reflection_probes)
 		{
@@ -222,7 +222,7 @@ namespace sfg
 			return false;
 
 		// only rigid opaque meshes go into the distance field for now
-		const stock_world_renderer_gpu_entity_t* entities = reinterpret_cast<const stock_world_renderer_gpu_entity_t*>(ctx.get_mapped_entity_buffer(frame_index));
+		const stock_world_renderer_gpu_entity_t* entities = reinterpret_cast<const stock_world_renderer_gpu_entity_t*>(ctx.get_core_context().get_mapped_entity_buffer(frame_index));
 		frame_vector_t<u32>						 ordinals{};
 
 		{

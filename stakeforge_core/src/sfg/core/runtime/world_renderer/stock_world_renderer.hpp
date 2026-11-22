@@ -27,7 +27,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/data/vector.hpp"
 #include "world_renderer_view.hpp"
 #include "stock_world_renderer_context.hpp"
-#include "stock_world_renderer_gi.hpp"
 #include "stock_world_renderer_snapshot.hpp"
 
 namespace sfg
@@ -68,7 +67,7 @@ namespace sfg
 
 		vec2u16_t get_size() const override
 		{
-			return _render_context.get_size();
+			return _render_context.get_core_context().get_size();
 		}
 
 		const world_renderer_view_t& get_render_view(u8 frame_index) const override
@@ -78,22 +77,22 @@ namespace sfg
 
 		gpu_index_t get_world_texture_final(u8 frame_index) const override
 		{
-			return _render_context.get_world_texture_index(frame_index);
+			return _render_context.get_core_context().get_world_texture_index(frame_index);
 		}
 
 		gpu_index_t get_world_texture_unlit(u8 frame_index) const override
 		{
-			return _render_context.get_gbuffer_albedo_index(frame_index);
+			return _render_context.get_core_context().get_gbuffer_albedo_index(frame_index);
 		}
 
 		gfx_handle_t get_depth_texture(u8 frame_index) const override
 		{
-			return _render_context.get_depth_texture(frame_index);
+			return _render_context.get_core_context().get_depth_texture(frame_index);
 		}
 
 		gpu_index_t get_depth_texture_index(u8 frame_index) const override
 		{
-			return _render_context.get_depth_texture_index(frame_index);
+			return _render_context.get_core_context().get_depth_texture_index(frame_index);
 		}
 
 		const world_renderer_snapshot_timing_t& get_render_snapshot_timing() const override
@@ -121,7 +120,6 @@ namespace sfg
 		}
 
 	private:
-		stock_world_renderer_gi_t					_gi									 = {};
 		vector_t<stock_world_renderer_queue_item_t> _visible_draws						 = {};
 		world_renderer_view_t						_render_views[BACK_BUFFER_COUNT]	 = {};
 		stock_world_renderer_context_t				_render_context						 = {};

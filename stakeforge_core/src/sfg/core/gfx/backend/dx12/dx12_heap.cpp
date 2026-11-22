@@ -54,10 +54,10 @@ namespace sfg
 			SFG_ERR("Exception when creating a descriptor heap! {0}", e.what());
 		}
 
-		{
-			SFG_MEMTRACE_SCOPE("GPU");
+		if (_shader_access)
+			SFG_MEMTRACE_ALLOC_VRAM(_heap, num_descriptors * descriptor_size);
+		else
 			SFG_MEMTRACE_ALLOC(_heap, num_descriptors * descriptor_size);
-		}
 
 		_heap->SetName(L"Descriptor Heap");
 		_cpu_start = static_cast<u64>(_heap->GetCPUDescriptorHandleForHeapStart().ptr);
@@ -67,11 +67,7 @@ namespace sfg
 
 	void dx12_heap_t::uninit()
 	{
-		{
-			SFG_MEMTRACE_SCOPE("GPU");
-			SFG_MEMTRACE_DEALLOC(_heap);
-		}
-
+		SFG_MEMTRACE_DEALLOC(_heap);
 		_heap->Release();
 		_heap = NULL;
 	}

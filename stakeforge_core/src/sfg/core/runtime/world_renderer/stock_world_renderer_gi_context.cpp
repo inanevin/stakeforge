@@ -20,7 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#include "stock_world_renderer_gi.hpp"
+#include "stock_world_renderer_gi_context.hpp"
 #include "stock_world_renderer_context.hpp"
 #include "stock_world_renderer_gi_state.hpp"
 #include "stock_world_renderer_snapshot.hpp"
@@ -38,79 +38,89 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void stock_world_renderer_gi_t::init(const world_render_context_config_t& config)
+	void stock_world_renderer_gi_context_t::init(const world_render_context_config_t& config)
 	{
 		SFG_ASSERT(config.gi.cascade_count > 0 && config.gi.cascade_count <= brixelizer_gi_settings_t::MAX_CASCADES);
 		SFG_ASSERT(config.gi.voxel_size > 0.0f && std::isfinite(config.gi.voxel_size));
 		SFG_ASSERT(config.gi.resolution < gi_resolution_e::count);
 		SFG_ASSERT(config.gi.max_bricks_per_bake > 0 && config.gi.max_bricks_per_bake <= (1u << 18));
 
-		_config = config.gi;
+		_config		   = config.gi;
+		_mesh_capacity = config.mesh_draw_max;
+		_active		   = false;
+		_failed		   = false;
+
+		// cache shaders before the render thread needs them
+		const shader_internals_t* shader = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/brixelizer_prepare.hlsl"_hs);
+		_prepare_shader					 = render_resources_t::get().get_shader_hw(shader->psos[0]);
+
+		const shader_internals_t* environment_shader = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/brixelizer_environment.hlsl"_hs);
+		_environment_shader							 = render_resources_t::get().get_shader_hw(environment_shader->psos[0]);
+	}
+
+	void stock_world_renderer_gi_context_t::uninit()
+	{
+		if (_state != nullptr)
+			destroy_resources();
+
+		_prepare_shader		= {};
+		_environment_shader = {};
+		_config				= {};
+		_mesh_capacity		= 0;
+		_active				= false;
+		_failed				= false;
+	}
+
+	void stock_world_renderer_gi_context_t::create_resources(vec2u16_t size)
+	{
+		SFG_ASSERT(_state == nullptr);
+		if (_failed)
+			return;
+
+		_state				   = new stock_world_renderer_gi_state_t{};
+		const bool initialized = _state->init(size, _mesh_capacity, _config);
+		if (!initialized)
+		{
+			destroy_resources();
+			_failed = true;
+		}
+	}
+
+	void stock_world_renderer_gi_context_t::destroy_resources()
+	{
+		SFG_ASSERT(_state != nullptr);
+		_state->uninit();
+		delete _state;
+		_state	= nullptr;
+		_active = false;
 		_failed = false;
 	}
 
-	void stock_world_renderer_gi_t::uninit()
+	void stock_world_renderer_gi_context_t::resize(vec2u16_t size)
 	{
+		_failed = false;
 		if (_state == nullptr)
 			return;
 
-		_state->uninit();
-		delete _state;
-		_state = nullptr;
+		destroy_resources();
+		create_resources(size);
 	}
 
-	void stock_world_renderer_gi_t::resize()
-	{
-		uninit();
-		_failed = false;
-	}
-
-	void stock_world_renderer_gi_t::prepare(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& view, u8 frame_index)
+	void stock_world_renderer_gi_context_t::prepare(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& view, u8 frame_index)
 	{
 		ZoneScoped;
 
 		_active = snapshot.environment.brixelizer_gi != 0;
 
+		if (_failed)
+			return;
+
 		if (!_active)
 		{
+			// discard old history while waiting for resource retirement
 			if (_state != nullptr)
-			{
-				// finish older frames before freeing their gi resources
-				gfx_backend&	   backend		   = gfx_backend::get();
-				const gfx_handle_t semaphore	   = backend.create_semaphore();
-				const u64		   completed_value = 1;
-				backend.queue_signal(backend.get_queue_gfx(), &semaphore, &completed_value, 1);
-				backend.wait_semaphore(semaphore, completed_value);
-				backend.destroy_semaphore(semaphore);
-
-				uninit();
-			}
-
-			_failed = false;
+				_state->history_valid = false;
 			return;
-		}
-
-		if (!is_active())
-			return;
-
-		// create the expensive resources only when this view starts using gi
-		if (_state == nullptr)
-		{
-			const shader_internals_t* shader = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/brixelizer_prepare.hlsl"_hs);
-			_prepare_shader					 = render_resources_t::get().get_shader_hw(shader->psos[0]);
-
-			const shader_internals_t* environment_shader = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/brixelizer_environment.hlsl"_hs);
-			_environment_shader							 = render_resources_t::get().get_shader_hw(environment_shader->psos[0]);
-
-			_state				   = new stock_world_renderer_gi_state_t{};
-			const bool initialized = _state->init(ctx.get_size(), static_cast<u32>(snapshot.mesh_draws.capacity()), _config);
-
-			if (!initialized)
-			{
-				_failed = true;
-				uninit();
-				return;
-			}
 		}
 
 		// sync geometry and live lighting settings from the snapshot
@@ -127,7 +137,7 @@ namespace sfg
 
 		const stock_world_renderer_gi_state_t::prepare_data_t data{
 			.previous_view_proj = _state->history_valid ? _state->previous_projection * _state->previous_view : view.view_proj,
-			.size				= {ctx.get_size().x, ctx.get_size().y},
+			.size				= {ctx.get_core_context().get_size().x, ctx.get_core_context().get_size().y},
 			.frame				= _state->frame,
 			.reset_history		= _state->history_valid ? 0u : 1u,
 		};
@@ -135,7 +145,7 @@ namespace sfg
 		SFG_MEMCPY(_state->mapped_constants[frame_index], &data, sizeof(data));
 	}
 
-	void stock_world_renderer_gi_t::render(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& view, u8 frame_index, gpu_index_t global_cbv_index)
+	void stock_world_renderer_gi_context_t::render(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& view, u8 frame_index, gpu_index_t global_cbv_index)
 	{
 		ZoneScoped;
 
@@ -161,8 +171,8 @@ namespace sfg
 
 		const gpu_index_t indices[] = {
 			backend.get_resource_gpu_index(state.constants[frame_index]),
-			ctx.get_view_render_pass_data_index(frame_index),
-			ctx.get_gbuffer_normal_index(frame_index),
+			ctx.get_core_context().get_view_render_pass_data_index(frame_index),
+			ctx.get_core_context().get_gbuffer_normal_index(frame_index),
 			backend.get_texture_gpu_index(state.normals, 1),
 			backend.get_texture_gpu_index(state.motion, 1),
 			backend.get_texture_gpu_index(state.history_light, 1),
@@ -180,8 +190,8 @@ namespace sfg
 
 		// the graphics adapter records amd's passes into this command buffer
 		barrier_t inputs[] = {
-			{.from_states = resource_state_ps_resource, .to_states = resource_state_non_ps_resource, .texture = ctx.get_gbuffer_orm_texture(frame_index), .flags = baf_is_texture},
-			{.from_states = resource_state_depth_read | resource_state_ps_resource | resource_state_non_ps_resource, .to_states = resource_state_non_ps_resource, .texture = ctx.get_depth_texture(frame_index), .flags = baf_is_texture},
+			{.from_states = resource_state_ps_resource, .to_states = resource_state_non_ps_resource, .texture = ctx.get_core_context().get_gbuffer_orm_texture(frame_index), .flags = baf_is_texture},
+			{.from_states = resource_state_depth_read | resource_state_ps_resource | resource_state_non_ps_resource, .to_states = resource_state_non_ps_resource, .texture = ctx.get_core_context().get_depth_texture(frame_index), .flags = baf_is_texture},
 		};
 		backend.cmd_barrier(command, {.barriers = inputs, .barrier_count = 2});
 
@@ -193,11 +203,11 @@ namespace sfg
 			.previous_view				  = state.history_valid ? state.previous_view : view.view,
 			.previous_projection		  = state.history_valid ? state.previous_projection : view.proj,
 			.camera_position			  = view.pos,
-			.depth						  = ctx.get_depth_texture(frame_index),
+			.depth						  = ctx.get_core_context().get_depth_texture(frame_index),
 			.normals					  = state.normals,
-			.roughness					  = ctx.get_gbuffer_orm_texture(frame_index),
+			.roughness					  = ctx.get_core_context().get_gbuffer_orm_texture(frame_index),
 			.motion						  = state.motion,
-			.history_depth				  = state.history_valid ? state.history_depth : ctx.get_depth_texture(frame_index),
+			.history_depth				  = state.history_valid ? state.history_depth : ctx.get_core_context().get_depth_texture(frame_index),
 			.history_normals			  = state.history_valid ? state.history_normals : state.normals,
 			.history_light				  = state.history_light,
 			.diffuse					  = state.diffuse,
@@ -226,7 +236,7 @@ namespace sfg
 				backend.cmd_barrier(command, {.barriers = &barrier, .barrier_count = 1});
 			}
 
-			auto* lighting					= reinterpret_cast<stock_world_renderer_render_pass_data_deferred_lighting_gpu_t*>(ctx.get_mapped_deferred_lighting_render_pass_data(frame_index));
+			auto* lighting					= reinterpret_cast<stock_world_renderer_render_pass_data_deferred_lighting_gpu_t*>(ctx.get_core_context().get_mapped_deferred_lighting_render_pass_data(frame_index));
 			lighting->gi_diffuse_index		= backend.get_texture_gpu_index(state.diffuse, 0);
 			lighting->gi_specular_index		= backend.get_texture_gpu_index(state.specular, 0);
 			lighting->gi_debug				= state.debug_view;
@@ -244,7 +254,7 @@ namespace sfg
 		state.previous_projection = view.proj;
 	}
 
-	void stock_world_renderer_gi_t::capture_history(const stock_world_renderer_context_t& ctx, u8 frame_index)
+	void stock_world_renderer_gi_context_t::capture_history(const stock_world_renderer_context_t& ctx, u8 frame_index)
 	{
 		ZoneScoped;
 
@@ -257,7 +267,7 @@ namespace sfg
 		backend.reset_command_buffer(command);
 
 		// save the opaque result now, before forward rendering changes it
-		const gfx_handle_t sources[]	   = {ctx.get_depth_texture(frame_index), state.normals, ctx.get_lighting_texture(frame_index)};
+		const gfx_handle_t sources[]	   = {ctx.get_core_context().get_depth_texture(frame_index), state.normals, ctx.get_core_context().get_lighting_texture(frame_index)};
 		const gfx_handle_t destinations[]  = {state.history_depth, state.history_normals, state.history_light};
 		const u32		   source_states[] = {resource_state_depth_read | resource_state_ps_resource | resource_state_non_ps_resource, resource_state_non_ps_resource, resource_state_render_target};
 		for (u32 i = 0; i < 3; ++i)

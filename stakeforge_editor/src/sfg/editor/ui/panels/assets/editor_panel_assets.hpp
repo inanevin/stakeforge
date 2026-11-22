@@ -272,6 +272,8 @@ namespace sfg
 		static void on_asset_search_changed(void* user_data);
 		static void on_show_file_assets_pressed(bool toggled, void* user_data);
 		static void on_asset_favourites_only_pressed(bool toggled, void* user_data);
+		static u16	get_selected_asset_type(void* user_data);
+		static void on_asset_type_pressed(u16 value, void* user_data);
 		static u16	get_selected_item_style(void* user_data);
 		static void on_item_style_pressed(u16 value, void* user_data);
 		static void on_asset_tree_key(ui::input_router_t& router, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data);
@@ -302,6 +304,7 @@ namespace sfg
 		editor_icon_button_t					_asset_favourites_only_button	 = {};
 		editor_input_field_t					_search_input					 = {};
 		editor_input_field_t					_asset_search_input				 = {};
+		editor_dropdown_t						_asset_type_dropdown			 = {};
 		editor_dropdown_t						_item_style_dropdown			 = {};
 		editor_split_border_t					_split_border					 = {};
 		editor_scrollbar_t						_left_scrollbar					 = {};
@@ -360,6 +363,7 @@ namespace sfg
 		u16										_create_asset_popup_command		 = 0;
 		u16										_pending_override_create_command = 0;
 		f32										_pane_split						 = 0.3f;
+		editor_asset_type_e						_asset_type_filter				 = editor_asset_type_e::invalid;
 		asset_item_style_e						_asset_item_style				 = asset_item_style_e::grid;
 		asset_override_operation_e				_pending_override_operation		 = asset_override_operation_e::none;
 		bool									_favourites_only				 = false;

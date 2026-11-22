@@ -30,16 +30,17 @@ namespace sfg
 	class stock_world_renderer_context_t;
 	struct stock_world_renderer_snapshot_t;
 	struct world_renderer_view_t;
+	struct vec2u16_t;
 	struct world_render_context_config_t;
 	struct stock_world_renderer_gi_state_t;
 
-	class stock_world_renderer_gi_t final
+	class SFG_API stock_world_renderer_gi_context_t final
 	{
 	public:
-		stock_world_renderer_gi_t()													 = default;
-		~stock_world_renderer_gi_t()												 = default;
-		stock_world_renderer_gi_t(const stock_world_renderer_gi_t& other)			 = delete;
-		stock_world_renderer_gi_t& operator=(const stock_world_renderer_gi_t& other) = delete;
+		stock_world_renderer_gi_context_t()															 = default;
+		~stock_world_renderer_gi_context_t()														 = default;
+		stock_world_renderer_gi_context_t(const stock_world_renderer_gi_context_t& other)			 = delete;
+		stock_world_renderer_gi_context_t& operator=(const stock_world_renderer_gi_context_t& other) = delete;
 
 		// -----------------------------------------------------------------------------
 		// lifetime
@@ -47,7 +48,9 @@ namespace sfg
 
 		void init(const world_render_context_config_t& config);
 		void uninit();
-		void resize();
+		void create_resources(vec2u16_t size);
+		void destroy_resources();
+		void resize(vec2u16_t size);
 
 		// -----------------------------------------------------------------------------
 		// impl
@@ -61,6 +64,11 @@ namespace sfg
 		// queries
 		// -----------------------------------------------------------------------------
 
+		bool is_created() const
+		{
+			return _state != nullptr;
+		}
+
 		bool is_active() const
 		{
 			return _active && !_failed;
@@ -71,6 +79,7 @@ namespace sfg
 		brixelizer_gi_settings_t		 _config			 = {};
 		gfx_handle_t					 _prepare_shader	 = {};
 		gfx_handle_t					 _environment_shader = {};
+		u32								 _mesh_capacity		 = 0;
 		bool							 _active			 = false;
 		bool							 _failed			 = false;
 	};

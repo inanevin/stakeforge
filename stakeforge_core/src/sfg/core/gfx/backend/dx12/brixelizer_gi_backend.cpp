@@ -29,6 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/math/aabb.hpp"
 #include "core/math/mat4x4.hpp"
 #include "core/memory/memory.hpp"
+#include "core/memory/memory_tracer.hpp"
 #include "core/runtime/project/rendering_project_settings.hpp"
 
 #include "sdk/D3D12MemAlloc.h"
@@ -47,6 +48,43 @@ namespace sfg
 
 	namespace
 	{
+#ifdef SFG_PROFILE
+		struct brixelizer_memory_trace_t
+		{
+			FfxCreateResourceFunc  create_resource	= nullptr;
+			FfxDestroyResourceFunc destroy_resource = nullptr;
+
+			static FfxErrorCode on_create_resource(FfxInterface* backend_interface, const FfxCreateResourceDescription* desc, FfxUInt32 context_id, FfxResourceInternal* out_resource)
+			{
+				const brixelizer_memory_trace_t& trace	= *(static_cast<brixelizer_memory_trace_t*>(backend_interface->scratchBuffer) - 1);
+				const FfxErrorCode				 result = trace.create_resource(backend_interface, desc, context_id, out_resource);
+				if (result != FFX_OK)
+					return result;
+
+				const FfxResource		  resource		= backend_interface->fpGetResource(backend_interface, *out_resource);
+				ID3D12Resource*			  native		= static_cast<ID3D12Resource*>(resource.resource);
+				const D3D12_RESOURCE_DESC resource_desc = native->GetDesc();
+				const u64				  size			= resource_desc.Dimension == D3D12_RESOURCE_DIMENSION_BUFFER ? resource_desc.Width : dx12_backend_t::get().get_device()->GetResourceAllocationInfo(0, 1, &resource_desc).SizeInBytes;
+				if (desc->heapType == FFX_HEAP_TYPE_DEFAULT)
+					SFG_MEMTRACE_ALLOC_VRAM(native, size);
+				else
+					SFG_MEMTRACE_ALLOC(native, size);
+				return result;
+			}
+
+			static FfxErrorCode on_destroy_resource(FfxInterface* backend_interface, FfxResourceInternal resource, FfxUInt32 context_id)
+			{
+				const brixelizer_memory_trace_t& trace	= *(static_cast<brixelizer_memory_trace_t*>(backend_interface->scratchBuffer) - 1);
+				const FfxResource				 native = backend_interface->fpGetResource(backend_interface, resource);
+				const FfxErrorCode				 result = trace.destroy_resource(backend_interface, resource, context_id);
+				if (result == FFX_OK)
+					SFG_MEMTRACE_DEALLOC(native.resource);
+
+				return result;
+			}
+		};
+#endif
+
 		bool check_brixelizer_result(FfxErrorCode error)
 		{
 			if (error == FFX_OK)
@@ -79,6 +117,8 @@ namespace sfg
 					return false;
 				}
 
+				SFG_MEMTRACE_ALLOC_VRAM(allocation, allocation->GetSize());
+
 				resource = ffxGetResourceDX12(allocation->GetResource(), ffxGetResourceDescriptionDX12(allocation->GetResource()), name, buffer ? FFX_RESOURCE_STATE_COMMON : FFX_RESOURCE_STATE_COMPUTE_READ);
 				if (buffer)
 					resource.description.stride = sizeof(u32);
@@ -89,7 +129,11 @@ namespace sfg
 			void release()
 			{
 				if (allocation != nullptr)
+				{
+					SFG_MEMTRACE_DEALLOC(allocation);
 					allocation->Release();
+				}
+
 				allocation = nullptr;
 				resource   = {};
 			}
@@ -148,17 +192,33 @@ namespace sfg
 			}
 
 			const size_t host_size = ffxGetScratchMemorySizeDX12(2);
-			host_scratch		   = SFG_MALLOC(host_size);
+#ifdef SFG_PROFILE
+			const size_t trace_size = sizeof(brixelizer_memory_trace_t);
+#else
+			const size_t trace_size = 0;
+#endif
+			host_scratch = SFG_MALLOC(trace_size + host_size);
 			if (host_scratch == nullptr)
 			{
 				SFG_ERR("Brixelizer host allocation failed ({0} bytes)", host_size);
 				return false;
 			}
 
-			SFG_MEMSET(host_scratch, 0, host_size);
-			const bool interface_created = check_brixelizer_result(ffxGetInterfaceDX12(&backend_interface, ffxGetDeviceDX12(backend.get_device()), host_scratch, host_size, 2));
+			void* backend_scratch = static_cast<u8*>(host_scratch) + trace_size;
+			SFG_MEMSET(backend_scratch, 0, host_size);
+			const bool interface_created = check_brixelizer_result(ffxGetInterfaceDX12(&backend_interface, ffxGetDeviceDX12(backend.get_device()), backend_scratch, host_size, 2));
 			if (!interface_created)
 				return false;
+
+#ifdef SFG_PROFILE
+			std::construct_at(static_cast<brixelizer_memory_trace_t*>(host_scratch),
+							  brixelizer_memory_trace_t{
+								  .create_resource	= backend_interface.fpCreateResource,
+								  .destroy_resource = backend_interface.fpDestroyResource,
+							  });
+			backend_interface.fpCreateResource	= brixelizer_memory_trace_t::on_create_resource;
+			backend_interface.fpDestroyResource = brixelizer_memory_trace_t::on_destroy_resource;
+#endif
 
 			// build the geometry cascades, from fine to coarse
 			FfxBrixelizerContextDescription desc{.numCascades = config.cascade_count};

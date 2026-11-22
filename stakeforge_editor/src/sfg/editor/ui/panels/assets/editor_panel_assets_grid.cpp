@@ -90,6 +90,22 @@ namespace sfg
 					continue;
 				}
 
+				if (_asset_type_filter != editor_asset_type_e::invalid)
+				{
+					if (child_node.type != editor_asset_node_type_e::asset)
+					{
+						child = asset_tree.next_sibling(child);
+						continue;
+					}
+
+					const editor_asset_t* asset = asset_manager.find_asset(child_node.asset_id);
+					if (asset->asset_type != _asset_type_filter)
+					{
+						child = asset_tree.next_sibling(child);
+						continue;
+					}
+				}
+
 				if (_asset_favourites_only && !is_asset_favourite(get_asset_guid(child)))
 				{
 					child = asset_tree.next_sibling(child);
@@ -98,7 +114,7 @@ namespace sfg
 
 				if (!_asset_search_str_lower.empty())
 				{
-					frame_string_t<char> name_lower;
+					frame_string_t<char> name_lower = {};
 					name_lower.assign(child_node.name.c_str(), child_node.name.size());
 					string_util::to_lower(name_lower);
 					if (name_lower.find(_asset_search_str_lower.c_str()) == frame_string_t<char>::npos)

@@ -41,13 +41,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	u8 memory_tracer_t::s_category_counter = 0;
+	constexpr char VRAM_NAME[] = "VRAM";
 
 	namespace
 	{
-		thread_local vector_malloc<u8> s_category_stack;
-		thread_local u8				   s_active_category_id = 0;
-
 		void print(u32 n)
 		{
 			const size_t bufferSize = 256;
@@ -63,72 +60,28 @@ namespace sfg
 		}
 	}
 
-	vector_malloc<u8>& memory_tracer_t::category_stack()
-	{
-		return s_category_stack;
-	}
-
-	u8& memory_tracer_t::active_category_id()
-	{
-		return s_active_category_id;
-	}
-
-	memory_category_t* memory_tracer_t::find_category(u8 id)
-	{
-		if (id == 0)
-			return nullptr;
-
-		for (memory_category_t& category : _categories)
-		{
-			if (category.id == id)
-				return &category;
-		}
-
-		return nullptr;
-	}
-
-	const memory_category_t* memory_tracer_t::find_category(u8 id) const
-	{
-		if (id == 0)
-			return nullptr;
-
-		for (const memory_category_t& category : _categories)
-		{
-			if (category.id == id)
-				return &category;
-		}
-
-		return nullptr;
-	}
-
-	void memory_tracer_t::on_allocation(void* ptr, size_t sz)
+	void memory_tracer_t::on_allocation(void* ptr, size_t sz, bool is_vram)
 	{
 		if (ptr == nullptr)
 			return;
 
-		LOCK_GUARD(_category_mtx);
+		LOCK_GUARD(_allocation_mtx);
 
 		SFG_ASSERT(_allocations.find(ptr) == _allocations.end());
 		memory_track_t& track = _allocations[ptr];
 		track.ptr			  = ptr;
 		track.size			  = sz;
-		track.category_id	  = active_category_id();
+		track.is_vram		  = is_vram;
 		capture_trace(track);
 
-		memory_category_t* cat = find_category(track.category_id);
-
-		if (cat != nullptr && strcmp(cat->name, "GPU") == 0)
-			_vram_usage_bytes.fetch_add(track.size, std::memory_order_relaxed);
-		else if (cat == nullptr || strncmp(cat->name, "GPU_", 4) != 0)
-			_ram_usage_bytes.fetch_add(track.size, std::memory_order_relaxed);
-
-		if (cat != nullptr)
+		if (track.is_vram)
 		{
-			cat->total_size += track.size;
-			TracyAllocN(ptr, sz, cat->name);
+			_vram_usage_bytes.fetch_add(track.size, std::memory_order_relaxed);
+			TracyAllocN(ptr, sz, VRAM_NAME);
 		}
 		else
 		{
+			_ram_usage_bytes.fetch_add(track.size, std::memory_order_relaxed);
 			TracyAlloc(ptr, sz);
 		}
 	}
@@ -138,7 +91,7 @@ namespace sfg
 		if (ptr == nullptr)
 			return;
 
-		LOCK_GUARD(_category_mtx);
+		LOCK_GUARD(_allocation_mtx);
 
 		auto it = _allocations.find(ptr);
 
@@ -148,68 +101,19 @@ namespace sfg
 			return;
 		}
 
-		const memory_track_t track = it->second;
-		memory_category_t*	 cat   = find_category(track.category_id);
-
-		if (cat != nullptr && strcmp(cat->name, "GPU") == 0)
-			_vram_usage_bytes.fetch_sub(track.size, std::memory_order_relaxed);
-		else if (cat == nullptr || strncmp(cat->name, "GPU_", 4) != 0)
-			_ram_usage_bytes.fetch_sub(track.size, std::memory_order_relaxed);
-
-		if (cat != nullptr)
+		const memory_track_t& track = it->second;
+		if (track.is_vram)
 		{
-			SFG_ASSERT(cat->total_size >= track.size);
-			cat->total_size -= track.size;
-			TracyFreeN(ptr, cat->name);
+			_vram_usage_bytes.fetch_sub(track.size, std::memory_order_relaxed);
+			TracyFreeN(ptr, VRAM_NAME);
 		}
 		else
 		{
+			_ram_usage_bytes.fetch_sub(track.size, std::memory_order_relaxed);
 			TracyFree(ptr);
 		}
 
 		_allocations.erase(it);
-	}
-
-	void memory_tracer_t::push_category(const char* name)
-	{
-		LOCK_GUARD(_category_mtx);
-
-		vector_malloc<u8>& stack = category_stack();
-
-		auto it = std::find_if(_categories.begin(), _categories.end(), [&](const memory_category_t& saved) -> bool { return strcmp(saved.name, name) == 0; });
-		if (it != _categories.end())
-		{
-			active_category_id() = it->id;
-			stack.push_back(active_category_id());
-			return;
-		}
-
-		memory_category_t cat = {};
-		const size_t	  sz  = strlen(name) + 1;
-		cat.name			  = reinterpret_cast<const char*>(malloc(sz));
-
-		if (cat.name)
-			SFG_MEMCPY((void*)cat.name, (void*)name, sz);
-		cat.id = ++s_category_counter;
-		stack.push_back(cat.id);
-		active_category_id() = cat.id;
-		_categories.push_back(cat);
-	}
-
-	void memory_tracer_t::pop_category()
-	{
-		vector_malloc<u8>& stack = category_stack();
-		SFG_ASSERT(!stack.empty());
-
-		stack.pop_back();
-
-		if (!stack.empty())
-		{
-			active_category_id() = stack.back();
-			return;
-		}
-
-		active_category_id() = 0;
 	}
 
 	void memory_tracer_t::capture_trace(memory_track_t& track)
@@ -217,13 +121,10 @@ namespace sfg
 		track.stack_size = CaptureStackBackTrace(3, MEMORY_STACK_TRACE_SIZE, track.stack, nullptr);
 	}
 
-	void memory_tracer_t::destroy()
+	memory_tracer_t::~memory_tracer_t()
 	{
 		HANDLE process = GetCurrentProcess();
 		SymCleanup(process);
-
-		for (const memory_category_t& cat : _categories)
-			free((void*)cat.name);
 
 		check_leaks();
 	}

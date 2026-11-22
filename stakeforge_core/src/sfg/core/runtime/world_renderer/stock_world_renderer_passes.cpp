@@ -40,7 +40,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/ui/glyph_atlas.hpp"
 #include "core/runtime/ui/ui_renderer.hpp"
 #include "core/runtime/engine/perf_metrics.hpp"
-#include <execution>
 #include <tracy/Tracy.hpp>
 
 namespace sfg
@@ -126,11 +125,13 @@ namespace sfg
 	void stock_world_renderer_passes_t::draw_queue(
 		gfx_handle_t cmd, const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, span_t<const stock_world_renderer_queue_item_t> draws, u32 required_pass_mask, u32 initial_variant_flags, u8 frame_index)
 	{
+		ZoneScoped;
+
 		stock_world_renderer_draw_packet_t packets[STOCK_WORLD_RENDERER_PACKET_BATCH_SIZE] = {};
 		stock_world_renderer_draw_state_t  state										   = {};
 		u32								   draw_index									   = 0;
 
-		const gpu_index_t mesh_instance_buffer_index = ctx.get_mesh_instance_buffer_index(frame_index);
+		const gpu_index_t mesh_instance_buffer_index = ctx.get_core_context().get_mesh_instance_buffer_index(frame_index);
 
 		gfx_backend::get().cmd_bind_constants(cmd, {.data = &mesh_instance_buffer_index, .offset = constant_rp6, .count = 1, .param_index = 0});
 
@@ -143,6 +144,8 @@ namespace sfg
 
 	void stock_world_renderer_passes_t::draw_packets(gfx_handle_t cmd, span_t<const stock_world_renderer_draw_packet_t> packets, span_t<const stock_world_renderer_material_t> materials, u8 frame_index, stock_world_renderer_draw_state_t& state)
 	{
+		ZoneScoped;
+
 		gfx_backend& backend = gfx_backend::get();
 
 		// draw the prepared queue in order
@@ -204,8 +207,10 @@ namespace sfg
 	void stock_world_renderer_passes_t::render_shadows(
 		const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& ss, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
+		ZoneScoped;
+
 		gfx_backend&								 backend		= gfx_backend::get();
-		const stock_world_renderer_shadow_context_t& shadow_context = ctx.get_shadow_context();
+		const stock_world_renderer_shadow_context_t& shadow_context = ctx.get_core_context().get_shadow_context();
 		const gfx_handle_t							 cmd			= shadow_context.get_command_buffer(frame_index);
 
 		backend.reset_command_buffer(cmd);
@@ -233,7 +238,7 @@ namespace sfg
 			backend.cmd_set_viewport(cmd, {.min_depth = 0.0f, .max_depth = 1.0f, .width = view.resolution.x, .height = view.resolution.y});
 			backend.cmd_set_scissors(cmd, {.width = view.resolution.x, .height = view.resolution.y});
 
-			const gpu_index_t rp_constants[3] = {shadow_context.get_view_data_index(frame_index, static_cast<u16>(view_index)), ctx.get_entity_buffer_index(frame_index), ctx.get_bone_buffer_index(frame_index)};
+			const gpu_index_t rp_constants[3] = {shadow_context.get_view_data_index(frame_index, static_cast<u16>(view_index)), ctx.get_core_context().get_entity_buffer_index(frame_index), ctx.get_core_context().get_bone_buffer_index(frame_index)};
 
 			backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = constant_rp0, .count = 3, .param_index = 0});
 
@@ -271,9 +276,11 @@ namespace sfg
 													 gpu_index_t										 global_cbv_index,
 													 gfx_handle_t										 global_layout)
 	{
+		ZoneScoped;
+
 		gfx_backend&									 backend			= gfx_backend::get();
-		const stock_world_renderer_reflection_context_t& reflection_context = ctx.get_reflection_context();
-		const gpu_index_t								 fog_data_index		= ctx.get_fog_render_pass_data_index(frame_index);
+		const stock_world_renderer_reflection_context_t& reflection_context = ctx.get_core_context().get_reflection_context();
+		const gpu_index_t								 fog_data_index		= ctx.get_core_context().get_fog_render_pass_data_index(frame_index);
 
 		backend.reset_command_buffer(command_buffer);
 		backend.cmd_bind_layout(command_buffer, {.layout = global_layout});
@@ -318,8 +325,8 @@ namespace sfg
 
 			const gpu_index_t depth_constants[3] = {
 				reflection_context.get_view_data_index(allocation, frame_index, face),
-				ctx.get_entity_buffer_index(frame_index),
-				ctx.get_bone_buffer_index(frame_index),
+				ctx.get_core_context().get_entity_buffer_index(frame_index),
+				ctx.get_core_context().get_bone_buffer_index(frame_index),
 			};
 
 			backend.cmd_bind_constants(command_buffer, {.data = depth_constants, .offset = constant_rp0, .count = 3, .param_index = 0});
@@ -369,9 +376,9 @@ namespace sfg
 
 			const gpu_index_t forward_constants[4] = {
 				reflection_context.get_view_data_index(allocation, frame_index, face),
-				ctx.get_entity_buffer_index(frame_index),
-				ctx.get_bone_buffer_index(frame_index),
-				ctx.get_lighting_render_pass_data_index(frame_index),
+				ctx.get_core_context().get_entity_buffer_index(frame_index),
+				ctx.get_core_context().get_bone_buffer_index(frame_index),
+				ctx.get_core_context().get_lighting_render_pass_data_index(frame_index),
 			};
 
 			backend.cmd_bind_constants(command_buffer, {.data = forward_constants, .offset = constant_rp0, .count = 4, .param_index = 0});
@@ -406,10 +413,12 @@ namespace sfg
 	void stock_world_renderer_passes_t::render_depth_prepass(
 		const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& ss, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
+		ZoneScoped;
+
 		gfx_backend& backend = gfx_backend::get();
 
-		const gfx_handle_t cmd			 = ctx.get_command_buffer_depth(frame_index);
-		const gfx_handle_t depth_texture = ctx.get_depth_texture(frame_index);
+		const gfx_handle_t cmd			 = ctx.get_core_context().get_command_buffer_depth(frame_index);
+		const gfx_handle_t depth_texture = ctx.get_core_context().get_depth_texture(frame_index);
 
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
@@ -438,12 +447,12 @@ namespace sfg
 														 },
 												 });
 
-		const vec2u16_t size = ctx.get_size();
+		const vec2u16_t size = ctx.get_core_context().get_size();
 
 		backend.cmd_set_viewport(cmd, {.x = 0.0f, .y = 0.0f, .min_depth = 0.0f, .max_depth = 1.0f, .width = size.x, .height = size.y});
 		backend.cmd_set_scissors(cmd, {.x = 0, .y = 0, .width = size.x, .height = size.y});
 
-		gpu_index_t rp_constants[3] = {ctx.get_view_render_pass_data_index(frame_index), ctx.get_entity_buffer_index(frame_index), ctx.get_bone_buffer_index(frame_index)};
+		gpu_index_t rp_constants[3] = {ctx.get_core_context().get_view_render_pass_data_index(frame_index), ctx.get_core_context().get_entity_buffer_index(frame_index), ctx.get_core_context().get_bone_buffer_index(frame_index)};
 
 		backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = constant_rp0, .count = 3, .param_index = 0});
 
@@ -468,14 +477,16 @@ namespace sfg
 	void stock_world_renderer_passes_t::render_gbuffer(
 		const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& ss, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
+		ZoneScoped;
+
 		gfx_backend& backend = gfx_backend::get();
 
-		const gfx_handle_t cmd				= ctx.get_command_buffer_gbuffer(frame_index);
-		const gfx_handle_t depth_texture	= ctx.get_depth_texture(frame_index);
-		const gfx_handle_t gbuffer_albedo	= ctx.get_gbuffer_albedo_texture(frame_index);
-		const gfx_handle_t gbuffer_normal	= ctx.get_gbuffer_normal_texture(frame_index);
-		const gfx_handle_t gbuffer_orm		= ctx.get_gbuffer_orm_texture(frame_index);
-		const gfx_handle_t gbuffer_emissive = ctx.get_gbuffer_emissive_texture(frame_index);
+		const gfx_handle_t cmd				= ctx.get_core_context().get_command_buffer_gbuffer(frame_index);
+		const gfx_handle_t depth_texture	= ctx.get_core_context().get_depth_texture(frame_index);
+		const gfx_handle_t gbuffer_albedo	= ctx.get_core_context().get_gbuffer_albedo_texture(frame_index);
+		const gfx_handle_t gbuffer_normal	= ctx.get_core_context().get_gbuffer_normal_texture(frame_index);
+		const gfx_handle_t gbuffer_orm		= ctx.get_core_context().get_gbuffer_orm_texture(frame_index);
+		const gfx_handle_t gbuffer_emissive = ctx.get_core_context().get_gbuffer_emissive_texture(frame_index);
 
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
@@ -560,12 +571,12 @@ namespace sfg
 														  .color_attachment_count = 4,
 													  });
 
-		const vec2u16_t size = ctx.get_size();
+		const vec2u16_t size = ctx.get_core_context().get_size();
 
 		backend.cmd_set_viewport(cmd, {.x = 0.0f, .y = 0.0f, .min_depth = 0.0f, .max_depth = 1.0f, .width = size.x, .height = size.y});
 		backend.cmd_set_scissors(cmd, {.x = 0, .y = 0, .width = size.x, .height = size.y});
 
-		gpu_index_t rp_constants[3] = {ctx.get_view_render_pass_data_index(frame_index), ctx.get_entity_buffer_index(frame_index), ctx.get_bone_buffer_index(frame_index)};
+		gpu_index_t rp_constants[3] = {ctx.get_core_context().get_view_render_pass_data_index(frame_index), ctx.get_core_context().get_entity_buffer_index(frame_index), ctx.get_core_context().get_bone_buffer_index(frame_index)};
 
 		backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = constant_rp0, .count = 3, .param_index = 0});
 
@@ -609,6 +620,8 @@ namespace sfg
 
 	void stock_world_renderer_passes_t::render_clustered_lighting(const stock_world_renderer_clustered_lighting_data_t& data, span_t<const stock_world_renderer_clustered_lighting_view_t> views)
 	{
+		ZoneScoped;
+
 		gfx_backend& backend = gfx_backend::get();
 
 		backend.reset_command_buffer(data.command_buffer);
@@ -672,7 +685,9 @@ namespace sfg
 	void stock_world_renderer_passes_t::render_prefilter_diffuse_sh(
 		const stock_world_renderer_context_t& ctx, const stock_world_renderer_reflection_allocation_t& allocation, stock_world_renderer_reflection_probe_capture_mode_e capture_mode, u8 frame_index, gpu_index_t global_cbv_index)
 	{
-		const stock_world_renderer_reflection_context_t& reflection_context = ctx.get_reflection_context();
+		ZoneScoped;
+
+		const stock_world_renderer_reflection_context_t& reflection_context = ctx.get_core_context().get_reflection_context();
 		const gfx_handle_t								 command_buffer		= reflection_context.get_command_buffer_compute(frame_index);
 		gfx_backend&									 backend			= gfx_backend::get();
 
@@ -855,13 +870,15 @@ namespace sfg
 
 	void stock_world_renderer_passes_t::render_ssao(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index, gpu_index_t global_cbv_index)
 	{
+		ZoneScoped;
+
 		gfx_backend&	   backend		  = gfx_backend::get();
-		const gfx_handle_t cmd			  = ctx.get_command_buffer_ssao(frame_index);
-		const gfx_handle_t depth		  = ctx.get_ssao_depth_texture(frame_index);
-		const gfx_handle_t ao_raw		  = ctx.get_ao_raw_texture(frame_index);
-		const gfx_handle_t ao_blur		  = ctx.get_ao_blur_texture(frame_index);
-		const gfx_handle_t ao_full		  = ctx.get_ao_texture(frame_index);
-		const vec2u16_t	   size			  = ctx.get_size();
+		const gfx_handle_t cmd			  = ctx.get_ssao_context().get_command_buffer_ssao(frame_index);
+		const gfx_handle_t depth		  = ctx.get_ssao_context().get_ssao_depth_texture(frame_index);
+		const gfx_handle_t ao_raw		  = ctx.get_ssao_context().get_ao_raw_texture(frame_index);
+		const gfx_handle_t ao_blur		  = ctx.get_ssao_context().get_ao_blur_texture(frame_index);
+		const gfx_handle_t ao_full		  = ctx.get_ssao_context().get_ao_texture(frame_index);
+		const vec2u16_t	   size			  = ctx.get_core_context().get_size();
 		const u32		   quarter_width  = (static_cast<u32>(size.x) + 3) / 4;
 		const u32		   quarter_height = (static_cast<u32>(size.y) + 3) / 4;
 		backend.reset_command_buffer(cmd);
@@ -898,12 +915,12 @@ namespace sfg
 
 		// split depth into sixteen interleaved layers
 		const gpu_index_t depth_constants[] = {
-			ctx.get_ssao_render_pass_data_index(frame_index),
-			ctx.get_depth_texture_index(frame_index),
-			ctx.get_ssao_depth_texture_uav_index(frame_index),
+			ctx.get_ssao_context().get_ssao_render_pass_data_index(frame_index),
+			ctx.get_core_context().get_depth_texture_index(frame_index),
+			ctx.get_ssao_context().get_ssao_depth_texture_uav_index(frame_index),
 		};
 		backend.cmd_bind_constants_compute(cmd, {.data = depth_constants, .offset = constant_rp0, .count = 3, .param_index = 0});
-		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_ssao_deinterleave_shader()});
+		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_ssao_context().get_ssao_deinterleave_shader()});
 		BEGIN_DEBUG_EVENT((&backend), cmd, "world_ssao_deinterleave");
 		backend.cmd_dispatch(cmd, {.group_size_x = (quarter_width + 7) / 8, .group_size_y = (quarter_height + 7) / 8, .group_size_z = 16});
 		END_DEBUG_EVENT((&backend), cmd);
@@ -912,13 +929,13 @@ namespace sfg
 
 		// evaluate every receiver and write it back at full resolution
 		const gpu_index_t ssao_constants[] = {
-			ctx.get_ssao_render_pass_data_index(frame_index),
-			ctx.get_ssao_depth_texture_index(frame_index),
-			ctx.get_gbuffer_normal_index(frame_index),
-			ctx.get_ao_raw_texture_uav_index(frame_index),
+			ctx.get_ssao_context().get_ssao_render_pass_data_index(frame_index),
+			ctx.get_ssao_context().get_ssao_depth_texture_index(frame_index),
+			ctx.get_core_context().get_gbuffer_normal_index(frame_index),
+			ctx.get_ssao_context().get_ao_raw_texture_uav_index(frame_index),
 		};
 		backend.cmd_bind_constants_compute(cmd, {.data = ssao_constants, .offset = constant_rp0, .count = 4, .param_index = 0});
-		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_ssao_shader()});
+		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_ssao_context().get_ssao_shader()});
 		BEGIN_DEBUG_EVENT((&backend), cmd, "world_ssao_hbao_plus");
 		backend.cmd_dispatch(cmd, {.group_size_x = (quarter_width + 7) / 8, .group_size_y = (quarter_height + 7) / 8, .group_size_z = 16});
 		END_DEBUG_EVENT((&backend), cmd);
@@ -926,13 +943,13 @@ namespace sfg
 		backend.cmd_barrier(cmd, {.barriers = &raw_read_barrier, .barrier_count = 1});
 
 		// filter horizontally, then vertically
-		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_ssao_blur_shader()});
+		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_ssao_context().get_ssao_blur_shader()});
 		for (u32 axis = 0; axis < 2; ++axis)
 		{
 			const gpu_index_t blur_constants[] = {
-				ctx.get_ssao_render_pass_data_index(frame_index),
-				axis == 0 ? ctx.get_ao_raw_texture_index(frame_index) : ctx.get_ao_blur_texture_index(frame_index),
-				axis == 0 ? ctx.get_ao_blur_texture_uav_index(frame_index) : ctx.get_ao_texture_uav_index(frame_index),
+				ctx.get_ssao_context().get_ssao_render_pass_data_index(frame_index),
+				axis == 0 ? ctx.get_ssao_context().get_ao_raw_texture_index(frame_index) : ctx.get_ssao_context().get_ao_blur_texture_index(frame_index),
+				axis == 0 ? ctx.get_ssao_context().get_ao_blur_texture_uav_index(frame_index) : ctx.get_ssao_context().get_ao_texture_uav_index(frame_index),
 			};
 			backend.cmd_bind_constants_compute(cmd, {.data = blur_constants, .offset = constant_rp0, .count = 3, .param_index = 0});
 			backend.cmd_bind_constants_compute(cmd, {.data = &axis, .offset = constant_rp3, .count = 1, .param_index = 0});
@@ -948,11 +965,13 @@ namespace sfg
 	void stock_world_renderer_passes_t::render_lighting(
 		const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
+		ZoneScoped;
+
 		gfx_backend& backend = gfx_backend::get();
 
-		const gfx_handle_t cmd				= ctx.get_command_buffer_lighting(frame_index);
-		const gfx_handle_t lighting_texture = ctx.get_lighting_texture(frame_index);
-		const bool		   ssao_active		= ctx.is_ssao_enabled() && snapshot.post_process.ssao.enabled != 0;
+		const gfx_handle_t cmd				= ctx.get_core_context().get_command_buffer_lighting(frame_index);
+		const gfx_handle_t lighting_texture = ctx.get_core_context().get_lighting_texture(frame_index);
+		const bool		   ssao_active		= snapshot.post_process.ssao.enabled != 0;
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
 		backend.cmd_bind_constants(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
@@ -970,13 +989,13 @@ namespace sfg
 		begin_barriers[begin_count++] = {
 			.from_states = resource_state_common,
 			.to_states	 = resource_state_ps_resource,
-			.resource_t	 = ctx.get_light_cluster_buffer(frame_index),
+			.resource_t	 = ctx.get_core_context().get_light_cluster_buffer(frame_index),
 			.flags		 = barrier_flags::baf_is_resource,
 		};
 		begin_barriers[begin_count++] = {
 			.from_states = resource_state_common,
 			.to_states	 = resource_state_ps_resource,
-			.resource_t	 = ctx.get_light_cluster_indices_buffer(frame_index),
+			.resource_t	 = ctx.get_core_context().get_light_cluster_indices_buffer(frame_index),
 			.flags		 = barrier_flags::baf_is_resource,
 		};
 
@@ -985,7 +1004,7 @@ namespace sfg
 			begin_barriers[begin_count++] = {
 				.from_states = resource_state_non_ps_resource,
 				.to_states	 = resource_state_ps_resource,
-				.texture	 = ctx.get_ao_texture(frame_index),
+				.texture	 = ctx.get_ssao_context().get_ao_texture(frame_index),
 				.flags		 = barrier_flags::baf_is_texture,
 			};
 		}
@@ -1002,23 +1021,23 @@ namespace sfg
 		BEGIN_DEBUG_EVENT((&backend), cmd, "world_lighting");
 		backend.cmd_begin_render_pass(cmd, {.color_attachments = &color_attachment, .color_attachment_count = 1});
 
-		const vec2u16_t size = ctx.get_size();
+		const vec2u16_t size = ctx.get_core_context().get_size();
 		backend.cmd_set_viewport(cmd, {.x = 0.0f, .y = 0.0f, .min_depth = 0.0f, .max_depth = 1.0f, .width = size.x, .height = size.y});
 		backend.cmd_set_scissors(cmd, {.x = 0, .y = 0, .width = size.x, .height = size.y});
 
-		const gpu_index_t view_data_index		= ctx.get_view_render_pass_data_index(frame_index);
+		const gpu_index_t view_data_index		= ctx.get_core_context().get_view_render_pass_data_index(frame_index);
 		const gpu_index_t lighting_constants[2] = {
-			ctx.get_lighting_render_pass_data_index(frame_index),
-			ctx.get_deferred_lighting_render_pass_data_index(frame_index),
+			ctx.get_core_context().get_lighting_render_pass_data_index(frame_index),
+			ctx.get_core_context().get_deferred_lighting_render_pass_data_index(frame_index),
 		};
 
 		backend.cmd_bind_constants(cmd, {.data = &view_data_index, .offset = constant_rp0, .count = 1, .param_index = 0});
 		backend.cmd_bind_constants(cmd, {.data = lighting_constants, .offset = constant_rp3, .count = 2, .param_index = 0});
 
-		const gpu_index_t fog_data_index = ctx.get_fog_render_pass_data_index(frame_index);
+		const gpu_index_t fog_data_index = ctx.get_core_context().get_fog_render_pass_data_index(frame_index);
 		backend.cmd_bind_constants(cmd, {.data = &fog_data_index, .offset = constant_rp5, .count = 1, .param_index = 0});
 
-		backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_lighting_shader()});
+		backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_core_context().get_lighting_shader()});
 		perf_metrics_t::add_world_draw_calls(1);
 
 		backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
@@ -1031,7 +1050,7 @@ namespace sfg
 			const barrier_t end_barrier = {
 				.from_states = resource_state_ps_resource,
 				.to_states	 = resource_state_non_ps_resource,
-				.texture	 = ctx.get_ao_texture(frame_index),
+				.texture	 = ctx.get_ssao_context().get_ao_texture(frame_index),
 				.flags		 = barrier_flags::baf_is_texture,
 			};
 
@@ -1043,6 +1062,8 @@ namespace sfg
 
 	void stock_world_renderer_passes_t::render_canvas(gfx_handle_t cmd, const stock_world_renderer_context_t& ctx, const world_canvas_draw_snapshot_t& canvas, ui::ui_renderer_t& renderer, gfx_handle_t target, u8 frame_index)
 	{
+		ZoneScoped;
+
 		const ui::vg_draw_snapshot_t draw_snapshot = canvas.get_snapshot();
 
 		if (draw_snapshot.batch_count == 0)
@@ -1060,17 +1081,19 @@ namespace sfg
 		const ui::ui_world_render_data_t world_data{
 			.canvas_data	   = canvas.canvas_data.data(),
 			.canvas_data_count = static_cast<u32>(canvas.canvas_data.size()),
-			.view_index		   = ctx.get_view_render_pass_data_index(frame_index),
-			.entity_index	   = ctx.get_entity_buffer_index(frame_index),
+			.view_index		   = ctx.get_core_context().get_view_render_pass_data_index(frame_index),
+			.entity_index	   = ctx.get_core_context().get_entity_buffer_index(frame_index),
 		};
 
-		if (!renderer.upload(draw_snapshot, frame_index, ctx.get_size(), world_data))
+		if (!renderer.upload(draw_snapshot, frame_index, ctx.get_core_context().get_size(), world_data))
 			return;
 
 		if (has_world_canvas)
 		{
-			const barrier_t barrier{
-				.from_states = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource, .to_states = resource_state_depth_write, .texture = ctx.get_depth_texture(frame_index), .flags = barrier_flags::baf_is_texture};
+			const barrier_t barrier{.from_states = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource,
+									.to_states	 = resource_state_depth_write,
+									.texture	 = ctx.get_core_context().get_depth_texture(frame_index),
+									.flags		 = barrier_flags::baf_is_texture};
 			backend.cmd_barrier(cmd, {.barriers = &barrier, .barrier_count = 1});
 		}
 
@@ -1091,7 +1114,7 @@ namespace sfg
 														.color_attachments = &color_attachment,
 														.depth_stencil_attachment =
 															{
-																.texture		= ctx.get_depth_texture(frame_index),
+																.texture		= ctx.get_core_context().get_depth_texture(frame_index),
 																.depth_load_op	= load_op::load,
 																.depth_store_op = store_op::store,
 																.view_index		= 0,
@@ -1102,7 +1125,7 @@ namespace sfg
 			else
 				backend.cmd_begin_render_pass(cmd, {.color_attachments = &color_attachment, .color_attachment_count = 1});
 
-			renderer.draw(cmd, draw_snapshot.batches + first_batch, end_batch - first_batch, frame_index, ctx.get_size(), world_data);
+			renderer.draw(cmd, draw_snapshot.batches + first_batch, end_batch - first_batch, frame_index, ctx.get_core_context().get_size(), world_data);
 			perf_metrics_t::add_world_draw_calls(end_batch - first_batch);
 			backend.cmd_end_render_pass(cmd, {});
 			first_batch = end_batch;
@@ -1110,8 +1133,10 @@ namespace sfg
 
 		if (has_world_canvas)
 		{
-			const barrier_t barrier{
-				.from_states = resource_state_depth_write, .to_states = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource, .texture = ctx.get_depth_texture(frame_index), .flags = barrier_flags::baf_is_texture};
+			const barrier_t barrier{.from_states = resource_state_depth_write,
+									.to_states	 = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource,
+									.texture	 = ctx.get_core_context().get_depth_texture(frame_index),
+									.flags		 = barrier_flags::baf_is_texture};
 			backend.cmd_barrier(cmd, {.barriers = &barrier, .barrier_count = 1});
 		}
 	}
@@ -1119,9 +1144,11 @@ namespace sfg
 	void stock_world_renderer_passes_t::render_forward(
 		const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
+		ZoneScoped;
+
 		gfx_backend&	   backend		= gfx_backend::get();
-		const gfx_handle_t cmd			= ctx.get_command_buffer_forward(frame_index);
-		const bool		   bloom_active = ctx.is_bloom_enabled() && snapshot.post_process.bloom.enabled != 0;
+		const gfx_handle_t cmd			= ctx.get_core_context().get_command_buffer_forward(frame_index);
+		const bool		   bloom_active = snapshot.post_process.bloom.enabled != 0;
 
 		backend.reset_command_buffer(cmd);
 
@@ -1129,7 +1156,7 @@ namespace sfg
 		backend.cmd_bind_constants(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 
 		const render_pass_color_attachment_t color_attachment = {
-			.texture	= ctx.get_lighting_texture(frame_index),
+			.texture	= ctx.get_core_context().get_lighting_texture(frame_index),
 			.load_op	= load_op::load,
 			.store_op	= store_op::store,
 			.view_index = 1,
@@ -1141,7 +1168,7 @@ namespace sfg
 														  .color_attachments = &color_attachment,
 														  .depth_stencil_attachment =
 															  {
-																  .texture			= ctx.get_depth_texture(frame_index),
+																  .texture			= ctx.get_core_context().get_depth_texture(frame_index),
 																  .clear_stencil	= 0,
 																  .clear_depth		= 0.0f,
 																  .depth_load_op	= load_op::load,
@@ -1153,21 +1180,21 @@ namespace sfg
 														  .color_attachment_count = 1,
 													  });
 
-		const vec2u16_t size = ctx.get_size();
+		const vec2u16_t size = ctx.get_core_context().get_size();
 
 		backend.cmd_set_viewport(cmd, {.x = 0.0f, .y = 0.0f, .min_depth = 0.0f, .max_depth = 1.0f, .width = size.x, .height = size.y});
 		backend.cmd_set_scissors(cmd, {.x = 0, .y = 0, .width = size.x, .height = size.y});
 
 		const gpu_index_t rp_constants[4] = {
-			ctx.get_view_render_pass_data_index(frame_index),
-			ctx.get_entity_buffer_index(frame_index),
-			ctx.get_bone_buffer_index(frame_index),
-			ctx.get_lighting_render_pass_data_index(frame_index),
+			ctx.get_core_context().get_view_render_pass_data_index(frame_index),
+			ctx.get_core_context().get_entity_buffer_index(frame_index),
+			ctx.get_core_context().get_bone_buffer_index(frame_index),
+			ctx.get_core_context().get_lighting_render_pass_data_index(frame_index),
 		};
 
 		backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = constant_rp0, .count = 4, .param_index = 0});
 
-		const gpu_index_t fog_data_index = ctx.get_fog_render_pass_data_index(frame_index);
+		const gpu_index_t fog_data_index = ctx.get_core_context().get_fog_render_pass_data_index(frame_index);
 
 		backend.cmd_bind_constants(cmd, {.data = &fog_data_index, .offset = constant_rp5, .count = 1, .param_index = 0});
 
@@ -1184,7 +1211,7 @@ namespace sfg
 
 		if (view_model_draws.size != 0)
 		{
-			const gfx_handle_t view_model_depth				  = ctx.get_view_model_depth_texture(frame_index);
+			const gfx_handle_t view_model_depth				  = ctx.get_core_context().get_view_model_depth_texture(frame_index);
 			const barrier_t	   view_model_depth_write_barrier = {
 				.from_states = resource_state_depth_read,
 				.to_states	 = resource_state_depth_write,
@@ -1246,25 +1273,25 @@ namespace sfg
 			END_DEBUG_EVENT((&backend), cmd);
 		}
 
-		render_canvas(cmd, ctx, snapshot.canvas.before_post_process, ctx.get_canvas_before_renderer(), ctx.get_lighting_texture(frame_index), frame_index);
+		render_canvas(cmd, ctx, snapshot.canvas.before_post_process, ctx.get_core_context().get_canvas_before_renderer(), ctx.get_core_context().get_lighting_texture(frame_index), frame_index);
 
 		const barrier_t end_barriers[3] = {
 			{
 				.from_states = resource_state_render_target,
 				.to_states	 = bloom_active ? resource_state_non_ps_resource : resource_state_ps_resource,
-				.texture	 = ctx.get_lighting_texture(frame_index),
+				.texture	 = ctx.get_core_context().get_lighting_texture(frame_index),
 				.flags		 = barrier_flags::baf_is_texture,
 			},
 			{
 				.from_states = resource_state_ps_resource,
 				.to_states	 = resource_state_common,
-				.resource_t	 = ctx.get_light_cluster_buffer(frame_index),
+				.resource_t	 = ctx.get_core_context().get_light_cluster_buffer(frame_index),
 				.flags		 = barrier_flags::baf_is_resource,
 			},
 			{
 				.from_states = resource_state_ps_resource,
 				.to_states	 = resource_state_common,
-				.resource_t	 = ctx.get_light_cluster_indices_buffer(frame_index),
+				.resource_t	 = ctx.get_core_context().get_light_cluster_indices_buffer(frame_index),
 				.flags		 = barrier_flags::baf_is_resource,
 			},
 		};
@@ -1275,21 +1302,23 @@ namespace sfg
 
 	void stock_world_renderer_passes_t::render_bloom(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index, gpu_index_t global_cbv_index)
 	{
+		ZoneScoped;
+
 		gfx_backend&	   backend			  = gfx_backend::get();
-		const gfx_handle_t cmd				  = ctx.get_command_buffer_bloom(frame_index);
-		const vec2u16_t	   size				  = ctx.get_size();
-		const gfx_handle_t downsample_texture = ctx.get_bloom_downsample_texture(frame_index);
-		const gfx_handle_t upsample_texture	  = ctx.get_bloom_upsample_texture(frame_index);
-		gpu_index_t		   input_index		  = ctx.get_lighting_texture_index(frame_index);
+		const gfx_handle_t cmd				  = ctx.get_bloom_context().get_command_buffer_bloom(frame_index);
+		const vec2u16_t	   size				  = ctx.get_core_context().get_size();
+		const gfx_handle_t downsample_texture = ctx.get_bloom_context().get_bloom_downsample_texture(frame_index);
+		const gfx_handle_t upsample_texture	  = ctx.get_bloom_context().get_bloom_upsample_texture(frame_index);
+		gpu_index_t		   input_index		  = ctx.get_core_context().get_lighting_texture_index(frame_index);
 
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout_compute(cmd, {.layout = render_globals_t::get_global_compute_bind_layout()});
 		backend.cmd_bind_constants_compute(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 
-		const gpu_index_t bloom_render_pass_data_index = ctx.get_bloom_render_pass_data_index(frame_index);
+		const gpu_index_t bloom_render_pass_data_index = ctx.get_bloom_context().get_bloom_render_pass_data_index(frame_index);
 		backend.cmd_bind_constants_compute(cmd, {.data = &bloom_render_pass_data_index, .offset = constant_rp0, .count = 1, .param_index = 0});
 
-		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_bloom_downsample_shader()});
+		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_bloom_context().get_bloom_downsample_shader()});
 
 		for (u8 level = 0; level < STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT; ++level)
 		{
@@ -1318,7 +1347,7 @@ namespace sfg
 				.width	= width,
 				.height = height,
 				.input	= input_index,
-				.output = ctx.get_bloom_downsample_uav_index(frame_index, level),
+				.output = ctx.get_bloom_context().get_bloom_downsample_uav_index(frame_index, level),
 				.level	= level,
 			};
 
@@ -1337,11 +1366,11 @@ namespace sfg
 				.mip_count		= 1,
 			};
 			backend.cmd_barrier(cmd, {.barriers = &read_barrier, .barrier_count = 1});
-			input_index = ctx.get_bloom_downsample_index(frame_index, level);
+			input_index = ctx.get_bloom_context().get_bloom_downsample_index(frame_index, level);
 		}
 
-		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_bloom_upsample_shader()});
-		input_index = ctx.get_bloom_downsample_index(frame_index, STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT - 1);
+		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = ctx.get_bloom_context().get_bloom_upsample_shader()});
+		input_index = ctx.get_bloom_context().get_bloom_downsample_index(frame_index, STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT - 1);
 
 		for (i32 level = STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT - 2; level >= 0; --level)
 		{
@@ -1372,8 +1401,8 @@ namespace sfg
 				.width				  = width,
 				.height				  = height,
 				.input				  = input_index,
-				.downsample_input	  = ctx.get_bloom_downsample_index(frame_index, static_cast<u8>(level)),
-				.output				  = ctx.get_bloom_upsample_uav_index(frame_index, static_cast<u8>(level)),
+				.downsample_input	  = ctx.get_bloom_context().get_bloom_downsample_index(frame_index, static_cast<u8>(level)),
+				.output				  = ctx.get_bloom_context().get_bloom_upsample_uav_index(frame_index, static_cast<u8>(level)),
 				.has_downsample_input = 1u,
 			};
 
@@ -1393,7 +1422,7 @@ namespace sfg
 			};
 
 			backend.cmd_barrier(cmd, {.barriers = &read_barrier, .barrier_count = 1});
-			input_index = ctx.get_bloom_upsample_index(frame_index, static_cast<u8>(level));
+			input_index = ctx.get_bloom_context().get_bloom_upsample_index(frame_index, static_cast<u8>(level));
 		}
 
 		backend.close_command_buffer(cmd);
@@ -1401,29 +1430,25 @@ namespace sfg
 
 	gfx_handle_t stock_world_renderer_passes_t::begin_post_process(stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
+		ZoneScoped;
+
 		gfx_backend& backend = gfx_backend::get();
 
-		const bool													   bloom_active					 = ctx.is_bloom_enabled() && snapshot.post_process.bloom.enabled != 0;
-		const vec2u16_t												   size							 = ctx.get_size();
+		const bool													   bloom_active					 = snapshot.post_process.bloom.enabled != 0;
+		const vec2u16_t												   size							 = ctx.get_core_context().get_size();
 		const stock_world_renderer_render_pass_data_post_process_gpu_t post_process_render_pass_data = {
 			.params0 = vec4f_t(bloom_active ? snapshot.post_process.bloom.strength : 0.0f, snapshot.post_process.exposure_ev, snapshot.post_process.saturation, snapshot.post_process.reinhard_white_point),
 			.params1 = vec4f_t(snapshot.post_process.temperature, snapshot.post_process.tint, static_cast<f32>(snapshot.post_process.tonemap_mode), 0.0f),
 			.params2 = vec4f_t(1.0f / static_cast<f32>(size.x), 1.0f / static_cast<f32>(size.y), snapshot.post_process.smaa.threshold, 0.0f),
 		};
 
-		SFG_MEMCPY(ctx.get_mapped_post_process_render_pass_data(frame_index), &post_process_render_pass_data, sizeof(stock_world_renderer_render_pass_data_post_process_gpu_t));
+		SFG_MEMCPY(ctx.get_core_context().get_mapped_post_process_render_pass_data(frame_index), &post_process_render_pass_data, sizeof(stock_world_renderer_render_pass_data_post_process_gpu_t));
 
-		if (snapshot.post_process.smaa.enabled != 0)
-		{
-			ctx.ensure_smaa_input_texture();
-			ctx.ensure_smaa_textures();
-		}
-
-		const gfx_handle_t cmd				= ctx.get_command_buffer_post(frame_index);
-		const gfx_handle_t lighting_texture = ctx.get_lighting_texture(frame_index);
-		const gfx_handle_t world_texture	= ctx.get_world_texture(frame_index);
+		const gfx_handle_t cmd				= ctx.get_core_context().get_command_buffer_post(frame_index);
+		const gfx_handle_t lighting_texture = ctx.get_core_context().get_lighting_texture(frame_index);
+		const gfx_handle_t world_texture	= ctx.get_core_context().get_world_texture(frame_index);
 		const bool		   smaa_active		= snapshot.post_process.smaa.enabled != 0;
-		const gfx_handle_t tonemap_target	= smaa_active ? ctx.get_smaa_input_texture(frame_index) : world_texture;
+		const gfx_handle_t tonemap_target	= smaa_active ? ctx.get_smaa_context().get_smaa_input_texture(frame_index) : world_texture;
 
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
@@ -1446,7 +1471,7 @@ namespace sfg
 				{
 					.from_states	= resource_state_non_ps_resource,
 					.to_states		= resource_state_ps_resource,
-					.texture		= ctx.get_bloom_upsample_texture(frame_index),
+					.texture		= ctx.get_bloom_context().get_bloom_upsample_texture(frame_index),
 					.flags			= barrier_flags::baf_is_texture,
 					.base_mip_level = 0,
 					.mip_count		= 1,
@@ -1478,17 +1503,19 @@ namespace sfg
 
 	void stock_world_renderer_passes_t::end_post_process(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index)
 	{
-		gfx_backend&	   backend		  = gfx_backend::get();
-		const gfx_handle_t cmd			  = ctx.get_command_buffer_post(frame_index);
-		const gfx_handle_t world_texture  = ctx.get_world_texture(frame_index);
-		const gfx_handle_t tonemap_target = ctx.get_smaa_input_texture(frame_index);
-		const bool		   smaa_active	  = snapshot.post_process.smaa.enabled != 0;
+		ZoneScoped;
+
+		gfx_backend&	   backend		 = gfx_backend::get();
+		const gfx_handle_t cmd			 = ctx.get_core_context().get_command_buffer_post(frame_index);
+		const gfx_handle_t world_texture = ctx.get_core_context().get_world_texture(frame_index);
+		const bool		   smaa_active	 = snapshot.post_process.smaa.enabled != 0;
 
 		backend.cmd_end_render_pass(cmd, {});
 
 		if (smaa_active)
 		{
-			const barrier_t input_barrier{
+			const gfx_handle_t tonemap_target = ctx.get_smaa_context().get_smaa_input_texture(frame_index);
+			const barrier_t	   input_barrier{
 				.from_states = resource_state_render_target,
 				.to_states	 = resource_state_ps_resource,
 				.texture	 = tonemap_target,
@@ -1496,16 +1523,16 @@ namespace sfg
 			};
 			backend.cmd_barrier(cmd, {.barriers = &input_barrier, .barrier_count = 1});
 			const gpu_index_t constants[6] = {
-				ctx.get_post_process_render_pass_data_index(frame_index),
-				ctx.get_smaa_input_texture_index(frame_index),
-				ctx.get_smaa_texture_index(frame_index, 0),
-				ctx.get_smaa_texture_index(frame_index, 1),
-				ctx.get_smaa_area_index(),
-				ctx.get_smaa_search_index(),
+				ctx.get_core_context().get_post_process_render_pass_data_index(frame_index),
+				ctx.get_smaa_context().get_smaa_input_texture_index(frame_index),
+				ctx.get_smaa_context().get_smaa_texture_index(frame_index, 0),
+				ctx.get_smaa_context().get_smaa_texture_index(frame_index, 1),
+				ctx.get_smaa_context().get_smaa_area_index(),
+				ctx.get_smaa_context().get_smaa_search_index(),
 			};
 			backend.cmd_bind_constants(cmd, {.data = constants, .offset = constant_rp0, .count = 6, .param_index = 0});
 
-			const gfx_handle_t targets[3] = {ctx.get_smaa_texture(frame_index, 0), ctx.get_smaa_texture(frame_index, 1), world_texture};
+			const gfx_handle_t targets[3] = {ctx.get_smaa_context().get_smaa_texture(frame_index, 0), ctx.get_smaa_context().get_smaa_texture(frame_index, 1), world_texture};
 			const char*		   names[3]	  = {"world_smaa_edges", "world_smaa_weights", "world_smaa_blend"};
 			for (u8 pass = 0; pass < 3; ++pass)
 			{
@@ -1525,7 +1552,7 @@ namespace sfg
 					.view_index	 = 1,
 				};
 				backend.cmd_begin_render_pass(cmd, {.color_attachments = &attachment, .color_attachment_count = 1});
-				backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_smaa_shader(pass)});
+				backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_smaa_context().get_smaa_shader(pass)});
 				backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
 				backend.cmd_end_render_pass(cmd, {});
 				perf_metrics_t::add_world_draw_calls(1);
@@ -1546,10 +1573,10 @@ namespace sfg
 
 		END_DEBUG_EVENT((&backend), cmd);
 
-		if (ctx.is_bloom_enabled() && snapshot.post_process.bloom.enabled != 0)
+		if (snapshot.post_process.bloom.enabled != 0)
 		{
 			const barrier_t bloom_barrier{
-				.from_states = resource_state_ps_resource, .to_states = resource_state_non_ps_resource, .texture = ctx.get_bloom_upsample_texture(frame_index), .flags = barrier_flags::baf_is_texture, .base_mip_level = 0, .mip_count = 1};
+				.from_states = resource_state_ps_resource, .to_states = resource_state_non_ps_resource, .texture = ctx.get_bloom_context().get_bloom_upsample_texture(frame_index), .flags = barrier_flags::baf_is_texture, .base_mip_level = 0, .mip_count = 1};
 			backend.cmd_barrier(cmd, {.barriers = &bloom_barrier, .barrier_count = 1});
 		}
 
@@ -1558,20 +1585,22 @@ namespace sfg
 
 	void stock_world_renderer_passes_t::render_post_process(stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
+		ZoneScoped;
+
 		gfx_backend&			  backend			   = gfx_backend::get();
 		const gfx_handle_t		  cmd				   = begin_post_process(ctx, snapshot, frame_index, global_cbv_index, global_layout);
-		const bool				  bloom_active		   = ctx.is_bloom_enabled() && snapshot.post_process.bloom.enabled != 0;
+		const bool				  bloom_active		   = snapshot.post_process.bloom.enabled != 0;
 		const render_resources_t& render_resources	   = render_resources_t::get();
-		const gpu_index_t		  bloom_index		   = bloom_active ? ctx.get_bloom_upsample_index(frame_index, 0) : render_resources.get_texture_gpu_index(render_resources.get_black_texture(), 0);
+		const gpu_index_t		  bloom_index		   = bloom_active ? ctx.get_bloom_context().get_bloom_upsample_index(frame_index, 0) : render_resources.get_texture_gpu_index(render_resources.get_black_texture(), 0);
 		const gpu_index_t		  tonemap_constants[3] = {
-			ctx.get_post_process_render_pass_data_index(frame_index),
-			ctx.get_lighting_texture_index(frame_index),
+			ctx.get_core_context().get_post_process_render_pass_data_index(frame_index),
+			ctx.get_core_context().get_lighting_texture_index(frame_index),
 			bloom_index,
 		};
 
 		// engine post combine.
 		backend.cmd_bind_constants(cmd, {.data = tonemap_constants, .offset = constant_rp0, .count = 3, .param_index = 0});
-		backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_post_combiner_shader()});
+		backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_core_context().get_post_combiner_shader()});
 		perf_metrics_t::add_world_draw_calls(1);
 
 		backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
@@ -1580,9 +1609,11 @@ namespace sfg
 
 	void stock_world_renderer_passes_t::render_finalize(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
+		ZoneScoped;
+
 		gfx_backend&	   backend = gfx_backend::get();
-		const gfx_handle_t cmd	   = ctx.get_command_buffer_finalize(frame_index);
-		const vec2u16_t	   size	   = ctx.get_size();
+		const gfx_handle_t cmd	   = ctx.get_core_context().get_command_buffer_finalize(frame_index);
+		const vec2u16_t	   size	   = ctx.get_core_context().get_size();
 
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
@@ -1592,7 +1623,7 @@ namespace sfg
 
 		BEGIN_DEBUG_EVENT((&backend), cmd, "world_finalize");
 
-		render_canvas(cmd, ctx, snapshot.canvas.after_post_process, ctx.get_canvas_after_renderer(), ctx.get_world_texture(frame_index), frame_index);
+		render_canvas(cmd, ctx, snapshot.canvas.after_post_process, ctx.get_core_context().get_canvas_after_renderer(), ctx.get_core_context().get_world_texture(frame_index), frame_index);
 
 		const world_debug_render_snapshot_t& debug_draw		 = snapshot.debug_draw;
 		const bool							 has_debug_draws = !debug_draw.textures.empty() || !debug_draw.line_indices.empty() || !debug_draw.text_indices.empty() || !debug_draw.triangle_indices.empty();
@@ -1600,7 +1631,7 @@ namespace sfg
 		if (has_debug_draws)
 		{
 			const render_pass_color_attachment_t overlay_attachment = {
-				.texture	= ctx.get_world_texture(frame_index),
+				.texture	= ctx.get_core_context().get_world_texture(frame_index),
 				.load_op	= load_op::load,
 				.store_op	= store_op::store,
 				.view_index = 1,
@@ -1611,12 +1642,12 @@ namespace sfg
 
 		if (!debug_draw.textures.empty())
 		{
-			const gpu_index_t view_data_index	   = ctx.get_view_render_pass_data_index(frame_index);
-			const gpu_index_t texture_buffer_index = ctx.get_debug_texture_buffer_index(frame_index);
+			const gpu_index_t view_data_index	   = ctx.get_core_context().get_view_render_pass_data_index(frame_index);
+			const gpu_index_t texture_buffer_index = ctx.get_core_context().get_debug_texture_buffer_index(frame_index);
 
 			backend.cmd_bind_constants(cmd, {.data = &view_data_index, .offset = constant_rp0, .count = 1, .param_index = 0});
 			backend.cmd_bind_constants(cmd, {.data = &texture_buffer_index, .offset = constant_obj0, .count = 1, .param_index = 0});
-			backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_debug_texture_shader()});
+			backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_core_context().get_debug_texture_shader()});
 			perf_metrics_t::add_world_draw_calls(1);
 
 			backend.cmd_draw_instanced(cmd,
@@ -1630,14 +1661,14 @@ namespace sfg
 
 		if (!debug_draw.line_indices.empty())
 		{
-			const gpu_index_t view_data_index = ctx.get_view_render_pass_data_index(frame_index);
-			const gpu_index_t line_data_index = ctx.get_debug_line_data_index(frame_index);
+			const gpu_index_t view_data_index = ctx.get_core_context().get_view_render_pass_data_index(frame_index);
+			const gpu_index_t line_data_index = ctx.get_core_context().get_debug_line_data_index(frame_index);
 
 			backend.cmd_bind_constants(cmd, {.data = &view_data_index, .offset = constant_rp0, .count = 1, .param_index = 0});
 			backend.cmd_bind_constants(cmd, {.data = &line_data_index, .offset = constant_rp4, .count = 1, .param_index = 0});
-			backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_debug_line_shader()});
-			backend.cmd_bind_vertex_buffers(cmd, {.buffer = ctx.get_debug_line_vertex_buffer(frame_index), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_line_t)), .offset = 0});
-			backend.cmd_bind_index_buffers(cmd, {.buffer = ctx.get_debug_line_index_buffer(frame_index), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index))});
+			backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_core_context().get_debug_line_shader()});
+			backend.cmd_bind_vertex_buffers(cmd, {.buffer = ctx.get_core_context().get_debug_line_vertex_buffer(frame_index), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_line_t)), .offset = 0});
+			backend.cmd_bind_index_buffers(cmd, {.buffer = ctx.get_core_context().get_debug_line_index_buffer(frame_index), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index))});
 			perf_metrics_t::add_world_draw_calls(1);
 
 			backend.cmd_draw_indexed_instanced(cmd,
@@ -1652,16 +1683,16 @@ namespace sfg
 
 		if (!debug_draw.text_indices.empty())
 		{
-			const gpu_index_t view_data_index	= ctx.get_view_render_pass_data_index(frame_index);
-			const gpu_index_t text_data_index	= ctx.get_debug_text_data_index(frame_index);
+			const gpu_index_t view_data_index	= ctx.get_core_context().get_view_render_pass_data_index(frame_index);
+			const gpu_index_t text_data_index	= ctx.get_core_context().get_debug_text_data_index(frame_index);
 			const gpu_index_t glyph_atlas_index = render_resources_t::get().get_texture_gpu_index(resource_manager_t::get().get_glyph_atlas().get_texture(), 0);
 
 			backend.cmd_bind_constants(cmd, {.data = &view_data_index, .offset = constant_rp0, .count = 1, .param_index = 0});
 			backend.cmd_bind_constants(cmd, {.data = &text_data_index, .offset = constant_rp4, .count = 1, .param_index = 0});
 			backend.cmd_bind_constants(cmd, {.data = &glyph_atlas_index, .offset = constant_mat0, .count = 1, .param_index = 0});
-			backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_debug_text_shader()});
-			backend.cmd_bind_vertex_buffers(cmd, {.buffer = ctx.get_debug_text_vertex_buffer(frame_index), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_text_t)), .offset = 0});
-			backend.cmd_bind_index_buffers(cmd, {.buffer = ctx.get_debug_text_index_buffer(frame_index), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index))});
+			backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_core_context().get_debug_text_shader()});
+			backend.cmd_bind_vertex_buffers(cmd, {.buffer = ctx.get_core_context().get_debug_text_vertex_buffer(frame_index), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_text_t)), .offset = 0});
+			backend.cmd_bind_index_buffers(cmd, {.buffer = ctx.get_core_context().get_debug_text_index_buffer(frame_index), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index))});
 			perf_metrics_t::add_world_draw_calls(1);
 
 			backend.cmd_draw_indexed_instanced(cmd,
@@ -1676,12 +1707,12 @@ namespace sfg
 
 		if (!debug_draw.triangle_indices.empty())
 		{
-			const gpu_index_t view_data_index = ctx.get_view_render_pass_data_index(frame_index);
+			const gpu_index_t view_data_index = ctx.get_core_context().get_view_render_pass_data_index(frame_index);
 
 			backend.cmd_bind_constants(cmd, {.data = &view_data_index, .offset = constant_rp0, .count = 1, .param_index = 0});
-			backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_debug_triangle_shader()});
-			backend.cmd_bind_vertex_buffers(cmd, {.buffer = ctx.get_debug_triangle_vertex_buffer(frame_index), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_triangle_t)), .offset = 0});
-			backend.cmd_bind_index_buffers(cmd, {.buffer = ctx.get_debug_triangle_index_buffer(frame_index), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index))});
+			backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_core_context().get_debug_triangle_shader()});
+			backend.cmd_bind_vertex_buffers(cmd, {.buffer = ctx.get_core_context().get_debug_triangle_vertex_buffer(frame_index), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_triangle_t)), .offset = 0});
+			backend.cmd_bind_index_buffers(cmd, {.buffer = ctx.get_core_context().get_debug_triangle_index_buffer(frame_index), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index))});
 			perf_metrics_t::add_world_draw_calls(1);
 
 			backend.cmd_draw_indexed_instanced(cmd,
@@ -1699,7 +1730,7 @@ namespace sfg
 
 		END_DEBUG_EVENT((&backend), cmd);
 
-		const barrier_t final_barrier{.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = ctx.get_world_texture(frame_index), .flags = barrier_flags::baf_is_texture};
+		const barrier_t final_barrier{.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = ctx.get_core_context().get_world_texture(frame_index), .flags = barrier_flags::baf_is_texture};
 		backend.cmd_barrier(cmd, {.barriers = &final_barrier, .barrier_count = 1});
 		backend.close_command_buffer(cmd);
 	}

@@ -298,7 +298,7 @@ namespace sfg
 		controls_in.anchor_x		 = ui::anchor_e::end;
 		controls_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
 		controls_in.pos_value.x		 = 1.0f;
-		controls_in.size_value		 = {theme.item_width + theme.item_height * 2.0f + theme.item_spacing * 2.0f, theme.item_height};
+		controls_in.size_value		 = {theme.item_width * 2.0f + theme.item_height * 2.0f + theme.item_spacing * 3.0f, theme.item_height};
 
 		editor_icon_button_config_t show_file_assets_config = filter_button_config;
 		show_file_assets_config.icon						= ICON_FILE;
@@ -318,6 +318,24 @@ namespace sfg
 		asset_favourites_only_config.toggled					 = _asset_favourites_only;
 		asset_favourites_only_config.on_clicked					 = on_asset_favourites_only_pressed;
 		_asset_favourites_only_button.init(ui, _assets_body_pane_controls, asset_favourites_only_config);
+
+		editor_dropdown_item_t asset_type_items[static_cast<u16>(editor_asset_type_e::count)] = {};
+		asset_type_items[0]																	  = {.text = "All", .value = static_cast<u16>(editor_asset_type_e::invalid)};
+		const auto& descriptors																  = editor_asset_manager_t::get().get_asset_descriptors();
+		for (u16 i = 1; i < static_cast<u16>(editor_asset_type_e::count); ++i)
+			asset_type_items[i] = {.text = descriptors.at(static_cast<editor_asset_type_e>(i)).display_name.c_str(), .value = i};
+
+		const editor_dropdown_config_t asset_type_config{
+			.items		 = asset_type_items,
+			.selected	 = get_selected_asset_type,
+			.pressed	 = on_asset_type_pressed,
+			.user_data	 = this,
+			.item_count	 = static_cast<u16>(editor_asset_type_e::count),
+			.width		 = editor_dropdown_width_e::fixed,
+			.pos_y		 = editor_dropdown_pos_y_e::center,
+			.fixed_width = theme.item_width,
+		};
+		_asset_type_dropdown.init(ui, _assets_body_pane_controls, asset_type_config);
 
 		editor_dropdown_config_t item_style_config = {};
 		item_style_config.items					   = ASSETS_ITEM_STYLE_ITEMS;
@@ -375,6 +393,7 @@ namespace sfg
 		_show_file_assets_button.uninit();
 		_asset_favourites_only_button.uninit();
 		_asset_search_input.uninit();
+		_asset_type_dropdown.uninit();
 		_item_style_dropdown.uninit();
 		_split_border.uninit();
 		clear_asset_grid();
@@ -407,6 +426,7 @@ namespace sfg
 		j["favourites_only"]	   = _favourites_only;
 		j["show_file_assets"]	   = _show_file_assets;
 		j["asset_favourites_only"] = _asset_favourites_only;
+		j["asset_type_filter"]	   = _asset_type_filter;
 		j["search_str"]			   = _search_str;
 		j["asset_search_str"]	   = _asset_search_str;
 		j["favourites"]			   = _favourite_folder_hashes;
@@ -428,6 +448,7 @@ namespace sfg
 		_favourites_only		  = j.value<bool>("favourites_only", false);
 		_show_file_assets		  = j.value<bool>("show_file_assets", false);
 		_asset_favourites_only	  = j.value<bool>("asset_favourites_only", false);
+		_asset_type_filter		  = j.value<editor_asset_type_e>("asset_type_filter", editor_asset_type_e::invalid);
 		_search_str				  = j.value<string_t>("search_str", {});
 		_asset_search_str		  = j.value<string_t>("asset_search_str", {});
 		_favourite_folder_hashes  = j.value<vector_t<u64>>("favourites", {});

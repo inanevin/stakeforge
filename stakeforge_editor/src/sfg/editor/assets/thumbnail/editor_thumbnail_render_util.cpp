@@ -107,6 +107,20 @@ namespace sfg
 			SFG_ASSERT(false);
 			break;
 		}
+
+		world_t&						world				 = *thumbnail_world.world;
+		const ecs_component_table_ref_t environment_tables[] = {world.get_component_table<component_environment_t>().ref()};
+		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = environment_tables, .size = std::size(environment_tables)}))
+			row.get_mutable<component_environment_t>(0).brixelizer_gi = 0;
+
+		const ecs_component_table_ref_t post_process_tables[] = {world.get_component_table<component_post_process_t>().ref()};
+		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = post_process_tables, .size = std::size(post_process_tables)}))
+		{
+			component_post_process_t& post_process = row.get_mutable<component_post_process_t>(0);
+			post_process.ssao.enabled			   = 0;
+			post_process.smaa.enabled			   = 0;
+			post_process.bloom.enabled			   = 0;
+		}
 	}
 
 	void editor_thumbnail_render_util_t::setup_world_for_prefab(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid)

@@ -416,7 +416,7 @@ namespace sfg
 		world_gi_settings_t gi					  = {};
 		f32					intensity			  = 1.0f;
 		u8					debug_cluster_heatmap = 0;
-		u8					brixelizer_gi		  = 1;
+		u8					brixelizer_gi		  = 0;
 		u8					gi_debug			  = 0;
 	};
 

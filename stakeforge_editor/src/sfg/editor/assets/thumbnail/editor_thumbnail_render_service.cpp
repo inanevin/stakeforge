@@ -66,8 +66,6 @@ namespace sfg
 					.line_max	   = 16,
 					.bone_max	   = 256,
 					.light_max	   = 4,
-					.enable_ssao   = 0,
-					.enable_bloom  = 1,
 				},
 			.world =
 				{

@@ -475,6 +475,24 @@ namespace sfg
 		panel.refresh_asset_grid(true);
 	}
 
+	u16 editor_panel_assets_t::get_selected_asset_type(void* user_data)
+	{
+		const editor_panel_assets_t& panel = *static_cast<editor_panel_assets_t*>(user_data);
+		return static_cast<u16>(panel._asset_type_filter);
+	}
+
+	void editor_panel_assets_t::on_asset_type_pressed(u16 value, void* user_data)
+	{
+		editor_panel_assets_t&	  panel = *static_cast<editor_panel_assets_t*>(user_data);
+		const editor_asset_type_e type	= static_cast<editor_asset_type_e>(value);
+		if (panel._asset_type_filter == type)
+			return;
+
+		panel.clear_asset_grid_selection();
+		panel._asset_type_filter = type;
+		panel.refresh_asset_grid(true);
+	}
+
 	u16 editor_panel_assets_t::get_selected_item_style(void* user_data)
 	{
 		editor_panel_assets_t& panel = *static_cast<editor_panel_assets_t*>(user_data);

@@ -50,9 +50,9 @@ namespace sfg
 		ZoneScoped;
 
 		// prep entity buffer.
-		SFG_ASSERT(snapshot.entities.size() <= ctx.get_entity_max());
+		SFG_ASSERT(snapshot.entities.size() <= ctx.get_core_context().get_entity_max());
 
-		stock_world_renderer_gpu_entity_t* entity_buffer = reinterpret_cast<stock_world_renderer_gpu_entity_t*>(ctx.get_mapped_entity_buffer(frame_index));
+		stock_world_renderer_gpu_entity_t* entity_buffer = reinterpret_cast<stock_world_renderer_gpu_entity_t*>(ctx.get_core_context().get_mapped_entity_buffer(frame_index));
 
 		for (size_t i = 0; i < snapshot.entities.size(); ++i)
 		{
@@ -77,9 +77,9 @@ namespace sfg
 		ZoneScoped;
 
 		// prep bone buffer.
-		SFG_ASSERT(snapshot.bones.size() <= ctx.get_bone_max());
+		SFG_ASSERT(snapshot.bones.size() <= ctx.get_core_context().get_bone_max());
 
-		stock_world_renderer_gpu_bone_t* bone_buffer = reinterpret_cast<stock_world_renderer_gpu_bone_t*>(ctx.get_mapped_bone_buffer(frame_index));
+		stock_world_renderer_gpu_bone_t* bone_buffer = reinterpret_cast<stock_world_renderer_gpu_bone_t*>(ctx.get_core_context().get_mapped_bone_buffer(frame_index));
 
 		for (size_t i = 0; i < snapshot.bones.size(); ++i)
 			bone_buffer[i] = snapshot.bones[i].gpu_bone;
@@ -90,7 +90,7 @@ namespace sfg
 		ZoneScoped;
 
 		const engine_shadow_settings_t&		   shadows		  = snapshot.shadows;
-		stock_world_renderer_shadow_context_t& shadow_context = ctx.get_shadow_context();
+		stock_world_renderer_shadow_context_t& shadow_context = ctx.get_core_context().get_shadow_context();
 
 		prep_data.shadow_views.resize(0);
 
@@ -146,7 +146,7 @@ namespace sfg
 			// calc dyn resolution based off distance.
 			if (light.type != static_cast<u8>(stock_world_renderer_light_type_e::directional))
 			{
-				projected = light.range * static_cast<f32>(ctx.get_size().y) / math::max(camera_distance, 0.1f);
+				projected = light.range * static_cast<f32>(ctx.get_core_context().get_size().y) / math::max(camera_distance, 0.1f);
 
 				while (resolution > shadows.min_resolution && projected < static_cast<f32>(resolution) * 0.5f)
 					resolution = static_cast<u16>(resolution / 2);
@@ -220,7 +220,7 @@ namespace sfg
 					split_near		 = math::lerp(n + (f - n) * ratio0, n * std::pow(f / n, ratio0), 0.65f);
 					split_far		 = math::lerp(n + (f - n) * ratio1, n * std::pow(f / n, ratio1), 0.65f);
 
-					const mat4x4_t				 cascade_proj = mat4x4_t::perspective_reverse_z(snapshot.main_view.fov_degrees, static_cast<f32>(ctx.get_size().x) / ctx.get_size().y, split_near, split_far);
+					const mat4x4_t				 cascade_proj = mat4x4_t::perspective_reverse_z(snapshot.main_view.fov_degrees, static_cast<f32>(ctx.get_core_context().get_size().x) / ctx.get_core_context().get_size().y, split_near, split_far);
 					inplace_vector_t<vec4f_t, 8> corners	  = {};
 					vec3f_t						 center		  = vec3f_t::zero;
 					shadow_util_t::get_world_space_ndc((cascade_proj * main_camera_view.view).inverse(), corners, center);
@@ -276,7 +276,7 @@ namespace sfg
 
 		// shadow buffer prep
 		const engine_shadow_settings_t&		   shadows		  = snapshot.shadows;
-		stock_world_renderer_shadow_context_t& shadow_context = ctx.get_shadow_context();
+		stock_world_renderer_shadow_context_t& shadow_context = ctx.get_core_context().get_shadow_context();
 
 		for (u32 view_index = 0; view_index < prep_data.shadow_views.size(); ++view_index)
 		{
@@ -324,9 +324,9 @@ namespace sfg
 		ZoneScoped;
 
 		// light buffer prep.
-		SFG_ASSERT(snapshot.lights.size() <= ctx.get_light_max());
+		SFG_ASSERT(snapshot.lights.size() <= ctx.get_core_context().get_light_max());
 
-		stock_world_renderer_gpu_light_t* light_buffer = reinterpret_cast<stock_world_renderer_gpu_light_t*>(ctx.get_mapped_light_buffer(frame_index));
+		stock_world_renderer_gpu_light_t* light_buffer = reinterpret_cast<stock_world_renderer_gpu_light_t*>(ctx.get_core_context().get_mapped_light_buffer(frame_index));
 
 		for (size_t i = 0; i < snapshot.lights.size(); ++i)
 		{
@@ -479,7 +479,7 @@ namespace sfg
 		ZoneScoped;
 
 		// reflection probe buffer prep.
-		stock_world_renderer_reflection_context_t&	 reflection_context		 = ctx.get_reflection_context();
+		stock_world_renderer_reflection_context_t&	 reflection_context		 = ctx.get_core_context().get_reflection_context();
 		stock_world_renderer_gpu_reflection_probe_t* reflection_probe_buffer = reinterpret_cast<stock_world_renderer_gpu_reflection_probe_t*>(reflection_context.get_mapped_probe_buffer(frame_index));
 
 		prep_data.reflection_probe_count = 0;
@@ -551,7 +551,7 @@ namespace sfg
 		ZoneScoped;
 
 		// find the next probe that wants to be rendered.
-		stock_world_renderer_reflection_context_t&	  reflection_context	= ctx.get_reflection_context();
+		stock_world_renderer_reflection_context_t&	  reflection_context	= ctx.get_core_context().get_reflection_context();
 		stock_world_renderer_reflection_allocation_t* reflection_allocation = nullptr;
 
 		const u16 allocation_count	 = reflection_context.get_probe_max();
@@ -610,9 +610,9 @@ namespace sfg
 
 		if (!debug_draw.textures.empty())
 		{
-			SFG_ASSERT(debug_draw.textures.size() <= ctx.get_debug_texture_max());
+			SFG_ASSERT(debug_draw.textures.size() <= ctx.get_core_context().get_debug_texture_max());
 
-			stock_world_renderer_debug_draw_texture_gpu_t* mapped_textures	= reinterpret_cast<stock_world_renderer_debug_draw_texture_gpu_t*>(ctx.get_mapped_debug_texture_buffer(frame_index));
+			stock_world_renderer_debug_draw_texture_gpu_t* mapped_textures	= reinterpret_cast<stock_world_renderer_debug_draw_texture_gpu_t*>(ctx.get_core_context().get_mapped_debug_texture_buffer(frame_index));
 			render_resources_t&							   render_resources = render_resources_t::get();
 
 			for (size_t i = 0; i < debug_draw.textures.size(); ++i)
@@ -634,36 +634,36 @@ namespace sfg
 		{
 			SFG_ASSERT(!debug_draw.line_vertices.empty());
 
-			SFG_MEMCPY(ctx.get_mapped_debug_line_vertices(frame_index), debug_draw.line_vertices.data(), debug_draw.line_vertices.size() * sizeof(vertex_debug_line_t));
-			SFG_MEMCPY(ctx.get_mapped_debug_line_indices(frame_index), debug_draw.line_indices.data(), debug_draw.line_indices.size() * sizeof(primitive_index));
+			SFG_MEMCPY(ctx.get_core_context().get_mapped_debug_line_vertices(frame_index), debug_draw.line_vertices.data(), debug_draw.line_vertices.size() * sizeof(vertex_debug_line_t));
+			SFG_MEMCPY(ctx.get_core_context().get_mapped_debug_line_indices(frame_index), debug_draw.line_indices.data(), debug_draw.line_indices.size() * sizeof(primitive_index));
 
 			const stock_world_renderer_render_pass_data_debug_line_gpu_t line_data = {
 				.params = vec4f_t(0.00005f, 0.0f, 0.0f, 0.0f),
 			};
 
-			SFG_MEMCPY(ctx.get_mapped_debug_line_data(frame_index), &line_data, sizeof(stock_world_renderer_render_pass_data_debug_line_gpu_t));
+			SFG_MEMCPY(ctx.get_core_context().get_mapped_debug_line_data(frame_index), &line_data, sizeof(stock_world_renderer_render_pass_data_debug_line_gpu_t));
 		}
 
 		if (!debug_draw.triangle_indices.empty())
 		{
 			SFG_ASSERT(!debug_draw.triangle_vertices.empty());
 
-			SFG_MEMCPY(ctx.get_mapped_debug_triangle_vertices(frame_index), debug_draw.triangle_vertices.data(), debug_draw.triangle_vertices.size() * sizeof(vertex_debug_triangle_t));
-			SFG_MEMCPY(ctx.get_mapped_debug_triangle_indices(frame_index), debug_draw.triangle_indices.data(), debug_draw.triangle_indices.size() * sizeof(primitive_index));
+			SFG_MEMCPY(ctx.get_core_context().get_mapped_debug_triangle_vertices(frame_index), debug_draw.triangle_vertices.data(), debug_draw.triangle_vertices.size() * sizeof(vertex_debug_triangle_t));
+			SFG_MEMCPY(ctx.get_core_context().get_mapped_debug_triangle_indices(frame_index), debug_draw.triangle_indices.data(), debug_draw.triangle_indices.size() * sizeof(primitive_index));
 		}
 
 		if (!debug_draw.text_indices.empty())
 		{
 			SFG_ASSERT(!debug_draw.text_vertices.empty());
 
-			SFG_MEMCPY(ctx.get_mapped_debug_text_vertices(frame_index), debug_draw.text_vertices.data(), debug_draw.text_vertices.size() * sizeof(vertex_debug_text_t));
-			SFG_MEMCPY(ctx.get_mapped_debug_text_indices(frame_index), debug_draw.text_indices.data(), debug_draw.text_indices.size() * sizeof(primitive_index));
+			SFG_MEMCPY(ctx.get_core_context().get_mapped_debug_text_vertices(frame_index), debug_draw.text_vertices.data(), debug_draw.text_vertices.size() * sizeof(vertex_debug_text_t));
+			SFG_MEMCPY(ctx.get_core_context().get_mapped_debug_text_indices(frame_index), debug_draw.text_indices.data(), debug_draw.text_indices.size() * sizeof(primitive_index));
 
 			const stock_world_renderer_render_pass_data_debug_text_gpu_t text_data = {
 				.params = vec4f_t(0.00005f, 0.0f, 0.0f, 0.0f),
 			};
 
-			SFG_MEMCPY(ctx.get_mapped_debug_text_data(frame_index), &text_data, sizeof(stock_world_renderer_render_pass_data_debug_text_gpu_t));
+			SFG_MEMCPY(ctx.get_core_context().get_mapped_debug_text_data(frame_index), &text_data, sizeof(stock_world_renderer_render_pass_data_debug_text_gpu_t));
 		}
 	}
 
@@ -671,7 +671,7 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		stock_world_renderer_gpu_entity_t* entity_buffer = reinterpret_cast<stock_world_renderer_gpu_entity_t*>(ctx.get_mapped_entity_buffer(frame_index));
+		stock_world_renderer_gpu_entity_t* entity_buffer = reinterpret_cast<stock_world_renderer_gpu_entity_t*>(ctx.get_core_context().get_mapped_entity_buffer(frame_index));
 
 		prep_data.depth_queue.resize(0);
 		prep_data.opaque_queue.resize(0);
@@ -682,37 +682,41 @@ namespace sfg
 		prep_data.view_model_queue.resize(0);
 		prep_data.visible_renderables_count = 0;
 
-		// upload line points and bound the interpolated paths
-		stock_world_renderer_line_t* mapped_lines = reinterpret_cast<stock_world_renderer_line_t*>(ctx.get_mapped_line_buffer(frame_index));
-		frame_vector_t<aabb_t>		 line_bounds  = {};
-		line_bounds.reserve(snapshot.lines.size());
-		for (u32 i = 0; i < snapshot.lines.size(); ++i)
+		frame_vector_t<aabb_t> line_bounds = {};
 		{
-			stock_world_renderer_line_t line	 = snapshot.lines[i];
-			vec3f_t						previous = vec3f_t::zero;
-			vec3f_t						minimum	 = vec3f_t::zero;
-			vec3f_t						maximum	 = vec3f_t::zero;
-			for (u32 point_index = 0; point_index < line.point_count; ++point_index)
+			ZoneScopedN("prep_render_queues_debug_lines");
+
+			// upload line points and bound the interpolated paths
+			stock_world_renderer_line_t* mapped_lines = reinterpret_cast<stock_world_renderer_line_t*>(ctx.get_core_context().get_mapped_line_buffer(frame_index));
+			line_bounds.reserve(snapshot.lines.size());
+			for (u32 i = 0; i < snapshot.lines.size(); ++i)
 			{
-				vec4f_t& point	  = line.points[point_index];
-				vec3f_t	 position = {point.x, point.y, point.z};
-				if (line.entity_index != UINT32_MAX)
-					position = entity_buffer[line.entity_index].model * position;
-				if (point_index != 0)
-					line.total_length += (position - previous).magnitude();
-				minimum	 = point_index == 0 ? position : vec3f_t::min(minimum, position);
-				maximum	 = point_index == 0 ? position : vec3f_t::max(maximum, position);
-				point	 = {position.x, position.y, position.z, line.total_length};
-				previous = position;
+				stock_world_renderer_line_t line	 = snapshot.lines[i];
+				vec3f_t						previous = vec3f_t::zero;
+				vec3f_t						minimum	 = vec3f_t::zero;
+				vec3f_t						maximum	 = vec3f_t::zero;
+				for (u32 point_index = 0; point_index < line.point_count; ++point_index)
+				{
+					vec4f_t& point	  = line.points[point_index];
+					vec3f_t	 position = {point.x, point.y, point.z};
+					if (line.entity_index != UINT32_MAX)
+						position = entity_buffer[line.entity_index].model * position;
+					if (point_index != 0)
+						line.total_length += (position - previous).magnitude();
+					minimum	 = point_index == 0 ? position : vec3f_t::min(minimum, position);
+					maximum	 = point_index == 0 ? position : vec3f_t::max(maximum, position);
+					point	 = {position.x, position.y, position.z, line.total_length};
+					previous = position;
+				}
+
+				if (line.closed != 0)
+					line.total_length += (previous - vec3f_t{line.points[0].x, line.points[0].y, line.points[0].z}).magnitude();
+
+				const f32	  radius = math::max(line.start_width, line.end_width) * 0.5f * stock_world_renderer_line_t::MITER_LIMIT;
+				const vec3f_t extent = {radius, radius, radius};
+				line_bounds.push_back({minimum - extent, maximum + extent});
+				mapped_lines[i] = line;
 			}
-
-			if (line.closed != 0)
-				line.total_length += (previous - vec3f_t{line.points[0].x, line.points[0].y, line.points[0].z}).magnitude();
-
-			const f32	  radius = math::max(line.start_width, line.end_width) * 0.5f * stock_world_renderer_line_t::MITER_LIMIT;
-			const vec3f_t extent = {radius, radius, radius};
-			line_bounds.push_back({minimum - extent, maximum + extent});
-			mapped_lines[i] = line;
 		}
 
 		// build and sort the queues for each view
@@ -826,7 +830,7 @@ namespace sfg
 		});
 
 		// write mesh instances in queue order before recording any passes
-		stock_world_renderer_draw_mesh_instance_gpu_t* mapped_mesh_instances = reinterpret_cast<stock_world_renderer_draw_mesh_instance_gpu_t*>(ctx.get_mapped_mesh_instance_buffer(frame_index));
+		stock_world_renderer_draw_mesh_instance_gpu_t* mapped_mesh_instances = reinterpret_cast<stock_world_renderer_draw_mesh_instance_gpu_t*>(ctx.get_core_context().get_mapped_mesh_instance_buffer(frame_index));
 		u32											   mesh_instance_count	 = 0;
 
 		auto append_mesh_instances = [&](frame_vector_t<stock_world_renderer_queue_item_t>& queue) {
@@ -837,7 +841,7 @@ namespace sfg
 				if (renderable.type != stock_world_renderer_renderable_type_e::mesh)
 					continue;
 
-				SFG_ASSERT(mesh_instance_count < ctx.get_mesh_instance_max());
+				SFG_ASSERT(mesh_instance_count < ctx.get_core_context().get_mesh_instance_max());
 
 				const stock_world_renderer_mesh_draw_t& draw = snapshot.mesh_draws[renderable.payload_index];
 
@@ -858,7 +862,7 @@ namespace sfg
 		append_mesh_instances(prep_data.view_model_depth_queue);
 		append_mesh_instances(prep_data.view_model_queue);
 
-		u32*	   mapped_line_instances = reinterpret_cast<u32*>(ctx.get_mapped_line_instance_buffer(frame_index));
+		u32*	   mapped_line_instances = reinterpret_cast<u32*>(ctx.get_core_context().get_mapped_line_instance_buffer(frame_index));
 		u32		   line_instance_count	 = 0;
 		const auto append_line_instances = [&](frame_vector_t<stock_world_renderer_queue_item_t>& queue) {
 			for (stock_world_renderer_queue_item_t& item : queue)
@@ -867,7 +871,7 @@ namespace sfg
 				if (renderable.type != stock_world_renderer_renderable_type_e::line)
 					continue;
 
-				SFG_ASSERT(line_instance_count < ctx.get_line_instance_max());
+				SFG_ASSERT(line_instance_count < ctx.get_core_context().get_line_instance_max());
 				item.instance_index							 = line_instance_count;
 				mapped_line_instances[line_instance_count++] = renderable.payload_index;
 			}
@@ -878,7 +882,7 @@ namespace sfg
 		append_line_instances(prep_data.visible_queue);
 
 		// build sprite instances
-		stock_world_renderer_draw_sprite_instance_gpu_t* mapped_instances = reinterpret_cast<stock_world_renderer_draw_sprite_instance_gpu_t*>(ctx.get_mapped_sprite_instance_buffer(frame_index));
+		stock_world_renderer_draw_sprite_instance_gpu_t* mapped_instances = reinterpret_cast<stock_world_renderer_draw_sprite_instance_gpu_t*>(ctx.get_core_context().get_mapped_sprite_instance_buffer(frame_index));
 		render_resources_t&								 render_resources = render_resources_t::get();
 		u32												 instance_count	  = 0;
 
@@ -890,7 +894,7 @@ namespace sfg
 				if (renderable.type != stock_world_renderer_renderable_type_e::sprite)
 					continue;
 
-				SFG_ASSERT(instance_count < ctx.get_sprite_instance_max());
+				SFG_ASSERT(instance_count < ctx.get_core_context().get_sprite_instance_max());
 
 				const stock_world_renderer_sprite_draw_t& sprite = snapshot.sprite_draws[renderable.payload_index];
 				const stock_world_renderer_entity_t&	  entity = snapshot.entities[renderable.entity_index];
@@ -922,7 +926,7 @@ namespace sfg
 		};
 
 		// build particle instances
-		stock_world_renderer_draw_particle_instance_gpu_t*		  mapped_particle_instances = reinterpret_cast<stock_world_renderer_draw_particle_instance_gpu_t*>(ctx.get_mapped_particle_instance_buffer(frame_index));
+		stock_world_renderer_draw_particle_instance_gpu_t*		  mapped_particle_instances = reinterpret_cast<stock_world_renderer_draw_particle_instance_gpu_t*>(ctx.get_core_context().get_mapped_particle_instance_buffer(frame_index));
 		frame_vector_t<stock_world_renderer_particle_sort_item_t> particle_sort_items		= {};
 		u32														  particle_instance_count	= 0;
 
@@ -938,7 +942,7 @@ namespace sfg
 				const stock_world_renderer_material_t&		material	   = snapshot.materials[renderable.material_index];
 				const bool									sort_particles = force_sort || material.particle_variant_flags != shader_variant_flags_particle_additive;
 
-				SFG_ASSERT(particle_instance_count + draw.particle_count <= ctx.get_particle_instance_max());
+				SFG_ASSERT(particle_instance_count + draw.particle_count <= ctx.get_core_context().get_particle_instance_max());
 				item.instance_index = particle_instance_count;
 
 				// non additive particles get sorted back to front.
@@ -1047,7 +1051,7 @@ namespace sfg
 					++run_end;
 				}
 
-				packet.instance_buffer_index = ctx.get_sprite_instance_buffer_index(frame_index);
+				packet.instance_buffer_index = ctx.get_core_context().get_sprite_instance_buffer_index(frame_index);
 				packet.object_constants[0]	 = item.instance_index;
 				packet.object_constant_count = 1;
 				packet.element_count		 = 6;
@@ -1077,9 +1081,9 @@ namespace sfg
 					++run_end;
 				}
 
-				packet.instance_buffer_index = ctx.get_line_buffer_index(frame_index);
+				packet.instance_buffer_index = ctx.get_core_context().get_line_buffer_index(frame_index);
 				packet.object_constants[0]	 = item.instance_index;
-				packet.object_constants[1]	 = ctx.get_line_instance_buffer_index(frame_index);
+				packet.object_constants[1]	 = ctx.get_core_context().get_line_instance_buffer_index(frame_index);
 				packet.object_constant_count = 2;
 				packet.element_count		 = segment_count * 12;
 				packet.instance_count		 = run_end - draw_index;
@@ -1092,7 +1096,7 @@ namespace sfg
 				shader_handle										 = material.find_pso(editor_pass ? initial_variant_flags : material.particle_variant_flags);
 
 				const f32 geometry[6]		 = {draw.uv_start.x, draw.uv_start.y, draw.uv_size.x, draw.uv_size.y, draw.aspect, draw.velocity_stretch};
-				packet.instance_buffer_index = ctx.get_particle_instance_buffer_index(frame_index);
+				packet.instance_buffer_index = ctx.get_core_context().get_particle_instance_buffer_index(frame_index);
 				packet.object_constants[0]	 = item.instance_index;
 				packet.object_constants[1]	 = draw.alignment;
 				packet.object_constants[2]	 = entity.entity_id;
@@ -1215,27 +1219,27 @@ namespace sfg
 			.flags								 = stock_world_renderer_render_pass_view_flag_sample_reflections | stock_world_renderer_render_pass_view_flag_sample_fog,
 		};
 
-		SFG_MEMCPY(ctx.get_mapped_view_render_pass_data(frame_index), &view_render_pass_data, sizeof(stock_world_renderer_render_pass_data_view_gpu_t));
+		SFG_MEMCPY(ctx.get_core_context().get_mapped_view_render_pass_data(frame_index), &view_render_pass_data, sizeof(stock_world_renderer_render_pass_data_view_gpu_t));
 
 		const render_resources_t&								   render_resources			 = render_resources_t::get();
 		const stock_world_renderer_render_pass_data_lighting_gpu_t lighting_render_pass_data = {
 			.ambient_color							= snapshot.environment.ambient_color,
 			.light_counts							= {light_counts[0], light_counts[1], light_counts[2], light_counts[3]},
-			.light_buffer_index						= ctx.get_light_buffer_index(frame_index),
-			.shadow_buffer_index					= ctx.get_shadow_context().get_view_buffer_index(frame_index),
-			.reflection_probe_buffer_index			= ctx.get_reflection_context().get_probe_buffer_index(frame_index),
-			.cluster_buffer_index					= ctx.get_light_cluster_buffer_index(frame_index),
-			.cluster_buffer_uav_index				= ctx.get_light_cluster_buffer_uav_index(frame_index),
-			.cluster_light_indices_buffer_index		= ctx.get_light_cluster_indices_buffer_index(frame_index),
-			.cluster_light_indices_buffer_uav_index = ctx.get_light_cluster_indices_buffer_uav_index(frame_index),
+			.light_buffer_index						= ctx.get_core_context().get_light_buffer_index(frame_index),
+			.shadow_buffer_index					= ctx.get_core_context().get_shadow_context().get_view_buffer_index(frame_index),
+			.reflection_probe_buffer_index			= ctx.get_core_context().get_reflection_context().get_probe_buffer_index(frame_index),
+			.cluster_buffer_index					= ctx.get_core_context().get_light_cluster_buffer_index(frame_index),
+			.cluster_buffer_uav_index				= ctx.get_core_context().get_light_cluster_buffer_uav_index(frame_index),
+			.cluster_light_indices_buffer_index		= ctx.get_core_context().get_light_cluster_indices_buffer_index(frame_index),
+			.cluster_light_indices_buffer_uav_index = ctx.get_core_context().get_light_cluster_indices_buffer_uav_index(frame_index),
 			.reflection_probe_count					= prep_data.reflection_probe_count,
 			.environment_intensity					= snapshot.environment.intensity,
 			.brdf_lut_index							= render_resources.get_texture_gpu_index(render_resources.get_brdf_lut(), 0),
 			.debug_cluster_heatmap					= snapshot.environment.debug_cluster_heatmap,
-			.main_view_data_index					= ctx.get_view_render_pass_data_index(frame_index),
+			.main_view_data_index					= ctx.get_core_context().get_view_render_pass_data_index(frame_index),
 		};
 
-		SFG_MEMCPY(ctx.get_mapped_lighting_render_pass_data(frame_index), &lighting_render_pass_data, sizeof(stock_world_renderer_render_pass_data_lighting_gpu_t));
+		SFG_MEMCPY(ctx.get_core_context().get_mapped_lighting_render_pass_data(frame_index), &lighting_render_pass_data, sizeof(stock_world_renderer_render_pass_data_lighting_gpu_t));
 
 		const stock_world_renderer_render_pass_data_fog_gpu_t fog_render_pass_data = {
 			.color_intensity = {snapshot.fog.color.x, snapshot.fog.color.y, snapshot.fog.color.z, snapshot.fog.intensity},
@@ -1245,23 +1249,23 @@ namespace sfg
 			.type			 = static_cast<u32>(snapshot.fog.type),
 		};
 
-		SFG_MEMCPY(ctx.get_mapped_fog_render_pass_data(frame_index), &fog_render_pass_data, sizeof(stock_world_renderer_render_pass_data_fog_gpu_t));
+		SFG_MEMCPY(ctx.get_core_context().get_mapped_fog_render_pass_data(frame_index), &fog_render_pass_data, sizeof(stock_world_renderer_render_pass_data_fog_gpu_t));
 
-		const bool															ssao_active						   = ctx.is_ssao_enabled() && snapshot.post_process.ssao.enabled != 0;
-		const gpu_index_t													ambient_occlusion_index			   = ssao_active ? ctx.get_ao_texture_index(frame_index) : render_resources.get_texture_gpu_index(render_resources.get_white_texture(), 0);
+		const bool															ssao_active				= snapshot.post_process.ssao.enabled != 0;
+		const gpu_index_t													ambient_occlusion_index = ssao_active ? ctx.get_ssao_context().get_ao_texture_index(frame_index) : render_resources.get_texture_gpu_index(render_resources.get_white_texture(), 0);
 		const stock_world_renderer_render_pass_data_deferred_lighting_gpu_t deferred_lighting_render_pass_data = {
-			.gbuffer_albedo_index	 = ctx.get_gbuffer_albedo_index(frame_index),
-			.gbuffer_normal_index	 = ctx.get_gbuffer_normal_index(frame_index),
-			.gbuffer_orm_index		 = ctx.get_gbuffer_orm_index(frame_index),
-			.gbuffer_emissive_index	 = ctx.get_gbuffer_emissive_index(frame_index),
+			.gbuffer_albedo_index	 = ctx.get_core_context().get_gbuffer_albedo_index(frame_index),
+			.gbuffer_normal_index	 = ctx.get_core_context().get_gbuffer_normal_index(frame_index),
+			.gbuffer_orm_index		 = ctx.get_core_context().get_gbuffer_orm_index(frame_index),
+			.gbuffer_emissive_index	 = ctx.get_core_context().get_gbuffer_emissive_index(frame_index),
 			.ambient_occlusion_index = ambient_occlusion_index,
 		};
 
-		SFG_MEMCPY(ctx.get_mapped_deferred_lighting_render_pass_data(frame_index), &deferred_lighting_render_pass_data, sizeof(stock_world_renderer_render_pass_data_deferred_lighting_gpu_t));
+		SFG_MEMCPY(ctx.get_core_context().get_mapped_deferred_lighting_render_pass_data(frame_index), &deferred_lighting_render_pass_data, sizeof(stock_world_renderer_render_pass_data_deferred_lighting_gpu_t));
 
-		if (ctx.is_ssao_enabled())
+		if (ssao_active)
 		{
-			const vec2u16_t										   size					 = ctx.get_size();
+			const vec2u16_t										   size					 = ctx.get_core_context().get_size();
 			const f32											   inverse_focal_x		 = 1.0f / main_camera_view.proj[0];
 			const f32											   inverse_focal_y		 = 1.0f / main_camera_view.proj[5];
 			const f32											   radius				 = snapshot.post_process.ssao.radius_world;
@@ -1285,16 +1289,16 @@ namespace sfg
 				.random_rot_strength		 = snapshot.post_process.ssao.random_rotation_strength,
 			};
 
-			SFG_MEMCPY(ctx.get_mapped_ssao_render_pass_data(frame_index), &ssao_render_pass_data, sizeof(stock_world_renderer_render_pass_data_ssao_gpu_t));
+			SFG_MEMCPY(ctx.get_ssao_context().get_mapped_ssao_render_pass_data(frame_index), &ssao_render_pass_data, sizeof(stock_world_renderer_render_pass_data_ssao_gpu_t));
 		}
 
-		if (ctx.is_bloom_enabled() && snapshot.post_process.bloom.enabled != 0)
+		if (snapshot.post_process.bloom.enabled != 0)
 		{
 			const stock_world_renderer_render_pass_data_bloom_gpu_t bloom_render_pass_data = {
 				.filter_radius = snapshot.post_process.bloom.filter_radius,
 			};
 
-			SFG_MEMCPY(ctx.get_mapped_bloom_render_pass_data(frame_index), &bloom_render_pass_data, sizeof(stock_world_renderer_render_pass_data_bloom_gpu_t));
+			SFG_MEMCPY(ctx.get_bloom_context().get_mapped_bloom_render_pass_data(frame_index), &bloom_render_pass_data, sizeof(stock_world_renderer_render_pass_data_bloom_gpu_t));
 		}
 	}
 }

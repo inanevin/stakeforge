@@ -968,15 +968,10 @@ namespace sfg
 
 		throw_if_failed(_allocator->CreateResource(&allocation_desc, &resource_desc_t, state, NULL, &res.ptr, IID_NULL, NULL));
 
-		{
-			SFG_MEMTRACE_SCOPE("GPU");
-			SFG_MEMTRACE_ALLOC(res.ptr, desc.size);
-		}
-
-		{
-			SFG_MEMTRACE_SCOPE("GPU_RESOURCE");
-			SFG_MEMTRACE_ALLOC(res.ptr->GetResource(), desc.size);
-		}
+		if (allocation_desc.HeapType == D3D12_HEAP_TYPE_DEFAULT)
+			SFG_MEMTRACE_ALLOC_VRAM(res.ptr, res.size);
+		else
+			SFG_MEMTRACE_ALLOC(res.ptr, res.size);
 
 		if (desc.flags.is_set(resource_flags::rf_constant_buffer))
 		{
@@ -1073,15 +1068,7 @@ namespace sfg
 
 		resource_t& res = _resources.get(id);
 
-		{
-			SFG_MEMTRACE_SCOPE("GPU");
-			SFG_MEMTRACE_DEALLOC(res.ptr);
-		}
-
-		{
-			SFG_MEMTRACE_SCOPE("GPU_RESOURCE");
-			SFG_MEMTRACE_DEALLOC(res.ptr->GetResource());
-		}
+		SFG_MEMTRACE_DEALLOC(res.ptr);
 
 		if (!res.descriptor_index.is_null())
 		{
@@ -1171,22 +1158,14 @@ namespace sfg
 		throw_if_failed(_allocator->CreateResource(&allocation_desc, &resource_desc_t, state, clear_value_ptr, &txt.ptr, IID_NULL, NULL));
 		NAME_DX12_OBJECT_CSTR(txt.ptr->GetResource(), desc.debug_name);
 
-		{
-			SFG_MEMTRACE_SCOPE("GPU");
-			SFG_MEMTRACE_ALLOC(txt.ptr, txt.ptr->GetSize());
-		}
-
-		{
-			SFG_MEMTRACE_SCOPE("GPU_TEXTURES");
-			SFG_MEMTRACE_ALLOC(txt.ptr->GetResource(), txt.ptr->GetSize());
-		}
+		SFG_MEMTRACE_ALLOC_VRAM(txt.ptr, txt.ptr->GetSize());
 
 		if (desc.flags.is_set(texture_flags::tf_shared))
 		{
 			txt.shared_handle				= _texture_shared_handles.add();
 			texture_shared_handle_t& handle = _texture_shared_handles.get(txt.shared_handle);
 
-			HANDLE sharedHandle;
+			HANDLE sharedHandle = nullptr;
 
 			ID3D12Resource* resource_t = txt.ptr->GetResource();
 
@@ -1411,15 +1390,7 @@ namespace sfg
 
 		texture_t& txt = _textures.get(id);
 
-		{
-			SFG_MEMTRACE_SCOPE("GPU");
-			SFG_MEMTRACE_DEALLOC(txt.ptr);
-		}
-
-		{
-			SFG_MEMTRACE_SCOPE("GPU_TEXTURES");
-			SFG_MEMTRACE_DEALLOC(txt.ptr->GetResource());
-		}
+		SFG_MEMTRACE_DEALLOC(txt.ptr);
 
 		if (!txt.shared_handle.is_null())
 		{
@@ -1555,14 +1526,6 @@ namespace sfg
 		throw_if_failed(_factory->MakeWindowAssociation((HWND)desc.window_t, DXGI_MWA_NO_ALT_ENTER));
 		throw_if_failed(swapchain_t.As(&swp.ptr));
 
-#ifdef SFG_PROFILE
-		swp.size = desc.size.x * desc.size.y * 4;
-		{
-			SFG_MEMTRACE_SCOPE("GPU");
-			SFG_MEMTRACE_ALLOC(swp.ptr.Get(), swp.size);
-		}
-#endif
-
 #ifdef USE_WAITABLE_SWAPCHAIN
 		Microsoft::WRL::ComPtr<IDXGISwapChain2> sc2 = {};
 		if (SUCCEEDED(swp.ptr.As(&sc2)))
@@ -1591,10 +1554,9 @@ namespace sfg
 		}
 
 #ifdef SFG_PROFILE
-		{
-			SFG_MEMTRACE_SCOPE("GPU_TEXTURES");
-			SFG_MEMTRACE_ALLOC(swp.textures[0].Get(), swp.size);
-		}
+		const D3D12_RESOURCE_DESC back_buffer_desc = swp.textures[0]->GetDesc();
+		swp.size								   = _device->GetResourceAllocationInfo(0, 1, &back_buffer_desc).SizeInBytes * BACK_BUFFER_COUNT;
+		SFG_MEMTRACE_ALLOC_VRAM(swp.ptr.Get(), swp.size);
 #endif
 
 		// swp.image_index = swp.ptr->GetCurrentBackBufferIndex();
@@ -1608,10 +1570,10 @@ namespace sfg
 		swapchain_t& swp = _swapchains.get(desc.swapchain_t);
 
 		DXGI_SWAP_CHAIN_DESC swp_desc = {};
-		swp.ptr->GetDesc(&swp_desc);
+		throw_if_failed(swp.ptr->GetDesc(&swp_desc));
 
 #ifdef SFG_PROFILE
-		ID3D12Resource* old_swapchain_texture = swp.textures[0].Get();
+		SFG_MEMTRACE_DEALLOC(swp.ptr.Get());
 #endif
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; i++)
@@ -1629,22 +1591,6 @@ namespace sfg
 			swp.vsync = 2;
 		else
 			swp.vsync = 0;
-
-#ifdef SFG_PROFILE
-
-		const size_t new_size = desc.size.x * desc.size.y * 4;
-		{
-			SFG_MEMTRACE_SCOPE("GPU_TEXTURES");
-			SFG_MEMTRACE_DEALLOC(old_swapchain_texture);
-		}
-
-		{
-			SFG_MEMTRACE_SCOPE("GPU");
-			SFG_MEMTRACE_DEALLOC(swp.ptr.Get());
-			SFG_MEMTRACE_ALLOC(swp.ptr.Get(), new_size);
-		}
-
-#endif
 
 #ifdef USE_WAITABLE_SWAPCHAIN
 		UINT flags = (tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : (UINT)0) | DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
@@ -1682,11 +1628,9 @@ namespace sfg
 		}
 
 #ifdef SFG_PROFILE
-		{
-			SFG_MEMTRACE_SCOPE("GPU_TEXTURES");
-			SFG_MEMTRACE_ALLOC(swp.textures[0].Get(), new_size);
-		}
-		swp.size = static_cast<u32>(new_size);
+		const D3D12_RESOURCE_DESC back_buffer_desc = swp.textures[0]->GetDesc();
+		swp.size								   = _device->GetResourceAllocationInfo(0, 1, &back_buffer_desc).SizeInBytes * BACK_BUFFER_COUNT;
+		SFG_MEMTRACE_ALLOC_VRAM(swp.ptr.Get(), swp.size);
 #endif
 
 		return desc.swapchain_t;
@@ -1699,15 +1643,7 @@ namespace sfg
 		swapchain_t& swp = _swapchains.get(id);
 
 #ifdef SFG_PROFILE
-		{
-			SFG_MEMTRACE_SCOPE("GPU");
-			SFG_MEMTRACE_DEALLOC(swp.ptr.Get());
-		}
-
-		{
-			SFG_MEMTRACE_SCOPE("GPU_TEXTURES");
-			SFG_MEMTRACE_DEALLOC(swp.textures[0].Get());
-		}
+		SFG_MEMTRACE_DEALLOC(swp.ptr.Get());
 #endif
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; i++)

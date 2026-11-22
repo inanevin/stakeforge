@@ -43,7 +43,6 @@ namespace sfg
 	void stock_world_renderer_t::init(const world_render_context_config_t& config, const world_debug_draw_config_t& debug_draw_config)
 	{
 		_render_context.init(config, debug_draw_config);
-		_gi.init(config);
 
 		for (stock_world_renderer_snapshot_t& snapshot : _snapshot_slots)
 		{
@@ -67,7 +66,6 @@ namespace sfg
 
 		_visible_draws = {};
 
-		_gi.uninit();
 		_render_context.uninit();
 
 		for (stock_world_renderer_snapshot_t& snapshot : _snapshot_slots)
@@ -80,12 +78,13 @@ namespace sfg
 
 	void stock_world_renderer_t::resize(vec2u16_t size)
 	{
-		_gi.resize();
 		_render_context.resize(size);
 	}
 
 	u8 stock_world_renderer_t::produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing)
 	{
+		ZoneScoped;
+
 		_snapshot_slots[_producer_slot].release_resources();
 		stock_world_renderer_snapshot_producer_t::produce(world, _snapshot_slots[_producer_slot], project_settings);
 		_snapshot_slots[_producer_slot].timing = timing;
@@ -94,6 +93,8 @@ namespace sfg
 
 	void stock_world_renderer_t::publish_snapshot()
 	{
+		ZoneScoped;
+
 		_snapshot_slots[_producer_slot].retain_resources();
 		const u8 previous = _snapshot_mailbox.exchange(_producer_slot | STOCK_WORLD_RENDERER_SNAPSHOT_FRESH_FLAG, std::memory_order_acq_rel);
 		_producer_slot	  = previous & STOCK_WORLD_RENDERER_SNAPSHOT_SLOT_MASK;
@@ -101,6 +102,8 @@ namespace sfg
 
 	void stock_world_renderer_t::acquire_snapshot()
 	{
+		ZoneScoped;
+
 		SFG_ASSERT(SFG_IS_RENDER_THREAD() || !SFG_IS_RENDER_RUNNING());
 
 		u8 current = _snapshot_mailbox.load(std::memory_order_acquire);
@@ -113,10 +116,14 @@ namespace sfg
 				break;
 			}
 		}
+
+		_render_context.tick(_snapshot_slots[_consumer_slot]);
 	}
 
 	void stock_world_renderer_t::build_render_view(const world_renderer_camera_t& camera, const vec2u16_t& resolution, f32 interpolation_alpha, world_renderer_view_t& out_view) const
 	{
+		ZoneScoped;
+
 		const vec3f_t p	  = vec3f_t::lerp(camera.prev_pos, camera.pos, interpolation_alpha);
 		const quat_t  rot = quat_t::slerp(camera.prev_rot, camera.rot, interpolation_alpha);
 
@@ -135,6 +142,8 @@ namespace sfg
 
 	void stock_world_renderer_t::render_scene(f32 interpolation_alpha, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
+		ZoneScoped;
+
 		perf_metrics_t::update_world_draw_call_count(0);
 
 		SFG_ASSERT(SFG_IS_RENDER_THREAD() || !SFG_IS_RENDER_RUNNING());
@@ -142,7 +151,7 @@ namespace sfg
 		// main cam view.
 		world_renderer_view_t& view = _render_views[frame_index];
 
-		build_render_view(_snapshot_slots[_consumer_slot].main_view, _render_context.get_size(), interpolation_alpha, view);
+		build_render_view(_snapshot_slots[_consumer_slot].main_view, _render_context.get_core_context().get_size(), interpolation_alpha, view);
 
 		stock_world_renderer_prep_data_t prep_data = {};
 
@@ -151,17 +160,15 @@ namespace sfg
 		stock_world_renderer_context_t&		   ctx		= _render_context;
 		const stock_world_renderer_snapshot_t& snapshot = _snapshot_slots[_consumer_slot];
 
-		ZoneScoped;
-
 		gfx_backend&							   backend			  = gfx_backend::get();
-		stock_world_renderer_shadow_context_t&	   shadow_context	  = ctx.get_shadow_context();
-		stock_world_renderer_reflection_context_t& reflection_context = ctx.get_reflection_context();
+		stock_world_renderer_shadow_context_t&	   shadow_context	  = ctx.get_core_context().get_shadow_context();
+		stock_world_renderer_reflection_context_t& reflection_context = ctx.get_core_context().get_reflection_context();
 
 		stock_world_renderer_util_t::prep_entity_buffer(ctx, snapshot, interpolation_alpha, frame_index);
 		stock_world_renderer_util_t::prep_bone_buffer(ctx, snapshot, frame_index);
-		_gi.prepare(ctx, snapshot, view, frame_index);
+		_render_context.get_gi_context().prepare(ctx, snapshot, view, frame_index);
 
-		const vec2u16_t render_size = ctx.get_size();
+		const vec2u16_t render_size = ctx.get_core_context().get_size();
 
 		// logarithmic depth scale for clusters
 		const f32 cluster_log_scale = STOCK_WORLD_RENDERER_CLUSTER_DEPTH_SLICE_COUNT / std::log2(view.far_plane / view.near_plane);
@@ -177,12 +184,12 @@ namespace sfg
 			.frustum							 = view.frustum,
 			.camera_pos							 = vec4f_t(view.pos.x, view.pos.y, view.pos.z, 1.0f),
 			.cluster_depth						 = vec4f_t(view.near_plane, view.far_plane, cluster_log_scale, cluster_log_bias),
-			.cluster_dims						 = {ctx.get_light_cluster_count_x(), ctx.get_light_cluster_count_y(), STOCK_WORLD_RENDERER_CLUSTER_DEPTH_SLICE_COUNT, STOCK_WORLD_RENDERER_CLUSTER_TILE_SIZE},
+			.cluster_dims						 = {ctx.get_core_context().get_light_cluster_count_x(), ctx.get_core_context().get_light_cluster_count_y(), STOCK_WORLD_RENDERER_CLUSTER_DEPTH_SLICE_COUNT, STOCK_WORLD_RENDERER_CLUSTER_TILE_SIZE},
 			.viewport_size						 = vec2f_t(render_size.x, render_size.y),
 			.inv_viewport_size					 = vec2f_t(1.0f / render_size.x, 1.0f / render_size.y),
 			.near_plane							 = view.near_plane,
 			.far_plane							 = view.far_plane,
-			.depth_texture_index				 = ctx.get_depth_texture_index(frame_index),
+			.depth_texture_index				 = ctx.get_core_context().get_depth_texture_index(frame_index),
 			.cluster_buffer_offset				 = 0,
 			.cluster_light_indices_buffer_offset = 0,
 			.cluster_light_capacity				 = STOCK_WORLD_RENDERER_CLUSTER_LIGHT_CAPACITY,
@@ -193,7 +200,7 @@ namespace sfg
 		inplace_vector_t<stock_world_renderer_clustered_lighting_view_t, 1 + STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT> clustered_lighting_views = {};
 
 		clustered_lighting_views.push_back({
-			.view_data_index = ctx.get_view_render_pass_data_index(frame_index),
+			.view_data_index = ctx.get_core_context().get_view_render_pass_data_index(frame_index),
 			.cluster_count_x = prep_data.views[0].cluster_dims[0],
 			.cluster_count_y = prep_data.views[0].cluster_dims[1],
 			.cluster_count_z = prep_data.views[0].cluster_dims[2],
@@ -234,7 +241,7 @@ namespace sfg
 		for (const stock_world_renderer_clustered_lighting_view_t& view : clustered_lighting_views)
 			light_cluster_count += view.cluster_count_x * view.cluster_count_y * view.cluster_count_z;
 
-		ctx.ensure_light_cluster_capacity(frame_index, light_cluster_count);
+		ctx.get_core_context().ensure_light_cluster_capacity(frame_index, light_cluster_count);
 
 		stock_world_renderer_util_t::prep_debug_buffer(ctx, snapshot, frame_index);
 		stock_world_renderer_util_t::prep_render_queues(ctx, snapshot, prep_data, interpolation_alpha, frame_index);
@@ -246,14 +253,14 @@ namespace sfg
 		perf_metrics_t::update_world_probe_count(prep_data.reflection_probe_count);
 
 		// rendering
-		const gfx_handle_t cmd_depth			  = ctx.get_command_buffer_depth(frame_index);
-		const gfx_handle_t cmd_gbuffer			  = ctx.get_command_buffer_gbuffer(frame_index);
-		const gfx_handle_t cmd_lighting			  = ctx.get_command_buffer_lighting(frame_index);
-		const gfx_handle_t cmd_forward			  = ctx.get_command_buffer_forward(frame_index);
+		const gfx_handle_t cmd_depth			  = ctx.get_core_context().get_command_buffer_depth(frame_index);
+		const gfx_handle_t cmd_gbuffer			  = ctx.get_core_context().get_command_buffer_gbuffer(frame_index);
+		const gfx_handle_t cmd_lighting			  = ctx.get_core_context().get_command_buffer_lighting(frame_index);
+		const gfx_handle_t cmd_forward			  = ctx.get_core_context().get_command_buffer_forward(frame_index);
 		const gfx_handle_t cmd_shadows			  = shadow_context.get_command_buffer(frame_index);
-		const gfx_handle_t cmd_clustered_lighting = ctx.get_command_buffer_clustered_lighting(frame_index);
-		const bool		   ssao_active			  = ctx.is_ssao_enabled() && snapshot.post_process.ssao.enabled != 0;
-		const bool		   bloom_active			  = ctx.is_bloom_enabled() && snapshot.post_process.bloom.enabled != 0;
+		const gfx_handle_t cmd_clustered_lighting = ctx.get_core_context().get_command_buffer_clustered_lighting(frame_index);
+		const bool		   ssao_active			  = snapshot.post_process.ssao.enabled != 0;
+		const bool		   bloom_active			  = snapshot.post_process.bloom.enabled != 0;
 
 		const gfx_handle_t queue_gfx			  = backend.get_queue_gfx();
 		const gfx_handle_t queue_compute		  = backend.get_queue_compute();
@@ -278,11 +285,11 @@ namespace sfg
 			case 2:
 				stock_world_renderer_passes_t::render_clustered_lighting(
 					{
-						.command_buffer				  = ctx.get_command_buffer_clustered_lighting(frame_index),
-						.cluster_buffer				  = ctx.get_light_cluster_buffer(frame_index),
-						.cluster_light_indices_buffer = ctx.get_light_cluster_indices_buffer(frame_index),
-						.shader						  = ctx.get_clustered_light_culling_shader(),
-						.lighting_data_index		  = ctx.get_lighting_render_pass_data_index(frame_index),
+						.command_buffer				  = ctx.get_core_context().get_command_buffer_clustered_lighting(frame_index),
+						.cluster_buffer				  = ctx.get_core_context().get_light_cluster_buffer(frame_index),
+						.cluster_light_indices_buffer = ctx.get_core_context().get_light_cluster_indices_buffer(frame_index),
+						.shader						  = ctx.get_core_context().get_clustered_light_culling_shader(),
+						.lighting_data_index		  = ctx.get_core_context().get_lighting_render_pass_data_index(frame_index),
 						.global_cbv_index			  = global_cbv_index,
 					},
 					{
@@ -321,8 +328,8 @@ namespace sfg
 
 		backend.submit_commands(queue_gfx, depth_gbuffer_commands, 2);
 
-		const gfx_handle_t clustered_lighting_semaphore = ctx.get_clustered_lighting_semaphore(frame_index);
-		const u64		   clustered_lighting_ready		= ctx.next_clustered_lighting_semaphore_value(frame_index);
+		const gfx_handle_t clustered_lighting_semaphore = ctx.get_core_context().get_clustered_lighting_semaphore(frame_index);
+		const u64		   clustered_lighting_ready		= ctx.get_core_context().next_clustered_lighting_semaphore_value(frame_index);
 
 		backend.submit_commands(queue_compute, &cmd_clustered_lighting, 1);
 		backend.queue_signal(queue_compute, &clustered_lighting_semaphore, &clustered_lighting_ready, 1);
@@ -333,10 +340,10 @@ namespace sfg
 
 		if (ssao_active)
 		{
-			ssao_semaphore				= ctx.get_ssao_semaphore(frame_index);
-			gbuffer_ready				= ctx.next_ssao_semaphore_value(frame_index);
-			ssao_ready					= ctx.next_ssao_semaphore_value(frame_index);
-			const gfx_handle_t cmd_ssao = ctx.get_command_buffer_ssao(frame_index);
+			ssao_semaphore				= ctx.get_ssao_context().get_ssao_semaphore(frame_index);
+			gbuffer_ready				= ctx.get_ssao_context().next_ssao_semaphore_value(frame_index);
+			ssao_ready					= ctx.get_ssao_context().next_ssao_semaphore_value(frame_index);
+			const gfx_handle_t cmd_ssao = ctx.get_ssao_context().get_command_buffer_ssao(frame_index);
 
 			backend.queue_signal(queue_gfx, &ssao_semaphore, &gbuffer_ready, 1);
 			backend.queue_wait(queue_compute, &ssao_semaphore, &gbuffer_ready, 1);
@@ -372,7 +379,7 @@ namespace sfg
 			backend.queue_wait(queue_gfx, &ssao_semaphore, &ssao_ready, 1);
 
 		bool gi_environment_capture = false;
-		if (reflection_allocation != nullptr && _gi.is_active())
+		if (reflection_allocation != nullptr && _render_context.get_gi_context().is_active())
 		{
 			const bool global_sky  = reflection_probe->is_global != 0 && reflection_probe->capture_type == stock_world_renderer_reflection_probe_capture_type_e::skybox;
 			gi_environment_capture = global_sky && snapshot.environment.gi.environment_map_intensity > 0.0f;
@@ -385,7 +392,7 @@ namespace sfg
 		{
 			render_access_scope_t render_scope = {};
 
-			_gi.render(ctx, snapshot, view, frame_index, global_cbv_index);
+			_render_context.get_gi_context().render(ctx, snapshot, view, frame_index, global_cbv_index);
 			stock_world_renderer_passes_t::render_lighting(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
 			stock_world_renderer_passes_t::render_forward(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
 		}
@@ -393,10 +400,10 @@ namespace sfg
 		if (reflection_allocation != nullptr && !gi_environment_capture)
 			backend.queue_wait(queue_gfx, &reflection_semaphore, &reflection_filter_ready, 1);
 
-		if (_gi.is_active())
+		if (_render_context.get_gi_context().is_active())
 		{
 			backend.submit_commands(queue_gfx, &cmd_lighting, 1);
-			_gi.capture_history(ctx, frame_index);
+			_render_context.get_gi_context().capture_history(ctx, frame_index);
 			backend.submit_commands(queue_gfx, &cmd_forward, 1);
 		}
 		else
@@ -411,18 +418,15 @@ namespace sfg
 
 		if (bloom_active)
 		{
-			bloom_semaphore = ctx.get_bloom_semaphore(frame_index);
-			lighting_ready	= ctx.next_bloom_semaphore_value(frame_index);
-			bloom_ready		= ctx.next_bloom_semaphore_value(frame_index);
+			bloom_semaphore = ctx.get_bloom_context().get_bloom_semaphore(frame_index);
+			lighting_ready	= ctx.get_bloom_context().next_bloom_semaphore_value(frame_index);
+			bloom_ready		= ctx.get_bloom_context().next_bloom_semaphore_value(frame_index);
 
 			backend.queue_signal(queue_gfx, &bloom_semaphore, &lighting_ready, 1);
-		}
 
-		if (bloom_active)
-		{
 			stock_world_renderer_passes_t::render_bloom(ctx, snapshot, prep_data, frame_index, global_cbv_index);
 
-			const gfx_handle_t cmd_bloom = ctx.get_command_buffer_bloom(frame_index);
+			const gfx_handle_t cmd_bloom = ctx.get_bloom_context().get_command_buffer_bloom(frame_index);
 
 			backend.queue_wait(queue_compute, &bloom_semaphore, &lighting_ready, 1);
 			backend.submit_commands(queue_compute, &cmd_bloom, 1);
@@ -440,7 +444,7 @@ namespace sfg
 		stock_world_renderer_passes_t::render_post_process(_render_context, get_render_snapshot(), frame_index, global_cbv_index, global_layout);
 
 		gfx_backend&	   backend = gfx_backend::get();
-		const gfx_handle_t command = _render_context.get_command_buffer_post(frame_index);
+		const gfx_handle_t command = _render_context.get_core_context().get_command_buffer_post(frame_index);
 		backend.submit_commands(backend.get_queue_gfx(), &command, 1);
 	}
 
@@ -451,7 +455,7 @@ namespace sfg
 		stock_world_renderer_passes_t::render_finalize(_render_context, get_render_snapshot(), frame_index, global_cbv_index, global_layout);
 
 		gfx_backend&	   backend = gfx_backend::get();
-		const gfx_handle_t command = _render_context.get_command_buffer_finalize(frame_index);
+		const gfx_handle_t command = _render_context.get_core_context().get_command_buffer_finalize(frame_index);
 		backend.submit_commands(backend.get_queue_gfx(), &command, 1);
 	}
 
@@ -462,9 +466,9 @@ namespace sfg
 		gfx_backend&						   backend		  = gfx_backend::get();
 		const stock_world_renderer_snapshot_t& snapshot		  = _snapshot_slots[_consumer_slot];
 		const gpu_index_t					   rp_constants[] = {
-			_render_context.get_view_render_pass_data_index(frame_index),
-			_render_context.get_entity_buffer_index(frame_index),
-			_render_context.get_bone_buffer_index(frame_index),
+			_render_context.get_core_context().get_view_render_pass_data_index(frame_index),
+			_render_context.get_core_context().get_entity_buffer_index(frame_index),
+			_render_context.get_core_context().get_bone_buffer_index(frame_index),
 		};
 
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
@@ -492,14 +496,16 @@ namespace sfg
 
 	void stock_world_renderer_t::draw_entity_ids(gfx_handle_t cmd, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout) const
 	{
+		ZoneScoped;
+
 		SFG_ASSERT(SFG_IS_RENDER_THREAD() || !SFG_IS_RENDER_RUNNING());
 
 		gfx_backend&						   backend		  = gfx_backend::get();
 		const stock_world_renderer_snapshot_t& snapshot		  = _snapshot_slots[_consumer_slot];
 		const gpu_index_t					   rp_constants[] = {
-			_render_context.get_view_render_pass_data_index(frame_index),
-			_render_context.get_entity_buffer_index(frame_index),
-			_render_context.get_bone_buffer_index(frame_index),
+			_render_context.get_core_context().get_view_render_pass_data_index(frame_index),
+			_render_context.get_core_context().get_entity_buffer_index(frame_index),
+			_render_context.get_core_context().get_bone_buffer_index(frame_index),
 		};
 
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
