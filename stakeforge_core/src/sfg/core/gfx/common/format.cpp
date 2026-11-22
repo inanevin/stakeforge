@@ -49,6 +49,7 @@ namespace sfg
 		case format_e::r16g16_sfloat:
 			return 4;
 		case format_e::r32_uint:
+		case format_e::r11g11b10_sfloat:
 			return 4;
 		default:
 			break;
@@ -71,6 +72,9 @@ namespace sfg
 			return 2;
 		case format_e::r16g16b16a16_sfloat:
 			return 4;
+		case format_e::r11g11b10_sfloat:
+		case format_e::bc6h_block_ufloat:
+			return 3;
 		default:
 			break;
 		}
@@ -86,6 +90,7 @@ namespace sfg
 		case format_e::bc3_block_unorm:
 		case format_e::bc7_block_srgb:
 		case format_e::bc7_block_unorm:
+		case format_e::bc6h_block_ufloat:
 			return true;
 		default:
 			return false;
@@ -196,6 +201,7 @@ namespace sfg
 					{.name = "bc3_block_unorm", .display_name = "BC3 Block UNorm"},
 					{.name = "bc7_block_srgb", .display_name = "BC7 Block SRGB"},
 					{.name = "bc7_block_unorm", .display_name = "BC7 Block UNorm"},
+					{.name = "bc6h_block_ufloat", .display_name = "BC6H Block UFloat"},
 				},
 			.type_id   = type_id_t<format_e>::value,
 			.size	   = sizeof(format_e),

@@ -273,6 +273,8 @@ namespace sfg
 				return DXGI_FORMAT_BC7_UNORM_SRGB;
 			case format_e::bc7_block_unorm:
 				return DXGI_FORMAT_BC7_UNORM;
+			case format_e::bc6h_block_ufloat:
+				return DXGI_FORMAT_BC6H_UF16;
 
 			default:
 				return DXGI_FORMAT_UNKNOWN;

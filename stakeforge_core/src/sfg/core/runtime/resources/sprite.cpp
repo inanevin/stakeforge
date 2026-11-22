@@ -21,7 +21,6 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "core/runtime/resources/sprite.hpp"
-#include "core/runtime/resources/ktx2_util.hpp"
 #include "core/runtime/resources/resource_file_system.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
 
@@ -35,18 +34,19 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/io/log.hpp"
 #include "core/memory/memory.hpp"
 #include "core/runtime/render/render_resources.hpp"
+#include "core/serialization/compression.hpp"
 #include "core/vendor/stb/stb_image.h"
 
 namespace sfg
 {
 	void sprite_header_t::serialize(ostream_t& stream) const
 	{
-		stream << size << cell_size << padding << data_size << row_count << column_count << payload_type << ktx2_compression;
+		stream << size << cell_size << padding << data_size << row_count << column_count << compression << is_linear;
 	}
 
 	void sprite_header_t::deserialize(istream_t& stream)
 	{
-		stream >> size >> cell_size >> padding >> data_size >> row_count >> column_count >> payload_type >> ktx2_compression;
+		stream >> size >> cell_size >> padding >> data_size >> row_count >> column_count >> compression >> is_linear;
 	}
 
 	bool sprite_loader_t::load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset)
@@ -74,7 +74,7 @@ namespace sfg
 		texture_buffer_t mip	= {};
 		format_e		 format = format_e::undefined;
 
-		if (runtime->header.payload_type == sprite_payload_type_e::png)
+		if (runtime->header.compression == texture_compression_e::png)
 		{
 			int		 decoded_width	  = 0;
 			int		 decoded_height	  = 0;
@@ -102,22 +102,34 @@ namespace sfg
 
 			SFG_MEMCPY(mip.pixels, decoded, mip.data_size);
 			stbi_image_free(decoded);
-			format = format_e::r8g8b8a8_srgb;
+			format = runtime->header.is_linear ? format_e::r8g8b8a8_unorm : format_e::r8g8b8a8_srgb;
 		}
 		else
 		{
-			const span_t<const u8> ktx_data = {
-				.data = stream.get_data_current(),
-				.size = runtime->header.data_size,
-			};
-			ktx2_image_desc_t ktx_desc = {};
-
-			if (!ktx2_util_t::decode_uastc(ktx_data, runtime->header.ktx2_compression, entry.hash, &mip, ktx_desc))
+			istream_t encoded = {};
+			encoded.open(stream.get_data_current(), runtime->header.data_size);
+			istream_t decoded = compressor_t::decompress(encoded);
+			if (decoded.empty())
+			{
+				SFG_ERR("failed to decompress sprite: {0}", entry.hash);
 				return false;
+			}
 
-			SFG_ASSERT(ktx_desc.mip_count == 1);
-			SFG_ASSERT(ktx_desc.size == runtime->header.size);
-			format = ktx_desc.format;
+			const bool block = runtime->header.compression == texture_compression_e::block;
+			format			 = runtime->header.is_linear ? format_e::r8g8b8a8_unorm : format_e::r8g8b8a8_srgb;
+			if (block)
+				format = runtime->header.is_linear ? format_e::bc7_block_unorm : format_e::bc7_block_srgb;
+			mip.bpp		  = block ? 0 : 4;
+			mip.size	  = runtime->header.size;
+			mip.row_pitch = format_get_row_pitch(format, mip.size.x);
+			mip.data_size = format_get_data_size(format, mip.size.x, mip.size.y);
+			mip.pixels	  = static_cast<u8*>(SFG_MALLOC(mip.data_size));
+			if (mip.pixels == nullptr)
+			{
+				SFG_ERR("failed to allocate sprite pixels: {0}", entry.hash);
+				return false;
+			}
+			SFG_MEMCPY(mip.pixels, decoded.get_raw(), mip.data_size);
 		}
 
 		texture_desc_t texture_desc = {};
@@ -134,18 +146,18 @@ namespace sfg
 		staging_desc.flags			 = resource_flags::rf_cpu_visible;
 		staging_desc.set_name("sprite_upload_staging");
 
-		internals->texture = render_resources_t::get().enqueue_create_texture(texture_desc);
-		internals->staging = render_resources_t::get().enqueue_create_resource(staging_desc);
+		internals->texture					   = render_resources_t::get().enqueue_create_texture(texture_desc);
+		const render_resource_handle_t staging = render_resources_t::get().enqueue_create_resource(staging_desc);
 
 		render_resources_t::get().enqueue_texture_upload({
 			.mips			   = {.data = &mip, .size = 1},
 			.texture		   = internals->texture,
-			.staging		   = internals->staging,
+			.staging		   = staging,
 			.target_states	   = resource_state_ps_resource,
 			.destination_slice = 0,
 			.ownership		   = texture_data_ownership_e::c_free,
 		});
-
+		render_resources_t::get().release_resource(staging);
 		mip.pixels = nullptr;
 
 		const vec2f_t inv_size = {
@@ -170,7 +182,6 @@ namespace sfg
 		sprite_internals_t* internals = mem.get<sprite_internals_t>(entry.internals);
 
 		render_resources_t::get().release_texture(internals->texture);
-		render_resources_t::get().release_resource(internals->staging);
 
 		*internals = {};
 	}

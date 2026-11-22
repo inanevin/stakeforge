@@ -54,8 +54,7 @@ namespace sfg
 
 	struct cubemap_internals_t
 	{
-		render_resource_handle_t staging[cubemap_loader_t::FACE_COUNT] = {};
-		render_resource_handle_t texture							   = {};
+		render_resource_handle_t texture = {};
 	};
 
 	extern SFG_API const resource_type_desc_t cubemap_resource_desc;

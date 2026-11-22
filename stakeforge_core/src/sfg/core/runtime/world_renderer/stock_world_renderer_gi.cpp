@@ -45,18 +45,8 @@ namespace sfg
 		SFG_ASSERT(config.gi.resolution < gi_resolution_e::count);
 		SFG_ASSERT(config.gi.max_bricks_per_bake > 0 && config.gi.max_bricks_per_bake <= (1u << 18));
 
-		_config	 = config.gi;
-		_enabled = config.enable_brixelizer_gi != 0;
-		_failed	 = false;
-
-		if (!_enabled)
-			return;
-
-		const shader_internals_t* shader = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/brixelizer_prepare.hlsl"_hs);
-		_prepare_shader					 = render_resources_t::get().get_shader_hw(shader->psos[0]);
-
-		const shader_internals_t* environment_shader = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/brixelizer_environment.hlsl"_hs);
-		_environment_shader							 = render_resources_t::get().get_shader_hw(environment_shader->psos[0]);
+		_config = config.gi;
+		_failed = false;
 	}
 
 	void stock_world_renderer_gi_t::uninit()
@@ -79,7 +69,7 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		_active = _enabled && snapshot.environment.brixelizer_gi != 0;
+		_active = snapshot.environment.brixelizer_gi != 0;
 
 		if (!_active)
 		{
@@ -106,6 +96,12 @@ namespace sfg
 		// create the expensive resources only when this view starts using gi
 		if (_state == nullptr)
 		{
+			const shader_internals_t* shader = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/brixelizer_prepare.hlsl"_hs);
+			_prepare_shader					 = render_resources_t::get().get_shader_hw(shader->psos[0]);
+
+			const shader_internals_t* environment_shader = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/brixelizer_environment.hlsl"_hs);
+			_environment_shader							 = render_resources_t::get().get_shader_hw(environment_shader->psos[0]);
+
 			_state				   = new stock_world_renderer_gi_state_t{};
 			const bool initialized = _state->init(ctx.get_size(), static_cast<u32>(snapshot.mesh_draws.capacity()), _config);
 

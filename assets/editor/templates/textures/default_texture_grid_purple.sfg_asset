@@ -5,9 +5,9 @@
     "sub_type": 0,
     "embedded_source": null,
     "cook_options": {
-        "payload_type": 2,
         "generate_mipmaps": false,
-        "is_linear": false
+        "is_linear": false,
+        "compression": 1
     },
     "source_relative": "editor/templates/textures/default_texture_grid_purple.png",
     "source_type": "file"

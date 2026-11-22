@@ -102,6 +102,7 @@ namespace sfg
 		bc3_block_unorm,
 		bc7_block_srgb,
 		bc7_block_unorm,
+		bc6h_block_ufloat,
 		format_max,
 	};
 

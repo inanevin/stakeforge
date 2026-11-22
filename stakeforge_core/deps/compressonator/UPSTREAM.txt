@@ -1,0 +1,6 @@
+AMD Compressonator CPU BC6H and BC7 codecs
+https://github.com/GPUOpen-Tools/compressonator
+Commit: 095a143ad8cfbf9ed5afa4ea63c735bfd0fd04dd
+Only the required CMP_Core sources are vendored.
+Project license header prepended; upstream license notices retained.
+CMakeLists.txt is the engine integration, with optimization in every configuration.

@@ -27,7 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/common/type_id.hpp>
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/data/vector.hpp>
-#include <sfg/core/runtime/resources/texture_payload_type.hpp>
+#include <sfg/core/runtime/resources/texture_compression.hpp>
 
 namespace sfg
 {
@@ -46,17 +46,16 @@ namespace sfg
 
 	struct SFG_EDITOR_API glb_cook_config_t
 	{
-		texture_payload_type_e	   texture_payload_type = texture_payload_type_e::ktx2_uastc;
-		texture_ktx2_compression_e ktx2_compression		= texture_ktx2_compression_e::default_quality;
-		glb_axis_e				   source_up_axis		= glb_axis_e::positive_y;
-		glb_axis_e				   source_forward_axis	= glb_axis_e::positive_z;
-		bool					   import_textures		= true;
-		bool					   import_materials		= true;
-		bool					   import_animations	= true;
-		bool					   import_collisions	= true;
-		bool					   import_lights		= true;
-		bool					   combine_meshes		= false;
-		bool					   generate_mipmaps		= false;
+		texture_compression_e texture_compression = texture_compression_e::block;
+		glb_axis_e			  source_up_axis	  = glb_axis_e::positive_y;
+		glb_axis_e			  source_forward_axis = glb_axis_e::positive_z;
+		bool				  import_textures	  = true;
+		bool				  import_materials	  = true;
+		bool				  import_animations	  = true;
+		bool				  import_collisions	  = true;
+		bool				  import_lights		  = true;
+		bool				  combine_meshes	  = false;
+		bool				  generate_mipmaps	  = false;
 
 		bool is_basis_valid() const;
 	};

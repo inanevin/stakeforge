@@ -86,19 +86,13 @@ namespace sfg
 			return cx0 * (1.0f - ty) + cx1 * ty;
 		}
 
-		bool make_buffer(vec2u16_t size, texture_buffer_t& buffer)
+		bool make_buffer(vec2u16_t size, format_e format, texture_buffer_t& buffer)
 		{
-			buffer				   = {};
-			buffer.size			   = size;
-			buffer.bpp			   = format_get_bpp(format_e::r16g16b16a16_sfloat);
-			const size_t row_pitch = static_cast<size_t>(size.x) * buffer.bpp;
-			const size_t data_size = row_pitch * size.y;
-
-			if (row_pitch > UINT32_MAX || data_size > UINT32_MAX)
-				return false;
-
-			buffer.row_pitch = static_cast<u32>(row_pitch);
-			buffer.data_size = static_cast<u32>(data_size);
+			buffer			 = {};
+			buffer.size		 = size;
+			buffer.bpp		 = format_is_block_compressed(format) ? 0 : format_get_bpp(format);
+			buffer.row_pitch = format_get_row_pitch(format, size.x);
+			buffer.data_size = format_get_data_size(format, size.x, size.y);
 			buffer.pixels	 = static_cast<u8*>(SFG_MALLOC(buffer.data_size));
 			return buffer.pixels != nullptr;
 		}
@@ -106,9 +100,9 @@ namespace sfg
 		void write_pixel(texture_buffer_t& buffer, u16 x, u16 y, const vec3f_t& color)
 		{
 			u16* pixel = reinterpret_cast<u16*>(buffer.pixels + static_cast<size_t>(y) * buffer.row_pitch + static_cast<size_t>(x) * buffer.bpp);
-			pixel[0]   = packing_t::float_to_half(math::max(color.x, 0.0f));
-			pixel[1]   = packing_t::float_to_half(math::max(color.y, 0.0f));
-			pixel[2]   = packing_t::float_to_half(math::max(color.z, 0.0f));
+			pixel[0]   = packing_t::float_to_half(math::clamp(color.x, 0.0f, 65504.0f));
+			pixel[1]   = packing_t::float_to_half(math::clamp(color.y, 0.0f, 65504.0f));
+			pixel[2]   = packing_t::float_to_half(math::clamp(color.z, 0.0f, 65504.0f));
 			pixel[3]   = packing_t::float_to_half(1.0f);
 		}
 
@@ -136,7 +130,7 @@ namespace sfg
 			{
 				texture_buffer_t& buffer = block.buffers[face * cubemap_loader_t::MAX_MIPS];
 
-				if (!make_buffer(size, buffer))
+				if (!make_buffer(size, block.format, buffer))
 				{
 					free_texture_block(block);
 					return false;
@@ -158,7 +152,7 @@ namespace sfg
 				for (u8 face = 0; face < cubemap_loader_t::FACE_COUNT; ++face)
 				{
 					texture_buffer_t& buffer	= block.buffers[face * cubemap_loader_t::MAX_MIPS + mip];
-					const bool		  allocated = make_buffer(mip_size, buffer);
+					const bool		  allocated = make_buffer(mip_size, block.format, buffer);
 					if (!allocated)
 					{
 						free_texture_block(block);
@@ -172,6 +166,42 @@ namespace sfg
 				image_util_t::downsample_cubemap_rgba16f({.data = source_faces, .size = cubemap_loader_t::FACE_COUNT}, {.data = destination_faces, .size = cubemap_loader_t::FACE_COUNT});
 			}
 
+			return true;
+		}
+
+		bool convert_cubemap(cubemap_texture_block_t& block, format_e format)
+		{
+			if (format == block.format)
+				return true;
+
+			for (u8 face = 0; face < cubemap_loader_t::FACE_COUNT; ++face)
+			{
+				for (u8 mip = 0; mip < block.mip_count; ++mip)
+				{
+					texture_buffer_t& source	  = block.buffers[face * cubemap_loader_t::MAX_MIPS + mip];
+					texture_buffer_t  destination = {};
+					const bool		  allocated	  = make_buffer(source.size, format, destination);
+					if (!allocated)
+						return false;
+
+					if (format == format_e::bc6h_block_ufloat)
+					{
+						const bool encoded = image_util_t::compress_rgba16f_bc6h(source, destination);
+						if (!encoded)
+						{
+							SFG_FREE(destination.pixels);
+							return false;
+						}
+					}
+					else
+						image_util_t::convert_rgba16f_to_r11g11b10f(source, destination);
+
+					SFG_FREE(source.pixels);
+					source = destination;
+				}
+			}
+
+			block.format = format;
 			return true;
 		}
 
@@ -203,14 +233,37 @@ namespace sfg
 			return false;
 		}
 
-		const u16		resolution	 = static_cast<u16>(math::round(config.resolution));
+		format_e format = format_e::undefined;
+		switch (config.compression)
+		{
+		case cubemap_compression_e::block:
+			format = format_e::bc6h_block_ufloat;
+			break;
+		case cubemap_compression_e::compressed:
+			format = format_e::r11g11b10_sfloat;
+			break;
+		case cubemap_compression_e::raw:
+			format = format_e::r16g16b16a16_sfloat;
+			break;
+		default:
+			SFG_ERR("invalid cubemap compression for {0}", full_path);
+			return false;
+		}
+
+		const u16 resolution = static_cast<u16>(math::round(config.resolution));
+		if (format_is_block_compressed(format) && resolution % 4 != 0)
+		{
+			SFG_ERR("BC6H cubemap resolution must be a multiple of 4: {0}", full_path);
+			return false;
+		}
+
 		const vec2u16_t face_size	 = {resolution, resolution};
 		const u8		mip_count	 = config.generate_mipmaps ? image_util_t::calculate_mip_levels(resolution, resolution) : 1;
 		u64				payload_size = sizeof(format_e) + sizeof(vec2u16_t) + sizeof(u8);
 		for (u8 mip = 0; mip < mip_count; ++mip)
 		{
-			const u64 mip_resolution = math::max<u16>(1, resolution >> mip);
-			payload_size += cubemap_loader_t::FACE_COUNT * (sizeof(vec2u16_t) + sizeof(u32) * 2 + mip_resolution * mip_resolution * format_get_bpp(format_e::r16g16b16a16_sfloat));
+			const u16 mip_resolution = math::max<u16>(1, resolution >> mip);
+			payload_size += cubemap_loader_t::FACE_COUNT * (sizeof(vec2u16_t) + sizeof(u32) * 2 + static_cast<u64>(format_get_data_size(format, mip_resolution, mip_resolution)));
 		}
 		if (payload_size > UINT32_MAX)
 		{
@@ -244,6 +297,14 @@ namespace sfg
 
 		stbi_image_free(data);
 
+		const bool converted = convert_cubemap(block, format);
+		if (!converted)
+		{
+			free_texture_block(block);
+			SFG_ERR("failed to allocate encoded cubemap faces for {0}", full_path);
+			return false;
+		}
+
 		out_header = {
 			.type		 = resource_type_e::cubemap,
 			.magic		 = cubemap_loader_t::WIRE_MAGIC,
@@ -266,10 +327,41 @@ namespace sfg
 	cubemap_cook_config_reflection_t::cubemap_cook_config_reflection_t()
 	{
 		reflection_registry_t::get().register_type({
+			.name = "cubemap_compression_e",
+			.fields =
+				{
+					{
+						.name		  = "block",
+						.display_name = "Block (BC6H)",
+					},
+					{
+						.name		  = "compressed",
+						.display_name = "Packed (R11G11B10F)",
+					},
+					{
+						.name		  = "raw",
+						.display_name = "Raw (RGBA16F)",
+					},
+				},
+			.type_id   = type_id_t<cubemap_compression_e>::value,
+			.size	   = sizeof(cubemap_compression_e),
+			.alignment = alignof(cubemap_compression_e),
+			.flags	   = reflected_type_flag_enum,
+		});
+
+		reflection_registry_t::get().register_type({
 			.name		  = "cubemap_cook_config_t",
 			.display_name = "Cubemap Cook Config",
 			.fields =
 				{
+					{
+						.name		  = "compression",
+						.display_name = "Compression",
+						.sub_type_id  = type_id_t<cubemap_compression_e>::value,
+						.offset		  = offsetof(cubemap_cook_config_t, compression),
+						.size		  = sizeof(cubemap_compression_e),
+						.type		  = reflected_value_type_e::u8,
+					},
 					{.name				= "resolution",
 					 .display_name		= "Resolution",
 					 .tooltip			= "Requested square width and height of each generated cubemap face.",

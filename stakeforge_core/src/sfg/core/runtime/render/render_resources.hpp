@@ -76,7 +76,6 @@ namespace sfg
 		span_t<const texture_buffer_t> mips			 = {};
 		render_resource_handle_t	   texture		 = {};
 		render_resource_handle_t	   staging		 = {};
-		render_resource_handle_t	   old_staging	 = {};
 		texture_desc_t				   texture_desc	 = {};
 		u32							   target_states = 0;
 		texture_data_ownership_e	   ownership	 = texture_data_ownership_e::none;

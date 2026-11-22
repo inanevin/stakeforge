@@ -26,7 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/common/type_id.hpp"
 
-#include "core/runtime/resources/texture_payload_type.hpp"
+#include "core/runtime/resources/texture_compression.hpp"
 #include "core/data/span.hpp"
 #include "core/math/vec2u16.hpp"
 
@@ -37,16 +37,15 @@ namespace sfg
 
 	struct texture_cook_config_t
 	{
-		vec2u16_t				   size				= vec2u16_t::zero;
-		texture_payload_type_e	   payload_type		= texture_payload_type_e::ktx2_uastc;
-		texture_ktx2_compression_e ktx2_compression = texture_ktx2_compression_e::faster;
-		bool					   generate_mipmaps = false;
-		bool					   is_linear		= false;
-		bool					   use_streaming	= true;
-		bool					   force_4_channels = false;
+		vec2u16_t			  size			   = vec2u16_t::zero;
+		texture_compression_e compression	   = texture_compression_e::block;
+		bool				  generate_mipmaps = false;
+		bool				  is_linear		   = false;
+		bool				  use_streaming	   = true;
+		bool				  force_4_channels = false;
 	};
 
-	class SFG_API texture_cooker
+	class SFG_API texture_cooker final
 	{
 	public:
 		static constexpr u32 BLOB_WIRE_VERSION = 0;

@@ -34,12 +34,12 @@ namespace sfg
 
 	struct sprite_cook_config_t
 	{
-		u16						   row_count		= 0;
-		u16						   column_count		= 0;
-		u16						   padding_x		= 0;
-		u16						   padding_y		= 0;
-		texture_ktx2_compression_e ktx2_compression = texture_ktx2_compression_e::faster;
-		sprite_payload_type_e	   payload_type		= sprite_payload_type_e::ktx2_uastc;
+		u16					  row_count	   = 0;
+		u16					  column_count = 0;
+		u16					  padding_x	   = 0;
+		u16					  padding_y	   = 0;
+		texture_compression_e compression  = texture_compression_e::block;
+		bool				  is_linear	   = false;
 	};
 
 	class SFG_API sprite_cooker final

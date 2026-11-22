@@ -48,14 +48,14 @@ namespace sfg
 
 	void texture_header_t::serialize(ostream_t& stream) const
 	{
-		stream << average_color << texture_format << payload_type << ktx2_compression << size << bpp << mip_count << is_linear << use_streaming;
+		stream << average_color << texture_format << compression << size << bpp << mip_count << is_linear << use_streaming;
 		for (u8 i = 0; i < texture_loader_t::MAX_MIPS; ++i)
 			stream << mips[i];
 	}
 
 	void texture_header_t::deserialize(istream_t& stream)
 	{
-		stream >> average_color >> texture_format >> payload_type >> ktx2_compression >> size >> bpp >> mip_count >> is_linear >> use_streaming;
+		stream >> average_color >> texture_format >> compression >> size >> bpp >> mip_count >> is_linear >> use_streaming;
 		for (u8 i = 0; i < texture_loader_t::MAX_MIPS; ++i)
 			stream >> mips[i];
 	}
@@ -63,7 +63,7 @@ namespace sfg
 	namespace
 	{
 		static constexpr size_t TEXTURE_MIP_HEADER_WIRE_SIZE = sizeof(u32) * 3 + sizeof(u16) * 2 + sizeof(u8);
-		static constexpr size_t TEXTURE_HEADER_WIRE_SIZE	 = sizeof(f32) * 4 + sizeof(u8) * 3 + sizeof(u16) * 2 + sizeof(u8) * 4 + TEXTURE_MIP_HEADER_WIRE_SIZE * texture_loader_t::MAX_MIPS;
+		static constexpr size_t TEXTURE_HEADER_WIRE_SIZE	 = sizeof(f32) * 4 + sizeof(u8) * 2 + sizeof(u16) * 2 + sizeof(u8) * 4 + TEXTURE_MIP_HEADER_WIRE_SIZE * texture_loader_t::MAX_MIPS;
 		static constexpr u16	TEXTURE_PLACEHOLDER_SIZE	 = 4;
 
 		void free_texture_runtime_mips(texture_runtime_t& runtime)
@@ -147,17 +147,18 @@ namespace sfg
 			const texture_desc_t  desc		   = make_texture_desc(placeholder_header, mem.get_text(entry.debug_name));
 			const resource_desc_t staging_desc = make_texture_staging_desc(placeholder_header, &placeholder);
 
-			internals.texture = render_resources_t::get().enqueue_create_texture(desc);
-			internals.staging = render_resources_t::get().enqueue_create_resource(staging_desc);
-
-			render_resources_t::get().enqueue_texture_upload({
+			render_resources_t& render_resources   = render_resources_t::get();
+			internals.texture					   = render_resources.enqueue_create_texture(desc);
+			const render_resource_handle_t staging = render_resources.enqueue_create_resource(staging_desc);
+			render_resources.enqueue_texture_upload({
 				.mips			   = {.data = &placeholder, .size = 1},
 				.texture		   = internals.texture,
-				.staging		   = internals.staging,
+				.staging		   = staging,
 				.target_states	   = resource_state_ps_resource,
 				.destination_slice = 0,
 				.ownership		   = texture_data_ownership_e::c_free,
 			});
+			render_resources.release_resource(staging);
 
 			return true;
 		}
@@ -167,17 +168,18 @@ namespace sfg
 			const texture_desc_t  desc		   = make_texture_desc(header, mem.get_text(entry.debug_name));
 			const resource_desc_t staging_desc = make_texture_staging_desc(header, mips);
 
-			internals.texture = render_resources_t::get().enqueue_create_texture(desc);
-			internals.staging = render_resources_t::get().enqueue_create_resource(staging_desc);
-
-			render_resources_t::get().enqueue_texture_upload({
+			render_resources_t& render_resources   = render_resources_t::get();
+			internals.texture					   = render_resources.enqueue_create_texture(desc);
+			const render_resource_handle_t staging = render_resources.enqueue_create_resource(staging_desc);
+			render_resources.enqueue_texture_upload({
 				.mips			   = {.data = mips, .size = header.mip_count},
 				.texture		   = internals.texture,
-				.staging		   = internals.staging,
+				.staging		   = staging,
 				.target_states	   = resource_state_ps_resource,
 				.destination_slice = 0,
 				.ownership		   = texture_data_ownership_e::c_free,
 			});
+			render_resources.release_resource(staging);
 
 			return true;
 		}
@@ -249,7 +251,6 @@ namespace sfg
 
 		free_texture_runtime_mips(*runtime);
 		render_resources_t::get().release_texture(internals->texture);
-		render_resources_t::get().release_resource(internals->staging);
 
 		*internals = {};
 	}

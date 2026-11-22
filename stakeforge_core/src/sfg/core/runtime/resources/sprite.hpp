@@ -25,21 +25,13 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/sfg_exports.hpp"
 
 #include "core/runtime/resources/common_resources.hpp"
-#include "core/runtime/resources/texture_payload_type.hpp"
+#include "core/runtime/resources/texture_compression.hpp"
 #include "core/math/vec2f.hpp"
 #include "core/math/vec2u16.hpp"
 #include "core/runtime/render/render_resource_handle.hpp"
 
 namespace sfg
 {
-	enum class sprite_payload_type_e : u8
-	{
-		ktx2_uastc,
-		png,
-	};
-
-	SFG_DEFINE_TYPE_ID(sprite_payload_type_e);
-
 	class SFG_API sprite_loader_t final
 	{
 	public:
@@ -57,14 +49,14 @@ namespace sfg
 
 	struct SFG_API sprite_header_t
 	{
-		u32						   data_size		= 0;
-		vec2u16_t				   size				= vec2u16_t::zero;
-		vec2u16_t				   cell_size		= vec2u16_t::zero;
-		vec2u16_t				   padding			= vec2u16_t::zero;
-		u16						   row_count		= 1;
-		u16						   column_count		= 1;
-		sprite_payload_type_e	   payload_type		= sprite_payload_type_e::ktx2_uastc;
-		texture_ktx2_compression_e ktx2_compression = texture_ktx2_compression_e::faster;
+		u32					  data_size	   = 0;
+		vec2u16_t			  size		   = vec2u16_t::zero;
+		vec2u16_t			  cell_size	   = vec2u16_t::zero;
+		vec2u16_t			  padding	   = vec2u16_t::zero;
+		u16					  row_count	   = 1;
+		u16					  column_count = 1;
+		texture_compression_e compression  = texture_compression_e::block;
+		u8					  is_linear	   = 0;
 
 		void serialize(ostream_t& stream) const;
 		void deserialize(istream_t& stream);
@@ -80,7 +72,6 @@ namespace sfg
 	struct sprite_internals_t
 	{
 		render_resource_handle_t texture = {};
-		render_resource_handle_t staging = {};
 	};
 
 	extern SFG_API const resource_type_desc_t sprite_resource_desc;

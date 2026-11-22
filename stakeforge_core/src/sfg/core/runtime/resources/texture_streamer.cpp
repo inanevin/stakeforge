@@ -21,7 +21,6 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "core/runtime/resources/texture_streamer.hpp"
-#include "core/runtime/resources/ktx2_util.hpp"
 #include "core/runtime/resources/resource_file_system.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
 #include "core/runtime/resources/texture.hpp"
@@ -161,7 +160,7 @@ namespace sfg
 
 			SFG_ASSERT(result.header.mip_count <= texture_loader_t::MAX_MIPS);
 
-			if (result.header.payload_type == texture_payload_type_e::uncompressed)
+			if (result.header.compression != texture_compression_e::png)
 			{
 				u32 blob_size = 0;
 
@@ -185,9 +184,22 @@ namespace sfg
 					texture_buffer_t&			buf = result.mips[i];
 					buf.size						= mip.size;
 
-					if (!copy_texture_mip_to_rgba(buf, payload.get_raw() + mip.byte_offset, mip.bpp))
+					if (result.header.compression == texture_compression_e::block)
 					{
-						SFG_ERR("failed to prepare uncompressed texture mip: {0}", hash);
+						buf.bpp		  = 0;
+						buf.row_pitch = mip.row_pitch;
+						buf.data_size = mip.data_size;
+						buf.pixels	  = static_cast<u8*>(SFG_MALLOC(buf.data_size));
+						if (buf.pixels == nullptr)
+						{
+							SFG_ERR("failed to allocate BC7 texture mip: {0}", hash);
+							release_stream_result(result);
+							return result;
+						}
+						SFG_MEMCPY(buf.pixels, payload.get_raw() + mip.byte_offset, buf.data_size);
+					}
+					else if (!copy_texture_mip_to_rgba(buf, payload.get_raw() + mip.byte_offset, mip.bpp))
+					{
 						release_stream_result(result);
 						return result;
 					}
@@ -201,13 +213,13 @@ namespace sfg
 					};
 				}
 
-				result.header.bpp = 4;
+				result.header.bpp = result.header.compression == texture_compression_e::block ? 0 : 4;
 				result.success	  = true;
 
 				return result;
 			}
 
-			if (result.header.payload_type == texture_payload_type_e::png)
+			if (result.header.compression == texture_compression_e::png)
 			{
 				const size_t payload_offset = stream.tellg();
 
@@ -258,36 +270,6 @@ namespace sfg
 
 				return result;
 			}
-
-			const texture_mip_header_t& ktx_mip		   = result.header.mips[0];
-			const size_t				payload_offset = stream.tellg();
-			const span_t<const u8>		ktx_data	   = {
-				.data = file_stream.get_raw() + payload_offset + ktx_mip.byte_offset,
-				.size = ktx_mip.data_size,
-			};
-			ktx2_image_desc_t ktx_desc = {};
-
-			if (!ktx2_util_t::decode_uastc(ktx_data, result.header.ktx2_compression, hash, result.mips, ktx_desc))
-				return result;
-
-			result.header.texture_format = ktx_desc.format;
-			result.header.mip_count		 = ktx_desc.mip_count;
-			result.header.size			 = ktx_desc.size;
-			result.header.bpp			 = format_is_block_compressed(ktx_desc.format) ? 16 : format_get_bpp(ktx_desc.format);
-
-			for (u8 i = 0; i < result.header.mip_count; ++i)
-			{
-				const texture_buffer_t& buf = result.mips[i];
-				result.header.mips[i]		= {
-					.byte_offset = 0,
-					.data_size	 = buf.data_size,
-					.row_pitch	 = buf.row_pitch,
-					.size		 = buf.size,
-					.bpp		 = buf.bpp,
-				};
-			}
-
-			result.success = true;
 
 			return result;
 		}
@@ -394,20 +376,19 @@ namespace sfg
 				continue;
 			}
 
-			const render_resource_handle_t old_staging	= internals->staging;
-			const resource_desc_t		   staging_desc = make_texture_staging_desc(result.header, result.mips);
-			internals->staging							= render_resources_t::get().enqueue_create_resource(staging_desc);
-
-			const texture_desc_t texture_desc = make_texture_desc(result.header, mem.get_text(entry->debug_name));
-			render_resources_t::get().enqueue_replace_texture({
+			render_resources_t&			   render_resources = render_resources_t::get();
+			const resource_desc_t		   staging_desc		= make_texture_staging_desc(result.header, result.mips);
+			const texture_desc_t		   texture_desc		= make_texture_desc(result.header, mem.get_text(entry->debug_name));
+			const render_resource_handle_t staging			= render_resources.enqueue_create_resource(staging_desc);
+			render_resources.enqueue_replace_texture({
 				.mips		   = {.data = result.mips, .size = result.header.mip_count},
 				.texture	   = internals->texture,
-				.staging	   = internals->staging,
-				.old_staging   = old_staging,
+				.staging	   = staging,
 				.texture_desc  = texture_desc,
 				.target_states = resource_state_ps_resource,
 				.ownership	   = texture_data_ownership_e::c_free,
 			});
+			render_resources.release_resource(staging);
 
 			runtime->header	   = result.header;
 			runtime->residency = texture_residency_e::resident;

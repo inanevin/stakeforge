@@ -40,8 +40,12 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/vendor/stb/stb_image_resize.h"
 #include "core/vendor/um/umHalf.h"
 
+#include <cmp_core.h>
+
 namespace sfg
 {
+#define IMAGE_BLOCK_COMPRESSION_QUALITY 0.25f
+
 	namespace
 	{
 		void write_png_data(void* context, void* data, int size)
@@ -282,6 +286,137 @@ namespace sfg
 	u8 image_util_t::calculate_mip_levels(u16 width, u16 height)
 	{
 		return static_cast<u8>(math::floor_log2(math::max(width, height))) + 1;
+	}
+
+	void image_util_t::convert_rgba16f_to_r11g11b10f(const texture_buffer_t& source, texture_buffer_t& destination)
+	{
+		SFG_ASSERT(source.bpp == 8);
+		SFG_ASSERT(destination.bpp == 4);
+		SFG_ASSERT(source.size == destination.size);
+
+		for (u16 y = 0; y < source.size.y; ++y)
+		{
+			const u16* source_row	   = reinterpret_cast<const u16*>(source.pixels + static_cast<size_t>(y) * source.row_pitch);
+			u32*	   destination_row = reinterpret_cast<u32*>(destination.pixels + static_cast<size_t>(y) * destination.row_pitch);
+			for (u16 x = 0; x < source.size.x; ++x)
+			{
+				const u16* pixel   = source_row + static_cast<size_t>(x) * 4;
+				const u32  red	   = math::min<u32>((pixel[0] + 7u + ((pixel[0] >> 4) & 1u)) >> 4, 0x7bfu);
+				const u32  green   = math::min<u32>((pixel[1] + 7u + ((pixel[1] >> 4) & 1u)) >> 4, 0x7bfu);
+				const u32  blue	   = math::min<u32>((pixel[2] + 15u + ((pixel[2] >> 5) & 1u)) >> 5, 0x3dfu);
+				destination_row[x] = red | (green << 11) | (blue << 22);
+			}
+		}
+	}
+
+	bool image_util_t::compress_rgba16f_bc6h(const texture_buffer_t& source, texture_buffer_t& destination)
+	{
+		SFG_ASSERT(source.bpp == 8);
+		SFG_ASSERT(destination.bpp == 0);
+		SFG_ASSERT(source.size == destination.size);
+
+		static const std::unique_ptr<void, decltype(&DestroyOptionsBC6)> options = []() {
+			void*												value	= nullptr;
+			const i32											created = CreateOptionsBC6(&value);
+			std::unique_ptr<void, decltype(&DestroyOptionsBC6)> result(value, DestroyOptionsBC6);
+			if (created != 0)
+			{
+				SFG_ERR("failed to create BC6 encoder options: {0}", created);
+				return decltype(result)(nullptr, DestroyOptionsBC6);
+			}
+
+			const i32 configured = SetQualityBC6(value, IMAGE_BLOCK_COMPRESSION_QUALITY);
+			if (configured != 0)
+			{
+				SFG_ERR("failed to configure BC6 encoder: {0}", configured);
+				return decltype(result)(nullptr, DestroyOptionsBC6);
+			}
+			return result;
+		}();
+		if (options == nullptr)
+			return false;
+
+		for (u32 y = 0; y < source.size.y; y += 4)
+		{
+			u8* destination_row = destination.pixels + static_cast<size_t>(y / 4) * destination.row_pitch;
+			for (u32 x = 0; x < source.size.x; x += 4)
+			{
+				u16 pixels[16][3] = {};
+				for (u32 block_y = 0; block_y < 4; ++block_y)
+				{
+					const u32  source_y	  = math::min<u32>(y + block_y, source.size.y - 1);
+					const u16* source_row = reinterpret_cast<const u16*>(source.pixels + static_cast<size_t>(source_y) * source.row_pitch);
+					for (u32 block_x = 0; block_x < 4; ++block_x)
+					{
+						const u32 source_x = math::min<u32>(x + block_x, source.size.x - 1);
+						SFG_MEMCPY(pixels[block_y * 4 + block_x], source_row + static_cast<size_t>(source_x) * 4, sizeof(u16) * 3);
+					}
+				}
+
+				const i32 encoded = CompressBlockBC6(&pixels[0][0], 3 * 4, destination_row + static_cast<size_t>(x / 4) * 16, options.get());
+				if (encoded != 0)
+				{
+					SFG_ERR("failed to encode BC6 block: {0}", encoded);
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	bool image_util_t::compress_rgba8_bc7(const texture_buffer_t& source, texture_buffer_t& destination)
+	{
+		SFG_ASSERT(source.bpp == 4);
+		SFG_ASSERT(destination.bpp == 0);
+		SFG_ASSERT(source.size == destination.size);
+
+		static const std::unique_ptr<void, decltype(&DestroyOptionsBC7)> options = []() {
+			void*												value	= nullptr;
+			const i32											created = CreateOptionsBC7(&value);
+			std::unique_ptr<void, decltype(&DestroyOptionsBC7)> result(value, DestroyOptionsBC7);
+			if (created != 0)
+			{
+				SFG_ERR("failed to create BC7 encoder options: {0}", created);
+				return decltype(result)(nullptr, DestroyOptionsBC7);
+			}
+
+			const i32 configured = SetQualityBC7(value, IMAGE_BLOCK_COMPRESSION_QUALITY);
+			if (configured != 0)
+			{
+				SFG_ERR("failed to configure BC7 encoder: {0}", configured);
+				return decltype(result)(nullptr, DestroyOptionsBC7);
+			}
+			return result;
+		}();
+		if (options == nullptr)
+			return false;
+
+		for (u32 y = 0; y < source.size.y; y += 4)
+		{
+			u8* destination_row = destination.pixels + static_cast<size_t>(y / 4) * destination.row_pitch;
+			for (u32 x = 0; x < source.size.x; x += 4)
+			{
+				u8 pixels[16][4] = {};
+				for (u32 block_y = 0; block_y < 4; ++block_y)
+				{
+					const u32 source_y	 = math::min<u32>(y + block_y, source.size.y - 1);
+					const u8* source_row = reinterpret_cast<const u8*>(source.pixels + static_cast<size_t>(source_y) * source.row_pitch);
+					for (u32 block_x = 0; block_x < 4; ++block_x)
+					{
+						const u32 source_x = math::min<u32>(x + block_x, source.size.x - 1);
+						SFG_MEMCPY(pixels[block_y * 4 + block_x], source_row + static_cast<size_t>(source_x) * 4, sizeof(u8) * 4);
+					}
+				}
+
+				const i32 encoded = CompressBlockBC7(&pixels[0][0], 4 * 4, destination_row + static_cast<size_t>(x / 4) * 16, options.get());
+				if (encoded != 0)
+				{
+					SFG_ERR("failed to encode BC7 block: {0}", encoded);
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	void image_util_t::free(void* data)

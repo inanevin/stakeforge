@@ -25,7 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/sfg_exports.hpp"
 
 #include "core/runtime/resources/common_resources.hpp"
-#include "core/runtime/resources/texture_payload_type.hpp"
+#include "core/runtime/resources/texture_compression.hpp"
 #include "core/gfx/common/format.hpp"
 #include "core/gfx/common/texture_buffer.hpp"
 #include "core/math/vec4f.hpp"
@@ -34,7 +34,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	class SFG_API texture_loader_t
+	class SFG_API texture_loader_t final
 	{
 	public:
 		static constexpr u8	 MAX_MIPS	  = 16;
@@ -59,16 +59,15 @@ namespace sfg
 
 	struct SFG_API texture_header_t
 	{
-		texture_mip_header_t	   mips[texture_loader_t::MAX_MIPS] = {};
-		vec4f_t					   average_color					= vec4f_t::zero;
-		format_e				   texture_format					= format_e::undefined;
-		texture_payload_type_e	   payload_type						= texture_payload_type_e::ktx2_uastc;
-		texture_ktx2_compression_e ktx2_compression					= texture_ktx2_compression_e::default_quality;
-		vec2u16_t				   size								= vec2u16_t::zero;
-		u8						   bpp								= 0;
-		u8						   mip_count						= 0;
-		u8						   is_linear						= 0;
-		u8						   use_streaming					= 1;
+		texture_mip_header_t  mips[texture_loader_t::MAX_MIPS] = {};
+		vec4f_t				  average_color					   = vec4f_t::zero;
+		format_e			  texture_format				   = format_e::undefined;
+		texture_compression_e compression					   = texture_compression_e::block;
+		vec2u16_t			  size							   = vec2u16_t::zero;
+		u8					  bpp							   = 0;
+		u8					  mip_count						   = 0;
+		u8					  is_linear						   = 0;
+		u8					  use_streaming					   = 1;
 
 		void serialize(ostream_t& stream) const;
 		void deserialize(istream_t& stream);
@@ -92,7 +91,6 @@ namespace sfg
 	struct texture_internals_t
 	{
 		render_resource_handle_t texture = {};
-		render_resource_handle_t staging = {};
 	};
 
 	extern SFG_API const resource_type_desc_t texture_resource_desc;

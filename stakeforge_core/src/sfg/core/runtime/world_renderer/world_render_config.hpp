@@ -45,7 +45,6 @@ namespace sfg
 		u16						 shadow_view_max		 = 0;
 		u8						 enable_ssao			 = 1;
 		u8						 enable_bloom			 = 1;
-		u8						 enable_brixelizer_gi	 = 0;
 
 		static world_render_context_config_t make_main(vec2u16_t render_resolution);
 		static world_render_context_config_t make_preview(vec2u16_t render_resolution);

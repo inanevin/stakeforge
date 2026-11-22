@@ -21,16 +21,18 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "core/runtime/resources/sprite_cook.hpp"
-#include "core/runtime/resources/ktx2_util.hpp"
 
 #include "core/data/ostream.hpp"
 #include "core/data/string_util.hpp"
+#include "core/gfx/common/format.hpp"
 #include "core/gfx/common/texture_buffer.hpp"
 #include "core/gfx/util/image_util.hpp"
 #include "core/io/assert.hpp"
 #include "core/io/file_system.hpp"
 #include "core/io/log.hpp"
+#include "core/memory/memory.hpp"
 #include "core/reflection/reflection_registry.hpp"
+#include "core/serialization/compression.hpp"
 
 #include <cstddef>
 
@@ -40,6 +42,12 @@ namespace sfg
 
 	bool sprite_cooker::cook_from_file(const sprite_cook_config_t& cfg, const char* full_path, resource_header_t& out_header, ostream_t& stream)
 	{
+		if (cfg.compression > texture_compression_e::block)
+		{
+			SFG_ERR("invalid sprite compression: {0}", full_path);
+			return false;
+		}
+
 		string_t extension = file_system_t::get_file_extension(full_path);
 		string_util::to_lower(extension);
 
@@ -106,7 +114,7 @@ namespace sfg
 		};
 		ostream_t encoded = {};
 
-		if (cfg.payload_type == sprite_payload_type_e::png)
+		if (cfg.compression == texture_compression_e::png)
 		{
 			if (!image_util_t::write_png(mip, channels, encoded))
 			{
@@ -117,13 +125,36 @@ namespace sfg
 		}
 		else
 		{
-			const span_t<const texture_buffer_t> mips = {
-				.data = &mip,
-				.size = 1,
-			};
-
-			if (!ktx2_util_t::encode_uastc(mips, false, cfg.ktx2_compression, full_path, encoded))
+			texture_buffer_t payload = mip;
+			if (cfg.compression == texture_compression_e::block)
 			{
+				payload.bpp		  = 0;
+				payload.row_pitch = format_get_row_pitch(format_e::bc7_block_unorm, size.x);
+				payload.data_size = format_get_data_size(format_e::bc7_block_unorm, size.x, size.y);
+				payload.pixels	  = static_cast<u8*>(SFG_MALLOC(payload.data_size));
+				if (payload.pixels == nullptr)
+				{
+					SFG_ERR("failed to allocate BC7 sprite: {0}", full_path);
+					image_util_t::free(image);
+					return false;
+				}
+				const bool encoded_block = image_util_t::compress_rgba8_bc7(mip, payload);
+				if (!encoded_block)
+				{
+					SFG_FREE(payload.pixels);
+					image_util_t::free(image);
+					return false;
+				}
+			}
+
+			ostream_t raw = {};
+			raw.write_raw(payload.pixels, payload.data_size);
+			if (cfg.compression == texture_compression_e::block)
+				SFG_FREE(payload.pixels);
+			encoded = compressor_t::compress(raw);
+			if (encoded.get_size() == 0)
+			{
+				SFG_ERR("failed to compress sprite payload: {0}", full_path);
 				image_util_t::free(image);
 				return false;
 			}
@@ -134,14 +165,14 @@ namespace sfg
 		SFG_ASSERT(encoded.get_size() <= UINT32_MAX);
 
 		const sprite_header_t sprite_header = {
-			.data_size		  = static_cast<u32>(encoded.get_size()),
-			.size			  = size,
-			.cell_size		  = vec2u16_t(static_cast<u16>(usable_width / column_count), static_cast<u16>(usable_height / row_count)),
-			.padding		  = vec2u16_t(cfg.padding_x, cfg.padding_y),
-			.row_count		  = row_count,
-			.column_count	  = column_count,
-			.payload_type	  = cfg.payload_type,
-			.ktx2_compression = cfg.ktx2_compression,
+			.data_size	  = static_cast<u32>(encoded.get_size()),
+			.size		  = size,
+			.cell_size	  = vec2u16_t(static_cast<u16>(usable_width / column_count), static_cast<u16>(usable_height / row_count)),
+			.padding	  = vec2u16_t(cfg.padding_x, cfg.padding_y),
+			.row_count	  = row_count,
+			.column_count = column_count,
+			.compression  = cfg.compression,
+			.is_linear	  = cfg.is_linear ? u8{1} : u8{0},
 		};
 
 		out_header = {
@@ -161,19 +192,6 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name = "sprite_payload_type_e",
-			.fields =
-				{
-					{.name = "ktx2_uastc", .display_name = "KTX2 UASTC"},
-					{.name = "png", .display_name = "PNG"},
-				},
-			.type_id   = type_id_t<sprite_payload_type_e>::value,
-			.size	   = sizeof(sprite_payload_type_e),
-			.alignment = alignof(sprite_payload_type_e),
-			.flags	   = reflected_type_flag_enum,
-		});
-
-		registry.register_type({
 			.name		  = "sprite_cook_config_t",
 			.display_name = "Sprite Cook Config",
 			.fields =
@@ -182,18 +200,21 @@ namespace sfg
 					{.name = "column_count", .display_name = "Column Count", .tooltip = "Zero with zero rows imports a single sprite.", .offset = offsetof(sprite_cook_config_t, column_count), .size = sizeof(u16), .type = reflected_value_type_e::u16},
 					{.name = "padding_x", .display_name = "Padding X", .tooltip = "Horizontal pixel spacing between cells.", .offset = offsetof(sprite_cook_config_t, padding_x), .size = sizeof(u16), .type = reflected_value_type_e::u16},
 					{.name = "padding_y", .display_name = "Padding Y", .tooltip = "Vertical pixel spacing between cells.", .offset = offsetof(sprite_cook_config_t, padding_y), .size = sizeof(u16), .type = reflected_value_type_e::u16},
-					{.name		   = "ktx2_compression",
-					 .display_name = "KTX2 Compression",
-					 .sub_type_id  = type_id_t<texture_ktx2_compression_e>::value,
-					 .offset	   = offsetof(sprite_cook_config_t, ktx2_compression),
-					 .size		   = sizeof(texture_ktx2_compression_e),
-					 .type		   = reflected_value_type_e::u8},
-					{.name		   = "payload_type",
-					 .display_name = "Payload Type",
-					 .sub_type_id  = type_id_t<sprite_payload_type_e>::value,
-					 .offset	   = offsetof(sprite_cook_config_t, payload_type),
-					 .size		   = sizeof(sprite_payload_type_e),
-					 .type		   = reflected_value_type_e::u8},
+					{
+						.name		  = "is_linear",
+						.display_name = "Linear",
+						.offset		  = offsetof(sprite_cook_config_t, is_linear),
+						.size		  = sizeof(bool),
+						.type		  = reflected_value_type_e::boolean,
+					},
+					{
+						.name		  = "compression",
+						.display_name = "Compression",
+						.sub_type_id  = type_id_t<texture_compression_e>::value,
+						.offset		  = offsetof(sprite_cook_config_t, compression),
+						.size		  = sizeof(texture_compression_e),
+						.type		  = reflected_value_type_e::u8,
+					},
 				},
 			.type_id   = type_id_t<sprite_cook_config_t>::value,
 			.size	   = sizeof(sprite_cook_config_t),

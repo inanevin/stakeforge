@@ -334,7 +334,7 @@ namespace sfg
 				_texture_size_text += " x ";
 				_texture_size_text += std::to_string(header.size.y);
 				_is_linear_text		 = header.is_linear ? "true" : "false";
-				_payload_format_text = reflected_enum_display_name(type_id_t<texture_payload_type_e>::value, static_cast<u32>(header.payload_type));
+				_payload_format_text = reflected_enum_display_name(type_id_t<texture_compression_e>::value, static_cast<u32>(header.compression));
 				_runtime_format_text = reflected_enum_display_name(type_id_t<format_e>::value, static_cast<u32>(header.texture_format));
 				_mip_count_text		 = std::to_string(header.mip_count);
 			}
@@ -344,13 +344,15 @@ namespace sfg
 			if (const sprite_runtime_t* runtime = resource_manager_t::get().find_runtime<sprite_runtime_t>(_texture_guid))
 			{
 				const sprite_header_t& header		  = runtime->header;
-				const format_e		   runtime_format = header.payload_type == sprite_payload_type_e::png ? format_e::r8g8b8a8_srgb : format_e::bc7_block_srgb;
+				format_e			   runtime_format = header.is_linear ? format_e::r8g8b8a8_unorm : format_e::r8g8b8a8_srgb;
+				if (header.compression == texture_compression_e::block)
+					runtime_format = header.is_linear ? format_e::bc7_block_unorm : format_e::bc7_block_srgb;
 
 				_texture_size_text = std::to_string(header.size.x);
 				_texture_size_text += " x ";
 				_texture_size_text += std::to_string(header.size.y);
-				_is_linear_text		 = "false";
-				_payload_format_text = reflected_enum_display_name(type_id_t<sprite_payload_type_e>::value, static_cast<u32>(header.payload_type));
+				_is_linear_text		 = header.is_linear ? "true" : "false";
+				_payload_format_text = reflected_enum_display_name(type_id_t<texture_compression_e>::value, static_cast<u32>(header.compression));
 				_runtime_format_text = reflected_enum_display_name(type_id_t<format_e>::value, static_cast<u32>(runtime_format));
 				_mip_count_text		 = "1";
 			}

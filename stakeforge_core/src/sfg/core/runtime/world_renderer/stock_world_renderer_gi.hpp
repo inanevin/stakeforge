@@ -71,7 +71,6 @@ namespace sfg
 		brixelizer_gi_settings_t		 _config			 = {};
 		gfx_handle_t					 _prepare_shader	 = {};
 		gfx_handle_t					 _environment_shader = {};
-		bool							 _enabled			 = false;
 		bool							 _active			 = false;
 		bool							 _failed			 = false;
 	};

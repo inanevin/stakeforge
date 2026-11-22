@@ -57,6 +57,9 @@ namespace sfg
 		static u8	   calculate_mip_levels(u16 width, u16 height);
 		static vec3f_t get_cubemap_direction(u8 face, f32 u, f32 v);
 		static void	   downsample_cubemap_rgba16f(span_t<const texture_buffer_t> source, span_t<texture_buffer_t> destination);
+		static void	   convert_rgba16f_to_r11g11b10f(const texture_buffer_t& source, texture_buffer_t& destination);
+		static bool	   compress_rgba16f_bc6h(const texture_buffer_t& source, texture_buffer_t& destination);
+		static bool	   compress_rgba8_bc7(const texture_buffer_t& source, texture_buffer_t& destination);
 		static void	   free(void* data);
 	};
 }

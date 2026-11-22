@@ -368,7 +368,6 @@ namespace sfg
 		SFG_ASSERT(is_main_thread() || !SFG_IS_RENDER_RUNNING());
 		SFG_ASSERT(!desc.texture.is_null());
 		SFG_ASSERT(!desc.staging.is_null());
-		SFG_ASSERT(!desc.old_staging.is_null());
 		SFG_ASSERT(desc.mips.size > 0);
 		SFG_ASSERT(desc.mips.size <= texture_queue_t::MAX_MIPS);
 
@@ -384,8 +383,6 @@ namespace sfg
 			req.mips.push_back(desc.mips.data[i]);
 
 		_request_q.enqueue(std::move(req));
-
-		release_resource(desc.old_staging);
 	}
 
 	void render_resources_t::enqueue_data_upload(const render_data_upload_desc_t& desc)

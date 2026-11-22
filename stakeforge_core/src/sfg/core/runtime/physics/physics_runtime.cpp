@@ -210,7 +210,8 @@ namespace sfg
 		JPH::RegisterTypes();
 		JPH_IF_DEBUG_RENDERER(g_physics_debug_renderer = new physics_debug_renderer_t();)
 
-		g_physics_job_system = new JPH::JobSystemThreadPool(JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers);
+		const i32 worker_count = static_cast<i32>(std::thread::hardware_concurrency() / 2);
+		g_physics_job_system   = new JPH::JobSystemThreadPool(JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, worker_count);
 	}
 
 	void physics_runtime_t::uninit()

@@ -2162,8 +2162,7 @@ namespace sfg
 		if (result)
 		{
 			const texture_cook_config_t texture_config = {
-				.payload_type	  = cook_config.texture_payload_type,
-				.ktx2_compression = cook_config.ktx2_compression,
+				.compression	  = cook_config.texture_compression,
 				.generate_mipmaps = cook_config.generate_mipmaps,
 			};
 
@@ -2520,18 +2519,14 @@ namespace sfg
 						.size		  = sizeof(bool),
 						.type		  = reflected_value_type_e::boolean,
 					},
-					{.name		   = "texture_payload_type",
-					 .display_name = "Texture Payload Type",
-					 .sub_type_id  = type_id_t<texture_payload_type_e>::value,
-					 .offset	   = offsetof(glb_cook_config_t, texture_payload_type),
-					 .size		   = sizeof(texture_payload_type_e),
-					 .type		   = reflected_value_type_e::u8},
-					{.name		   = "ktx2_compression",
-					 .display_name = "KTX2 Compression",
-					 .sub_type_id  = type_id_t<texture_ktx2_compression_e>::value,
-					 .offset	   = offsetof(glb_cook_config_t, ktx2_compression),
-					 .size		   = sizeof(texture_ktx2_compression_e),
-					 .type		   = reflected_value_type_e::u8},
+					{
+						.name		  = "texture_compression",
+						.display_name = "Compression",
+						.sub_type_id  = type_id_t<texture_compression_e>::value,
+						.offset		  = offsetof(glb_cook_config_t, texture_compression),
+						.size		  = sizeof(texture_compression_e),
+						.type		  = reflected_value_type_e::u8,
+					},
 					{.name = "generate_mipmaps", .display_name = "Generate Mipmaps", .offset = offsetof(glb_cook_config_t, generate_mipmaps), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
 					{.name = "combine_meshes", .display_name = "Combine Meshes", .offset = offsetof(glb_cook_config_t, combine_meshes), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
 				},

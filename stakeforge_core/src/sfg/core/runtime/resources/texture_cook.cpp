@@ -21,7 +21,6 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "core/runtime/resources/texture_cook.hpp"
-#include "core/runtime/resources/ktx2_util.hpp"
 #include "core/runtime/resources/texture.hpp"
 
 #include "core/common/hashing.hpp"
@@ -36,9 +35,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/memory/memory.hpp"
 #include "core/reflection/reflection_registry.hpp"
 #include "core/serialization/compression.hpp"
-
-#include <cstddef>
-#include <cstdint>
 
 namespace sfg
 {
@@ -94,19 +90,24 @@ namespace sfg
 
 		bool cook_from_buffers(const texture_cook_config_t& cfg, texture_buffer_t* buffers, const vec2u16_t& size, u8 channels, u64 source_tick, const char* source_name, resource_header_t& out_header, ostream_t& stream)
 		{
+			if (cfg.compression > texture_compression_e::block)
+			{
+				SFG_ERR("invalid texture compression for {0}", source_name);
+				return false;
+			}
+
 			const u8 levels = get_texture_cook_level_count(cfg, size);
 			if (levels > 1)
 				image_util_t::generate_mips(buffers, levels, image_util_t::mip_gen_filter::def, channels, cfg.is_linear, false);
 
 			const u8		 is_linear_u8	= cfg.is_linear ? 1 : 0;
 			const format_e	 raw_format		= cfg.is_linear ? format_e::r8g8b8a8_unorm : format_e::r8g8b8a8_srgb;
-			const format_e	 runtime_format = cfg.payload_type == texture_payload_type_e::ktx2_uastc ? (cfg.is_linear ? format_e::bc7_block_unorm : format_e::bc7_block_srgb) : raw_format;
+			const format_e	 runtime_format = cfg.compression == texture_compression_e::block ? (cfg.is_linear ? format_e::bc7_block_unorm : format_e::bc7_block_srgb) : raw_format;
 			texture_header_t texture_header = {};
 			texture_header.texture_format	= runtime_format;
-			texture_header.payload_type		= cfg.payload_type;
-			texture_header.ktx2_compression = cfg.ktx2_compression;
+			texture_header.compression		= cfg.compression;
 			texture_header.size				= size;
-			texture_header.bpp				= cfg.payload_type == texture_payload_type_e::ktx2_uastc ? 16 : channels;
+			texture_header.bpp				= cfg.compression == texture_compression_e::block ? 0 : channels;
 			texture_header.mip_count		= levels;
 			texture_header.is_linear		= is_linear_u8;
 			texture_header.use_streaming	= cfg.use_streaming ? 1 : 0;
@@ -119,15 +120,35 @@ namespace sfg
 				.source_tick = source_tick,
 			};
 
-			if (cfg.payload_type == texture_payload_type_e::uncompressed)
+			if (cfg.compression != texture_compression_e::png)
 			{
 				ostream_t raw_stream  = {};
 				u32		  byte_offset = 0;
 
 				for (u8 i = 0; i < levels; i++)
 				{
-					const texture_buffer_t& buf = buffers[i];
-					texture_header.mips[i]		= {
+					const texture_buffer_t& source = buffers[i];
+					texture_buffer_t		buf	   = source;
+					if (cfg.compression == texture_compression_e::block)
+					{
+						buf.bpp		  = 0;
+						buf.row_pitch = format_get_row_pitch(runtime_format, buf.size.x);
+						buf.data_size = format_get_data_size(runtime_format, buf.size.x, buf.size.y);
+						buf.pixels	  = static_cast<u8*>(SFG_MALLOC(buf.data_size));
+						if (buf.pixels == nullptr)
+						{
+							SFG_ERR("failed to allocate BC7 mip for {0}", source_name);
+							return false;
+						}
+						const bool encoded = image_util_t::compress_rgba8_bc7(source, buf);
+						if (!encoded)
+						{
+							SFG_FREE(buf.pixels);
+							return false;
+						}
+					}
+
+					texture_header.mips[i] = {
 						.byte_offset = byte_offset,
 						.data_size	 = buf.data_size,
 						.row_pitch	 = buf.row_pitch,
@@ -136,6 +157,8 @@ namespace sfg
 					};
 					byte_offset += buf.data_size;
 					raw_stream.write_raw(buf.pixels, buf.data_size);
+					if (cfg.compression == texture_compression_e::block)
+						SFG_FREE(buf.pixels);
 				}
 
 				ostream_t compressed = compressor_t::compress(raw_stream);
@@ -151,7 +174,7 @@ namespace sfg
 				stream << blob_size;
 				stream.write_raw(compressed.get_raw(), blob_size);
 			}
-			else if (cfg.payload_type == texture_payload_type_e::png)
+			else if (cfg.compression == texture_compression_e::png)
 			{
 				ostream_t png_streams[texture_loader_t::MAX_MIPS] = {};
 				u32		  byte_offset							  = 0;
@@ -186,30 +209,6 @@ namespace sfg
 					stream.write_raw(png_stream.get_raw(), png_stream.get_size());
 				}
 			}
-			else
-			{
-				ostream_t							 ktx_stream = {};
-				const span_t<const texture_buffer_t> mips		= {
-					.data = buffers,
-					.size = levels,
-				};
-
-				if (!ktx2_util_t::encode_uastc(mips, cfg.is_linear, cfg.ktx2_compression, source_name, ktx_stream))
-					return false;
-
-				SFG_ASSERT(ktx_stream.get_size() <= UINT32_MAX);
-				const u32 blob_size	   = static_cast<u32>(ktx_stream.get_size());
-				texture_header.mips[0] = {
-					.byte_offset = 0,
-					.data_size	 = blob_size,
-					.row_pitch	 = buffers[0].row_pitch,
-					.size		 = buffers[0].size,
-					.bpp		 = buffers[0].bpp,
-				};
-
-				stream << texture_header;
-				stream.write_raw(ktx_stream.get_raw(), blob_size);
-			}
 
 			return true;
 		}
@@ -218,9 +217,9 @@ namespace sfg
 	bool texture_cooker::cook_from_file(const texture_cook_config_t& cfg, const char* full_path, resource_header_t& out_header, ostream_t& stream)
 	{
 		const u64 source_tick = file_system_t::get_last_modified_ticks(full_path);
-		vec2u16_t size		  = {};
+		vec2u16_t size		  = vec2u16_t::zero;
 		u8		  channels	  = 4;
-		void*	  raw_image	  = cfg.payload_type != texture_payload_type_e::ktx2_uastc && !cfg.force_4_channels ? image_util_t::load_from_file(full_path, size, channels) : image_util_t::load_from_file_ch(full_path, size, 4);
+		void*	  raw_image	  = cfg.compression != texture_compression_e::block && !cfg.force_4_channels ? image_util_t::load_from_file(full_path, size, channels) : image_util_t::load_from_file_ch(full_path, size, 4);
 		if (raw_image == nullptr)
 		{
 			SFG_ERR("failed to load texture source: {0}", full_path);
@@ -249,6 +248,11 @@ namespace sfg
 		SFG_ASSERT(expected_size <= UINT32_MAX);
 
 		u8* pixels = static_cast<u8*>(SFG_MALLOC(data.size));
+		if (pixels == nullptr)
+		{
+			SFG_ERR("failed to allocate texture source pixels");
+			return false;
+		}
 		SFG_MEMCPY(pixels, data.data, data.size);
 
 		texture_buffer_t buffers[texture_loader_t::MAX_MIPS] = {};
@@ -276,18 +280,14 @@ namespace sfg
 			.fields =
 				{
 					{.name = "size", .display_name = "Size", .sub_type_id = type_id_t<vec2u16_t>::value, .offset = offsetof(texture_cook_config_t, size), .size = sizeof(vec2u16_t), .flags = reflected_field_flag_no_ui, .type = reflected_value_type_e::object},
-					{.name		   = "payload_type",
-					 .display_name = "Payload Type",
-					 .sub_type_id  = type_id_t<texture_payload_type_e>::value,
-					 .offset	   = offsetof(texture_cook_config_t, payload_type),
-					 .size		   = sizeof(texture_payload_type_e),
-					 .type		   = reflected_value_type_e::u8},
-					{.name		   = "ktx2_compression",
-					 .display_name = "KTX2 Compression",
-					 .sub_type_id  = type_id_t<texture_ktx2_compression_e>::value,
-					 .offset	   = offsetof(texture_cook_config_t, ktx2_compression),
-					 .size		   = sizeof(texture_ktx2_compression_e),
-					 .type		   = reflected_value_type_e::u8},
+					{
+						.name		  = "compression",
+						.display_name = "Compression",
+						.sub_type_id  = type_id_t<texture_compression_e>::value,
+						.offset		  = offsetof(texture_cook_config_t, compression),
+						.size		  = sizeof(texture_compression_e),
+						.type		  = reflected_value_type_e::u8,
+					},
 					{.name = "generate_mipmaps", .display_name = "Generate Mipmaps", .offset = offsetof(texture_cook_config_t, generate_mipmaps), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
 					{.name = "is_linear", .display_name = "Linear", .offset = offsetof(texture_cook_config_t, is_linear), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
 					{

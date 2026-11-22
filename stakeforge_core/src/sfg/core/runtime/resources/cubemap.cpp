@@ -53,7 +53,7 @@ namespace sfg
 					stream >> buffer.size;
 					stream >> buffer.row_pitch;
 					stream >> buffer.data_size;
-					buffer.bpp	  = format_get_bpp(block.format);
+					buffer.bpp	  = format_is_block_compressed(block.format) ? 0 : format_get_bpp(block.format);
 					buffer.pixels = stream.get_data_current();
 					stream.skip_by(buffer.data_size);
 				}
@@ -99,8 +99,11 @@ namespace sfg
 			return desc;
 		}
 
-		bool enqueue_upload(const cubemap_texture_block_t& block, const cubemap_internals_t& internals)
+		bool enqueue_upload(const cubemap_texture_block_t& block, render_resource_handle_t texture)
 		{
+			render_resources_t&	  render_resources = render_resources_t::get();
+			const resource_desc_t staging_desc	   = make_staging_desc(block);
+
 			for (u8 face = 0; face < cubemap_loader_t::FACE_COUNT; ++face)
 			{
 				texture_buffer_t upload_mips[cubemap_loader_t::MAX_MIPS] = {};
@@ -123,25 +126,19 @@ namespace sfg
 					SFG_MEMCPY(dst.pixels, src.pixels, src.data_size);
 				}
 
-				render_resources_t::get().enqueue_texture_upload({
+				const render_resource_handle_t staging = render_resources.enqueue_create_resource(staging_desc);
+				render_resources.enqueue_texture_upload({
 					.mips			   = {.data = upload_mips, .size = block.mip_count},
-					.texture		   = internals.texture,
-					.staging		   = internals.staging[face],
+					.texture		   = texture,
+					.staging		   = staging,
 					.target_states	   = resource_state_ps_resource,
 					.destination_slice = face,
 					.ownership		   = texture_data_ownership_e::c_free,
 				});
+				render_resources.release_resource(staging);
 			}
 
 			return true;
-		}
-
-		void enqueue_destroy(const cubemap_internals_t& internals)
-		{
-			render_resources_t::get().release_texture(internals.texture);
-
-			for (u8 face = 0; face < cubemap_loader_t::FACE_COUNT; ++face)
-				render_resources_t::get().release_resource(internals.staging[face]);
 		}
 	}
 
@@ -179,15 +176,11 @@ namespace sfg
 		render_resources_t& render_resources = render_resources_t::get();
 		internals->texture					 = render_resources.enqueue_create_texture(make_texture_desc(texture));
 
-		const resource_desc_t staging_desc = make_staging_desc(texture);
-
-		for (u8 face = 0; face < cubemap_loader_t::FACE_COUNT; ++face)
-			internals->staging[face] = render_resources.enqueue_create_resource(staging_desc);
-
-		if (!enqueue_upload(texture, *internals))
+		const bool uploaded = enqueue_upload(texture, internals->texture);
+		if (!uploaded)
 		{
 			SFG_ERR("failed to allocate cubemap upload data: {0}", entry.hash);
-			enqueue_destroy(*internals);
+			render_resources.release_texture(internals->texture);
 			*internals = {};
 			return false;
 		}
@@ -204,7 +197,7 @@ namespace sfg
 		chunk_allocator_t&	 mem	   = ctx.resource_manager.get_memory();
 		cubemap_internals_t* internals = mem.get<cubemap_internals_t>(entry.internals);
 
-		enqueue_destroy(*internals);
+		render_resources_t::get().release_texture(internals->texture);
 		*internals = {};
 	}
 

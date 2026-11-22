@@ -40,7 +40,6 @@ namespace sfg
 			.light_max			  = 1024,
 			.reflection_probe_max = 256,
 			.shadow_view_max	  = ENGINE_SHADOW_VIEW_MAX,
-			.enable_brixelizer_gi = 0,
 		};
 	}
 

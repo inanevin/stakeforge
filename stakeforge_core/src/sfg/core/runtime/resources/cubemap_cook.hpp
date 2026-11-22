@@ -32,10 +32,18 @@ namespace sfg
 	class ostream_t;
 	struct resource_header_t;
 
+	enum class cubemap_compression_e : u8
+	{
+		block,
+		compressed,
+		raw,
+	};
+
 	struct cubemap_cook_config_t
 	{
-		f32	 resolution		  = 512.0f;
-		bool generate_mipmaps = true;
+		f32					  resolution	   = 512.0f;
+		cubemap_compression_e compression	   = cubemap_compression_e::block;
+		bool				  generate_mipmaps = true;
 	};
 
 	class SFG_API cubemap_cooker final
@@ -45,6 +53,7 @@ namespace sfg
 	};
 
 	SFG_DEFINE_TYPE_ID(cubemap_cook_config_t);
+	SFG_DEFINE_TYPE_ID(cubemap_compression_e);
 
 	struct cubemap_cook_config_reflection_t
 	{

@@ -37,7 +37,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/engine/engine_threads.hpp>
 #include <sfg/core/runtime/resources/texture.hpp>
 #include <sfg/core/runtime/resources/texture_cook.hpp>
-#include <sfg/core/runtime/resources/texture_payload_type.hpp>
+#include <sfg/core/runtime/resources/texture_compression.hpp>
 #include <sfg/core/serialization/serialization.hpp>
 
 #include <ft2build.h>
@@ -219,7 +219,7 @@ namespace sfg
 
 		const texture_cook_config_t config = {
 			.size			  = vec2u16_t(EDITOR_THUMBNAIL_SIZE, EDITOR_THUMBNAIL_SIZE),
-			.payload_type	  = texture_payload_type_e::png,
+			.compression	  = texture_compression_e::png,
 			.generate_mipmaps = false,
 			.is_linear		  = false,
 			.use_streaming	  = false,
