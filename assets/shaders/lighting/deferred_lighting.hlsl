@@ -189,6 +189,25 @@ float4 PSMain(vs_output input) : SV_TARGET
 		smp_shadow_cube,
 		smp_linear);
 
+    if (deferred_data.gi_diffuse_index != SFG_INVALID_GPU_INDEX)
+    {
+        Texture2D<float4> gi_diffuse = sfg_get_texture<Texture2D<float4> >(deferred_data.gi_diffuse_index);
+        Texture2D<float4> gi_specular = sfg_get_texture<Texture2D<float4> >(deferred_data.gi_specular_index);
+        Texture2D<float2> brdf_lut = sfg_get_texture<Texture2D<float2> >(lighting_data.brdf_lut_index);
+        const float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, metallic);
+        const float n_dot_v = saturate(dot(N, V));
+        const float3 fresnel = f0 + (max(1.0 - roughness, f0) - f0) * pow(1.0 - n_dot_v, 5.0);
+        const float2 brdf = brdf_lut.SampleLevel(smp_linear, float2(n_dot_v, roughness), 0);
+        const float3 diffuse_gi = gi_diffuse.Load(int3(pixel, 0)).rgb;
+        const float3 specular_gi = gi_specular.Load(int3(pixel, 0)).rgb;
+        lighting += diffuse_gi * albedo * (1.0 - metallic) * (1.0 - fresnel) * deferred_data.gi_diffuse_intensity;
+        lighting += specular_gi * (f0 * brdf.x + brdf.y) * deferred_data.gi_specular_intensity;
+        if (deferred_data.gi_debug == 1)
+            return float4(diffuse_gi, 1.0);
+        if (deferred_data.gi_debug == 2)
+            return float4(specular_gi, 1.0);
+    }
+
 	if ((view_data.flags & SFG_RENDER_PASS_VIEW_FLAG_SAMPLE_REFLECTIONS) != 0)
 	{
 		lighting += evaluate_reflection_probe_lighting(

@@ -411,6 +411,10 @@ namespace sfg
 		const vec2f_t  viewport_size	 = vec2f_t(allocation.resolution, allocation.resolution);
 		const vec2f_t  inv_viewport_size = vec2f_t(1.0f / allocation.resolution, 1.0f / allocation.resolution);
 
+		allocation.capture_rotation	   = rot;
+		allocation.capture_skybox_only = reflection_probe.capture_type == stock_world_renderer_reflection_probe_capture_type_e::skybox;
+		++allocation.capture_revision;
+
 		for (u8 face = 0; face < STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT; ++face)
 		{
 			const vec3f_t  direction					= rot * STOCK_WORLD_RENDERER_CUBEMAP_FACE_DIRECTIONS[face];

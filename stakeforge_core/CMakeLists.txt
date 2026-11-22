@@ -239,6 +239,8 @@ target_link_libraries(${SFG_CORE_TARGET} PUBLIC lz4 freetype)
 target_link_libraries(${SFG_CORE_TARGET} PUBLIC Tracy::TracyClient)
 target_link_libraries(${SFG_CORE_TARGET} PRIVATE ktx)
 
+include(cmake/fidelityfx.cmake)
+
 target_precompile_headers(${SFG_CORE_TARGET} PRIVATE
     "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/common/pch.hpp>"
 )

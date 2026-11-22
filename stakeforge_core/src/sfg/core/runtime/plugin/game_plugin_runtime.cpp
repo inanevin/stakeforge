@@ -221,6 +221,9 @@ namespace sfg
 		config.world.physics.max_sub_steps								= physics.max_sub_steps;
 		config.world.physics.kinematic_sensors_collide_with_non_dynamic = physics.kinematic_sensors_collide_with_non_dynamic;
 
+		if (type == world_config_type_e::main)
+			config.render_context.gi = settings.rendering.gi;
+
 		if (_callbacks.get_world_config == nullptr)
 			return config;
 

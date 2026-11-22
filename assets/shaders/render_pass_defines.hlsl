@@ -91,5 +91,10 @@ struct render_pass_data_deferred_lighting
     uint gbuffer_orm_index;
     uint gbuffer_emissive_index;
     uint ambient_occlusion_index;
-    uint3 pad;
+    uint gi_diffuse_index;
+    uint gi_specular_index;
+    uint gi_debug;
+    float gi_diffuse_intensity;
+    float gi_specular_intensity;
+    uint2 gi_padding;
 };

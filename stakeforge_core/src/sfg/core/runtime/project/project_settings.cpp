@@ -37,6 +37,15 @@ namespace sfg
 
 		physics.normalize(previous != nullptr ? &previous->physics : nullptr);
 
+		brixelizer_gi_settings_t& gi = rendering.gi;
+		if (!std::isfinite(gi.voxel_size))
+			gi.voxel_size = brixelizer_gi_settings_t{}.voxel_size;
+		gi.voxel_size		   = math::clamp(gi.voxel_size, 0.01f, 10.0f);
+		gi.cascade_count	   = math::clamp<u8>(gi.cascade_count, 1, brixelizer_gi_settings_t::MAX_CASCADES);
+		gi.max_bricks_per_bake = math::clamp(gi.max_bricks_per_bake, 1u, 1u << 18);
+		if (gi.resolution >= gi_resolution_e::count)
+			gi.resolution = gi_resolution_e::half;
+
 		world_tick_rate				 = math::clamp(world_tick_rate, 15u, 240u);
 		world_physics_rate			 = math::clamp(world_physics_rate, 30u, 240u);
 		max_sim_steps				 = math::clamp(max_sim_steps, 1u, 8u);
@@ -135,6 +144,110 @@ namespace sfg
 		});
 
 		registry.register_type({
+			.name		  = "gi_resolution_e",
+			.display_name = "GI Resolution",
+			.fields =
+				{
+					{
+						.name		  = "native",
+						.display_name = "Native (100%)",
+					},
+					{
+						.name		  = "three_quarter",
+						.display_name = "Three Quarter (75%)",
+					},
+					{
+						.name		  = "half",
+						.display_name = "Half (50%)",
+					},
+					{
+						.name		  = "quarter",
+						.display_name = "Quarter (25%)",
+					},
+				},
+			.type_id   = type_id_t<gi_resolution_e>::value,
+			.size	   = sizeof(gi_resolution_e),
+			.alignment = alignof(gi_resolution_e),
+			.flags	   = reflected_type_flag_enum,
+		});
+
+		registry.register_type({
+			.name		  = "brixelizer_gi_settings_t",
+			.display_name = "Brixelizer GI",
+			.fields =
+				{
+					{
+						.name		  = "resolution",
+						.display_name = "Resolution",
+						.tooltip	  = "Internal GI resolution relative to the view. Lower values reduce tracing cost. Reopen the world to apply.",
+						.sub_type_id  = type_id_t<gi_resolution_e>::value,
+						.offset		  = offsetof(brixelizer_gi_settings_t, resolution),
+						.size		  = sizeof(gi_resolution_e),
+						.type		  = reflected_value_type_e::u8,
+					},
+					{
+						.name			   = "cascade_count",
+						.display_name	   = "Cascade Count",
+						.tooltip		   = "Number of geometry cascades around the camera. More cascades extend coverage and use more memory. Reopen the world to apply.",
+						.offset			   = offsetof(brixelizer_gi_settings_t, cascade_count),
+						.size			   = sizeof(u8),
+						.flags			   = reflected_field_flag_clamped,
+						.min_clamp		   = 1.0f,
+						.max_clamp		   = static_cast<f32>(brixelizer_gi_settings_t::MAX_CASCADES),
+						.clamp_granularity = 1.0f,
+						.type			   = reflected_value_type_e::u8,
+					},
+					{
+						.name			   = "voxel_size",
+						.display_name	   = "Voxel Size",
+						.tooltip		   = "Finest cascade voxel size in world units; doubles in each outer cascade. Smaller values retain more detail over a smaller area. Reopen the world to apply.",
+						.offset			   = offsetof(brixelizer_gi_settings_t, voxel_size),
+						.size			   = sizeof(f32),
+						.flags			   = reflected_field_flag_clamped,
+						.min_clamp		   = 0.01f,
+						.max_clamp		   = 10.0f,
+						.clamp_granularity = 0.001f,
+						.type			   = reflected_value_type_e::f32,
+					},
+					{
+						.name			   = "max_bricks_per_bake",
+						.display_name	   = "Max Bricks Per Bake",
+						.tooltip		   = "Maximum geometry bricks processed per update. Lower values reduce update work but take longer to refresh geometry. Reopen the world to apply.",
+						.offset			   = offsetof(brixelizer_gi_settings_t, max_bricks_per_bake),
+						.size			   = sizeof(u32),
+						.flags			   = reflected_field_flag_clamped,
+						.min_clamp		   = 1.0f,
+						.max_clamp		   = static_cast<f32>(1u << 18),
+						.clamp_granularity = 1.0f,
+						.type			   = reflected_value_type_e::u32,
+					},
+				},
+			.type_id   = type_id_t<brixelizer_gi_settings_t>::value,
+			.size	   = sizeof(brixelizer_gi_settings_t),
+			.alignment = alignof(brixelizer_gi_settings_t),
+		});
+
+		registry.register_type({
+			.name		  = "rendering_project_settings_t",
+			.display_name = "Rendering",
+			.fields =
+				{
+					{
+						.name		  = "gi",
+						.display_name = "Brixelizer GI",
+						.tooltip	  = "GI quality settings applied when a world renderer is created. Reopen the world after changing these settings.",
+						.sub_type_id  = type_id_t<brixelizer_gi_settings_t>::value,
+						.offset		  = offsetof(rendering_project_settings_t, gi),
+						.size		  = sizeof(brixelizer_gi_settings_t),
+						.type		  = reflected_value_type_e::object,
+					},
+				},
+			.type_id   = type_id_t<rendering_project_settings_t>::value,
+			.size	   = sizeof(rendering_project_settings_t),
+			.alignment = alignof(rendering_project_settings_t),
+		});
+
+		registry.register_type({
 			.name		  = "project_settings_t",
 			.display_name = "Project Settings",
 			.fields =
@@ -145,6 +258,14 @@ namespace sfg
 					 .offset	   = offsetof(project_settings_t, physics),
 					 .size		   = sizeof(physics_project_settings_t),
 					 .type		   = reflected_value_type_e::object},
+					{
+						.name		  = "rendering",
+						.display_name = "Rendering",
+						.sub_type_id  = type_id_t<rendering_project_settings_t>::value,
+						.offset		  = offsetof(project_settings_t, rendering),
+						.size		  = sizeof(rendering_project_settings_t),
+						.type		  = reflected_value_type_e::object,
+					},
 					{.container_ops = reflection_container_ops_t::vector_ops<string_t>(reflected_value_type_e::string),
 					 .name			= "tags",
 					 .display_name	= "Tags",

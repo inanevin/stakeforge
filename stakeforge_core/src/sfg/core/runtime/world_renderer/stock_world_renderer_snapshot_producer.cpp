@@ -354,6 +354,9 @@ namespace sfg
 				snapshot.environment.intensity			   = environment.intensity;
 				snapshot.environment.ambient_color		   = environment.ambient_color.to_vector();
 				snapshot.environment.debug_cluster_heatmap = environment.debug_cluster_heatmap;
+				snapshot.environment.brixelizer_gi		   = environment.brixelizer_gi;
+				snapshot.environment.gi_debug			   = environment.gi_debug;
+				snapshot.environment.gi					   = environment.gi;
 
 				const resource_entry_t* material_entry = rm.find_entry(environment.skybox_material);
 

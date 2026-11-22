@@ -25,6 +25,7 @@
 // -------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 #include "layout_defines.hlsl"
+#include "cubemap.hlsl"
 
 static const float PI = 3.14159265359;
 
@@ -44,24 +45,6 @@ float radical_inverse_vdc(uint bits)
 float2 hammersley(uint index, uint count)
 {
     return float2(float(index) / float(count), radical_inverse_vdc(index));
-}
-
-float3 cubemap_direction(uint face, float2 uv)
-{
-    const float2 p = uv * 2.0 - 1.0;
-
-    if (face == 0)
-        return normalize(float3(1.0, -p.y, -p.x));
-    if (face == 1)
-        return normalize(float3(-1.0, -p.y, p.x));
-    if (face == 2)
-        return normalize(float3(p.x, 1.0, p.y));
-    if (face == 3)
-        return normalize(float3(p.x, -1.0, -p.y));
-    if (face == 4)
-        return normalize(float3(p.x, -p.y, 1.0));
-
-    return normalize(float3(-p.x, -p.y, -1.0));
 }
 
 // GGX sampling and prefilter reference: Joey de Vries - https://learnopengl.com/PBR/IBL/Specular-IBL

@@ -27,6 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/data/vector.hpp"
 #include "world_renderer_view.hpp"
 #include "stock_world_renderer_context.hpp"
+#include "stock_world_renderer_gi.hpp"
 #include "stock_world_renderer_snapshot.hpp"
 
 namespace sfg
@@ -120,6 +121,7 @@ namespace sfg
 		}
 
 	private:
+		stock_world_renderer_gi_t					_gi									 = {};
 		vector_t<stock_world_renderer_queue_item_t> _visible_draws						 = {};
 		world_renderer_view_t						_render_views[BACK_BUFFER_COUNT]	 = {};
 		stock_world_renderer_context_t				_render_context						 = {};

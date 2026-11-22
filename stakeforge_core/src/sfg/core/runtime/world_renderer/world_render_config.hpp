@@ -23,26 +23,29 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "core/math/vec2u16.hpp"
+#include "core/runtime/project/rendering_project_settings.hpp"
 
 namespace sfg
 {
 	struct SFG_API world_render_context_config_t
 	{
-		vec2u16_t size					  = vec2u16_t::zero;
-		u32		  entity_max			  = 0;
-		u32		  mesh_draw_max			  = 0;
-		u32		  material_max			  = 0;
-		u32		  sprite_max			  = 0;
-		u32		  particle_max			  = 0;
-		u32		  line_max				  = 0;
-		u32		  bone_max				  = 0;
-		u32		  light_max				  = 0;
-		u32		  reflection_probe_max	  = 0;
-		u32		  canvas_vertex_max_bytes = 1u << 20;
-		u32		  canvas_index_max_bytes  = 1u << 20;
-		u16		  shadow_view_max		  = 0;
-		u8		  enable_ssao			  = 1;
-		u8		  enable_bloom			  = 1;
+		brixelizer_gi_settings_t gi						 = {};
+		vec2u16_t				 size					 = vec2u16_t::zero;
+		u32						 entity_max				 = 0;
+		u32						 mesh_draw_max			 = 0;
+		u32						 material_max			 = 0;
+		u32						 sprite_max				 = 0;
+		u32						 particle_max			 = 0;
+		u32						 line_max				 = 0;
+		u32						 bone_max				 = 0;
+		u32						 light_max				 = 0;
+		u32						 reflection_probe_max	 = 0;
+		u32						 canvas_vertex_max_bytes = 1u << 20;
+		u32						 canvas_index_max_bytes	 = 1u << 20;
+		u16						 shadow_view_max		 = 0;
+		u8						 enable_ssao			 = 1;
+		u8						 enable_bloom			 = 1;
+		u8						 enable_brixelizer_gi	 = 0;
 
 		static world_render_context_config_t make_main(vec2u16_t render_resolution);
 		static world_render_context_config_t make_preview(vec2u16_t render_resolution);

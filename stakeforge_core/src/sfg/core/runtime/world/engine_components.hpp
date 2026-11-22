@@ -35,6 +35,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/resources/common_resources.hpp"
 #include "core/runtime/world/ecs_defs.hpp"
 #include "world_canvas_types.hpp"
+#include "world_gi_settings.hpp"
 
 namespace sfg
 {
@@ -404,15 +405,19 @@ namespace sfg
 	};
 
 	SFG_DEFINE_TYPE_ID(component_post_process_t);
+	SFG_DEFINE_TYPE_ID(world_gi_settings_t);
 
 	struct component_environment_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_environment";
 
-		resource_handle_t skybox_material		= NULL_RESOURCE_HANDLE;
-		color_t			  ambient_color			= color_t::black;
-		f32				  intensity				= 1.0f;
-		u8				  debug_cluster_heatmap = 0;
+		resource_handle_t	skybox_material		  = NULL_RESOURCE_HANDLE;
+		color_t				ambient_color		  = color_t::black;
+		world_gi_settings_t gi					  = {};
+		f32					intensity			  = 1.0f;
+		u8					debug_cluster_heatmap = 0;
+		u8					brixelizer_gi		  = 1;
+		u8					gi_debug			  = 0;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_environment_t);

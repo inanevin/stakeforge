@@ -45,6 +45,8 @@ namespace sfg
 		line_shader,
 		ssao_deinterleave,
 		smaa,
+		brixelizer_prepare,
+		brixelizer_environment,
 		count,
 	};
 

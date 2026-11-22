@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/common/size_definitions.hpp"
 #include "core/gfx/common/gfx_constants.hpp"
+#include "core/math/quat.hpp"
 
 namespace sfg
 {
@@ -40,6 +41,7 @@ namespace sfg
 
 	struct stock_world_renderer_reflection_allocation_t
 	{
+		quat_t		 capture_rotation																  = quat_t::identity;
 		u8*			 mapped_view_data[BACK_BUFFER_COUNT][STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT]  = {};
 		gfx_handle_t view_data[BACK_BUFFER_COUNT][STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT]		  = {};
 		gfx_handle_t radiance_texture																  = {};
@@ -54,12 +56,14 @@ namespace sfg
 		gpu_index_t	 depth_texture_index															  = NULL_GPU_INDEX;
 		u32			 diffuse_sh_coefficient_offset													  = UINT32_MAX;
 		u32			 stable_id																		  = UINT32_MAX;
+		u32			 capture_revision																  = 0;
 		u32			 generation																		  = UINT32_MAX;
 		u16			 resolution																		  = 0;
 		u8			 specular_mip_count																  = 0;
 		u8			 pending_render																	  = 0;
 		u8			 ready																			  = 0;
-		u8			 pad[3]																			  = {};
+		u8			 capture_skybox_only															  = 0;
+		u8			 pad[2]																			  = {};
 	};
 
 	class SFG_API stock_world_renderer_reflection_context_t final

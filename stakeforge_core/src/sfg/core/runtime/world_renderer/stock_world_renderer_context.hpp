@@ -108,13 +108,18 @@ namespace sfg
 		gpu_index_t gbuffer_orm_index		= NULL_GPU_INDEX;
 		gpu_index_t gbuffer_emissive_index	= NULL_GPU_INDEX;
 		gpu_index_t ambient_occlusion_index = NULL_GPU_INDEX;
-		u32			pad[3]					= {};
+		gpu_index_t gi_diffuse_index		= NULL_GPU_INDEX;
+		gpu_index_t gi_specular_index		= NULL_GPU_INDEX;
+		u32			gi_debug				= 0;
+		f32			gi_diffuse_intensity	= 1.0f;
+		f32			gi_specular_intensity	= 1.0f;
+		u32			gi_padding[2]			= {};
 	};
 
 	static_assert(sizeof(stock_world_renderer_render_pass_data_view_gpu_t) == 352);
 	static_assert(sizeof(stock_world_renderer_render_pass_data_lighting_gpu_t) == 80);
 	static_assert(sizeof(stock_world_renderer_render_pass_data_fog_gpu_t) == 48);
-	static_assert(sizeof(stock_world_renderer_render_pass_data_deferred_lighting_gpu_t) == 32);
+	static_assert(sizeof(stock_world_renderer_render_pass_data_deferred_lighting_gpu_t) == 48);
 
 	struct stock_world_renderer_render_pass_data_post_process_gpu_t
 	{

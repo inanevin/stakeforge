@@ -28,6 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/data/string.hpp"
 #include "core/data/vector.hpp"
 #include "core/runtime/physics/physics_project_settings.hpp"
+#include "core/runtime/project/rendering_project_settings.hpp"
 
 namespace sfg
 {
@@ -55,13 +56,14 @@ namespace sfg
 
 	struct SFG_API project_settings_t
 	{
-		physics_project_settings_t physics			  = {};
-		vector_t<string_t>		   tags				  = {};
-		engine_shadow_settings_t   shadows			  = {};
-		u32						   world_tick_rate	  = 60;
-		u32						   world_physics_rate = 60;
-		u32						   max_sim_steps	  = 4;
-		engine_quality_level_e	   quality_level	  = engine_quality_level_e::high;
+		physics_project_settings_t	 physics			= {};
+		vector_t<string_t>			 tags				= {};
+		engine_shadow_settings_t	 shadows			= {};
+		rendering_project_settings_t rendering			= {};
+		u32							 world_tick_rate	= 60;
+		u32							 world_physics_rate = 60;
+		u32							 max_sim_steps		= 4;
+		engine_quality_level_e		 quality_level		= engine_quality_level_e::high;
 
 		void normalize(const project_settings_t* previous = nullptr);
 
@@ -70,6 +72,9 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(engine_quality_level_e);
 	SFG_DEFINE_TYPE_ID(engine_shadow_settings_t);
+	SFG_DEFINE_TYPE_ID(gi_resolution_e);
+	SFG_DEFINE_TYPE_ID(brixelizer_gi_settings_t);
+	SFG_DEFINE_TYPE_ID(rendering_project_settings_t);
 	SFG_DEFINE_TYPE_ID(project_settings_t);
 
 	struct project_settings_reflection_t

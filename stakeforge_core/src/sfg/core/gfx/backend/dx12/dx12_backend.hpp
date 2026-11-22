@@ -378,6 +378,21 @@ namespace sfg
 			return _device.Get();
 		}
 
+		inline D3D12MA::Allocator* get_allocator() const
+		{
+			return _allocator;
+		}
+
+		inline D3D12MA::Allocation* get_resource_allocation(gfx_handle_t handle) const
+		{
+			return _resources.get(handle).ptr;
+		}
+
+		inline D3D12MA::Allocation* get_texture_allocation(gfx_handle_t handle) const
+		{
+			return _textures.get(handle).ptr;
+		}
+
 		inline ID3D12GraphicsCommandList4* get_gfx_cmd_list(gfx_handle_t list)
 		{
 			return _command_buffers.get(list).ptr.Get();

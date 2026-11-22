@@ -61,6 +61,14 @@ namespace sfg
 					{.name = "line_shader", .display_name = "Line Shader"},
 					{.name = "ssao_deinterleave", .display_name = "SSAO Deinterleave"},
 					{.name = "smaa", .display_name = "SMAA"},
+					{
+						.name		  = "brixelizer_prepare",
+						.display_name = "Brixelizer Prepare",
+					},
+					{
+						.name		  = "brixelizer_environment",
+						.display_name = "Brixelizer Environment",
+					},
 				},
 			.type_id   = type_id_t<shader_type_e>::value,
 			.size	   = sizeof(shader_type_e),

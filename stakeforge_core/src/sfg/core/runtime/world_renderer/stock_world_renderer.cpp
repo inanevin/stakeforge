@@ -43,6 +43,7 @@ namespace sfg
 	void stock_world_renderer_t::init(const world_render_context_config_t& config, const world_debug_draw_config_t& debug_draw_config)
 	{
 		_render_context.init(config, debug_draw_config);
+		_gi.init(config);
 
 		for (stock_world_renderer_snapshot_t& snapshot : _snapshot_slots)
 		{
@@ -66,6 +67,7 @@ namespace sfg
 
 		_visible_draws = {};
 
+		_gi.uninit();
 		_render_context.uninit();
 
 		for (stock_world_renderer_snapshot_t& snapshot : _snapshot_slots)
@@ -78,6 +80,7 @@ namespace sfg
 
 	void stock_world_renderer_t::resize(vec2u16_t size)
 	{
+		_gi.resize();
 		_render_context.resize(size);
 	}
 
@@ -156,6 +159,7 @@ namespace sfg
 
 		stock_world_renderer_util_t::prep_entity_buffer(ctx, snapshot, interpolation_alpha, frame_index);
 		stock_world_renderer_util_t::prep_bone_buffer(ctx, snapshot, frame_index);
+		_gi.prepare(ctx, snapshot, view, frame_index);
 
 		const vec2u16_t render_size = ctx.get_size();
 
@@ -364,22 +368,42 @@ namespace sfg
 			backend.queue_signal(queue_compute, &reflection_semaphore, &reflection_filter_ready, 1);
 		}
 
+		if (ssao_active)
+			backend.queue_wait(queue_gfx, &ssao_semaphore, &ssao_ready, 1);
+
+		bool gi_environment_capture = false;
+		if (reflection_allocation != nullptr && _gi.is_active())
+		{
+			const bool global_sky  = reflection_probe->is_global != 0 && reflection_probe->capture_type == stock_world_renderer_reflection_probe_capture_type_e::skybox;
+			gi_environment_capture = global_sky && snapshot.environment.gi.environment_map_intensity > 0.0f;
+		}
+
+		// gi reads a freshly captured sky after its filtering has finished
+		if (gi_environment_capture)
+			backend.queue_wait(queue_gfx, &reflection_semaphore, &reflection_filter_ready, 1);
+
 		{
 			render_access_scope_t render_scope = {};
 
+			_gi.render(ctx, snapshot, view, frame_index, global_cbv_index);
 			stock_world_renderer_passes_t::render_lighting(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
 			stock_world_renderer_passes_t::render_forward(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
 		}
 
-		if (ssao_active)
-			backend.queue_wait(queue_gfx, &ssao_semaphore, &ssao_ready, 1);
-
-		if (reflection_allocation != nullptr)
+		if (reflection_allocation != nullptr && !gi_environment_capture)
 			backend.queue_wait(queue_gfx, &reflection_semaphore, &reflection_filter_ready, 1);
 
-		const gfx_handle_t lighting_forward_commands[2] = {cmd_lighting, cmd_forward};
-
-		backend.submit_commands(queue_gfx, lighting_forward_commands, 2);
+		if (_gi.is_active())
+		{
+			backend.submit_commands(queue_gfx, &cmd_lighting, 1);
+			_gi.capture_history(ctx, frame_index);
+			backend.submit_commands(queue_gfx, &cmd_forward, 1);
+		}
+		else
+		{
+			const gfx_handle_t lighting_forward_commands[2] = {cmd_lighting, cmd_forward};
+			backend.submit_commands(queue_gfx, lighting_forward_commands, 2);
+		}
 
 		gfx_handle_t bloom_semaphore = {};
 		u64			 lighting_ready	 = 0;

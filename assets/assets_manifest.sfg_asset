@@ -120,6 +120,28 @@
             "editor_only": false
         },
         {
+            "name": "brixelizer_environment",
+            "path": "shaders/lighting/brixelizer_environment.hlsl",
+            "type": 7,
+            "config": {
+                "schema": "sfg.schema.shader",
+                "type": 37,
+                "include_dirs": ["assets/shaders/"]
+            },
+            "editor_only": false
+        },
+        {
+            "name": "brixelizer_prepare",
+            "path": "shaders/lighting/brixelizer_prepare.hlsl",
+            "type": 7,
+            "config": {
+                "schema": "sfg.schema.shader",
+                "type": 36,
+                "include_dirs": ["assets/shaders/"]
+            },
+            "editor_only": false
+        },
+        {
             "name": "ssao",
             "path": "shaders/lighting/ssao.hlsl",
             "type": 7,

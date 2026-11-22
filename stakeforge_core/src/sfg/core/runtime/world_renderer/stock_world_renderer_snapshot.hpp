@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "stock_world_renderer_draw.hpp"
 #include "core/runtime/world/world_debug_render_snapshot.hpp"
 #include "core/runtime/world/world_canvas_render_snapshot.hpp"
+#include "core/runtime/world/world_gi_settings.hpp"
 #include "stock_world_renderer_bone.hpp"
 #include "stock_world_renderer_entity.hpp"
 #include "stock_world_renderer_light.hpp"
@@ -73,10 +74,13 @@ namespace sfg
 
 	struct stock_world_renderer_environment_t
 	{
-		vec4f_t ambient_color		  = vec4f_t::zero;
-		u32		material_index		  = UINT32_MAX;
-		f32		intensity			  = 1.0f;
-		u8		debug_cluster_heatmap = 0;
+		vec4f_t				ambient_color		  = vec4f_t::zero;
+		world_gi_settings_t gi					  = {};
+		u32					material_index		  = UINT32_MAX;
+		f32					intensity			  = 1.0f;
+		u8					debug_cluster_heatmap = 0;
+		u8					brixelizer_gi		  = 0;
+		u8					gi_debug			  = 0;
 	};
 
 	struct stock_world_renderer_ssao_t
