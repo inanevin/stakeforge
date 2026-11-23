@@ -323,6 +323,7 @@ namespace sfg
 		world_canvas_render_snapshot_t							canvas			  = {};
 		fixed_vector_t<stock_world_renderer_material_t>			materials		  = {};
 		fixed_vector_t<stock_world_renderer_entity_t>			entities		  = {};
+		fixed_vector_t<stock_world_renderer_skin_t>				skins			  = {};
 		fixed_vector_t<stock_world_renderer_bone_t>				bones			  = {};
 		fixed_vector_t<stock_world_renderer_light_t>			lights			  = {};
 		fixed_vector_t<stock_world_renderer_reflection_probe_t> reflection_probes = {};

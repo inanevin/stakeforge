@@ -114,7 +114,7 @@ namespace sfg
 		f32			gi_diffuse_intensity	= 1.0f;
 		f32			gi_specular_intensity	= 1.0f;
 		f32			gi_probe_contribution	= 1.0f;
-		u32			gi_padding				= 0;
+		gpu_index_t gi_motion_index			= NULL_GPU_INDEX;
 	};
 
 	static_assert(sizeof(stock_world_renderer_render_pass_data_view_gpu_t) == 352);

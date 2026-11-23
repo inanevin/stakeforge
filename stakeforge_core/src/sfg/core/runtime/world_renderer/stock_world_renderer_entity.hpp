@@ -32,15 +32,16 @@ namespace sfg
 {
 	struct stock_world_renderer_entity_t
 	{
-		entity_id_t entity_id	   = NULL_ENTITY_ID;
-		mat4x3_t	prev_transform = mat4x3_t::identity;
-		mat4x3_t	transform	   = mat4x3_t::identity;
-		quat_t		prev_rot	   = quat_t::identity;
-		quat_t		rot			   = quat_t::identity;
-		vec3f_t		prev_pos	   = vec3f_t::zero;
-		vec3f_t		prev_scale	   = vec3f_t::one;
-		vec3f_t		pos			   = vec3f_t::zero;
-		vec3f_t		scale		   = vec3f_t::one;
-		u32			render_id	   = 0;
+		entity_guid_t guid			 = NULL_ENTITY_GUID;
+		entity_id_t	  entity_id		 = NULL_ENTITY_ID;
+		mat4x3_t	  prev_transform = mat4x3_t::identity;
+		mat4x3_t	  transform		 = mat4x3_t::identity;
+		quat_t		  prev_rot		 = quat_t::identity;
+		quat_t		  rot			 = quat_t::identity;
+		vec3f_t		  prev_pos		 = vec3f_t::zero;
+		vec3f_t		  prev_scale	 = vec3f_t::one;
+		vec3f_t		  pos			 = vec3f_t::zero;
+		vec3f_t		  scale			 = vec3f_t::one;
+		u32			  render_id		 = 0;
 	};
 }

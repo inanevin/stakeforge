@@ -45,10 +45,12 @@ namespace sfg
 		SFG_ASSERT(config.gi.resolution < gi_resolution_e::count);
 		SFG_ASSERT(config.gi.max_bricks_per_bake > 0 && config.gi.max_bricks_per_bake <= (1u << 18));
 
-		_config		   = config.gi;
-		_mesh_capacity = config.mesh_draw_max;
-		_active		   = false;
-		_failed		   = false;
+		_config			 = config.gi;
+		_mesh_capacity	 = config.mesh_draw_max;
+		_entity_capacity = config.entity_max;
+		_bone_capacity	 = config.bone_max;
+		_active			 = false;
+		_failed			 = false;
 
 		// cache shaders before the render thread needs them
 		const shader_internals_t* shader = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/brixelizer_prepare.hlsl"_hs);
@@ -67,6 +69,8 @@ namespace sfg
 		_environment_shader = {};
 		_config				= {};
 		_mesh_capacity		= 0;
+		_entity_capacity	= 0;
+		_bone_capacity		= 0;
 		_active				= false;
 		_failed				= false;
 	}
@@ -74,11 +78,13 @@ namespace sfg
 	void stock_world_renderer_gi_context_t::create_resources(vec2u16_t size)
 	{
 		SFG_ASSERT(_state == nullptr);
+
 		if (_failed)
 			return;
 
 		_state				   = new stock_world_renderer_gi_state_t{};
-		const bool initialized = _state->init(size, _mesh_capacity, _config);
+		const bool initialized = _state->init(size, _mesh_capacity, _entity_capacity, _bone_capacity, _config);
+
 		if (!initialized)
 		{
 			destroy_resources();
@@ -120,6 +126,7 @@ namespace sfg
 			// discard old history while waiting for resource retirement
 			if (_state != nullptr)
 				_state->history_valid = false;
+
 			return;
 		}
 
@@ -134,11 +141,18 @@ namespace sfg
 
 		_state->settings = snapshot.environment.gi;
 
+		if (_state->camera_id != snapshot.post_process.camera_id)
+			_state->history_valid = false;
+
+		_state->camera_id = snapshot.post_process.camera_id;
+		_state->prepare_motion(snapshot, prep_data, frame_index);
+
 		const stock_world_renderer_gi_state_t::prepare_data_t data{
 			.previous_view_proj = _state->history_valid ? _state->previous_projection * _state->previous_view : view.view_proj,
 			.size				= {ctx.get_core_context().get_size().x, ctx.get_core_context().get_size().y},
-			.frame				= _state->frame,
+			.previous_entities	= gfx_backend::get().get_resource_gpu_index(_state->previous_entities[frame_index]),
 			.reset_history		= _state->history_valid ? 0u : 1u,
+			.previous_bones		= gfx_backend::get().get_resource_gpu_index(_state->previous_bones[frame_index]),
 		};
 
 		SFG_MEMCPY(_state->mapped_constants[frame_index], &data, sizeof(data));
@@ -157,8 +171,9 @@ namespace sfg
 		backend.reset_command_buffer(command);
 		BEGIN_DEBUG_EVENT((&backend), command, "brixelizer_gi");
 
-		// unpack normals and build camera motion before the sdk reads them
-		const gfx_handle_t writable[] = {state.normals, state.motion, state.history_light};
+		// unpack normals before the sdk reads them
+		const gfx_handle_t writable[] = {state.normals, state.history_light};
+
 		for (gfx_handle_t texture : writable)
 		{
 			const barrier_t barrier{.from_states = resource_state_non_ps_resource, .to_states = resource_state_uav, .texture = texture, .flags = baf_is_texture};
@@ -170,14 +185,12 @@ namespace sfg
 
 		const gpu_index_t indices[] = {
 			backend.get_resource_gpu_index(state.constants[frame_index]),
-			ctx.get_core_context().get_view_render_pass_data_index(frame_index),
 			ctx.get_core_context().get_gbuffer_normal_index(frame_index),
 			backend.get_texture_gpu_index(state.normals, 1),
-			backend.get_texture_gpu_index(state.motion, 1),
 			backend.get_texture_gpu_index(state.history_light, 1),
 		};
 
-		backend.cmd_bind_constants_compute(command, {.data = indices, .offset = constant_rp0, .count = 6, .param_index = 0});
+		backend.cmd_bind_constants_compute(command, {.data = indices, .offset = constant_rp0, .count = 4, .param_index = 0});
 		backend.cmd_bind_pipeline_compute(command, {.pipeline = _prepare_shader});
 		backend.cmd_dispatch(command, {.group_size_x = (state.size.x + 7u) / 8u, .group_size_y = (state.size.y + 7u) / 8u, .group_size_z = 1});
 
@@ -192,6 +205,7 @@ namespace sfg
 			{.from_states = resource_state_ps_resource, .to_states = resource_state_non_ps_resource, .texture = ctx.get_core_context().get_gbuffer_orm_texture(frame_index), .flags = baf_is_texture},
 			{.from_states = resource_state_depth_read | resource_state_ps_resource | resource_state_non_ps_resource, .to_states = resource_state_non_ps_resource, .texture = ctx.get_core_context().get_depth_texture(frame_index), .flags = baf_is_texture},
 		};
+
 		backend.cmd_barrier(command, {.barriers = inputs, .barrier_count = 2});
 
 		const gfx_handle_t environment = state.prepare_environment(ctx, snapshot, command, _environment_shader);
@@ -223,12 +237,14 @@ namespace sfg
 
 		for (barrier_t& barrier : inputs)
 			std::swap(barrier.from_states, barrier.to_states);
+
 		backend.cmd_barrier(command, {.barriers = inputs, .barrier_count = 2});
 
 		// expose the outputs to deferred lighting only after a successful dispatch
 		if (succeeded)
 		{
-			const gfx_handle_t outputs[] = {state.diffuse, state.specular};
+			const gfx_handle_t outputs[] = {state.diffuse, state.specular, state.motion};
+
 			for (gfx_handle_t output : outputs)
 			{
 				const barrier_t barrier{.from_states = resource_state_non_ps_resource, .to_states = resource_state_ps_resource, .texture = output, .flags = baf_is_texture};
@@ -238,6 +254,7 @@ namespace sfg
 			auto* lighting				= reinterpret_cast<stock_world_renderer_render_pass_data_deferred_lighting_gpu_t*>(ctx.get_core_context().get_mapped_deferred_lighting_render_pass_data(frame_index));
 			lighting->gi_diffuse_index	= backend.get_texture_gpu_index(state.diffuse, 0);
 			lighting->gi_specular_index = backend.get_texture_gpu_index(state.specular, 0);
+			lighting->gi_motion_index	= backend.get_texture_gpu_index(state.motion, 0);
 
 			lighting->gi_diffuse_intensity	= state.settings.diffuse_intensity;
 			lighting->gi_specular_intensity = state.settings.specular_intensity;
@@ -251,6 +268,43 @@ namespace sfg
 
 		state.previous_view		  = view.view;
 		state.previous_projection = view.proj;
+	}
+
+	void stock_world_renderer_gi_context_t::prepare_motion(gfx_handle_t command, render_pass_color_attachment_t& attachment, u8 frame_index) const
+	{
+		gfx_backend& backend = gfx_backend::get();
+
+		const barrier_t barrier{
+			.from_states = resource_state_non_ps_resource,
+			.to_states	 = resource_state_render_target,
+			.texture	 = _state->motion,
+			.flags		 = baf_is_texture,
+		};
+
+		backend.cmd_barrier(command, {.barriers = &barrier, .barrier_count = 1});
+
+		attachment = {
+			.clear_color = vec4f_t::zero,
+			.texture	 = _state->motion,
+			.load_op	 = load_op::clear,
+			.store_op	 = store_op::store,
+			.view_index	 = 1,
+		};
+
+		const gpu_index_t constants = backend.get_resource_gpu_index(_state->constants[frame_index]);
+		backend.cmd_bind_constants(command, {.data = &constants, .offset = constant_rp7, .count = 1, .param_index = 0});
+	}
+
+	void stock_world_renderer_gi_context_t::finish_motion(gfx_handle_t command) const
+	{
+		const barrier_t barrier{
+			.from_states = resource_state_render_target,
+			.to_states	 = resource_state_non_ps_resource,
+			.texture	 = _state->motion,
+			.flags		 = baf_is_texture,
+		};
+
+		gfx_backend::get().cmd_barrier(command, {.barriers = &barrier, .barrier_count = 1});
 	}
 
 	void stock_world_renderer_gi_context_t::prepare_feedback(gfx_handle_t command, render_pass_color_attachment_t& attachment) const
@@ -287,17 +341,21 @@ namespace sfg
 		const gfx_handle_t sources[]	   = {ctx.get_core_context().get_depth_texture(frame_index), state.normals};
 		const gfx_handle_t destinations[]  = {state.history_depth, state.history_normals};
 		const u32		   source_states[] = {resource_state_depth_read | resource_state_ps_resource | resource_state_non_ps_resource, resource_state_non_ps_resource};
+
 		for (u32 i = 0; i < 2; ++i)
 		{
 			barrier_t barriers[] = {
 				{.from_states = source_states[i], .to_states = resource_state_copy_source, .texture = sources[i], .flags = baf_is_texture},
 				{.from_states = resource_state_non_ps_resource, .to_states = resource_state_copy_dest, .texture = destinations[i], .flags = baf_is_texture},
 			};
+
 			backend.cmd_barrier(command, {.barriers = barriers, .barrier_count = 2});
+
 			backend.cmd_copy_texture_to_texture(command, {.source = sources[i], .destination = destinations[i], .source_total_mips = 1, .destination_total_mips = 1});
 
 			for (barrier_t& barrier : barriers)
 				std::swap(barrier.from_states, barrier.to_states);
+
 			backend.cmd_barrier(command, {.barriers = barriers, .barrier_count = 2});
 		}
 
@@ -307,9 +365,11 @@ namespace sfg
 			.texture	 = state.history_light,
 			.flags		 = baf_is_texture,
 		};
+
 		backend.cmd_barrier(command, {.barriers = &feedback_barrier, .barrier_count = 1});
 
-		const gfx_handle_t outputs[] = {state.diffuse, state.specular};
+		const gfx_handle_t outputs[] = {state.diffuse, state.specular, state.motion};
+
 		for (gfx_handle_t output : outputs)
 		{
 			const barrier_t barrier{.from_states = resource_state_ps_resource, .to_states = resource_state_non_ps_resource, .texture = output, .flags = baf_is_texture};

@@ -24,6 +24,9 @@ in GAME-LINKING-EXCEPTION.md.
 #include "render_pass_defines.hlsl"
 #include "normal.hlsl"
 #include "fog.hlsl"
+#if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
+#include "motion.hlsl"
+#endif
 
 SFG_MATERIAL_TEXTURE("line", sfg_texture2d)
 SFG_MATERIAL_SAMPLER("line")
@@ -54,6 +57,10 @@ struct material_data
 struct vs_output
 {
     float4 pos : SV_POSITION;
+#if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
+    float4 current_clip : TEXCOORD6;
+    float4 previous_clip : TEXCOORD7;
+#endif
     float2 uv : TEXCOORD0;
     float3 world_pos : TEXCOORD1;
     float4 color : COLOR0;
@@ -126,6 +133,11 @@ vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
     position += mul(view.inv_view, float4(offset, 0.0, 0.0)).xyz;
     vs_output OUT;
     OUT.pos = mul(view.view_proj, float4(position, 1.0));
+#if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
+    gi_prepare_data gi_data = sfg_get_cbv<gi_prepare_data>(SFG_RENDER_PASS_GI);
+    OUT.current_clip = OUT.pos;
+    OUT.previous_clip = gi_data.reset_history != 0 ? OUT.pos : mul(gi_data.previous_view_proj, float4(position, 1.0));
+#endif
     OUT.uv = float2((at_end ? end_distance : path.points[segment].w) * path.texture_tiling, sign * 0.5 + 0.5);
     if (corner >= 6 && (corner - 6) % 3 == 2)
         OUT.uv.y = 0.5;
@@ -172,6 +184,9 @@ struct ps_output
     float4 rt1 : SV_Target1;
     float4 rt2 : SV_Target2;
     float4 rt3 : SV_Target3;
+#ifdef SFG_GI_FEEDBACK
+    float2 motion : SV_Target4;
+#endif
 };
 ps_output PSMain(vs_output IN)
 {
@@ -183,6 +198,9 @@ ps_output PSMain(vs_output IN)
     OUT.rt1 = float4(oct_encode(normal), 0.0, 0.0);
     OUT.rt2 = float4(1.0, 1.0, 0.0, 1.0);
     OUT.rt3 = float4(color.rgb, 1.0);
+#ifdef SFG_GI_FEEDBACK
+    OUT.motion = get_motion_vector(IN.current_clip, IN.previous_clip);
+#endif
     return OUT;
 }
 #else

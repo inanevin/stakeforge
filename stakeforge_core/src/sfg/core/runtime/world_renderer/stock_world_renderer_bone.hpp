@@ -23,9 +23,20 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "stock_world_renderer_gpu_bone.hpp"
+#include "core/runtime/render/render_resource_handle.hpp"
+#include "core/runtime/resources/resource_handle.hpp"
 
 namespace sfg
 {
+	struct stock_world_renderer_skin_t
+	{
+		render_resource_handle_t vertex_buffer = {};
+		resource_handle_t		 skeleton	   = NULL_RESOURCE_HANDLE;
+		u32						 entity_index  = UINT32_MAX;
+		u32						 bone_offset   = 0;
+		u32						 bone_count	   = 0;
+	};
+
 	struct stock_world_renderer_bone_t
 	{
 		stock_world_renderer_gpu_bone_t gpu_bone = {};

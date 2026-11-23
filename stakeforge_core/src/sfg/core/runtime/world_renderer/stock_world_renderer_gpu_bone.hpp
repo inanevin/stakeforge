@@ -22,10 +22,18 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
+#include "core/math/mat4x3.hpp"
 #include "core/math/mat4x4.hpp"
 
 namespace sfg
 {
+	struct stock_world_renderer_gpu_bone_previous_t
+	{
+		mat4x3_t model = mat4x3_t::identity;
+	};
+
+	static_assert(sizeof(stock_world_renderer_gpu_bone_previous_t) == 48);
+
 	struct stock_world_renderer_gpu_bone_t
 	{
 		mat4x4_t model = mat4x4_t::identity;

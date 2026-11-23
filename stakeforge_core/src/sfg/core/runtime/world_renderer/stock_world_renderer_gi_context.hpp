@@ -61,6 +61,8 @@ namespace sfg
 		void prepare(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, const world_renderer_view_t& view, u8 frame_index);
 		void render(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& view, u8 frame_index, gpu_index_t global_cbv_index);
 		void capture_history(const stock_world_renderer_context_t& ctx, u8 frame_index);
+		void prepare_motion(gfx_handle_t command, render_pass_color_attachment_t& attachment, u8 frame_index) const;
+		void finish_motion(gfx_handle_t command) const;
 		void prepare_feedback(gfx_handle_t command, render_pass_color_attachment_t& attachment) const;
 
 		// -----------------------------------------------------------------------------
@@ -83,6 +85,8 @@ namespace sfg
 		gfx_handle_t					 _prepare_shader	 = {};
 		gfx_handle_t					 _environment_shader = {};
 		u32								 _mesh_capacity		 = 0;
+		u32								 _entity_capacity	 = 0;
+		u32								 _bone_capacity		 = 0;
 		bool							 _active			 = false;
 		bool							 _failed			 = false;
 	};

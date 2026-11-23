@@ -96,6 +96,7 @@ namespace sfg
 		materials.init(config.material_max);
 		entities.init(config.entity_max);
 		bones.init(config.bone_max);
+		skins.init(std::min(config.mesh_draw_max, config.entity_max));
 		lights.init(config.light_max);
 		reflection_probes.init(config.reflection_probe_max);
 		renderables.init(renderable_count);
@@ -116,6 +117,7 @@ namespace sfg
 		materials.uninit();
 		entities.uninit();
 		bones.uninit();
+		skins.uninit();
 		lights.uninit();
 		reflection_probes.uninit();
 		renderables.uninit();

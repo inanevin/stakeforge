@@ -23,6 +23,8 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "stock_world_renderer_draw.hpp"
+#include "stock_world_renderer_bone.hpp"
+#include "stock_world_renderer_gpu_entity.hpp"
 #include "core/data/hash_map.hpp"
 #include "core/data/vector.hpp"
 #include "core/gfx/common/brixelizer_gi_backend.hpp"
@@ -53,44 +55,65 @@ namespace sfg
 			u32								 seen			  = 0;
 		};
 
-		struct prepare_data_t
+		struct entity_history_t
 		{
-			mat4x4_t previous_view_proj = mat4x4_t::identity;
-			u32		 size[2]			= {};
-			u32		 frame				= 0;
-			u32		 reset_history		= 0;
+			stock_world_renderer_gpu_entity_previous_t gpu		 = {};
+			stock_world_renderer_skin_t				   skin		 = {};
+			u32										   seen		 = UINT32_MAX;
+			u32										   skin_seen = UINT32_MAX;
 		};
 
-		mat4x4_t				previous_view						= mat4x4_t::identity;
-		mat4x4_t				previous_projection					= mat4x4_t::identity;
-		vector_t<instance_t>	instances							= {};
-		hash_map_t<u64, u32>	instance_indices					= {};
-		brixelizer_gi_backend_t gi									= {};
-		u8*						mapped_constants[BACK_BUFFER_COUNT] = {};
-		world_gi_settings_t		settings							= {};
-		gfx_handle_t			commands[BACK_BUFFER_COUNT]			= {};
-		gfx_handle_t			history_commands[BACK_BUFFER_COUNT] = {};
-		gfx_handle_t			constants[BACK_BUFFER_COUNT]		= {};
-		gfx_handle_t			normals								= {};
-		gfx_handle_t			motion								= {};
-		gfx_handle_t			history_depth						= {};
-		gfx_handle_t			history_normals						= {};
-		gfx_handle_t			history_light						= {};
-		gfx_handle_t			diffuse								= {};
-		gfx_handle_t			specular							= {};
-		gfx_handle_t			environment							= {};
-		gfx_handle_t			environment_source					= {};
-		u32						environment_capture_revision		= 0;
-		vec2u16_t				size								= vec2u16_t::zero;
-		u32						frame								= 0;
-		bool					gi_initialized						= false;
-		bool					history_valid						= false;
+		struct prepare_data_t
+		{
+			mat4x4_t	previous_view_proj = mat4x4_t::identity;
+			u32			size[2]			   = {};
+			gpu_index_t previous_entities  = NULL_GPU_INDEX;
+			u32			reset_history	   = 0;
+			gpu_index_t previous_bones	   = NULL_GPU_INDEX;
+			u32			padding[3]		   = {};
+		};
+
+		static_assert(sizeof(prepare_data_t) == 96);
+		static_assert(offsetof(prepare_data_t, previous_entities) == 72);
+		static_assert(offsetof(prepare_data_t, previous_bones) == 80);
+
+		hash_map_t<entity_guid_t, entity_history_t>		   entity_history							   = {};
+		vector_t<stock_world_renderer_gpu_bone_previous_t> bone_history								   = {};
+		u8*												   mapped_previous_entities[BACK_BUFFER_COUNT] = {};
+		u8*												   mapped_previous_bones[BACK_BUFFER_COUNT]	   = {};
+		gfx_handle_t									   previous_entities[BACK_BUFFER_COUNT]		   = {};
+		gfx_handle_t									   previous_bones[BACK_BUFFER_COUNT]		   = {};
+		mat4x4_t										   previous_view							   = mat4x4_t::identity;
+		mat4x4_t										   previous_projection						   = mat4x4_t::identity;
+		vector_t<instance_t>							   instances								   = {};
+		hash_map_t<u64, u32>							   instance_indices							   = {};
+		brixelizer_gi_backend_t							   gi										   = {};
+		u8*												   mapped_constants[BACK_BUFFER_COUNT]		   = {};
+		world_gi_settings_t								   settings									   = {};
+		gfx_handle_t									   commands[BACK_BUFFER_COUNT]				   = {};
+		gfx_handle_t									   history_commands[BACK_BUFFER_COUNT]		   = {};
+		gfx_handle_t									   constants[BACK_BUFFER_COUNT]				   = {};
+		gfx_handle_t									   normals									   = {};
+		gfx_handle_t									   motion									   = {};
+		gfx_handle_t									   history_depth							   = {};
+		gfx_handle_t									   history_normals							   = {};
+		gfx_handle_t									   history_light							   = {};
+		gfx_handle_t									   diffuse									   = {};
+		gfx_handle_t									   specular									   = {};
+		gfx_handle_t									   environment								   = {};
+		gfx_handle_t									   environment_source						   = {};
+		u32												   environment_capture_revision				   = 0;
+		entity_id_t										   camera_id								   = NULL_ENTITY_ID;
+		vec2u16_t										   size										   = vec2u16_t::zero;
+		u32												   frame									   = 0;
+		bool											   gi_initialized							   = false;
+		bool											   history_valid							   = false;
 
 		// -----------------------------------------------------------------------------
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		bool init(vec2u16_t resolution, u32 mesh_capacity, const brixelizer_gi_settings_t& config);
+		bool init(vec2u16_t resolution, u32 mesh_capacity, u32 entity_capacity, u32 bone_capacity, const brixelizer_gi_settings_t& config);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -98,6 +121,7 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		gfx_handle_t prepare_environment(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, gfx_handle_t command, gfx_handle_t shader);
+		void		 prepare_motion(const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index);
 		bool		 update_instances(const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data);
 
 	private:

@@ -290,6 +290,18 @@ ps_output PSMain(vs_output input)
     case SFG_ENVIRONMENT_DEBUG_VIEW_EMISSIVE:
         output.color.rgb = emissive;
         break;
+    case SFG_ENVIRONMENT_DEBUG_VIEW_MOTION_VECTORS:
+#ifdef SFG_GI_FEEDBACK
+    {
+        Texture2D<float2> motion_texture = sfg_get_texture<Texture2D<float2> >(deferred_data.gi_motion_index);
+        const float2 motion_pixels = motion_texture.Load(int3(pixel, 0)) * view_data.viewport_size;
+        output.color.rgb = float3(saturate(0.5 + motion_pixels / 32.0), 0.5);
+        break;
+    }
+#else
+        output.color.rgb = 0.0;
+        break;
+#endif
     default:
         break;
     }

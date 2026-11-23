@@ -173,7 +173,7 @@ namespace sfg
 			}
 		}
 
-		u32 push_render_object(frame_hash_map_t<entity_id_t, u32>& entity_to_render_id, stock_world_renderer_snapshot_t& snapshot, entity_id_t id, const ecs_component_table_t& transform_table)
+		u32 push_render_object(frame_hash_map_t<entity_id_t, u32>& entity_to_render_id, stock_world_renderer_snapshot_t& snapshot, entity_id_t id, const ecs_component_table_t& transform_table, const world_t& world)
 		{
 			auto it = entity_to_render_id.find(id);
 
@@ -189,6 +189,7 @@ namespace sfg
 			const component_system_transform_t& transform = transform_table.get_as_const<component_system_transform_t>(id);
 
 			stock_world_renderer_entity_t& entity = snapshot.entities.emplace_back();
+			entity.guid							  = world.get_entity_guid(id);
 			entity.entity_id					  = id;
 			entity.prev_transform				  = transform.prev_abs_mat;
 			entity.transform					  = transform.abs_mat;
@@ -212,6 +213,7 @@ namespace sfg
 		snapshot.materials.resize(0);
 		snapshot.entities.resize(0);
 		snapshot.bones.resize(0);
+		snapshot.skins.resize(0);
 		snapshot.lights.resize(0);
 		snapshot.reflection_probes.resize(0);
 		snapshot.renderables.resize(0);
@@ -258,7 +260,7 @@ namespace sfg
 		{
 			for (u32 i = 0; i < stage->canvas_data.size(); ++i)
 			{
-				const u32 entity_index = push_render_object(entity_to_render_id, snapshot, stage->owners[i], transform_table);
+				const u32 entity_index = push_render_object(entity_to_render_id, snapshot, stage->owners[i], transform_table, world);
 
 				SFG_ASSERT(entity_index != UINT32_MAX);
 
@@ -342,12 +344,14 @@ namespace sfg
 					};
 
 					const resource_entry_t* lut_entry = rm.find_entry(post_process->lut_texture);
+
 					if (lut_entry != nullptr && lut_entry->type == resource_type_e::texture)
 					{
 						const texture_runtime_t& lut		   = *rm.get_memory().get<texture_runtime_t>(lut_entry->runtime);
 						const u32				 edge		   = lut.header.size.y;
 						const bool				 valid_layout  = edge >= 2 && edge <= 128 && lut.header.size.x == edge * edge;
 						const bool				 valid_storage = !lut.header.is_linear && lut.header.mip_count == 1 && !lut.header.use_streaming && lut.header.compression != texture_compression_e::block;
+
 						if (valid_layout && valid_storage && lut.residency == texture_residency_e::resident)
 							snapshot.post_process.lut_texture = rm.get_memory().get<texture_internals_t>(lut_entry->internals)->texture;
 					}
@@ -477,6 +481,7 @@ namespace sfg
 					.shadow_cascade_count	 = light.shadow_cascade_count,
 					.cast_shadows			 = light.cast_shadows,
 				});
+
 				if (light.type == light_type_e::directional)
 					snapshot.lights.back().directional_shadows.normalize();
 			}
@@ -579,7 +584,7 @@ namespace sfg
 					if (draw_material_index == UINT32_MAX)
 						continue;
 
-					const u32 entity_index = push_render_object(entity_to_render_id, snapshot, row.id, transform_table);
+					const u32 entity_index = push_render_object(entity_to_render_id, snapshot, row.id, transform_table, world);
 
 					if (entity_index == UINT32_MAX)
 						break;
@@ -670,7 +675,7 @@ namespace sfg
 					if (draw_material_index == UINT32_MAX)
 						continue;
 
-					const u32 entity_index = push_render_object(entity_to_render_id, snapshot, row.id, transform_table);
+					const u32 entity_index = push_render_object(entity_to_render_id, snapshot, row.id, transform_table, world);
 
 					if (entity_index == UINT32_MAX)
 						break;
@@ -678,6 +683,14 @@ namespace sfg
 					if (skinning_index == UINT32_MAX)
 					{
 						skinning_index = static_cast<u32>(snapshot.bones.size());
+
+						snapshot.skins.push_back({
+							.vertex_buffer = vertex_buffer,
+							.skeleton	   = skinned_mesh_renderer.skeleton,
+							.entity_index  = entity_index,
+							.bone_offset   = skinning_index,
+							.bone_count	   = static_cast<u32>(bones.size),
+						});
 
 						for (size_t i = 0; i < bones.size; ++i)
 						{
@@ -757,7 +770,7 @@ namespace sfg
 				const f32 frame_width  = system_sprite.uv_size.x * static_cast<f32>(system_sprite.texture_size.x);
 				const f32 frame_height = system_sprite.uv_size.y * static_cast<f32>(system_sprite.texture_size.y);
 				const f32 aspect	   = frame_width / frame_height;
-				const u32 entity_index = push_render_object(entity_to_render_id, snapshot, row.id, transform_table);
+				const u32 entity_index = push_render_object(entity_to_render_id, snapshot, row.id, transform_table, world);
 
 				if (entity_index == UINT32_MAX)
 					continue;
@@ -797,22 +810,30 @@ namespace sfg
 					break;
 
 				const component_line_renderer_t& line = row.get<component_line_renderer_t>(2);
+
 				if (line.positions.size() < 2)
 					continue;
 
 				const material_runtime_t* material = rm.find_runtime<material_runtime_t>(line.material);
+
 				if (material == nullptr)
 					continue;
+
 				const shader_runtime_t* shader = rm.find_runtime<shader_runtime_t>(material->shader_guid);
+
 				if (shader == nullptr)
 					continue;
+
 				if (shader->type != shader_type_e::line_shader)
 					continue;
 
 				const u32 material_index = push_material_from_guid(material_guid_to_index, snapshot, line.material);
+
 				if (material_index == UINT32_MAX)
 					continue;
-				const u32 entity_index = push_render_object(entity_to_render_id, snapshot, row.id, transform_table);
+
+				const u32 entity_index = push_render_object(entity_to_render_id, snapshot, row.id, transform_table, world);
+
 				if (entity_index == UINT32_MAX)
 					continue;
 
@@ -832,9 +853,11 @@ namespace sfg
 					if (draw.point_count != 0)
 					{
 						const vec4f_t& previous = draw.points[draw.point_count - 1];
+
 						if ((point - vec3f_t{previous.x, previous.y, previous.z}).magnitude_sqr() < 0.00000001f)
 							continue;
 					}
+
 					draw.points[draw.point_count++] = {point.x, point.y, point.z, 0.0f};
 				}
 
@@ -842,6 +865,7 @@ namespace sfg
 				{
 					const vec4f_t& first = draw.points[0];
 					const vec4f_t& last	 = draw.points[draw.point_count - 1];
+
 					if ((vec3f_t{first.x, first.y, first.z} - vec3f_t{last.x, last.y, last.z}).magnitude_sqr() < 0.00000001f)
 						--draw.point_count;
 				}
@@ -912,7 +936,7 @@ namespace sfg
 				if (material_index == UINT32_MAX)
 					continue;
 
-				const u32 entity_index = push_render_object(entity_to_render_id, snapshot, row.id, transform_table);
+				const u32 entity_index = push_render_object(entity_to_render_id, snapshot, row.id, transform_table, world);
 
 				if (entity_index == UINT32_MAX)
 					continue;

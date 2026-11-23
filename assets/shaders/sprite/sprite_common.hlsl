@@ -29,6 +29,9 @@
 #include "normal.hlsl"
 #include "render_pass_defines.hlsl"
 #include "fog.hlsl"
+#if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
+#include "motion.hlsl"
+#endif
 
 SamplerState smp_linear : static_sampler_linear;
 SamplerState smp_nearest : static_sampler_nearest;
@@ -53,6 +56,10 @@ struct material_data
 struct vs_output
 {
     float4 pos : SV_POSITION;
+#if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
+    float4 current_clip : TEXCOORD6;
+    float4 previous_clip : TEXCOORD7;
+#endif
     float2 uv : TEXCOORD0;
     float3 world_pos : TEXCOORD1;
     float3 world_normal : TEXCOORD2;
@@ -91,6 +98,13 @@ vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
 
     vs_output OUT;
     OUT.pos = mul(view_data.view_proj, float4(world_position, 1.0));
+#if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
+    gi_prepare_data gi_data = sfg_get_cbv<gi_prepare_data>(SFG_RENDER_PASS_GI);
+    StructuredBuffer<gpu_entity_previous> previous_entities = sfg_get_ssbo<gpu_entity_previous>(gi_data.previous_entities);
+    float3 previous_world_pos = mul(previous_entities[instance.entity_index].model, float4(local_position, 0.0, 1.0));
+    OUT.current_clip = OUT.pos;
+    OUT.previous_clip = gi_data.reset_history != 0 ? OUT.pos : mul(gi_data.previous_view_proj, float4(previous_world_pos, 1.0));
+#endif
     OUT.uv = instance.uv_start + uvs[vertex_id] * instance.uv_size;
     OUT.world_pos = world_position;
     OUT.world_normal = normalize(mul(entity.normal_matrix, float3(0.0, 0.0, 1.0)));

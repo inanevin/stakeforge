@@ -65,6 +65,9 @@ struct ps_output
     float4 rt1 : SV_Target1;
     float4 rt2 : SV_Target2;
     float4 rt3 : SV_Target3;
+#ifdef SFG_GI_FEEDBACK
+    float2 motion : SV_Target4;
+#endif
 };
 
 ps_output PSMain(vs_output IN)
@@ -80,6 +83,9 @@ ps_output PSMain(vs_output IN)
     OUT.rt1 = float4(oct_encode(IN.world_normal), 0.0, 0.0);
     OUT.rt2 = float4(1.0, 1.0, 0.0, 0.0);
     OUT.rt3 = float4(0.0, 0.0, 0.0, 1.0);
+#ifdef SFG_GI_FEEDBACK
+    OUT.motion = get_motion_vector(IN.current_clip, IN.previous_clip);
+#endif
     return OUT;
 }
 

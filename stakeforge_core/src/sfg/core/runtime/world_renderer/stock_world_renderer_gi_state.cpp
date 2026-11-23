@@ -37,23 +37,28 @@ namespace sfg
 {
 #define GI_ENVIRONMENT_SIZE 128
 
-	bool stock_world_renderer_gi_state_t::init(vec2u16_t resolution, u32 mesh_capacity, const brixelizer_gi_settings_t& config)
+	bool stock_world_renderer_gi_state_t::init(vec2u16_t resolution, u32 mesh_capacity, u32 entity_capacity, u32 bone_capacity, const brixelizer_gi_settings_t& config)
 	{
 		ZoneScoped;
 
 		size = resolution;
 		instances.reserve(mesh_capacity);
 		instance_indices.reserve(mesh_capacity);
+		entity_history.reserve(entity_capacity * 2);
+		bone_history.reserve(bone_capacity);
 
 		gi_initialized = gi.init(resolution, config);
+
 		if (!gi_initialized)
 			return false;
 
 		// the renderer owns the frame inputs, outputs and history
 		gfx_backend& backend = gfx_backend::get();
+
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
 			commands[i] = backend.create_command_buffer({.type = command_type::graphics, .debug_name = "brixelizer_gi"});
+
 			if (commands[i].is_null())
 			{
 				SFG_ERR("Failed to create GI command buffer");
@@ -61,6 +66,7 @@ namespace sfg
 			}
 
 			history_commands[i] = backend.create_command_buffer({.type = command_type::graphics, .debug_name = "gi_history"});
+
 			if (history_commands[i].is_null())
 			{
 				SFG_ERR("Failed to create GI history command buffer");
@@ -68,6 +74,7 @@ namespace sfg
 			}
 
 			constants[i] = backend.create_resource({.size = sizeof(prepare_data_t), .flags = rf_constant_buffer | rf_cpu_visible, .debug_name = "brixelizer_constants"});
+
 			if (constants[i].is_null())
 			{
 				SFG_ERR("Failed to create GI constants buffer");
@@ -75,14 +82,66 @@ namespace sfg
 			}
 
 			backend.map_resource(constants[i], mapped_constants[i]);
+
+			const resource_desc_t entity_desc{
+				.size			 = static_cast<u32>(sizeof(stock_world_renderer_gpu_entity_previous_t)) * entity_capacity,
+				.structure_size	 = sizeof(stock_world_renderer_gpu_entity_previous_t),
+				.structure_count = entity_capacity,
+				.flags			 = rf_storage_buffer | rf_cpu_visible,
+				.debug_name		 = "gi_previous_entities",
+			};
+
+			previous_entities[i] = backend.create_resource(entity_desc);
+
+			if (previous_entities[i].is_null())
+			{
+				SFG_ERR("Failed to create GI previous entity buffer");
+				return false;
+			}
+
+			const resource_desc_t bone_desc{
+				.size			 = static_cast<u32>(sizeof(stock_world_renderer_gpu_bone_previous_t)) * bone_capacity,
+				.structure_size	 = sizeof(stock_world_renderer_gpu_bone_previous_t),
+				.structure_count = bone_capacity,
+				.flags			 = rf_storage_buffer | rf_cpu_visible,
+				.debug_name		 = "gi_previous_bones",
+			};
+
+			previous_bones[i] = backend.create_resource(bone_desc);
+
+			if (previous_bones[i].is_null())
+			{
+				SFG_ERR("Failed to create GI previous bone buffer");
+				return false;
+			}
+
+			backend.map_resource(previous_entities[i], mapped_previous_entities[i]);
+			backend.map_resource(previous_bones[i], mapped_previous_bones[i]);
 		}
 
 		normals			= create_texture(format_e::r16g16b16a16_sfloat, "gi_normals");
-		motion			= create_texture(format_e::r16g16_sfloat, "gi_motion");
 		history_depth	= create_texture(format_e::r32_sfloat, "gi_history_depth");
 		history_normals = create_texture(format_e::r16g16b16a16_sfloat, "gi_history_normals");
 		diffuse			= create_texture(format_e::r16g16b16a16_sfloat, "gi_diffuse");
 		specular		= create_texture(format_e::r16g16b16a16_sfloat, "gi_specular");
+
+		texture_desc_t motion_desc{
+			.texture_format = format_e::r16g16_sfloat,
+			.initial_states = resource_state_non_ps_resource,
+			.size			= size,
+			.flags			= tf_is_2d | tf_sampled | tf_render_target,
+			.views			= {{.type = view_type::sampled}, {.type = view_type::render_target}},
+			.view_count		= 2,
+		};
+
+		motion_desc.set_name("gi_motion");
+		motion = backend.create_texture(motion_desc);
+
+		if (motion.is_null())
+		{
+			SFG_ERR("Failed to create GI motion texture");
+			return false;
+		}
 
 		texture_desc_t history_light_desc{
 			.texture_format = format_e::r16g16b16a16_sfloat,
@@ -92,8 +151,10 @@ namespace sfg
 			.views			= {{.type = view_type::sampled}, {.type = view_type::gpu_write}, {.type = view_type::render_target}},
 			.view_count		= 3,
 		};
+
 		history_light_desc.set_name("gi_history_light");
 		history_light = backend.create_texture(history_light_desc);
+
 		if (history_light.is_null())
 		{
 			SFG_ERR("Failed to create GI lighting history texture");
@@ -113,8 +174,10 @@ namespace sfg
 			.view_count	  = 2,
 			.array_length = 6,
 		};
+
 		environment_desc.set_name("gi_environment");
 		environment = backend.create_texture(environment_desc);
+
 		if (environment.is_null())
 		{
 			SFG_ERR("Failed to create GI environment texture");
@@ -122,6 +185,7 @@ namespace sfg
 		}
 
 		const gfx_handle_t textures[] = {normals, motion, history_depth, history_normals, history_light, diffuse, specular, environment};
+
 		for (gfx_handle_t texture : textures)
 			if (texture.is_null())
 				return false;
@@ -139,6 +203,7 @@ namespace sfg
 
 		gfx_backend&	   backend	  = gfx_backend::get();
 		const gfx_handle_t textures[] = {normals, motion, history_depth, history_normals, history_light, diffuse, specular, environment};
+
 		for (gfx_handle_t texture : textures)
 			if (!texture.is_null())
 				backend.destroy_texture(texture);
@@ -147,10 +212,70 @@ namespace sfg
 		{
 			if (!commands[i].is_null())
 				backend.destroy_command_buffer(commands[i]);
+
 			if (!history_commands[i].is_null())
 				backend.destroy_command_buffer(history_commands[i]);
+
 			if (!constants[i].is_null())
 				backend.destroy_resource(constants[i]);
+
+			if (!previous_entities[i].is_null())
+				backend.destroy_resource(previous_entities[i]);
+
+			if (!previous_bones[i].is_null())
+				backend.destroy_resource(previous_bones[i]);
+		}
+	}
+
+	void stock_world_renderer_gi_state_t::prepare_motion(const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index)
+	{
+		ZoneScoped;
+
+		auto* entities = reinterpret_cast<stock_world_renderer_gpu_entity_previous_t*>(mapped_previous_entities[frame_index]);
+		auto* bones	   = reinterpret_cast<stock_world_renderer_gpu_bone_previous_t*>(mapped_previous_bones[frame_index]);
+
+		// match the last rendered pose, independently of snapshot ordering
+		for (u32 i = 0; i < snapshot.entities.size(); ++i)
+		{
+			auto [it, inserted]		   = entity_history.try_emplace(snapshot.entities[i].guid);
+			entity_history_t& previous = it->second;
+			const bool		  valid	   = !inserted && history_valid && previous.seen == frame - 1;
+			entities[i].model		   = valid ? previous.gpu.model : prep_data.entities[i].model;
+			previous.gpu.model		   = prep_data.entities[i].model;
+			previous.seen			   = frame;
+		}
+
+		for (const stock_world_renderer_skin_t& skin : snapshot.skins)
+		{
+			entity_history_t& previous		= entity_history.at(snapshot.entities[skin.entity_index].guid);
+			const bool		  same_mesh		= previous.skin.vertex_buffer == skin.vertex_buffer;
+			const bool		  same_skeleton = previous.skin.skeleton == skin.skeleton && previous.skin.bone_count == skin.bone_count;
+			const bool		  valid			= history_valid && previous.skin_seen == frame - 1 && same_mesh && same_skeleton;
+
+			if (valid)
+				SFG_MEMCPY(bones + skin.bone_offset, bone_history.data() + previous.skin.bone_offset, sizeof(stock_world_renderer_gpu_bone_previous_t) * skin.bone_count);
+			else
+			{
+				for (u32 i = skin.bone_offset; i < skin.bone_offset + skin.bone_count; ++i)
+					bones[i].model = mat4x3_t::from_matrix4x4(snapshot.bones[i].gpu_bone.model);
+			}
+
+			previous.skin	   = skin;
+			previous.skin_seen = frame;
+		}
+
+		// keep the current pose only after all previous bone ranges have been read
+		bone_history.resize(snapshot.bones.size());
+
+		for (u32 i = 0; i < snapshot.bones.size(); ++i)
+			bone_history[i].model = mat4x3_t::from_matrix4x4(snapshot.bones[i].gpu_bone.model);
+
+		for (auto it = entity_history.begin(); it != entity_history.end();)
+		{
+			if (it->second.seen != frame)
+				entity_history.erase(it++);
+			else
+				++it;
 		}
 	}
 

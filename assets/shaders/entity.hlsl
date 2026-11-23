@@ -24,6 +24,11 @@
 //  in GAME-LINKING-EXCEPTION.md.
 // -------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
+struct gpu_entity_previous
+{
+    column_major float3x4 model;
+};
+
 struct gpu_entity
 {
     column_major float3x4 model;

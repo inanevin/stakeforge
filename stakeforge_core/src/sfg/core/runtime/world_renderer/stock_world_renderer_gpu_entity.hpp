@@ -27,6 +27,13 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	struct stock_world_renderer_gpu_entity_previous_t
+	{
+		mat4x3_t model = mat4x3_t::identity;
+	};
+
+	static_assert(sizeof(stock_world_renderer_gpu_entity_previous_t) == 48);
+
 	struct stock_world_renderer_gpu_entity_t
 	{
 		mat4x3_t model		   = mat4x3_t::identity;

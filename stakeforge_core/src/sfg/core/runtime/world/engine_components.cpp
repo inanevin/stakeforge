@@ -1815,6 +1815,10 @@ namespace sfg
 						{.name = "depth", .display_name = "Depth"},
 						{.name = "normals_world", .display_name = "Normals World"},
 						{.name = "emissive", .display_name = "Emissive"},
+						{
+							.name		  = "motion_vectors",
+							.display_name = "Motion Vectors",
+						},
 					},
 				.type_id   = type_id_t<environment_debug_view_e>::value,
 				.size	   = sizeof(environment_debug_view_e),

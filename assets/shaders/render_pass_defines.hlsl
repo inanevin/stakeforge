@@ -31,6 +31,7 @@
 #define SFG_RENDER_PASS_SPECIFIC sfg_constant_rp4
 #define SFG_RENDER_PASS_FOG sfg_constant_rp5
 #define SFG_RENDER_PASS_MESH_INSTANCES sfg_constant_rp6
+#define SFG_RENDER_PASS_GI sfg_constant_rp7
 
 static const uint SFG_RENDER_PASS_VIEW_FLAG_SAMPLE_REFLECTIONS = 1u << 0;
 static const uint SFG_RENDER_PASS_VIEW_FLAG_SAMPLE_FOG = 1u << 1;
@@ -98,7 +99,7 @@ struct render_pass_data_deferred_lighting
     float gi_diffuse_intensity;
     float gi_specular_intensity;
     float gi_probe_contribution;
-    uint gi_padding;
+    uint gi_motion_index;
 };
 
 static const uint SFG_ENVIRONMENT_DEBUG_VIEW_NONE = 0u;
@@ -113,3 +114,4 @@ static const uint SFG_ENVIRONMENT_DEBUG_VIEW_METALLIC = 8u;
 static const uint SFG_ENVIRONMENT_DEBUG_VIEW_DEPTH = 9u;
 static const uint SFG_ENVIRONMENT_DEBUG_VIEW_NORMALS_WORLD = 10u;
 static const uint SFG_ENVIRONMENT_DEBUG_VIEW_EMISSIVE = 11u;
+static const uint SFG_ENVIRONMENT_DEBUG_VIEW_MOTION_VECTORS = 12u;

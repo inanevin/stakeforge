@@ -39,5 +39,6 @@ namespace sfg
 		depth,
 		normals_world,
 		emissive,
+		motion_vectors,
 	};
 }

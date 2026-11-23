@@ -522,7 +522,7 @@ namespace sfg
 
 		backend.cmd_barrier(cmd, {.barriers = begin_barriers, .barrier_count = 4});
 
-		const render_pass_color_attachment_t color_attachments[4] = {
+		render_pass_color_attachment_t color_attachments[5] = {
 			{
 				.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f),
 				.texture	 = gbuffer_albedo,
@@ -553,7 +553,13 @@ namespace sfg
 			},
 		};
 
+		const bool gi_active = ctx.get_gi_context().is_active();
+
+		if (gi_active)
+			ctx.get_gi_context().prepare_motion(cmd, color_attachments[4], frame_index);
+
 		BEGIN_DEBUG_EVENT((&backend), cmd, "world_gbuffer");
+
 		backend.cmd_begin_render_pass_depth_read_only(cmd,
 													  {
 														  .color_attachments = color_attachments,
@@ -568,7 +574,7 @@ namespace sfg
 																  .stencil_store_op = store_op::none,
 																  .view_index		= 1,
 															  },
-														  .color_attachment_count = 4,
+														  .color_attachment_count = static_cast<u8>(gi_active ? 5 : 4),
 													  });
 
 		const vec2u16_t size = ctx.get_core_context().get_size();
@@ -582,7 +588,7 @@ namespace sfg
 
 		const stock_world_renderer_prep_view_t& prep_view = prep_data.views[0];
 
-		draw_queue(cmd, ctx, ss, prep_data.get_opaque_queue(prep_view), stock_world_renderer_pass_flags_gbuffer, shader_variant_flags_gbuffer, frame_index);
+		draw_queue(cmd, ctx, ss, prep_data.get_opaque_queue(prep_view), stock_world_renderer_pass_flags_gbuffer, shader_variant_flags_gbuffer | (gi_active ? shader_variant_flags_gi : 0), frame_index);
 
 		backend.cmd_end_render_pass(cmd, {});
 		END_DEBUG_EVENT((&backend), cmd);
@@ -615,6 +621,10 @@ namespace sfg
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = end_barriers, .barrier_count = 4});
+
+		if (gi_active)
+			ctx.get_gi_context().finish_motion(cmd);
+
 		backend.close_command_buffer(cmd);
 	}
 

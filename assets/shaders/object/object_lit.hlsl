@@ -29,6 +29,9 @@
 #include "entity.hlsl"
 #include "normal.hlsl"
 #include "bone.hlsl"
+#if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
+#include "motion.hlsl"
+#endif
 #include "render_pass_defines.hlsl"
 #include "lighting/light.hlsl"
 #include "lighting/clustered_lighting.hlsl"
@@ -96,6 +99,10 @@ struct vs_output
 {
     float4 pos : SV_POSITION;
     float3 world_pos : TEXCOORD0;
+#if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
+    float4 current_clip : TEXCOORD6;
+    float4 previous_clip : TEXCOORD7;
+#endif
     float3 world_norm : TEXCOORD1;
     float3 world_tan : TEXCOORD2;
     float3 world_bit : TEXCOORD3;
@@ -117,6 +124,12 @@ vs_output VSMain(vs_input IN, uint instance_id : SV_InstanceID)
     mesh_instance_data instance = instances[sfg_constant_obj0 + instance_id];
     gpu_entity entity = entity_buffer[instance.entity_index];
 
+#if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
+    gi_prepare_data gi_data = sfg_get_cbv<gi_prepare_data>(SFG_RENDER_PASS_GI);
+    StructuredBuffer<gpu_entity_previous> previous_entities = sfg_get_ssbo<gpu_entity_previous>(gi_data.previous_entities);
+    float4 previous_obj_pos = float4(IN.pos, 1.0);
+#endif
+
     float4 obj_pos;
 #ifndef USE_ZPREPASS
     float3 obj_norm;
@@ -128,6 +141,10 @@ vs_output VSMain(vs_input IN, uint instance_id : SV_InstanceID)
     StructuredBuffer<gpu_bone> bone_buffer = sfg_get_ssbo<gpu_bone>(SFG_RENDER_PASS_BONES);
 
     float4 skinned_pos = float4(0, 0, 0, 0);
+#if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
+    StructuredBuffer<gpu_bone_previous> previous_bones = sfg_get_ssbo<gpu_bone_previous>(gi_data.previous_bones);
+    previous_obj_pos = 0.0;
+#endif
 #ifndef USE_ZPREPASS
     float3 skinned_normal = float3(0, 0, 0);
     float3 skinned_tangent = float3(0, 0, 0);
@@ -141,6 +158,10 @@ vs_output VSMain(vs_input IN, uint instance_id : SV_InstanceID)
         float4x4 bone_mat = bone_buffer[bone_index].bone;
 
         skinned_pos += mul(bone_mat, float4(IN.pos, 1.0)) * weight;
+#if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
+        previous_obj_pos.xyz += mul(previous_bones[bone_index].bone, float4(IN.pos, 1.0)) * weight;
+        previous_obj_pos.w += weight;
+#endif
 #ifndef USE_ZPREPASS
         skinned_normal += mul((float3x3)bone_mat, IN.normal) * weight;
         skinned_tangent += mul((float3x3)bone_mat, IN.tangent.xyz) * weight;
@@ -162,6 +183,11 @@ vs_output VSMain(vs_input IN, uint instance_id : SV_InstanceID)
 
     float3 world_pos = mul(entity.model, obj_pos);
     OUT.pos = mul(view_data.view_proj, float4(world_pos, 1.0));
+#if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
+    float3 previous_world_pos = mul(previous_entities[instance.entity_index].model, previous_obj_pos);
+    OUT.current_clip = OUT.pos;
+    OUT.previous_clip = gi_data.reset_history != 0 ? OUT.pos : mul(gi_data.previous_view_proj, float4(previous_world_pos, 1.0));
+#endif
     OUT.uv = IN.uv;
 #ifdef WRITE_ID
     OUT.entity_id = instance.entity_id;
@@ -303,6 +329,9 @@ struct ps_output
     float4 rt1 : SV_Target1;
     float4 rt2 : SV_Target2;
     float4 rt3 : SV_Target3;
+#ifdef SFG_GI_FEEDBACK
+    float2 motion : SV_Target4;
+#endif
 };
 
 ps_output PSMain(vs_output IN, bool is_front_face : SV_IsFrontFace)
@@ -321,6 +350,9 @@ ps_output PSMain(vs_output IN, bool is_front_face : SV_IsFrontFace)
     OUT.rt2 = float4(surface.ambient_occlusion, surface.roughness, surface.metallic, 0.0);
     OUT.rt3 = float4(surface.emissive, 1.0);
 
+#ifdef SFG_GI_FEEDBACK
+    OUT.motion = get_motion_vector(IN.current_clip, IN.previous_clip);
+#endif
     return OUT;
 }
 

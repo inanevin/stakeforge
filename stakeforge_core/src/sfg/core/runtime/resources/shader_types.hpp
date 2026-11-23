@@ -54,6 +54,7 @@ namespace sfg
 
 	enum shader_variant_flags_e
 	{
+		shader_variant_flags_gi							  = 1 << 16,
 		shader_variant_flags_skinned					  = 1 << 0,
 		shader_variant_flags_alpha_cutoff				  = 1 << 1,
 		shader_variant_flags_z_prepass					  = 1 << 2,
