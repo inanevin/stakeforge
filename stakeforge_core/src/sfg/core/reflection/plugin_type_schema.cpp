@@ -42,7 +42,6 @@ namespace sfg
 				text_size += std::strlen(text) + 1 + sizeof(u32);
 		};
 
-		count_text(descriptor.name);
 		count_text(descriptor.display_name);
 		count_text(descriptor.category);
 		count_text(descriptor.tooltip);

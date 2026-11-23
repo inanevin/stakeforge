@@ -40,9 +40,11 @@ namespace sfg
 		brixelizer_gi_settings_t& gi = rendering.gi;
 		if (!std::isfinite(gi.voxel_size))
 			gi.voxel_size = brixelizer_gi_settings_t{}.voxel_size;
-		gi.voxel_size		   = math::clamp(gi.voxel_size, 0.01f, 10.0f);
-		gi.cascade_count	   = math::clamp<u8>(gi.cascade_count, 1, brixelizer_gi_settings_t::MAX_CASCADES);
-		gi.max_bricks_per_bake = math::clamp(gi.max_bricks_per_bake, 1u, 1u << 18);
+		gi.voxel_size			   = math::clamp(gi.voxel_size, 0.01f, 10.0f);
+		gi.cascade_count		   = math::clamp<u8>(gi.cascade_count, 1, brixelizer_gi_settings_t::MAX_CASCADES);
+		gi.max_bricks_per_bake	   = math::clamp(gi.max_bricks_per_bake, 1u, 1u << 18);
+		gi.max_triangle_references = math::clamp(gi.max_triangle_references, 1u, 64u << 20);
+		gi.triangle_swap_size_mb   = math::clamp(gi.triangle_swap_size_mb, 1u, 1024u);
 		if (gi.resolution >= gi_resolution_e::count)
 			gi.resolution = gi_resolution_e::half;
 
@@ -218,6 +220,30 @@ namespace sfg
 						.flags			   = reflected_field_flag_clamped,
 						.min_clamp		   = 1.0f,
 						.max_clamp		   = static_cast<f32>(1u << 18),
+						.clamp_granularity = 1.0f,
+						.type			   = reflected_value_type_e::u32,
+					},
+					{
+						.name			   = "max_triangle_references",
+						.display_name	   = "Max Triangle References",
+						.tooltip		   = "Maximum triangle-to-voxel reference count per geometry update, not a byte size. More references increase scratch memory. Reopen the world to apply.",
+						.offset			   = offsetof(brixelizer_gi_settings_t, max_triangle_references),
+						.size			   = sizeof(u32),
+						.flags			   = reflected_field_flag_clamped,
+						.min_clamp		   = 1.0f,
+						.max_clamp		   = static_cast<f32>(64u << 20),
+						.clamp_granularity = 1.0f,
+						.type			   = reflected_value_type_e::u32,
+					},
+					{
+						.name			   = "triangle_swap_size_mb",
+						.display_name	   = "Triangle Swap Size (MiB)",
+						.tooltip		   = "Triangle storage budget per geometry update in MiB. Allocated as part of GI scratch memory. Reopen the world to apply.",
+						.offset			   = offsetof(brixelizer_gi_settings_t, triangle_swap_size_mb),
+						.size			   = sizeof(u32),
+						.flags			   = reflected_field_flag_clamped,
+						.min_clamp		   = 1.0f,
+						.max_clamp		   = 1024.0f,
 						.clamp_granularity = 1.0f,
 						.type			   = reflected_value_type_e::u32,
 					},

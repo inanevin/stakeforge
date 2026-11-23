@@ -26,9 +26,23 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/math/vec2u16.hpp"
 #include "core/math/vec2f.hpp"
 #include "core/math/math.hpp"
+#include "core/runtime/world/directional_shadow_settings.hpp"
 
 namespace sfg
 {
+	f32 shadow_util_t::get_directional_split_depth(const directional_shadow_settings_t& settings, f32 near_plane, f32 far_plane, u8 split_index, u8 cascade_count)
+	{
+		if (split_index == 0)
+			return near_plane;
+		if (split_index == cascade_count)
+			return far_plane;
+		if (settings.use_manual_cascade_splits)
+			return math::lerp(near_plane, far_plane, settings.manual_cascade_splits[split_index - 1]);
+
+		const f32 ratio = static_cast<f32>(split_index) / cascade_count;
+		return math::lerp(near_plane + (far_plane - near_plane) * ratio, near_plane * std::pow(far_plane / near_plane, ratio), settings.cascade_split_lambda);
+	}
+
 	void shadow_util_t::get_world_space_ndc(const mat4x4_t& inv_view_proj, inplace_vector_t<vec4f_t, 8>& out_world_space, vec3f_t& out_center)
 	{
 		for (u8 x = 0; x < 2; x++)
@@ -57,11 +71,12 @@ namespace sfg
 														const vec3f_t&						receiver_center,
 														const vec2u16_t&					resolution,
 														f32									caster_extrusion,
+														u8									filter_radius,
 														vec2f_t&							out_texel_size,
 														f32&								out_near_plane,
 														f32&								out_far_plane)
 	{
-		constexpr u16 CASCADE_GUARD_TEXELS		  = 2;
+		const u16	  cascade_guard_texels		  = static_cast<u16>(filter_radius + 1);
 		constexpr f32 CASCADE_RADIUS_QUANTIZATION = 16.0f;
 		constexpr f32 CASCADE_DEPTH_GUARD		  = 1.0f;
 
@@ -73,8 +88,8 @@ namespace sfg
 		// rotation and suppresses tiny floating-point changes in the reconstructed corners.
 		receiver_radius = math::ceil(receiver_radius * CASCADE_RADIUS_QUANTIZATION) / CASCADE_RADIUS_QUANTIZATION;
 
-		const u16 usable_width	 = math::max<u16>(1, resolution.x > CASCADE_GUARD_TEXELS * 2 ? resolution.x - CASCADE_GUARD_TEXELS * 2 : 1);
-		const u16 usable_height	 = math::max<u16>(1, resolution.y > CASCADE_GUARD_TEXELS * 2 ? resolution.y - CASCADE_GUARD_TEXELS * 2 : 1);
+		const u16 usable_width	 = math::max<u16>(1, resolution.x > cascade_guard_texels * 2 ? resolution.x - cascade_guard_texels * 2 : 1);
+		const u16 usable_height	 = math::max<u16>(1, resolution.y > cascade_guard_texels * 2 ? resolution.y - cascade_guard_texels * 2 : 1);
 		const f32 guarded_radius = receiver_radius * math::max(static_cast<f32>(resolution.x) / usable_width, static_cast<f32>(resolution.y) / usable_height);
 
 		out_texel_size = {guarded_radius * 2.0f / math::max<f32>(resolution.x, 1.0f), guarded_radius * 2.0f / math::max<f32>(resolution.y, 1.0f)};

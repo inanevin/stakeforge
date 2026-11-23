@@ -49,8 +49,8 @@ struct gpu_shadow_view
 	float4 params2;
 	uint texture_index;
 	uint slice;
-	uint type;
-	uint pad;
+	uint filter_radius;
+	float cascade_blend_fraction;
 };
 
 static const uint SFG_GPU_REFLECTION_PROBE_FLAG_GLOBAL = 1u << 0;
@@ -162,7 +162,7 @@ float2 ndc_to_uv(float2 ndc_xy) { return ndc_xy * 0.5f + 0.5f; }
 
 static const float g_depth_bias_base   = 0.0001f;   // base receiver bias (world->light clip->depth)
 static const float g_normal_bias_scale = 0.01f;     // scales with slope (bigger -> fewer acne, more peter-panning)
-static const int   g_pcf_radius        = 1;         // 0: 1 tap, 1: 3x3, 2: 5x5
+// 0: 1 tap, 1: 3x3, 2: 5x5
 static const float g_cascade_blend     = 0.5f;      // optional cross-fade width in normalized depth (0 = off)
 
 // Normal/slope-based bias term (NoL-aware).
@@ -182,10 +182,10 @@ float pcf_cascade(int radius, Texture2DArray shadow_map, SamplerComparisonState 
     float taps = 0.0f;
     float accum = 0.0f;
 
-    [unroll]
+    [loop]
     for (int dy = -r; dy <= +r; ++dy)
     {
-        [unroll]
+        [loop]
         for (int dx = -r; dx <= +r; ++dx)
         {
             float2 offs = float2(dx, dy) * texel;
@@ -204,10 +204,10 @@ float pcf(int radius, Texture2D shadow_map, SamplerComparisonState smp, float2 u
     float taps = 0.0f;
     float accum = 0.0f;
 
-    [unroll]
+    [loop]
     for (int dy = -r; dy <= +r; ++dy)
     {
-        [unroll]
+        [loop]
         for (int dx = -r; dx <= +r; ++dx)
         {
             float2 offs = float2(dx, dy) * texel;
@@ -226,7 +226,7 @@ float sample_cascade_shadow(
     float3         N,
     float3         L,
     int            slice,
-    float2         shadow_resolution, float texel_world, float inv_depth_range, float depth_bias, float normal_bias)
+    float2         shadow_resolution, float texel_world, float inv_depth_range, float depth_bias, float normal_bias, int filter_radius = 1)
 {
 
     // Transform world position into light clip space
@@ -235,7 +235,7 @@ float sample_cascade_shadow(
     float3 ndc = clip.xyz / clip.w;
     float2 uv = ndc_to_uv(ndc.xy);
     float2 texel = 1.0f / shadow_resolution;
-	float2 kernel_guard = (float(g_pcf_radius) + 0.5f) * texel;
+	float2 kernel_guard = (float(filter_radius) + 0.5f) * texel;
 	if (ndc.z < 0.0f || ndc.z > 1.0f || any(uv < kernel_guard) || any(uv > 1.0f - kernel_guard)) return 1.0f;
 	uv.y = 1.0 - uv.y;
 
@@ -252,13 +252,13 @@ float sample_cascade_shadow(
 	float compare_depth = ndc.z - (depth_bias + normal_bias * (1.0f - NoL)) * bias_to_depth;
 
      // Single tap (fast path)
-    if (g_pcf_radius == 0)
+    if (filter_radius == 0)
     {
         float val = shadow_map.SampleCmpLevelZero(smp, float3(uv, slice), compare_depth);
         return val;
     }
 
-    return pcf_cascade(g_pcf_radius, shadow_map, smp, uv, slice, compare_depth, texel);
+    return pcf_cascade(filter_radius, shadow_map, smp, uv, slice, compare_depth, texel);
 }
 
 float sample_shadow_cone(Texture2D shadow_map,
@@ -269,7 +269,7 @@ float sample_shadow_cone(Texture2D shadow_map,
     float3         L,
     float3 light_forward,
     float2         shadow_resolution,
-    float cos_outer, float depth_bias, float normal_bias
+    float cos_outer, float depth_bias, float normal_bias, int filter_radius
     )
 {
     float cos_theta = dot(normalize(-L), normalize(light_forward));
@@ -293,13 +293,13 @@ float sample_shadow_cone(Texture2D shadow_map,
 
     float compare_depth = ndc.z - receiver_bias * 0.1;
 
-    if (g_pcf_radius == 0)
+    if (filter_radius == 0)
     {
         float val = shadow_map.SampleCmpLevelZero(smp, uv, compare_depth);
         return val;
     }
 
-    return pcf(g_pcf_radius, shadow_map, smp, uv,  compare_depth, texel);
+    return pcf(filter_radius, shadow_map, smp, uv,  compare_depth, texel);
 }
 
 float depth01_from_eyeZ(float z_eye, float nearZ, float farZ)
@@ -352,17 +352,17 @@ float sample_cascade_shadow_blend(
     float2         shadow_resolution,
     float          depth_linear,           // eye-linear 
     float          split_curr,             // end depth of current cascade
-    float          blend_width, float texel_world, float inv_depth_range, float depth_bias, float normal_bias)
+    float          blend_width, float texel_world, float inv_depth_range, float depth_bias, float normal_bias, int filter_radius = 1)
 {
     if (blend_width <= 0.0f || slice_next < 0)
     {
-        return sample_cascade_shadow(shadow_map, smp_shadow, light_space_matrix_curr, world_pos, N, L, slice_curr, shadow_resolution, texel_world, inv_depth_range, depth_bias, normal_bias);
+        return sample_cascade_shadow(shadow_map, smp_shadow, light_space_matrix_curr, world_pos, N, L, slice_curr, shadow_resolution, texel_world, inv_depth_range, depth_bias, normal_bias, filter_radius);
     }
 
     float a = saturate( (split_curr - depth_linear) / max(blend_width, 1e-6f) );
     // a=1 => fully current cascade, a=0 => transition to next
-    float s0 = sample_cascade_shadow(shadow_map, smp_shadow, light_space_matrix_curr, world_pos, N, L, slice_curr, shadow_resolution, texel_world, inv_depth_range, depth_bias, normal_bias);
-    float s1 = sample_cascade_shadow(shadow_map, smp_shadow, light_space_matrix_next, world_pos, N, L, slice_next, shadow_resolution, texel_world, inv_depth_range, depth_bias, normal_bias);
+    float s0 = sample_cascade_shadow(shadow_map, smp_shadow, light_space_matrix_curr, world_pos, N, L, slice_curr, shadow_resolution, texel_world, inv_depth_range, depth_bias, normal_bias, filter_radius);
+    float s1 = sample_cascade_shadow(shadow_map, smp_shadow, light_space_matrix_next, world_pos, N, L, slice_next, shadow_resolution, texel_world, inv_depth_range, depth_bias, normal_bias, filter_radius);
     
     return lerp(s1, s0, a);
 }
@@ -554,20 +554,21 @@ float3 evaluate_reflection_probe_diffuse(gpu_reflection_probe probe, float3 norm
 	return max(irradiance, 0.0.xxx);
 }
 
-float3 evaluate_reflection_probe_lighting(
+lighting_result evaluate_reflection_probe_lighting(
 	surface_lighting_data surface,
 	StructuredBuffer<gpu_reflection_probe> reflection_probe_buffer,
 	uint reflection_probe_count,
 	uint brdf_lut_index,
 	SamplerState reflection_sampler)
 {
+	lighting_result result = (lighting_result)0;
 	if (reflection_probe_count == 0 || brdf_lut_index == SFG_INVALID_GPU_INDEX)
-		return 0.0.xxx;
+		return result;
 
 	const uint probe_index = find_reflection_probe(surface.world_pos, reflection_probe_buffer, reflection_probe_count);
 
 	if (probe_index == SFG_INVALID_GPU_INDEX)
-		return 0.0.xxx;
+		return result;
 
 	const gpu_reflection_probe probe = reflection_probe_buffer[probe_index];
 	const float ndotv = saturate(dot(surface.normal, surface.view_direction));
@@ -612,7 +613,9 @@ float3 evaluate_reflection_probe_lighting(
 		specular = prefiltered * (fresnel * brdf.x + brdf.y) * probe.specular_intensity;
 	}
 
-	return diffuse + specular;
+	result.color = diffuse + specular;
+	result.diffuse = diffuse;
+	return result;
 }
 
 float evaluate_directional_shadow(
@@ -652,12 +655,13 @@ float evaluate_directional_shadow(
 		shadow_view.params1.z,
 		shadow_view.params1.w,
 		shadow_view.params2.x,
-		shadow_view.params2.y);
+		shadow_view.params2.y,
+		shadow_view.filter_radius);
 
 	// ease across cascade seams
-	if (cascade + 1 < light.shadow.y)
+	if (cascade + 1 < light.shadow.y && shadow_view.cascade_blend_fraction > 0.0)
 	{
-		const float blend_width = max((shadow_view.params0.y - shadow_view.params0.x) * 0.1, 0.001);
+		const float blend_width = max((shadow_view.params0.y - shadow_view.params0.x) * shadow_view.cascade_blend_fraction, 0.000001);
 		const float blend = saturate((depth_linear - (shadow_view.params0.y - blend_width)) / blend_width);
 
 		if (blend > 0.0)
@@ -675,7 +679,8 @@ float evaluate_directional_shadow(
 				next_shadow_view.params1.z,
 				next_shadow_view.params1.w,
 				next_shadow_view.params2.x,
-				next_shadow_view.params2.y);
+				next_shadow_view.params2.y,
+				next_shadow_view.filter_radius);
 
 			shadow = lerp(shadow, next_shadow, blend);
 		}
@@ -741,12 +746,13 @@ float evaluate_spot_shadow(
 		1.0 / shadow_view.params1.xy,
 		cos_outer,
 		shadow_view.params2.x,
-		shadow_view.params2.y);
+		shadow_view.params2.y,
+		shadow_view.filter_radius);
 
 	return lerp(1.0, shadow, shadow_view.params2.z);
 }
 
-float3 evaluate_directional_light(
+lighting_result evaluate_directional_light(
 	gpu_light light,
 	surface_lighting_data surface,
 	float4x4 view,
@@ -767,7 +773,7 @@ float3 evaluate_directional_light(
 		radiance);
 }
 
-float3 evaluate_point_light(
+lighting_result evaluate_point_light(
 	gpu_light light,
 	surface_lighting_data surface,
 	StructuredBuffer<gpu_shadow_view> shadow_buffer,
@@ -792,7 +798,7 @@ float3 evaluate_point_light(
 		radiance);
 }
 
-float3 evaluate_spot_light(
+lighting_result evaluate_spot_light(
 	gpu_light light,
 	surface_lighting_data surface,
 	StructuredBuffer<gpu_shadow_view> shadow_buffer,
@@ -840,7 +846,7 @@ float evaluate_area_shadow(
 
 	const float3 ndc = clip.xyz / clip.w;
 	float2 uv = ndc_to_uv(ndc.xy);
-	const float2 kernel_guard = (float(g_pcf_radius) + 0.5) * shadow_view.params1.xy;
+	const float2 kernel_guard = (float(shadow_view.filter_radius) + 0.5) * shadow_view.params1.xy;
 	if (ndc.z < 0.0 || ndc.z > 1.0 || any(uv < kernel_guard) || any(uv > 1.0 - kernel_guard))
 		return 1.0;
 	uv.y = 1.0 - uv.y;
@@ -851,18 +857,18 @@ float evaluate_area_shadow(
 	if (light.shadow.y > 1)
 	{
 		Texture2DArray shadow_map = sfg_get_texture<Texture2DArray>(shadow_view.texture_index);
-		shadow = pcf_cascade(g_pcf_radius, shadow_map, shadow_sampler, uv, shadow_view.slice, compare_depth, shadow_view.params1.xy);
+		shadow = pcf_cascade(shadow_view.filter_radius, shadow_map, shadow_sampler, uv, shadow_view.slice, compare_depth, shadow_view.params1.xy);
 	}
 	else
 	{
 		Texture2D shadow_map = sfg_get_texture<Texture2D>(shadow_view.texture_index);
-		shadow = pcf(g_pcf_radius, shadow_map, shadow_sampler, uv, compare_depth, shadow_view.params1.xy);
+		shadow = pcf(shadow_view.filter_radius, shadow_map, shadow_sampler, uv, compare_depth, shadow_view.params1.xy);
 	}
 
 	return lerp(1.0, shadow, shadow_view.params2.z);
 }
 
-float3 evaluate_area_light(
+lighting_result evaluate_area_light(
 	gpu_light light,
 	surface_lighting_data surface,
 	StructuredBuffer<gpu_shadow_view> shadow_buffer,
@@ -885,7 +891,7 @@ float3 evaluate_area_light(
 		radiance);
 }
 
-float3 evaluate_scene_lighting(
+lighting_result evaluate_scene_lighting(
 	surface_lighting_data surface,
 	scene_lighting_data scene,
 	StructuredBuffer<gpu_light> light_buffer,
@@ -897,35 +903,51 @@ float3 evaluate_scene_lighting(
 	surface.world_pos_ddx = ddx(surface.world_pos);
 	surface.world_pos_ddy = ddy(surface.world_pos);
 
-	float3 lighting = 0.0.xxx;
+	lighting_result lighting = (lighting_result)0;
 	uint light_offset = 0;
 
 	[loop]
 	for (uint i = 0; i < scene.light_counts.x; ++i)
-		lighting += evaluate_directional_light(light_buffer[light_offset + i], surface, scene.view, shadow_buffer, shadow_sampler);
+	{
+		const lighting_result contribution = evaluate_directional_light(light_buffer[light_offset + i], surface, scene.view, shadow_buffer, shadow_sampler);
+		lighting.color += contribution.color;
+		lighting.diffuse += contribution.diffuse;
+	}
 
 	light_offset += scene.light_counts.x;
 
 	[loop]
 	for (uint i = 0; i < scene.light_counts.y; ++i)
-		lighting += evaluate_point_light(light_buffer[light_offset + i], surface, shadow_buffer, shadow_cube_sampler, cookie_sampler);
+	{
+		const lighting_result contribution = evaluate_point_light(light_buffer[light_offset + i], surface, shadow_buffer, shadow_cube_sampler, cookie_sampler);
+		lighting.color += contribution.color;
+		lighting.diffuse += contribution.diffuse;
+	}
 
 	light_offset += scene.light_counts.y;
 
 	[loop]
 	for (uint i = 0; i < scene.light_counts.z; ++i)
-		lighting += evaluate_spot_light(light_buffer[light_offset + i], surface, shadow_buffer, shadow_sampler, cookie_sampler);
+	{
+		const lighting_result contribution = evaluate_spot_light(light_buffer[light_offset + i], surface, shadow_buffer, shadow_sampler, cookie_sampler);
+		lighting.color += contribution.color;
+		lighting.diffuse += contribution.diffuse;
+	}
 
 	light_offset += scene.light_counts.z;
 
 	[loop]
 	for (uint i = 0; i < scene.light_counts.w; ++i)
-		lighting += evaluate_area_light(light_buffer[light_offset + i], surface, shadow_buffer, shadow_sampler, cookie_sampler);
+	{
+		const lighting_result contribution = evaluate_area_light(light_buffer[light_offset + i], surface, shadow_buffer, shadow_sampler, cookie_sampler);
+		lighting.color += contribution.color;
+		lighting.diffuse += contribution.diffuse;
+	}
 
 	return lighting;
 }
 
-float3 evaluate_clustered_scene_lighting(
+lighting_result evaluate_clustered_scene_lighting(
 	surface_lighting_data surface,
 	scene_lighting_data scene,
 	StructuredBuffer<gpu_light> light_buffer,
@@ -940,12 +962,16 @@ float3 evaluate_clustered_scene_lighting(
 	surface.world_pos_ddx = ddx(surface.world_pos);
 	surface.world_pos_ddy = ddy(surface.world_pos);
 
-	float3 lighting = 0.0.xxx;
+	lighting_result lighting = (lighting_result)0;
 
 	// directional lights still touch the whole view
 	[loop]
 	for (uint i = 0; i < scene.light_counts.x; ++i)
-		lighting += evaluate_directional_light(light_buffer[i], surface, scene.view, shadow_buffer, shadow_sampler);
+	{
+		const lighting_result contribution = evaluate_directional_light(light_buffer[i], surface, scene.view, shadow_buffer, shadow_sampler);
+		lighting.color += contribution.color;
+		lighting.diffuse += contribution.diffuse;
+	}
 
 	const uint point_light_end = scene.light_counts.x + scene.light_counts.y;
 	const uint spot_light_end = point_light_end + scene.light_counts.z;
@@ -957,12 +983,16 @@ float3 evaluate_clustered_scene_lighting(
 		const uint light_index = cluster_light_indices[cluster_light_offset + i];
 		const gpu_light light = light_buffer[light_index];
 
+		lighting_result contribution = (lighting_result)0;
 		if (light_index < point_light_end)
-			lighting += evaluate_point_light(light, surface, shadow_buffer, shadow_cube_sampler, cookie_sampler);
+			contribution = evaluate_point_light(light, surface, shadow_buffer, shadow_cube_sampler, cookie_sampler);
 		else if (light_index < spot_light_end)
-			lighting += evaluate_spot_light(light, surface, shadow_buffer, shadow_sampler, cookie_sampler);
+			contribution = evaluate_spot_light(light, surface, shadow_buffer, shadow_sampler, cookie_sampler);
 		else
-			lighting += evaluate_area_light(light, surface, shadow_buffer, shadow_sampler, cookie_sampler);
+			contribution = evaluate_area_light(light, surface, shadow_buffer, shadow_sampler, cookie_sampler);
+
+		lighting.color += contribution.color;
+		lighting.diffuse += contribution.diffuse;
 	}
 
 	return lighting;

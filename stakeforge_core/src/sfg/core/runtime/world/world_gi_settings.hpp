@@ -21,18 +21,32 @@ in GAME-LINKING-EXCEPTION.md.
 */
 #pragma once
 
-#include "core/common/size_definitions.hpp"
+#include "ecs_defs.hpp"
+#include "core/math/color.hpp"
 
 namespace sfg
 {
+	enum class gi_debug_view_e : u8
+	{
+		none,
+		diffuse_gi,
+		specular_gi,
+	};
+
 	struct world_gi_settings_t
 	{
-		f32 diffuse_intensity			 = 1.0f;
-		f32 specular_intensity			 = 1.0f;
-		f32 environment_map_intensity	 = 1.0f;
-		f32 max_ray_distance			 = 100.0f;
-		f32 diffuse_ray_pushoff			 = 0.5f;
-		f32 specular_ray_pushoff		 = 0.5f;
-		f32 specular_roughness_threshold = 0.9f;
+		entity_guid_t	environment_probe			 = NULL_ENTITY_GUID;
+		color_t			ambient_color				 = color_t::white;
+		f32				diffuse_intensity			 = 1.0f;
+		f32				specular_intensity			 = 1.0f;
+		f32				environment_map_intensity	 = 1.0f;
+		f32				probe_contribution			 = 1.0f;
+		f32				max_ray_distance			 = 100.0f;
+		f32				diffuse_ray_pushoff			 = 0.5f;
+		f32				specular_ray_pushoff		 = 0.5f;
+		f32				specular_roughness_threshold = 0.9f;
+		bool			use_separate_ambient		 = false;
+		bool			enabled						 = false;
+		gi_debug_view_e debug_view					 = gi_debug_view_e::none;
 	};
 }

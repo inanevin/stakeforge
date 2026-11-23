@@ -390,7 +390,8 @@ namespace sfg
 
 		const render_resources_t& render_resources = render_resources_t::get();
 		const shader_internals_t* sh			   = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/deferred_lighting.hlsl"_hs);
-		_shaders.lighting						   = render_resources.get_shader_hw(sh->psos[0]);
+		_shaders.lighting[0]					   = render_resources.get_shader_hw(sh->psos[0]);
+		_shaders.lighting[1]					   = render_resources.get_shader_hw(sh->psos[1]);
 		sh										   = resource_manager_t::get().find_internals<shader_internals_t>("shaders/post_combiner.hlsl"_hs);
 		_shaders.post_combiner					   = render_resources.get_shader_hw(sh->psos[0]);
 

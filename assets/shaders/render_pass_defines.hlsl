@@ -86,6 +86,7 @@ struct render_pass_data_fog
 
 struct render_pass_data_deferred_lighting
 {
+    float4 gi_ambient_color;
     uint gbuffer_albedo_index;
     uint gbuffer_normal_index;
     uint gbuffer_orm_index;
@@ -96,5 +97,6 @@ struct render_pass_data_deferred_lighting
     uint gi_debug;
     float gi_diffuse_intensity;
     float gi_specular_intensity;
-    uint2 gi_padding;
+    float gi_probe_contribution;
+    uint gi_padding;
 };

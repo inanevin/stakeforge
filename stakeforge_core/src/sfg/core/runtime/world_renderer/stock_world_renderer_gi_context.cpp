@@ -110,7 +110,7 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		_active = snapshot.environment.brixelizer_gi != 0;
+		_active = snapshot.environment.gi.enabled;
 
 		if (_failed)
 			return;
@@ -132,8 +132,7 @@ namespace sfg
 			return;
 		}
 
-		_state->debug_view = snapshot.environment.gi_debug;
-		_state->settings   = snapshot.environment.gi;
+		_state->settings = snapshot.environment.gi;
 
 		const stock_world_renderer_gi_state_t::prepare_data_t data{
 			.previous_view_proj = _state->history_valid ? _state->previous_projection * _state->previous_view : view.view_proj,
@@ -239,7 +238,7 @@ namespace sfg
 			auto* lighting					= reinterpret_cast<stock_world_renderer_render_pass_data_deferred_lighting_gpu_t*>(ctx.get_core_context().get_mapped_deferred_lighting_render_pass_data(frame_index));
 			lighting->gi_diffuse_index		= backend.get_texture_gpu_index(state.diffuse, 0);
 			lighting->gi_specular_index		= backend.get_texture_gpu_index(state.specular, 0);
-			lighting->gi_debug				= state.debug_view;
+			lighting->gi_debug				= static_cast<u32>(state.settings.debug_view);
 			lighting->gi_diffuse_intensity	= state.settings.diffuse_intensity;
 			lighting->gi_specular_intensity = state.settings.specular_intensity;
 		}
@@ -252,6 +251,24 @@ namespace sfg
 
 		state.previous_view		  = view.view;
 		state.previous_projection = view.proj;
+	}
+
+	void stock_world_renderer_gi_context_t::prepare_feedback(gfx_handle_t command, render_pass_color_attachment_t& attachment) const
+	{
+		const barrier_t barrier{
+			.from_states = resource_state_non_ps_resource,
+			.to_states	 = resource_state_render_target,
+			.texture	 = _state->history_light,
+			.flags		 = baf_is_texture,
+		};
+		gfx_backend::get().cmd_barrier(command, {.barriers = &barrier, .barrier_count = 1});
+		attachment = {
+			.clear_color = vec4f_t::zero,
+			.texture	 = _state->history_light,
+			.load_op	 = load_op::clear,
+			.store_op	 = store_op::store,
+			.view_index	 = 2,
+		};
 	}
 
 	void stock_world_renderer_gi_context_t::capture_history(const stock_world_renderer_context_t& ctx, u8 frame_index)
@@ -267,14 +284,11 @@ namespace sfg
 		backend.reset_command_buffer(command);
 
 		// save the opaque result now, before forward rendering changes it
-		const gfx_handle_t sources[]	   = {ctx.get_core_context().get_depth_texture(frame_index), state.normals, ctx.get_core_context().get_lighting_texture(frame_index)};
-		const gfx_handle_t destinations[]  = {state.history_depth, state.history_normals, state.history_light};
-		const u32		   source_states[] = {resource_state_depth_read | resource_state_ps_resource | resource_state_non_ps_resource, resource_state_non_ps_resource, resource_state_render_target};
-		for (u32 i = 0; i < 3; ++i)
+		const gfx_handle_t sources[]	   = {ctx.get_core_context().get_depth_texture(frame_index), state.normals};
+		const gfx_handle_t destinations[]  = {state.history_depth, state.history_normals};
+		const u32		   source_states[] = {resource_state_depth_read | resource_state_ps_resource | resource_state_non_ps_resource, resource_state_non_ps_resource};
+		for (u32 i = 0; i < 2; ++i)
 		{
-			if (i == 2 && state.debug_view != 0)
-				continue;
-
 			barrier_t barriers[] = {
 				{.from_states = source_states[i], .to_states = resource_state_copy_source, .texture = sources[i], .flags = baf_is_texture},
 				{.from_states = resource_state_non_ps_resource, .to_states = resource_state_copy_dest, .texture = destinations[i], .flags = baf_is_texture},
@@ -286,6 +300,14 @@ namespace sfg
 				std::swap(barrier.from_states, barrier.to_states);
 			backend.cmd_barrier(command, {.barriers = barriers, .barrier_count = 2});
 		}
+
+		const barrier_t feedback_barrier{
+			.from_states = resource_state_render_target,
+			.to_states	 = resource_state_non_ps_resource,
+			.texture	 = state.history_light,
+			.flags		 = baf_is_texture,
+		};
+		backend.cmd_barrier(command, {.barriers = &feedback_barrier, .barrier_count = 1});
 
 		const gfx_handle_t outputs[] = {state.diffuse, state.specular};
 		for (gfx_handle_t output : outputs)

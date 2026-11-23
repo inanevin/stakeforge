@@ -32,14 +32,14 @@ namespace sfg
 {
 	struct stock_world_renderer_gpu_shadow_view_t
 	{
-		mat4x4_t	view_proj	  = mat4x4_t::identity;
-		vec4f_t		params0		  = vec4f_t::zero;
-		vec4f_t		params1		  = vec4f_t::zero;
-		vec4f_t		params2		  = vec4f_t::zero;
-		gpu_index_t texture_index = NULL_GPU_INDEX;
-		u32			slice		  = 0;
-		u32			type		  = 0;
-		u32			pad			  = 0;
+		mat4x4_t	view_proj			   = mat4x4_t::identity;
+		vec4f_t		params0				   = vec4f_t::zero;
+		vec4f_t		params1				   = vec4f_t::zero;
+		vec4f_t		params2				   = vec4f_t::zero;
+		gpu_index_t texture_index		   = NULL_GPU_INDEX;
+		u32			slice				   = 0;
+		u32			filter_radius		   = 1;
+		f32			cascade_blend_fraction = 0.1f;
 	};
 
 	struct stock_world_renderer_shadow_view_t

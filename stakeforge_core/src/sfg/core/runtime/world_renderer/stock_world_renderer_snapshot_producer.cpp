@@ -354,8 +354,6 @@ namespace sfg
 				snapshot.environment.intensity			   = environment.intensity;
 				snapshot.environment.ambient_color		   = environment.ambient_color.to_vector();
 				snapshot.environment.debug_cluster_heatmap = environment.debug_cluster_heatmap;
-				snapshot.environment.brixelizer_gi		   = environment.brixelizer_gi;
-				snapshot.environment.gi_debug			   = environment.gi_debug;
 				snapshot.environment.gi					   = environment.gi;
 
 				const resource_entry_t* material_entry = rm.find_entry(environment.skybox_material);
@@ -452,6 +450,7 @@ namespace sfg
 					.area_width				 = light.area_size.x,
 					.area_height			 = light.area_size.y,
 					.area_shadow_fov_degrees = light.area_shadow_fov_degrees,
+					.directional_shadows	 = light.directional_shadows,
 					.shadow_near_plane		 = light.shadow_near_plane,
 					.shadow_bias			 = light.shadow_bias,
 					.shadow_normal_bias		 = light.shadow_normal_bias,
@@ -462,6 +461,8 @@ namespace sfg
 					.shadow_cascade_count	 = light.shadow_cascade_count,
 					.cast_shadows			 = light.cast_shadows,
 				});
+				if (light.type == light_type_e::directional)
+					snapshot.lights.back().directional_shadows.normalize();
 			}
 		}
 
@@ -481,6 +482,12 @@ namespace sfg
 
 				const component_system_transform_t& transform		 = row.get<component_system_transform_t>(0);
 				const component_reflection_probe_t& reflection_probe = row.get<component_reflection_probe_t>(2);
+
+				if (snapshot.environment.gi.environment_probe != NULL_ENTITY_GUID)
+				{
+					if (world.get_entity_guid(row.id) == snapshot.environment.gi.environment_probe)
+						snapshot.environment.gi_environment_probe_id = row.id;
+				}
 
 				snapshot.reflection_probes.push_back({
 					.prev_rot				= transform.prev_abs_rot,

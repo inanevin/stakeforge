@@ -218,7 +218,7 @@ struct material_surface
     float metallic;
 };
 
-material_surface sample_material_surface(vs_output IN, material_data mat_data)
+material_surface sample_material_surface(vs_output IN, material_data mat_data, bool is_front_face)
 {
     Texture2D tex_normal = sfg_get_texture<Texture2D>(sfg_constant_mat2);
     Texture2D tex_orm = sfg_get_texture<Texture2D>(sfg_constant_mat3);
@@ -244,6 +244,7 @@ material_surface sample_material_surface(vs_output IN, material_data mat_data)
     material_surface surface;
     surface.albedo = sample_albedo(IN, mat_data);
     surface.normal = normalize(mul(tangent_normal, tbn));
+    surface.normal = is_front_face ? surface.normal : -surface.normal;
     surface.emissive = tex_emissive.Sample(sampler_emissive, IN.uv * emissive_tiling + emissive_offset).rgb * mat_data.emissive_factor.rgb;
     surface.ambient_occlusion = saturate(orm.r * mat_data.ao_multiplier);
     surface.roughness = saturate(orm.g * mat_data.roughness_multiplier);
@@ -304,10 +305,10 @@ struct ps_output
     float4 rt3 : SV_Target3;
 };
 
-ps_output PSMain(vs_output IN)
+ps_output PSMain(vs_output IN, bool is_front_face : SV_IsFrontFace)
 {
     material_data mat_data = sfg_get_cbv<material_data>(sfg_constant_mat0);
-    material_surface surface = sample_material_surface(IN, mat_data);
+    material_surface surface = sample_material_surface(IN, mat_data, is_front_face);
 
 #ifdef USE_ALPHA_CUTOFF
     if (surface.albedo.a < mat_data.alpha_cutoff)
@@ -325,7 +326,7 @@ ps_output PSMain(vs_output IN)
 
 #else
 
-float4 PSMain(vs_output IN) : SV_TARGET
+float4 PSMain(vs_output IN, bool is_front_face : SV_IsFrontFace) : SV_TARGET
 {
     render_pass_data_view view_data = sfg_get_cbv<render_pass_data_view>(SFG_RENDER_PASS_VIEW);
     render_pass_data_lighting lighting_data = sfg_get_cbv<render_pass_data_lighting>(SFG_RENDER_PASS_LIGHTING);
@@ -336,7 +337,7 @@ float4 PSMain(vs_output IN) : SV_TARGET
     StructuredBuffer<gpu_light_cluster> cluster_buffer = sfg_get_ssbo<gpu_light_cluster>(lighting_data.cluster_buffer_index);
     StructuredBuffer<uint> cluster_light_indices = sfg_get_ssbo<uint>(lighting_data.cluster_light_indices_buffer_index);
     material_data mat_data = sfg_get_cbv<material_data>(sfg_constant_mat0);
-    material_surface material = sample_material_surface(IN, mat_data);
+    material_surface material = sample_material_surface(IN, mat_data, is_front_face);
 
 #ifdef USE_ALPHA_CUTOFF
     if (material.albedo.a < mat_data.alpha_cutoff)
@@ -375,7 +376,7 @@ float4 PSMain(vs_output IN) : SV_TARGET
         cluster.light_count,
         smp_shadow,
         smp_shadow_cube,
-        smp_linear);
+        smp_linear).color;
 
     if ((view_data.flags & SFG_RENDER_PASS_VIEW_FLAG_SAMPLE_REFLECTIONS) != 0)
     {
@@ -384,7 +385,7 @@ float4 PSMain(vs_output IN) : SV_TARGET
             reflection_probe_buffer,
             lighting_data.reflection_probe_count,
             lighting_data.brdf_lut_index,
-            smp_linear);
+            smp_linear).color;
     }
 
     float3 final_color = lighting + material.emissive;

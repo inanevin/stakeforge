@@ -972,6 +972,7 @@ namespace sfg
 		const gfx_handle_t cmd				= ctx.get_core_context().get_command_buffer_lighting(frame_index);
 		const gfx_handle_t lighting_texture = ctx.get_core_context().get_lighting_texture(frame_index);
 		const bool		   ssao_active		= snapshot.post_process.ssao.enabled != 0;
+		const bool		   gi_active		= ctx.get_gi_context().is_active();
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
 		backend.cmd_bind_constants(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
@@ -1011,15 +1012,18 @@ namespace sfg
 
 		backend.cmd_barrier(cmd, {.barriers = begin_barriers, .barrier_count = begin_count});
 
-		const render_pass_color_attachment_t color_attachment = {
+		render_pass_color_attachment_t color_attachments[2] = {{
 			.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f),
 			.texture	 = lighting_texture,
 			.load_op	 = load_op::clear,
 			.store_op	 = store_op::store,
 			.view_index	 = 1,
-		};
+		}};
+		if (gi_active)
+			ctx.get_gi_context().prepare_feedback(cmd, color_attachments[1]);
+
 		BEGIN_DEBUG_EVENT((&backend), cmd, "world_lighting");
-		backend.cmd_begin_render_pass(cmd, {.color_attachments = &color_attachment, .color_attachment_count = 1});
+		backend.cmd_begin_render_pass(cmd, {.color_attachments = color_attachments, .color_attachment_count = static_cast<u8>(gi_active ? 2 : 1)});
 
 		const vec2u16_t size = ctx.get_core_context().get_size();
 		backend.cmd_set_viewport(cmd, {.x = 0.0f, .y = 0.0f, .min_depth = 0.0f, .max_depth = 1.0f, .width = size.x, .height = size.y});
@@ -1037,7 +1041,7 @@ namespace sfg
 		const gpu_index_t fog_data_index = ctx.get_core_context().get_fog_render_pass_data_index(frame_index);
 		backend.cmd_bind_constants(cmd, {.data = &fog_data_index, .offset = constant_rp5, .count = 1, .param_index = 0});
 
-		backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_core_context().get_lighting_shader()});
+		backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_core_context().get_lighting_shader(gi_active)});
 		perf_metrics_t::add_world_draw_calls(1);
 
 		backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});

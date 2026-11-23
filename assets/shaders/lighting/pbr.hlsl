@@ -24,6 +24,12 @@
 //  in GAME-LINKING-EXCEPTION.md.
 // -------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
+struct lighting_result
+{
+    float3 color;
+    float3 diffuse;
+};
+
 static const float PI = 3.14159265359;
 
 // GGX: Bruce Walter, Stephen R. Marschner, Hongsong Li, Kenneth E. Torrance - https://www.cs.cornell.edu/~srm/publications/EGSR07-btdf.pdf
@@ -61,7 +67,7 @@ float3 fresnel_schlick(float cosTheta, float3 F0)
 
 // Cook–Torrance BRDF (direct light)
 // Robert L. Cook and Kenneth E. Torrance - https://doi.org/10.1145/357290.357293
-float3 calculate_pbr(
+lighting_result calculate_pbr(
     float3 V,          // from surface to camera (normalized)
     float3 N,          // world normal (normalized)
     float3 L,          // from surface to light (normalized)
@@ -71,8 +77,9 @@ float3 calculate_pbr(
     float3 radiance    // lightColor * attenuation * intensity
 )
 {
+    lighting_result result = (lighting_result)0;
     float NdotL = saturate(dot(N, L));
-    if (NdotL <= 0.0) return 0.0.xxx;
+    if (NdotL <= 0.0) return result;
 
     float NdotV = saturate(dot(N, V));
     float3 H    = normalize(V + L);
@@ -101,5 +108,7 @@ float3 calculate_pbr(
     float3 Lo_diff = (albedo / PI) * kD * (NdotL * radiance);
     float3 Lo_spec = spec * (NdotL * radiance);
 
-    return Lo_diff + Lo_spec;
+    result.color = Lo_diff + Lo_spec;
+    result.diffuse = Lo_diff;
+    return result;
 }

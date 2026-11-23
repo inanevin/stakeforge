@@ -102,6 +102,7 @@ namespace sfg
 
 	struct stock_world_renderer_render_pass_data_deferred_lighting_gpu_t
 	{
+		vec4f_t		gi_ambient_color		= vec4f_t::zero;
 		gpu_index_t gbuffer_albedo_index	= NULL_GPU_INDEX;
 		gpu_index_t gbuffer_normal_index	= NULL_GPU_INDEX;
 		gpu_index_t gbuffer_orm_index		= NULL_GPU_INDEX;
@@ -112,13 +113,14 @@ namespace sfg
 		u32			gi_debug				= 0;
 		f32			gi_diffuse_intensity	= 1.0f;
 		f32			gi_specular_intensity	= 1.0f;
-		u32			gi_padding[2]			= {};
+		f32			gi_probe_contribution	= 1.0f;
+		u32			gi_padding				= 0;
 	};
 
 	static_assert(sizeof(stock_world_renderer_render_pass_data_view_gpu_t) == 352);
 	static_assert(sizeof(stock_world_renderer_render_pass_data_lighting_gpu_t) == 80);
 	static_assert(sizeof(stock_world_renderer_render_pass_data_fog_gpu_t) == 48);
-	static_assert(sizeof(stock_world_renderer_render_pass_data_deferred_lighting_gpu_t) == 48);
+	static_assert(sizeof(stock_world_renderer_render_pass_data_deferred_lighting_gpu_t) == 64);
 
 	struct stock_world_renderer_render_pass_data_post_process_gpu_t
 	{
@@ -474,9 +476,9 @@ namespace sfg
 			return _pfd[frame_index].depth_texture_index;
 		}
 
-		inline gfx_handle_t get_lighting_shader() const
+		inline gfx_handle_t get_lighting_shader(bool gi_active) const
 		{
-			return _shaders.lighting;
+			return _shaders.lighting[gi_active ? 1 : 0];
 		}
 
 		inline gfx_handle_t get_post_combiner_shader() const
@@ -787,7 +789,7 @@ namespace sfg
 
 		struct stock_world_renderer_shaders_t
 		{
-			gfx_handle_t lighting				 = {};
+			gfx_handle_t lighting[2]			 = {};
 			gfx_handle_t post_combiner			 = {};
 			gfx_handle_t debug_line				 = {};
 			gfx_handle_t debug_triangle			 = {};

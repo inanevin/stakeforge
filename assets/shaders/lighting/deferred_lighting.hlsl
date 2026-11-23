@@ -38,6 +38,14 @@ struct vs_output
 	float2 uv : TEXCOORD0;
 };
 
+struct ps_output
+{
+    float4 color : SV_TARGET0;
+#ifdef SFG_GI_FEEDBACK
+    float4 feedback : SV_TARGET1;
+#endif
+};
+
 SamplerState smp_nearest : static_sampler_nearest;
 SamplerState smp_linear : static_sampler_linear;
 SamplerComparisonState smp_shadow : static_sampler_shadow_2d;
@@ -104,8 +112,10 @@ vs_output VSMain(uint vertex_id : SV_VertexID)
 	return output;
 }
 
-float4 PSMain(vs_output input) : SV_TARGET
+ps_output PSMain(vs_output input)
 {
+    ps_output output = (ps_output)0;
+    output.color.a = 1.0;
 	render_pass_data_view view_data = sfg_get_cbv<render_pass_data_view>(SFG_RENDER_PASS_VIEW);
 	render_pass_data_lighting lighting_data = sfg_get_cbv<render_pass_data_lighting>(SFG_RENDER_PASS_LIGHTING);
 	render_pass_data_deferred_lighting deferred_data = sfg_get_cbv<render_pass_data_deferred_lighting>(SFG_RENDER_PASS_SPECIFIC);
@@ -126,15 +136,20 @@ float4 PSMain(vs_output input) : SV_TARGET
 	const int2	 pixel		  = int2(input.pos.xy);
 	const float	 device_depth = tex_gbuffer_depth.Load(int3(pixel, 0)).r;
 	if (is_background(device_depth))
-		return float4(0.0, 0.0, 0.0, 1.0);
+		return output;
 
 	const float3 world_pos = reconstruct_world_position(input.uv, device_depth, view_data.inv_view_proj);
 	const float view_depth = abs(mul(view_data.view, float4(world_pos, 1.0)).z);
 	const uint cluster_index = view_data.cluster_buffer_offset + get_light_cluster_index((uint2)pixel, view_depth, view_data.cluster_dims, view_data.cluster_depth);
 	const gpu_light_cluster cluster = cluster_buffer[cluster_index];
 
-	if (lighting_data.debug_cluster_heatmap != 0)
-		return float4(get_light_cluster_heatmap(cluster.light_count, cluster.overflow), 1.0);
+#ifndef SFG_GI_FEEDBACK
+    if (lighting_data.debug_cluster_heatmap != 0)
+    {
+        output.color.rgb = get_light_cluster_heatmap(cluster.light_count, cluster.overflow);
+        return output;
+    }
+#endif
 
 	const float4 orm	   = tex_gbuffer_orm.Load(int3(pixel, 0));
 	const float3 emissive = tex_gbuffer_emissive.Load(int3(pixel, 0)).xyz;
@@ -145,7 +160,14 @@ float4 PSMain(vs_output input) : SV_TARGET
 		if ((view_data.flags & SFG_RENDER_PASS_VIEW_FLAG_SAMPLE_FOG) != 0)
 			unlit_color = apply_fog(unlit_color, world_pos, view_data.camera_pos.xyz, fog_data);
 
-		return float4(unlit_color, 1.0);
+        output.color.rgb = unlit_color;
+#ifdef SFG_GI_FEEDBACK
+        output.feedback = float4(0.0, 0.0, 0.0, 1.0);
+        // output.feedback.rgb = emissive;
+        if (lighting_data.debug_cluster_heatmap != 0)
+            output.color.rgb = get_light_cluster_heatmap(cluster.light_count, cluster.overflow);
+#endif
+        return output;
 	}
 
 	const float3 V		   = normalize(view_data.camera_pos.xyz - world_pos);
@@ -177,7 +199,7 @@ float4 PSMain(vs_output input) : SV_TARGET
 
 	// let the world lights do their thing
 	float3 lighting = lighting_data.ambient_color.rgb * albedo * ao;
-	lighting += evaluate_clustered_scene_lighting(
+	const lighting_result direct_lighting = evaluate_clustered_scene_lighting(
 		surface,
 		scene,
 		light_buffer,
@@ -188,8 +210,12 @@ float4 PSMain(vs_output input) : SV_TARGET
 		smp_shadow,
 		smp_shadow_cube,
 		smp_linear);
+    lighting += direct_lighting.color;
 
-    if (deferred_data.gi_diffuse_index != SFG_INVALID_GPU_INDEX)
+#ifdef SFG_GI_FEEDBACK
+    float3 feedback = deferred_data.gi_ambient_color.rgb * albedo * ao + direct_lighting.diffuse + emissive;
+
+    float3 gi_debug_color = 0.0;
     {
         Texture2D<float4> gi_diffuse = sfg_get_texture<Texture2D<float4> >(deferred_data.gi_diffuse_index);
         Texture2D<float4> gi_specular = sfg_get_texture<Texture2D<float4> >(deferred_data.gi_specular_index);
@@ -200,22 +226,27 @@ float4 PSMain(vs_output input) : SV_TARGET
         const float2 brdf = brdf_lut.SampleLevel(smp_linear, float2(n_dot_v, roughness), 0);
         const float3 diffuse_gi = gi_diffuse.Load(int3(pixel, 0)).rgb;
         const float3 specular_gi = gi_specular.Load(int3(pixel, 0)).rgb;
-        lighting += diffuse_gi * albedo * (1.0 - metallic) * (1.0 - fresnel) * deferred_data.gi_diffuse_intensity;
+        const float3 diffuse_contribution = diffuse_gi * albedo * (1.0 - metallic) * deferred_data.gi_diffuse_intensity;
+		float3 diffuse_wfresnel = diffuse_contribution * (1.0 - fresnel);
+        feedback += diffuse_wfresnel;
+        lighting += diffuse_wfresnel;
         lighting += specular_gi * (f0 * brdf.x + brdf.y) * deferred_data.gi_specular_intensity;
-        if (deferred_data.gi_debug == 1)
-            return float4(diffuse_gi, 1.0);
-        if (deferred_data.gi_debug == 2)
-            return float4(specular_gi, 1.0);
+        gi_debug_color = deferred_data.gi_debug == 1 ? diffuse_gi : specular_gi;
     }
+#endif
 
 	if ((view_data.flags & SFG_RENDER_PASS_VIEW_FLAG_SAMPLE_REFLECTIONS) != 0)
 	{
-		lighting += evaluate_reflection_probe_lighting(
+		const lighting_result probe_lighting = evaluate_reflection_probe_lighting(
 			surface,
 			reflection_probe_buffer,
 			lighting_data.reflection_probe_count,
 			lighting_data.brdf_lut_index,
 			smp_linear);
+        lighting += probe_lighting.color;
+#ifdef SFG_GI_FEEDBACK
+        feedback += probe_lighting.diffuse * deferred_data.gi_probe_contribution;
+#endif
 	}
 
 	float3 final_color = lighting + emissive;
@@ -223,5 +254,13 @@ float4 PSMain(vs_output input) : SV_TARGET
 	if ((view_data.flags & SFG_RENDER_PASS_VIEW_FLAG_SAMPLE_FOG) != 0)
 		final_color = apply_fog(final_color, world_pos, view_data.camera_pos.xyz, fog_data);
 
-	return float4(final_color, 1.0);
+    output.color.rgb = final_color;
+#ifdef SFG_GI_FEEDBACK
+    output.feedback = float4(feedback, 1.0);
+    if (deferred_data.gi_debug == 1 || deferred_data.gi_debug == 2)
+        output.color.rgb = gi_debug_color;
+    if (lighting_data.debug_cluster_heatmap != 0)
+        output.color.rgb = get_light_cluster_heatmap(cluster.light_count, cluster.overflow);
+#endif
+    return output;
 }

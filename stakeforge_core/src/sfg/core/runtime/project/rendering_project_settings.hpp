@@ -38,10 +38,12 @@ namespace sfg
 	{
 		static inline constexpr u8 MAX_CASCADES = 8;
 
-		f32				voxel_size			= 0.125f; // world units at the finest cascade; doubles at each level
-		u32				max_bricks_per_bake = 4096;
-		gi_resolution_e resolution			= gi_resolution_e::half;
-		u8				cascade_count		= 6;
+		f32				voxel_size				= 0.125f; // world units at the finest cascade; doubles at each level
+		u32				max_bricks_per_bake		= 4096;
+		u32				max_triangle_references = 4u << 20;
+		u32				triangle_swap_size_mb	= 32;
+		gi_resolution_e resolution				= gi_resolution_e::half;
+		u8				cascade_count			= 6;
 
 		bool operator==(const brixelizer_gi_settings_t& other) const = default;
 	};

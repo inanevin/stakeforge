@@ -139,12 +139,15 @@ namespace sfg
 
 	struct reflected_field_ui_definition_t
 	{
-		f32								  min_clamp			= 0.0f;
-		f32								  max_clamp			= 0.0f;
-		f32								  clamp_granularity = 0.1f;
-		sid_t							  dependency_field	= 0;
-		u32								  dependency_value	= 0;
-		reflected_field_dependency_type_e dependency_type	= reflected_field_dependency_type_e::show_if_equals;
+		f32								  min_clamp					 = 0.0f;
+		f32								  max_clamp					 = 0.0f;
+		f32								  clamp_granularity			 = 0.1f;
+		sid_t							  dependency_field			 = 0;
+		u32								  dependency_value			 = 0;
+		reflected_field_dependency_type_e dependency_type			 = reflected_field_dependency_type_e::show_if_equals;
+		sid_t							  secondary_dependency_field = 0;
+		u32								  secondary_dependency_value = 0;
+		reflected_field_dependency_type_e secondary_dependency_type	 = reflected_field_dependency_type_e::show_if_equals;
 	};
 
 	struct reflected_field_t

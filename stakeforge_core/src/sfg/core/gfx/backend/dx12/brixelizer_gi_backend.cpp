@@ -43,8 +43,7 @@ float samplerBlueNoiseErrorDistribution_128x128_OptimizedFor_2d2d2d2d_1spp(int p
 
 namespace sfg
 {
-#define GI_NOISE_FRAMES	 16
-#define GI_SCRATCH_BYTES (256u << 20)
+#define GI_NOISE_FRAMES 16
 
 	namespace
 	{
@@ -162,6 +161,7 @@ namespace sfg
 		brixelizer_resource_t				 environment								   = {};
 		hash_map_t<u32, brixelizer_buffer_t> buffers									   = {};
 		void*								 host_scratch								   = nullptr;
+		size_t								 scratch_capacity							   = 0;
 		brixelizer_gi_settings_t			 config										   = {};
 		gfx_handle_t						 noise										   = {};
 		gfx_handle_t						 noise_upload								   = {};
@@ -252,7 +252,22 @@ namespace sfg
 					return false;
 			}
 
-			if (!scratch.create(CD3DX12_RESOURCE_DESC::Buffer(GI_SCRATCH_BYTES, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS), L"GI bake scratch"))
+			// budget for the sdk's maximum jobs and instances before geometry is registered
+			FfxBrixelizerRawContext* raw_context   = nullptr;
+			const bool				 context_ready = check_brixelizer_result(ffxBrixelizerGetRawContext(&brixelizer, &raw_context));
+			if (!context_ready)
+				return false;
+
+			const FfxBrixelizerRawCascadeUpdateDescription scratch_desc{
+				.maxReferences	  = config.max_triangle_references,
+				.triangleSwapSize = config.triangle_swap_size_mb << 20,
+				.maxBricksPerBake = config.max_bricks_per_bake,
+				.numJobs		  = 4u * FFX_BRIXELIZER_MAX_INSTANCES,
+			};
+			const bool scratch_sized = check_brixelizer_result(ffxBrixelizerRawContextGetScratchMemorySize(raw_context, &scratch_desc, &scratch_capacity));
+			if (!scratch_sized)
+				return false;
+			if (!scratch.create(CD3DX12_RESOURCE_DESC::Buffer(scratch_capacity, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS), L"GI bake scratch"))
 				return false;
 
 			if (!environment.create(CD3DX12_RESOURCE_DESC::Tex2D(DXGI_FORMAT_R32G32_FLOAT, 1, 1, 6, 1), L"GI black environment"))
@@ -313,7 +328,12 @@ namespace sfg
 				return false;
 
 			const u32 resolution_percent[] = {100, 75, 50, 25};
-			SFG_INFO("Brixelizer GI enabled: {0}x{1}, {2}% resolution, {3} cascades, {4} MiB bake scratch", resolution.x, resolution.y, resolution_percent[static_cast<u8>(config.resolution)], static_cast<u32>(config.cascade_count), GI_SCRATCH_BYTES >> 20);
+			SFG_INFO("Brixelizer GI enabled: {0}x{1}, {2}% resolution, {3} cascades, {4} MiB bake scratch",
+					 resolution.x,
+					 resolution.y,
+					 resolution_percent[static_cast<u8>(config.resolution)],
+					 static_cast<u32>(config.cascade_count),
+					 (scratch_capacity + (1u << 20) - 1) >> 20);
 			return true;
 		}
 
@@ -561,8 +581,8 @@ namespace sfg
 		update.sdfCenter[0]		= desc.camera_position.x;
 		update.sdfCenter[1]		= desc.camera_position.y;
 		update.sdfCenter[2]		= desc.camera_position.z;
-		update.maxReferences	= 4u << 20;
-		update.triangleSwapSize = 32u << 20;
+		update.maxReferences	= state.config.max_triangle_references;
+		update.triangleSwapSize = state.config.triangle_swap_size_mb << 20;
 		update.maxBricksPerBake = state.config.max_bricks_per_bake;
 
 		size_t scratch_size			= 0;
@@ -576,9 +596,9 @@ namespace sfg
 				return false;
 		}
 
-		if (scratch_size > GI_SCRATCH_BYTES)
+		if (scratch_size > state.scratch_capacity)
 		{
-			SFG_ERR("Brixelizer bake requires {0} bytes, exceeding its {1} byte budget", scratch_size, GI_SCRATCH_BYTES);
+			SFG_ERR("Brixelizer bake requires {0} bytes, exceeding its {1} byte budget", scratch_size, state.scratch_capacity);
 			return false;
 		}
 

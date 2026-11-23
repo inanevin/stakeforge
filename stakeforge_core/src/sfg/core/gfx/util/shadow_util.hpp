@@ -32,9 +32,11 @@ namespace sfg
 	struct vec2f_t;
 	class mat4x4_t;
 	struct vec3f_t;
+	struct directional_shadow_settings_t;
 
 	namespace shadow_util_t
 	{
+		SFG_API f32	 get_directional_split_depth(const directional_shadow_settings_t& settings, f32 near_plane, f32 far_plane, u8 split_index, u8 cascade_count);
 		SFG_API void get_world_space_ndc(const mat4x4_t& inv_view_proj, inplace_vector_t<vec4f_t, 8>& out_world_space, vec3f_t& out_center);
 		SFG_API void get_stable_directional_matrices(mat4x4_t&							 out_view,
 													 mat4x4_t&							 out_proj,
@@ -43,6 +45,7 @@ namespace sfg
 													 const vec3f_t&						 receiver_center,
 													 const vec2u16_t&					 resolution,
 													 f32								 caster_extrusion,
+													 u8									 filter_radius,
 													 vec2f_t&							 out_texel_size,
 													 f32&								 out_near_plane,
 													 f32&								 out_far_plane);

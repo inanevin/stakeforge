@@ -74,13 +74,12 @@ namespace sfg
 
 	struct stock_world_renderer_environment_t
 	{
-		vec4f_t				ambient_color		  = vec4f_t::zero;
-		world_gi_settings_t gi					  = {};
-		u32					material_index		  = UINT32_MAX;
-		f32					intensity			  = 1.0f;
-		u8					debug_cluster_heatmap = 0;
-		u8					brixelizer_gi		  = 0;
-		u8					gi_debug			  = 0;
+		vec4f_t				ambient_color			= vec4f_t::zero;
+		world_gi_settings_t gi						= {};
+		entity_id_t			gi_environment_probe_id = NULL_ENTITY_ID;
+		u32					material_index			= UINT32_MAX;
+		f32					intensity				= 1.0f;
+		u8					debug_cluster_heatmap	= 0;
 	};
 
 	struct stock_world_renderer_ssao_t

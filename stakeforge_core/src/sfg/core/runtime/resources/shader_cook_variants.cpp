@@ -505,6 +505,11 @@ namespace sfg
 		if (!add_compile_variant_vs_ps(out_compiles.back(), source, {}, include_paths))
 			return false;
 
+		out_compiles.push_back({});
+		const bool gi_compiled = add_compile_variant_vs_ps(out_compiles.back(), source, {"SFG_GI_FEEDBACK"}, include_paths);
+		if (!gi_compiled)
+			return false;
+
 		shader_desc_t desc						  = {};
 		desc.topo								  = topology::triangle_list;
 		desc.cull								  = cull_mode::none;
@@ -517,6 +522,8 @@ namespace sfg
 		add_attachment(desc, format_e::r16g16b16a16_sfloat, blend_attachments_t::get_none());
 
 		out_psos.push_back({.desc = desc, .variant_flags = 0, .compile_variant_index = 0});
+		add_attachment(desc, format_e::r16g16b16a16_sfloat, blend_attachments_t::get_none());
+		out_psos.push_back({.desc = desc, .variant_flags = 0, .compile_variant_index = 1});
 		return true;
 	}
 

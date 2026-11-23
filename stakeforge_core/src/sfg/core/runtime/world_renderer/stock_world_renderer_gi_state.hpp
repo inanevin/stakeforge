@@ -83,7 +83,6 @@ namespace sfg
 		u32						environment_capture_revision		= 0;
 		vec2u16_t				size								= vec2u16_t::zero;
 		u32						frame								= 0;
-		u32						debug_view							= 0;
 		bool					gi_initialized						= false;
 		bool					history_valid						= false;
 

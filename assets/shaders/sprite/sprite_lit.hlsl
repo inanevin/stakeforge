@@ -128,7 +128,7 @@ float4 PSMain(vs_output IN) : SV_TARGET
         cluster.light_count,
         smp_shadow,
         smp_shadow_cube,
-        smp_linear);
+        smp_linear).color;
 
     if ((view_data.flags & SFG_RENDER_PASS_VIEW_FLAG_SAMPLE_REFLECTIONS) != 0)
     {
@@ -137,7 +137,7 @@ float4 PSMain(vs_output IN) : SV_TARGET
             reflection_probe_buffer,
             lighting_data.reflection_probe_count,
             lighting_data.brdf_lut_index,
-            smp_linear);
+            smp_linear).color;
     }
 
     if ((view_data.flags & SFG_RENDER_PASS_VIEW_FLAG_SAMPLE_FOG) != 0)

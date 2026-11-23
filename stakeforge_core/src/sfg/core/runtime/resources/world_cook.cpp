@@ -75,6 +75,13 @@ namespace sfg
 				if (field == nullptr)
 					continue;
 
+				if (field->value_type == reflected_value_type_e::object)
+				{
+					const reflected_type_t* type = reflection_registry_t::get().find_type(field->sub_type_id);
+					fix_entity_guid_references(reinterpret_cast<u8*>(component) + field->offset, type->fields, read_entities);
+					continue;
+				}
+
 				if (field->value_type != reflected_value_type_e::u64 || field->sub_type_id != REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID)
 					continue;
 
@@ -92,6 +99,25 @@ namespace sfg
 
 			const auto parent_it = std::find_if(read_entities.begin(), read_entities.end(), [&](const read_entity_t& other) { return other.header.guid == parent_guid; });
 			return parent_it != read_entities.end() ? parent_it->entity : world.find_by_guid(parent_guid);
+		}
+
+		void migrate_environment_gi_settings(sid_t component_type_id, nlohmann::json& data)
+		{
+			if (component_type_id != type_id_t<component_environment_t>::value)
+				return;
+
+			const bool has_enabled	  = data.contains("brixelizer_gi");
+			const bool has_debug_view = data.contains("gi_debug");
+			if (!has_enabled && !has_debug_view)
+				return;
+
+			if (!data.contains("gi"))
+				data["gi"] = nlohmann::json::object();
+			nlohmann::json& gi = data.at("gi");
+			if (has_enabled && !gi.contains("enabled"))
+				gi["enabled"] = data.at("brixelizer_gi");
+			if (has_debug_view && !gi.contains("debug_view"))
+				gi["debug_view"] = data.at("gi_debug");
 		}
 	}
 
@@ -448,15 +474,17 @@ namespace sfg
 					return NULL_ENTITY_ID;
 				}
 
-				const sid_t			 component_type_id	= component_json.value<sid_t>("type", 0);
-				const entity_guid_t	 target_entity_guid = component_json.value<entity_guid_t>("entity", NULL_ENTITY_GUID);
-				const nlohmann::json component_data		= component_json.value<nlohmann::json>("data", nlohmann::json::object());
+				const sid_t			component_type_id  = component_json.value<sid_t>("type", 0);
+				const entity_guid_t target_entity_guid = component_json.value<entity_guid_t>("entity", NULL_ENTITY_GUID);
+				nlohmann::json		component_data	   = component_json.value<nlohmann::json>("data", nlohmann::json::object());
 
 				if (!component_data.is_object())
 				{
 					SFG_ERR("invalid component data JSON for type {0}", component_type_id);
 					return NULL_ENTITY_ID;
 				}
+
+				migrate_environment_gi_settings(component_type_id, component_data);
 
 				const reflected_type_t* reflected_type	= reflection_registry_t::get().find_type(component_type_id);
 				ecs_component_table_t*	component_table = world.find_component_table(component_type_id);
@@ -576,15 +604,17 @@ namespace sfg
 					return NULL_ENTITY_ID;
 				}
 
-				const sid_t			 component_type_id	= component_json.value<sid_t>("type", 0);
-				const entity_guid_t	 target_entity_guid = component_json.value<entity_guid_t>("entity", NULL_ENTITY_GUID);
-				const nlohmann::json component_data		= component_json.value<nlohmann::json>("data", nlohmann::json::object());
+				const sid_t			component_type_id  = component_json.value<sid_t>("type", 0);
+				const entity_guid_t target_entity_guid = component_json.value<entity_guid_t>("entity", NULL_ENTITY_GUID);
+				nlohmann::json		component_data	   = component_json.value<nlohmann::json>("data", nlohmann::json::object());
 
 				if (!component_data.is_object())
 				{
 					SFG_ERR("invalid component data JSON for type {0}", component_type_id);
 					return NULL_ENTITY_ID;
 				}
+
+				migrate_environment_gi_settings(component_type_id, component_data);
 
 				const reflected_type_t* reflected_type	= reflection_registry_t::get().find_type(component_type_id);
 				ecs_component_table_t*	component_table = world.find_component_table(component_type_id);

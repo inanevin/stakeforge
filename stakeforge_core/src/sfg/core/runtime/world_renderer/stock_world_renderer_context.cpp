@@ -83,7 +83,7 @@ namespace sfg
 		ZoneScoped;
 
 		SFG_ASSERT(SFG_IS_RENDER_THREAD() || !SFG_IS_RENDER_RUNNING());
-		const bool	 requested[4] = {snapshot.post_process.smaa.enabled != 0, snapshot.post_process.ssao.enabled != 0, snapshot.post_process.bloom.enabled != 0, snapshot.environment.brixelizer_gi != 0};
+		const bool	 requested[4] = {snapshot.post_process.smaa.enabled != 0, snapshot.post_process.ssao.enabled != 0, snapshot.post_process.bloom.enabled != 0, snapshot.environment.gi.enabled};
 		const bool	 created[4]	  = {_smaa.is_created(), _ssao.is_created(), _bloom.is_created(), _gi.is_created()};
 		gfx_backend& backend	  = gfx_backend::get();
 		u8			 release_mask = 0;

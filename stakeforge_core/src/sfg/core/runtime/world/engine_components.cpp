@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/runtime/world/engine_components.hpp"
 
+#include "core/math/math.hpp"
 #include "core/reflection/reflection_icons.hpp"
 
 #include "core/reflection/reflection_container_ops.hpp"
@@ -34,6 +35,28 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	void directional_shadow_settings_t::normalize()
+	{
+		const directional_shadow_settings_t shadow_defaults = {};
+		if (!std::isfinite(cascade_split_lambda))
+			cascade_split_lambda = shadow_defaults.cascade_split_lambda;
+		if (!std::isfinite(cascade_blend_fraction))
+			cascade_blend_fraction = shadow_defaults.cascade_blend_fraction;
+		cascade_split_lambda   = math::clamp(cascade_split_lambda, 0.0f, 1.0f);
+		cascade_blend_fraction = math::clamp(cascade_blend_fraction, 0.0f, 0.5f);
+		filter_radius		   = math::min<u8>(filter_radius, 3);
+
+		f32 previous_split = 0.0f;
+		for (u8 i = 0; i < MAX_CASCADES - 1; ++i)
+		{
+			f32& split = manual_cascade_splits[i];
+			if (!std::isfinite(split))
+				split = shadow_defaults.manual_cascade_splits[i];
+			split		   = math::clamp(split, previous_split + 0.001f, 1.0f - (MAX_CASCADES - 1 - i) * 0.001f);
+			previous_split = split;
+		}
+	}
+
 	engine_component_reflection_t g_reflect_engine_component = {};
 
 	SFG_DEFINE_TYPE_ID(debug_widgets_enum);
@@ -1528,6 +1551,75 @@ namespace sfg
 		void register_component_light_reflection(reflection_registry_t& registry)
 		{
 			registry.register_type({
+				.name		  = "directional_shadow_settings_t",
+				.display_name = "Directional Shadows",
+				.fields =
+					{
+						{
+							.ui_definition	   = {.dependency_field = "use_manual_cascade_splits"_hs, .dependency_value = 0},
+							.name			   = "cascade_split_lambda",
+							.display_name	   = "Cascade Split Distribution",
+							.tooltip		   = "Automatic splits: 0 is uniform distance, 1 concentrates resolution near the camera. Ignored with manual splits.",
+							.offset			   = offsetof(directional_shadow_settings_t, cascade_split_lambda),
+							.size			   = sizeof(f32),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.0f,
+							.max_clamp		   = 1.0f,
+							.clamp_granularity = 0.01f,
+							.type			   = reflected_value_type_e::f32,
+						},
+						{
+							.name		  = "use_manual_cascade_splits",
+							.display_name = "Manual Cascade Splits",
+							.offset		  = offsetof(directional_shadow_settings_t, use_manual_cascade_splits),
+							.size		  = sizeof(bool),
+							.type		  = reflected_value_type_e::boolean,
+						},
+						{
+							.container_ops	   = reflection_container_ops_t::array_ops<f32, directional_shadow_settings_t::MAX_CASCADES - 1>(reflected_value_type_e::f32),
+							.ui_definition	   = {.dependency_field = "use_manual_cascade_splits"_hs, .dependency_value = 1},
+							.name			   = "manual_cascade_splits",
+							.display_name	   = "Cascade Split Fractions",
+							.tooltip		   = "Ordered fractions of the camera near-to-shadow-far interval. Uses the first cascade count minus one entries; the last cascade ends at 1. Quality and camera far clip affect the range.",
+							.offset			   = offsetof(directional_shadow_settings_t, manual_cascade_splits),
+							.size			   = sizeof(directional_shadow_settings_t::manual_cascade_splits),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.001f,
+							.max_clamp		   = 0.999f,
+							.clamp_granularity = 0.001f,
+							.type			   = reflected_value_type_e::container,
+						},
+						{
+							.name			   = "cascade_blend_fraction",
+							.display_name	   = "Cascade Blend Fraction",
+							.tooltip		   = "Fraction of each cascade depth interval blended into the next cascade. Zero disables blending.",
+							.offset			   = offsetof(directional_shadow_settings_t, cascade_blend_fraction),
+							.size			   = sizeof(f32),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.0f,
+							.max_clamp		   = 0.5f,
+							.clamp_granularity = 0.01f,
+							.type			   = reflected_value_type_e::f32,
+						},
+						{
+							.name			   = "filter_radius",
+							.display_name	   = "Shadow Filter Radius",
+							.tooltip		   = "Directional PCF radius in texels: 0 is one comparison sample; 1, 2, 3 use 3x3, 5x5, 7x7 kernels.",
+							.offset			   = offsetof(directional_shadow_settings_t, filter_radius),
+							.size			   = sizeof(u8),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.0f,
+							.max_clamp		   = 3.0f,
+							.clamp_granularity = 1.0f,
+							.type			   = reflected_value_type_e::u8,
+						},
+					},
+				.type_id   = type_id_t<directional_shadow_settings_t>::value,
+				.size	   = sizeof(directional_shadow_settings_t),
+				.alignment = alignof(directional_shadow_settings_t),
+			});
+
+			registry.register_type({
 				.name		  = "light_type_e",
 				.display_name = "Light Type",
 				.tooltip	  = "Light shape and attenuation model evaluated by deferred lighting.",
@@ -1677,7 +1769,7 @@ namespace sfg
 								 .offset		= offsetof(component_light_t, shadow_normal_bias),
 								 .size			= sizeof(f32),
 								 .type			= reflected_value_type_e::f32},
-								{.ui_definition		= {.dependency_field = "type"_hs, .dependency_value = static_cast<u32>(light_type_e::directional), .dependency_type = reflected_field_dependency_type_e::show_if_equals},
+								{.ui_definition		= {.dependency_field = "type"_hs, .dependency_value = static_cast<u32>(light_type_e::directional), .secondary_dependency_field = "cast_shadows"_hs, .secondary_dependency_value = 1},
 								 .name				= "shadow_cascade_count",
 								 .display_name		= "Shadow Cascades",
 								 .tooltip			= "Requested directional shadow cascade count when shadows are enabled.",
@@ -1687,6 +1779,15 @@ namespace sfg
 								 .max_clamp			= 8.0f,
 								 .clamp_granularity = 1.0f,
 								 .type				= reflected_value_type_e::u8},
+								{
+									.ui_definition = {.dependency_field = "type"_hs, .dependency_value = static_cast<u32>(light_type_e::directional), .secondary_dependency_field = "cast_shadows"_hs, .secondary_dependency_value = 1},
+									.name		   = "directional_shadows",
+									.display_name  = "Directional Shadows",
+									.sub_type_id   = type_id_t<directional_shadow_settings_t>::value,
+									.offset		   = offsetof(component_light_t, directional_shadows),
+									.size		   = sizeof(directional_shadow_settings_t),
+									.type		   = reflected_value_type_e::object,
+								},
 							},
 						.type_id   = type_id_t<component_light_t>::value,
 						.size	   = sizeof(component_light_t),
@@ -1698,10 +1799,60 @@ namespace sfg
 		void register_component_environment_reflection(reflection_registry_t& registry)
 		{
 			registry.register_type({
+				.name		  = "gi_debug_view_e",
+				.display_name = "GI Debug View",
+				.fields =
+					{
+						{.name = "none", .display_name = "None"},
+						{.name = "diffuse_gi", .display_name = "Diffuse GI"},
+						{.name = "specular_gi", .display_name = "Specular GI"},
+					},
+				.type_id   = type_id_t<gi_debug_view_e>::value,
+				.size	   = sizeof(gi_debug_view_e),
+				.alignment = alignof(gi_debug_view_e),
+				.flags	   = reflected_type_flag_enum,
+			});
+
+			registry.register_type({
 				.name		  = "world_gi_settings_t",
 				.display_name = "GI Lighting",
 				.fields =
 					{
+						{
+							.name		  = "enabled",
+							.display_name = "Enabled?",
+							.tooltip	  = "Enables Brixelizer global illumination for the main view.",
+							.offset		  = offsetof(world_gi_settings_t, enabled),
+							.size		  = sizeof(bool),
+							.type		  = reflected_value_type_e::boolean,
+						},
+						{
+							.name		  = "debug_view",
+							.display_name = "Debug View",
+							.tooltip	  = "Displays normal lighting, diffuse GI, or specular GI.",
+							.sub_type_id  = type_id_t<gi_debug_view_e>::value,
+							.offset		  = offsetof(world_gi_settings_t, debug_view),
+							.size		  = sizeof(gi_debug_view_e),
+							.type		  = reflected_value_type_e::u8,
+						},
+						{
+							.name		  = "use_separate_ambient",
+							.display_name = "Use Separate Ambient",
+							.tooltip	  = "Use GI Ambient Color instead of the scene ambient in GI lighting feedback.",
+							.offset		  = offsetof(world_gi_settings_t, use_separate_ambient),
+							.size		  = sizeof(bool),
+							.type		  = reflected_value_type_e::boolean,
+						},
+						{
+							.ui_definition = {.dependency_field = "use_separate_ambient"_hs, .dependency_value = 1, .dependency_type = reflected_field_dependency_type_e::show_if_equals},
+							.name		   = "ambient_color",
+							.display_name  = "GI Ambient Color",
+							.tooltip	   = "Ambient color multiplied by albedo and ambient occlusion in GI lighting feedback.",
+							.sub_type_id   = type_id_t<color_t>::value,
+							.offset		   = offsetof(world_gi_settings_t, ambient_color),
+							.size		   = sizeof(color_t),
+							.type		   = reflected_value_type_e::object,
+						},
 						{
 							.name			   = "diffuse_intensity",
 							.display_name	   = "Diffuse Intensity",
@@ -1710,7 +1861,7 @@ namespace sfg
 							.size			   = sizeof(f32),
 							.flags			   = reflected_field_flag_clamped,
 							.min_clamp		   = 0.0f,
-							.max_clamp		   = 1.0f,
+							.max_clamp		   = 10.0f,
 							.clamp_granularity = 0.01f,
 							.type			   = reflected_value_type_e::f32,
 						},
@@ -1722,14 +1873,35 @@ namespace sfg
 							.size			   = sizeof(f32),
 							.flags			   = reflected_field_flag_clamped,
 							.min_clamp		   = 0.0f,
-							.max_clamp		   = 1.0f,
+							.max_clamp		   = 10.0f,
 							.clamp_granularity = 0.01f,
 							.type			   = reflected_value_type_e::f32,
 						},
 						{
+							.name			   = "probe_contribution",
+							.display_name	   = "Probe Contribution",
+							.tooltip		   = "Multiplier applied to reflection probe diffuse lighting in GI feedback.",
+							.offset			   = offsetof(world_gi_settings_t, probe_contribution),
+							.size			   = sizeof(f32),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.0f,
+							.max_clamp		   = 10.0f,
+							.clamp_granularity = 0.01f,
+							.type			   = reflected_value_type_e::f32,
+						},
+						{
+							.name		  = "environment_probe",
+							.display_name = "Environment Probe Entity",
+							.tooltip	  = "Entity whose reflection probe supplies the GI environment map. Any probe capture type is supported; an empty reference supplies no environment map.",
+							.sub_type_id  = REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID,
+							.offset		  = offsetof(world_gi_settings_t, environment_probe),
+							.size		  = sizeof(entity_guid_t),
+							.type		  = reflected_value_type_e::u64,
+						},
+						{
 							.name			   = "environment_map_intensity",
 							.display_name	   = "Environment Map Intensity",
-							.tooltip		   = "Sky lighting from the first ready global skybox-only probe. 0 disables it; 1 uses the captured brightness.",
+							.tooltip		   = "Environment lighting from the referenced entity's probe. 0 disables it; 1 uses the captured brightness.",
 							.offset			   = offsetof(world_gi_settings_t, environment_map_intensity),
 							.size			   = sizeof(f32),
 							.flags			   = reflected_field_flag_clamped,
@@ -1746,7 +1918,7 @@ namespace sfg
 							.size			   = sizeof(f32),
 							.flags			   = reflected_field_flag_clamped,
 							.min_clamp		   = 0.1f,
-							.max_clamp		   = 1000.0f,
+							.max_clamp		   = 25000.0f,
 							.clamp_granularity = 0.1f,
 							.type			   = reflected_value_type_e::f32,
 						},
@@ -1758,7 +1930,7 @@ namespace sfg
 							.size			   = sizeof(f32),
 							.flags			   = reflected_field_flag_clamped,
 							.min_clamp		   = 0.0f,
-							.max_clamp		   = 10.0f,
+							.max_clamp		   = 100.0f,
 							.clamp_granularity = 0.01f,
 							.type			   = reflected_value_type_e::f32,
 						},
@@ -1817,14 +1989,6 @@ namespace sfg
 						 .type		   = reflected_value_type_e::object},
 						{.name = "intensity", .display_name = "Skybox Intensity", .tooltip = "Multiplier applied to the rendered sky color.", .offset = offsetof(component_environment_t, intensity), .size = sizeof(f32), .type = reflected_value_type_e::f32},
 						{
-							.name		  = "brixelizer_gi",
-							.display_name = "Brixelizer GI",
-							.tooltip	  = "Enables dynamic indirect lighting for the main view.",
-							.offset		  = offsetof(component_environment_t, brixelizer_gi),
-							.size		  = sizeof(u8),
-							.type		  = reflected_value_type_e::boolean,
-						},
-						{
 							.name		  = "gi",
 							.display_name = "GI Lighting",
 							.tooltip	  = "Live controls for Brixelizer indirect lighting.",
@@ -1832,18 +1996,6 @@ namespace sfg
 							.offset		  = offsetof(component_environment_t, gi),
 							.size		  = sizeof(world_gi_settings_t),
 							.type		  = reflected_value_type_e::object,
-						},
-						{
-							.name			   = "gi_debug",
-							.display_name	   = "GI Debug View",
-							.tooltip		   = "0: lighting, 1: diffuse GI, 2: specular GI.",
-							.offset			   = offsetof(component_environment_t, gi_debug),
-							.size			   = sizeof(u8),
-							.flags			   = reflected_field_flag_clamped,
-							.min_clamp		   = 0.0f,
-							.max_clamp		   = 2.0f,
-							.clamp_granularity = 1.0f,
-							.type			   = reflected_value_type_e::u8,
 						},
 						{.name		   = "debug_cluster_heatmap",
 						 .display_name = "Debug Cluster Heatmap",

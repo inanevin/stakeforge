@@ -192,7 +192,7 @@ namespace sfg
 		if (field.flags.is_set(reflected_field_flags_e::reflected_field_flag_no_ui))
 			return false;
 
-		if (field.ui_definition.dependency_field == 0)
+		if (field.ui_definition.dependency_field == 0 && field.ui_definition.secondary_dependency_field == 0)
 			return true;
 
 		if (dependency_depth >= type.fields.end - type.fields.start)
@@ -201,57 +201,67 @@ namespace sfg
 			return false;
 		}
 
-		const reflected_field_t* dependency_field = nullptr;
-
-		for (u32 i = type.fields.start; i < type.fields.end; ++i)
+		for (u8 dependency_index = 0; dependency_index < 2; ++dependency_index)
 		{
-			const reflected_field_t* candidate = reflection_registry_t::get().get_field(i);
-			if (candidate->field_identifier == field.ui_definition.dependency_field)
+			const sid_t dependency_id = dependency_index == 0 ? field.ui_definition.dependency_field : field.ui_definition.secondary_dependency_field;
+			if (dependency_id == 0)
+				continue;
+
+			const u32								expected_value	= dependency_index == 0 ? field.ui_definition.dependency_value : field.ui_definition.secondary_dependency_value;
+			const reflected_field_dependency_type_e dependency_type = dependency_index == 0 ? field.ui_definition.dependency_type : field.ui_definition.secondary_dependency_type;
+
+			const reflected_field_t* dependency_field = nullptr;
+
+			for (u32 i = type.fields.start; i < type.fields.end; ++i)
 			{
-				dependency_field = candidate;
-				break;
-			}
-		}
-
-		SFG_ASSERT(dependency_field != nullptr);
-		SFG_ASSERT(dependency_field->value_type == reflected_value_type_e::boolean || dependency_field->value_type == reflected_value_type_e::u8 || dependency_field->value_type == reflected_value_type_e::u16 ||
-				   dependency_field->value_type == reflected_value_type_e::u32);
-		SFG_ASSERT(dependency_field->size == sizeof(u8) || dependency_field->size == sizeof(u16) || dependency_field->size == sizeof(u32));
-
-		if (!is_field_visible(type, *dependency_field, objects, dependency_depth + 1))
-			return false;
-
-		for (size_t i = 0; i < objects.size; ++i)
-		{
-			const u8* dependency_data  = static_cast<const u8*>(objects.data[i]) + dependency_field->offset;
-			u32		  dependency_value = 0;
-
-			switch (dependency_field->size)
-			{
-			case sizeof(u8):
-				dependency_value = *reinterpret_cast<const u8*>(dependency_data);
-				break;
-			case sizeof(u16):
-				dependency_value = *reinterpret_cast<const u16*>(dependency_data);
-				break;
-			case sizeof(u32):
-				dependency_value = *reinterpret_cast<const u32*>(dependency_data);
-				break;
-			default:
-				SFG_ASSERT(false);
-				break;
+				const reflected_field_t* candidate = reflection_registry_t::get().get_field(i);
+				if (candidate->field_identifier == dependency_id)
+				{
+					dependency_field = candidate;
+					break;
+				}
 			}
 
-			switch (field.ui_definition.dependency_type)
+			SFG_ASSERT(dependency_field != nullptr);
+			SFG_ASSERT(dependency_field->value_type == reflected_value_type_e::boolean || dependency_field->value_type == reflected_value_type_e::u8 || dependency_field->value_type == reflected_value_type_e::u16 ||
+					   dependency_field->value_type == reflected_value_type_e::u32);
+			SFG_ASSERT(dependency_field->size == sizeof(u8) || dependency_field->size == sizeof(u16) || dependency_field->size == sizeof(u32));
+
+			if (!is_field_visible(type, *dependency_field, objects, dependency_depth + 1))
+				return false;
+
+			for (size_t i = 0; i < objects.size; ++i)
 			{
-			case reflected_field_dependency_type_e::show_if_equals:
-				if (dependency_value != field.ui_definition.dependency_value)
-					return false;
-				break;
-			case reflected_field_dependency_type_e::show_if_not_equal:
-				if (dependency_value == field.ui_definition.dependency_value)
-					return false;
-				break;
+				const u8* dependency_data  = static_cast<const u8*>(objects.data[i]) + dependency_field->offset;
+				u32		  dependency_value = 0;
+
+				switch (dependency_field->size)
+				{
+				case sizeof(u8):
+					dependency_value = *reinterpret_cast<const u8*>(dependency_data);
+					break;
+				case sizeof(u16):
+					dependency_value = *reinterpret_cast<const u16*>(dependency_data);
+					break;
+				case sizeof(u32):
+					dependency_value = *reinterpret_cast<const u32*>(dependency_data);
+					break;
+				default:
+					SFG_ASSERT(false);
+					break;
+				}
+
+				switch (dependency_type)
+				{
+				case reflected_field_dependency_type_e::show_if_equals:
+					if (dependency_value != expected_value)
+						return false;
+					break;
+				case reflected_field_dependency_type_e::show_if_not_equal:
+					if (dependency_value == expected_value)
+						return false;
+					break;
+				}
 			}
 		}
 
@@ -395,7 +405,7 @@ namespace sfg
 			if (divider != NULL_WIDGET)
 				_field_dividers.push_back({.widget = field_widget, .divider = divider});
 
-			if (field->ui_definition.dependency_field != 0)
+			if (field->ui_definition.dependency_field != 0 || field->ui_definition.secondary_dependency_field != 0)
 			{
 				dependent_field_t& dependent_field = _dependent_fields.emplace_back();
 				dependent_field.type			   = type;

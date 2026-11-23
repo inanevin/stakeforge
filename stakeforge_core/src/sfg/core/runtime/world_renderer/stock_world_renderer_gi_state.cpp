@@ -81,9 +81,24 @@ namespace sfg
 		motion			= create_texture(format_e::r16g16_sfloat, "gi_motion");
 		history_depth	= create_texture(format_e::r32_sfloat, "gi_history_depth");
 		history_normals = create_texture(format_e::r16g16b16a16_sfloat, "gi_history_normals");
-		history_light	= create_texture(format_e::r16g16b16a16_sfloat, "gi_history_light");
 		diffuse			= create_texture(format_e::r16g16b16a16_sfloat, "gi_diffuse");
 		specular		= create_texture(format_e::r16g16b16a16_sfloat, "gi_specular");
+
+		texture_desc_t history_light_desc{
+			.texture_format = format_e::r16g16b16a16_sfloat,
+			.initial_states = resource_state_non_ps_resource,
+			.size			= size,
+			.flags			= tf_is_2d | tf_sampled | tf_gpu_write | tf_render_target,
+			.views			= {{.type = view_type::sampled}, {.type = view_type::gpu_write}, {.type = view_type::render_target}},
+			.view_count		= 3,
+		};
+		history_light_desc.set_name("gi_history_light");
+		history_light = backend.create_texture(history_light_desc);
+		if (history_light.is_null())
+		{
+			SFG_ERR("Failed to create GI lighting history texture");
+			return false;
+		}
 
 		texture_desc_t environment_desc{
 			.texture_format = format_e::r16g16b16a16_sfloat,
@@ -145,27 +160,15 @@ namespace sfg
 
 		if (settings.environment_map_intensity == 0.0f)
 			return {};
+		if (snapshot.environment.gi_environment_probe_id == NULL_ENTITY_ID)
+			return {};
 
 		const stock_world_renderer_reflection_context_t&	reflection_context = ctx.get_core_context().get_reflection_context();
-		const stock_world_renderer_reflection_allocation_t* source			   = nullptr;
-		for (const stock_world_renderer_reflection_probe_t& probe : snapshot.reflection_probes)
-		{
-			if (probe.disabled != 0 || probe.is_global == 0)
-				continue;
-			if (probe.capture_type != stock_world_renderer_reflection_probe_capture_type_e::skybox)
-				continue;
-
-			const stock_world_renderer_reflection_allocation_t* allocation = reflection_context.find_allocation(probe.stable_id);
-			if (allocation == nullptr || allocation->ready == 0)
-				continue;
-			if (allocation->capture_skybox_only == 0)
-				continue;
-
-			source = allocation;
-			break;
-		}
+		const stock_world_renderer_reflection_allocation_t* source			   = reflection_context.find_allocation(snapshot.environment.gi_environment_probe_id);
 
 		if (source == nullptr)
+			return {};
+		if (source->ready == 0)
 			return {};
 		if (environment_source == source->radiance_texture && environment_capture_revision == source->capture_revision)
 			return environment;
@@ -245,8 +248,6 @@ namespace sfg
 
 				const stock_world_renderer_mesh_draw_t& mesh = snapshot.mesh_draws[renderable.payload_index];
 				if (mesh.skinning_index != UINT32_MAX)
-					continue;
-				if (snapshot.materials[renderable.material_index].use_alpha_cutoff != 0)
 					continue;
 
 				const u64 key		= (static_cast<u64>(snapshot.entities[renderable.entity_index].entity_id) << 32) | ordinal;

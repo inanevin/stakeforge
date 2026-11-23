@@ -170,7 +170,7 @@ namespace sfg
 			if (light.type == static_cast<u8>(stock_world_renderer_light_type_e::point))
 				layer_count = 6;
 			else if (light.type == static_cast<u8>(stock_world_renderer_light_type_e::directional))
-				layer_count = math::min<u8>(light.shadow_cascade_count, 8);
+				layer_count = math::min<u8>(light.shadow_cascade_count, directional_shadow_settings_t::MAX_CASCADES);
 			else if (light.type == static_cast<u8>(stock_world_renderer_light_type_e::area) && (light.flags & 1u) != 0)
 				layer_count = 2;
 
@@ -216,21 +216,25 @@ namespace sfg
 				}
 				else
 				{
-					const f32 n		 = main_camera_view.near_plane;
-					const f32 f		 = math::min(main_camera_view.far_plane, shadow_distance);
-					const f32 ratio0 = static_cast<f32>(layer) / layer_count;
-					const f32 ratio1 = static_cast<f32>(layer + 1) / layer_count;
-					split_near		 = math::lerp(n + (f - n) * ratio0, n * std::pow(f / n, ratio0), 0.65f);
-					split_far		 = math::lerp(n + (f - n) * ratio1, n * std::pow(f / n, ratio1), 0.65f);
+					const f32 n	 = main_camera_view.near_plane;
+					const f32 f	 = math::min(main_camera_view.far_plane, shadow_distance);
+					split_near	 = shadow_util_t::get_directional_split_depth(light.directional_shadows, n, f, layer, layer_count);
+					split_far	 = shadow_util_t::get_directional_split_depth(light.directional_shadows, n, f, layer + 1, layer_count);
+					f32 fit_near = split_near;
+					if (layer != 0)
+					{
+						const f32 previous_near = shadow_util_t::get_directional_split_depth(light.directional_shadows, n, f, layer - 1, layer_count);
+						fit_near -= (split_near - previous_near) * light.directional_shadows.cascade_blend_fraction;
+					}
 
-					const mat4x4_t				 cascade_proj = mat4x4_t::perspective_reverse_z(snapshot.main_view.fov_degrees, static_cast<f32>(ctx.get_core_context().get_size().x) / ctx.get_core_context().get_size().y, split_near, split_far);
+					const mat4x4_t				 cascade_proj = mat4x4_t::perspective_reverse_z(snapshot.main_view.fov_degrees, static_cast<f32>(ctx.get_core_context().get_size().x) / ctx.get_core_context().get_size().y, fit_near, split_far);
 					inplace_vector_t<vec4f_t, 8> corners	  = {};
 					vec3f_t						 center		  = vec3f_t::zero;
 					shadow_util_t::get_world_space_ndc((cascade_proj * main_camera_view.view).inverse(), corners, center);
 
 					const vec3f_t forward = rot.get_forward();
 					vec2f_t		  texel	  = vec2f_t::zero;
-					shadow_util_t::get_stable_directional_matrices(light_view, light_proj, forward, corners, center, {resolution, resolution}, shadow_distance, texel, projection_near, projection_far);
+					shadow_util_t::get_stable_directional_matrices(light_view, light_proj, forward, corners, center, {resolution, resolution}, shadow_distance, light.directional_shadows.filter_radius, texel, projection_near, projection_far);
 					light_view_pos = light_view.inverse().get_translation();
 					texel_world	   = math::max(texel.x, texel.y);
 				}
@@ -290,13 +294,14 @@ namespace sfg
 			// what lighting code uses to shade shadows.
 			const f32									 depth_range = math::max(view.far_plane - view.near_plane, 0.001f);
 			const stock_world_renderer_gpu_shadow_view_t gpu_view	 = {
-				.view_proj	   = prep_view.view_proj,
-				.params0	   = {view.split_near, view.split_far, view.near_plane, view.far_plane},
-				.params1	   = {1.0f / view.resolution.x, 1.0f / view.resolution.y, view.texel_world, 1.0f / depth_range},
-				.params2	   = {light.shadow_bias, light.shadow_normal_bias, view.fade, shadows.shadow_fade_distance},
-				.texture_index = view.texture_index,
-				.slice		   = view.view_index,
-				.type		   = view.type,
+				.view_proj				= prep_view.view_proj,
+				.params0				= {view.split_near, view.split_far, view.near_plane, view.far_plane},
+				.params1				= {1.0f / view.resolution.x, 1.0f / view.resolution.y, view.texel_world, 1.0f / depth_range},
+				.params2				= {light.shadow_bias, light.shadow_normal_bias, view.fade, shadows.shadow_fade_distance},
+				.texture_index			= view.texture_index,
+				.slice					= view.view_index,
+				.filter_radius			= light.type == static_cast<u8>(stock_world_renderer_light_type_e::directional) ? light.directional_shadows.filter_radius : 1u,
+				.cascade_blend_fraction = light.directional_shadows.cascade_blend_fraction,
 			};
 			SFG_MEMCPY(shadow_context.get_mapped_views(frame_index) + view_index * sizeof(stock_world_renderer_gpu_shadow_view_t), &gpu_view, sizeof(stock_world_renderer_gpu_shadow_view_t));
 
@@ -1333,11 +1338,13 @@ namespace sfg
 		const bool															ssao_active				= snapshot.post_process.ssao.enabled != 0;
 		const gpu_index_t													ambient_occlusion_index = ssao_active ? ctx.get_ssao_context().get_ao_texture_index(frame_index) : render_resources.get_texture_gpu_index(render_resources.get_white_texture(), 0);
 		const stock_world_renderer_render_pass_data_deferred_lighting_gpu_t deferred_lighting_render_pass_data = {
+			.gi_ambient_color		 = snapshot.environment.gi.use_separate_ambient ? snapshot.environment.gi.ambient_color.to_vector() : snapshot.environment.ambient_color,
 			.gbuffer_albedo_index	 = ctx.get_core_context().get_gbuffer_albedo_index(frame_index),
 			.gbuffer_normal_index	 = ctx.get_core_context().get_gbuffer_normal_index(frame_index),
 			.gbuffer_orm_index		 = ctx.get_core_context().get_gbuffer_orm_index(frame_index),
 			.gbuffer_emissive_index	 = ctx.get_core_context().get_gbuffer_emissive_index(frame_index),
 			.ambient_occlusion_index = ambient_occlusion_index,
+			.gi_probe_contribution	 = snapshot.environment.gi.probe_contribution,
 		};
 
 		SFG_MEMCPY(ctx.get_core_context().get_mapped_deferred_lighting_render_pass_data(frame_index), &deferred_lighting_render_pass_data, sizeof(stock_world_renderer_render_pass_data_deferred_lighting_gpu_t));

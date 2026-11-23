@@ -381,8 +381,8 @@ namespace sfg
 		bool gi_environment_capture = false;
 		if (reflection_allocation != nullptr && _render_context.get_gi_context().is_active())
 		{
-			const bool global_sky  = reflection_probe->is_global != 0 && reflection_probe->capture_type == stock_world_renderer_reflection_probe_capture_type_e::skybox;
-			gi_environment_capture = global_sky && snapshot.environment.gi.environment_map_intensity > 0.0f;
+			const bool selected_probe = reflection_probe->stable_id == snapshot.environment.gi_environment_probe_id;
+			gi_environment_capture	  = selected_probe && snapshot.environment.gi.environment_map_intensity > 0.0f;
 		}
 
 		// gi reads a freshly captured sky after its filtering has finished
