@@ -70,7 +70,7 @@ struct render_pass_data_lighting
     uint reflection_probe_count;
     float environment_intensity;
     uint brdf_lut_index;
-    uint debug_cluster_heatmap;
+    uint padding;
     uint main_view_data_index;
 };
 
@@ -94,9 +94,22 @@ struct render_pass_data_deferred_lighting
     uint ambient_occlusion_index;
     uint gi_diffuse_index;
     uint gi_specular_index;
-    uint gi_debug;
+    uint debug_view;
     float gi_diffuse_intensity;
     float gi_specular_intensity;
     float gi_probe_contribution;
     uint gi_padding;
 };
+
+static const uint SFG_ENVIRONMENT_DEBUG_VIEW_NONE = 0u;
+static const uint SFG_ENVIRONMENT_DEBUG_VIEW_GI_DIFFUSE = 1u;
+static const uint SFG_ENVIRONMENT_DEBUG_VIEW_GI_SPECULAR = 2u;
+static const uint SFG_ENVIRONMENT_DEBUG_VIEW_CLUSTER_HEATMAP = 3u;
+static const uint SFG_ENVIRONMENT_DEBUG_VIEW_ALBEDO = 4u;
+static const uint SFG_ENVIRONMENT_DEBUG_VIEW_ORM = 5u;
+static const uint SFG_ENVIRONMENT_DEBUG_VIEW_OCCLUSION = 6u;
+static const uint SFG_ENVIRONMENT_DEBUG_VIEW_ROUGHNESS = 7u;
+static const uint SFG_ENVIRONMENT_DEBUG_VIEW_METALLIC = 8u;
+static const uint SFG_ENVIRONMENT_DEBUG_VIEW_DEPTH = 9u;
+static const uint SFG_ENVIRONMENT_DEBUG_VIEW_NORMALS_WORLD = 10u;
+static const uint SFG_ENVIRONMENT_DEBUG_VIEW_EMISSIVE = 11u;

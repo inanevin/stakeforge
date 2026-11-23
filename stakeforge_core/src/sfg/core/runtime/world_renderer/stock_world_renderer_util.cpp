@@ -1319,8 +1319,8 @@ namespace sfg
 			.reflection_probe_count					= prep_data.reflection_probe_count,
 			.environment_intensity					= snapshot.environment.intensity,
 			.brdf_lut_index							= render_resources.get_texture_gpu_index(render_resources.get_brdf_lut(), 0),
-			.debug_cluster_heatmap					= snapshot.environment.debug_cluster_heatmap,
-			.main_view_data_index					= ctx.get_core_context().get_view_render_pass_data_index(frame_index),
+
+			.main_view_data_index = ctx.get_core_context().get_view_render_pass_data_index(frame_index),
 		};
 
 		SFG_MEMCPY(ctx.get_core_context().get_mapped_lighting_render_pass_data(frame_index), &lighting_render_pass_data, sizeof(stock_world_renderer_render_pass_data_lighting_gpu_t));
@@ -1344,6 +1344,7 @@ namespace sfg
 			.gbuffer_orm_index		 = ctx.get_core_context().get_gbuffer_orm_index(frame_index),
 			.gbuffer_emissive_index	 = ctx.get_core_context().get_gbuffer_emissive_index(frame_index),
 			.ambient_occlusion_index = ambient_occlusion_index,
+			.debug_view				 = static_cast<u32>(snapshot.environment.debug_view),
 			.gi_probe_contribution	 = snapshot.environment.gi.probe_contribution,
 		};
 

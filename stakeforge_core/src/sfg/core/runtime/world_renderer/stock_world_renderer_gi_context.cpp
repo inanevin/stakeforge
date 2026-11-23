@@ -235,10 +235,10 @@ namespace sfg
 				backend.cmd_barrier(command, {.barriers = &barrier, .barrier_count = 1});
 			}
 
-			auto* lighting					= reinterpret_cast<stock_world_renderer_render_pass_data_deferred_lighting_gpu_t*>(ctx.get_core_context().get_mapped_deferred_lighting_render_pass_data(frame_index));
-			lighting->gi_diffuse_index		= backend.get_texture_gpu_index(state.diffuse, 0);
-			lighting->gi_specular_index		= backend.get_texture_gpu_index(state.specular, 0);
-			lighting->gi_debug				= static_cast<u32>(state.settings.debug_view);
+			auto* lighting				= reinterpret_cast<stock_world_renderer_render_pass_data_deferred_lighting_gpu_t*>(ctx.get_core_context().get_mapped_deferred_lighting_render_pass_data(frame_index));
+			lighting->gi_diffuse_index	= backend.get_texture_gpu_index(state.diffuse, 0);
+			lighting->gi_specular_index = backend.get_texture_gpu_index(state.specular, 0);
+
 			lighting->gi_diffuse_intensity	= state.settings.diffuse_intensity;
 			lighting->gi_specular_intensity = state.settings.specular_intensity;
 		}

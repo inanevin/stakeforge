@@ -1799,17 +1799,26 @@ namespace sfg
 		void register_component_environment_reflection(reflection_registry_t& registry)
 		{
 			registry.register_type({
-				.name		  = "gi_debug_view_e",
-				.display_name = "GI Debug View",
+				.name		  = "environment_debug_view_e",
+				.display_name = "Environment Debug View",
 				.fields =
 					{
 						{.name = "none", .display_name = "None"},
-						{.name = "diffuse_gi", .display_name = "Diffuse GI"},
-						{.name = "specular_gi", .display_name = "Specular GI"},
+						{.name = "gi_diffuse", .display_name = "GI Diffuse"},
+						{.name = "gi_specular", .display_name = "GI Specular"},
+						{.name = "cluster_heatmap", .display_name = "Cluster Heatmap"},
+						{.name = "albedo", .display_name = "Albedo"},
+						{.name = "orm", .display_name = "ORM"},
+						{.name = "occlusion", .display_name = "Occlusion"},
+						{.name = "roughness", .display_name = "Roughness"},
+						{.name = "metallic", .display_name = "Metallic"},
+						{.name = "depth", .display_name = "Depth"},
+						{.name = "normals_world", .display_name = "Normals World"},
+						{.name = "emissive", .display_name = "Emissive"},
 					},
-				.type_id   = type_id_t<gi_debug_view_e>::value,
-				.size	   = sizeof(gi_debug_view_e),
-				.alignment = alignof(gi_debug_view_e),
+				.type_id   = type_id_t<environment_debug_view_e>::value,
+				.size	   = sizeof(environment_debug_view_e),
+				.alignment = alignof(environment_debug_view_e),
 				.flags	   = reflected_type_flag_enum,
 			});
 
@@ -1820,20 +1829,11 @@ namespace sfg
 					{
 						{
 							.name		  = "enabled",
-							.display_name = "Enabled?",
+							.display_name = "Enabled",
 							.tooltip	  = "Enables Brixelizer global illumination for the main view.",
 							.offset		  = offsetof(world_gi_settings_t, enabled),
 							.size		  = sizeof(bool),
 							.type		  = reflected_value_type_e::boolean,
-						},
-						{
-							.name		  = "debug_view",
-							.display_name = "Debug View",
-							.tooltip	  = "Displays normal lighting, diffuse GI, or specular GI.",
-							.sub_type_id  = type_id_t<gi_debug_view_e>::value,
-							.offset		  = offsetof(world_gi_settings_t, debug_view),
-							.size		  = sizeof(gi_debug_view_e),
-							.type		  = reflected_value_type_e::u8,
 						},
 						{
 							.name		  = "use_separate_ambient",
@@ -1997,12 +1997,15 @@ namespace sfg
 							.size		  = sizeof(world_gi_settings_t),
 							.type		  = reflected_value_type_e::object,
 						},
-						{.name		   = "debug_cluster_heatmap",
-						 .display_name = "Debug Cluster Heatmap",
-						 .tooltip	   = "Displays clustered-light occupancy instead of scene lighting.",
-						 .offset	   = offsetof(component_environment_t, debug_cluster_heatmap),
-						 .size		   = sizeof(u8),
-						 .type		   = reflected_value_type_e::boolean},
+						{
+							.name		  = "debug_view",
+							.display_name = "Debug View",
+							.tooltip	  = "Overrides deferred lighting. Depth shows raw reversed-Z; world normals map -1..1 to 0..1; occlusion includes SSAO. GI views require GI enabled.",
+							.sub_type_id  = type_id_t<environment_debug_view_e>::value,
+							.offset		  = offsetof(component_environment_t, debug_view),
+							.size		  = sizeof(environment_debug_view_e),
+							.type		  = reflected_value_type_e::u8,
+						},
 					},
 				.type_id   = type_id_t<component_environment_t>::value,
 				.size	   = sizeof(component_environment_t),

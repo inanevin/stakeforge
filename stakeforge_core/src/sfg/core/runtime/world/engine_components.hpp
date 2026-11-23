@@ -36,6 +36,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/world/ecs_defs.hpp"
 #include "world_canvas_types.hpp"
 #include "world_gi_settings.hpp"
+#include "environment_debug_view.hpp"
 #include "directional_shadow_settings.hpp"
 
 namespace sfg
@@ -410,17 +411,17 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_post_process_t);
 	SFG_DEFINE_TYPE_ID(world_gi_settings_t);
-	SFG_DEFINE_TYPE_ID(gi_debug_view_e);
+	SFG_DEFINE_TYPE_ID(environment_debug_view_e);
 
 	struct component_environment_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_environment";
 
-		resource_handle_t	skybox_material		  = NULL_RESOURCE_HANDLE;
-		color_t				ambient_color		  = color_t::black;
-		world_gi_settings_t gi					  = {};
-		f32					intensity			  = 1.0f;
-		u8					debug_cluster_heatmap = 0;
+		resource_handle_t		 skybox_material = NULL_RESOURCE_HANDLE;
+		color_t					 ambient_color	 = color_t::black;
+		world_gi_settings_t		 gi				 = {};
+		f32						 intensity		 = 1.0f;
+		environment_debug_view_e debug_view		 = environment_debug_view_e::none;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_environment_t);

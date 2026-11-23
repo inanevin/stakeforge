@@ -86,7 +86,7 @@ namespace sfg
 		u32			reflection_probe_count				   = 0;
 		f32			environment_intensity				   = 1.0f;
 		gpu_index_t brdf_lut_index						   = NULL_GPU_INDEX;
-		u32			debug_cluster_heatmap				   = 0;
+		u32			padding								   = 0;
 		gpu_index_t main_view_data_index				   = NULL_GPU_INDEX;
 	};
 
@@ -110,7 +110,7 @@ namespace sfg
 		gpu_index_t ambient_occlusion_index = NULL_GPU_INDEX;
 		gpu_index_t gi_diffuse_index		= NULL_GPU_INDEX;
 		gpu_index_t gi_specular_index		= NULL_GPU_INDEX;
-		u32			gi_debug				= 0;
+		u32			debug_view				= 0;
 		f32			gi_diffuse_intensity	= 1.0f;
 		f32			gi_specular_intensity	= 1.0f;
 		f32			gi_probe_contribution	= 1.0f;

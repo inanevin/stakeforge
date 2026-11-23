@@ -351,10 +351,10 @@ namespace sfg
 			{
 				const component_environment_t& environment = row.get<component_environment_t>(1);
 
-				snapshot.environment.intensity			   = environment.intensity;
-				snapshot.environment.ambient_color		   = environment.ambient_color.to_vector();
-				snapshot.environment.debug_cluster_heatmap = environment.debug_cluster_heatmap;
-				snapshot.environment.gi					   = environment.gi;
+				snapshot.environment.intensity	   = environment.intensity;
+				snapshot.environment.ambient_color = environment.ambient_color.to_vector();
+				snapshot.environment.debug_view	   = environment.debug_view;
+				snapshot.environment.gi			   = environment.gi;
 
 				const resource_entry_t* material_entry = rm.find_entry(environment.skybox_material);
 

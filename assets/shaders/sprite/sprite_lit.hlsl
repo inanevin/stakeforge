@@ -100,9 +100,6 @@ float4 PSMain(vs_output IN) : SV_TARGET
     uint cluster_index = view_data.cluster_buffer_offset + get_light_cluster_index((uint2)IN.pos.xy, view_depth, view_data.cluster_dims, view_data.cluster_depth);
     gpu_light_cluster cluster = cluster_buffer[cluster_index];
 
-    if (lighting_data.debug_cluster_heatmap != 0)
-        return float4(get_light_cluster_heatmap(cluster.light_count, cluster.overflow), color.a);
-
     surface_lighting_data surface;
     surface.world_pos = IN.world_pos;
     surface.view_direction = normalize(view_data.camera_pos.xyz - IN.world_pos);

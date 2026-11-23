@@ -143,14 +143,6 @@ ps_output PSMain(vs_output input)
 	const uint cluster_index = view_data.cluster_buffer_offset + get_light_cluster_index((uint2)pixel, view_depth, view_data.cluster_dims, view_data.cluster_depth);
 	const gpu_light_cluster cluster = cluster_buffer[cluster_index];
 
-#ifndef SFG_GI_FEEDBACK
-    if (lighting_data.debug_cluster_heatmap != 0)
-    {
-        output.color.rgb = get_light_cluster_heatmap(cluster.light_count, cluster.overflow);
-        return output;
-    }
-#endif
-
 	const float4 orm	   = tex_gbuffer_orm.Load(int3(pixel, 0));
 	const float3 emissive = tex_gbuffer_emissive.Load(int3(pixel, 0)).xyz;
 	if (orm.a >= 0.5)
@@ -164,103 +156,142 @@ ps_output PSMain(vs_output input)
 #ifdef SFG_GI_FEEDBACK
         output.feedback = float4(0.0, 0.0, 0.0, 1.0);
         // output.feedback.rgb = emissive;
-        if (lighting_data.debug_cluster_heatmap != 0)
-            output.color.rgb = get_light_cluster_heatmap(cluster.light_count, cluster.overflow);
 #endif
-        return output;
-	}
-
-	const float3 V		   = normalize(view_data.camera_pos.xyz - world_pos);
-	const float3 albedo   = tex_gbuffer_color.Load(int3(pixel, 0)).xyz;
-	const float4 normal   = tex_gbuffer_normal.Load(int3(pixel, 0));
-	const float	 ao	   = saturate(orm.r) * tex_ao.SampleLevel(smp_nearest, input.uv, 0).r;
-	const float	 roughness = saturate(orm.g);
-	const float	 metallic  = saturate(orm.b);
-	const float3 N		   = oct_decode(normal.xy);
-
-	/*
-	lighting += get_sky_lighting(skybox_irradiance, skybox_prefilter, skybox_brdf_lut, N, V, albedo, ao, roughness, metallic, rp_data);
-	*/
-
-	// pack the surface once for the shared light path
-	surface_lighting_data surface;
-	surface.world_pos = world_pos;
-	surface.view_direction = V;
-	surface.normal = N;
-	surface.albedo = albedo;
-	surface.ambient_occlusion = ao;
-	surface.roughness = roughness;
-	surface.metallic = metallic;
-
-	render_pass_data_view main_view_data = sfg_get_cbv<render_pass_data_view>(lighting_data.main_view_data_index);
-	scene_lighting_data scene;
-	scene.view = main_view_data.view;
-	scene.light_counts = lighting_data.light_counts;
-
-	// let the world lights do their thing
-	float3 lighting = lighting_data.ambient_color.rgb * albedo * ao;
-	const lighting_result direct_lighting = evaluate_clustered_scene_lighting(
-		surface,
-		scene,
-		light_buffer,
-		shadow_buffer,
-		cluster_light_indices,
-		cluster.light_offset,
-		cluster.light_count,
-		smp_shadow,
-		smp_shadow_cube,
-		smp_linear);
-    lighting += direct_lighting.color;
-
-#ifdef SFG_GI_FEEDBACK
-    float3 feedback = deferred_data.gi_ambient_color.rgb * albedo * ao + direct_lighting.diffuse + emissive;
-
-    float3 gi_debug_color = 0.0;
-    {
-        Texture2D<float4> gi_diffuse = sfg_get_texture<Texture2D<float4> >(deferred_data.gi_diffuse_index);
-        Texture2D<float4> gi_specular = sfg_get_texture<Texture2D<float4> >(deferred_data.gi_specular_index);
-        Texture2D<float2> brdf_lut = sfg_get_texture<Texture2D<float2> >(lighting_data.brdf_lut_index);
-        const float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, metallic);
-        const float n_dot_v = saturate(dot(N, V));
-        const float3 fresnel = f0 + (max(1.0 - roughness, f0) - f0) * pow(1.0 - n_dot_v, 5.0);
-        const float2 brdf = brdf_lut.SampleLevel(smp_linear, float2(n_dot_v, roughness), 0);
-        const float3 diffuse_gi = gi_diffuse.Load(int3(pixel, 0)).rgb;
-        const float3 specular_gi = gi_specular.Load(int3(pixel, 0)).rgb;
-        const float3 diffuse_contribution = diffuse_gi * albedo * (1.0 - metallic) * deferred_data.gi_diffuse_intensity;
-		float3 diffuse_wfresnel = diffuse_contribution * (1.0 - fresnel);
-        feedback += diffuse_wfresnel;
-        lighting += diffuse_wfresnel;
-        lighting += specular_gi * (f0 * brdf.x + brdf.y) * deferred_data.gi_specular_intensity;
-        gi_debug_color = deferred_data.gi_debug == 1 ? diffuse_gi : specular_gi;
     }
+    else
+    {
+        const float3 V		   = normalize(view_data.camera_pos.xyz - world_pos);
+        const float3 albedo   = tex_gbuffer_color.Load(int3(pixel, 0)).xyz;
+        const float4 normal   = tex_gbuffer_normal.Load(int3(pixel, 0));
+        const float	 ao	   = saturate(orm.r) * tex_ao.SampleLevel(smp_nearest, input.uv, 0).r;
+        const float	 roughness = saturate(orm.g);
+        const float	 metallic  = saturate(orm.b);
+        const float3 N		   = oct_decode(normal.xy);
+
+        /*
+        lighting += get_sky_lighting(skybox_irradiance, skybox_prefilter, skybox_brdf_lut, N, V, albedo, ao, roughness, metallic, rp_data);
+        */
+
+        // pack the surface once for the shared light path
+        surface_lighting_data surface;
+        surface.world_pos = world_pos;
+        surface.view_direction = V;
+        surface.normal = N;
+        surface.albedo = albedo;
+        surface.ambient_occlusion = ao;
+        surface.roughness = roughness;
+        surface.metallic = metallic;
+
+        render_pass_data_view main_view_data = sfg_get_cbv<render_pass_data_view>(lighting_data.main_view_data_index);
+        scene_lighting_data scene;
+        scene.view = main_view_data.view;
+        scene.light_counts = lighting_data.light_counts;
+
+        // let the world lights do their thing
+        float3 lighting = lighting_data.ambient_color.rgb * albedo * ao;
+        const lighting_result direct_lighting = evaluate_clustered_scene_lighting(
+            surface,
+            scene,
+            light_buffer,
+            shadow_buffer,
+            cluster_light_indices,
+            cluster.light_offset,
+            cluster.light_count,
+            smp_shadow,
+            smp_shadow_cube,
+            smp_linear);
+        lighting += direct_lighting.color;
+
+#ifdef SFG_GI_FEEDBACK
+        float3 feedback = deferred_data.gi_ambient_color.rgb * albedo * ao + direct_lighting.diffuse + emissive;
+
+        {
+            Texture2D<float4> gi_diffuse = sfg_get_texture<Texture2D<float4> >(deferred_data.gi_diffuse_index);
+            Texture2D<float4> gi_specular = sfg_get_texture<Texture2D<float4> >(deferred_data.gi_specular_index);
+            Texture2D<float2> brdf_lut = sfg_get_texture<Texture2D<float2> >(lighting_data.brdf_lut_index);
+            const float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, metallic);
+            const float n_dot_v = saturate(dot(N, V));
+            const float3 fresnel = f0 + (max(1.0 - roughness, f0) - f0) * pow(1.0 - n_dot_v, 5.0);
+            const float2 brdf = brdf_lut.SampleLevel(smp_linear, float2(n_dot_v, roughness), 0);
+            const float3 diffuse_gi = gi_diffuse.Load(int3(pixel, 0)).rgb;
+            const float3 specular_gi = gi_specular.Load(int3(pixel, 0)).rgb;
+            const float3 diffuse_contribution = diffuse_gi * albedo * (1.0 - metallic) * deferred_data.gi_diffuse_intensity;
+            float3 diffuse_wfresnel = diffuse_contribution * (1.0 - fresnel);
+            feedback += diffuse_wfresnel;
+            lighting += diffuse_wfresnel;
+            lighting += specular_gi * (f0 * brdf.x + brdf.y) * deferred_data.gi_specular_intensity;
+        }
 #endif
 
-	if ((view_data.flags & SFG_RENDER_PASS_VIEW_FLAG_SAMPLE_REFLECTIONS) != 0)
-	{
-		const lighting_result probe_lighting = evaluate_reflection_probe_lighting(
-			surface,
-			reflection_probe_buffer,
-			lighting_data.reflection_probe_count,
-			lighting_data.brdf_lut_index,
-			smp_linear);
-        lighting += probe_lighting.color;
+        if ((view_data.flags & SFG_RENDER_PASS_VIEW_FLAG_SAMPLE_REFLECTIONS) != 0)
+        {
+            const lighting_result probe_lighting = evaluate_reflection_probe_lighting(
+                surface,
+                reflection_probe_buffer,
+                lighting_data.reflection_probe_count,
+                lighting_data.brdf_lut_index,
+                smp_linear);
+            lighting += probe_lighting.color;
 #ifdef SFG_GI_FEEDBACK
-        feedback += probe_lighting.diffuse * deferred_data.gi_probe_contribution;
+            feedback += probe_lighting.diffuse * deferred_data.gi_probe_contribution;
 #endif
-	}
+        }
 
-	float3 final_color = lighting + emissive;
+        float3 final_color = lighting + emissive;
 
-	if ((view_data.flags & SFG_RENDER_PASS_VIEW_FLAG_SAMPLE_FOG) != 0)
-		final_color = apply_fog(final_color, world_pos, view_data.camera_pos.xyz, fog_data);
+        if ((view_data.flags & SFG_RENDER_PASS_VIEW_FLAG_SAMPLE_FOG) != 0)
+            final_color = apply_fog(final_color, world_pos, view_data.camera_pos.xyz, fog_data);
 
-    output.color.rgb = final_color;
+        output.color.rgb = final_color;
 #ifdef SFG_GI_FEEDBACK
-    output.feedback = float4(feedback, 1.0);
-    if (deferred_data.gi_debug == 1 || deferred_data.gi_debug == 2)
-        output.color.rgb = gi_debug_color;
-    if (lighting_data.debug_cluster_heatmap != 0)
+        output.feedback = float4(feedback, 1.0);
+#endif
+    }
+
+    switch (deferred_data.debug_view)
+    {
+    case SFG_ENVIRONMENT_DEBUG_VIEW_GI_DIFFUSE:
+    case SFG_ENVIRONMENT_DEBUG_VIEW_GI_SPECULAR:
+#ifdef SFG_GI_FEEDBACK
+    {
+        const uint gi_index = deferred_data.debug_view == SFG_ENVIRONMENT_DEBUG_VIEW_GI_DIFFUSE ? deferred_data.gi_diffuse_index : deferred_data.gi_specular_index;
+        Texture2D<float4> gi_texture = sfg_get_texture<Texture2D<float4> >(gi_index);
+        output.color.rgb = gi_texture.Load(int3(pixel, 0)).rgb;
+        break;
+    }
+#else
+        output.color.rgb = 0.0;
+        break;
+#endif
+    case SFG_ENVIRONMENT_DEBUG_VIEW_CLUSTER_HEATMAP:
         output.color.rgb = get_light_cluster_heatmap(cluster.light_count, cluster.overflow);
-#endif
+        break;
+    case SFG_ENVIRONMENT_DEBUG_VIEW_ALBEDO:
+        output.color.rgb = tex_gbuffer_color.Load(int3(pixel, 0)).rgb;
+        break;
+    case SFG_ENVIRONMENT_DEBUG_VIEW_ORM:
+        output.color.rgb = orm.rgb;
+        break;
+    case SFG_ENVIRONMENT_DEBUG_VIEW_OCCLUSION:
+        output.color.rgb = (saturate(orm.r) * tex_ao.SampleLevel(smp_nearest, input.uv, 0).r).xxx;
+        break;
+    case SFG_ENVIRONMENT_DEBUG_VIEW_ROUGHNESS:
+        output.color.rgb = saturate(orm.g).xxx;
+        break;
+    case SFG_ENVIRONMENT_DEBUG_VIEW_METALLIC:
+        output.color.rgb = saturate(orm.b).xxx;
+        break;
+    case SFG_ENVIRONMENT_DEBUG_VIEW_DEPTH:
+        output.color.rgb = device_depth.xxx;
+        break;
+    case SFG_ENVIRONMENT_DEBUG_VIEW_NORMALS_WORLD:
+        output.color.rgb = oct_decode(tex_gbuffer_normal.Load(int3(pixel, 0)).xy) * 0.5 + 0.5;
+        break;
+    case SFG_ENVIRONMENT_DEBUG_VIEW_EMISSIVE:
+        output.color.rgb = emissive;
+        break;
+    default:
+        break;
+    }
     return output;
 }
