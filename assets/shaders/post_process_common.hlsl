@@ -27,6 +27,7 @@ struct render_pass_data
 {
 	float4 params0;
 	float4 params1;
+	float4 params2;
 };
 
 float3 white_balance(float3 color, float temperature, float tint)
@@ -41,13 +42,19 @@ float3 adjust_saturation(float3 color, float saturation)
 	return lerp(luminance.xxx, color, saturation);
 }
 
-// Stephen Hill, RRTAndODTFit curve - https://github.com/TheRealMJP/BakingLab/blob/master/BakingLab/ACES.hlsl
-float3 aces_fitted(float3 color)
+struct tonemap_data
 {
-	float3 a = color * (color + 0.0245786) - 0.000090537;
-	float3 b = color * (0.983729 * color + 0.432951) + 0.238081;
-	return saturate(a / b);
-}
+	uint4 lpm_control[24];
+	uint exposure_index;
+	uint lut_index;
+	uint aces_index;
+	uint lpm_shoulder;
+	float lut_strength;
+	float3 padding;
+};
+
+#include "tonemapping/lpm.hlsl"
+#include "tonemapping/lut.hlsl"
 
 // Erik Reinhard, Michael Stark, Peter Shirley, James Ferwerda - https://www-old.cs.utah.edu/docs/techreports/2002/pdf/UUCS-02-001.pdf
 float3 reinhard_extended(float3 color, float white_point)
@@ -58,17 +65,34 @@ float3 reinhard_extended(float3 color, float white_point)
 
 float3 apply_post_process(float3 color, render_pass_data rp_data)
 {
-	color *= exp2(rp_data.params0.y);
+	ConstantBuffer<tonemap_data> data = sfg_get_cbv<tonemap_data>(sfg_constant_rp3);
+	float exposure = exp2(rp_data.params0.y);
+	if (data.exposure_index != 0xffffffff)
+	{
+		Texture2D<float> exposure_texture = sfg_get_texture<Texture2D<float> >(data.exposure_index);
+		exposure *= exp2(exposure_texture.Load(int3(0, 0, 0)));
+	}
+	color *= exposure;
 	color = white_balance(max(color, 0.0), rp_data.params1.x, rp_data.params1.y);
-	color = adjust_saturation(color, rp_data.params0.z);
+	color = max(adjust_saturation(color, rp_data.params0.z), 0.0);
 	uint tonemap_mode = (uint)rp_data.params1.z;
-	if (tonemap_mode == 0)
-		color = aces_fitted(color);
-	else if (tonemap_mode == 1)
+	if (tonemap_mode == 1)
 		color = reinhard_extended(color, max(rp_data.params0.w, 0.001));
-	else
-		color = saturate(color);
+	else if (tonemap_mode == 2)
+	{
+		Texture2D<float4> aces_lut = sfg_get_texture<Texture2D<float4> >(data.aces_index);
+		color = sample_lut_strip(aces_lut, smp_linear, log2(1.0 + color * 64.0) / 16.0);
+	}
+	else if (tonemap_mode == 3)
+		LpmFilter(color.r, color.g, color.b, data.lpm_shoulder != 0, false, false, false, false, false);
+	color = saturate(color);
 
+	if (data.lut_index != 0xffffffff && data.lut_strength > 0.0)
+	{
+		Texture2D<float4> lut = sfg_get_texture<Texture2D<float4> >(data.lut_index);
+		float3 graded = sample_lut_strip(lut, smp_linear, linear_to_srgb(color));
+		color = lerp(color, graded, data.lut_strength);
+	}
 	return color;
 }
 

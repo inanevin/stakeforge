@@ -1,0 +1,15 @@
+{
+    "version": 0,
+    "guid": 1101,
+    "asset_type": "texture",
+    "sub_type": 0,
+    "embedded_source": null,
+    "cook_options": {
+        "generate_mipmaps": false,
+        "is_linear": false,
+        "use_streaming": false,
+        "compression": 1
+    },
+    "source_relative": "editor/templates/textures/default_lut_warm.png",
+    "source_type": "file"
+}

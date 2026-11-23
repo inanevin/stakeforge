@@ -175,6 +175,14 @@
         {
             "name": "default_shader_canvas_ui_texture",
             "template": "editor/templates/shaders/default_shader_canvas_ui_texture.sfg_asset"
+        },
+        {
+            "name": "default_lut_neutral",
+            "template": "editor/templates/textures/default_lut_neutral.sfg_asset"
+        },
+        {
+            "name": "default_lut_warm",
+            "template": "editor/templates/textures/default_lut_warm.sfg_asset"
         }
     ]
 }

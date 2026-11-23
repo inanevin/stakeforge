@@ -38,6 +38,9 @@ namespace sfg
 			constexpr auto		shader_op	= retain ? &render_resources_t::retain_shader : &render_resources_t::release_shader;
 			constexpr auto		canvas_op	= retain ? &ui::vg_draw_snapshot_t::retain_resources : &ui::vg_draw_snapshot_t::release_resources;
 
+			if (!snapshot.post_process.lut_texture.is_null())
+				(resources.*texture_op)(snapshot.post_process.lut_texture);
+
 			for (const stock_world_renderer_material_t& material : snapshot.materials)
 			{
 				for (const render_resource_handle_t buffer : material.material_buffers)

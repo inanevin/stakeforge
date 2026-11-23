@@ -261,26 +261,31 @@ namespace sfg
 			SFG_ASSERT(_pfd[i].bone_buffer.is_null());
 			SFG_ASSERT(_pfd[i].light_buffer.is_null());
 
-			_pfd[i].cmd_depth	 = backend.create_command_buffer({
+			_pfd[i].cmd_depth = backend.create_command_buffer({
 				.type		= command_type::graphics,
 				.debug_name = "world_depth",
 			});
-			_pfd[i].cmd_gbuffer	 = backend.create_command_buffer({
+
+			_pfd[i].cmd_gbuffer = backend.create_command_buffer({
 				.type		= command_type::graphics,
 				.debug_name = "world_gbuffer",
 			});
+
 			_pfd[i].cmd_lighting = backend.create_command_buffer({
 				.type		= command_type::graphics,
 				.debug_name = "world_lighting",
 			});
-			_pfd[i].cmd_forward	 = backend.create_command_buffer({
+
+			_pfd[i].cmd_forward = backend.create_command_buffer({
 				.type		= command_type::graphics,
 				.debug_name = "world_forward",
 			});
-			_pfd[i].cmd_post	 = backend.create_command_buffer({
+
+			_pfd[i].cmd_post = backend.create_command_buffer({
 				.type		= command_type::graphics,
 				.debug_name = "world_post",
 			});
+
 			_pfd[i].cmd_finalize = backend.create_command_buffer({.type = command_type::graphics, .debug_name = "world_finalize"});
 
 			if (_pfd[i].cmd_finalize.is_null())
@@ -289,10 +294,11 @@ namespace sfg
 				throw std::runtime_error("World finalization command buffer allocation failed");
 			}
 
-			_pfd[i].cmd_clustered_lighting		 = backend.create_command_buffer({
+			_pfd[i].cmd_clustered_lighting = backend.create_command_buffer({
 				.type		= command_type::compute,
 				.debug_name = "world_clusters",
 			});
+
 			_pfd[i].clustered_lighting_semaphore = backend.create_semaphore();
 
 			_pfd[i].view_render_pass_data			   = backend.create_resource(view_render_pass_data_desc);
@@ -305,17 +311,21 @@ namespace sfg
 			_pfd[i].sprite_instance_buffer			   = backend.create_resource(sprite_instance_buffer_desc);
 			_pfd[i].particle_instance_buffer		   = backend.create_resource(particle_instance_buffer_desc);
 			_pfd[i].line_buffer						   = backend.create_resource(line_buffer_desc);
+
 			if (_pfd[i].line_buffer.is_null())
 			{
 				SFG_ERR("failed to create line rendering buffer");
 				throw std::runtime_error("Line rendering buffer allocation failed");
 			}
+
 			_pfd[i].line_instance_buffer = backend.create_resource(line_instance_buffer_desc);
+
 			if (_pfd[i].line_instance_buffer.is_null())
 			{
 				SFG_ERR("failed to create line rendering buffer");
 				throw std::runtime_error("Line rendering buffer allocation failed");
 			}
+
 			_pfd[i].bone_buffer	 = backend.create_resource(bone_buffer_desc);
 			_pfd[i].light_buffer = backend.create_resource(light_buffer_desc);
 

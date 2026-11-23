@@ -34,6 +34,8 @@ namespace sfg
 		_smaa.init();
 		_ssao.init();
 		_bloom.init();
+		_exposure.init();
+		_tonemap.init();
 		_gi.init(config);
 		_retire_semaphore = gfx_backend::get().create_semaphore();
 	}
@@ -42,6 +44,8 @@ namespace sfg
 	{
 		SFG_ASSERT(!SFG_IS_RENDER_RUNNING());
 		_gi.uninit();
+		_tonemap.uninit();
+		_exposure.uninit();
 		_bloom.uninit();
 		_ssao.uninit();
 		_smaa.uninit();
@@ -56,6 +60,7 @@ namespace sfg
 	void stock_world_renderer_context_t::resize(vec2u16_t size)
 	{
 		_core.resize(size);
+		_exposure.reset();
 		size = _core.get_size();
 		if (_retire_values[0] != 0)
 			_smaa.destroy_resources();
@@ -73,6 +78,8 @@ namespace sfg
 			_gi.destroy_resources();
 		else
 			_gi.resize(size);
+		if (_retire_values[4] != 0)
+			_exposure.destroy_resources();
 
 		for (u64& value : _retire_values)
 			value = 0;
@@ -83,14 +90,14 @@ namespace sfg
 		ZoneScoped;
 
 		SFG_ASSERT(SFG_IS_RENDER_THREAD() || !SFG_IS_RENDER_RUNNING());
-		const bool	 requested[4] = {snapshot.post_process.smaa.enabled != 0, snapshot.post_process.ssao.enabled != 0, snapshot.post_process.bloom.enabled != 0, snapshot.environment.gi.enabled};
-		const bool	 created[4]	  = {_smaa.is_created(), _ssao.is_created(), _bloom.is_created(), _gi.is_created()};
-		gfx_backend& backend	  = gfx_backend::get();
+		const bool requested[5] = {snapshot.post_process.smaa.enabled != 0, snapshot.post_process.ssao.enabled != 0, snapshot.post_process.bloom.enabled != 0, snapshot.environment.gi.enabled, snapshot.post_process.exposure_mode == exposure_mode_e::automatic};
+		const bool created[5]	= {_smaa.is_created(), _ssao.is_created(), _bloom.is_created(), _gi.is_created(), _exposure.is_created()};
+		gfx_backend& backend	= gfx_backend::get();
 		u8			 release_mask = 0;
 		u8			 retire_mask  = 0;
 
 		// retire resources only after older graphics and dependent compute work completes
-		for (u8 i = 0; i < 4; ++i)
+		for (u8 i = 0; i < 5; ++i)
 		{
 			if (requested[i])
 				_retire_values[i] = 0;
@@ -110,7 +117,7 @@ namespace sfg
 		{
 			++_retire_value;
 			backend.queue_signal(backend.get_queue_gfx(), &_retire_semaphore, &_retire_value, 1);
-			for (u8 i = 0; i < 4; ++i)
+			for (u8 i = 0; i < 5; ++i)
 				if ((retire_mask & (1u << i)) != 0)
 					_retire_values[i] = _retire_value;
 		}
@@ -123,6 +130,8 @@ namespace sfg
 			_bloom.destroy_resources();
 		if ((release_mask & 8u) != 0)
 			_gi.destroy_resources();
+		if ((release_mask & 16u) != 0)
+			_exposure.destroy_resources();
 
 		const vec2u16_t size = _core.get_size();
 		if (requested[0] && !created[0])
@@ -133,5 +142,7 @@ namespace sfg
 			_bloom.create_resources(size);
 		if (requested[3] && !created[3])
 			_gi.create_resources(size);
+		if (requested[4] && !created[4])
+			_exposure.create_resources();
 	}
 }

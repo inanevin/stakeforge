@@ -47,6 +47,8 @@ namespace sfg
 		smaa,
 		brixelizer_prepare,
 		brixelizer_environment,
+		exposure_histogram,
+		exposure_reduce,
 		count,
 	};
 

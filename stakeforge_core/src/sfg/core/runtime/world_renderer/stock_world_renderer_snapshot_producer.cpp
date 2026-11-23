@@ -303,6 +303,10 @@ namespace sfg
 				if (post_process != nullptr)
 				{
 					snapshot.post_process = {
+						.camera_id	   = camera_entity,
+						.auto_exposure = post_process->auto_exposure,
+						.lpm		   = post_process->lpm,
+						.lut_strength  = post_process->lut_strength,
 						.ssao =
 							{
 								.radius_world			  = post_process->ssao.radius_world,
@@ -333,8 +337,20 @@ namespace sfg
 						.temperature		  = post_process->temperature,
 						.tint				  = post_process->tint,
 						.reinhard_white_point = post_process->reinhard_white_point,
-						.tonemap_mode		  = static_cast<u32>(post_process->tonemap_mode),
+						.exposure_mode		  = post_process->exposure_mode,
+						.tonemap_mode		  = post_process->tonemap_mode,
 					};
+
+					const resource_entry_t* lut_entry = rm.find_entry(post_process->lut_texture);
+					if (lut_entry != nullptr && lut_entry->type == resource_type_e::texture)
+					{
+						const texture_runtime_t& lut		   = *rm.get_memory().get<texture_runtime_t>(lut_entry->runtime);
+						const u32				 edge		   = lut.header.size.y;
+						const bool				 valid_layout  = edge >= 2 && edge <= 128 && lut.header.size.x == edge * edge;
+						const bool				 valid_storage = !lut.header.is_linear && lut.header.mip_count == 1 && !lut.header.use_streaming && lut.header.compression != texture_compression_e::block;
+						if (valid_layout && valid_storage && lut.residency == texture_residency_e::resident)
+							snapshot.post_process.lut_texture = rm.get_memory().get<texture_internals_t>(lut_entry->internals)->texture;
+					}
 				}
 			}
 		}

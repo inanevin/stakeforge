@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "stock_world_renderer_draw.hpp"
+#include "core/runtime/world/post_process_settings.hpp"
 #include "core/runtime/world/world_debug_render_snapshot.hpp"
 #include "core/runtime/world/world_canvas_render_snapshot.hpp"
 #include "core/runtime/world/world_gi_settings.hpp"
@@ -113,6 +114,11 @@ namespace sfg
 
 	struct stock_world_renderer_post_process_t
 	{
+		render_resource_handle_t	 lut_texture		  = {};
+		entity_id_t					 camera_id			  = NULL_ENTITY_ID;
+		post_process_auto_exposure_t auto_exposure		  = {};
+		post_process_lpm_t			 lpm				  = {};
+		f32							 lut_strength		  = 1.0f;
 		stock_world_renderer_ssao_t	 ssao				  = {};
 		stock_world_renderer_smaa_t	 smaa				  = {};
 		stock_world_renderer_bloom_t bloom				  = {};
@@ -121,7 +127,8 @@ namespace sfg
 		f32							 temperature		  = 0.0f;
 		f32							 tint				  = 0.0f;
 		f32							 reinhard_white_point = 6.0f;
-		u32							 tonemap_mode		  = 1;
+		exposure_mode_e				 exposure_mode		  = exposure_mode_e::fixed;
+		tonemap_mode_e				 tonemap_mode		  = tonemap_mode_e::reinhard;
 	};
 
 	struct stock_world_renderer_queue_range_t

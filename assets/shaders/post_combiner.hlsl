@@ -25,6 +25,7 @@
 // -------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 #include "layout_defines.hlsl"
+SamplerState smp_linear : static_sampler_linear;
 #include "post_process_common.hlsl"
 
 struct vs_output
@@ -33,7 +34,7 @@ struct vs_output
 	float2 uv : TEXCOORD0;
 };
 
-SamplerState smp_linear : static_sampler_linear;
+
 
 vs_output VSMain(uint vertex_id : SV_VertexID)
 {

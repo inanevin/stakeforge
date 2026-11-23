@@ -22,6 +22,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
+#include "post_process_settings.hpp"
+
 #include "core/common/sfg_exports.hpp"
 
 #include "core/common/type_id.hpp"
@@ -351,15 +353,6 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_light_t);
 
-	enum class tonemap_mode_e : u8
-	{
-		aces,
-		reinhard,
-		none,
-	};
-
-	SFG_DEFINE_TYPE_ID(tonemap_mode_e);
-
 	struct post_process_ssao_t
 	{
 		f32 radius_world			 = 0.75f;
@@ -398,15 +391,21 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_post_process";
 
-		post_process_ssao_t	 ssao				  = {};
-		post_process_smaa_t	 smaa				  = {};
-		post_process_bloom_t bloom				  = {};
-		f32					 exposure_ev		  = 0.0f;
-		f32					 saturation			  = 1.0f;
-		f32					 temperature		  = 0.0f;
-		f32					 tint				  = 0.0f;
-		f32					 reinhard_white_point = 6.0f;
-		tonemap_mode_e		 tonemap_mode		  = tonemap_mode_e::reinhard;
+		resource_handle_t lut_texture = NULL_RESOURCE_HANDLE;
+
+		post_process_ssao_t			 ssao				  = {};
+		post_process_smaa_t			 smaa				  = {};
+		post_process_bloom_t		 bloom				  = {};
+		post_process_auto_exposure_t auto_exposure		  = {};
+		post_process_lpm_t			 lpm				  = {};
+		f32							 lut_strength		  = 1.0f;
+		f32							 exposure_ev		  = 0.0f;
+		f32							 saturation			  = 1.0f;
+		f32							 temperature		  = 0.0f;
+		f32							 tint				  = 0.0f;
+		f32							 reinhard_white_point = 6.0f;
+		exposure_mode_e				 exposure_mode		  = exposure_mode_e::fixed;
+		tonemap_mode_e				 tonemap_mode		  = tonemap_mode_e::reinhard;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_post_process_t);

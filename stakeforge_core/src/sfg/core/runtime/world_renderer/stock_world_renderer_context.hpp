@@ -27,6 +27,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "stock_world_renderer_ssao_context.hpp"
 #include "stock_world_renderer_bloom_context.hpp"
 #include "stock_world_renderer_gi_context.hpp"
+#include "stock_world_renderer_exposure_context.hpp"
+#include "stock_world_renderer_tonemap_context.hpp"
 
 namespace sfg
 {
@@ -106,14 +108,25 @@ namespace sfg
 			return _gi;
 		}
 
+		stock_world_renderer_exposure_context_t& get_exposure_context()
+		{
+			return _exposure;
+		}
+		stock_world_renderer_tonemap_context_t& get_tonemap_context()
+		{
+			return _tonemap;
+		}
+
 	private:
-		stock_world_renderer_core_context_t	 _core			   = {};
-		stock_world_renderer_smaa_context_t	 _smaa			   = {};
-		stock_world_renderer_ssao_context_t	 _ssao			   = {};
-		stock_world_renderer_bloom_context_t _bloom			   = {};
-		stock_world_renderer_gi_context_t	 _gi			   = {};
-		u64									 _retire_values[4] = {};
-		u64									 _retire_value	   = 0;
-		gfx_handle_t						 _retire_semaphore = {};
+		stock_world_renderer_exposure_context_t _exposure		  = {};
+		stock_world_renderer_tonemap_context_t	_tonemap		  = {};
+		stock_world_renderer_core_context_t		_core			  = {};
+		stock_world_renderer_smaa_context_t		_smaa			  = {};
+		stock_world_renderer_ssao_context_t		_ssao			  = {};
+		stock_world_renderer_bloom_context_t	_bloom			  = {};
+		stock_world_renderer_gi_context_t		_gi				  = {};
+		u64										_retire_values[5] = {};
+		u64										_retire_value	  = 0;
+		gfx_handle_t							_retire_semaphore = {};
 	};
 }

@@ -126,7 +126,9 @@
             "config": {
                 "schema": "sfg.schema.shader",
                 "type": 37,
-                "include_dirs": ["assets/shaders/"]
+                "include_dirs": [
+                    "assets/shaders/"
+                ]
             },
             "editor_only": false
         },
@@ -137,7 +139,9 @@
             "config": {
                 "schema": "sfg.schema.shader",
                 "type": 36,
-                "include_dirs": ["assets/shaders/"]
+                "include_dirs": [
+                    "assets/shaders/"
+                ]
             },
             "editor_only": false
         },
@@ -672,6 +676,46 @@
                 "schema": "sfg.schema.font"
             },
             "editor_only": true
+        },
+        {
+            "name": "exposure_histogram",
+            "path": "shaders/exposure/exposure_histogram.hlsl",
+            "type": 7,
+            "config": {
+                "schema": "sfg.schema.shader",
+                "type": 38,
+                "include_dirs": [
+                    "assets/shaders/"
+                ]
+            },
+            "editor_only": false
+        },
+        {
+            "name": "exposure_reduce",
+            "path": "shaders/exposure/exposure_reduce.hlsl",
+            "type": 7,
+            "config": {
+                "schema": "sfg.schema.shader",
+                "type": 39,
+                "include_dirs": [
+                    "assets/shaders/"
+                ]
+            },
+            "editor_only": false
+        },
+        {
+            "name": "aces_2_sdr",
+            "path": "textures/tonemapping/aces_2_sdr.png",
+            "type": 8,
+            "config": {
+                "schema": "sfg.schema.texture",
+                "compression": 1,
+                "generate_mipmaps": false,
+                "is_linear": false,
+                "use_streaming": false,
+                "force_4_channels": true
+            },
+            "editor_only": false
         }
     ]
 }

@@ -69,6 +69,14 @@ namespace sfg
 						.name		  = "brixelizer_environment",
 						.display_name = "Brixelizer Environment",
 					},
+					{
+						.name		  = "exposure_histogram",
+						.display_name = "Exposure Histogram",
+					},
+					{
+						.name		  = "exposure_reduce",
+						.display_name = "Exposure Reduce",
+					},
 				},
 			.type_id   = type_id_t<shader_type_e>::value,
 			.size	   = sizeof(shader_type_e),

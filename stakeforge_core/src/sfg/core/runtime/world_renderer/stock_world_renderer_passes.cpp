@@ -1485,6 +1485,10 @@ namespace sfg
 			backend.cmd_barrier(cmd, {.barriers = bloom_barriers, .barrier_count = 2});
 		}
 
+		ctx.get_exposure_context().render(cmd, snapshot.post_process, lighting_texture, ctx.get_core_context().get_lighting_texture_index(frame_index), size, global_cbv_index, frame_index);
+		const gpu_index_t exposure_index = snapshot.post_process.exposure_mode == exposure_mode_e::automatic ? ctx.get_exposure_context().get_exposure_index() : NULL_GPU_INDEX;
+		ctx.get_tonemap_context().update(snapshot.post_process, exposure_index, frame_index);
+
 		const barrier_t tonemap_barrier = {
 			.from_states = resource_state_ps_resource,
 			.to_states	 = resource_state_render_target,
@@ -1596,14 +1600,15 @@ namespace sfg
 		const bool				  bloom_active		   = snapshot.post_process.bloom.enabled != 0;
 		const render_resources_t& render_resources	   = render_resources_t::get();
 		const gpu_index_t		  bloom_index		   = bloom_active ? ctx.get_bloom_context().get_bloom_upsample_index(frame_index, 0) : render_resources.get_texture_gpu_index(render_resources.get_black_texture(), 0);
-		const gpu_index_t		  tonemap_constants[3] = {
+		const gpu_index_t		  tonemap_constants[4] = {
 			ctx.get_core_context().get_post_process_render_pass_data_index(frame_index),
 			ctx.get_core_context().get_lighting_texture_index(frame_index),
 			bloom_index,
+			ctx.get_tonemap_context().get_data_index(frame_index),
 		};
 
 		// engine post combine.
-		backend.cmd_bind_constants(cmd, {.data = tonemap_constants, .offset = constant_rp0, .count = 3, .param_index = 0});
+		backend.cmd_bind_constants(cmd, {.data = tonemap_constants, .offset = constant_rp0, .count = 4, .param_index = 0});
 		backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_core_context().get_post_combiner_shader()});
 		perf_metrics_t::add_world_draw_calls(1);
 
