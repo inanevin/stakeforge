@@ -47,9 +47,13 @@ SFG_MATERIAL_PARAM_VEC4("emissive_tiling_offset", sfg_pack_uint2)
 struct vs_input
 {
     float3 pos : POSITION;
+#ifndef USE_ZPREPASS
     float3 normal : NORMAL0;
     float4 tangent : TANGENT0;
+#endif
+#if !defined(USE_ZPREPASS) || defined(USE_ALPHA_CUTOFF)
     float2 uv : TEXCOORD0;
+#endif
     float4 bone_weights : BLENDWEIGHT0;
     uint4 bone_indices : BLENDINDICES0;
 };
@@ -59,9 +63,13 @@ struct vs_input
 struct vs_input
 {
     float3 pos : POSITION;
+#ifndef USE_ZPREPASS
     float3 normal : NORMAL0;
     float4 tangent : TANGENT0;
+#endif
+#if !defined(USE_ZPREPASS) || defined(USE_ALPHA_CUTOFF)
     float2 uv : TEXCOORD0;
+#endif
 };
 
 #endif
@@ -109,7 +117,11 @@ vs_output VSMain(vs_input IN, uint instance_id : SV_InstanceID)
 
     float3 world_pos = mul(entity.model, obj_pos);
     OUT.pos = mul(view_data.view_proj, float4(world_pos, 1.0));
+#if !defined(USE_ZPREPASS) || defined(USE_ALPHA_CUTOFF)
     OUT.uv = IN.uv;
+#else
+    OUT.uv = 0.0;
+#endif
 #ifdef WRITE_ID
     OUT.entity_id = instance.entity_id;
 #endif

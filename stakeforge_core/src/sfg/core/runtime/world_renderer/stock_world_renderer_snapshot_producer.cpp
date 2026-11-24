@@ -589,17 +589,20 @@ namespace sfg
 					// mesh draw
 					stock_world_renderer_mesh_draw_t& draw = snapshot.mesh_draws.emplace_back();
 
-					draw.vertex_buffer	= vtx;
-					draw.index_buffer	= idx;
-					draw.draw_flags		= 0;
-					draw.skinning_index = UINT32_MAX;
-					draw.index_count	= prim.index_count;
-					draw.vertex_count	= UINT32_MAX;
-					draw.start_index	= prim.start_index;
-					draw.start_vertex	= prim.start_vertex;
-					draw.start_instance = 0;
-					draw.vertex_stride	= mesh_runtime->vertex_stride;
-					draw.index_stride	= mesh_runtime->index_stride;
+					draw.vertex_buffer		 = vtx;
+					const bool alpha_cutoff	 = snapshot.materials[draw_material_index].use_alpha_cutoff != 0;
+					draw.depth_vertex_buffer = alpha_cutoff ? mesh_internals->depth_alpha_vertex_buffer : mesh_internals->depth_vertex_buffer;
+					draw.depth_vertex_stride = alpha_cutoff ? mesh_internals->depth_alpha_vertex_stride : mesh_internals->depth_vertex_stride;
+					draw.index_buffer		 = idx;
+					draw.draw_flags			 = 0;
+					draw.skinning_index		 = UINT32_MAX;
+					draw.index_count		 = prim.index_count;
+					draw.vertex_count		 = UINT32_MAX;
+					draw.start_index		 = prim.start_index;
+					draw.start_vertex		 = prim.start_vertex;
+					draw.start_instance		 = 0;
+					draw.vertex_stride		 = mesh_runtime->vertex_stride;
+					draw.index_stride		 = mesh_runtime->index_stride;
 
 					// renderable instance
 					snapshot.renderables.push_back({
@@ -705,17 +708,20 @@ namespace sfg
 					// mesh draw
 					stock_world_renderer_mesh_draw_t& draw = snapshot.mesh_draws.emplace_back();
 
-					draw.vertex_buffer	= vertex_buffer;
-					draw.index_buffer	= index_buffer;
-					draw.draw_flags		= 0;
-					draw.skinning_index = skinning_index;
-					draw.index_count	= prim.index_count;
-					draw.vertex_count	= UINT32_MAX;
-					draw.start_index	= prim.start_index;
-					draw.start_vertex	= prim.start_vertex;
-					draw.start_instance = 0;
-					draw.vertex_stride	= mesh_runtime->vertex_stride;
-					draw.index_stride	= mesh_runtime->index_stride;
+					draw.vertex_buffer		 = vertex_buffer;
+					const bool alpha_cutoff	 = snapshot.materials[draw_material_index].use_alpha_cutoff != 0;
+					draw.depth_vertex_buffer = alpha_cutoff ? mesh_internals->depth_alpha_vertex_buffer : mesh_internals->depth_vertex_buffer;
+					draw.depth_vertex_stride = alpha_cutoff ? mesh_internals->depth_alpha_vertex_stride : mesh_internals->depth_vertex_stride;
+					draw.index_buffer		 = index_buffer;
+					draw.draw_flags			 = 0;
+					draw.skinning_index		 = skinning_index;
+					draw.index_count		 = prim.index_count;
+					draw.vertex_count		 = UINT32_MAX;
+					draw.start_index		 = prim.start_index;
+					draw.start_vertex		 = prim.start_vertex;
+					draw.start_instance		 = 0;
+					draw.vertex_stride		 = mesh_runtime->vertex_stride;
+					draw.index_stride		 = mesh_runtime->index_stride;
 
 					// renderable instance
 					snapshot.renderables.push_back({

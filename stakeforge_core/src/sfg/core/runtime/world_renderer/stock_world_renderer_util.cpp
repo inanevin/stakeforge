@@ -1284,11 +1284,12 @@ namespace sfg
 					shader_handle = material.find_pso(variant_flags);
 				}
 
-				packet.vertex_buffer = render_resources.get_resource(draw.vertex_buffer);
-				packet.index_buffer	 = render_resources.get_resource(draw.index_buffer);
+				const bool depth_pass = (initial_variant_flags & shader_variant_flags_z_prepass) != 0 && draw.direct_pso.is_null();
+				packet.vertex_buffer  = render_resources.get_resource(depth_pass ? draw.depth_vertex_buffer : draw.vertex_buffer);
+				packet.index_buffer	  = render_resources.get_resource(draw.index_buffer);
 				SFG_ASSERT(!packet.vertex_buffer.is_null() && !packet.index_buffer.is_null());
 
-				packet.vertex_stride		 = draw.vertex_stride;
+				packet.vertex_stride		 = depth_pass ? draw.depth_vertex_stride : draw.vertex_stride;
 				packet.index_stride			 = draw.index_stride;
 				packet.element_count		 = draw.index_count;
 				packet.start_index			 = draw.start_index;
@@ -1318,6 +1319,9 @@ namespace sfg
 					const stock_world_renderer_mesh_draw_t& next_draw = snapshot.mesh_draws[next_renderable.payload_index];
 
 					if (next_draw.vertex_buffer != draw.vertex_buffer || next_draw.index_buffer != draw.index_buffer)
+						break;
+
+					if (depth_pass && next_draw.depth_vertex_buffer != draw.depth_vertex_buffer)
 						break;
 
 					if (next_draw.vertex_stride != draw.vertex_stride || next_draw.index_stride != draw.index_stride)

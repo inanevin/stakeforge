@@ -177,17 +177,19 @@ namespace sfg
 
 	struct stock_world_renderer_mesh_draw_t
 	{
-		render_resource_handle_t vertex_buffer	= {};
-		render_resource_handle_t index_buffer	= {};
-		render_resource_handle_t direct_pso		= {};
-		u32						 draw_flags		= 0;
-		u32						 skinning_index = UINT32_MAX;
-		u32						 index_count	= 0;
-		u32						 vertex_count	= 0;
-		u32						 start_index	= 0;
-		u32						 start_vertex	= 0;
-		u32						 start_instance = 0;
-		u16						 vertex_stride	= 0;
-		u8						 index_stride	= 0;
+		render_resource_handle_t depth_vertex_buffer = {};
+		render_resource_handle_t vertex_buffer		 = {};
+		render_resource_handle_t index_buffer		 = {};
+		render_resource_handle_t direct_pso			 = {};
+		u32						 draw_flags			 = 0;
+		u32						 skinning_index		 = UINT32_MAX;
+		u32						 index_count		 = 0;
+		u32						 vertex_count		 = 0;
+		u32						 start_index		 = 0;
+		u32						 start_vertex		 = 0;
+		u32						 start_instance		 = 0;
+		u16						 vertex_stride		 = 0;
+		u16						 depth_vertex_stride = 0;
+		u8						 index_stride		 = 0;
 	};
 }

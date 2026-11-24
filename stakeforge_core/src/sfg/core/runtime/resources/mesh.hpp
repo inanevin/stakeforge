@@ -35,21 +35,25 @@ namespace sfg
 
 	struct mesh_internals_t
 	{
-		render_resource_handle_t vertex_buffer	 = {};
-		render_resource_handle_t index_buffer	 = {};
-		aabb_t					 local_bounds	 = {};
-		u32						 primitive_count = 0;
-		u32						 vertex_count	 = 0;
-		u32						 index_count	 = 0;
-		u32						 vertex_stride	 = 0;
-		u8						 is_skinned		 = 0;
+		render_resource_handle_t depth_vertex_buffer	   = {};
+		render_resource_handle_t depth_alpha_vertex_buffer = {};
+		render_resource_handle_t vertex_buffer			   = {};
+		render_resource_handle_t index_buffer			   = {};
+		aabb_t					 local_bounds			   = {};
+		u32						 primitive_count		   = 0;
+		u32						 vertex_count			   = 0;
+		u32						 index_count			   = 0;
+		u32						 vertex_stride			   = 0;
+		u16						 depth_vertex_stride	   = 0;
+		u16						 depth_alpha_vertex_stride = 0;
+		u8						 is_skinned				   = 0;
 	};
 
 	class SFG_API mesh_loader_t
 	{
 	public:
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('M', 'E', 'S', 'H');
-		static constexpr u32 WIRE_VERSION = 0;
+		static constexpr u32 WIRE_VERSION = 1;
 
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
 		static bool runtime_load(resource_entry_t& entry, resource_context_t& ctx, istream_t& stream);

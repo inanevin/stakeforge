@@ -164,6 +164,39 @@ namespace sfg
 			render_resources_t::get().enqueue_buffer_copy({.source = index_staging, .destination = internals->index_buffer, .size = runtime->index_data_size});
 			render_resources_t::get().release_resource(index_staging);
 
+			internals->depth_vertex_stride			   = runtime->is_skinned ? sizeof(vertex_depth_skinned_t) : sizeof(vertex_depth_t);
+			internals->depth_alpha_vertex_stride	   = runtime->is_skinned ? sizeof(vertex_depth_alpha_skinned_t) : sizeof(vertex_depth_alpha_t);
+			const u16				  depth_strides[2] = {internals->depth_vertex_stride, internals->depth_alpha_vertex_stride};
+			render_resource_handle_t* depth_buffers[2] = {&internals->depth_vertex_buffer, &internals->depth_alpha_vertex_buffer};
+			const char*				  depth_names[2]   = {"mesh_depth_vertices", "mesh_depth_alpha_vertices"};
+
+			for (u32 i = 0; i < std::size(depth_buffers); ++i)
+			{
+				const u32 depth_size = runtime->vertex_count * depth_strides[i];
+
+				resource_desc_t depth_desc{
+					.size			 = depth_size,
+					.structure_size	 = depth_strides[i],
+					.structure_count = runtime->vertex_count,
+					.flags			 = resource_flags::rf_vertex_buffer | resource_flags::rf_gpu_only,
+				};
+
+				depth_desc.set_name(depth_names[i]);
+				*depth_buffers[i] = render_resources_t::get().enqueue_create_resource(depth_desc);
+
+				const resource_desc_t staging_desc{
+					.size		= depth_size,
+					.flags		= resource_flags::rf_cpu_visible,
+					.debug_name = "mesh_depth_staging",
+				};
+
+				const render_resource_handle_t staging = render_resources_t::get().enqueue_create_resource(staging_desc);
+				render_resources_t::get().enqueue_data_upload({.data = stream.get_data_current(), .resource = staging, .data_size = depth_size});
+				render_resources_t::get().enqueue_buffer_copy({.source = staging, .destination = *depth_buffers[i], .size = depth_size});
+				render_resources_t::get().release_resource(staging);
+				stream.skip_by(depth_size);
+			}
+
 			free_mesh_cpu_data(mem, *runtime);
 
 			return true;
@@ -208,6 +241,8 @@ namespace sfg
 		clear_mesh_runtime_cpu_data(*runtime);
 		render_resources_t::get().release_resource(internals->vertex_buffer);
 		render_resources_t::get().release_resource(internals->index_buffer);
+		render_resources_t::get().release_resource(internals->depth_vertex_buffer);
+		render_resources_t::get().release_resource(internals->depth_alpha_vertex_buffer);
 		mem.free(runtime->primitives);
 		*runtime   = {};
 		*internals = {};

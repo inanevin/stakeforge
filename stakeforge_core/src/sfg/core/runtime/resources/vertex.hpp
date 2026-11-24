@@ -48,6 +48,37 @@ namespace sfg
 		vec4u_t bone_indices = vec4u_t::zero;
 	};
 
+	struct vertex_depth_t
+	{
+		vec3f_t pos = vec3f_t::zero;
+	};
+
+	struct vertex_depth_alpha_t
+	{
+		vec3f_t pos = vec3f_t::zero;
+		vec2f_t uv	= vec2f_t::zero;
+	};
+
+	struct vertex_depth_skinned_t
+	{
+		vec3f_t pos			 = vec3f_t::zero;
+		vec4f_t bone_weights = vec4f_t::zero;
+		vec4u_t bone_indices = vec4u_t::zero;
+	};
+
+	struct vertex_depth_alpha_skinned_t
+	{
+		vec3f_t pos			 = vec3f_t::zero;
+		vec2f_t uv			 = vec2f_t::zero;
+		vec4f_t bone_weights = vec4f_t::zero;
+		vec4u_t bone_indices = vec4u_t::zero;
+	};
+
+	static_assert(sizeof(vertex_depth_t) == 12);
+	static_assert(sizeof(vertex_depth_alpha_t) == 20);
+	static_assert(sizeof(vertex_depth_skinned_t) == 44);
+	static_assert(sizeof(vertex_depth_alpha_skinned_t) == 52);
+
 	SFG_DEFINE_TYPE_ID(vertex_static_t);
 	SFG_DEFINE_TYPE_ID(vertex_skinned_t);
 

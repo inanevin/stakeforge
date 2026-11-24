@@ -37,6 +37,31 @@ namespace sfg
 {
 #define MESH_DEF_BLOB_MAGIC make_resource_wire_magic('M', 'D', 'E', 'F')
 
+	namespace
+	{
+		template <typename depth_vertex_t, typename primitive_t> void write_depth_vertices(const vector_t<primitive_t>& primitives, ostream_t& stream)
+		{
+			for (const primitive_t& primitive : primitives)
+			{
+				for (const auto& vertex : primitive.vertices)
+				{
+					depth_vertex_t depth_vertex{.pos = vertex.pos};
+
+					if constexpr (requires { depth_vertex.uv; })
+						depth_vertex.uv = vertex.uv;
+
+					if constexpr (requires { depth_vertex.bone_weights; })
+					{
+						depth_vertex.bone_weights = vertex.bone_weights;
+						depth_vertex.bone_indices = vertex.bone_indices;
+					}
+
+					stream.write(depth_vertex);
+				}
+			}
+		}
+	}
+
 	bool mesh_cooker::serialize_def_blob(const mesh_def_t& def, ostream_t& stream)
 	{
 		stream << static_cast<u32>(MESH_DEF_BLOB_MAGIC);
@@ -137,6 +162,17 @@ namespace sfg
 		{
 			SFG_ERR("failed to serialize mesh definition");
 			return false;
+		}
+
+		if (!def.static_primitives.empty())
+		{
+			write_depth_vertices<vertex_depth_t>(def.static_primitives, mesh_stream);
+			write_depth_vertices<vertex_depth_alpha_t>(def.static_primitives, mesh_stream);
+		}
+		else
+		{
+			write_depth_vertices<vertex_depth_skinned_t>(def.skinned_primitives, mesh_stream);
+			write_depth_vertices<vertex_depth_alpha_skinned_t>(def.skinned_primitives, mesh_stream);
 		}
 
 		out_header = {

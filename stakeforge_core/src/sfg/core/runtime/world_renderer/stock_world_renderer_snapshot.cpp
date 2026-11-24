@@ -62,6 +62,7 @@ namespace sfg
 			for (const stock_world_renderer_mesh_draw_t& draw : snapshot.mesh_draws)
 			{
 				(resources.*resource_op)(draw.vertex_buffer);
+				(resources.*resource_op)(draw.depth_vertex_buffer);
 				(resources.*resource_op)(draw.index_buffer);
 
 				if (!draw.direct_pso.is_null())

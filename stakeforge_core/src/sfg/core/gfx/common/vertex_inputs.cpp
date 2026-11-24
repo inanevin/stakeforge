@@ -57,6 +57,24 @@ namespace sfg
 		out_desc.add_input(make_input("BLENDINDICES", sizeof(f32) * 16, sizeof(u32) * 4, format_e::r32g32b32a32_uint));
 	}
 
+	void vertex_inputs_t::get_depth(shader_desc_t& out_desc, bool skinned, bool alpha_cutoff)
+	{
+		out_desc.add_input(make_input("POSITION", 0, sizeof(f32) * 3, format_e::r32g32b32_sfloat));
+		size_t offset = sizeof(f32) * 3;
+
+		if (alpha_cutoff)
+		{
+			out_desc.add_input(make_input("TEXCOORD", offset, sizeof(f32) * 2, format_e::r32g32_sfloat));
+			offset += sizeof(f32) * 2;
+		}
+
+		if (skinned)
+		{
+			out_desc.add_input(make_input("BLENDWEIGHT", offset, sizeof(f32) * 4, format_e::r32g32b32a32_sfloat));
+			out_desc.add_input(make_input("BLENDINDICES", offset + sizeof(f32) * 4, sizeof(u32) * 4, format_e::r32g32b32a32_uint));
+		}
+	}
+
 	void vertex_inputs_t::get_line_3d(shader_desc_t& out_desc)
 	{
 		out_desc.add_input(make_input("POSITION", sizeof(f32) * 4, sizeof(f32) * 3, format_e::r32g32b32_sfloat));
