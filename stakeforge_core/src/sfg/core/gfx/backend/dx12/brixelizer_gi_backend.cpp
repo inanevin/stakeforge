@@ -45,6 +45,8 @@ namespace sfg
 {
 #define GI_NOISE_FRAMES 16
 
+	static_assert(brixelizer_gi_settings_t::MAX_CASCADES * 3 <= FFX_BRIXELIZER_MAX_CASCADES);
+
 	namespace
 	{
 #ifdef SFG_PROFILE
@@ -149,26 +151,26 @@ namespace sfg
 
 	struct brixelizer_gi_backend_state_t
 	{
-		FfxBrixelizerContext				 brixelizer									   = {};
-		FfxBrixelizerGIContext				 gi											   = {};
-		FfxInterface						 backend_interface							   = {};
-		FfxBrixelizerBakedUpdateDescription	 baked_update								   = {};
-		brixelizer_resource_t				 atlas										   = {};
-		brixelizer_resource_t				 brick_aabbs								   = {};
-		brixelizer_resource_t				 trees[brixelizer_gi_settings_t::MAX_CASCADES] = {};
-		brixelizer_resource_t				 maps[brixelizer_gi_settings_t::MAX_CASCADES]  = {};
-		brixelizer_resource_t				 scratch									   = {};
-		brixelizer_resource_t				 environment								   = {};
-		hash_map_t<u32, brixelizer_buffer_t> buffers									   = {};
-		void*								 host_scratch								   = nullptr;
-		size_t								 scratch_capacity							   = 0;
-		brixelizer_gi_settings_t			 config										   = {};
-		gfx_handle_t						 noise										   = {};
-		gfx_handle_t						 noise_upload								   = {};
-		u32									 frame										   = 0;
-		bool								 brixelizer_created							   = false;
-		bool								 gi_created									   = false;
-		bool								 environment_uploaded						   = false;
+		FfxBrixelizerContext				 brixelizer							= {};
+		FfxBrixelizerGIContext				 gi									= {};
+		FfxInterface						 backend_interface					= {};
+		FfxBrixelizerBakedUpdateDescription	 baked_update						= {};
+		brixelizer_resource_t				 atlas								= {};
+		brixelizer_resource_t				 brick_aabbs						= {};
+		brixelizer_resource_t				 trees[FFX_BRIXELIZER_MAX_CASCADES] = {};
+		brixelizer_resource_t				 maps[FFX_BRIXELIZER_MAX_CASCADES]	= {};
+		brixelizer_resource_t				 scratch							= {};
+		brixelizer_resource_t				 environment						= {};
+		hash_map_t<u32, brixelizer_buffer_t> buffers							= {};
+		void*								 host_scratch						= nullptr;
+		size_t								 scratch_capacity					= 0;
+		brixelizer_gi_settings_t			 config								= {};
+		gfx_handle_t						 noise								= {};
+		gfx_handle_t						 noise_upload						= {};
+		u32									 frame								= 0;
+		bool								 brixelizer_created					= false;
+		bool								 gi_created							= false;
+		bool								 environment_uploaded				= false;
 
 		bool init(vec2u16_t resolution, const brixelizer_gi_settings_t& gi_config)
 		{
@@ -179,6 +181,7 @@ namespace sfg
 			// hook the sdk up to our device
 			D3D12_FEATURE_DATA_SHADER_MODEL shader_model{D3D_SHADER_MODEL_6_6};
 			const HRESULT					feature_result = backend.get_device()->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &shader_model, sizeof(shader_model));
+
 			if (FAILED(feature_result))
 			{
 				SFG_ERR("Shader model query failed: {0}", static_cast<u32>(feature_result));
@@ -198,6 +201,7 @@ namespace sfg
 			const size_t trace_size = 0;
 #endif
 			host_scratch = SFG_MALLOC(trace_size + host_size);
+
 			if (host_scratch == nullptr)
 			{
 				SFG_ERR("Brixelizer host allocation failed ({0} bytes)", host_size);
@@ -207,6 +211,7 @@ namespace sfg
 			void* backend_scratch = static_cast<u8*>(host_scratch) + trace_size;
 			SFG_MEMSET(backend_scratch, 0, host_size);
 			const bool interface_created = check_brixelizer_result(ffxGetInterfaceDX12(&backend_interface, ffxGetDeviceDX12(backend.get_device()), backend_scratch, host_size, 2));
+
 			if (!interface_created)
 				return false;
 
@@ -216,6 +221,7 @@ namespace sfg
 								  .create_resource	= backend_interface.fpCreateResource,
 								  .destroy_resource = backend_interface.fpDestroyResource,
 							  });
+
 			backend_interface.fpCreateResource	= brixelizer_memory_trace_t::on_create_resource;
 			backend_interface.fpDestroyResource = brixelizer_memory_trace_t::on_destroy_resource;
 #endif
@@ -224,26 +230,29 @@ namespace sfg
 			FfxBrixelizerContextDescription desc{.numCascades = config.cascade_count};
 			desc.backendInterface = backend_interface;
 			f32 voxel_size		  = config.voxel_size;
+
 			for (u32 i = 0; i < config.cascade_count; ++i)
 			{
-				desc.cascadeDescs[i] = {.flags = FFX_BRIXELIZER_CASCADE_STATIC, .voxelSize = voxel_size};
+				desc.cascadeDescs[i] = {.flags = static_cast<FfxBrixelizerCascadeFlag>(FFX_BRIXELIZER_CASCADE_STATIC | FFX_BRIXELIZER_CASCADE_DYNAMIC), .voxelSize = voxel_size};
 				voxel_size *= 2.0f;
 			}
 
 			brixelizer_created = check_brixelizer_result(ffxBrixelizerContextCreate(&desc, &brixelizer));
+
 			if (!brixelizer_created)
 				return false;
 
 			// these stay alive for the whole gi context
 			const D3D12_RESOURCE_DESC atlas_desc =
 				CD3DX12_RESOURCE_DESC::Tex3D(DXGI_FORMAT_R8_UNORM, FFX_BRIXELIZER_STATIC_CONFIG_SDF_ATLAS_SIZE, FFX_BRIXELIZER_STATIC_CONFIG_SDF_ATLAS_SIZE, FFX_BRIXELIZER_STATIC_CONFIG_SDF_ATLAS_SIZE, 1, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+
 			if (!atlas.create(atlas_desc, L"GI distance atlas"))
 				return false;
 
 			if (!brick_aabbs.create(CD3DX12_RESOURCE_DESC::Buffer(FFX_BRIXELIZER_BRICK_AABBS_SIZE, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS), L"GI brick AABBs"))
 				return false;
 
-			for (u32 i = 0; i < config.cascade_count; ++i)
+			for (u32 i = 0; i < config.cascade_count * 3u; ++i)
 			{
 				if (!trees[i].create(CD3DX12_RESOURCE_DESC::Buffer(FFX_BRIXELIZER_CASCADE_AABB_TREE_SIZE, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS), L"GI cascade tree"))
 					return false;
@@ -255,6 +264,7 @@ namespace sfg
 			// budget for the sdk's maximum jobs and instances before geometry is registered
 			FfxBrixelizerRawContext* raw_context   = nullptr;
 			const bool				 context_ready = check_brixelizer_result(ffxBrixelizerGetRawContext(&brixelizer, &raw_context));
+
 			if (!context_ready)
 				return false;
 
@@ -264,9 +274,12 @@ namespace sfg
 				.maxBricksPerBake = config.max_bricks_per_bake,
 				.numJobs		  = 4u * FFX_BRIXELIZER_MAX_INSTANCES,
 			};
+
 			const bool scratch_sized = check_brixelizer_result(ffxBrixelizerRawContextGetScratchMemorySize(raw_context, &scratch_desc, &scratch_capacity));
+
 			if (!scratch_sized)
 				return false;
+
 			if (!scratch.create(CD3DX12_RESOURCE_DESC::Buffer(scratch_capacity, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS), L"GI bake scratch"))
 				return false;
 
@@ -285,8 +298,10 @@ namespace sfg
 				.views			= {{.type = view_type::sampled}},
 				.view_count		= 1,
 			};
+
 			noise_desc.set_name("gi_blue_noise");
 			noise = backend.create_texture(noise_desc);
+
 			if (noise.is_null())
 			{
 				SFG_ERR("Failed to create GI noise texture");
@@ -294,6 +309,7 @@ namespace sfg
 			}
 
 			noise_upload = backend.create_resource({.size = GI_NOISE_FRAMES * 128 * 128 * 8 + 6 * 512, .flags = rf_cpu_visible, .debug_name = "gi_noise_upload"});
+
 			if (noise_upload.is_null())
 			{
 				SFG_ERR("Failed to create GI noise upload buffer");
@@ -303,6 +319,7 @@ namespace sfg
 			u8* noise_data = nullptr;
 			backend.map_resource(noise_upload, noise_data);
 			f32* noise_samples = reinterpret_cast<f32*>(noise_data);
+
 			for (u32 n = 0; n < GI_NOISE_FRAMES; ++n)
 				for (u32 y = 0; y < 128; ++y)
 					for (u32 x = 0; x < 128; ++x)
@@ -317,23 +334,28 @@ namespace sfg
 				FFX_BRIXELIZER_GI_INTERNAL_RESOLUTION_50_PERCENT,
 				FFX_BRIXELIZER_GI_INTERNAL_RESOLUTION_25_PERCENT,
 			};
+
 			const FfxBrixelizerGIContextDescription gi_desc{
 				.flags				= FFX_BRIXELIZER_GI_FLAG_DEPTH_INVERTED,
 				.internalResolution = resolutions[static_cast<u8>(config.resolution)],
 				.displaySize		= {resolution.x, resolution.y},
 				.backendInterface	= backend_interface,
 			};
+
 			gi_created = check_brixelizer_result(ffxBrixelizerGIContextCreate(&gi, &gi_desc));
+
 			if (!gi_created)
 				return false;
 
 			const u32 resolution_percent[] = {100, 75, 50, 25};
+
 			SFG_INFO("Brixelizer GI enabled: {0}x{1}, {2}% resolution, {3} cascades, {4} MiB bake scratch",
 					 resolution.x,
 					 resolution.y,
 					 resolution_percent[static_cast<u8>(config.resolution)],
 					 static_cast<u32>(config.cascade_count),
 					 (scratch_capacity + (1u << 20) - 1) >> 20);
+
 			return true;
 		}
 
@@ -381,6 +403,7 @@ namespace sfg
 			// init can fail partway through, so only release what was created
 			if (gi_created)
 				check_brixelizer_result(ffxBrixelizerGIContextDestroy(&gi));
+
 			if (brixelizer_created)
 				check_brixelizer_result(ffxBrixelizerContextDestroy(&brixelizer));
 
@@ -391,15 +414,18 @@ namespace sfg
 			brick_aabbs.release();
 			scratch.release();
 			environment.release();
-			for (u32 i = 0; i < config.cascade_count; ++i)
+
+			for (u32 i = 0; i < config.cascade_count * 3u; ++i)
 			{
 				trees[i].release();
 				maps[i].release();
 			}
 
 			dx12_backend_t& backend = dx12_backend_t::get();
+
 			if (!noise.is_null())
 				backend.destroy_texture(noise);
+
 			if (!noise_upload.is_null())
 				backend.destroy_resource(noise_upload);
 
@@ -459,13 +485,16 @@ namespace sfg
 		brixelizer_gi_backend_state_t&	 state = *_state;
 		FfxBrixelizerInstanceDescription sdk_desc{};
 		sdk_desc.maxCascade = state.config.cascade_count - 1;
+		sdk_desc.flags		= desc.dynamic ? FFX_BRIXELIZER_INSTANCE_FLAG_DYNAMIC : FFX_BRIXELIZER_INSTANCE_FLAG_NONE;
 
 		// keep the native mesh buffers alive until the sdk is finished with them
 		const bool vertex_registered = state.register_buffer(desc.vertex_buffer, sdk_desc.vertexBuffer);
+
 		if (!vertex_registered)
 			return false;
 
 		const bool index_registered = state.register_buffer(desc.index_buffer, sdk_desc.indexBuffer);
+
 		if (!index_registered)
 		{
 			state.release_buffer(desc.vertex_buffer);
@@ -481,7 +510,7 @@ namespace sfg
 		sdk_desc.indexFormat		= desc.index_stride == 2 ? FFX_INDEX_TYPE_UINT16 : FFX_INDEX_TYPE_UINT32;
 		sdk_desc.triangleCount		= desc.index_count / 3;
 		u32 id						= brixelizer_gi_instance_t::INVALID_ID;
-		sdk_desc.outInstanceID		= &id;
+		sdk_desc.outInstanceID		= desc.dynamic ? nullptr : &id;
 
 		for (u32 row = 0; row < 3; ++row)
 			for (u32 col = 0; col < 4; ++col)
@@ -501,6 +530,7 @@ namespace sfg
 		}
 
 		const bool created = check_brixelizer_result(ffxBrixelizerCreateInstances(&state.brixelizer, &sdk_desc, 1));
+
 		if (!created)
 		{
 			state.release_buffer(desc.vertex_buffer);
@@ -508,7 +538,15 @@ namespace sfg
 			return false;
 		}
 
-		instance = {.vertex_buffer = desc.vertex_buffer, .index_buffer = desc.index_buffer, .id = id};
+		if (desc.dynamic)
+		{
+			state.release_buffer(desc.vertex_buffer);
+			state.release_buffer(desc.index_buffer);
+			instance = {};
+		}
+		else
+			instance = {.vertex_buffer = desc.vertex_buffer, .index_buffer = desc.index_buffer, .id = id};
+
 		return true;
 	}
 
@@ -574,7 +612,8 @@ namespace sfg
 		FfxBrixelizerUpdateDescription update{};
 		update.resources.sdfAtlas	= state.atlas.resource;
 		update.resources.brickAABBs = state.brick_aabbs.resource;
-		for (u32 i = 0; i < state.config.cascade_count; ++i)
+
+		for (u32 i = 0; i < state.config.cascade_count * 3u; ++i)
 			update.resources.cascadeResources[i] = {.aabbTree = state.trees[i].resource, .brickMap = state.maps[i].resource};
 
 		update.frameIndex		= state.frame;
@@ -592,6 +631,7 @@ namespace sfg
 			ZoneScopedN("ffxBrixelizerBakeUpdate");
 
 			const bool baked = check_brixelizer_result(ffxBrixelizerBakeUpdate(&state.brixelizer, &update, &state.baked_update));
+
 			if (!baked)
 				return false;
 		}
@@ -606,6 +646,7 @@ namespace sfg
 			ZoneScopedN("ffxBrixelizerUpdate");
 
 			const bool updated = check_brixelizer_result(ffxBrixelizerUpdate(&state.brixelizer, &state.baked_update, state.scratch.resource, ffxGetCommandListDX12(native)));
+
 			if (!updated)
 				return false;
 		}
@@ -620,7 +661,8 @@ namespace sfg
 		dispatch.cameraPosition[1] = desc.camera_position.y;
 		dispatch.cameraPosition[2] = desc.camera_position.z;
 
-		dispatch.endCascade			   = state.config.cascade_count - 1;
+		dispatch.startCascade		   = state.config.cascade_count * 2u;
+		dispatch.endCascade			   = state.config.cascade_count * 3u - 1;
 		dispatch.rayPushoff			   = desc.diffuse_ray_pushoff;
 		dispatch.sdfSolveEps		   = 0.5f;
 		dispatch.specularRayPushoff	   = desc.specular_ray_pushoff;
@@ -647,7 +689,8 @@ namespace sfg
 
 		dispatch.sdfAtlas	 = state.atlas.resource;
 		dispatch.bricksAABBs = state.brick_aabbs.resource;
-		for (u32 i = 0; i < state.config.cascade_count; ++i)
+
+		for (u32 i = 0; i < state.config.cascade_count * 3u; ++i)
 		{
 			dispatch.cascadeAABBTrees[i] = state.trees[i].resource;
 			dispatch.cascadeBrickMaps[i] = state.maps[i].resource;
@@ -657,6 +700,7 @@ namespace sfg
 		dispatch.outputSpecularGI = wrap_gi_texture(desc.specular);
 
 		const bool context_ready = check_brixelizer_result(ffxBrixelizerGetRawContext(&state.brixelizer, &dispatch.brixelizerContext));
+
 		if (!context_ready)
 			return false;
 

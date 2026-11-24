@@ -308,7 +308,6 @@ namespace sfg
 			u32			size			  = GI_ENVIRONMENT_SIZE;
 			f32			source_mip		  = 0.0f;
 		};
-		static_assert(sizeof(environment_constants_t) == 16 * sizeof(u32));
 
 		gfx_backend&				  backend = gfx_backend::get();
 		const environment_constants_t constants{
@@ -345,6 +344,7 @@ namespace sfg
 		ZoneScoped;
 
 		const bool frame_ready = gi.begin_frame(frame);
+
 		if (!frame_ready)
 			return false;
 
@@ -366,17 +366,21 @@ namespace sfg
 					continue;
 
 				const u32 ordinal = ordinals[renderable.entity_index]++;
+
 				if ((renderable.pass_mask & stock_world_renderer_pass_flags_gbuffer) == 0)
 					continue;
+
 				if ((renderable.flags & stock_world_renderer_renderable_flag_view_model) != 0)
 					continue;
 
 				const stock_world_renderer_mesh_draw_t& mesh = snapshot.mesh_draws[renderable.payload_index];
+
 				if (mesh.skinning_index != UINT32_MAX)
 					continue;
 
 				const u64 key		= (static_cast<u64>(snapshot.entities[renderable.entity_index].entity_id) << 32) | ordinal;
 				auto [it, inserted] = instance_indices.try_emplace(key, static_cast<u32>(instances.size()));
+
 				if (inserted)
 					instances.push_back({.key = key});
 
@@ -388,13 +392,17 @@ namespace sfg
 				const bool same_range	= instance.mesh.start_index == mesh.start_index && instance.mesh.start_vertex == mesh.start_vertex && instance.mesh.index_count == mesh.index_count;
 				const bool same_layout	= instance.mesh.vertex_stride == mesh.vertex_stride && instance.mesh.index_stride == mesh.index_stride;
 				const bool unchanged	= same_buffers && same_range && same_layout && instance.transform == transform;
-				if (!inserted && unchanged)
+				const bool dynamic		= (renderable.flags & stock_world_renderer_renderable_flag_dynamic_gi) != 0;
+				const bool keep_static	= !dynamic && instance.backend_instance.is_valid() && unchanged;
+
+				if (keep_static)
 					continue;
 
 				// replace moved or changed meshes; leave the rest alone
 				if (instance.backend_instance.is_valid())
 				{
 					const bool destroyed = gi.destroy_instance(instance.backend_instance);
+
 					if (!destroyed)
 						return false;
 				}
@@ -412,8 +420,11 @@ namespace sfg
 					.index_count   = mesh.index_count,
 					.vertex_stride = mesh.vertex_stride,
 					.index_stride  = mesh.index_stride,
+					.dynamic	   = dynamic,
 				};
+
 				const bool created = gi.create_instance(desc, instance.backend_instance);
+
 				if (!created)
 					return false;
 			}
@@ -426,22 +437,29 @@ namespace sfg
 			for (u32 i = 0; i < instances.size();)
 			{
 				instance_t& instance = instances[i];
+
 				if (instance.seen == frame)
 				{
 					++i;
 					continue;
 				}
 
-				const bool destroyed = gi.destroy_instance(instance.backend_instance);
-				if (!destroyed)
-					return false;
+				if (instance.backend_instance.is_valid())
+				{
+					const bool destroyed = gi.destroy_instance(instance.backend_instance);
+
+					if (!destroyed)
+						return false;
+				}
 
 				instance_indices.erase(instance.key);
+
 				if (i + 1 != instances.size())
 				{
 					instances[i]					   = instances.back();
 					instance_indices[instances[i].key] = i;
 				}
+
 				instances.pop_back();
 			}
 		}

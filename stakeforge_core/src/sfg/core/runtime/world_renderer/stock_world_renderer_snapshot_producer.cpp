@@ -565,7 +565,8 @@ namespace sfg
 				const render_resource_handle_t idx				= mesh_internals->index_buffer;
 				const component_system_aabb_t& system_aabb		= aabb_table.get_as_const<component_system_aabb_t>(row.id);
 				const u8					   renderable_flags = (system_aabb.is_world_space ? stock_world_renderer_renderable_flag_world_space_aabb : stock_world_renderer_renderable_flag_none) |
-																  (view_model_table.has(row.id) ? stock_world_renderer_renderable_flag_view_model : stock_world_renderer_renderable_flag_none);
+																  (view_model_table.has(row.id) ? stock_world_renderer_renderable_flag_view_model : stock_world_renderer_renderable_flag_none) |
+																  (mesh_renderer.dynamic_gi ? stock_world_renderer_renderable_flag_dynamic_gi : stock_world_renderer_renderable_flag_none);
 
 				for (u32 i = 0; i < mesh_runtime->primitive_count; i++)
 				{

@@ -88,8 +88,9 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_mesh_renderer";
 
-		inplace_vector_t<resource_handle_t, 64> materials = {};
-		resource_handle_t						mesh	  = NULL_RESOURCE_HANDLE;
+		inplace_vector_t<resource_handle_t, 64> materials  = {};
+		resource_handle_t						mesh	   = NULL_RESOURCE_HANDLE;
+		bool									dynamic_gi = false;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_mesh_renderer_t);

@@ -1233,7 +1233,9 @@ namespace sfg
 					if (next_item.instance_index != item.instance_index + run_end - draw_index)
 						break;
 
-					if (next_renderable.material_index != renderable.material_index || next_renderable.flags != renderable.flags)
+					const bool same_draw_flags = (next_renderable.flags & ~stock_world_renderer_renderable_flag_dynamic_gi) == (renderable.flags & ~stock_world_renderer_renderable_flag_dynamic_gi);
+
+					if (next_renderable.material_index != renderable.material_index || !same_draw_flags)
 						break;
 
 					if (required_pass_mask != 0 && (next_renderable.pass_mask & required_pass_mask) != required_pass_mask)

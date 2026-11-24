@@ -58,6 +58,7 @@ namespace sfg
 		u32				index_count	  = 0;
 		u32				vertex_stride = 0;
 		u32				index_stride  = 0;
+		bool			dynamic		  = false;
 	};
 
 	struct brixelizer_gi_dispatch_t

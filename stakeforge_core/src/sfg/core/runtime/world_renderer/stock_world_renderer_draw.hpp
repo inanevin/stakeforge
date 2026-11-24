@@ -72,6 +72,7 @@ namespace sfg
 		stock_world_renderer_renderable_flag_none			  = 0,
 		stock_world_renderer_renderable_flag_world_space_aabb = 1 << 0,
 		stock_world_renderer_renderable_flag_view_model		  = 1 << 1,
+		stock_world_renderer_renderable_flag_dynamic_gi		  = 1 << 2,
 	};
 
 	struct alignas(64) stock_world_renderer_renderable_t
