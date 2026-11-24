@@ -128,6 +128,11 @@ namespace sfg
 			return ++_pfd[frame_index].semaphore_value;
 		}
 
+		inline gfx_handle_t get_probe_staging(u8 frame_index) const
+		{
+			return _pfd[frame_index].probe_staging;
+		}
+
 		inline u8* get_mapped_probe_buffer(u8 frame_index) const
 		{
 			return _pfd[frame_index].mapped_probe_buffer;
@@ -199,6 +204,7 @@ namespace sfg
 			gfx_handle_t command_buffer_compute	 = {};
 			gfx_handle_t semaphore				 = {};
 			gfx_handle_t probe_buffer			 = {};
+			gfx_handle_t probe_staging			 = {};
 			mutable u64	 semaphore_value		 = 0;
 			gpu_index_t	 probe_buffer_index		 = NULL_GPU_INDEX;
 		};

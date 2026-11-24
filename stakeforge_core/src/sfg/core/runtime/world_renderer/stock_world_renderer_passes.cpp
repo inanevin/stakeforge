@@ -634,7 +634,6 @@ namespace sfg
 
 		gfx_backend& backend = gfx_backend::get();
 
-		backend.reset_command_buffer(data.command_buffer);
 		backend.cmd_bind_layout_compute(data.command_buffer, {.layout = render_globals_t::get_global_compute_bind_layout()});
 		backend.cmd_bind_constants_compute(data.command_buffer, {.data = &data.global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 
@@ -652,6 +651,7 @@ namespace sfg
 				.flags		 = barrier_flags::baf_is_resource,
 			},
 		};
+
 		backend.cmd_barrier(data.command_buffer, {.barriers = begin_barriers, .barrier_count = 2});
 
 		backend.cmd_bind_constants_compute(data.command_buffer, {.data = &data.lighting_data_index, .offset = constant_rp3, .count = 1, .param_index = 0});
@@ -664,6 +664,7 @@ namespace sfg
 			const stock_world_renderer_clustered_lighting_view_t& view = views.data[i];
 
 			backend.cmd_bind_constants_compute(data.command_buffer, {.data = &view.view_data_index, .offset = constant_rp0, .count = 1, .param_index = 0});
+
 			backend.cmd_dispatch(data.command_buffer,
 								 {
 									 .group_size_x = (view.cluster_count_x + 3) / 4,
@@ -688,6 +689,7 @@ namespace sfg
 				.flags		 = barrier_flags::baf_is_resource,
 			},
 		};
+
 		backend.cmd_barrier(data.command_buffer, {.barriers = end_barriers, .barrier_count = 2});
 		backend.close_command_buffer(data.command_buffer);
 	}

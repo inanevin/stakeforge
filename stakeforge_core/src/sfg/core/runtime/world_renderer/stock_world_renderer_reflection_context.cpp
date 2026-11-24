@@ -110,7 +110,7 @@ namespace sfg
 		probe_buffer_desc.size			  = static_cast<u32>(sizeof(stock_world_renderer_gpu_reflection_probe_t) * allocation_count);
 		probe_buffer_desc.structure_size  = static_cast<u32>(sizeof(stock_world_renderer_gpu_reflection_probe_t));
 		probe_buffer_desc.structure_count = allocation_count;
-		probe_buffer_desc.flags			  = resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible;
+		probe_buffer_desc.flags			  = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
 		probe_buffer_desc.set_name("world_reflection_probe_buffer");
 
 		resource_desc_t diffuse_sh_buffer_desc = {};
@@ -137,7 +137,14 @@ namespace sfg
 			_pfd[i].command_buffer_compute	= backend.create_command_buffer({.type = command_type::compute, .debug_name = "reflection_cmp", .record_timings = config.record_timings});
 			_pfd[i].semaphore				= backend.create_semaphore();
 			_pfd[i].probe_buffer			= backend.create_resource(probe_buffer_desc);
-			backend.map_resource(_pfd[i].probe_buffer, _pfd[i].mapped_probe_buffer);
+
+			_pfd[i].probe_staging = backend.create_resource({
+				.size		= probe_buffer_desc.size,
+				.flags		= resource_flags::rf_cpu_visible,
+				.debug_name = "world_reflection_probe_staging",
+			});
+
+			backend.map_resource(_pfd[i].probe_staging, _pfd[i].mapped_probe_buffer);
 			_pfd[i].probe_buffer_index = backend.get_resource_gpu_index(_pfd[i].probe_buffer);
 		}
 
@@ -167,6 +174,7 @@ namespace sfg
 			backend.destroy_command_buffer(_pfd[i].command_buffer_compute);
 			backend.destroy_semaphore(_pfd[i].semaphore);
 			backend.destroy_resource(_pfd[i].probe_buffer);
+			backend.destroy_resource(_pfd[i].probe_staging);
 			_pfd[i] = {};
 		}
 

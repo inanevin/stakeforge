@@ -327,6 +327,7 @@ namespace sfg
 				.filter_radius			= light.type == static_cast<u8>(stock_world_renderer_light_type_e::directional) ? light.directional_shadows.filter_radius : 1u,
 				.cascade_blend_fraction = light.directional_shadows.cascade_blend_fraction,
 			};
+
 			SFG_MEMCPY(shadow_context.get_mapped_views(frame_index) + view_index * sizeof(stock_world_renderer_gpu_shadow_view_t), &gpu_view, sizeof(stock_world_renderer_gpu_shadow_view_t));
 
 			// what shadow rendering uses as perspective
@@ -347,7 +348,18 @@ namespace sfg
 				.cluster_light_indices_buffer_offset = prep_view.cluster_light_indices_buffer_offset,
 				.cluster_light_capacity				 = prep_view.cluster_light_capacity,
 			};
+
 			SFG_MEMCPY(shadow_context.get_mapped_view_data(frame_index, static_cast<u16>(view_index)), &shadow_pass_data, sizeof(stock_world_renderer_render_pass_data_view_gpu_t));
+		}
+
+		if (prep_data.shadow_views.size() != 0)
+		{
+			gfx_backend::get().cmd_copy_resource_region(ctx.get_core_context().get_command_buffer_prepare(frame_index),
+														{
+															.source		 = shadow_context.get_view_staging(frame_index),
+															.destination = shadow_context.get_view_buffer(frame_index),
+															.size		 = sizeof(stock_world_renderer_gpu_shadow_view_t) * prep_data.shadow_views.size(),
+														});
 		}
 	}
 
@@ -416,6 +428,28 @@ namespace sfg
 				.cookie_texture_index	 = light.cookie_texture.is_null() ? NULL_GPU_INDEX : render_resources_t::get().get_texture_gpu_index(light.cookie_texture, 0),
 				.cookie_projection_scale = cookie_projection_scale,
 			};
+		}
+
+		if (snapshot.lights.size() != 0)
+		{
+			gfx_backend&	   backend = gfx_backend::get();
+			const gfx_handle_t cmd	   = ctx.get_core_context().get_command_buffer_clustered_lighting(frame_index);
+
+			backend.cmd_copy_resource_region(cmd,
+											 {
+												 .source	  = ctx.get_core_context().get_light_staging(frame_index),
+												 .destination = ctx.get_core_context().get_light_buffer(frame_index),
+												 .size		  = sizeof(stock_world_renderer_gpu_light_t) * snapshot.lights.size(),
+											 });
+
+			const barrier_t light_read{
+				.from_states = resource_state_copy_dest,
+				.to_states	 = resource_state_non_ps_resource,
+				.resource_t	 = ctx.get_core_context().get_light_buffer(frame_index),
+				.flags		 = barrier_flags::baf_is_resource,
+			};
+
+			backend.cmd_barrier(cmd, {.barriers = &light_read, .barrier_count = 1});
 		}
 	}
 
@@ -566,10 +600,21 @@ namespace sfg
 				.diffuse_sh_coefficient_offset = allocation->diffuse_sh_coefficient_offset,
 				.specular_mip_count			   = allocation->specular_mip_count,
 			};
+
 			++prep_data.reflection_probe_count;
 		}
 
 		reflection_context.end_allocations();
+
+		if (prep_data.reflection_probe_count != 0)
+		{
+			gfx_backend::get().cmd_copy_resource_region(ctx.get_core_context().get_command_buffer_prepare(frame_index),
+														{
+															.source		 = reflection_context.get_probe_staging(frame_index),
+															.destination = reflection_context.get_probe_buffer(frame_index),
+															.size		 = sizeof(stock_world_renderer_gpu_reflection_probe_t) * prep_data.reflection_probe_count,
+														});
+		}
 	}
 
 	stock_world_renderer_reflection_allocation_t* stock_world_renderer_util_t::prep_reflection_allocation(stock_world_renderer_context_t&				  ctx,

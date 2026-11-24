@@ -202,17 +202,24 @@ ps_output PSMain(vs_output input)
             smp_linear);
         lighting += direct_lighting.color;
 
+        float2 environment_brdf = 0.0.xx;
+#ifdef SFG_GI_FEEDBACK
+        environment_brdf = sample_environment_brdf(surface, lighting_data.brdf_lut_index, smp_linear);
+        const bool has_environment_brdf = true;
+#else
+        const bool has_environment_brdf = false;
+#endif
+
 #ifdef SFG_GI_FEEDBACK
         float3 feedback = deferred_data.gi_ambient_color.rgb * albedo * ao + direct_lighting.diffuse + emissive;
 
         {
             Texture2D<float4> gi_diffuse = sfg_get_texture<Texture2D<float4> >(deferred_data.gi_diffuse_index);
             Texture2D<float4> gi_specular = sfg_get_texture<Texture2D<float4> >(deferred_data.gi_specular_index);
-            Texture2D<float2> brdf_lut = sfg_get_texture<Texture2D<float2> >(lighting_data.brdf_lut_index);
             const float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, metallic);
             const float n_dot_v = saturate(dot(N, V));
-            const float3 fresnel = f0 + (max(1.0 - roughness, f0) - f0) * pow(1.0 - n_dot_v, 5.0);
-            const float2 brdf = brdf_lut.SampleLevel(smp_linear, float2(n_dot_v, roughness), 0);
+            const float3 fresnel = fresnel_schlick_roughness(n_dot_v, f0, roughness);
+            const float2 brdf = environment_brdf;
             const float3 diffuse_gi = gi_diffuse.Load(int3(pixel, 0)).rgb;
             const float3 specular_gi = gi_specular.Load(int3(pixel, 0)).rgb;
             const float3 diffuse_contribution = diffuse_gi * albedo * (1.0 - metallic) * deferred_data.gi_diffuse_intensity;
@@ -230,6 +237,8 @@ ps_output PSMain(vs_output input)
                 reflection_probe_buffer,
                 lighting_data.reflection_probe_count,
                 lighting_data.brdf_lut_index,
+                environment_brdf,
+                has_environment_brdf,
                 smp_linear);
             lighting += probe_lighting.color;
 #ifdef SFG_GI_FEEDBACK

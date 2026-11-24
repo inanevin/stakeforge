@@ -71,7 +71,7 @@ namespace sfg
 		view_buffer_desc.size			 = static_cast<u32>(sizeof(stock_world_renderer_gpu_shadow_view_t) * view_count);
 		view_buffer_desc.structure_size	 = static_cast<u32>(sizeof(stock_world_renderer_gpu_shadow_view_t));
 		view_buffer_desc.structure_count = view_count;
-		view_buffer_desc.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible;
+		view_buffer_desc.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
 		view_buffer_desc.set_name("world_shadow_views");
 
 		resource_desc_t view_data_desc = {};
@@ -87,7 +87,14 @@ namespace sfg
 			SFG_ASSERT(_pfd[i].command_buffer.is_null());
 
 			_pfd[i].view_buffer = backend.create_resource(view_buffer_desc);
-			backend.map_resource(_pfd[i].view_buffer, _pfd[i].mapped_views);
+
+			_pfd[i].view_staging = backend.create_resource({
+				.size		= view_buffer_desc.size,
+				.flags		= resource_flags::rf_cpu_visible,
+				.debug_name = "world_shadow_view_staging",
+			});
+
+			backend.map_resource(_pfd[i].view_staging, _pfd[i].mapped_views);
 			_pfd[i].view_buffer_index = backend.get_resource_gpu_index(_pfd[i].view_buffer);
 
 			if (config.view_max > 0)
@@ -127,6 +134,7 @@ namespace sfg
 			SFG_ASSERT(!_pfd[i].view_buffer.is_null());
 
 			backend.destroy_resource(_pfd[i].view_buffer);
+			backend.destroy_resource(_pfd[i].view_staging);
 
 			if (_config.view_max > 0)
 			{

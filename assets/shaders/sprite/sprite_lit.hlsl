@@ -140,6 +140,8 @@ float4 PSMain(vs_output IN) : SV_TARGET
             reflection_probe_buffer,
             lighting_data.reflection_probe_count,
             lighting_data.brdf_lut_index,
+            0.0.xx,
+            false,
             smp_linear).color;
     }
 

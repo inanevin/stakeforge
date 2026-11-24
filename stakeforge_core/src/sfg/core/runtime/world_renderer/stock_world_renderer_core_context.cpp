@@ -187,7 +187,7 @@ namespace sfg
 		light_buffer_desc.size			   = static_cast<u32>(sizeof(stock_world_renderer_gpu_light_t) * light_buffer_count);
 		light_buffer_desc.structure_size   = static_cast<u32>(sizeof(stock_world_renderer_gpu_light_t));
 		light_buffer_desc.structure_count  = light_buffer_count;
-		light_buffer_desc.flags			   = resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible;
+		light_buffer_desc.flags			   = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
 		light_buffer_desc.set_name("world_light_buffer");
 
 		resource_desc_t debug_line_data_desc = {};
@@ -383,6 +383,12 @@ namespace sfg
 				.debug_name = "world_bone_staging",
 			});
 
+			_pfd[i].light_staging = backend.create_resource({
+				.size		= light_buffer_desc.size,
+				.flags		= resource_flags::rf_cpu_visible,
+				.debug_name = "world_light_staging",
+			});
+
 			if (debug_draw_config.texture_max_count > 0)
 			{
 				_pfd[i].debug_texture_buffer = backend.create_resource(debug_texture_buffer_desc);
@@ -403,7 +409,8 @@ namespace sfg
 			backend.map_resource(_pfd[i].fog_render_pass_data, _pfd[i].mapped_fog_render_pass_data);
 			backend.map_resource(_pfd[i].deferred_lighting_render_pass_data, _pfd[i].mapped_deferred_lighting_render_pass_data);
 			backend.map_resource(_pfd[i].post_process_render_pass_data, _pfd[i].mapped_post_process_render_pass_data);
-			backend.map_resource(_pfd[i].light_buffer, _pfd[i].mapped_light_buffer);
+
+			backend.map_resource(_pfd[i].light_staging, _pfd[i].mapped_light_buffer);
 
 			_pfd[i].view_render_pass_data_index				 = backend.get_resource_gpu_index(_pfd[i].view_render_pass_data);
 			_pfd[i].lighting_render_pass_data_index			 = backend.get_resource_gpu_index(_pfd[i].lighting_render_pass_data);
@@ -557,6 +564,7 @@ namespace sfg
 			backend.destroy_resource(_pfd[i].line_instance_buffer);
 			backend.destroy_resource(_pfd[i].bone_buffer);
 			backend.destroy_resource(_pfd[i].light_buffer);
+			backend.destroy_resource(_pfd[i].light_staging);
 
 			if (_debug_draw_config.line_vertex_max_count > 0)
 			{
@@ -606,6 +614,7 @@ namespace sfg
 			_pfd[i].debug_texture_buffer					  = {};
 			_pfd[i].bone_buffer								  = {};
 			_pfd[i].light_buffer							  = {};
+			_pfd[i].light_staging							  = {};
 			_pfd[i].debug_line_data							  = {};
 			_pfd[i].debug_line_vertex_buffer				  = {};
 			_pfd[i].debug_line_index_buffer					  = {};

@@ -522,7 +522,9 @@ float3 fresnel_schlick_roughness(float cos_theta, float3 f0, float roughness)
 {
 	const float3 grazing = max((1.0 - roughness).xxx, f0);
 
-	return f0 + (grazing - f0) * pow(1.0 - saturate(cos_theta), 5.0);
+	float x = 1.0 - saturate(cos_theta);
+	float x2 = x * x;
+	return f0 + (grazing - f0) * (x2 * x2 * x);
 }
 
 // Ravi Ramamoorthi and Pat Hanrahan, irradiance SH - https://graphics.stanford.edu/papers/envmap/
@@ -554,11 +556,22 @@ float3 evaluate_reflection_probe_diffuse(gpu_reflection_probe probe, float3 norm
 	return max(irradiance, 0.0.xxx);
 }
 
+float2 sample_environment_brdf(surface_lighting_data surface, uint brdf_lut_index, SamplerState reflection_sampler)
+{
+    if (brdf_lut_index == SFG_INVALID_GPU_INDEX)
+        return 0.0.xx;
+
+    Texture2D<float2> brdf_lut = sfg_get_texture<Texture2D<float2> >(brdf_lut_index);
+    return brdf_lut.SampleLevel(reflection_sampler, float2(saturate(dot(surface.normal, surface.view_direction)), surface.roughness), 0.0);
+}
+
 lighting_result evaluate_reflection_probe_lighting(
 	surface_lighting_data surface,
 	StructuredBuffer<gpu_reflection_probe> reflection_probe_buffer,
 	uint reflection_probe_count,
 	uint brdf_lut_index,
+	float2 environment_brdf,
+	bool has_environment_brdf,
 	SamplerState reflection_sampler)
 {
 	lighting_result result = (lighting_result)0;
@@ -583,7 +596,6 @@ lighting_result evaluate_reflection_probe_lighting(
 	if (probe.specular_texture_index != SFG_INVALID_GPU_INDEX && probe.specular_mip_count != 0)
 	{
 		TextureCube<float4> specular_texture = sfg_get_texture_non_uniform<TextureCube<float4> >(probe.specular_texture_index);
-		Texture2D<float4> brdf_lut = sfg_get_texture<Texture2D<float4> >(brdf_lut_index);
 		float3 reflection_direction = world_to_reflection_probe_direction(reflect(-surface.view_direction, surface.normal), probe);
 
 		if ((probe.flags & SFG_GPU_REFLECTION_PROBE_FLAG_GLOBAL) == 0)
@@ -608,7 +620,7 @@ lighting_result evaluate_reflection_probe_lighting(
 		reflection_direction.z = -reflection_direction.z;
 		const float mip_level = surface.roughness * float(probe.specular_mip_count - 1);
 		const float3 prefiltered = specular_texture.SampleLevel(reflection_sampler, reflection_direction, mip_level).rgb;
-		const float2 brdf = brdf_lut.SampleLevel(reflection_sampler, float2(ndotv, surface.roughness), 0.0).rg;
+		const float2 brdf = has_environment_brdf ? environment_brdf : sample_environment_brdf(surface, brdf_lut_index, reflection_sampler);
 
 		specular = prefiltered * (fresnel * brdf.x + brdf.y) * probe.specular_intensity;
 	}

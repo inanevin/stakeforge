@@ -661,6 +661,16 @@ namespace sfg
 			return _pfd[frame_index].bone_buffer;
 		}
 
+		inline gfx_handle_t get_light_staging(u8 frame_index) const
+		{
+			return _pfd[frame_index].light_staging;
+		}
+
+		inline gfx_handle_t get_light_buffer(u8 frame_index) const
+		{
+			return _pfd[frame_index].light_buffer;
+		}
+
 		inline u8* get_mapped_light_buffer(u8 frame_index) const
 		{
 			return _pfd[frame_index].mapped_light_buffer;
@@ -822,6 +832,7 @@ namespace sfg
 			gfx_handle_t debug_texture_buffer					   = {};
 			gfx_handle_t bone_buffer							   = {};
 			gfx_handle_t light_buffer							   = {};
+			gfx_handle_t light_staging							   = {};
 			gfx_handle_t light_cluster_buffer					   = {};
 			gfx_handle_t light_cluster_indices_buffer			   = {};
 			gfx_handle_t debug_line_data						   = {};

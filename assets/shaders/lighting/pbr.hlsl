@@ -62,7 +62,9 @@ float geometry_smith(float NdotV, float NdotL, float roughness)
 float3 fresnel_schlick(float cosTheta, float3 F0)
 {
     float c = saturate(cosTheta);
-    return F0 + (1.0 - F0) * pow(1.0 - c, 5.0);
+    float x = 1.0 - c;
+    float x2 = x * x;
+    return F0 + (1.0 - F0) * (x2 * x2 * x);
 }
 
 // Cook–Torrance BRDF (direct light)

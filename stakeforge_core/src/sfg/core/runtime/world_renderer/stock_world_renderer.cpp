@@ -203,8 +203,10 @@ namespace sfg
 		stock_world_renderer_shadow_context_t&	   shadow_context	  = ctx.get_core_context().get_shadow_context();
 		stock_world_renderer_reflection_context_t& reflection_context = ctx.get_core_context().get_reflection_context();
 
-		const gfx_handle_t cmd_prepare = ctx.get_core_context().get_command_buffer_prepare(frame_index);
+		const gfx_handle_t cmd_prepare			  = ctx.get_core_context().get_command_buffer_prepare(frame_index);
+		const gfx_handle_t cmd_clustered_lighting = ctx.get_core_context().get_command_buffer_clustered_lighting(frame_index);
 		backend.reset_command_buffer(cmd_prepare);
+		backend.reset_command_buffer(cmd_clustered_lighting);
 
 		stock_world_renderer_util_t::prep_entity_buffer(ctx, snapshot, prep_data, interpolation_alpha, frame_index);
 		stock_world_renderer_util_t::prep_bone_buffer(ctx, snapshot, frame_index);
@@ -298,14 +300,13 @@ namespace sfg
 		perf_metrics_t::update_world_probe_count(prep_data.reflection_probe_count);
 
 		// rendering
-		const gfx_handle_t cmd_depth			  = ctx.get_core_context().get_command_buffer_depth(frame_index);
-		const gfx_handle_t cmd_gbuffer			  = ctx.get_core_context().get_command_buffer_gbuffer(frame_index);
-		const gfx_handle_t cmd_lighting			  = ctx.get_core_context().get_command_buffer_lighting(frame_index);
-		const gfx_handle_t cmd_forward			  = ctx.get_core_context().get_command_buffer_forward(frame_index);
-		const gfx_handle_t cmd_shadows			  = shadow_context.get_command_buffer(frame_index);
-		const gfx_handle_t cmd_clustered_lighting = ctx.get_core_context().get_command_buffer_clustered_lighting(frame_index);
-		const bool		   ssao_active			  = snapshot.post_process.ssao.enabled != 0;
-		const bool		   bloom_active			  = snapshot.post_process.bloom.enabled != 0;
+		const gfx_handle_t cmd_depth	= ctx.get_core_context().get_command_buffer_depth(frame_index);
+		const gfx_handle_t cmd_gbuffer	= ctx.get_core_context().get_command_buffer_gbuffer(frame_index);
+		const gfx_handle_t cmd_lighting = ctx.get_core_context().get_command_buffer_lighting(frame_index);
+		const gfx_handle_t cmd_forward	= ctx.get_core_context().get_command_buffer_forward(frame_index);
+		const gfx_handle_t cmd_shadows	= shadow_context.get_command_buffer(frame_index);
+		const bool		   ssao_active	= snapshot.post_process.ssao.enabled != 0;
+		const bool		   bloom_active = snapshot.post_process.bloom.enabled != 0;
 
 		const gfx_handle_t queue_gfx			  = backend.get_queue_gfx();
 		const gfx_handle_t queue_compute		  = backend.get_queue_compute();

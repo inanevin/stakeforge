@@ -87,6 +87,16 @@ namespace sfg
 			return _pfd[frame_index].command_buffer;
 		}
 
+		inline gfx_handle_t get_view_staging(u8 frame_index) const
+		{
+			return _pfd[frame_index].view_staging;
+		}
+
+		inline gfx_handle_t get_view_buffer(u8 frame_index) const
+		{
+			return _pfd[frame_index].view_buffer;
+		}
+
 		inline u8* get_mapped_views(u8 frame_index) const
 		{
 			return _pfd[frame_index].mapped_views;
@@ -119,6 +129,7 @@ namespace sfg
 			u8*			 mapped_view_data[STOCK_WORLD_RENDERER_SHADOW_VIEW_CAPACITY]  = {};
 			gfx_handle_t command_buffer												  = {};
 			gfx_handle_t view_buffer												  = {};
+			gfx_handle_t view_staging												  = {};
 			gfx_handle_t view_data[STOCK_WORLD_RENDERER_SHADOW_VIEW_CAPACITY]		  = {};
 			gpu_index_t	 view_buffer_index											  = NULL_GPU_INDEX;
 			gpu_index_t	 view_data_indices[STOCK_WORLD_RENDERER_SHADOW_VIEW_CAPACITY] = {};
