@@ -121,6 +121,8 @@ namespace sfg
 		_fold_states			  = nullptr;
 		_dropdown_items			  = nullptr;
 		_dropdown_items_user_data = nullptr;
+		_override_field			  = nullptr;
+		_override_field_user_data = nullptr;
 		_ui						  = nullptr;
 		_type_id				  = 0;
 		_world					  = {};
@@ -138,6 +140,8 @@ namespace sfg
 		_callbacks				  = config.callbacks;
 		_dropdown_items			  = config.dropdown_items;
 		_dropdown_items_user_data = config.dropdown_items_user_data;
+		_override_field			  = config.override_field;
+		_override_field_user_data = config.override_field_user_data;
 
 		_field_callbacks = {
 			.edit_begin		= on_field_edit_begin,
@@ -287,6 +291,7 @@ namespace sfg
 				continue;
 
 			ui::widget_id_t previous = tree.node(field_divider.divider).prev_sibling;
+
 			while (previous != NULL_WIDGET && (tree.in_const(previous).flags & ui::wf_visible) == 0)
 				previous = tree.node(previous).prev_sibling;
 
@@ -297,109 +302,155 @@ namespace sfg
 	void editor_widget_reflection_t::create_fields(ui::widget_id_t parent, span_t<void*> objects, sid_t type_id, editor_world_handle_t world, bool track_rows, bool sub_item, f32 indentation, bool add_divider, u32 element_index)
 	{
 		const reflected_type_t* type = reflection_registry_t::get().find_type(type_id);
+
 		if (type == nullptr)
 			return;
 
 		const u32 field_start = type->fields.start;
 		const u32 field_end	  = type->fields.end;
 		bool	  has_fields  = false;
+
 		for (u32 i = field_start; i < field_end; i++)
 		{
 			const reflected_field_t* field = reflection_registry_t::get().get_field(i);
+
 			if (field == nullptr || field->flags.is_set(reflected_field_flags_e::reflected_field_flag_no_ui) || std::find(_excluded_fields.begin(), _excluded_fields.end(), field->field_identifier) != _excluded_fields.end())
 				continue;
 
 			ui::widget_id_t divider = NULL_WIDGET;
+
 			if (add_divider && has_fields)
 			{
 				divider = editor_dividers_t::add_divider_hor(*_ui, parent, editor_theme_t::get().divider_thickness * 2.0f, editor_theme_t::get().color_frame, editor_theme_t::get().color_frame, ui::vg_gradient_e::none);
 				_dividers.push_back(divider);
 			}
+
 			has_fields = true;
 
-			switch (field->value_type)
+			editor_widget_reflection_field_override_t override_widget = {};
+
+			if (_override_field != nullptr)
 			{
-			case reflected_value_type_e::boolean: {
-				frame_vector_t<u8*> fields;
-				fields.reserve(objects.size);
-				for (size_t idx = 0; idx < objects.size; ++idx)
-					fields.push_back(static_cast<u8*>(objects.data[idx]) + field->offset);
+				bool folded = false;
+				get_fold_state(type_id, field->field_identifier, folded);
 
-				create_checkbox(parent, field, {.data = fields.data(), .size = fields.size()}, track_rows, sub_item, false, indentation);
-				break;
-			}
-			case reflected_value_type_e::string:
-			case reflected_value_type_e::char_array: {
-				frame_vector_t<u8*> fields;
-				fields.reserve(objects.size);
-				for (size_t idx = 0; idx < objects.size; ++idx)
-					fields.push_back(static_cast<u8*>(objects.data[idx]) + field->offset);
+				const editor_widget_reflection_field_context_t context{
+					.field		  = field,
+					.objects	  = objects,
+					.root_objects = {.data = _objects.data(), .size = _objects.size()},
+					.callbacks	  = _field_callbacks,
+					.type_id	  = type_id,
+					.world		  = world,
+					.indentation  = indentation,
+					.folded		  = folded,
+					.sub_item	  = sub_item,
+				};
 
-				create_input_field(parent, field, {.data = fields.data(), .size = fields.size()}, track_rows, sub_item, false, indentation);
-				break;
-			}
-			case reflected_value_type_e::object: {
-				frame_vector_t<void*> object_fields;
-				object_fields.reserve(objects.size);
-				for (size_t idx = 0; idx < objects.size; ++idx)
-					object_fields.push_back(static_cast<u8*>(objects.data[idx]) + field->offset);
+				override_widget = _override_field(*_ui, parent, context, _override_field_user_data);
 
-				create_object(parent, type_id, field, {.data = object_fields.data(), .size = object_fields.size()}, world, track_rows, sub_item, false, indentation, nullptr, element_index);
-				break;
-			}
-			case reflected_value_type_e::container: {
-				frame_vector_t<void*> container_fields;
-				container_fields.reserve(objects.size);
-				for (size_t idx = 0; idx < objects.size; ++idx)
-					container_fields.push_back(static_cast<u8*>(objects.data[idx]) + field->offset);
-
-				create_container(parent, type_id, field, {.data = container_fields.data(), .size = container_fields.size()}, world, track_rows, sub_item, indentation);
-				break;
-			}
-			case reflected_value_type_e::bitmask: {
-				frame_vector_t<u8*> fields;
-				fields.reserve(objects.size);
-				for (size_t idx = 0; idx < objects.size; ++idx)
-					fields.push_back(static_cast<u8*>(objects.data[idx]) + field->offset);
-
-				create_bitmask_dropdown(parent, *type, *field, {.data = fields.data(), .size = fields.size()}, track_rows, sub_item, false, indentation);
-				break;
-			}
-			case reflected_value_type_e::f32:
-			case reflected_value_type_e::u32:
-			case reflected_value_type_e::i32:
-			case reflected_value_type_e::u16:
-			case reflected_value_type_e::i16:
-			case reflected_value_type_e::u8:
-			case reflected_value_type_e::i8:
-			case reflected_value_type_e::u64:
-			case reflected_value_type_e::i64: {
-
-				if (field->value_type == reflected_value_type_e::u64)
+				if (override_widget.root != NULL_WIDGET)
 				{
-					frame_vector_t<u64*> reference_fields;
-					reference_fields.reserve(objects.size);
-					for (size_t idx = 0; idx < objects.size; ++idx)
-						reference_fields.push_back(reinterpret_cast<u64*>(static_cast<u8*>(objects.data[idx]) + field->offset));
+					SFG_ASSERT(override_widget.destroy != nullptr);
+					SFG_ASSERT(_ui->get_tree().node(override_widget.root).parent == parent);
+					_field_overrides.push_back(override_widget);
 
-					if (create_reference(parent, field, {.data = reference_fields.data(), .size = reference_fields.size()}, world, track_rows, sub_item, false, indentation))
-						break;
+					if (override_widget.fold != nullptr)
+						_field_folds.push_back({.fold = override_widget.fold, .type_id = type_id, .field_id = field->field_identifier});
 				}
+			}
 
-				frame_vector_t<u8*> fields;
-				fields.reserve(objects.size);
-				for (size_t idx = 0; idx < objects.size; ++idx)
-					fields.push_back(static_cast<u8*>(objects.data[idx]) + field->offset);
+			if (override_widget.root == NULL_WIDGET)
+			{
+				switch (field->value_type)
+				{
+				case reflected_value_type_e::boolean: {
+					frame_vector_t<u8*> fields = {};
+					fields.reserve(objects.size);
 
-				if (create_dropdown(parent, field, field->field_identifier, {.data = fields.data(), .size = fields.size()}, track_rows, sub_item, false, indentation, nullptr, element_index))
+					for (size_t idx = 0; idx < objects.size; ++idx)
+						fields.push_back(static_cast<u8*>(objects.data[idx]) + field->offset);
+
+					create_checkbox(parent, field, {.data = fields.data(), .size = fields.size()}, track_rows, sub_item, false, indentation);
 					break;
+				}
+				case reflected_value_type_e::string:
+				case reflected_value_type_e::char_array: {
+					frame_vector_t<u8*> fields = {};
+					fields.reserve(objects.size);
 
-				create_input_field(parent, field, {.data = fields.data(), .size = fields.size()}, track_rows, sub_item, false, indentation);
-				break;
-			}
+					for (size_t idx = 0; idx < objects.size; ++idx)
+						fields.push_back(static_cast<u8*>(objects.data[idx]) + field->offset);
+
+					create_input_field(parent, field, {.data = fields.data(), .size = fields.size()}, track_rows, sub_item, false, indentation);
+					break;
+				}
+				case reflected_value_type_e::object: {
+					frame_vector_t<void*> object_fields = {};
+					object_fields.reserve(objects.size);
+
+					for (size_t idx = 0; idx < objects.size; ++idx)
+						object_fields.push_back(static_cast<u8*>(objects.data[idx]) + field->offset);
+
+					create_object(parent, type_id, field, {.data = object_fields.data(), .size = object_fields.size()}, world, track_rows, sub_item, false, indentation, nullptr, element_index);
+					break;
+				}
+				case reflected_value_type_e::container: {
+					frame_vector_t<void*> container_fields = {};
+					container_fields.reserve(objects.size);
+
+					for (size_t idx = 0; idx < objects.size; ++idx)
+						container_fields.push_back(static_cast<u8*>(objects.data[idx]) + field->offset);
+
+					create_container(parent, type_id, field, {.data = container_fields.data(), .size = container_fields.size()}, world, track_rows, sub_item, indentation);
+					break;
+				}
+				case reflected_value_type_e::bitmask: {
+					frame_vector_t<u8*> fields = {};
+					fields.reserve(objects.size);
+
+					for (size_t idx = 0; idx < objects.size; ++idx)
+						fields.push_back(static_cast<u8*>(objects.data[idx]) + field->offset);
+
+					create_bitmask_dropdown(parent, *type, *field, {.data = fields.data(), .size = fields.size()}, track_rows, sub_item, false, indentation);
+					break;
+				}
+				case reflected_value_type_e::f32:
+				case reflected_value_type_e::u32:
+				case reflected_value_type_e::i32:
+				case reflected_value_type_e::u16:
+				case reflected_value_type_e::i16:
+				case reflected_value_type_e::u8:
+				case reflected_value_type_e::i8:
+				case reflected_value_type_e::u64:
+				case reflected_value_type_e::i64: {
+					if (field->value_type == reflected_value_type_e::u64)
+					{
+						frame_vector_t<u64*> reference_fields = {};
+						reference_fields.reserve(objects.size);
+
+						for (size_t idx = 0; idx < objects.size; ++idx)
+							reference_fields.push_back(reinterpret_cast<u64*>(static_cast<u8*>(objects.data[idx]) + field->offset));
+
+						if (create_reference(parent, field, {.data = reference_fields.data(), .size = reference_fields.size()}, world, track_rows, sub_item, false, indentation))
+							break;
+					}
+
+					frame_vector_t<u8*> fields = {};
+					fields.reserve(objects.size);
+
+					for (size_t idx = 0; idx < objects.size; ++idx)
+						fields.push_back(static_cast<u8*>(objects.data[idx]) + field->offset);
+
+					if (create_dropdown(parent, field, field->field_identifier, {.data = fields.data(), .size = fields.size()}, track_rows, sub_item, false, indentation, nullptr, element_index))
+						break;
+
+					create_input_field(parent, field, {.data = fields.data(), .size = fields.size()}, track_rows, sub_item, false, indentation);
+					break;
+				}
+				}
 			}
 
-			const ui::widget_id_t field_widget = _ui->get_tree().node(parent).last_child;
+			const ui::widget_id_t field_widget = override_widget.root != NULL_WIDGET ? override_widget.root : _ui->get_tree().node(parent).last_child;
 			SFG_ASSERT(field_widget != NULL_WIDGET && field_widget != divider);
 
 			if (divider != NULL_WIDGET)
@@ -609,6 +660,7 @@ namespace sfg
 		install_tooltip(row.label, field->tooltip);
 
 		editor_input_field_field_type_e input_type = editor_input_field_field_type_e::pod_number;
+
 		if (field->value_type == reflected_value_type_e::string)
 			input_type = editor_input_field_field_type_e::string;
 		else if (field->value_type == reflected_value_type_e::char_array)
@@ -622,6 +674,7 @@ namespace sfg
 		const f32  max_value	 = is_slider ? field->ui_definition.max_clamp : 1.0f;
 
 		editor_input_field_t* input = new editor_input_field_t();
+
 		input->init(*_ui,
 					row.right,
 					{
@@ -649,6 +702,7 @@ namespace sfg
 			install_sub_item_button(row.right, input->get_root(), container_data, element_index);
 
 		_inputs.push_back(input);
+
 		if (track_row)
 			_rows.push_back(row.row);
 	}
@@ -1122,8 +1176,30 @@ namespace sfg
 		}
 	}
 
+	void editor_widget_reflection_t::clear_field_overrides(ui::widget_id_t parent)
+	{
+		for (size_t i = _field_overrides.size(); i > 0; --i)
+		{
+			const editor_widget_reflection_field_override_t& override_widget = _field_overrides[i - 1];
+
+			if (!is_child_widget(override_widget.root, parent))
+				continue;
+
+			if (override_widget.fold != nullptr)
+			{
+				const auto it = std::find_if(_field_folds.begin(), _field_folds.end(), [&](const field_fold_t& field_fold) { return field_fold.fold == override_widget.fold; });
+				SFG_ASSERT(it != _field_folds.end());
+				_field_folds.erase(it);
+			}
+
+			override_widget.destroy(override_widget.user_data);
+			_field_overrides.erase(_field_overrides.begin() + i - 1);
+		}
+	}
+
 	void editor_widget_reflection_t::clear_container_widgets(ui::widget_id_t parent)
 	{
+		clear_field_overrides(parent);
 		clear_child_tooltips(parent);
 
 		for (size_t i = 0; i < _dependent_fields.size();)
@@ -1133,8 +1209,10 @@ namespace sfg
 				_dependent_fields.erase(_dependent_fields.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
+
 		for (size_t i = 0; i < _field_dividers.size();)
 		{
 			if (is_child_widget(_field_dividers[i].widget, parent))
@@ -1142,6 +1220,7 @@ namespace sfg
 				_field_dividers.erase(_field_dividers.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
 
@@ -1153,8 +1232,10 @@ namespace sfg
 				_container_element_user_data.erase(_container_element_user_data.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
+
 		for (size_t i = 0; i < _path_picker_user_data.size();)
 		{
 			if (is_child_widget(_path_picker_user_data[i]->button, parent))
@@ -1163,8 +1244,10 @@ namespace sfg
 				_path_picker_user_data.erase(_path_picker_user_data.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
+
 		for (size_t i = 0; i < _inputs.size();)
 		{
 			if (is_child_widget(_inputs[i]->get_root(), parent))
@@ -1174,8 +1257,10 @@ namespace sfg
 				_inputs.erase(_inputs.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
+
 		for (size_t i = 0; i < _checkboxes.size();)
 		{
 			if (is_child_widget(_checkboxes[i]->get_root(), parent))
@@ -1185,8 +1270,10 @@ namespace sfg
 				_checkboxes.erase(_checkboxes.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
+
 		for (size_t i = 0; i < _dropdowns.size();)
 		{
 			if (is_child_widget(_dropdowns[i]->get_root(), parent))
@@ -1196,8 +1283,10 @@ namespace sfg
 				_dropdowns.erase(_dropdowns.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
+
 		for (size_t i = 0; i < _vec2_fields.size();)
 		{
 			if (is_child_widget(_vec2_fields[i]->get_root(), parent))
@@ -1207,6 +1296,7 @@ namespace sfg
 				_vec2_fields.erase(_vec2_fields.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
 
@@ -1232,8 +1322,10 @@ namespace sfg
 				_quat_fields.erase(_quat_fields.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
+
 		for (size_t i = 0; i < _vec3_fields.size();)
 		{
 			if (is_child_widget(_vec3_fields[i]->get_root(), parent))
@@ -1243,8 +1335,10 @@ namespace sfg
 				_vec3_fields.erase(_vec3_fields.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
+
 		for (size_t i = 0; i < _vec4_fields.size();)
 		{
 			if (is_child_widget(_vec4_fields[i]->get_root(), parent))
@@ -1254,8 +1348,10 @@ namespace sfg
 				_vec4_fields.erase(_vec4_fields.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
+
 		for (size_t i = 0; i < _color_fields.size();)
 		{
 			if (is_child_widget(_color_fields[i]->get_root(), parent))
@@ -1265,8 +1361,10 @@ namespace sfg
 				_color_fields.erase(_color_fields.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
+
 		for (size_t i = 0; i < _references.size();)
 		{
 			if (is_child_widget(_references[i]->get_root(), parent))
@@ -1276,8 +1374,10 @@ namespace sfg
 				_references.erase(_references.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
+
 		for (size_t i = 0; i < _fold_labels.size();)
 		{
 			if (is_child_widget(_fold_labels[i]->get_root(), parent))
@@ -1289,13 +1389,16 @@ namespace sfg
 						_field_folds.erase(_field_folds.begin() + field_fold_idx);
 						continue;
 					}
+
 					++field_fold_idx;
 				}
+
 				_fold_labels[i]->uninit();
 				delete _fold_labels[i];
 				_fold_labels.erase(_fold_labels.begin() + i);
 				continue;
 			}
+
 			++i;
 		}
 	}
@@ -1498,6 +1601,7 @@ namespace sfg
 
 	void editor_widget_reflection_t::clear_widgets()
 	{
+		clear_field_overrides(_root);
 		clear_tooltips();
 
 		for (editor_input_field_t* input : _inputs)
@@ -1505,26 +1609,31 @@ namespace sfg
 			input->uninit();
 			delete input;
 		}
+
 		for (editor_checkbox_t* checkbox : _checkboxes)
 		{
 			checkbox->uninit();
 			delete checkbox;
 		}
+
 		for (editor_dropdown_t* dropdown : _dropdowns)
 		{
 			dropdown->uninit();
 			delete dropdown;
 		}
+
 		for (editor_color_field_t* color : _color_fields)
 		{
 			color->uninit();
 			delete color;
 		}
+
 		for (editor_quat_field_t* quat : _quat_fields)
 		{
 			quat->uninit();
 			delete quat;
 		}
+
 		for (editor_vec2_field_t* vec : _vec2_fields)
 		{
 			vec->uninit();
@@ -1542,16 +1651,19 @@ namespace sfg
 			vec->uninit();
 			delete vec;
 		}
+
 		for (editor_vec4_field_t* vec : _vec4_fields)
 		{
 			vec->uninit();
 			delete vec;
 		}
+
 		for (editor_widget_reference_t* reference : _references)
 		{
 			reference->uninit();
 			delete reference;
 		}
+
 		for (size_t i = _fold_labels.size(); i > 0; --i)
 		{
 			_fold_labels[i - 1]->uninit();
@@ -1560,13 +1672,16 @@ namespace sfg
 
 		for (ui::widget_id_t row : _rows)
 			_ui->deallocate_widget(row);
+
 		for (ui::widget_id_t divider : _dividers)
 			_ui->deallocate_widget(divider);
 
 		for (container_user_data_t* data : _container_user_data)
 			delete data;
+
 		for (container_element_user_data_t* data : _container_element_user_data)
 			delete data;
+
 		for (path_picker_user_data_t* data : _path_picker_user_data)
 			delete data;
 

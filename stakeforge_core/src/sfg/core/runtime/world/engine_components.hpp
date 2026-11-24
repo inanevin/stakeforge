@@ -347,7 +347,6 @@ namespace sfg
 		f32							  shadow_normal_bias	  = 0.01f;
 		u16							  shadow_resolution		  = 1024;
 		light_type_e				  type					  = light_type_e::point;
-		u8							  shadow_cascade_count	  = 4;
 		u8							  cast_shadows			  = 0;
 		u8							  two_sided				  = 0;
 	};

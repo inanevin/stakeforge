@@ -188,10 +188,11 @@ namespace sfg
 
 			// figure out shadow faces & required texels.
 			u8 layer_count = 1;
+
 			if (light.type == static_cast<u8>(stock_world_renderer_light_type_e::point))
 				layer_count = 6;
 			else if (light.type == static_cast<u8>(stock_world_renderer_light_type_e::directional))
-				layer_count = math::min<u8>(light.shadow_cascade_count, directional_shadow_settings_t::MAX_CASCADES);
+				layer_count = light.directional_shadows.cascade_count;
 			else if (light.type == static_cast<u8>(stock_world_renderer_light_type_e::area) && (light.flags & 1u) != 0)
 				layer_count = 2;
 
@@ -242,6 +243,7 @@ namespace sfg
 					split_near	 = shadow_util_t::get_directional_split_depth(light.directional_shadows, n, f, layer, layer_count);
 					split_far	 = shadow_util_t::get_directional_split_depth(light.directional_shadows, n, f, layer + 1, layer_count);
 					f32 fit_near = split_near;
+
 					if (layer != 0)
 					{
 						const f32 previous_near = shadow_util_t::get_directional_split_depth(light.directional_shadows, n, f, layer - 1, layer_count);
@@ -276,6 +278,7 @@ namespace sfg
 					.far_plane		   = projection_far,
 					.queue_flags	   = stock_world_renderer_queue_flag_shadow,
 				};
+
 				const u16 cull_view_index = prep_data.add_view(prep_view);
 
 				// this for rendering

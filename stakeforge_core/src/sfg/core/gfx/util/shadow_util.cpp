@@ -34,9 +34,11 @@ namespace sfg
 	{
 		if (split_index == 0)
 			return near_plane;
+
 		if (split_index == cascade_count)
 			return far_plane;
-		if (settings.use_manual_cascade_splits)
+
+		if (!settings.use_logarithmic_distribution)
 			return math::lerp(near_plane, far_plane, settings.manual_cascade_splits[split_index - 1]);
 
 		const f32 ratio = static_cast<f32>(split_index) / cascade_count;

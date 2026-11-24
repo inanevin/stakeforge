@@ -38,7 +38,7 @@ namespace sfg
 	class SFG_API world_cooker_t
 	{
 	public:
-		static constexpr u32 WIRE_VERSION = 7;
+		static constexpr u32 WIRE_VERSION = 8;
 
 		static void		   world_to_stream(const world_t& world, ostream_t& out_stream);
 		static bool		   world_to_json(const world_t& world, nlohmann::json& out_json);

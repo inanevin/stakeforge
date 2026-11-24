@@ -63,7 +63,6 @@ namespace sfg
 		u16							  shadow_resolution		  = 1024;
 		u8							  type					  = static_cast<u8>(stock_world_renderer_light_type_e::point);
 		u8							  flags					  = 0;
-		u8							  shadow_cascade_count	  = 4;
 		u8							  cast_shadows			  = 0;
 	};
 }

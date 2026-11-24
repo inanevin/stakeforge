@@ -478,12 +478,8 @@ namespace sfg
 					.shadow_resolution		 = light.shadow_resolution,
 					.type					 = static_cast<u8>(light.type),
 					.flags					 = light.two_sided != 0 ? static_cast<u8>(1) : static_cast<u8>(0),
-					.shadow_cascade_count	 = light.shadow_cascade_count,
 					.cast_shadows			 = light.cast_shadows,
 				});
-
-				if (light.type == light_type_e::directional)
-					snapshot.lights.back().directional_shadows.normalize();
 			}
 		}
 

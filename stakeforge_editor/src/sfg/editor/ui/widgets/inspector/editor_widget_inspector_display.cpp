@@ -29,6 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/commands/editor_command_component_edit.hpp"
 #include "editor/ui/panels/editor_panel_entities.hpp"
 #include "editor/ui/widgets/editor_widget_entity_info.hpp"
+#include "editor/ui/widgets/editor_widget_directional_shadows.hpp"
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
@@ -195,6 +196,7 @@ namespace sfg
 								.icon			 = reflected_type->icon[0] != '\0' ? reflected_type->icon : ICON_COMPONENT_GENERIC,
 								.folded			 = state != nullptr && state->folded,
 								.settings_button = !prefab_blocked});
+
 			display.reflect->init(*_ui,
 								  display.fold->get_body(),
 								  {
@@ -210,6 +212,8 @@ namespace sfg
 									  .world					= _edit_world,
 									  .dropdown_items			= resolve_dropdown_items,
 									  .dropdown_items_user_data = display.edit_user_data,
+									  .override_field			= override_field,
+									  .override_field_user_data = display.edit_user_data,
 									  .block_edits				= prefab_blocked,
 								  });
 
@@ -239,6 +243,7 @@ namespace sfg
 
 		const bool prefab_blocked = _allow_prefab_blocks && is_selection_prefab_child();
 		display->reflect		  = new editor_widget_reflection_t();
+
 		display->reflect->init(*_ui,
 							   display->fold->get_body(),
 							   {
@@ -254,11 +259,42 @@ namespace sfg
 								   .world					 = _edit_world,
 								   .dropdown_items			 = resolve_dropdown_items,
 								   .dropdown_items_user_data = display->edit_user_data,
+								   .override_field			 = override_field,
+								   .override_field_user_data = display->edit_user_data,
 								   .block_edits				 = prefab_blocked,
 							   });
 
 		if (component_type == type_id_t<component_skinned_mesh_renderer_t>::value)
 			refresh_component_reflection(type_id_t<component_animation_player_t>::value);
+	}
+
+	editor_widget_reflection_field_override_t editor_widget_inspector_t::override_field(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context, void* user_data)
+	{
+		const component_edit_callback_data_t& data = *static_cast<const component_edit_callback_data_t*>(user_data);
+
+		if (data.component_type != type_id_t<component_light_t>::value)
+			return {};
+
+		if (context.type_id != type_id_t<component_light_t>::value)
+			return {};
+
+		if (context.field->field_identifier != "directional_shadows"_hs)
+			return {};
+
+		editor_widget_directional_shadows_t* shadows = new editor_widget_directional_shadows_t();
+		shadows->init(ui, parent, context);
+
+		return {
+			.destroy =
+				[](void* override_data) {
+					editor_widget_directional_shadows_t* widget = static_cast<editor_widget_directional_shadows_t*>(override_data);
+					widget->uninit();
+					delete widget;
+				},
+			.user_data = shadows,
+			.fold	   = shadows->get_fold(),
+			.root	   = shadows->get_root(),
+		};
 	}
 
 	span_t<const editor_widget_reflection_dropdown_item_t> editor_widget_inspector_t::resolve_dropdown_items(sid_t field_id, sid_t owner_field_id, u32 element_index, void* user_data)

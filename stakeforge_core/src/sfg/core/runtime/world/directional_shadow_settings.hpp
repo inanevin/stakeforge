@@ -21,7 +21,6 @@ in GAME-LINKING-EXCEPTION.md.
 */
 #pragma once
 
-#include "core/common/sfg_exports.hpp"
 #include "core/common/size_definitions.hpp"
 
 namespace sfg
@@ -34,8 +33,7 @@ namespace sfg
 		f32	 cascade_split_lambda					 = 0.65f;
 		f32	 cascade_blend_fraction					 = 0.1f;
 		u8	 filter_radius							 = 1;
-		bool use_manual_cascade_splits				 = false;
-
-		SFG_API void normalize();
+		u8	 cascade_count							 = 4;
+		bool use_logarithmic_distribution			 = true;
 	};
 }

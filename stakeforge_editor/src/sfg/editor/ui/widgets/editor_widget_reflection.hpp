@@ -69,6 +69,29 @@ namespace sfg
 		bool  folded   = false;
 	};
 
+	struct editor_widget_reflection_field_context_t
+	{
+		const reflected_field_t*  field		   = nullptr;
+		span_t<void*>			  objects	   = {};
+		span_t<void*>			  root_objects = {};
+		editor_widget_callbacks_t callbacks	   = {};
+		sid_t					  type_id	   = 0;
+		editor_world_handle_t	  world		   = {};
+		f32						  indentation  = 0.0f;
+		bool					  folded	   = false;
+		bool					  sub_item	   = false;
+	};
+
+	struct editor_widget_reflection_field_override_t
+	{
+		editor_widget_callback_fn	destroy	  = nullptr; // releases the widget subtree and its owned state
+		void*						user_data = nullptr;
+		editor_widget_fold_label_t* fold	  = nullptr;
+		ui::widget_id_t				root	  = NULL_WIDGET;
+	};
+
+	using editor_widget_reflection_override_field_fn = editor_widget_reflection_field_override_t (*)(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context, void* user_data);
+
 	struct editor_widget_reflection_config_t
 	{
 		vector_t<editor_widget_reflection_fold_state_t>* fold_states			  = nullptr;
@@ -79,6 +102,8 @@ namespace sfg
 		editor_world_handle_t							 world					  = {};
 		editor_widget_reflection_dropdown_items_fn		 dropdown_items			  = nullptr;
 		void*											 dropdown_items_user_data = nullptr;
+		editor_widget_reflection_override_field_fn		 override_field			  = nullptr; // a null root selects the default field widget
+		void*											 override_field_user_data = nullptr;
 		bool											 block_edits			  = false;
 		bool											 elevate_draw_order		  = false;
 	};
@@ -149,6 +174,7 @@ namespace sfg
 		};
 
 		void clear_widgets();
+		void clear_field_overrides(ui::widget_id_t parent);
 		void set_block_edits(bool block_edits);
 		void fit_control(ui::widget_id_t widget);
 		bool is_field_visible(const reflected_type_t& type, const reflected_field_t& field, span_t<void*> objects, u32 dependency_depth) const;
@@ -209,37 +235,40 @@ namespace sfg
 		static void on_field_edit_submitted(void* user_data);
 
 	private:
-		editor_widget_callbacks_t						 _callbacks		  = {};
-		editor_widget_callbacks_t						 _field_callbacks = {};
-		vector_t<void*>									 _objects;
-		vector_t<sid_t>									 _excluded_fields = {};
-		vector_t<editor_input_field_t*>					 _inputs;
-		vector_t<editor_checkbox_t*>					 _checkboxes;
-		vector_t<editor_dropdown_t*>					 _dropdowns;
-		vector_t<editor_color_field_t*>					 _color_fields;
-		vector_t<editor_quat_field_t*>					 _quat_fields;
-		vector_t<editor_vec2_field_t*>					 _vec2_fields;
-		vector_t<editor_vec2u16_field_t*>				 _vec2u16_fields;
-		vector_t<editor_vec3_field_t*>					 _vec3_fields;
-		vector_t<editor_vec4_field_t*>					 _vec4_fields;
-		vector_t<editor_widget_fold_label_t*>			 _fold_labels;
-		vector_t<editor_widget_reference_t*>			 _references;
-		vector_t<container_user_data_t*>				 _container_user_data;
-		vector_t<container_element_user_data_t*>		 _container_element_user_data;
-		vector_t<path_picker_user_data_t*>				 _path_picker_user_data;
-		vector_t<field_fold_t>							 _field_folds;
-		vector_t<dependent_field_t>						 _dependent_fields;
-		vector_t<field_divider_t>						 _field_dividers;
-		vector_t<ui::widget_id_t>						 _dividers;
-		vector_t<ui::widget_id_t>						 _rows;
-		vector_t<ui::widget_id_t>						 _tooltip_owners;
-		vector_t<editor_widget_reflection_fold_state_t>* _fold_states			   = nullptr;
-		editor_widget_reflection_dropdown_items_fn		 _dropdown_items		   = nullptr;
-		void*											 _dropdown_items_user_data = nullptr;
-		ui::ui_context*									 _ui					   = nullptr;
-		sid_t											 _type_id				   = 0;
-		editor_world_handle_t							 _world					   = {};
-		ui::widget_id_t									 _root					   = NULL_WIDGET;
-		ui::widget_id_t									 _blocker				   = NULL_WIDGET;
+		editor_widget_callbacks_t							_callbacks		 = {};
+		editor_widget_callbacks_t							_field_callbacks = {};
+		vector_t<void*>										_objects;
+		vector_t<sid_t>										_excluded_fields = {};
+		vector_t<editor_input_field_t*>						_inputs;
+		vector_t<editor_checkbox_t*>						_checkboxes;
+		vector_t<editor_dropdown_t*>						_dropdowns;
+		vector_t<editor_color_field_t*>						_color_fields;
+		vector_t<editor_quat_field_t*>						_quat_fields;
+		vector_t<editor_vec2_field_t*>						_vec2_fields;
+		vector_t<editor_vec2u16_field_t*>					_vec2u16_fields;
+		vector_t<editor_vec3_field_t*>						_vec3_fields;
+		vector_t<editor_vec4_field_t*>						_vec4_fields;
+		vector_t<editor_widget_fold_label_t*>				_fold_labels;
+		vector_t<editor_widget_reference_t*>				_references;
+		vector_t<container_user_data_t*>					_container_user_data;
+		vector_t<container_element_user_data_t*>			_container_element_user_data;
+		vector_t<path_picker_user_data_t*>					_path_picker_user_data;
+		vector_t<field_fold_t>								_field_folds;
+		vector_t<dependent_field_t>							_dependent_fields;
+		vector_t<field_divider_t>							_field_dividers;
+		vector_t<editor_widget_reflection_field_override_t> _field_overrides = {};
+		vector_t<ui::widget_id_t>							_dividers;
+		vector_t<ui::widget_id_t>							_rows;
+		vector_t<ui::widget_id_t>							_tooltip_owners;
+		vector_t<editor_widget_reflection_fold_state_t>*	_fold_states			  = nullptr;
+		editor_widget_reflection_dropdown_items_fn			_dropdown_items			  = nullptr;
+		void*												_dropdown_items_user_data = nullptr;
+		editor_widget_reflection_override_field_fn			_override_field			  = nullptr;
+		void*												_override_field_user_data = nullptr;
+		ui::ui_context*										_ui						  = nullptr;
+		sid_t												_type_id				  = 0;
+		editor_world_handle_t								_world					  = {};
+		ui::widget_id_t										_root					  = NULL_WIDGET;
+		ui::widget_id_t										_blocker				  = NULL_WIDGET;
 	};
 }

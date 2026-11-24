@@ -4,7 +4,6 @@
 #include "core/common/sfg_exports.hpp"
 
 #include "core/audio/audio_engine.hpp"
-#include "core/gfx/common/gfx_constants.hpp"
 #include "core/runtime/project/project_settings.hpp"
 #include "core/runtime/resources/resource_file_system.hpp"
 

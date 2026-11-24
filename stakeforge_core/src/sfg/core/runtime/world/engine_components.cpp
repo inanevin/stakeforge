@@ -35,28 +35,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void directional_shadow_settings_t::normalize()
-	{
-		const directional_shadow_settings_t shadow_defaults = {};
-		if (!std::isfinite(cascade_split_lambda))
-			cascade_split_lambda = shadow_defaults.cascade_split_lambda;
-		if (!std::isfinite(cascade_blend_fraction))
-			cascade_blend_fraction = shadow_defaults.cascade_blend_fraction;
-		cascade_split_lambda   = math::clamp(cascade_split_lambda, 0.0f, 1.0f);
-		cascade_blend_fraction = math::clamp(cascade_blend_fraction, 0.0f, 0.5f);
-		filter_radius		   = math::min<u8>(filter_radius, 3);
-
-		f32 previous_split = 0.0f;
-		for (u8 i = 0; i < MAX_CASCADES - 1; ++i)
-		{
-			f32& split = manual_cascade_splits[i];
-			if (!std::isfinite(split))
-				split = shadow_defaults.manual_cascade_splits[i];
-			split		   = math::clamp(split, previous_split + 0.001f, 1.0f - (MAX_CASCADES - 1 - i) * 0.001f);
-			previous_split = split;
-		}
-	}
-
 	engine_component_reflection_t g_reflect_engine_component = {};
 
 	SFG_DEFINE_TYPE_ID(debug_widgets_enum);
@@ -1564,10 +1542,21 @@ namespace sfg
 				.fields =
 					{
 						{
-							.ui_definition	   = {.dependency_field = "use_manual_cascade_splits"_hs, .dependency_value = 0},
+							.name			   = "cascade_count",
+							.display_name	   = "Cascade Count",
+							.offset			   = offsetof(directional_shadow_settings_t, cascade_count),
+							.size			   = sizeof(u8),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 1.0f,
+							.max_clamp		   = directional_shadow_settings_t::MAX_CASCADES,
+							.clamp_granularity = 1.0f,
+							.type			   = reflected_value_type_e::u8,
+						},
+						{
+							.ui_definition	   = {.dependency_field = "use_logarithmic_distribution"_hs, .dependency_value = 1},
 							.name			   = "cascade_split_lambda",
-							.display_name	   = "Cascade Split Distribution",
-							.tooltip		   = "Automatic splits: 0 is uniform distance, 1 concentrates resolution near the camera. Ignored with manual splits.",
+							.display_name	   = "Cascade Distribution",
+							.tooltip		   = "Blends uniform distance (0) with logarithmic spacing (1).",
 							.offset			   = offsetof(directional_shadow_settings_t, cascade_split_lambda),
 							.size			   = sizeof(f32),
 							.flags			   = reflected_field_flag_clamped,
@@ -1577,15 +1566,15 @@ namespace sfg
 							.type			   = reflected_value_type_e::f32,
 						},
 						{
-							.name		  = "use_manual_cascade_splits",
-							.display_name = "Manual Cascade Splits",
-							.offset		  = offsetof(directional_shadow_settings_t, use_manual_cascade_splits),
+							.name		  = "use_logarithmic_distribution",
+							.display_name = "Use Logarithmic Distribution",
+							.offset		  = offsetof(directional_shadow_settings_t, use_logarithmic_distribution),
 							.size		  = sizeof(bool),
 							.type		  = reflected_value_type_e::boolean,
 						},
 						{
 							.container_ops	   = reflection_container_ops_t::array_ops<f32, directional_shadow_settings_t::MAX_CASCADES - 1>(reflected_value_type_e::f32),
-							.ui_definition	   = {.dependency_field = "use_manual_cascade_splits"_hs, .dependency_value = 1},
+							.ui_definition	   = {.dependency_field = "use_logarithmic_distribution"_hs, .dependency_value = 0},
 							.name			   = "manual_cascade_splits",
 							.display_name	   = "Cascade Split Fractions",
 							.tooltip		   = "Ordered fractions of the camera near-to-shadow-far interval. Uses the first cascade count minus one entries; the last cascade ends at 1. Quality and camera far clip affect the range.",
@@ -1763,30 +1752,26 @@ namespace sfg
 								 .max_clamp			= 8192.0f,
 								 .clamp_granularity = 64.0f,
 								 .type				= reflected_value_type_e::u16},
-								{.ui_definition = {.dependency_field = "cast_shadows"_hs, .dependency_value = 1, .dependency_type = reflected_field_dependency_type_e::show_if_equals},
-								 .name			= "shadow_bias",
-								 .display_name	= "Shadow Bias",
-								 .tooltip		= "Receiver depth bias authored relative to a 1024px shadow map and scaled per cascade.",
-								 .offset		= offsetof(component_light_t, shadow_bias),
-								 .size			= sizeof(f32),
-								 .type			= reflected_value_type_e::f32},
-								{.ui_definition = {.dependency_field = "cast_shadows"_hs, .dependency_value = 1, .dependency_type = reflected_field_dependency_type_e::show_if_equals},
-								 .name			= "shadow_normal_bias",
-								 .display_name	= "Shadow Normal Bias",
-								 .tooltip		= "Slope-scaled receiver bias authored relative to a 1024px shadow map and scaled per cascade.",
-								 .offset		= offsetof(component_light_t, shadow_normal_bias),
-								 .size			= sizeof(f32),
-								 .type			= reflected_value_type_e::f32},
-								{.ui_definition		= {.dependency_field = "type"_hs, .dependency_value = static_cast<u32>(light_type_e::directional), .secondary_dependency_field = "cast_shadows"_hs, .secondary_dependency_value = 1},
-								 .name				= "shadow_cascade_count",
-								 .display_name		= "Shadow Cascades",
-								 .tooltip			= "Requested directional shadow cascade count when shadows are enabled.",
-								 .offset			= offsetof(component_light_t, shadow_cascade_count),
-								 .size				= sizeof(u8),
-								 .min_clamp			= 1.0f,
-								 .max_clamp			= 8.0f,
-								 .clamp_granularity = 1.0f,
-								 .type				= reflected_value_type_e::u8},
+								{
+									.ui_definition = {.dependency_field = "cast_shadows"_hs, .dependency_value = 1, .dependency_type = reflected_field_dependency_type_e::show_if_equals},
+									.name		   = "shadow_bias",
+									.display_name  = "Shadow Bias",
+									.tooltip	   = "Receiver depth bias authored relative to a 1024px shadow map and scaled per cascade.",
+									.offset		   = offsetof(component_light_t, shadow_bias),
+									.size		   = sizeof(f32),
+									.min_clamp	   = 0.0f,
+									.type		   = reflected_value_type_e::f32,
+								},
+								{
+									.ui_definition = {.dependency_field = "cast_shadows"_hs, .dependency_value = 1, .dependency_type = reflected_field_dependency_type_e::show_if_equals},
+									.name		   = "shadow_normal_bias",
+									.display_name  = "Shadow Normal Bias",
+									.tooltip	   = "Slope-scaled receiver bias authored relative to a 1024px shadow map and scaled per cascade.",
+									.offset		   = offsetof(component_light_t, shadow_normal_bias),
+									.size		   = sizeof(f32),
+									.min_clamp	   = 0.0f,
+									.type		   = reflected_value_type_e::f32,
+								},
 								{
 									.ui_definition = {.dependency_field = "type"_hs, .dependency_value = static_cast<u32>(light_type_e::directional), .secondary_dependency_field = "cast_shadows"_hs, .secondary_dependency_value = 1},
 									.name		   = "directional_shadows",

@@ -147,6 +147,7 @@ namespace sfg
 		static void													  on_component_edit_begin(void* user_data);
 		static void													  on_component_edit_submitted(void* user_data);
 		static span_t<const editor_widget_reflection_dropdown_item_t> resolve_dropdown_items(sid_t field_id, sid_t owner_field_id, u32 element_index, void* user_data);
+		static editor_widget_reflection_field_override_t			  override_field(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context, void* user_data);
 		static void													  on_command_system_event(editor_command_system_t& system, const editor_command_t& command, void* user_data);
 
 	private:
