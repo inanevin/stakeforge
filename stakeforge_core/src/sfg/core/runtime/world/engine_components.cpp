@@ -1577,7 +1577,7 @@ namespace sfg
 							.ui_definition	   = {.dependency_field = "use_logarithmic_distribution"_hs, .dependency_value = 0},
 							.name			   = "manual_cascade_splits",
 							.display_name	   = "Cascade Split Fractions",
-							.tooltip		   = "Ordered fractions of the camera near-to-shadow-far interval. Uses the first cascade count minus one entries; the last cascade ends at 1. Quality and camera far clip affect the range.",
+							.tooltip		   = "Ordered fractions of the camera near-to-shadow-far interval. Uses the first cascade count minus one entries; the last cascade ends at 1. Shadow distance and camera far clip affect the range.",
 							.offset			   = offsetof(directional_shadow_settings_t, manual_cascade_splits),
 							.size			   = sizeof(directional_shadow_settings_t::manual_cascade_splits),
 							.flags			   = reflected_field_flag_clamped,

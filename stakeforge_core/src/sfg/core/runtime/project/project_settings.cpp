@@ -63,16 +63,6 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name		  = "engine_quality_level_e",
-			.display_name = "Quality Level",
-			.fields		  = {{.name = "low", .display_name = "Low"}, {.name = "medium", .display_name = "Medium"}, {.name = "high", .display_name = "High"}, {.name = "ultra", .display_name = "Ultra"}},
-			.type_id	  = type_id_t<engine_quality_level_e>::value,
-			.size		  = sizeof(engine_quality_level_e),
-			.alignment	  = alignof(engine_quality_level_e),
-			.flags		  = reflected_type_flag_enum,
-		});
-
-		registry.register_type({
 			.name		  = "engine_shadow_settings_t",
 			.display_name = "Shadows",
 			.fields =
@@ -326,12 +316,6 @@ namespace sfg
 					 .max_clamp			= 8.0f,
 					 .clamp_granularity = 1.0f,
 					 .type				= reflected_value_type_e::u32},
-					{.name		   = "quality_level",
-					 .display_name = "Quality Level",
-					 .sub_type_id  = type_id_t<engine_quality_level_e>::value,
-					 .offset	   = offsetof(project_settings_t, quality_level),
-					 .size		   = sizeof(engine_quality_level_e),
-					 .type		   = reflected_value_type_e::u8},
 				},
 			.type_id   = type_id_t<project_settings_t>::value,
 			.size	   = sizeof(project_settings_t),

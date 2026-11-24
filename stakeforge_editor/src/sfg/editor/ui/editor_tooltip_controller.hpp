@@ -102,6 +102,7 @@ namespace sfg
 		const tooltip_entry_t* find_entry(ui::widget_id_t owner) const;
 
 		static void on_pre_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_post_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 
 	private:
 		vector_t<tooltip_entry_t>  _entries;
@@ -123,7 +124,7 @@ namespace sfg
 		editor_widget_thumbnail_t* _asset_thumbnail		 = nullptr;
 		sid_t					   _asset_thumbnail_guid = NULL_SID;
 		ui::widget_id_t			   _hovered_owner		 = NULL_WIDGET;
-		ui::widget_id_t			   _dismissed_hover	 = NULL_WIDGET;
+		ui::widget_id_t			   _dismissed_hover		 = NULL_WIDGET;
 		f32						   _hover_seconds		 = 0.0f;
 		editor_tooltip_mode_e	   _mode				 = editor_tooltip_mode_e::invalid;
 		bool					   _visible				 = false;

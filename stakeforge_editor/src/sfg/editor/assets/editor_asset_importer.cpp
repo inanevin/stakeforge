@@ -29,6 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_glb_importer.hpp"
 #include "editor/editor_directories.hpp"
 #include <sfg/core/data/string_util.hpp>
+#include <sfg/core/data/parallel_util.hpp>
 #include <sfg/core/gfx/util/image_util.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/file_system.hpp>
@@ -42,6 +43,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+#define ORM_PIXELS_PER_CHUNK 262144
+
 	editor_texture_orm_import_sources_reflection_t g_reflect_editor_texture_orm_import_sources = {};
 
 	namespace
@@ -358,12 +361,14 @@ namespace sfg
 	{
 		SFG_ASSERT(source_paths.size == 3);
 
-		u8*		  source_pixels[3] = {};
-		vec2u16_t source_sizes[3]  = {
+		u8* source_pixels[3] = {};
+
+		vec2u16_t source_sizes[3] = {
 			vec2u16_t::zero,
 			vec2u16_t::zero,
 			vec2u16_t::zero,
 		};
+
 		vec2u16_t		output_size	  = vec2u16_t::zero;
 		const string_t* first_source  = nullptr;
 		bool			sources_valid = true;
@@ -371,6 +376,7 @@ namespace sfg
 		for (u32 i = 0; i < 3; ++i)
 		{
 			const string_t& source_path = source_paths.data[i];
+
 			if (source_path.empty())
 				continue;
 
@@ -382,6 +388,7 @@ namespace sfg
 			}
 
 			source_pixels[i] = static_cast<u8*>(image_util_t::load_from_file_ch(source_path.c_str(), source_sizes[i], 4));
+
 			if (source_pixels[i] == nullptr)
 			{
 				sources_valid = false;
@@ -423,16 +430,18 @@ namespace sfg
 
 		pixels.resize(pixel_count * 4);
 
-		for (size_t i = 0; i < pixel_count; ++i)
-		{
-			const size_t source_offset = i * 4;
-			u8*			 dst		   = pixels.data() + source_offset;
+		parallel_util::for_each_range(static_cast<u32>(pixel_count), ORM_PIXELS_PER_CHUNK, [&](u32 begin, u32 end) {
+			for (size_t i = begin; i < end; ++i)
+			{
+				const size_t source_offset = i * 4;
+				u8*			 dst		   = pixels.data() + source_offset;
 
-			dst[0] = source_pixels[0] != nullptr ? source_pixels[0][source_offset] : 255;
-			dst[1] = source_pixels[1] != nullptr ? source_pixels[1][source_offset] : 255;
-			dst[2] = source_pixels[2] != nullptr ? source_pixels[2][source_offset] : 0;
-			dst[3] = 255;
-		}
+				dst[0] = source_pixels[0] != nullptr ? source_pixels[0][source_offset] : 255;
+				dst[1] = source_pixels[1] != nullptr ? source_pixels[1][source_offset] : 255;
+				dst[2] = source_pixels[2] != nullptr ? source_pixels[2][source_offset] : 0;
+				dst[3] = 255;
+			}
+		});
 
 		for (u8* source : source_pixels)
 		{
@@ -460,6 +469,7 @@ namespace sfg
 		output_config.force_4_channels		= true;
 
 		nlohmann::json cook_options = nlohmann::json::object();
+
 		if (!reflection_registry_t::get().type_to_json(type_id_t<texture_cook_config_t>::value, &output_config, nullptr, cook_options))
 		{
 			SFG_ERR("failed to serialize ORM texture import options");
@@ -467,14 +477,16 @@ namespace sfg
 		}
 
 		const string_t generated_source_path = editor_asset_path_t::make_source_path(target_directory, asset_name.c_str(), "png");
+
 		if (stbi_write_png(generated_source_path.c_str(), output_size.x, output_size.y, 4, pixels.data(), static_cast<int>(output_size.x) * 4) == 0)
 		{
 			SFG_ERR("failed to write ORM texture source {0}", generated_source_path.c_str());
 			return false;
 		}
 
-		editor_asset_t								  asset		 = {};
-		string_t									  asset_path = {};
+		editor_asset_t asset	  = {};
+		string_t	   asset_path = {};
+
 		const editor_asset_write_existing_file_desc_t write_desc{
 			.cook_options	  = &cook_options,
 			.parent_path	  = target_directory,

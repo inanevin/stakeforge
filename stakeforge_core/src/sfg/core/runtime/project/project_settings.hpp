@@ -34,14 +34,6 @@ namespace sfg
 {
 #define ENGINE_SHADOW_VIEW_MAX 64
 
-	enum class engine_quality_level_e : u8
-	{
-		low,
-		medium,
-		high,
-		ultra,
-	};
-
 	struct engine_shadow_settings_t
 	{
 		f32 shadow_distance		 = 200.0f;
@@ -63,14 +55,12 @@ namespace sfg
 		u32							 world_tick_rate	= 60;
 		u32							 world_physics_rate = 60;
 		u32							 max_sim_steps		= 4;
-		engine_quality_level_e		 quality_level		= engine_quality_level_e::high;
 
 		void normalize(const project_settings_t* previous = nullptr);
 
 		bool operator==(const project_settings_t&) const = default;
 	};
 
-	SFG_DEFINE_TYPE_ID(engine_quality_level_e);
 	SFG_DEFINE_TYPE_ID(engine_shadow_settings_t);
 	SFG_DEFINE_TYPE_ID(gi_resolution_e);
 	SFG_DEFINE_TYPE_ID(brixelizer_gi_settings_t);

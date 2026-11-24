@@ -131,12 +131,11 @@ namespace sfg
 		debug_draw.uninit();
 		canvas.uninit();
 
-		shadows		  = {};
-		main_view	  = {};
-		environment	  = {};
-		fog			  = {};
-		post_process  = {};
-		quality_level = engine_quality_level_e::high;
+		shadows		 = {};
+		main_view	 = {};
+		environment	 = {};
+		fog			 = {};
+		post_process = {};
 	}
 
 	void stock_world_renderer_snapshot_t::retain_resources()

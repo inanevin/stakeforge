@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/common/hashing.hpp"
 #include "core/data/ostream.hpp"
+#include "core/data/parallel_util.hpp"
 #include "core/gfx/common/format.hpp"
 #include "core/gfx/common/texture_buffer.hpp"
 #include "core/gfx/util/image_util.hpp"
@@ -41,6 +42,7 @@ namespace sfg
 	texture_cook_config_reflection_t g_reflect_texture_cook_config = {};
 
 #define TEXTURE_AVERAGE_COLOR_SAMPLE_COUNT 1024
+#define TEXTURE_PNG_PARALLEL_MIN_PIXELS	   65536
 
 	namespace
 	{
@@ -97,6 +99,7 @@ namespace sfg
 			}
 
 			const u8 levels = get_texture_cook_level_count(cfg, size);
+
 			if (levels > 1)
 				image_util_t::generate_mips(buffers, levels, image_util_t::mip_gen_filter::def, channels, cfg.is_linear, false);
 
@@ -129,18 +132,22 @@ namespace sfg
 				{
 					const texture_buffer_t& source = buffers[i];
 					texture_buffer_t		buf	   = source;
+
 					if (cfg.compression == texture_compression_e::block)
 					{
 						buf.bpp		  = 0;
 						buf.row_pitch = format_get_row_pitch(runtime_format, buf.size.x);
 						buf.data_size = format_get_data_size(runtime_format, buf.size.x, buf.size.y);
 						buf.pixels	  = static_cast<u8*>(SFG_MALLOC(buf.data_size));
+
 						if (buf.pixels == nullptr)
 						{
 							SFG_ERR("failed to allocate BC7 mip for {0}", source_name);
 							return false;
 						}
+
 						const bool encoded = image_util_t::compress_rgba8_bc7(source, buf);
+
 						if (!encoded)
 						{
 							SFG_FREE(buf.pixels);
@@ -155,13 +162,16 @@ namespace sfg
 						.size		 = buf.size,
 						.bpp		 = buf.bpp,
 					};
+
 					byte_offset += buf.data_size;
 					raw_stream.write_raw(buf.pixels, buf.data_size);
+
 					if (cfg.compression == texture_compression_e::block)
 						SFG_FREE(buf.pixels);
 				}
 
 				ostream_t compressed = compressor_t::compress(raw_stream);
+
 				if (compressed.get_size() == 0)
 				{
 					SFG_ERR("failed to compress texture payload for {0}", source_name);
@@ -177,21 +187,31 @@ namespace sfg
 			else if (cfg.compression == texture_compression_e::png)
 			{
 				ostream_t png_streams[texture_loader_t::MAX_MIPS] = {};
-				u32		  byte_offset							  = 0;
+				bool	  encoded[texture_loader_t::MAX_MIPS]	  = {};
+				const u32 pixel_count							  = static_cast<u32>(size.x) * size.y;
+				const u32 min_mips_per_chunk					  = pixel_count >= TEXTURE_PNG_PARALLEL_MIN_PIXELS ? 1 : levels;
+
+				parallel_util::for_each_range(levels, min_mips_per_chunk, [&](u32 begin, u32 end) {
+					for (u32 i = begin; i < end; ++i)
+						encoded[i] = image_util_t::write_png(buffers[i], channels, png_streams[i]);
+				});
+
+				u32 byte_offset = 0;
 
 				for (u8 i = 0; i < levels; i++)
 				{
 					const texture_buffer_t& buf		   = buffers[i];
 					ostream_t&				png_stream = png_streams[i];
 
-					if (!image_util_t::write_png(buf, channels, png_stream))
+					if (!encoded[i])
 					{
 						SFG_ERR("failed to encode PNG texture for {0}", source_name);
 						return false;
 					}
 
 					SFG_ASSERT(png_stream.get_size() <= UINT32_MAX);
-					const u32 blob_size	   = static_cast<u32>(png_stream.get_size());
+					const u32 blob_size = static_cast<u32>(png_stream.get_size());
+
 					texture_header.mips[i] = {
 						.byte_offset = byte_offset,
 						.data_size	 = blob_size,
@@ -199,10 +219,12 @@ namespace sfg
 						.size		 = buf.size,
 						.bpp		 = buf.bpp,
 					};
+
 					byte_offset += blob_size;
 				}
 
 				stream << texture_header;
+
 				for (u8 i = 0; i < levels; i++)
 				{
 					const ostream_t& png_stream = png_streams[i];

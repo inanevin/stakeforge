@@ -162,27 +162,11 @@ namespace sfg
 			return;
 		}
 
-		const component_camera_t& camera		= world.get_component_table(type_id_t<component_camera_t>::value).get_as_const<component_camera_t>(camera_entity);
-		const project_settings_t& project		= engine_runtime_t::get().get_project_settings();
-		f32						  quality_scale = 1.0f;
-
-		switch (project.quality_level)
-		{
-		case engine_quality_level_e::low:
-			quality_scale = 0.5f;
-			break;
-		case engine_quality_level_e::medium:
-			quality_scale = 0.75f;
-			break;
-		case engine_quality_level_e::high:
-			break;
-		case engine_quality_level_e::ultra:
-			quality_scale = 2.0f;
-			break;
-		}
+		const component_camera_t& camera  = world.get_component_table(type_id_t<component_camera_t>::value).get_as_const<component_camera_t>(camera_entity);
+		const project_settings_t& project = engine_runtime_t::get().get_project_settings();
 
 		const f32  near_plane  = camera.near_plane;
-		const f32  far_plane   = math::min(camera.far_plane, project.shadows.shadow_distance * quality_scale);
+		const f32  far_plane   = math::min(camera.far_plane, project.shadows.shadow_distance);
 		const bool valid_range = std::isfinite(near_plane) && std::isfinite(far_plane) && near_plane > 0.0f && far_plane > near_plane;
 
 		if (!valid_range)

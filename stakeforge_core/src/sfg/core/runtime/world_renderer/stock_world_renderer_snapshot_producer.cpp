@@ -207,8 +207,7 @@ namespace sfg
 
 	void stock_world_renderer_snapshot_producer_t::produce(world_t& world, stock_world_renderer_snapshot_t& snapshot, const project_settings_t& project_settings)
 	{
-		snapshot.shadows	   = project_settings.shadows;
-		snapshot.quality_level = project_settings.quality_level;
+		snapshot.shadows = project_settings.shadows;
 
 		snapshot.materials.resize(0);
 		snapshot.entities.resize(0);
@@ -425,6 +424,7 @@ namespace sfg
 					.max_opacity	= fog.max_opacity,
 					.type			= static_cast<stock_world_renderer_fog_type_e>(fog.type),
 				};
+
 				break;
 			}
 		}
@@ -557,12 +557,13 @@ namespace sfg
 				const mesh_internals_t*			mesh_internals = rm_aux.get<mesh_internals_t>(entry->internals);
 				const mesh_primitive_runtime_t* primitives	   = rm_aux.get<mesh_primitive_runtime_t>(mesh_runtime->primitives);
 
-				const render_resource_handle_t vtx				= mesh_internals->vertex_buffer;
-				const render_resource_handle_t idx				= mesh_internals->index_buffer;
-				const component_system_aabb_t& system_aabb		= aabb_table.get_as_const<component_system_aabb_t>(row.id);
-				const u8					   renderable_flags = (system_aabb.is_world_space ? stock_world_renderer_renderable_flag_world_space_aabb : stock_world_renderer_renderable_flag_none) |
-																  (view_model_table.has(row.id) ? stock_world_renderer_renderable_flag_view_model : stock_world_renderer_renderable_flag_none) |
-																  (mesh_renderer.dynamic_gi ? stock_world_renderer_renderable_flag_dynamic_gi : stock_world_renderer_renderable_flag_none);
+				const render_resource_handle_t vtx		   = mesh_internals->vertex_buffer;
+				const render_resource_handle_t idx		   = mesh_internals->index_buffer;
+				const component_system_aabb_t& system_aabb = aabb_table.get_as_const<component_system_aabb_t>(row.id);
+
+				const u8 renderable_flags = (system_aabb.is_world_space ? stock_world_renderer_renderable_flag_world_space_aabb : stock_world_renderer_renderable_flag_none) |
+											(view_model_table.has(row.id) ? stock_world_renderer_renderable_flag_view_model : stock_world_renderer_renderable_flag_none) |
+											(mesh_renderer.dynamic_gi ? stock_world_renderer_renderable_flag_dynamic_gi : stock_world_renderer_renderable_flag_none);
 
 				for (u32 i = 0; i < mesh_runtime->primitive_count; i++)
 				{
@@ -643,12 +644,13 @@ namespace sfg
 				if (entry == nullptr)
 					continue;
 
-				const mesh_runtime_t*			mesh_runtime	 = rm_aux.get<mesh_runtime_t>(entry->runtime);
-				const mesh_internals_t*			mesh_internals	 = rm_aux.get<mesh_internals_t>(entry->internals);
-				const mesh_primitive_runtime_t* primitives		 = rm_aux.get<mesh_primitive_runtime_t>(mesh_runtime->primitives);
-				const component_system_aabb_t&	system_aabb		 = aabb_table.get_as_const<component_system_aabb_t>(row.id);
-				const u8						renderable_flags = (system_aabb.is_world_space ? stock_world_renderer_renderable_flag_world_space_aabb : stock_world_renderer_renderable_flag_none) |
-																   (view_model_table.has(row.id) ? stock_world_renderer_renderable_flag_view_model : stock_world_renderer_renderable_flag_none);
+				const mesh_runtime_t*			mesh_runtime   = rm_aux.get<mesh_runtime_t>(entry->runtime);
+				const mesh_internals_t*			mesh_internals = rm_aux.get<mesh_internals_t>(entry->internals);
+				const mesh_primitive_runtime_t* primitives	   = rm_aux.get<mesh_primitive_runtime_t>(mesh_runtime->primitives);
+				const component_system_aabb_t&	system_aabb	   = aabb_table.get_as_const<component_system_aabb_t>(row.id);
+
+				const u8 renderable_flags = (system_aabb.is_world_space ? stock_world_renderer_renderable_flag_world_space_aabb : stock_world_renderer_renderable_flag_none) |
+											(view_model_table.has(row.id) ? stock_world_renderer_renderable_flag_view_model : stock_world_renderer_renderable_flag_none);
 
 				const render_resource_handle_t vertex_buffer  = mesh_internals->vertex_buffer;
 				const render_resource_handle_t index_buffer	  = mesh_internals->index_buffer;

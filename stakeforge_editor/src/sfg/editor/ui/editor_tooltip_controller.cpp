@@ -116,6 +116,7 @@ namespace sfg
 		tree.attach(ui.get_root(), _foreground);
 		tree.draw_order(_foreground) = TOOLTIP_DRAW_ORDER;
 		ui.set_pre_layout_tick(_foreground, on_pre_layout_tick, this);
+		ui.set_post_layout_tick(_foreground, on_post_layout_tick, this);
 
 		ui::layout_in_t& foreground_in = tree.in(_foreground);
 		foreground_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
@@ -265,8 +266,8 @@ namespace sfg
 	void editor_tooltip_controller_t::dismiss()
 	{
 		_dismissed_hover = _ui->get_input().get_hovered();
-		_hovered_owner = NULL_WIDGET;
-		_hover_seconds = 0.0f;
+		_hovered_owner	 = NULL_WIDGET;
+		_hover_seconds	 = 0.0f;
 		set_visible(false);
 	}
 
@@ -285,14 +286,14 @@ namespace sfg
 		ui::layout_tree_t&	tree  = _ui->get_tree();
 		ui::input_router_t& input = _ui->get_input();
 
-		const ui::widget_id_t  hovered = input.get_hovered();
+		const ui::widget_id_t hovered = input.get_hovered();
 		if (hovered == _dismissed_hover && hovered != NULL_WIDGET)
 		{
 			set_visible(false);
 			return;
 		}
-		_dismissed_hover = NULL_WIDGET;
-		const tooltip_entry_t* entry   = find_entry(hovered);
+		_dismissed_hover			 = NULL_WIDGET;
+		const tooltip_entry_t* entry = find_entry(hovered);
 		if (entry == nullptr || input.is_popup_scope_active() || input.is_pressed(ui::mouse_button_e::left) != NULL_WIDGET)
 		{
 			_hovered_owner = NULL_WIDGET;
@@ -390,5 +391,56 @@ namespace sfg
 	void editor_tooltip_controller_t::on_pre_layout_tick(ui::ui_context&, ui::widget_id_t, f32 dt_seconds, void* user_data)
 	{
 		static_cast<editor_tooltip_controller_t*>(user_data)->tick(dt_seconds);
+	}
+
+	void editor_tooltip_controller_t::on_post_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	{
+		const editor_tooltip_controller_t& controller = *static_cast<editor_tooltip_controller_t*>(user_data);
+
+		if (!controller._visible)
+			return;
+
+		ui::layout_tree_t&		tree	   = ui.get_tree();
+		const ui::layout_out_t& frame_out  = tree.out(controller._frame);
+		const ui::layout_out_t& root_out   = tree.out(ui.get_root());
+		const vec2f_t&			mouse	   = ui.get_input().get_mouse_position();
+		const vec2f_t			window_end = root_out.pos + root_out.size;
+		vec2f_t					position   = {mouse.x + TOOLTIP_OFFSET_X, mouse.y + TOOLTIP_OFFSET_Y};
+
+		if (position.x + frame_out.size.x > window_end.x)
+			position.x = mouse.x - TOOLTIP_OFFSET_X - frame_out.size.x;
+
+		if (position.y + frame_out.size.y > window_end.y)
+			position.y = mouse.y - TOOLTIP_OFFSET_Y - frame_out.size.y;
+
+		position.x			 = math::clamp(position.x, root_out.pos.x, math::max(root_out.pos.x, window_end.x - frame_out.size.x));
+		position.y			 = math::clamp(position.y, root_out.pos.y, math::max(root_out.pos.y, window_end.y - frame_out.size.y));
+		const vec2f_t offset = position - frame_out.pos;
+
+		if (offset == vec2f_t::zero)
+			return;
+
+		ui::widget_id_t widget = controller._frame;
+
+		while (true)
+		{
+			ui::layout_out_t& out = tree.out(widget);
+			out.pos += offset;
+			out.clip = ui::intersect_clip_rect(tree.out(tree.node(widget).parent).clip, {out.pos.x, out.pos.y, out.size.x, out.size.y});
+
+			if (tree.node(widget).first_child != NULL_WIDGET)
+			{
+				widget = tree.node(widget).first_child;
+				continue;
+			}
+
+			while (widget != controller._frame && tree.node(widget).next_sibling == NULL_WIDGET)
+				widget = tree.node(widget).parent;
+
+			if (widget == controller._frame)
+				break;
+
+			widget = tree.node(widget).next_sibling;
+		}
 	}
 }

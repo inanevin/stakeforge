@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/gfx/util/image_util.hpp"
 #include "core/common/packing.hpp"
 #include "core/data/ostream.hpp"
+#include "core/data/parallel_util.hpp"
 #include "core/io/log.hpp"
 #include "core/math/vec2u16.hpp"
 #include "core/math/vec3f.hpp"
@@ -29,6 +30,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/gfx/common/texture_buffer.hpp"
 #include "core/memory/memory.hpp"
 #include "core/memory/memory_tracer.hpp"
+
+#include <execution>
 
 #define STBIDEF	 SFG_API
 #define STBIWDEF extern "C" SFG_API
@@ -44,10 +47,61 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-#define IMAGE_BLOCK_COMPRESSION_QUALITY 0.25f
+#define IMAGE_CUBEMAP_PIXELS_PER_CHUNK				4096
+#define IMAGE_CONVERSION_PIXELS_PER_CHUNK			65536
+#define IMAGE_BLOCK_COMPRESSION_QUALITY				0.25f
+#define IMAGE_BLOCK_COMPRESSION_MAX_CHUNKS			128
+#define IMAGE_BLOCK_COMPRESSION_PARALLEL_MIN_BLOCKS 256
 
 	namespace
 	{
+		template <typename F> bool compress_block_rows(const texture_buffer_t& source, const char* format_name, const F& encode_row)
+		{
+			struct chunk_t
+			{
+				u32 begin = 0;
+				u32 end	  = 0;
+				i32 error = 0;
+			};
+
+			const u32 row_count									 = (static_cast<u32>(source.size.y) + 3) / 4;
+			const u32 block_count								 = row_count * ((static_cast<u32>(source.size.x) + 3) / 4);
+			const u32 chunk_count								 = block_count >= IMAGE_BLOCK_COMPRESSION_PARALLEL_MIN_BLOCKS ? math::min<u32>(row_count, IMAGE_BLOCK_COMPRESSION_MAX_CHUNKS) : 1;
+			chunk_t	  chunks[IMAGE_BLOCK_COMPRESSION_MAX_CHUNKS] = {};
+
+			for (u32 i = 0; i < chunk_count; ++i)
+			{
+				chunks[i].begin = row_count * i / chunk_count;
+				chunks[i].end	= row_count * (i + 1) / chunk_count;
+			}
+
+			const auto encode_chunk = [&](chunk_t& chunk) {
+				for (u32 row = chunk.begin; row < chunk.end; ++row)
+				{
+					chunk.error = encode_row(row * 4);
+
+					if (chunk.error != 0)
+						return;
+				}
+			};
+
+			if (chunk_count == 1)
+				encode_chunk(chunks[0]);
+			else
+				std::for_each(std::execution::par, chunks, chunks + chunk_count, encode_chunk);
+
+			for (u32 i = 0; i < chunk_count; ++i)
+			{
+				if (chunks[i].error != 0)
+				{
+					SFG_ERR("failed to encode {0} block: {1}", format_name, chunks[i].error);
+					return false;
+				}
+			}
+
+			return true;
+		}
+
 		void write_png_data(void* context, void* data, int size)
 		{
 			static_cast<ostream_t*>(context)->write_raw(static_cast<const u8*>(data), static_cast<size_t>(size));
@@ -118,40 +172,55 @@ namespace sfg
 
 		for (u8 face = 0; face < 6; ++face)
 		{
-			texture_buffer_t& buffer = destination[face];
+			const texture_buffer_t& buffer = destination[face];
 			SFG_ASSERT(source[face].bpp == 8 && buffer.bpp == 8);
 			SFG_ASSERT(source[face].size.x == source[face].size.y && buffer.size.x == buffer.size.y);
-			for (u16 y = 0; y < buffer.size.y; ++y)
+		}
+
+		const u32 face_height	 = destination[0].size.y;
+		const u32 rows_per_chunk = math::max<u32>(1, IMAGE_CUBEMAP_PIXELS_PER_CHUNK / destination[0].size.x);
+
+		parallel_util::for_each_range(face_height * 6, rows_per_chunk, [&](u32 begin, u32 end) {
+			for (u32 row = begin; row < end; ++row)
 			{
-				const f32 center_y = (y + 0.5f) * scale - 0.5f;
+				const u32		  face	   = row / face_height;
+				const u32		  y		   = row % face_height;
+				texture_buffer_t& buffer   = destination[face];
+				const f32		  center_y = (y + 0.5f) * scale - 0.5f;
+
 				for (u16 x = 0; x < buffer.size.x; ++x)
 				{
 					const f32 center_x	 = (x + 0.5f) * scale - 0.5f;
 					f32		  color[4]	 = {};
 					f32		  weight_sum = 0.0f;
+
 					for (i32 sy = static_cast<i32>(math::floor(center_y - scale)) + 1; sy < center_y + scale; ++sy)
 					{
 						const f32 weight_y = 1.0f - math::abs(sy - center_y) / scale;
+
 						for (i32 sx = static_cast<i32>(math::floor(center_x - scale)) + 1; sx < center_x + scale; ++sx)
 						{
 							const f32  weight = weight_y * (1.0f - math::abs(sx - center_x) / scale);
 							const u16* pixel  = get_cubemap_pixel(source, face, sx, sy);
+
 							for (u8 channel = 0; channel < 4; ++channel)
 							{
 								HalfFloat value = 0.0f;
 								value.GetBits() = pixel[channel];
 								color[channel] += static_cast<f32>(value) * weight;
 							}
+
 							weight_sum += weight;
 						}
 					}
 
 					u16* pixel = reinterpret_cast<u16*>(buffer.pixels + static_cast<size_t>(y) * buffer.row_pitch) + x * 4;
+
 					for (u8 channel = 0; channel < 4; ++channel)
 						pixel[channel] = packing_t::float_to_half(color[channel] / weight_sum);
 				}
 			}
-		}
+		});
 	}
 
 	void* image_util_t::load_from_file_ch(const char* file, u8 force_channels)
@@ -294,19 +363,24 @@ namespace sfg
 		SFG_ASSERT(destination.bpp == 4);
 		SFG_ASSERT(source.size == destination.size);
 
-		for (u16 y = 0; y < source.size.y; ++y)
-		{
-			const u16* source_row	   = reinterpret_cast<const u16*>(source.pixels + static_cast<size_t>(y) * source.row_pitch);
-			u32*	   destination_row = reinterpret_cast<u32*>(destination.pixels + static_cast<size_t>(y) * destination.row_pitch);
-			for (u16 x = 0; x < source.size.x; ++x)
+		const u32 rows_per_chunk = math::max<u32>(1, IMAGE_CONVERSION_PIXELS_PER_CHUNK / source.size.x);
+
+		parallel_util::for_each_range(source.size.y, rows_per_chunk, [&](u32 begin, u32 end) {
+			for (u32 y = begin; y < end; ++y)
 			{
-				const u16* pixel   = source_row + static_cast<size_t>(x) * 4;
-				const u32  red	   = math::min<u32>((pixel[0] + 7u + ((pixel[0] >> 4) & 1u)) >> 4, 0x7bfu);
-				const u32  green   = math::min<u32>((pixel[1] + 7u + ((pixel[1] >> 4) & 1u)) >> 4, 0x7bfu);
-				const u32  blue	   = math::min<u32>((pixel[2] + 15u + ((pixel[2] >> 5) & 1u)) >> 5, 0x3dfu);
-				destination_row[x] = red | (green << 11) | (blue << 22);
+				const u16* source_row	   = reinterpret_cast<const u16*>(source.pixels + static_cast<size_t>(y) * source.row_pitch);
+				u32*	   destination_row = reinterpret_cast<u32*>(destination.pixels + static_cast<size_t>(y) * destination.row_pitch);
+
+				for (u16 x = 0; x < source.size.x; ++x)
+				{
+					const u16* pixel   = source_row + static_cast<size_t>(x) * 4;
+					const u32  red	   = math::min<u32>((pixel[0] + 7u + ((pixel[0] >> 4) & 1u)) >> 4, 0x7bfu);
+					const u32  green   = math::min<u32>((pixel[1] + 7u + ((pixel[1] >> 4) & 1u)) >> 4, 0x7bfu);
+					const u32  blue	   = math::min<u32>((pixel[2] + 15u + ((pixel[2] >> 5) & 1u)) >> 5, 0x3dfu);
+					destination_row[x] = red | (green << 11) | (blue << 22);
+				}
 			}
-		}
+		});
 	}
 
 	bool image_util_t::compress_rgba16f_bc6h(const texture_buffer_t& source, texture_buffer_t& destination)
@@ -319,6 +393,7 @@ namespace sfg
 			void*												value	= nullptr;
 			const i32											created = CreateOptionsBC6(&value);
 			std::unique_ptr<void, decltype(&DestroyOptionsBC6)> result(value, DestroyOptionsBC6);
+
 			if (created != 0)
 			{
 				SFG_ERR("failed to create BC6 encoder options: {0}", created);
@@ -326,26 +401,31 @@ namespace sfg
 			}
 
 			const i32 configured = SetQualityBC6(value, IMAGE_BLOCK_COMPRESSION_QUALITY);
+
 			if (configured != 0)
 			{
 				SFG_ERR("failed to configure BC6 encoder: {0}", configured);
 				return decltype(result)(nullptr, DestroyOptionsBC6);
 			}
+
 			return result;
 		}();
+
 		if (options == nullptr)
 			return false;
 
-		for (u32 y = 0; y < source.size.y; y += 4)
-		{
+		return compress_block_rows(source, "BC6", [&](u32 y) -> i32 {
 			u8* destination_row = destination.pixels + static_cast<size_t>(y / 4) * destination.row_pitch;
+
 			for (u32 x = 0; x < source.size.x; x += 4)
 			{
 				u16 pixels[16][3] = {};
+
 				for (u32 block_y = 0; block_y < 4; ++block_y)
 				{
 					const u32  source_y	  = math::min<u32>(y + block_y, source.size.y - 1);
 					const u16* source_row = reinterpret_cast<const u16*>(source.pixels + static_cast<size_t>(source_y) * source.row_pitch);
+
 					for (u32 block_x = 0; block_x < 4; ++block_x)
 					{
 						const u32 source_x = math::min<u32>(x + block_x, source.size.x - 1);
@@ -354,14 +434,13 @@ namespace sfg
 				}
 
 				const i32 encoded = CompressBlockBC6(&pixels[0][0], 3 * 4, destination_row + static_cast<size_t>(x / 4) * 16, options.get());
+
 				if (encoded != 0)
-				{
-					SFG_ERR("failed to encode BC6 block: {0}", encoded);
-					return false;
-				}
+					return encoded;
 			}
-		}
-		return true;
+
+			return 0;
+		});
 	}
 
 	bool image_util_t::compress_rgba8_bc7(const texture_buffer_t& source, texture_buffer_t& destination)
@@ -374,6 +453,7 @@ namespace sfg
 			void*												value	= nullptr;
 			const i32											created = CreateOptionsBC7(&value);
 			std::unique_ptr<void, decltype(&DestroyOptionsBC7)> result(value, DestroyOptionsBC7);
+
 			if (created != 0)
 			{
 				SFG_ERR("failed to create BC7 encoder options: {0}", created);
@@ -381,26 +461,31 @@ namespace sfg
 			}
 
 			const i32 configured = SetQualityBC7(value, IMAGE_BLOCK_COMPRESSION_QUALITY);
+
 			if (configured != 0)
 			{
 				SFG_ERR("failed to configure BC7 encoder: {0}", configured);
 				return decltype(result)(nullptr, DestroyOptionsBC7);
 			}
+
 			return result;
 		}();
+
 		if (options == nullptr)
 			return false;
 
-		for (u32 y = 0; y < source.size.y; y += 4)
-		{
+		return compress_block_rows(source, "BC7", [&](u32 y) -> i32 {
 			u8* destination_row = destination.pixels + static_cast<size_t>(y / 4) * destination.row_pitch;
+
 			for (u32 x = 0; x < source.size.x; x += 4)
 			{
 				u8 pixels[16][4] = {};
+
 				for (u32 block_y = 0; block_y < 4; ++block_y)
 				{
 					const u32 source_y	 = math::min<u32>(y + block_y, source.size.y - 1);
 					const u8* source_row = reinterpret_cast<const u8*>(source.pixels + static_cast<size_t>(source_y) * source.row_pitch);
+
 					for (u32 block_x = 0; block_x < 4; ++block_x)
 					{
 						const u32 source_x = math::min<u32>(x + block_x, source.size.x - 1);
@@ -409,14 +494,13 @@ namespace sfg
 				}
 
 				const i32 encoded = CompressBlockBC7(&pixels[0][0], 4 * 4, destination_row + static_cast<size_t>(x / 4) * 16, options.get());
+
 				if (encoded != 0)
-				{
-					SFG_ERR("failed to encode BC7 block: {0}", encoded);
-					return false;
-				}
+					return encoded;
 			}
-		}
-		return true;
+
+			return 0;
+		});
 	}
 
 	void image_util_t::free(void* data)

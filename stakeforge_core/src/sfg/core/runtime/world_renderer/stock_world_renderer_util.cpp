@@ -120,31 +120,11 @@ namespace sfg
 
 		shadow_context.begin_allocations();
 
-		// select quality metrics
-		u64 shadow_texels	 = 0;
-		f32 quality_scale	 = 1.0f;
-		u16 quality_view_max = shadows.max_views;
-
-		switch (snapshot.quality_level)
-		{
-		case engine_quality_level_e::low:
-			quality_scale	 = 0.5f;
-			quality_view_max = math::min<u16>(quality_view_max, 12);
-			break;
-		case engine_quality_level_e::medium:
-			quality_scale	 = 0.75f;
-			quality_view_max = math::min<u16>(quality_view_max, 24);
-			break;
-		case engine_quality_level_e::high:
-			break;
-		case engine_quality_level_e::ultra:
-			quality_scale = 2.0f;
-			break;
-		}
-
-		const u16 shadow_view_max	  = math::min(shadow_context.get_view_max(), quality_view_max);
-		const u64 shadow_texel_budget = static_cast<u64>(static_cast<double>(shadows.memory_budget_mb) * (1024.0 * 1024.0 / 4.0) * quality_scale);
-		const f32 shadow_distance	  = shadows.shadow_distance * quality_scale;
+		// select shadow limits
+		u64		  shadow_texels		  = 0;
+		const u16 shadow_view_max	  = math::min(shadow_context.get_view_max(), shadows.max_views);
+		const u64 shadow_texel_budget = static_cast<u64>(shadows.memory_budget_mb) * (1024u * 1024u / 4u);
+		const f32 shadow_distance	  = shadows.shadow_distance;
 
 		for (u32 light_index = 0; light_index < snapshot.lights.size() && prep_data.shadow_views.size() < shadow_view_max; ++light_index)
 		{

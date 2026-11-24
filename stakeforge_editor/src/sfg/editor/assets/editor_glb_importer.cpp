@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_project.hpp"
 #include <sfg/core/data/hash_map.hpp>
 #include <sfg/core/data/ostream.hpp>
+#include <sfg/core/data/parallel_util.hpp>
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/file_system.hpp>
@@ -61,6 +62,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+#define GLB_ORM_PIXELS_PER_CHUNK 65536
+
 	glb_axis_reflection_t		 g_reflect_glb_axis		   = {};
 	glb_cook_config_reflection_t g_reflect_glb_cook_config = {};
 
@@ -555,34 +558,50 @@ namespace sfg
 
 			decoded_glb_texture_t metallic_roughness = {};
 			decoded_glb_texture_t occlusion			 = {};
-			if (metallic_roughness_index >= 0 && !decode_glb_texture(model, static_cast<u32>(metallic_roughness_index), metallic_roughness))
-				return false;
-			if (occlusion_index >= 0 && !decode_glb_texture(model, static_cast<u32>(occlusion_index), occlusion))
+
+			if (metallic_roughness_index >= 0)
 			{
-				free_decoded_glb_texture(metallic_roughness);
-				return false;
+				const bool decoded = decode_glb_texture(model, static_cast<u32>(metallic_roughness_index), metallic_roughness);
+
+				if (!decoded)
+					return false;
+			}
+
+			if (occlusion_index >= 0)
+			{
+				const bool decoded = decode_glb_texture(model, static_cast<u32>(occlusion_index), occlusion);
+
+				if (!decoded)
+				{
+					free_decoded_glb_texture(metallic_roughness);
+					return false;
+				}
 			}
 
 			const u32 width	 = metallic_roughness.pixels != nullptr ? metallic_roughness.width : occlusion.width;
 			const u32 height = metallic_roughness.pixels != nullptr ? metallic_roughness.height : occlusion.height;
 
-			vector_t<u8> pixels;
+			vector_t<u8> pixels = {};
 			pixels.resize(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
 
 			const f32 occlusion_strength = math::clamp(static_cast<f32>(material.occlusion_texture.strength), 0.0f, 1.0f);
-			for (u32 y = 0; y < height; ++y)
-			{
-				for (u32 x = 0; x < width; ++x)
+			const u32 rows_per_chunk	 = math::max<u32>(1, GLB_ORM_PIXELS_PER_CHUNK / width);
+
+			parallel_util::for_each_range(height, rows_per_chunk, [&](u32 begin, u32 end) {
+				for (u32 y = begin; y < end; ++y)
 				{
-					const u8  occlusion_sample = sample_texture_channel(occlusion, x, y, width, height, 0, 255);
-					const f32 occlusion_value  = 1.0f + (static_cast<f32>(occlusion_sample) * (1.0f / 255.0f) - 1.0f) * occlusion_strength;
-					u8*		  dst			   = pixels.data() + (static_cast<size_t>(y) * width + x) * 4;
-					dst[0]					   = static_cast<u8>(math::clamp(occlusion_value, 0.0f, 1.0f) * 255.0f + 0.5f);
-					dst[1]					   = sample_texture_channel(metallic_roughness, x, y, width, height, 1, 255);
-					dst[2]					   = sample_texture_channel(metallic_roughness, x, y, width, height, 2, 255);
-					dst[3]					   = 255;
+					for (u32 x = 0; x < width; ++x)
+					{
+						const u8  occlusion_sample = sample_texture_channel(occlusion, x, y, width, height, 0, 255);
+						const f32 occlusion_value  = 1.0f + (static_cast<f32>(occlusion_sample) * (1.0f / 255.0f) - 1.0f) * occlusion_strength;
+						u8*		  dst			   = pixels.data() + (static_cast<size_t>(y) * width + x) * 4;
+						dst[0]					   = static_cast<u8>(math::clamp(occlusion_value, 0.0f, 1.0f) * 255.0f + 0.5f);
+						dst[1]					   = sample_texture_channel(metallic_roughness, x, y, width, height, 1, 255);
+						dst[2]					   = sample_texture_channel(metallic_roughness, x, y, width, height, 2, 255);
+						dst[3]					   = 255;
+					}
 				}
-			}
+			});
 
 			free_decoded_glb_texture(metallic_roughness);
 			free_decoded_glb_texture(occlusion);
@@ -600,6 +619,7 @@ namespace sfg
 			texture_config.size					 = vec2u16_t(static_cast<u16>(width), static_cast<u16>(height));
 
 			nlohmann::json cook_options = nlohmann::json::object();
+
 			if (!serialize_reflected_to_json(texture_config, cook_options))
 			{
 				SFG_ERR("failed to serialize GLB ORM texture cook options");
@@ -607,13 +627,15 @@ namespace sfg
 			}
 
 			const string_t source_path = editor_asset_path_t::make_source_path(target_directory, asset_name.c_str(), "png");
+
 			if (stbi_write_png(source_path.c_str(), static_cast<int>(width), static_cast<int>(height), 4, pixels.data(), static_cast<int>(width * 4)) == 0)
 			{
 				SFG_ERR("failed to write GLB ORM texture source {0}", source_path.c_str());
 				return false;
 			}
 
-			editor_asset_t								  asset = {};
+			editor_asset_t asset = {};
+
 			const editor_asset_write_existing_file_desc_t write_desc{
 				.cook_options	  = &cook_options,
 				.parent_path	  = target_directory,
@@ -622,7 +644,9 @@ namespace sfg
 				.asset_type		  = editor_asset_type_e::texture,
 				.source_type	  = editor_asset_source_type_e::file_blob,
 			};
-			string_t asset_path;
+
+			string_t asset_path = {};
+
 			if (!editor_asset_writer_t::write_existing_file_asset(write_desc, &asset, &asset_path))
 			{
 				SFG_ERR("failed to write GLB ORM texture asset {0}", asset_name.c_str());
@@ -637,6 +661,7 @@ namespace sfg
 
 			out_asset	   = std::move(asset);
 			out_asset_path = std::move(asset_path);
+
 			return true;
 		}
 
