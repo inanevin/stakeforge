@@ -37,7 +37,7 @@ namespace sfg
 {
 #define GI_ENVIRONMENT_SIZE 128
 
-	bool stock_world_renderer_gi_state_t::init(vec2u16_t resolution, u32 mesh_capacity, u32 entity_capacity, u32 bone_capacity, const brixelizer_gi_settings_t& config)
+	bool stock_world_renderer_gi_state_t::init(vec2u16_t resolution, u32 mesh_capacity, u32 entity_capacity, u32 bone_capacity, const brixelizer_gi_settings_t& config, bool record_timings)
 	{
 		ZoneScoped;
 
@@ -57,7 +57,7 @@ namespace sfg
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
-			commands[i] = backend.create_command_buffer({.type = command_type::graphics, .debug_name = "brixelizer_gi"});
+			commands[i] = backend.create_command_buffer({.type = command_type::graphics, .debug_name = "brixelizer_gi", .record_timings = record_timings});
 
 			if (commands[i].is_null())
 			{
@@ -65,7 +65,7 @@ namespace sfg
 				return false;
 			}
 
-			history_commands[i] = backend.create_command_buffer({.type = command_type::graphics, .debug_name = "gi_history"});
+			history_commands[i] = backend.create_command_buffer({.type = command_type::graphics, .debug_name = "gi_history", .record_timings = record_timings});
 
 			if (history_commands[i].is_null())
 			{

@@ -318,7 +318,8 @@ namespace sfg
 	struct command_buffer_desc_t
 	{
 		command_type type			= command_type::graphics;
-		char		 debug_name[16] = {"CmdBuffer"};
+		char		 debug_name[32] = {"CmdBuffer"};
+		bool		 record_timings = false;
 	};
 
 	struct sampler_filter_reflection_t

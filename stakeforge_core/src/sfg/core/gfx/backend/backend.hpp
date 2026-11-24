@@ -29,8 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 #ifdef SFG_PLATFORM_WINDOWS
-	typedef dx12_backend_t		  gfx_backend;
-	typedef dx12_backend_config_t gfx_backend_config_t;
+	typedef dx12_backend_t gfx_backend;
 #else
 
 #endif

@@ -238,6 +238,7 @@ namespace sfg
 
 			render_resources_t::get().recycle_handles();
 			frame_allocator_tls_t::reset();
+			perf_metrics_t::update_metrics();
 			process::pump_os_messages();
 
 			if (_window.has_flag(window_runtime_flags_e::close_requested))

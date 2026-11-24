@@ -32,8 +32,8 @@ namespace sfg
 	{
 		_core.init(config, debug_draw_config);
 		_smaa.init();
-		_ssao.init();
-		_bloom.init();
+		_ssao.init(config.record_timings);
+		_bloom.init(config.record_timings);
 		_exposure.init();
 		_tonemap.init();
 		_gi.init(config);
@@ -53,6 +53,7 @@ namespace sfg
 		gfx_backend::get().destroy_semaphore(_retire_semaphore);
 		_retire_semaphore = {};
 		_retire_value	  = 0;
+
 		for (u64& value : _retire_values)
 			value = 0;
 	}

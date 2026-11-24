@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/world/world_debug_draw.hpp"
 #include "core/runtime/world/world_util.hpp"
 
+#include "core/data/frame_string.hpp"
 #include "core/io/assert.hpp"
 #include "core/input/input_common.hpp"
 #include "core/input/input_mappings.hpp"
@@ -31,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/math/color.hpp"
 #include "core/memory/memory.hpp"
 #include "core/platform/common_window.hpp"
+#include "core/runtime/engine/perf_metrics.hpp"
 #include "core/runtime/physics/physics_config.hpp"
 #include "core/runtime/physics/physics_world.hpp"
 #include "core/runtime/world_renderer/world_renderer_camera.hpp"
@@ -50,6 +52,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+#define WORLD_STATS_UPDATE_INTERVAL 600
+
 	world_t::world_t()	= default;
 	world_t::~world_t() = default;
 
@@ -106,6 +110,7 @@ namespace sfg
 
 		_debug_draw.uninit();
 		_stats_debug_type = world_stats_debug_type_e::none;
+		_stats_debug	  = {};
 
 		for (ecs_component_table_t& table : _component_tables)
 			table.uninit();
@@ -137,18 +142,38 @@ namespace sfg
 		if (_stats_debug_type == world_stats_debug_type_e::none)
 			return;
 
-		const vec2u16_t resolution = _screen.get_render_size();
-		const vec2f_t	position   = {static_cast<f32>(resolution.x) - 12.0f, 12.0f};
-		char			text[512]  = {};
+		if (_stats_debug.calls_until_refresh == 0)
+		{
+			_stats_debug.data				 = data;
+			_stats_debug.metrics			 = perf_metrics_t::get_metrics();
+			_stats_debug.resolution			 = _screen.get_render_size();
+			_stats_debug.render_gpu_ms		 = 0.0f;
+			_stats_debug.calls_until_refresh = WORLD_STATS_UPDATE_INTERVAL;
+
+			for (const perf_metric_t& metric : _stats_debug.metrics)
+			{
+				if (metric.queue == gpu_timing_queue_e::graphics && metric.unit == perf_metric_unit_e::milliseconds)
+					_stats_debug.render_gpu_ms += metric.value;
+			}
+		}
+
+		--_stats_debug.calls_until_refresh;
+
+		const world_stats_debug_data_t& cached_data = _stats_debug.data;
+		const vector_t<perf_metric_t>&	metrics		= _stats_debug.metrics;
+		const vec2u16_t					resolution	= _stats_debug.resolution;
+		const vec2f_t					position	= {static_cast<f32>(_screen.get_render_size().x) - 12.0f, 12.0f};
+		char							text[512]	= {};
 
 		std::snprintf(text,
 					  sizeof(text),
-					  "Main CPU: %.2f ms\nRender CPU: %.2f ms\nRender work CPU: %.2f ms\nMain FPS: %.0f\nRender FPS: %.0f\nResolution: %u x %u",
-					  static_cast<double>(data.main_thread_cpu_ms),
-					  static_cast<double>(data.render_thread_cpu_ms),
-					  static_cast<double>(data.render_thread_work_cpu_ms),
-					  static_cast<double>(data.main_fps),
-					  static_cast<double>(data.render_fps),
+					  "Main CPU: %.2f ms\nRender CPU: %.2f ms\nRender work CPU: %.2f ms\nRender GPU: %.2f ms\nMain FPS: %.0f\nRender FPS: %.0f\nResolution: %u x %u",
+					  static_cast<double>(cached_data.main_thread_cpu_ms),
+					  static_cast<double>(cached_data.render_thread_cpu_ms),
+					  static_cast<double>(cached_data.render_thread_work_cpu_ms),
+					  static_cast<double>(_stats_debug.render_gpu_ms),
+					  static_cast<double>(cached_data.main_fps),
+					  static_cast<double>(cached_data.render_fps),
 					  static_cast<u32>(resolution.x),
 					  static_cast<u32>(resolution.y));
 
@@ -159,17 +184,50 @@ namespace sfg
 			std::snprintf(text + length,
 						  sizeof(text) - length,
 						  "\nWorld draw calls: %u\nVisible renderables: %u\nBones: %u\nLights: %u\nProbes: %u\nRAM: %.2f MiB\nVRAM: %.2f MiB",
-						  data.world_draw_call_count,
-						  data.world_visible_renderables_count,
-						  data.world_bone_count,
-						  data.world_light_count,
-						  data.world_probe_count,
-						  static_cast<double>(data.ram_usage_bytes) / (1024.0 * 1024.0),
-						  static_cast<double>(data.vram_usage_bytes) / (1024.0 * 1024.0));
+						  cached_data.world_draw_call_count,
+						  cached_data.world_visible_renderables_count,
+						  cached_data.world_bone_count,
+						  cached_data.world_light_count,
+						  cached_data.world_probe_count,
+						  static_cast<double>(cached_data.ram_usage_bytes) / (1024.0 * 1024.0),
+						  static_cast<double>(cached_data.vram_usage_bytes) / (1024.0 * 1024.0));
 		}
 
-		_debug_draw.draw_text_2d(position + vec2f_t(1.0f, 1.0f), text, color_t::black, 16.0f, debug_draw_text_alignment_e::top_right, data.font);
-		_debug_draw.draw_text_2d(position, text, color_t::white, 16.0f, debug_draw_text_alignment_e::top_right, data.font);
+		frame_string_t<char> stats = {};
+		stats.reserve(std::strlen(text) + (_stats_debug_type == world_stats_debug_type_e::full ? metrics.size() * 96 : 0));
+		stats = text;
+
+		if (_stats_debug_type == world_stats_debug_type_e::full)
+		{
+			for (const perf_metric_t& metric : metrics)
+			{
+				const char* queue = "";
+
+				switch (metric.queue)
+				{
+				case gpu_timing_queue_e::none:
+					break;
+				case gpu_timing_queue_e::graphics:
+					queue = " [graphics]";
+					break;
+				case gpu_timing_queue_e::compute:
+					queue = " [compute]";
+					break;
+				case gpu_timing_queue_e::transfer:
+					queue = " [transfer]";
+					break;
+				}
+
+				const bool milliseconds = metric.unit == perf_metric_unit_e::milliseconds;
+
+				std::snprintf(text, sizeof(text), "\n%s%s: %.*f%s", metric.name, queue, milliseconds ? 2 : 0, static_cast<double>(metric.value), milliseconds ? " ms" : "");
+
+				stats += text;
+			}
+		}
+
+		_debug_draw.draw_text_2d(position + vec2f_t(1.0f, 1.0f), stats.c_str(), color_t::black, 16.0f, debug_draw_text_alignment_e::top_right, cached_data.font);
+		_debug_draw.draw_text_2d(position, stats.c_str(), color_t::white, 16.0f, debug_draw_text_alignment_e::top_right, cached_data.font);
 	}
 
 	void world_t::begin_play()
@@ -267,6 +325,7 @@ namespace sfg
 	void world_t::reset_world_state()
 	{
 		SFG_ASSERT(!_is_playing);
+		_stats_debug.calls_until_refresh = 0;
 
 		if (_physics_world.is_init())
 			_physics_world.clear();

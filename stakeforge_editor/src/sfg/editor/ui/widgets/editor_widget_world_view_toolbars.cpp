@@ -399,16 +399,19 @@ namespace sfg
 		tree.set_visible(_transform_buttons[2].get_root(), allow_scale);
 		tree.set_visible(tree.node(_transform_buttons[2].get_root()).next_sibling, allow_scale);
 
+		const editor_world_view_settings_t& view_settings = editor_settings_t::get().configurable.world_view_settings;
+
+		if (!_edit_world.is_null() && _edit_type == editor_world_edit_type_e::full_control)
+			editor_world_controller_t::get().get_editor_world(_edit_world)->get_world().set_stats_debug_type(view_settings.perf_metrics_enabled ? world_stats_debug_type_e::full : world_stats_debug_type_e::none);
+
 		if (!_edit_world.is_null() && _edit_type != editor_world_edit_type_e::view_only)
 		{
-			editor_world_edit_context_t&		context		  = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
-			const editor_world_view_settings_t& view_settings = editor_settings_t::get().configurable.world_view_settings;
+			editor_world_edit_context_t& context = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
 
 			context.set_transform_snapping(view_settings.snapping_enabled ? editor_transform_snapping_e::default_ : editor_transform_snapping_e::none);
 			context.set_grid_enabled(view_settings.grid_enabled);
 			context.set_bounding_boxes_enabled(view_settings.aabb_enabled);
 			context.set_physics_debug_enabled(view_settings.physics_debug_enabled);
-			editor_world_controller_t::get().get_editor_world(_edit_world)->get_world().set_stats_debug_type(view_settings.perf_metrics_enabled ? world_stats_debug_type_e::full : world_stats_debug_type_e::none);
 
 			refresh();
 		}

@@ -192,6 +192,7 @@ namespace sfg
 	{
 		SFG_ASSERT(_initialized);
 		SFG_ASSERT(!SFG_IS_RENDER_RUNNING());
+		perf_metrics_t::reset_metrics();
 
 		const world_meta_t* selected_world = nullptr;
 

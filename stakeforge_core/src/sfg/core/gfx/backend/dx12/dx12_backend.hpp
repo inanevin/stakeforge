@@ -23,13 +23,16 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/common/sfg_exports.hpp"
 
+#include "core/gfx/backend/dx12/dx12_backend_config.hpp"
 #include "core/gfx/backend/dx12/dx12_heap.hpp"
 #include "core/gfx/backend/dx12/sdk/d3dx12.h"
 #include "core/common/size_definitions.hpp"
 #include "core/gfx/common/gfx_constants.hpp"
+#include "core/common/perf_metric.hpp"
 #include "core/gfx/common/descriptor_handle.hpp"
 #include "core/gfx/common/barrier_description.hpp"
 #include "core/data/vector.hpp"
+#include "core/data/frame_vector.hpp"
 #include "core/data/inplace_vector.hpp"
 #include "core/data/span.hpp"
 #include "core/data/string.hpp"
@@ -104,28 +107,6 @@ namespace sfg
 #define BEGIN_DEBUG_EVENT(backend, CMD_BUF, LABEL)
 #define END_DEBUG_EVENT(backend, CMD_BUF)
 #endif
-
-	struct dx12_backend_config_t
-	{
-		gfx_id_t resource_initial_capacity				= 1024;
-		gfx_id_t texture_initial_capacity				= 1024;
-		gfx_id_t sampler_initial_capacity				= 128;
-		gfx_id_t semaphore_initial_capacity				= 64;
-		gfx_id_t shader_initial_capacity				= 2048;
-		gfx_id_t indirect_signature_initial_capacity	= 256;
-		gfx_id_t swapchain_initial_capacity				= 8;
-		gfx_id_t bind_group_initial_capacity			= 512;
-		gfx_id_t bind_layout_initial_capacity			= 128;
-		gfx_id_t command_buffer_initial_capacity		= 256;
-		gfx_id_t queue_initial_capacity					= 8;
-		gfx_id_t descriptor_initial_capacity			= 1024;
-		u32		 dsv_descriptor_max_count				= 1024;
-		u32		 rtv_descriptor_max_count				= 1024;
-		u32		 resource_descriptor_max_count			= 4096;
-		u32		 sampler_descriptor_max_count			= 1024;
-		u32		 descriptor_free_block_initial_capacity = 1024;
-		u32		 scratch_initial_capacity				= 100;
-	};
 
 	class SFG_API dx12_backend_t final
 	{
@@ -217,8 +198,15 @@ namespace sfg
 		struct command_buffer_t
 		{
 			Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList4> ptr;
-			gfx_handle_t									   allocator   = {};
-			u8												   is_transfer = 0;
+#ifdef SFG_PROFILE
+			Microsoft::WRL::ComPtr<ID3D12QueryHeap> gpu_timing_heap		 = nullptr;
+			u64										gpu_timing_frequency = 0;
+			gfx_handle_t							gpu_timing_readback	 = {};
+			gpu_timing_queue_e						gpu_timing_queue	 = gpu_timing_queue_e::none;
+			char									gpu_timing_name[32]	 = {};
+			bool									timings_collected	 = true;
+#endif
+			gfx_handle_t allocator = {};
 		};
 
 		struct command_allocator_t
@@ -229,6 +217,9 @@ namespace sfg
 		struct queue_t
 		{
 			Microsoft::WRL::ComPtr<ID3D12CommandQueue> ptr;
+#ifdef SFG_PROFILE
+			u64 timestamp_frequency = 0;
+#endif
 		};
 
 		struct bind_layout_t
@@ -324,6 +315,8 @@ namespace sfg
 		static u32	 align_texture_size(u32 size);
 		static u32	 align_texture_size_pitch(u32 size);
 		static void* adjust_buffer_pitch(void* data, u32 width, u32 height, u8 bpp, u32& out_total_size);
+
+		void get_timings(gfx_handle_t cmd_buffer, frame_vector_t<perf_metric_t>& timings);
 
 		void cmd_begin_event(gfx_handle_t cmd_list, const char* label);
 		void cmd_end_event(gfx_handle_t cmd_list);

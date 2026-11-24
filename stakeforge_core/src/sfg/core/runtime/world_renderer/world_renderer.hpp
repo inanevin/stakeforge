@@ -60,6 +60,8 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
+		virtual void collect_timings(u8 frame_index) = 0;
+
 		virtual u8	 produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing)								   = 0;
 		virtual void publish_snapshot()																																			   = 0;
 		virtual void acquire_snapshot()																																			   = 0;

@@ -29,8 +29,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void stock_world_renderer_ssao_context_t::init()
+	void stock_world_renderer_ssao_context_t::init(bool record_timings)
 	{
+		_record_timings							   = record_timings;
 		const render_resources_t& render_resources = render_resources_t::get();
 		const shader_internals_t* sh			   = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/ssao.hlsl"_hs);
 		_shaders.ssao							   = render_resources.get_shader_hw(sh->psos[0]);
@@ -60,7 +61,7 @@ namespace sfg
 
 		for (u8 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
-			_pfd[i].cmd_ssao			  = backend.create_command_buffer({.type = command_type::compute, .debug_name = "world_ssao"});
+			_pfd[i].cmd_ssao			  = backend.create_command_buffer({.type = command_type::compute, .debug_name = "world_ssao", .record_timings = _record_timings});
 			_pfd[i].ssao_semaphore		  = backend.create_semaphore();
 			_pfd[i].ssao_render_pass_data = backend.create_resource(ssao_render_pass_data_desc);
 			backend.map_resource(_pfd[i].ssao_render_pass_data, _pfd[i].mapped_ssao_render_pass_data);

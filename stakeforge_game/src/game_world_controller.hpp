@@ -54,6 +54,11 @@ namespace sfg
 		void resize(vec2u16_t render_resolution);
 		bool load_world(sid_t world);
 		bool load_world_by_name_hash(sid_t name_hash);
+		void collect_timings(u8 frame_index)
+		{
+			_world_renderer->collect_timings(frame_index);
+		}
+
 		bool acquire_render_world();
 		bool render_world(gfx_handle_t queue, gfx_handle_t signal, u64 signal_value, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout);
 

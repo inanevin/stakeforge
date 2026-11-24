@@ -35,7 +35,8 @@ namespace sfg
 
 	struct stock_world_renderer_shadow_context_config_t
 	{
-		u16 view_max = 0;
+		u16	 view_max		= 0;
+		bool record_timings = false;
 	};
 
 	struct stock_world_renderer_shadow_allocation_t

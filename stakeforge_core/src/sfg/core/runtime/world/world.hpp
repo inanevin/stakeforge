@@ -4,6 +4,7 @@
 #include "core/common/sfg_exports.hpp"
 
 #include "core/common/size_definitions.hpp"
+#include "core/common/perf_metric.hpp"
 #include "core/data/vector.hpp"
 #include "core/math/quat.hpp"
 #include "core/math/vec3f.hpp"
@@ -373,6 +374,15 @@ namespace sfg
 		void set_entity_snap_interpolation_recursive(entity_id_t id);
 
 	private:
+		struct stats_debug_state_t
+		{
+			world_stats_debug_data_t data				 = {};
+			vector_t<perf_metric_t>	 metrics			 = {};
+			f32						 render_gpu_ms		 = 0.0f;
+			u32						 calls_until_refresh = 0;
+			vec2u16_t				 resolution			 = vec2u16_t::zero;
+		};
+
 		struct world_text_allocation_t
 		{
 			const char* allocated = nullptr;
@@ -401,6 +411,7 @@ namespace sfg
 		};
 
 	private:
+		stats_debug_state_t				_stats_debug = {};
 		vector_t<ecs_component_table_t> _component_tables;
 		vector_t<entity_id_t>			_entity_free_list;
 		vector_t<world_resource_t>		_used_resources;

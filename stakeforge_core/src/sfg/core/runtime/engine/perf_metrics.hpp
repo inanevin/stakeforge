@@ -25,13 +25,26 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/sfg_exports.hpp"
 
 #include "core/common/size_definitions.hpp"
+#include "core/common/perf_metric.hpp"
 #include "core/data/atomic.hpp"
+#include "core/data/vector.hpp"
 
 namespace sfg
 {
+	template <typename T> struct span_t;
+
 	class SFG_API perf_metrics_t final
 	{
 	public:
+		static void submit_metrics(span_t<const perf_metric_t> metrics);
+		static void update_metrics();
+		static void reset_metrics();
+
+		static const vector_t<perf_metric_t>& get_metrics()
+		{
+			return s_metrics;
+		}
+
 		static void update_world_draw_call_count(u32 count);
 		static void update_world_visible_renderables_count(u32 count);
 		static void update_world_bone_count(u32 count);
@@ -120,6 +133,8 @@ namespace sfg
 		}
 
 	private:
+		static vector_t<perf_metric_t> s_metrics;
+
 		static atomic_t<u32> s_world_draw_call_count;
 		static atomic_t<u32> s_world_visible_renderables_count;
 		static atomic_t<u32> s_world_bone_count;

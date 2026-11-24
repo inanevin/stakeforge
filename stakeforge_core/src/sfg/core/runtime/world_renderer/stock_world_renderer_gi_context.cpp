@@ -45,6 +45,7 @@ namespace sfg
 		SFG_ASSERT(config.gi.resolution < gi_resolution_e::count);
 		SFG_ASSERT(config.gi.max_bricks_per_bake > 0 && config.gi.max_bricks_per_bake <= (1u << 18));
 
+		_record_timings	 = config.record_timings;
 		_config			 = config.gi;
 		_mesh_capacity	 = config.mesh_draw_max;
 		_entity_capacity = config.entity_max;
@@ -83,7 +84,7 @@ namespace sfg
 			return;
 
 		_state				   = new stock_world_renderer_gi_state_t{};
-		const bool initialized = _state->init(size, _mesh_capacity, _entity_capacity, _bone_capacity, _config);
+		const bool initialized = _state->init(size, _mesh_capacity, _entity_capacity, _bone_capacity, _config, _record_timings);
 
 		if (!initialized)
 		{
@@ -110,6 +111,18 @@ namespace sfg
 
 		destroy_resources();
 		create_resources(size);
+	}
+
+	void stock_world_renderer_gi_context_t::collect_timings(u8 frame_index, frame_vector_t<perf_metric_t>& timings) const
+	{
+#ifdef SFG_PROFILE
+		if (_state == nullptr)
+			return;
+
+		gfx_backend& backend = gfx_backend::get();
+		backend.get_timings(_state->commands[frame_index], timings);
+		backend.get_timings(_state->history_commands[frame_index], timings);
+#endif
 	}
 
 	void stock_world_renderer_gi_context_t::prepare(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, const world_renderer_view_t& view, u8 frame_index)

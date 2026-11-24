@@ -140,8 +140,12 @@ namespace sfg
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; i++)
 		{
-			const per_frame_data_t& pfd = _pfd[i];
+			const u8				frame_index = static_cast<u8>((_frame_counter + i) % BACK_BUFFER_COUNT);
+			const per_frame_data_t& pfd			= _pfd[frame_index];
 			backend.wait_semaphore(pfd.semaphore_frame.sem, pfd.semaphore_frame.value);
+
+			if (_world_controller != nullptr)
+				_world_controller->collect_timings(frame_index);
 		}
 	}
 
@@ -263,6 +267,7 @@ namespace sfg
 				.swapchain	 = t.swapchain,
 				.size		 = t.size,
 			});
+
 			present_list.push_back(t.swapchain);
 		}
 
@@ -277,6 +282,7 @@ namespace sfg
 		backend.wait_semaphore(pfd.semaphore_frame.sem, pfd.semaphore_frame.value);
 		render_thread_wait_us += time_t::get_cpu_microseconds() - wait_start_us;
 
+		world_controller.collect_timings(_frame_index);
 		world_controller.acquire_render_worlds();
 
 		/* render res */
@@ -352,6 +358,7 @@ namespace sfg
 				.swapchain_t = t.swapchain,
 				.flags		 = barrier_flags::baf_is_swapchain,
 			};
+
 			backend.cmd_barrier(cmd, {.barriers = &barrier, .barrier_count = 1});
 
 			render_pass_swapchain_attachment_t attachment = {
@@ -383,6 +390,7 @@ namespace sfg
 				.swapchain_t = t.swapchain,
 				.flags		 = barrier_flags::baf_is_swapchain,
 			};
+
 			backend.cmd_barrier(cmd, {.barriers = &barrier, .barrier_count = 1});
 		}
 

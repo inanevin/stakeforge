@@ -93,8 +93,9 @@ namespace sfg
 			if (config.view_max > 0)
 			{
 				_pfd[i].command_buffer = backend.create_command_buffer({
-					.type		= command_type::graphics,
-					.debug_name = "world_shadows",
+					.type			= command_type::graphics,
+					.debug_name		= "world_shadows",
+					.record_timings = config.record_timings,
 				});
 
 				for (u16 view = 0; view < config.view_max; ++view)

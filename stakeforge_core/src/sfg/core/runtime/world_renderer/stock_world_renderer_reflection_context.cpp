@@ -133,8 +133,8 @@ namespace sfg
 			SFG_ASSERT(_pfd[i].command_buffer_compute.is_null());
 			SFG_ASSERT(_pfd[i].semaphore.is_null());
 
-			_pfd[i].command_buffer_graphics = backend.create_command_buffer({.type = command_type::graphics, .debug_name = "reflection_gfx"});
-			_pfd[i].command_buffer_compute	= backend.create_command_buffer({.type = command_type::compute, .debug_name = "reflection_cmp"});
+			_pfd[i].command_buffer_graphics = backend.create_command_buffer({.type = command_type::graphics, .debug_name = "reflection_gfx", .record_timings = config.record_timings});
+			_pfd[i].command_buffer_compute	= backend.create_command_buffer({.type = command_type::compute, .debug_name = "reflection_cmp", .record_timings = config.record_timings});
 			_pfd[i].semaphore				= backend.create_semaphore();
 			_pfd[i].probe_buffer			= backend.create_resource(probe_buffer_desc);
 			backend.map_resource(_pfd[i].probe_buffer, _pfd[i].mapped_probe_buffer);

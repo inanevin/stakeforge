@@ -51,6 +51,8 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
+		void collect_timings(u8 frame_index) override;
+
 		u8	 produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing) override;
 		void publish_snapshot() override;
 		void acquire_snapshot() override;

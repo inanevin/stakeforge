@@ -113,7 +113,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		bool init(vec2u16_t resolution, u32 mesh_capacity, u32 entity_capacity, u32 bone_capacity, const brixelizer_gi_settings_t& config);
+		bool init(vec2u16_t resolution, u32 mesh_capacity, u32 entity_capacity, u32 bone_capacity, const brixelizer_gi_settings_t& config, bool record_timings);
 		void uninit();
 
 		// -----------------------------------------------------------------------------

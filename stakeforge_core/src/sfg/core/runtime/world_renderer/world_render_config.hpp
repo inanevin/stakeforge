@@ -43,6 +43,7 @@ namespace sfg
 		u32						 canvas_vertex_max_bytes = 1u << 20;
 		u32						 canvas_index_max_bytes	 = 1u << 20;
 		u16						 shadow_view_max		 = 0;
+		bool					 record_timings			 = false;
 
 		static world_render_context_config_t make_main(vec2u16_t render_resolution);
 		static world_render_context_config_t make_preview(vec2u16_t render_resolution);

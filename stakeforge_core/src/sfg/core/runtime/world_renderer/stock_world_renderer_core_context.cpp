@@ -262,31 +262,36 @@ namespace sfg
 			SFG_ASSERT(_pfd[i].light_buffer.is_null());
 
 			_pfd[i].cmd_depth = backend.create_command_buffer({
-				.type		= command_type::graphics,
-				.debug_name = "world_depth",
+				.type			= command_type::graphics,
+				.debug_name		= "world_depth",
+				.record_timings = config.record_timings,
 			});
 
 			_pfd[i].cmd_gbuffer = backend.create_command_buffer({
-				.type		= command_type::graphics,
-				.debug_name = "world_gbuffer",
+				.type			= command_type::graphics,
+				.debug_name		= "world_gbuffer",
+				.record_timings = config.record_timings,
 			});
 
 			_pfd[i].cmd_lighting = backend.create_command_buffer({
-				.type		= command_type::graphics,
-				.debug_name = "world_lighting",
+				.type			= command_type::graphics,
+				.debug_name		= "world_lighting",
+				.record_timings = config.record_timings,
 			});
 
 			_pfd[i].cmd_forward = backend.create_command_buffer({
-				.type		= command_type::graphics,
-				.debug_name = "world_forward",
+				.type			= command_type::graphics,
+				.debug_name		= "world_forward",
+				.record_timings = config.record_timings,
 			});
 
 			_pfd[i].cmd_post = backend.create_command_buffer({
-				.type		= command_type::graphics,
-				.debug_name = "world_post",
+				.type			= command_type::graphics,
+				.debug_name		= "world_post",
+				.record_timings = config.record_timings,
 			});
 
-			_pfd[i].cmd_finalize = backend.create_command_buffer({.type = command_type::graphics, .debug_name = "world_finalize"});
+			_pfd[i].cmd_finalize = backend.create_command_buffer({.type = command_type::graphics, .debug_name = "world_finalize", .record_timings = config.record_timings});
 
 			if (_pfd[i].cmd_finalize.is_null())
 			{
@@ -295,8 +300,9 @@ namespace sfg
 			}
 
 			_pfd[i].cmd_clustered_lighting = backend.create_command_buffer({
-				.type		= command_type::compute,
-				.debug_name = "world_clusters",
+				.type			= command_type::compute,
+				.debug_name		= "world_clusters",
+				.record_timings = config.record_timings,
 			});
 
 			_pfd[i].clustered_lighting_semaphore = backend.create_semaphore();
@@ -395,8 +401,8 @@ namespace sfg
 			}
 		}
 
-		_shadow_context.init({.view_max = config.shadow_view_max});
-		_reflection_context.init({.allocation_max = static_cast<u16>(config.reflection_probe_max)});
+		_shadow_context.init({.view_max = config.shadow_view_max, .record_timings = config.record_timings});
+		_reflection_context.init({.allocation_max = static_cast<u16>(config.reflection_probe_max), .record_timings = config.record_timings});
 
 		const render_resources_t& render_resources = render_resources_t::get();
 		const shader_internals_t* sh			   = resource_manager_t::get().find_internals<shader_internals_t>("shaders/lighting/deferred_lighting.hlsl"_hs);

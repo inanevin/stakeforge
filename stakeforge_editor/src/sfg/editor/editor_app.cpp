@@ -499,6 +499,7 @@ namespace sfg
 
 			render_resources_t::get().recycle_handles();
 			frame_allocator_tls_t::reset();
+			perf_metrics_t::update_metrics();
 
 			const editor_app_mode_e pending_mode = _pending_mode.exchange(editor_app_mode_e::none, std::memory_order_acquire);
 

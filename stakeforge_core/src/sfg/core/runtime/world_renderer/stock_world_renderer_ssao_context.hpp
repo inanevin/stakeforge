@@ -64,7 +64,7 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 		// lifetime
 		// -----------------------------------------------------------------------------
-		void init();
+		void init(bool record_timings);
 		void uninit();
 		void create_resources(vec2u16_t size);
 		void destroy_resources();
@@ -214,5 +214,6 @@ namespace sfg
 		frame_data_t _pfd[BACK_BUFFER_COUNT] = {};
 		shaders_t	 _shaders				 = {};
 		bool		 _resources_created		 = false;
+		bool		 _record_timings		 = false;
 	};
 }

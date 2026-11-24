@@ -23,7 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "core/audio/audio_engine.hpp"
-#include "core/gfx/backend/backend.hpp"
+#include "core/gfx/backend/backend_config.hpp"
 #include "core/runtime/render/render_resources.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
 #include "core/runtime/ui/glyph_atlas.hpp"

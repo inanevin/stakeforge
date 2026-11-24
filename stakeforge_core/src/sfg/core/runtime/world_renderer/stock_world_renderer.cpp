@@ -81,6 +81,44 @@ namespace sfg
 		_render_context.resize(size);
 	}
 
+	void stock_world_renderer_t::collect_timings(u8 frame_index)
+	{
+#ifdef SFG_PROFILE
+		frame_vector_t<perf_metric_t>			   timings = {};
+		gfx_backend&							   backend = gfx_backend::get();
+		const stock_world_renderer_core_context_t& core	   = _render_context.get_core_context();
+
+		const gfx_handle_t commands[] = {
+			core.get_command_buffer_depth(frame_index),
+			core.get_command_buffer_gbuffer(frame_index),
+			core.get_command_buffer_clustered_lighting(frame_index),
+			core.get_command_buffer_lighting(frame_index),
+			core.get_command_buffer_forward(frame_index),
+			core.get_command_buffer_post(frame_index),
+			core.get_command_buffer_finalize(frame_index),
+			core.get_reflection_context().get_command_buffer_graphics(frame_index),
+			core.get_reflection_context().get_command_buffer_compute(frame_index),
+		};
+
+		for (gfx_handle_t command : commands)
+			backend.get_timings(command, timings);
+
+		if (core.get_shadow_context().get_view_max() != 0)
+			backend.get_timings(core.get_shadow_context().get_command_buffer(frame_index), timings);
+
+		if (_render_context.get_ssao_context().is_created())
+			backend.get_timings(_render_context.get_ssao_context().get_command_buffer_ssao(frame_index), timings);
+
+		if (_render_context.get_bloom_context().is_created())
+			backend.get_timings(_render_context.get_bloom_context().get_command_buffer_bloom(frame_index), timings);
+
+		_render_context.get_gi_context().collect_timings(frame_index, timings);
+
+		if (!timings.empty())
+			perf_metrics_t::submit_metrics({.data = timings.data(), .size = timings.size()});
+#endif
+	}
+
 	u8 stock_world_renderer_t::produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing)
 	{
 		ZoneScoped;
@@ -296,6 +334,7 @@ namespace sfg
 						.data = clustered_lighting_views.data(),
 						.size = clustered_lighting_views.size(),
 					});
+
 				return;
 			default:
 				break;
@@ -379,6 +418,7 @@ namespace sfg
 			backend.queue_wait(queue_gfx, &ssao_semaphore, &ssao_ready, 1);
 
 		bool gi_environment_capture = false;
+
 		if (reflection_allocation != nullptr && _render_context.get_gi_context().is_active())
 		{
 			const bool selected_probe = reflection_probe->stable_id == snapshot.environment.gi_environment_probe_id;

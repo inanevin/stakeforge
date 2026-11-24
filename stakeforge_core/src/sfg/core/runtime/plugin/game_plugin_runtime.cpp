@@ -215,6 +215,8 @@ namespace sfg
 		const project_settings_t&	 settings = engine_runtime_t::get().get_project_settings();
 		const world_physics_config_t physics  = settings.physics.make_runtime_config(settings.world_physics_rate, settings.max_sim_steps);
 
+		config.render_context.record_timings = type == world_config_type_e::main;
+
 		SFG_MEMCPY(config.world.physics.collision_masks, physics.collision_masks, sizeof(physics.collision_masks));
 		config.world.physics.active_collision_layers					= physics.active_collision_layers;
 		config.world.physics.physics_rate								= physics.physics_rate;
@@ -235,6 +237,7 @@ namespace sfg
 
 		SFG_ASSERT(plugin_config.world.render_resolution == plugin_config.render_context.size);
 
+		plugin_config.render_context.record_timings = type == world_config_type_e::main;
 		return plugin_config;
 	}
 

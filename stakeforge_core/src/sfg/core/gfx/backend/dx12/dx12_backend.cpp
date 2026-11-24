@@ -41,6 +41,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/engine/engine_threads.hpp"
 
 #ifdef SFG_PROFILE
+#define USE_PIX
 #include <WinPixEventRuntime/pix3.h>
 #include <fstream>
 #endif
@@ -51,7 +52,6 @@ using Microsoft::WRL::ComPtr;
 
 namespace sfg
 {
-
 	Microsoft::WRL::ComPtr<IDxcLibrary> dx12_backend_t::s_idxcLib;
 
 #ifdef SFG_PROFILE
@@ -649,7 +649,7 @@ namespace sfg
 
 		UINT dxgiFactoryFlags = 0;
 
-#ifdef SFG_PROFILE
+#ifdef SFG_DEBUG
 		ComPtr<ID3D12Debug> debugController = {};
 
 		if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&debugController))))
@@ -679,7 +679,7 @@ namespace sfg
 			throw_if_failed(D3D12CreateDevice(_adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&_device)));
 		}
 
-#ifdef SFG_PROFILE
+#ifdef SFG_DEBUG
 		// Dbg callback
 		{
 			ComPtr<ID3D12InfoQueue1> info_queue = {};
@@ -807,7 +807,7 @@ namespace sfg
 		_heap_gpu_buffer.uninit();
 		_heap_gpu_sampler.uninit();
 
-#ifdef SFG_PROFILE
+#ifdef SFG_DEBUG
 		{
 			ComPtr<ID3D12InfoQueue1> info_queue = {};
 
@@ -834,6 +834,11 @@ namespace sfg
 		throw_if_failed(cmd_list->Reset(cmd_alloc, nullptr));
 		ID3D12DescriptorHeap* heaps[] = {_heap_gpu_buffer.get_heap(), _heap_gpu_sampler.get_heap()};
 		cmd_list->SetDescriptorHeaps(_countof(heaps), heaps);
+
+#ifdef SFG_PROFILE
+		if (cmd_buf.gpu_timing_heap != nullptr)
+			cmd_list->EndQuery(cmd_buf.gpu_timing_heap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 0);
+#endif
 	}
 
 	void dx12_backend_t::reset_command_buffer_transfer(gfx_handle_t cmd_buffer)
@@ -843,25 +848,48 @@ namespace sfg
 		ID3D12CommandAllocator*		cmd_alloc = _command_allocators.get(cmd_buf.allocator).ptr.Get();
 		throw_if_failed(cmd_alloc->Reset());
 		throw_if_failed(cmd_list->Reset(cmd_alloc, nullptr));
+
+#ifdef SFG_PROFILE
+		if (cmd_buf.gpu_timing_heap != nullptr)
+			cmd_list->EndQuery(cmd_buf.gpu_timing_heap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 0);
+#endif
 	}
 
 	void dx12_backend_t::close_command_buffer(gfx_handle_t cmd_buffer)
 	{
 		command_buffer_t&			cmd_buf	 = _command_buffers.get(cmd_buffer);
 		ID3D12GraphicsCommandList4* cmd_list = cmd_buf.ptr.Get();
+
+#ifdef SFG_PROFILE
+		if (cmd_buf.gpu_timing_heap != nullptr)
+		{
+			cmd_list->EndQuery(cmd_buf.gpu_timing_heap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 1);
+			ID3D12Resource* readback = _resources.get(cmd_buf.gpu_timing_readback).ptr->GetResource();
+			cmd_list->ResolveQueryData(cmd_buf.gpu_timing_heap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 0, 2, readback, 0);
+		}
+
+#endif
 		throw_if_failed(cmd_list->Close());
 	}
 
 	void dx12_backend_t::submit_commands(gfx_handle_t queue_id, const gfx_handle_t* commands, u8 commands_count)
 	{
-		queue_t&								 q = _queues.get(queue_id);
-		inplace_vector_t<ID3D12CommandList*, 32> lists;
+		queue_t&								 q	   = _queues.get(queue_id);
+		inplace_vector_t<ID3D12CommandList*, 32> lists = {};
 		lists.resize(0);
 
 		for (u8 i = 0; i < commands_count; i++)
 		{
 			command_buffer_t& cb = _command_buffers.get(commands[i]);
 			lists.push_back(cb.ptr.Get());
+
+#ifdef SFG_PROFILE
+			if (cb.gpu_timing_heap != nullptr)
+			{
+				cb.gpu_timing_frequency = q.timestamp_frequency;
+				cb.timings_collected	= false;
+			}
+#endif
 		}
 
 		q.ptr->ExecuteCommandLists(static_cast<u32>(commands_count), lists.data());
@@ -2371,10 +2399,68 @@ namespace sfg
 		command_allocator_t& alloc	  = _command_allocators.get(alloc_id);
 		command_buffer_t&	 cmd	  = _command_buffers.get(id);
 		throw_if_failed(_device->CreateCommandList(0, get_command_type(desc.type), alloc.ptr.Get(), nullptr, IID_PPV_ARGS(cmd.ptr.GetAddressOf())));
-		cmd.allocator	= alloc_id;
-		cmd.is_transfer = desc.type == command_type::transfer;
-		cmd.ptr->Close();
+		cmd.allocator = alloc_id;
+		throw_if_failed(cmd.ptr->Close());
 		NAME_DX12_OBJECT_CSTR(cmd.ptr, desc.debug_name);
+
+#ifdef SFG_PROFILE
+		if (!desc.record_timings)
+			return id;
+
+		SFG_MEMCPY(cmd.gpu_timing_name, desc.debug_name, sizeof(cmd.gpu_timing_name));
+
+		switch (desc.type)
+		{
+		case command_type::graphics:
+			cmd.gpu_timing_queue = gpu_timing_queue_e::graphics;
+			break;
+		case command_type::compute:
+			cmd.gpu_timing_queue = gpu_timing_queue_e::compute;
+			break;
+		case command_type::transfer:
+			cmd.gpu_timing_queue = gpu_timing_queue_e::transfer;
+			break;
+		}
+
+		if (desc.type == command_type::transfer)
+		{
+			D3D12_FEATURE_DATA_D3D12_OPTIONS3 options = {};
+			const HRESULT					  result  = _device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS3, &options, sizeof(options));
+
+			if (FAILED(result))
+			{
+				SFG_ERR("failed to query transfer timestamp support: {0}", static_cast<i32>(result));
+				return id;
+			}
+
+			if (!options.CopyQueueTimestampQueriesSupported)
+			{
+				SFG_WARN("transfer timestamps are not supported on this device");
+				return id;
+			}
+		}
+
+		const D3D12_QUERY_HEAP_DESC query_desc{
+			.Type  = desc.type == command_type::transfer ? D3D12_QUERY_HEAP_TYPE_COPY_QUEUE_TIMESTAMP : D3D12_QUERY_HEAP_TYPE_TIMESTAMP,
+			.Count = 2,
+		};
+
+		const HRESULT result = _device->CreateQueryHeap(&query_desc, IID_PPV_ARGS(cmd.gpu_timing_heap.GetAddressOf()));
+
+		if (FAILED(result))
+		{
+			SFG_ERR("failed to create GPU timing query heap: {0}", static_cast<i32>(result));
+			return id;
+		}
+
+		const resource_desc_t readback_desc{
+			.size		= 2 * sizeof(u64),
+			.flags		= resource_flags::rf_readback,
+			.debug_name = "gpu_timing_readback",
+		};
+
+		cmd.gpu_timing_readback = create_resource(readback_desc);
+#endif
 		return id;
 	}
 
@@ -2384,6 +2470,12 @@ namespace sfg
 
 		command_buffer_t& cmd = _command_buffers.get(id);
 		cmd.ptr.Reset();
+
+#ifdef SFG_PROFILE
+		if (!cmd.gpu_timing_readback.is_null())
+			destroy_resource(cmd.gpu_timing_readback);
+#endif
+
 		destroy_command_allocator(cmd.allocator);
 		_command_buffers.remove(id);
 	}
@@ -2418,8 +2510,20 @@ namespace sfg
 			.Type  = get_command_type(desc.type),
 			.Flags = D3D12_COMMAND_QUEUE_FLAG_NONE,
 		};
+
 		throw_if_failed(_device->CreateCommandQueue(&queue_desc_t, IID_PPV_ARGS(&q.ptr)));
 		NAME_DX12_OBJECT_CSTR(q.ptr, desc.debug_name);
+
+#ifdef SFG_PROFILE
+		const HRESULT frequency_result = q.ptr->GetTimestampFrequency(&q.timestamp_frequency);
+
+		if (FAILED(frequency_result))
+		{
+			SFG_ERR("failed to get GPU timestamp frequency: {0}", static_cast<i32>(frequency_result));
+			q.timestamp_frequency = 0;
+		}
+#endif
+
 		return id;
 	}
 
@@ -3047,6 +3151,41 @@ namespace sfg
 		}
 
 		return buffer_t;
+	}
+
+	void dx12_backend_t::get_timings(gfx_handle_t cmd_buffer, frame_vector_t<perf_metric_t>& timings)
+	{
+#ifdef SFG_PROFILE
+		command_buffer_t& cmd = _command_buffers.get(cmd_buffer);
+
+		if (cmd.gpu_timing_heap == nullptr || cmd.timings_collected)
+			return;
+
+		if (cmd.gpu_timing_frequency == 0)
+			return;
+
+		ID3D12Resource*	  readback = _resources.get(cmd.gpu_timing_readback).ptr->GetResource();
+		const D3D12_RANGE read_range{.Begin = 0, .End = 2 * sizeof(u64)};
+		void*			  mapped = nullptr;
+		const HRESULT	  result = readback->Map(0, &read_range, &mapped);
+
+		if (FAILED(result))
+		{
+			SFG_ERR("failed to map GPU timing readback: {0}", static_cast<i32>(result));
+			return;
+		}
+
+		const u64*	   timestamps = static_cast<const u64*>(mapped);
+		perf_metric_t& metric	  = timings.emplace_back();
+		metric.value			  = static_cast<f32>(static_cast<double>(timestamps[1] - timestamps[0]) * 1000.0 / static_cast<double>(cmd.gpu_timing_frequency));
+		metric.unit				  = perf_metric_unit_e::milliseconds;
+		metric.queue			  = cmd.gpu_timing_queue;
+		SFG_MEMCPY(metric.name, cmd.gpu_timing_name, sizeof(metric.name));
+
+		const D3D12_RANGE written_range{.Begin = 0, .End = 0};
+		readback->Unmap(0, &written_range);
+		cmd.timings_collected = true;
+#endif
 	}
 
 	void dx12_backend_t::cmd_begin_event(gfx_handle_t cmd_id, const char* label)

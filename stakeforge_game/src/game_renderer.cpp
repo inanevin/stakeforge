@@ -217,10 +217,12 @@ namespace sfg
 	{
 		gfx_backend& backend = gfx_backend::get();
 
-		for (u32 frame_index = 0; frame_index < BACK_BUFFER_COUNT; ++frame_index)
+		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
-			const per_frame_data_t& pfd = _pfd[frame_index];
+			const u8				frame_index = static_cast<u8>((_frame_counter + i) % BACK_BUFFER_COUNT);
+			const per_frame_data_t& pfd			= _pfd[frame_index];
 			backend.wait_semaphore(pfd.semaphore_frame.sem, pfd.semaphore_frame.value);
+			_world_controller->collect_timings(frame_index);
 		}
 	}
 
@@ -276,6 +278,8 @@ namespace sfg
 		backend.wait_semaphore(pfd.semaphore_frame.sem, pfd.semaphore_frame.value);
 		render_thread_wait_us += time_t::get_cpu_microseconds() - wait_start_us;
 
+		_world_controller->collect_timings(frame_index);
+
 		if (!_minimized)
 			_world_controller->acquire_render_world();
 
@@ -319,6 +323,7 @@ namespace sfg
 			.delta_time	  = delta_time,
 			.elapsed_time = _elapsed_time,
 		};
+
 		SFG_MEMCPY(pfd.mapped_global, &global_data, sizeof(game_global_buffer_data_t));
 
 		pfd.semaphore_world.value++;
@@ -332,6 +337,7 @@ namespace sfg
 			.swapchain_t = _swapchain,
 			.flags		 = barrier_flags::baf_is_swapchain,
 		};
+
 		backend.cmd_barrier(pfd.cmd_gfx, {.barriers = &barrier, .barrier_count = 1});
 
 		render_pass_swapchain_attachment_t attachment = {
@@ -347,6 +353,7 @@ namespace sfg
 													.color_attachments		= &attachment,
 													.color_attachment_count = 1,
 												});
+
 		backend.cmd_set_viewport(pfd.cmd_gfx, {.x = 0.0f, .y = 0.0f, .min_depth = 0.0f, .max_depth = 1.0f, .width = _size.x, .height = _size.y});
 		backend.cmd_set_scissors(pfd.cmd_gfx, {.x = 0, .y = 0, .width = _size.x, .height = _size.y});
 		backend.cmd_bind_layout(pfd.cmd_gfx, {.layout = render_globals_t::get_global_bind_layout()});
@@ -364,6 +371,7 @@ namespace sfg
 			.swapchain_t = _swapchain,
 			.flags		 = barrier_flags::baf_is_swapchain,
 		};
+
 		backend.cmd_barrier(pfd.cmd_gfx, {.barriers = &barrier, .barrier_count = 1});
 		backend.close_command_buffer(pfd.cmd_gfx);
 

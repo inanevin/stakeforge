@@ -20,10 +20,30 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#include "core/runtime/engine/perf_metrics.hpp"
+#include "perf_metrics.hpp"
+
+#include "core/data/span.hpp"
+#include "core/io/log.hpp"
+#include "core/vendor/moodycamel/readerwriterqueue.h"
 
 namespace sfg
 {
+#ifdef SFG_PROFILE
+	namespace
+	{
+		struct queued_metric_t
+		{
+			perf_metric_t metric	= {};
+			bool		  end_frame = false;
+		};
+
+		moodycamel::ReaderWriterQueue<queued_metric_t> g_metric_queue{};
+		vector_t<perf_metric_t>						   g_pending_metrics = {};
+	}
+#endif
+
+	vector_t<perf_metric_t> perf_metrics_t::s_metrics = {};
+
 	atomic_t<u32> perf_metrics_t::s_world_draw_call_count			= 0;
 	atomic_t<u32> perf_metrics_t::s_world_visible_renderables_count = 0;
 	atomic_t<u32> perf_metrics_t::s_world_bone_count				= 0;
@@ -37,6 +57,55 @@ namespace sfg
 	atomic_t<i64> perf_metrics_t::s_render_thread_work_time_us = 0;
 	atomic_t<f32> perf_metrics_t::s_main_thread_fps			   = 0.0f;
 	atomic_t<f32> perf_metrics_t::s_render_thread_fps		   = 0.0f;
+
+	void perf_metrics_t::submit_metrics(span_t<const perf_metric_t> metrics)
+	{
+#ifdef SFG_PROFILE
+		for (size_t i = 0; i <= metrics.size; ++i)
+		{
+			const queued_metric_t item{.metric = i < metrics.size ? metrics[i] : perf_metric_t{}, .end_frame = i == metrics.size};
+			const bool			  enqueued = g_metric_queue.enqueue(item);
+
+			if (!enqueued)
+			{
+				SFG_ERR("failed to enqueue performance metrics");
+				throw std::bad_alloc();
+			}
+		}
+#endif
+	}
+
+	void perf_metrics_t::update_metrics()
+	{
+#ifdef SFG_PROFILE
+		queued_metric_t item = {};
+
+		while (g_metric_queue.try_dequeue(item))
+		{
+			if (item.end_frame)
+			{
+				s_metrics.swap(g_pending_metrics);
+				g_pending_metrics.resize(0);
+			}
+			else
+				g_pending_metrics.push_back(item.metric);
+		}
+#endif
+	}
+
+	void perf_metrics_t::reset_metrics()
+	{
+#ifdef SFG_PROFILE
+		queued_metric_t item = {};
+
+		while (g_metric_queue.try_dequeue(item))
+		{
+		}
+
+		g_pending_metrics.resize(0);
+#endif
+		s_metrics.resize(0);
+	}
 
 	void perf_metrics_t::update_world_draw_call_count(u32 count)
 	{

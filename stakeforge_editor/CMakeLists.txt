@@ -77,6 +77,11 @@ target_include_directories(${SFG_EDITOR_TARGET} PUBLIC
 )
 target_link_libraries(${SFG_EDITOR_TARGET} PUBLIC stakeforge_core)
 
+target_precompile_headers(${SFG_EDITOR_TARGET} PRIVATE
+    "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/editor_pch.hpp>"
+)
+
 set_target_properties(${SFG_EDITOR_TARGET} PROPERTIES FOLDER "stakeforge")
 include(${SFG_CORE_DIR}/cmake/common_functions.cmake)
 sfg_group_sources(HEADERS SOURCES)
+sfg_group_generated(${SFG_EDITOR_TARGET})

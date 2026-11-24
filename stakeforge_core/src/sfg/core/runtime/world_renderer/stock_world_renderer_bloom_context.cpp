@@ -29,8 +29,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void stock_world_renderer_bloom_context_t::init()
+	void stock_world_renderer_bloom_context_t::init(bool record_timings)
 	{
+		_record_timings							   = record_timings;
 		const render_resources_t& render_resources = render_resources_t::get();
 		const shader_internals_t* sh			   = resource_manager_t::get().find_internals<shader_internals_t>("shaders/bloom/bloom_downsample.hlsl"_hs);
 		_shaders.bloom_downsample				   = render_resources.get_shader_hw(sh->psos[0]);
@@ -58,7 +59,7 @@ namespace sfg
 
 		for (u8 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
-			_pfd[i].cmd_bloom			   = backend.create_command_buffer({.type = command_type::compute, .debug_name = "world_bloom"});
+			_pfd[i].cmd_bloom			   = backend.create_command_buffer({.type = command_type::compute, .debug_name = "world_bloom", .record_timings = _record_timings});
 			_pfd[i].bloom_semaphore		   = backend.create_semaphore();
 			_pfd[i].bloom_render_pass_data = backend.create_resource(bloom_render_pass_data_desc);
 			backend.map_resource(_pfd[i].bloom_render_pass_data, _pfd[i].mapped_bloom_render_pass_data);

@@ -53,6 +53,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/platform/process.hpp>
 #include <sfg/core/runtime/physics/physics_world.hpp>
 #include <sfg/core/runtime/engine/engine_threads.hpp>
+#include <sfg/core/runtime/engine/perf_metrics.hpp>
 #include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/reflection/plugin_type_schema.hpp>
@@ -208,6 +209,14 @@ namespace sfg
 		world->resize(render_resolution);
 	}
 
+	void editor_world_controller_t::collect_timings(u8 frame_index)
+	{
+		if (_main_world.is_null())
+			return;
+
+		_worlds.get(_main_world)->get_world_renderer().collect_timings(frame_index);
+	}
+
 	bool editor_world_controller_t::acquire_render_worlds()
 	{
 		ZoneScoped;
@@ -233,6 +242,7 @@ namespace sfg
 			return false;
 
 		const i64 now_us = time_t::get_cpu_microseconds();
+
 		for (editor_world_t* world : _worlds)
 		{
 			const f32 alpha = world->get_world_renderer().get_render_snapshot_timing().calculate_alpha(now_us);
@@ -569,6 +579,8 @@ namespace sfg
 	{
 		if (_main_world == handle && _main_world_asset_guid == asset_guid && _main_world_name == name)
 			return;
+
+		perf_metrics_t::reset_metrics();
 
 		const editor_world_handle_t previous_main_world = _main_world;
 

@@ -36,7 +36,8 @@ namespace sfg
 
 	struct stock_world_renderer_reflection_context_config_t
 	{
-		u16 allocation_max = 0;
+		u16	 allocation_max = 0;
+		bool record_timings = false;
 	};
 
 	struct stock_world_renderer_reflection_allocation_t
