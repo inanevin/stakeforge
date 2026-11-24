@@ -130,19 +130,39 @@ namespace sfg
 			vertex_desc.size			= runtime->vertex_data_size;
 			vertex_desc.structure_size	= runtime->vertex_stride;
 			vertex_desc.structure_count = runtime->vertex_count;
-			vertex_desc.flags			= resource_flags::rf_vertex_buffer | resource_flags::rf_cpu_visible;
+			vertex_desc.flags			= resource_flags::rf_vertex_buffer | resource_flags::rf_gpu_only;
 			vertex_desc.set_name(mem.get_text(entry.debug_name));
 			internals->vertex_buffer = render_resources_t::get().enqueue_create_resource(vertex_desc);
-			render_resources_t::get().enqueue_data_upload({.data = mem.get<u8>(runtime->vertex_data), .resource = internals->vertex_buffer, .data_size = runtime->vertex_data_size});
+
+			const resource_desc_t vertex_staging_desc{
+				.size		= runtime->vertex_data_size,
+				.flags		= resource_flags::rf_cpu_visible,
+				.debug_name = "mesh_vertex_staging",
+			};
+
+			const render_resource_handle_t vertex_staging = render_resources_t::get().enqueue_create_resource(vertex_staging_desc);
+			render_resources_t::get().enqueue_data_upload({.data = mem.get<u8>(runtime->vertex_data), .resource = vertex_staging, .data_size = runtime->vertex_data_size});
+			render_resources_t::get().enqueue_buffer_copy({.source = vertex_staging, .destination = internals->vertex_buffer, .size = runtime->vertex_data_size});
+			render_resources_t::get().release_resource(vertex_staging);
 
 			resource_desc_t index_desc = {};
 			index_desc.size			   = runtime->index_data_size;
 			index_desc.structure_size  = sizeof(primitive_index);
 			index_desc.structure_count = runtime->index_count;
-			index_desc.flags		   = resource_flags::rf_index_buffer | resource_flags::rf_cpu_visible;
+			index_desc.flags		   = resource_flags::rf_index_buffer | resource_flags::rf_gpu_only;
 			index_desc.set_name(mem.get_text(entry.debug_name));
 			internals->index_buffer = render_resources_t::get().enqueue_create_resource(index_desc);
-			render_resources_t::get().enqueue_data_upload({.data = mem.get<u8>(runtime->index_data), .resource = internals->index_buffer, .data_size = runtime->index_data_size});
+
+			const resource_desc_t index_staging_desc{
+				.size		= runtime->index_data_size,
+				.flags		= resource_flags::rf_cpu_visible,
+				.debug_name = "mesh_index_staging",
+			};
+
+			const render_resource_handle_t index_staging = render_resources_t::get().enqueue_create_resource(index_staging_desc);
+			render_resources_t::get().enqueue_data_upload({.data = mem.get<u8>(runtime->index_data), .resource = index_staging, .data_size = runtime->index_data_size});
+			render_resources_t::get().enqueue_buffer_copy({.source = index_staging, .destination = internals->index_buffer, .size = runtime->index_data_size});
+			render_resources_t::get().release_resource(index_staging);
 
 			free_mesh_cpu_data(mem, *runtime);
 

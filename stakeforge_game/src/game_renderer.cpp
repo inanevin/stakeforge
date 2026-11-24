@@ -92,15 +92,21 @@ namespace sfg
 				.type		= command_type::graphics,
 				.debug_name = "game_gfx",
 			});
-			pfd.cmd_gfx_prepare		   = backend.create_command_buffer({
+
+			pfd.cmd_resources = backend.create_command_buffer({
+				.type		= command_type::graphics,
+				.debug_name = "resource_copies",
+			});
+
+			pfd.cmd_gfx_prepare = backend.create_command_buffer({
 				.type		= command_type::graphics,
 				.debug_name = "game_prep",
 			});
-			pfd.cmd_gfx_transit		   = backend.create_command_buffer({
+			pfd.cmd_gfx_transit = backend.create_command_buffer({
 				.type		= command_type::graphics,
 				.debug_name = "game_transit",
 			});
-			pfd.cmd_transfer		   = backend.create_command_buffer({
+			pfd.cmd_transfer	= backend.create_command_buffer({
 				.type		= command_type::transfer,
 				.debug_name = "game_xfer",
 			});
@@ -137,6 +143,7 @@ namespace sfg
 		{
 			per_frame_data_t& pfd = _pfd[frame_index];
 			backend.destroy_command_buffer(pfd.cmd_gfx);
+			backend.destroy_command_buffer(pfd.cmd_resources);
 			backend.destroy_command_buffer(pfd.cmd_gfx_prepare);
 			backend.destroy_command_buffer(pfd.cmd_gfx_transit);
 			backend.destroy_command_buffer(pfd.cmd_transfer);
@@ -169,6 +176,7 @@ namespace sfg
 		{
 			per_frame_data_t& pfd = _pfd[frame_index];
 			backend.destroy_command_buffer(pfd.cmd_gfx);
+			backend.destroy_command_buffer(pfd.cmd_resources);
 			backend.destroy_command_buffer(pfd.cmd_gfx_prepare);
 			backend.destroy_command_buffer(pfd.cmd_gfx_transit);
 			backend.destroy_command_buffer(pfd.cmd_transfer);
@@ -283,7 +291,12 @@ namespace sfg
 		if (!_minimized)
 			_world_controller->acquire_render_world();
 
-		render_resources.drain_requests(frame_index);
+		backend.reset_command_buffer(pfd.cmd_resources);
+		const bool resources_submitted = render_resources.drain_requests(frame_index, pfd.cmd_resources);
+		backend.close_command_buffer(pfd.cmd_resources);
+
+		if (resources_submitted)
+			backend.submit_commands(backend.get_queue_gfx(), &pfd.cmd_resources, 1);
 
 		const gfx_handle_t queue_gfx	  = backend.get_queue_gfx();
 		const gfx_handle_t queue_transfer = backend.get_queue_transfer();
@@ -299,7 +312,7 @@ namespace sfg
 
 		if (_minimized)
 		{
-			if (uploads_submitted)
+			if (uploads_submitted || resources_submitted)
 			{
 				pfd.semaphore_frame.value++;
 				backend.queue_signal(queue_gfx, &pfd.semaphore_frame.sem, &pfd.semaphore_frame.value, 1);

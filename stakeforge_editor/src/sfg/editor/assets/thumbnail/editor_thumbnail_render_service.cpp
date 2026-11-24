@@ -110,6 +110,11 @@ namespace sfg
 		_semaphore_transfer.sem = backend.create_semaphore();
 		_semaphore_readback.sem = backend.create_semaphore();
 
+		_cmd_resources = backend.create_command_buffer({
+			.type		= command_type::graphics,
+			.debug_name = "thumb_resource_copies",
+		});
+
 		_cmd_prepare = backend.create_command_buffer({
 			.type		= command_type::graphics,
 			.debug_name = "thumb_prep",
@@ -204,6 +209,8 @@ namespace sfg
 		backend.destroy_texture(_thumbnail_texture);
 		backend.destroy_resource(_thumbnail_readback);
 		backend.destroy_resource(_global_buffer);
+		backend.destroy_command_buffer(_cmd_resources);
+		_cmd_resources = {};
 		backend.destroy_command_buffer(_cmd_prepare);
 		backend.destroy_command_buffer(_cmd_transfer);
 		backend.destroy_command_buffer(_cmd_transit);
@@ -406,7 +413,12 @@ namespace sfg
 
 		render_resources_t& render_resources = render_resources_t::get();
 
-		render_resources.drain_requests(0);
+		backend.reset_command_buffer(_cmd_resources);
+		const bool resources_submitted = render_resources.drain_requests(0, _cmd_resources);
+		backend.close_command_buffer(_cmd_resources);
+
+		if (resources_submitted)
+			backend.submit_commands(backend.get_queue_gfx(), &_cmd_resources, 1);
 
 		texture_queue_t& texture_queue = render_resources.get_texture_upload_queue();
 

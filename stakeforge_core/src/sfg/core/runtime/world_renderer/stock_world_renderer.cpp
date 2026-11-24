@@ -89,6 +89,7 @@ namespace sfg
 		const stock_world_renderer_core_context_t& core	   = _render_context.get_core_context();
 
 		const gfx_handle_t commands[] = {
+			core.get_command_buffer_prepare(frame_index),
 			core.get_command_buffer_depth(frame_index),
 			core.get_command_buffer_gbuffer(frame_index),
 			core.get_command_buffer_clustered_lighting(frame_index),
@@ -202,6 +203,9 @@ namespace sfg
 		stock_world_renderer_shadow_context_t&	   shadow_context	  = ctx.get_core_context().get_shadow_context();
 		stock_world_renderer_reflection_context_t& reflection_context = ctx.get_core_context().get_reflection_context();
 
+		const gfx_handle_t cmd_prepare = ctx.get_core_context().get_command_buffer_prepare(frame_index);
+		backend.reset_command_buffer(cmd_prepare);
+
 		stock_world_renderer_util_t::prep_entity_buffer(ctx, snapshot, prep_data, interpolation_alpha, frame_index);
 		stock_world_renderer_util_t::prep_bone_buffer(ctx, snapshot, frame_index);
 		_render_context.get_gi_context().prepare(ctx, snapshot, prep_data, view, frame_index);
@@ -284,6 +288,9 @@ namespace sfg
 		stock_world_renderer_util_t::prep_debug_buffer(ctx, snapshot, frame_index);
 		stock_world_renderer_util_t::prep_render_queues(ctx, snapshot, prep_data, interpolation_alpha, frame_index);
 		stock_world_renderer_util_t::prep_render_pass_buffers(ctx, snapshot, prep_data, view, light_counts, frame_index);
+
+		backend.close_command_buffer(cmd_prepare);
+		backend.submit_commands(backend.get_queue_gfx(), &cmd_prepare, 1);
 
 		perf_metrics_t::update_world_visible_renderables_count(prep_data.visible_renderables_count);
 		perf_metrics_t::update_world_bone_count(static_cast<u32>(snapshot.bones.size()));

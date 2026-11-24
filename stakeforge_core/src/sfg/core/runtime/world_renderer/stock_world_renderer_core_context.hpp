@@ -171,6 +171,11 @@ namespace sfg
 			return _pfd[frame_index].cmd_post;
 		}
 
+		inline gfx_handle_t get_command_buffer_prepare(u8 frame_index) const
+		{
+			return _pfd[frame_index].cmd_prepare;
+		}
+
 		inline gfx_handle_t get_command_buffer_depth(u8 frame_index) const
 		{
 			return _pfd[frame_index].cmd_depth;
@@ -271,9 +276,29 @@ namespace sfg
 			return _pfd[frame_index].mapped_line_buffer;
 		}
 
+		inline gfx_handle_t get_line_staging(u8 frame_index) const
+		{
+			return _pfd[frame_index].line_staging;
+		}
+
+		inline gfx_handle_t get_line_buffer(u8 frame_index) const
+		{
+			return _pfd[frame_index].line_buffer;
+		}
+
 		inline u8* get_mapped_line_instance_buffer(u8 frame_index) const
 		{
 			return _pfd[frame_index].mapped_line_instance_buffer;
+		}
+
+		inline gfx_handle_t get_line_instance_staging(u8 frame_index) const
+		{
+			return _pfd[frame_index].line_instance_staging;
+		}
+
+		inline gfx_handle_t get_line_instance_buffer(u8 frame_index) const
+		{
+			return _pfd[frame_index].line_instance_buffer;
 		}
 
 		inline gpu_index_t get_line_buffer_index(u8 frame_index) const
@@ -541,9 +566,29 @@ namespace sfg
 			return _pfd[frame_index].mapped_entity_buffer;
 		}
 
+		inline gfx_handle_t get_entity_staging(u8 frame_index) const
+		{
+			return _pfd[frame_index].entity_staging;
+		}
+
+		inline gfx_handle_t get_entity_buffer(u8 frame_index) const
+		{
+			return _pfd[frame_index].entity_buffer;
+		}
+
 		inline u8* get_mapped_mesh_instance_buffer(u8 frame_index) const
 		{
 			return _pfd[frame_index].mapped_mesh_instance_buffer;
+		}
+
+		inline gfx_handle_t get_mesh_instance_staging(u8 frame_index) const
+		{
+			return _pfd[frame_index].mesh_instance_staging;
+		}
+
+		inline gfx_handle_t get_mesh_instance_buffer(u8 frame_index) const
+		{
+			return _pfd[frame_index].mesh_instance_buffer;
 		}
 
 		inline gpu_index_t get_mesh_instance_buffer_index(u8 frame_index) const
@@ -556,6 +601,16 @@ namespace sfg
 			return _pfd[frame_index].mapped_sprite_instance_buffer;
 		}
 
+		inline gfx_handle_t get_sprite_instance_staging(u8 frame_index) const
+		{
+			return _pfd[frame_index].sprite_instance_staging;
+		}
+
+		inline gfx_handle_t get_sprite_instance_buffer(u8 frame_index) const
+		{
+			return _pfd[frame_index].sprite_instance_buffer;
+		}
+
 		inline gpu_index_t get_sprite_instance_buffer_index(u8 frame_index) const
 		{
 			return _pfd[frame_index].sprite_instance_buffer_index;
@@ -564,6 +619,16 @@ namespace sfg
 		inline u8* get_mapped_particle_instance_buffer(u8 frame_index) const
 		{
 			return _pfd[frame_index].mapped_particle_instance_buffer;
+		}
+
+		inline gfx_handle_t get_particle_instance_staging(u8 frame_index) const
+		{
+			return _pfd[frame_index].particle_instance_staging;
+		}
+
+		inline gfx_handle_t get_particle_instance_buffer(u8 frame_index) const
+		{
+			return _pfd[frame_index].particle_instance_buffer;
 		}
 
 		inline gpu_index_t get_particle_instance_buffer_index(u8 frame_index) const
@@ -584,6 +649,16 @@ namespace sfg
 		inline u8* get_mapped_bone_buffer(u8 frame_index) const
 		{
 			return _pfd[frame_index].mapped_bone_buffer;
+		}
+
+		inline gfx_handle_t get_bone_staging(u8 frame_index) const
+		{
+			return _pfd[frame_index].bone_staging;
+		}
+
+		inline gfx_handle_t get_bone_buffer(u8 frame_index) const
+		{
+			return _pfd[frame_index].bone_buffer;
 		}
 
 		inline u8* get_mapped_light_buffer(u8 frame_index) const
@@ -694,6 +769,13 @@ namespace sfg
 
 		struct stock_world_renderer_core_context_frame_data_t
 		{
+			u8*			 mapped_entity_buffer					   = nullptr;
+			u8*			 mapped_mesh_instance_buffer			   = nullptr;
+			u8*			 mapped_sprite_instance_buffer			   = nullptr;
+			u8*			 mapped_particle_instance_buffer		   = nullptr;
+			u8*			 mapped_line_buffer						   = nullptr;
+			u8*			 mapped_line_instance_buffer			   = nullptr;
+			u8*			 mapped_bone_buffer						   = nullptr;
 			u8*			 mapped_debug_triangle_vertices			   = nullptr;
 			u8*			 mapped_debug_triangle_indices			   = nullptr;
 			gfx_handle_t debug_triangle_vertex_buffer			   = {};
@@ -709,15 +791,16 @@ namespace sfg
 			u8*			 mapped_deferred_lighting_render_pass_data = nullptr;
 			u8*			 mapped_fog_render_pass_data			   = nullptr;
 			u8*			 mapped_post_process_render_pass_data	   = nullptr;
-			u8*			 mapped_entity_buffer					   = nullptr;
-			u8*			 mapped_mesh_instance_buffer			   = nullptr;
-			u8*			 mapped_sprite_instance_buffer			   = nullptr;
-			u8*			 mapped_particle_instance_buffer		   = nullptr;
-			u8*			 mapped_line_instance_buffer			   = nullptr;
-			u8*			 mapped_line_buffer						   = nullptr;
 			u8*			 mapped_debug_texture_buffer			   = nullptr;
 			u8*			 mapped_light_buffer					   = nullptr;
-			u8*			 mapped_bone_buffer						   = nullptr;
+			gfx_handle_t entity_staging							   = {};
+			gfx_handle_t mesh_instance_staging					   = {};
+			gfx_handle_t sprite_instance_staging				   = {};
+			gfx_handle_t particle_instance_staging				   = {};
+			gfx_handle_t line_staging							   = {};
+			gfx_handle_t line_instance_staging					   = {};
+			gfx_handle_t bone_staging							   = {};
+			gfx_handle_t cmd_prepare							   = {};
 			gfx_handle_t cmd_depth								   = {};
 			gfx_handle_t cmd_gbuffer							   = {};
 			gfx_handle_t cmd_lighting							   = {};

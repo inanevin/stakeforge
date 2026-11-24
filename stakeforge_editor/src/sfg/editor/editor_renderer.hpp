@@ -58,6 +58,7 @@ namespace sfg
 			semaphore_data_t semaphore_world	= {};
 			gfx_handle_t	 cmd_gfx			= {};
 			gfx_handle_t	 cmd_gfx_prepare	= {};
+			gfx_handle_t	 cmd_resources		= {};
 			gfx_handle_t	 cmd_gfx_transit	= {};
 			gfx_handle_t	 cmd_transfer		= {};
 			gfx_handle_t	 global_buffer		= {};

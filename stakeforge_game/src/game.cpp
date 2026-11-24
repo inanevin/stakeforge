@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include <sfg/core/data/istream.hpp>
 #include <sfg/core/data/vector.hpp>
+#include <sfg/core/gfx/backend/backend.hpp>
 #include <sfg/core/input/input_mappings.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/file_system.hpp>
@@ -173,8 +174,8 @@ namespace sfg
 		if (!load_package_resources())
 			return false;
 
+		gfx_backend& backend = gfx_backend::get();
 		render_resources_t::get().drain_requests(0x80);
-
 		vector_t<monitor_info_t> monitors = {};
 		process::get_all_monitors(monitors);
 		SFG_ASSERT(!monitors.empty());
@@ -390,7 +391,6 @@ namespace sfg
 		const bool	loaded	  = _world_controller.load_world_by_name_hash(name_hash);
 
 		resource_manager_t::get().flush();
-		render_resources_t::get().drain_requests(0x80);
 		_renderer.start();
 
 		return loaded;

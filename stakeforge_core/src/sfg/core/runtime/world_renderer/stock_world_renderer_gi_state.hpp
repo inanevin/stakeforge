@@ -77,37 +77,39 @@ namespace sfg
 		static_assert(offsetof(prepare_data_t, previous_entities) == 72);
 		static_assert(offsetof(prepare_data_t, previous_bones) == 80);
 
-		hash_map_t<entity_guid_t, entity_history_t>		   entity_history							   = {};
-		vector_t<stock_world_renderer_gpu_bone_previous_t> bone_history								   = {};
-		u8*												   mapped_previous_entities[BACK_BUFFER_COUNT] = {};
-		u8*												   mapped_previous_bones[BACK_BUFFER_COUNT]	   = {};
-		gfx_handle_t									   previous_entities[BACK_BUFFER_COUNT]		   = {};
-		gfx_handle_t									   previous_bones[BACK_BUFFER_COUNT]		   = {};
-		mat4x4_t										   previous_view							   = mat4x4_t::identity;
-		mat4x4_t										   previous_projection						   = mat4x4_t::identity;
-		vector_t<instance_t>							   instances								   = {};
-		hash_map_t<u64, u32>							   instance_indices							   = {};
-		brixelizer_gi_backend_t							   gi										   = {};
-		u8*												   mapped_constants[BACK_BUFFER_COUNT]		   = {};
-		world_gi_settings_t								   settings									   = {};
-		gfx_handle_t									   commands[BACK_BUFFER_COUNT]				   = {};
-		gfx_handle_t									   history_commands[BACK_BUFFER_COUNT]		   = {};
-		gfx_handle_t									   constants[BACK_BUFFER_COUNT]				   = {};
-		gfx_handle_t									   normals									   = {};
-		gfx_handle_t									   motion									   = {};
-		gfx_handle_t									   history_depth							   = {};
-		gfx_handle_t									   history_normals							   = {};
-		gfx_handle_t									   history_light							   = {};
-		gfx_handle_t									   diffuse									   = {};
-		gfx_handle_t									   specular									   = {};
-		gfx_handle_t									   environment								   = {};
-		gfx_handle_t									   environment_source						   = {};
-		u32												   environment_capture_revision				   = 0;
-		entity_id_t										   camera_id								   = NULL_ENTITY_ID;
-		vec2u16_t										   size										   = vec2u16_t::zero;
-		u32												   frame									   = 0;
-		bool											   gi_initialized							   = false;
-		bool											   history_valid							   = false;
+		hash_map_t<entity_guid_t, entity_history_t>		   entity_history								= {};
+		vector_t<stock_world_renderer_gpu_bone_previous_t> bone_history									= {};
+		u8*												   mapped_previous_entities[BACK_BUFFER_COUNT]	= {};
+		u8*												   mapped_previous_bones[BACK_BUFFER_COUNT]		= {};
+		gfx_handle_t									   previous_entities_staging[BACK_BUFFER_COUNT] = {};
+		gfx_handle_t									   previous_bones_staging[BACK_BUFFER_COUNT]	= {};
+		gfx_handle_t									   previous_entities[BACK_BUFFER_COUNT]			= {};
+		gfx_handle_t									   previous_bones[BACK_BUFFER_COUNT]			= {};
+		mat4x4_t										   previous_view								= mat4x4_t::identity;
+		mat4x4_t										   previous_projection							= mat4x4_t::identity;
+		vector_t<instance_t>							   instances									= {};
+		hash_map_t<u64, u32>							   instance_indices								= {};
+		brixelizer_gi_backend_t							   gi											= {};
+		u8*												   mapped_constants[BACK_BUFFER_COUNT]			= {};
+		world_gi_settings_t								   settings										= {};
+		gfx_handle_t									   commands[BACK_BUFFER_COUNT]					= {};
+		gfx_handle_t									   history_commands[BACK_BUFFER_COUNT]			= {};
+		gfx_handle_t									   constants[BACK_BUFFER_COUNT]					= {};
+		gfx_handle_t									   normals										= {};
+		gfx_handle_t									   motion										= {};
+		gfx_handle_t									   history_depth								= {};
+		gfx_handle_t									   history_normals								= {};
+		gfx_handle_t									   history_light								= {};
+		gfx_handle_t									   diffuse										= {};
+		gfx_handle_t									   specular										= {};
+		gfx_handle_t									   environment									= {};
+		gfx_handle_t									   environment_source							= {};
+		u32												   environment_capture_revision					= 0;
+		entity_id_t										   camera_id									= NULL_ENTITY_ID;
+		vec2u16_t										   size											= vec2u16_t::zero;
+		u32												   frame										= 0;
+		bool											   gi_initialized								= false;
+		bool											   history_valid								= false;
 
 		// -----------------------------------------------------------------------------
 		// lifetime
@@ -121,7 +123,7 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		gfx_handle_t prepare_environment(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, gfx_handle_t command, gfx_handle_t shader);
-		void		 prepare_motion(const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index);
+		void		 prepare_motion(const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index, gfx_handle_t command);
 		bool		 update_instances(const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data);
 
 	private:

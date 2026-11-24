@@ -123,6 +123,7 @@ namespace sfg
 		semaphore_data_t						 _semaphore_transfer = {};
 		semaphore_data_t						 _semaphore_readback = {};
 		gfx_handle_t							 _cmd_prepare		 = {};
+		gfx_handle_t							 _cmd_resources		 = {};
 		gfx_handle_t							 _cmd_transfer		 = {};
 		gfx_handle_t							 _cmd_transit		 = {};
 		gfx_handle_t							 _cmd_resolve		 = {};

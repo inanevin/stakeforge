@@ -3,6 +3,7 @@
 #include "render_resources.hpp"
 #include "render_resources_util.hpp"
 #include "core/gfx/backend/backend.hpp"
+#include "core/gfx/common/commands.hpp"
 #include "core/gfx/util/gfx_util.hpp"
 #include "core/io/assert.hpp"
 #include "core/memory/memory.hpp"
@@ -80,6 +81,7 @@ namespace sfg
 		release_texture(_brdf_lut);
 		release_resource(_brdf_lut_staging);
 
+		gfx_backend& backend = gfx_backend::get();
 		drain_requests(0x80);
 
 		for (request_t& request : _pending_texture_region_data_uploads)
@@ -87,8 +89,6 @@ namespace sfg
 
 		_pending_texture_region_data_uploads.resize(0);
 		get_texture_upload_queue().uninit();
-
-		gfx_backend& backend = gfx_backend::get();
 
 		++_retirement_semaphore.value;
 		backend.queue_signal(backend.get_queue_gfx(), &_retirement_semaphore.sem, &_retirement_semaphore.value, 1);
@@ -397,6 +397,23 @@ namespace sfg
 		_request_q.enqueue({.kind = request_kind_e::data_upload, .resource = desc.resource, .data = copy, .dst_offset = desc.dst_offset, .data_size = desc.data_size});
 	}
 
+	void render_resources_t::enqueue_buffer_copy(const render_buffer_copy_desc_t& desc)
+	{
+		SFG_ASSERT(is_main_thread() || !SFG_IS_RENDER_RUNNING());
+		SFG_ASSERT(!desc.source.is_null());
+		SFG_ASSERT(!desc.destination.is_null());
+		SFG_ASSERT(desc.size != 0);
+
+		_request_q.enqueue({
+			.kind		= request_kind_e::buffer_copy,
+			.src_buffer = desc.source,
+			.resource	= desc.destination,
+			.src_offset = desc.source_offset,
+			.dst_offset = desc.destination_offset,
+			.data_size	= desc.size,
+		});
+	}
+
 	void render_resources_t::enqueue_material_parameter_update(const render_material_parameter_update_desc_t& desc)
 	{
 		SFG_ASSERT(is_main_thread() || !SFG_IS_RENDER_RUNNING());
@@ -481,7 +498,7 @@ namespace sfg
 		return get_render_thread_resource_entry(_rt_samplers, handle).gpu_index;
 	}
 
-	void render_resources_t::drain_requests(u8 frame_index)
+	bool render_resources_t::drain_requests(u8 frame_index, gfx_handle_t command)
 	{
 		ZoneScoped;
 
@@ -516,6 +533,9 @@ namespace sfg
 		}
 
 		gfx_backend& backend = gfx_backend::get();
+
+		SFG_ASSERT(!command.is_null());
+		bool copies_recorded = false;
 
 		release_retired_resources(false);
 
@@ -611,6 +631,24 @@ namespace sfg
 				SFG_FREE(req.data);
 				break;
 			}
+			case request_kind_e::buffer_copy: {
+
+				// drain requests during init and uninit.
+				if (!command.is_null())
+				{
+					backend.cmd_copy_resource_region(command,
+													 {
+														 .source	  = get_render_thread_resource_entry(_rt_resources, req.src_buffer).hw_handle,
+														 .destination = get_render_thread_resource_entry(_rt_resources, req.resource).hw_handle,
+														 .dst_offset  = req.dst_offset,
+														 .src_offset  = req.src_offset,
+														 .size		  = req.data_size,
+													 });
+				}
+
+				copies_recorded = true;
+				break;
+			}
 			case request_kind_e::destroy_resource:
 			case request_kind_e::destroy_texture:
 			case request_kind_e::destroy_sampler:
@@ -640,7 +678,7 @@ namespace sfg
 		}
 
 		if (frame_index == 0x80)
-			return;
+			return copies_recorded;
 
 		SFG_ASSERT(frame_index < BACK_BUFFER_COUNT);
 
@@ -722,6 +760,8 @@ namespace sfg
 				++i;
 			}
 		}
+
+		return copies_recorded;
 	}
 
 	void render_resources_t::drain_destroy_requests()

@@ -71,15 +71,21 @@ namespace sfg
 				.type		= command_type::graphics,
 				.debug_name = "editor_gfx",
 			});
-			pfd.cmd_gfx_prepare		   = backend.create_command_buffer({
+
+			pfd.cmd_resources = backend.create_command_buffer({
+				.type		= command_type::graphics,
+				.debug_name = "resource_copies",
+			});
+
+			pfd.cmd_gfx_prepare = backend.create_command_buffer({
 				.type		= command_type::graphics,
 				.debug_name = "editor_prep",
 			});
-			pfd.cmd_gfx_transit		   = backend.create_command_buffer({
+			pfd.cmd_gfx_transit = backend.create_command_buffer({
 				.type		= command_type::graphics,
 				.debug_name = "editor_transit",
 			});
-			pfd.cmd_transfer		   = backend.create_command_buffer({
+			pfd.cmd_transfer	= backend.create_command_buffer({
 				.type		= command_type::transfer,
 				.debug_name = "editor_xfer",
 			});
@@ -119,6 +125,7 @@ namespace sfg
 
 			backend.destroy_resource(pfd.global_buffer);
 			backend.destroy_command_buffer(pfd.cmd_gfx);
+			backend.destroy_command_buffer(pfd.cmd_resources);
 			backend.destroy_command_buffer(pfd.cmd_gfx_prepare);
 			backend.destroy_command_buffer(pfd.cmd_gfx_transit);
 			backend.destroy_command_buffer(pfd.cmd_transfer);
@@ -287,7 +294,12 @@ namespace sfg
 
 		/* render res */
 
-		render_resources_t::get().drain_requests(_frame_index);
+		backend.reset_command_buffer(pfd.cmd_resources);
+		const bool resources_submitted = render_resources_t::get().drain_requests(_frame_index, pfd.cmd_resources);
+		backend.close_command_buffer(pfd.cmd_resources);
+
+		if (resources_submitted)
+			backend.submit_commands(backend.get_queue_gfx(), &pfd.cmd_resources, 1);
 
 		/* graphics & transfer */
 
@@ -311,7 +323,7 @@ namespace sfg
 
 		if (render_targets.empty())
 		{
-			if (uploads_submitted)
+			if (uploads_submitted || resources_submitted)
 			{
 				pfd.semaphore_frame.value++;
 				backend.queue_signal(queue_gfx, &pfd.semaphore_frame.sem, &pfd.semaphore_frame.value, 1);
@@ -432,12 +444,17 @@ namespace sfg
 		_world_controller = nullptr;
 
 		render_resources_t& render_resources = render_resources_t::get();
-		render_resources.drain_requests(_frame_index);
+		gfx_backend&		backend			 = gfx_backend::get();
+		per_frame_data_t&	pfd				 = _pfd[_frame_index];
+		const gfx_handle_t	queue_gfx		 = backend.get_queue_gfx();
+		backend.reset_command_buffer(pfd.cmd_resources);
+		const bool resources_submitted = render_resources.drain_requests(_frame_index, pfd.cmd_resources);
+		backend.close_command_buffer(pfd.cmd_resources);
 
-		gfx_backend&	   backend	 = gfx_backend::get();
-		per_frame_data_t&  pfd		 = _pfd[_frame_index];
-		const gfx_handle_t queue_gfx = backend.get_queue_gfx();
-		const bool		   submitted = render_resources.get_texture_upload_queue().submit({
+		if (resources_submitted)
+			backend.submit_commands(queue_gfx, &pfd.cmd_resources, 1);
+
+		const bool submitted = render_resources.get_texture_upload_queue().submit({
 			.queue_gfx		= queue_gfx,
 			.queue_transfer = backend.get_queue_transfer(),
 			.cmd_prepare	= pfd.cmd_gfx_prepare,
@@ -446,7 +463,7 @@ namespace sfg
 			.semaphore		= &pfd.semaphore_transfer,
 		});
 
-		if (submitted)
+		if (submitted || resources_submitted)
 		{
 			pfd.semaphore_frame.value++;
 			backend.queue_signal(queue_gfx, &pfd.semaphore_frame.sem, &pfd.semaphore_frame.value, 1);

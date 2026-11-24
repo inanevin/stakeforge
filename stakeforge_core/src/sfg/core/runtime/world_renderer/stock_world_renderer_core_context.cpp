@@ -122,7 +122,7 @@ namespace sfg
 		entity_buffer_desc.size			   = static_cast<u32>(sizeof(stock_world_renderer_gpu_entity_t) * config.entity_max);
 		entity_buffer_desc.structure_size  = static_cast<u32>(sizeof(stock_world_renderer_gpu_entity_t));
 		entity_buffer_desc.structure_count = config.entity_max;
-		entity_buffer_desc.flags		   = resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible;
+		entity_buffer_desc.flags		   = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
 		entity_buffer_desc.set_name("world_entity_buffer");
 
 		const u64 mesh_instance_count = get_mesh_instance_max();
@@ -133,7 +133,7 @@ namespace sfg
 			.size			 = static_cast<u32>(sizeof(stock_world_renderer_draw_mesh_instance_gpu_t) * mesh_instance_count),
 			.structure_size	 = sizeof(stock_world_renderer_draw_mesh_instance_gpu_t),
 			.structure_count = static_cast<u32>(mesh_instance_count),
-			.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible,
+			.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only,
 		};
 
 		mesh_instance_buffer_desc.set_name("world_mesh_instance_buffer");
@@ -143,21 +143,21 @@ namespace sfg
 		sprite_instance_buffer_desc.size			= static_cast<u32>(sizeof(stock_world_renderer_draw_sprite_instance_gpu_t) * sprite_instance_count);
 		sprite_instance_buffer_desc.structure_size	= static_cast<u32>(sizeof(stock_world_renderer_draw_sprite_instance_gpu_t));
 		sprite_instance_buffer_desc.structure_count = sprite_instance_count;
-		sprite_instance_buffer_desc.flags			= resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible;
+		sprite_instance_buffer_desc.flags			= resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
 		sprite_instance_buffer_desc.set_name("world_sprite_instance_buffer");
 
 		resource_desc_t line_buffer_desc = {};
 		line_buffer_desc.size			 = static_cast<u32>(sizeof(stock_world_renderer_line_t)) * std::max(config.line_max, 1u);
 		line_buffer_desc.structure_size	 = sizeof(stock_world_renderer_line_t);
 		line_buffer_desc.structure_count = std::max(config.line_max, 1u);
-		line_buffer_desc.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible;
+		line_buffer_desc.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
 		line_buffer_desc.set_name("stock_world_renderer_lines");
 
 		resource_desc_t line_instance_buffer_desc = {};
 		line_instance_buffer_desc.size			  = sizeof(u32) * get_line_instance_max();
 		line_instance_buffer_desc.structure_size  = sizeof(u32);
 		line_instance_buffer_desc.structure_count = get_line_instance_max();
-		line_instance_buffer_desc.flags			  = resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible;
+		line_instance_buffer_desc.flags			  = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
 		line_instance_buffer_desc.set_name("stock_world_renderer_line_instances");
 
 		resource_desc_t particle_instance_buffer_desc = {};
@@ -165,7 +165,7 @@ namespace sfg
 		particle_instance_buffer_desc.size			  = static_cast<u32>(sizeof(stock_world_renderer_draw_particle_instance_gpu_t) * particle_instance_count);
 		particle_instance_buffer_desc.structure_size  = static_cast<u32>(sizeof(stock_world_renderer_draw_particle_instance_gpu_t));
 		particle_instance_buffer_desc.structure_count = particle_instance_count;
-		particle_instance_buffer_desc.flags			  = resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible;
+		particle_instance_buffer_desc.flags			  = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
 		particle_instance_buffer_desc.set_name("stock_world_renderer_particle_instance_buffer");
 
 		resource_desc_t debug_texture_buffer_desc = {};
@@ -179,7 +179,7 @@ namespace sfg
 		bone_buffer_desc.size			 = static_cast<u32>(sizeof(stock_world_renderer_gpu_bone_t) * config.bone_max);
 		bone_buffer_desc.structure_size	 = static_cast<u32>(sizeof(stock_world_renderer_gpu_bone_t));
 		bone_buffer_desc.structure_count = config.bone_max;
-		bone_buffer_desc.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible;
+		bone_buffer_desc.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
 		bone_buffer_desc.set_name("world_bone_buffer");
 
 		resource_desc_t light_buffer_desc  = {};
@@ -261,6 +261,12 @@ namespace sfg
 			SFG_ASSERT(_pfd[i].bone_buffer.is_null());
 			SFG_ASSERT(_pfd[i].light_buffer.is_null());
 
+			_pfd[i].cmd_prepare = backend.create_command_buffer({
+				.type			= command_type::graphics,
+				.debug_name		= "world_prepare",
+				.record_timings = config.record_timings,
+			});
+
 			_pfd[i].cmd_depth = backend.create_command_buffer({
 				.type			= command_type::graphics,
 				.debug_name		= "world_depth",
@@ -335,6 +341,48 @@ namespace sfg
 			_pfd[i].bone_buffer	 = backend.create_resource(bone_buffer_desc);
 			_pfd[i].light_buffer = backend.create_resource(light_buffer_desc);
 
+			_pfd[i].entity_staging = backend.create_resource({
+				.size		= entity_buffer_desc.size,
+				.flags		= resource_flags::rf_cpu_visible,
+				.debug_name = "world_entity_staging",
+			});
+
+			_pfd[i].mesh_instance_staging = backend.create_resource({
+				.size		= mesh_instance_buffer_desc.size,
+				.flags		= resource_flags::rf_cpu_visible,
+				.debug_name = "world_mesh_instance_staging",
+			});
+
+			_pfd[i].sprite_instance_staging = backend.create_resource({
+				.size		= sprite_instance_buffer_desc.size,
+				.flags		= resource_flags::rf_cpu_visible,
+				.debug_name = "world_sprite_instance_staging",
+			});
+
+			_pfd[i].particle_instance_staging = backend.create_resource({
+				.size		= particle_instance_buffer_desc.size,
+				.flags		= resource_flags::rf_cpu_visible,
+				.debug_name = "world_particle_instance_staging",
+			});
+
+			_pfd[i].line_staging = backend.create_resource({
+				.size		= line_buffer_desc.size,
+				.flags		= resource_flags::rf_cpu_visible,
+				.debug_name = "world_line_staging",
+			});
+
+			_pfd[i].line_instance_staging = backend.create_resource({
+				.size		= line_instance_buffer_desc.size,
+				.flags		= resource_flags::rf_cpu_visible,
+				.debug_name = "world_line_instance_staging",
+			});
+
+			_pfd[i].bone_staging = backend.create_resource({
+				.size		= bone_buffer_desc.size,
+				.flags		= resource_flags::rf_cpu_visible,
+				.debug_name = "world_bone_staging",
+			});
+
 			if (debug_draw_config.texture_max_count > 0)
 			{
 				_pfd[i].debug_texture_buffer = backend.create_resource(debug_texture_buffer_desc);
@@ -342,18 +390,19 @@ namespace sfg
 				_pfd[i].debug_texture_buffer_index = backend.get_resource_gpu_index(_pfd[i].debug_texture_buffer);
 			}
 
+			backend.map_resource(_pfd[i].entity_staging, _pfd[i].mapped_entity_buffer);
+			backend.map_resource(_pfd[i].mesh_instance_staging, _pfd[i].mapped_mesh_instance_buffer);
+			backend.map_resource(_pfd[i].sprite_instance_staging, _pfd[i].mapped_sprite_instance_buffer);
+			backend.map_resource(_pfd[i].particle_instance_staging, _pfd[i].mapped_particle_instance_buffer);
+			backend.map_resource(_pfd[i].line_staging, _pfd[i].mapped_line_buffer);
+			backend.map_resource(_pfd[i].line_instance_staging, _pfd[i].mapped_line_instance_buffer);
+			backend.map_resource(_pfd[i].bone_staging, _pfd[i].mapped_bone_buffer);
+
 			backend.map_resource(_pfd[i].view_render_pass_data, _pfd[i].mapped_view_render_pass_data);
 			backend.map_resource(_pfd[i].lighting_render_pass_data, _pfd[i].mapped_lighting_render_pass_data);
 			backend.map_resource(_pfd[i].fog_render_pass_data, _pfd[i].mapped_fog_render_pass_data);
 			backend.map_resource(_pfd[i].deferred_lighting_render_pass_data, _pfd[i].mapped_deferred_lighting_render_pass_data);
 			backend.map_resource(_pfd[i].post_process_render_pass_data, _pfd[i].mapped_post_process_render_pass_data);
-			backend.map_resource(_pfd[i].entity_buffer, _pfd[i].mapped_entity_buffer);
-			backend.map_resource(_pfd[i].mesh_instance_buffer, _pfd[i].mapped_mesh_instance_buffer);
-			backend.map_resource(_pfd[i].sprite_instance_buffer, _pfd[i].mapped_sprite_instance_buffer);
-			backend.map_resource(_pfd[i].particle_instance_buffer, _pfd[i].mapped_particle_instance_buffer);
-			backend.map_resource(_pfd[i].line_buffer, _pfd[i].mapped_line_buffer);
-			backend.map_resource(_pfd[i].line_instance_buffer, _pfd[i].mapped_line_instance_buffer);
-			backend.map_resource(_pfd[i].bone_buffer, _pfd[i].mapped_bone_buffer);
 			backend.map_resource(_pfd[i].light_buffer, _pfd[i].mapped_light_buffer);
 
 			_pfd[i].view_render_pass_data_index				 = backend.get_resource_gpu_index(_pfd[i].view_render_pass_data);
@@ -478,6 +527,28 @@ namespace sfg
 			backend.destroy_resource(_pfd[i].fog_render_pass_data);
 			backend.destroy_resource(_pfd[i].deferred_lighting_render_pass_data);
 			backend.destroy_resource(_pfd[i].post_process_render_pass_data);
+			backend.destroy_resource(_pfd[i].entity_staging);
+			_pfd[i].entity_staging		 = {};
+			_pfd[i].mapped_entity_buffer = nullptr;
+			backend.destroy_resource(_pfd[i].mesh_instance_staging);
+			_pfd[i].mesh_instance_staging		= {};
+			_pfd[i].mapped_mesh_instance_buffer = nullptr;
+			backend.destroy_resource(_pfd[i].sprite_instance_staging);
+			_pfd[i].sprite_instance_staging		  = {};
+			_pfd[i].mapped_sprite_instance_buffer = nullptr;
+			backend.destroy_resource(_pfd[i].particle_instance_staging);
+			_pfd[i].particle_instance_staging		= {};
+			_pfd[i].mapped_particle_instance_buffer = nullptr;
+			backend.destroy_resource(_pfd[i].line_staging);
+			_pfd[i].line_staging	   = {};
+			_pfd[i].mapped_line_buffer = nullptr;
+			backend.destroy_resource(_pfd[i].line_instance_staging);
+			_pfd[i].line_instance_staging		= {};
+			_pfd[i].mapped_line_instance_buffer = nullptr;
+			backend.destroy_resource(_pfd[i].bone_staging);
+			_pfd[i].bone_staging	   = {};
+			_pfd[i].mapped_bone_buffer = nullptr;
+
 			backend.destroy_resource(_pfd[i].entity_buffer);
 			backend.destroy_resource(_pfd[i].mesh_instance_buffer);
 			backend.destroy_resource(_pfd[i].sprite_instance_buffer);
@@ -510,6 +581,8 @@ namespace sfg
 			if (_debug_draw_config.texture_max_count > 0)
 				backend.destroy_resource(_pfd[i].debug_texture_buffer);
 
+			backend.destroy_command_buffer(_pfd[i].cmd_prepare);
+			_pfd[i].cmd_prepare = {};
 			backend.destroy_command_buffer(_pfd[i].cmd_depth);
 			backend.destroy_command_buffer(_pfd[i].cmd_gbuffer);
 			backend.destroy_command_buffer(_pfd[i].cmd_lighting);
@@ -544,14 +617,7 @@ namespace sfg
 			_pfd[i].mapped_fog_render_pass_data				  = nullptr;
 			_pfd[i].mapped_deferred_lighting_render_pass_data = nullptr;
 			_pfd[i].mapped_post_process_render_pass_data	  = nullptr;
-			_pfd[i].mapped_entity_buffer					  = nullptr;
-			_pfd[i].mapped_mesh_instance_buffer				  = nullptr;
-			_pfd[i].mapped_sprite_instance_buffer			  = nullptr;
-			_pfd[i].mapped_particle_instance_buffer			  = nullptr;
-			_pfd[i].mapped_line_buffer						  = nullptr;
-			_pfd[i].mapped_line_instance_buffer				  = nullptr;
 			_pfd[i].mapped_debug_texture_buffer				  = nullptr;
-			_pfd[i].mapped_bone_buffer						  = nullptr;
 			_pfd[i].mapped_light_buffer						  = nullptr;
 			_pfd[i].mapped_debug_line_data					  = nullptr;
 			_pfd[i].mapped_debug_line_vertices				  = nullptr;

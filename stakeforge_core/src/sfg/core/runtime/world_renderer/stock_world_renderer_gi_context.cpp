@@ -158,7 +158,7 @@ namespace sfg
 			_state->history_valid = false;
 
 		_state->camera_id = snapshot.post_process.camera_id;
-		_state->prepare_motion(snapshot, prep_data, frame_index);
+		_state->prepare_motion(snapshot, prep_data, frame_index, ctx.get_core_context().get_command_buffer_prepare(frame_index));
 
 		const stock_world_renderer_gi_state_t::prepare_data_t data{
 			.previous_view_proj = _state->history_valid ? _state->previous_projection * _state->previous_view : view.view_proj,

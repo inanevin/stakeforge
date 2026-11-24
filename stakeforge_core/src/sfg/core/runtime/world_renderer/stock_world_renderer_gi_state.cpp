@@ -87,7 +87,7 @@ namespace sfg
 				.size			 = static_cast<u32>(sizeof(stock_world_renderer_gpu_entity_previous_t)) * entity_capacity,
 				.structure_size	 = sizeof(stock_world_renderer_gpu_entity_previous_t),
 				.structure_count = entity_capacity,
-				.flags			 = rf_storage_buffer | rf_cpu_visible,
+				.flags			 = rf_storage_buffer | rf_gpu_only,
 				.debug_name		 = "gi_previous_entities",
 			};
 
@@ -103,7 +103,7 @@ namespace sfg
 				.size			 = static_cast<u32>(sizeof(stock_world_renderer_gpu_bone_previous_t)) * bone_capacity,
 				.structure_size	 = sizeof(stock_world_renderer_gpu_bone_previous_t),
 				.structure_count = bone_capacity,
-				.flags			 = rf_storage_buffer | rf_cpu_visible,
+				.flags			 = rf_storage_buffer | rf_gpu_only,
 				.debug_name		 = "gi_previous_bones",
 			};
 
@@ -115,8 +115,20 @@ namespace sfg
 				return false;
 			}
 
-			backend.map_resource(previous_entities[i], mapped_previous_entities[i]);
-			backend.map_resource(previous_bones[i], mapped_previous_bones[i]);
+			previous_entities_staging[i] = backend.create_resource({
+				.size		= entity_desc.size,
+				.flags		= rf_cpu_visible,
+				.debug_name = "gi_previous_entities_staging",
+			});
+
+			previous_bones_staging[i] = backend.create_resource({
+				.size		= bone_desc.size,
+				.flags		= rf_cpu_visible,
+				.debug_name = "gi_previous_bones_staging",
+			});
+
+			backend.map_resource(previous_entities_staging[i], mapped_previous_entities[i]);
+			backend.map_resource(previous_bones_staging[i], mapped_previous_bones[i]);
 		}
 
 		normals			= create_texture(format_e::r16g16b16a16_sfloat, "gi_normals");
@@ -219,6 +231,12 @@ namespace sfg
 			if (!constants[i].is_null())
 				backend.destroy_resource(constants[i]);
 
+			if (!previous_entities_staging[i].is_null())
+				backend.destroy_resource(previous_entities_staging[i]);
+
+			if (!previous_bones_staging[i].is_null())
+				backend.destroy_resource(previous_bones_staging[i]);
+
 			if (!previous_entities[i].is_null())
 				backend.destroy_resource(previous_entities[i]);
 
@@ -227,7 +245,7 @@ namespace sfg
 		}
 	}
 
-	void stock_world_renderer_gi_state_t::prepare_motion(const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index)
+	void stock_world_renderer_gi_state_t::prepare_motion(const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index, gfx_handle_t command)
 	{
 		ZoneScoped;
 
@@ -276,6 +294,26 @@ namespace sfg
 				entity_history.erase(it++);
 			else
 				++it;
+		}
+
+		if (!snapshot.entities.empty())
+		{
+			gfx_backend::get().cmd_copy_resource_region(command,
+														{
+															.source		 = previous_entities_staging[frame_index],
+															.destination = previous_entities[frame_index],
+															.size		 = sizeof(stock_world_renderer_gpu_entity_previous_t) * snapshot.entities.size(),
+														});
+		}
+
+		if (!snapshot.bones.empty())
+		{
+			gfx_backend::get().cmd_copy_resource_region(command,
+														{
+															.source		 = previous_bones_staging[frame_index],
+															.destination = previous_bones[frame_index],
+															.size		 = sizeof(stock_world_renderer_gpu_bone_previous_t) * snapshot.bones.size(),
+														});
 		}
 	}
 

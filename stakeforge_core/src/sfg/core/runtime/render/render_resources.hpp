@@ -89,6 +89,15 @@ namespace sfg
 		u32						 data_size	= 0;
 	};
 
+	struct render_buffer_copy_desc_t
+	{
+		u64						 source_offset		= 0;
+		u64						 destination_offset = 0;
+		render_resource_handle_t source				= {};
+		render_resource_handle_t destination		= {};
+		u32						 size				= 0;
+	};
+
 	struct render_material_parameter_update_desc_t
 	{
 		sid_t					 material							  = NULL_SID;
@@ -142,6 +151,7 @@ namespace sfg
 		void enqueue_texture_region_data_upload(const render_texture_region_data_upload_desc_t& desc);
 		void enqueue_replace_texture(const render_texture_replace_desc_t& desc);
 		void enqueue_data_upload(const render_data_upload_desc_t& desc);
+		void enqueue_buffer_copy(const render_buffer_copy_desc_t& desc);
 		void enqueue_material_parameter_update(const render_material_parameter_update_desc_t& desc);
 
 		// -----------------------------------------------------------------------------
@@ -149,7 +159,7 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		void recycle_handles();
-		void drain_requests(u8 frame_index);
+		bool drain_requests(u8 frame_index, gfx_handle_t command = {});
 		void drain_destroy_requests();
 
 		// -----------------------------------------------------------------------------
@@ -209,6 +219,7 @@ namespace sfg
 			texture_region_data_upload,
 			replace_texture,
 			data_upload,
+			buffer_copy,
 			destroy_resource,
 			destroy_texture,
 			destroy_sampler,

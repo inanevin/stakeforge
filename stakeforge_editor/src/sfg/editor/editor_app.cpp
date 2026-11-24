@@ -37,6 +37,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_splash_screen.hpp"
 #include "editor/world/editor_world.hpp"
 #include <sfg/core/data/vector.hpp>
+#include <sfg/core/gfx/backend/backend.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/error_reporting.hpp>
@@ -117,6 +118,7 @@ namespace sfg
 			return false;
 		}
 
+		gfx_backend& backend = gfx_backend::get();
 		render_resources_t::get().drain_requests(0x80);
 		resource_manager_t::get().flush();
 
