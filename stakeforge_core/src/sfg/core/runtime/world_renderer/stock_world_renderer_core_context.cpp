@@ -793,7 +793,7 @@ namespace sfg
 		gbuffer_orm_desc.set_name("gbuffer_orm");
 
 		texture_desc_t gbuffer_emissive_desc = {};
-		gbuffer_emissive_desc.texture_format = format_e::r16g16b16a16_sfloat;
+		gbuffer_emissive_desc.texture_format = format_e::r11g11b10_sfloat;
 		gbuffer_emissive_desc.initial_states = resource_state_ps_resource;
 		gbuffer_emissive_desc.size			 = size;
 		gbuffer_emissive_desc.flags			 = texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d;

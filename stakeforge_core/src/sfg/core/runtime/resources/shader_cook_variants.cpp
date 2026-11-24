@@ -137,7 +137,7 @@ namespace sfg
 				add_attachment(desc, format_e::r8g8b8a8_srgb, blend_attachments_t::get_none());
 				add_attachment(desc, format_e::r10g0b10a2_unorm, blend_attachments_t::get_none());
 				add_attachment(desc, format_e::r8g8b8a8_unorm, blend_attachments_t::get_none());
-				add_attachment(desc, format_e::r16g16b16a16_sfloat, blend_attachments_t::get_none());
+				add_attachment(desc, format_e::r11g11b10_sfloat, blend_attachments_t::get_none());
 
 				if (flags.is_set(shader_variant_flags_gi))
 					add_attachment(desc, format_e::r16g16_sfloat, blend_attachments_t::get_none());
@@ -197,7 +197,7 @@ namespace sfg
 				add_attachment(desc, format_e::r8g8b8a8_srgb, blend_attachments_t::get_none());
 				add_attachment(desc, format_e::r10g0b10a2_unorm, blend_attachments_t::get_none());
 				add_attachment(desc, format_e::r8g8b8a8_unorm, blend_attachments_t::get_none());
-				add_attachment(desc, format_e::r16g16b16a16_sfloat, blend_attachments_t::get_none());
+				add_attachment(desc, format_e::r11g11b10_sfloat, blend_attachments_t::get_none());
 
 				if (flags.is_set(shader_variant_flags_gi))
 					add_attachment(desc, format_e::r16g16_sfloat, blend_attachments_t::get_none());
