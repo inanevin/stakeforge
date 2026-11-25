@@ -37,6 +37,7 @@ namespace sfg
 {
 	class editor_input_field_t;
 	class editor_checkbox_t;
+	class editor_dropdown_t;
 	class editor_widget_fold_label_t;
 	class editor_widget_cascade_preview_t;
 	struct editor_widget_reflection_field_context_t;
@@ -83,9 +84,11 @@ namespace sfg
 		ui::ui_context*							 _ui													  = nullptr;
 		editor_widget_fold_label_t*				 _fold													  = nullptr;
 		editor_checkbox_t*						 _distribution											  = nullptr;
+		editor_dropdown_t*						 _filter												  = nullptr;
 		editor_widget_cascade_preview_t*		 _preview												  = nullptr;
 		ui::widget_id_t							 _rows[directional_shadow_settings_t::MAX_CASCADES + 3]	  = {};
 		ui::widget_id_t							 _labels[directional_shadow_settings_t::MAX_CASCADES + 3] = {};
+		ui::widget_id_t							 _filter_label											  = NULL_WIDGET;
 		ui::widget_id_t							 _distribution_label									  = NULL_WIDGET;
 		ui::widget_id_t							 _root													  = NULL_WIDGET;
 	};

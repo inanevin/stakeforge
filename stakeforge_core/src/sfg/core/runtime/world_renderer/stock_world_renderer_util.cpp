@@ -124,7 +124,6 @@ namespace sfg
 		u64		  shadow_texels		  = 0;
 		const u16 shadow_view_max	  = math::min(shadow_context.get_view_max(), shadows.max_views);
 		const u64 shadow_texel_budget = static_cast<u64>(shadows.memory_budget_mb) * (1024u * 1024u / 4u);
-		const f32 shadow_distance	  = shadows.shadow_distance;
 
 		for (u32 light_index = 0; light_index < snapshot.lights.size() && prep_data.shadow_views.size() < shadow_view_max; ++light_index)
 		{
@@ -133,6 +132,7 @@ namespace sfg
 			if (light.cast_shadows == 0)
 				continue;
 
+			const f32	  shadow_distance = light.type == static_cast<u8>(stock_world_renderer_light_type_e::directional) ? light.directional_shadows.shadow_distance : shadows.shadow_distance;
 			const vec3f_t pos			  = vec3f_t::lerp(light.prev_pos, light.pos, interpolation_alpha);
 			const quat_t  rot			  = quat_t::slerp(light.prev_rot, light.rot, interpolation_alpha);
 			const f32	  camera_distance = vec3f_t::distance(pos, main_camera_view.pos);
@@ -237,7 +237,7 @@ namespace sfg
 
 					const vec3f_t forward = rot.get_forward();
 					vec2f_t		  texel	  = vec2f_t::zero;
-					shadow_util_t::get_stable_directional_matrices(light_view, light_proj, forward, corners, center, {resolution, resolution}, shadow_distance, light.directional_shadows.filter_radius, texel, projection_near, projection_far);
+					shadow_util_t::get_stable_directional_matrices(light_view, light_proj, forward, corners, center, {resolution, resolution}, shadow_distance, static_cast<u8>(light.directional_shadows.filter), texel, projection_near, projection_far);
 					light_view_pos = light_view.inverse().get_translation();
 					texel_world	   = math::max(texel.x, texel.y);
 				}
@@ -296,15 +296,16 @@ namespace sfg
 			const stock_world_renderer_light_t&		  light		= snapshot.lights[view.light_index];
 
 			// what lighting code uses to shade shadows.
-			const f32									 depth_range = math::max(view.far_plane - view.near_plane, 0.001f);
-			const stock_world_renderer_gpu_shadow_view_t gpu_view	 = {
+			const f32 depth_range = math::max(view.far_plane - view.near_plane, 0.001f);
+
+			const stock_world_renderer_gpu_shadow_view_t gpu_view = {
 				.view_proj				= prep_view.view_proj,
 				.params0				= {view.split_near, view.split_far, view.near_plane, view.far_plane},
 				.params1				= {1.0f / view.resolution.x, 1.0f / view.resolution.y, view.texel_world, 1.0f / depth_range},
 				.params2				= {light.shadow_bias, light.shadow_normal_bias, view.fade, shadows.shadow_fade_distance},
 				.texture_index			= view.texture_index,
 				.slice					= view.view_index,
-				.filter_radius			= light.type == static_cast<u8>(stock_world_renderer_light_type_e::directional) ? light.directional_shadows.filter_radius : 1u,
+				.filter_radius			= light.type == static_cast<u8>(stock_world_renderer_light_type_e::directional) ? static_cast<u32>(light.directional_shadows.filter) : 1u,
 				.cascade_blend_fraction = light.directional_shadows.cascade_blend_fraction,
 			};
 

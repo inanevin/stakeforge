@@ -29,7 +29,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/data/char_util.hpp>
 #include <sfg/core/gfx/util/shadow_util.hpp>
 #include <sfg/core/math/math.hpp>
-#include <sfg/core/runtime/engine/engine_runtime.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/world_util.hpp>
@@ -162,11 +161,11 @@ namespace sfg
 			return;
 		}
 
-		const component_camera_t& camera  = world.get_component_table(type_id_t<component_camera_t>::value).get_as_const<component_camera_t>(camera_entity);
-		const project_settings_t& project = engine_runtime_t::get().get_project_settings();
+		const component_camera_t&			 camera	  = world.get_component_table(type_id_t<component_camera_t>::value).get_as_const<component_camera_t>(camera_entity);
+		const directional_shadow_settings_t& settings = *_settings.front();
 
 		const f32  near_plane  = camera.near_plane;
-		const f32  far_plane   = math::min(camera.far_plane, project.shadows.shadow_distance);
+		const f32  far_plane   = math::min(camera.far_plane, settings.shadow_distance);
 		const bool valid_range = std::isfinite(near_plane) && std::isfinite(far_plane) && near_plane > 0.0f && far_plane > near_plane;
 
 		if (!valid_range)
@@ -175,7 +174,7 @@ namespace sfg
 			return;
 		}
 
-		const u8 cascade_count = math::min<u8>(_settings.front()->cascade_count, directional_shadow_settings_t::MAX_CASCADES);
+		const u8 cascade_count = math::min<u8>(settings.cascade_count, directional_shadow_settings_t::MAX_CASCADES);
 
 		if (cascade_count == 0)
 		{
@@ -183,8 +182,7 @@ namespace sfg
 			return;
 		}
 
-		const directional_shadow_settings_t& settings													   = *_settings.front();
-		f32									 split_depths[directional_shadow_settings_t::MAX_CASCADES + 1] = {};
+		f32 split_depths[directional_shadow_settings_t::MAX_CASCADES + 1] = {};
 
 		for (u8 i = 0; i <= cascade_count; ++i)
 			split_depths[i] = shadow_util_t::get_directional_split_depth(settings, near_plane, far_plane, i, cascade_count);
@@ -199,9 +197,11 @@ namespace sfg
 				return;
 			}
 
-			for (u8 i = 1; i < cascade_count; ++i)
+			const f32 light_far_plane = math::min(camera.far_plane, light_settings.shadow_distance);
+
+			for (u8 i = 1; i <= cascade_count; ++i)
 			{
-				const f32 depth = shadow_util_t::get_directional_split_depth(light_settings, near_plane, far_plane, i, cascade_count);
+				const f32 depth = shadow_util_t::get_directional_split_depth(light_settings, near_plane, light_far_plane, i, cascade_count);
 
 				if (depth != split_depths[i])
 				{

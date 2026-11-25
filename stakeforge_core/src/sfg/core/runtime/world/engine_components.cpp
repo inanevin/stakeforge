@@ -1537,10 +1537,50 @@ namespace sfg
 		void register_component_light_reflection(reflection_registry_t& registry)
 		{
 			registry.register_type({
+				.name		  = "shadow_filter_e",
+				.display_name = "Shadow Filtering",
+				.fields =
+					{
+						{
+							.name		  = "single_sample",
+							.display_name = "Single Sample",
+						},
+						{
+							.name		  = "pcf_3x3",
+							.display_name = "PCF 3x3",
+						},
+						{
+							.name		  = "pcf_5x5",
+							.display_name = "PCF 5x5",
+						},
+						{
+							.name		  = "pcf_7x7",
+							.display_name = "PCF 7x7",
+						},
+					},
+				.type_id   = type_id_t<shadow_filter_e>::value,
+				.size	   = sizeof(shadow_filter_e),
+				.alignment = alignof(shadow_filter_e),
+				.flags	   = reflected_type_flag_enum,
+			});
+
+			registry.register_type({
 				.name		  = "directional_shadow_settings_t",
 				.display_name = "Directional Shadows",
 				.fields =
 					{
+						{
+							.name			   = "shadow_distance",
+							.display_name	   = "Shadow Distance",
+							.tooltip		   = "Maximum camera depth covered by this light's shadow cascades in world units, limited by the camera far clip. Smaller distances increase shadow detail.",
+							.offset			   = offsetof(directional_shadow_settings_t, shadow_distance),
+							.size			   = sizeof(f32),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 1.0f,
+							.max_clamp		   = 2000.0f,
+							.clamp_granularity = 1.0f,
+							.type			   = reflected_value_type_e::f32,
+						},
 						{
 							.name			   = "cascade_count",
 							.display_name	   = "Cascade Count",
@@ -1599,16 +1639,13 @@ namespace sfg
 							.type			   = reflected_value_type_e::f32,
 						},
 						{
-							.name			   = "filter_radius",
-							.display_name	   = "Shadow Filter Radius",
-							.tooltip		   = "Directional PCF radius in texels: 0 is one comparison sample; 1, 2, 3 use 3x3, 5x5, 7x7 kernels.",
-							.offset			   = offsetof(directional_shadow_settings_t, filter_radius),
-							.size			   = sizeof(u8),
-							.flags			   = reflected_field_flag_clamped,
-							.min_clamp		   = 0.0f,
-							.max_clamp		   = 3.0f,
-							.clamp_granularity = 1.0f,
-							.type			   = reflected_value_type_e::u8,
+							.name		  = "filter",
+							.display_name = "Shadow Filtering",
+							.tooltip	  = "Single Sample uses hardware comparison filtering. Larger PCF kernels soften shadow edges and increase GPU cost.",
+							.sub_type_id  = type_id_t<shadow_filter_e>::value,
+							.offset		  = offsetof(directional_shadow_settings_t, filter),
+							.size		  = sizeof(shadow_filter_e),
+							.type		  = reflected_value_type_e::u8,
 						},
 					},
 				.type_id   = type_id_t<directional_shadow_settings_t>::value,

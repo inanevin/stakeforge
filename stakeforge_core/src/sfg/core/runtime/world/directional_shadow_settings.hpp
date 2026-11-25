@@ -25,15 +25,24 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	enum class shadow_filter_e : u8
+	{
+		single_sample = 0,
+		pcf_3x3		  = 1,
+		pcf_5x5		  = 2,
+		pcf_7x7		  = 3,
+	};
+
 	struct directional_shadow_settings_t
 	{
 		static inline constexpr u8 MAX_CASCADES = 8;
 
-		f32	 manual_cascade_splits[MAX_CASCADES - 1] = {0.05f, 0.1f, 0.2f, 0.35f, 0.5f, 0.7f, 0.85f};
-		f32	 cascade_split_lambda					 = 0.65f;
-		f32	 cascade_blend_fraction					 = 0.1f;
-		u8	 filter_radius							 = 1;
-		u8	 cascade_count							 = 4;
-		bool use_logarithmic_distribution			 = true;
+		f32				shadow_distance							= 200.0f;
+		f32				manual_cascade_splits[MAX_CASCADES - 1] = {0.05f, 0.1f, 0.2f, 0.35f, 0.5f, 0.7f, 0.85f};
+		f32				cascade_split_lambda					= 0.65f;
+		f32				cascade_blend_fraction					= 0.1f;
+		shadow_filter_e filter									= shadow_filter_e::pcf_3x3;
+		u8				cascade_count							= 4;
+		bool			use_logarithmic_distribution			= true;
 	};
 }

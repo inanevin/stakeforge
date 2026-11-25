@@ -327,6 +327,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(light_type_e);
 
+	SFG_DEFINE_TYPE_ID(shadow_filter_e);
 	SFG_DEFINE_TYPE_ID(directional_shadow_settings_t);
 
 	struct component_light_t

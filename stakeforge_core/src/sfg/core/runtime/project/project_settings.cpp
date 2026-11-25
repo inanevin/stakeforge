@@ -68,8 +68,8 @@ namespace sfg
 			.fields =
 				{
 					{.name				= "shadow_distance",
-					 .display_name		= "Shadow Distance",
-					 .tooltip			= "Maximum camera distance covered by realtime shadows.",
+					 .display_name		= "Local Shadow Cull Distance",
+					 .tooltip			= "Camera distance beyond which point, spot, and area light shadows are culled, accounting for each light's range. Directional lights use their own shadow distance.",
 					 .offset			= offsetof(engine_shadow_settings_t, shadow_distance),
 					 .size				= sizeof(f32),
 					 .flags				= reflected_field_flag_clamped,
@@ -90,7 +90,7 @@ namespace sfg
 					{
 						.name		  = "memory_budget_mb",
 						.display_name = "Shadow Budget (MB)",
-						.tooltip	  = "Memory budget for visible realtime shadow views before quality scaling. One MB is 1024 x 1024 bytes; each depth texel uses 4 bytes.",
+						.tooltip	  = "Memory budget for visible realtime shadow views. One MB is 1024 x 1024 bytes; each depth texel uses 4 bytes.",
 						.offset		  = offsetof(engine_shadow_settings_t, memory_budget_mb),
 						.size		  = sizeof(u32),
 						.type		  = reflected_value_type_e::u32,

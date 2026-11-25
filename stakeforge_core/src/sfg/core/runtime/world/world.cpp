@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/math/color.hpp"
 #include "core/memory/memory.hpp"
 #include "core/platform/common_window.hpp"
+#include "core/platform/time.hpp"
 #include "core/runtime/engine/perf_metrics.hpp"
 #include "core/runtime/physics/physics_config.hpp"
 #include "core/runtime/physics/physics_world.hpp"
@@ -48,11 +49,10 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/world/world_init_config.hpp"
 #include "core/vendor/nhlohmann/json.hpp"
 #include <tracy/Tracy.hpp>
-#include <cstring>
 
 namespace sfg
 {
-#define WORLD_STATS_UPDATE_INTERVAL 600
+#define WORLD_STATS_UPDATE_INTERVAL_US 1500000
 
 	world_t::world_t()	= default;
 	world_t::~world_t() = default;
@@ -142,13 +142,15 @@ namespace sfg
 		if (_stats_debug_type == world_stats_debug_type_e::none)
 			return;
 
-		if (_stats_debug.calls_until_refresh == 0)
+		const i64 now_us = time_t::get_cpu_microseconds();
+
+		if (now_us >= _stats_debug.next_refresh_us)
 		{
-			_stats_debug.data				 = data;
-			_stats_debug.metrics			 = perf_metrics_t::get_metrics();
-			_stats_debug.resolution			 = _screen.get_render_size();
-			_stats_debug.render_gpu_ms		 = 0.0f;
-			_stats_debug.calls_until_refresh = WORLD_STATS_UPDATE_INTERVAL;
+			_stats_debug.data			 = data;
+			_stats_debug.metrics		 = perf_metrics_t::get_metrics();
+			_stats_debug.resolution		 = _screen.get_render_size();
+			_stats_debug.render_gpu_ms	 = 0.0f;
+			_stats_debug.next_refresh_us = now_us + WORLD_STATS_UPDATE_INTERVAL_US;
 
 			for (const perf_metric_t& metric : _stats_debug.metrics)
 			{
@@ -156,8 +158,6 @@ namespace sfg
 					_stats_debug.render_gpu_ms += metric.value;
 			}
 		}
-
-		--_stats_debug.calls_until_refresh;
 
 		const world_stats_debug_data_t& cached_data = _stats_debug.data;
 		const vector_t<perf_metric_t>&	metrics		= _stats_debug.metrics;
@@ -325,7 +325,7 @@ namespace sfg
 	void world_t::reset_world_state()
 	{
 		SFG_ASSERT(!_is_playing);
-		_stats_debug.calls_until_refresh = 0;
+		_stats_debug.next_refresh_us = 0;
 
 		if (_physics_world.is_init())
 			_physics_world.clear();

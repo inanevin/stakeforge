@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "game_world_controller.hpp"
 
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/ostream.hpp>
 #include <sfg/core/gfx/backend/backend.hpp>
 #include <sfg/core/io/assert.hpp>
@@ -38,7 +39,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/world_renderer/world_renderer_camera.hpp>
 #include <sfg/core/runtime/world_renderer/world_renderer_snapshot_timing.hpp>
 #include <sfg/core/runtime/resources/world_cook.hpp>
-#include <sfg/core/runtime/resources/common_resources.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/world/world_config.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
@@ -154,7 +154,7 @@ namespace sfg
 		if (steps != 0 && _main_world.get_stats_debug_type() != world_stats_debug_type_e::none)
 		{
 			_main_world.draw_stats({
-				.font							 = DEFAULT_FONT_ASSET_GUID,
+				.font							 = TO_SIDC("editor/templates/fonts/IBMPlexMono-Regular.ttf"),
 				.ram_usage_bytes				 = perf_metrics_t::get_ram_usage_bytes(),
 				.vram_usage_bytes				 = perf_metrics_t::get_vram_usage_bytes(),
 				.main_thread_cpu_ms				 = perf_metrics_t::get_main_thread_time_ms(),

@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widget_fold_label.hpp"
 #include "editor/ui/widgets/editor_widget_input_field.hpp"
 #include "editor/ui/widgets/editor_widget_reflection.hpp"
+#include "editor/ui/widgets/editor_widgets_dropdown.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/ui/editor_tooltip_controller.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
@@ -69,7 +70,8 @@ namespace sfg
 		const editor_widget_callbacks_t callbacks{.edit_begin = on_edit_begin, .edited = on_edited, .edit_submitted = on_edit_submitted, .user_data = this};
 
 		const sid_t field_ids[] = {
-			"filter_radius"_hs,
+			"shadow_distance"_hs,
+			"filter"_hs,
 			"cascade_blend_fraction"_hs,
 			"cascade_count"_hs,
 			"use_logarithmic_distribution"_hs,
@@ -98,6 +100,42 @@ namespace sfg
 			}
 
 			SFG_ASSERT(field != nullptr);
+
+			if (field_id == "filter"_hs)
+			{
+				values.resize(0);
+
+				for (directional_shadow_settings_t* settings : _settings)
+					values.push_back(reinterpret_cast<u8*>(&settings->filter));
+
+				const reflected_type_t&				   enum_type = *reflection_registry_t::get().find_type(field->sub_type_id);
+				frame_vector_t<editor_dropdown_item_t> items	 = {};
+				items.reserve(enum_type.fields.end - enum_type.fields.start);
+
+				for (u32 i = enum_type.fields.start; i < enum_type.fields.end; ++i)
+				{
+					const reflected_field_t& enum_field = *reflection_registry_t::get().get_field(i);
+					items.push_back({.text = enum_field.display_name, .value = i - enum_type.fields.start});
+				}
+
+				const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(ui, _fold->get_body(), field->display_name, true, false, indentation);
+				_filter_label					= row.label;
+				tooltips.set_tooltip(row.label, {.text = field->tooltip});
+				_filter = new editor_dropdown_t();
+
+				_filter->init(ui,
+							  row.right,
+							  {
+								  .items	  = items.data(),
+								  .field	  = {.fields = {.data = values.data(), .size = values.size()}, .field_size = field->size},
+								  .callbacks  = callbacks,
+								  .item_count = static_cast<u16>(items.size()),
+								  .width	  = editor_dropdown_width_e::parent_relative,
+								  .pos_y	  = editor_dropdown_pos_y_e::center,
+							  });
+
+				continue;
+			}
 
 			if (field->value_type == reflected_value_type_e::boolean)
 			{
@@ -184,6 +222,7 @@ namespace sfg
 		editor_tooltip_controller_t& tooltips = *editor_tooltip_controller_t::find(*_ui);
 		tooltips.clear_tooltip(_root);
 		tooltips.clear_tooltip(_distribution_label);
+		tooltips.clear_tooltip(_filter_label);
 
 		for (ui::widget_id_t label : _labels)
 			tooltips.clear_tooltip(label);
@@ -192,6 +231,8 @@ namespace sfg
 		delete _preview;
 		_distribution->uninit();
 		delete _distribution;
+		_filter->uninit();
+		delete _filter;
 
 		for (editor_input_field_t* input : _inputs)
 		{
@@ -205,6 +246,7 @@ namespace sfg
 		_ui			  = nullptr;
 		_fold		  = nullptr;
 		_distribution = nullptr;
+		_filter		  = nullptr;
 		_preview	  = nullptr;
 		_root		  = NULL_WIDGET;
 	}
@@ -255,6 +297,7 @@ namespace sfg
 			input->refresh_field_data();
 
 		widget._distribution->refresh_field_data();
+		widget._filter->refresh_field_data();
 		widget.refresh_visibility();
 
 		if (widget._callbacks.edit_submitted != nullptr)

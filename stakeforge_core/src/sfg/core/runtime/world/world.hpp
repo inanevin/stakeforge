@@ -376,11 +376,11 @@ namespace sfg
 	private:
 		struct stats_debug_state_t
 		{
-			world_stats_debug_data_t data				 = {};
-			vector_t<perf_metric_t>	 metrics			 = {};
-			f32						 render_gpu_ms		 = 0.0f;
-			u32						 calls_until_refresh = 0;
-			vec2u16_t				 resolution			 = vec2u16_t::zero;
+			world_stats_debug_data_t data			 = {};
+			vector_t<perf_metric_t>	 metrics		 = {};
+			i64						 next_refresh_us = 0;
+			f32						 render_gpu_ms	 = 0.0f;
+			vec2u16_t				 resolution		 = vec2u16_t::zero;
 		};
 
 		struct world_text_allocation_t
