@@ -28,6 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/io/log.hpp"
 #include "core/io/assert.hpp"
 #include "core/memory/memory_tracer.hpp"
+#include "core/runtime/engine/perf_metrics.hpp"
 
 namespace sfg
 {
@@ -52,21 +53,26 @@ namespace sfg
 		catch (HrException e)
 		{
 			SFG_ERR("Exception when creating a descriptor heap! {0}", e.what());
+			throw;
 		}
 
+		SFG_MEMTRACE_ALLOC(_heap, static_cast<u64>(num_descriptors) * descriptor_size);
+
 		if (_shader_access)
-			SFG_MEMTRACE_ALLOC_VRAM(_heap, num_descriptors * descriptor_size);
-		else
-			SFG_MEMTRACE_ALLOC(_heap, num_descriptors * descriptor_size);
+			perf_metrics_t::get().add_vram_usage_bytes(static_cast<u64>(num_descriptors) * descriptor_size);
 
 		_heap->SetName(L"Descriptor Heap");
 		_cpu_start = static_cast<u64>(_heap->GetCPUDescriptorHandleForHeapStart().ptr);
+
 		if (_shader_access)
 			_gpu_start = static_cast<u64>(_heap->GetGPUDescriptorHandleForHeapStart().ptr);
 	}
 
 	void dx12_heap_t::uninit()
 	{
+		if (_shader_access)
+			perf_metrics_t::get().subtract_vram_usage_bytes(static_cast<u64>(_max_descriptors) * _descriptor_size);
+
 		SFG_MEMTRACE_DEALLOC(_heap);
 		_heap->Release();
 		_heap = NULL;

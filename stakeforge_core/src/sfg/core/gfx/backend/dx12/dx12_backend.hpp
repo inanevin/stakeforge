@@ -117,6 +117,7 @@ namespace sfg
 			gfx_handle_t		 descriptor_index			= {};
 			gfx_handle_t		 descriptor_index_secondary = {};
 			u32					 size						= 0;
+			bool				 is_vram					= false;
 		};
 
 		struct texture_view_t
@@ -151,15 +152,13 @@ namespace sfg
 		{
 			Microsoft::WRL::ComPtr<IDXGISwapChain3> ptr = NULL;
 			Microsoft::WRL::ComPtr<ID3D12Resource>	textures[BACK_BUFFER_COUNT];
-#ifdef SFG_PROFILE
-			u64 size = 0;
-#endif
-			gfx_handle_t rtv_indices[BACK_BUFFER_COUNT] = {};
-			u8			 format							= 0;
-			u8			 image_index					= 0;
-			u8			 vsync							= 0;
-			u8			 tearing						= 0;
-			HANDLE		 frame_latency_waitable			= NULL;
+			u64										size						   = 0;
+			gfx_handle_t							rtv_indices[BACK_BUFFER_COUNT] = {};
+			u8										format						   = 0;
+			u8										image_index					   = 0;
+			u8										vsync						   = 0;
+			u8										tearing						   = 0;
+			HANDLE									frame_latency_waitable		   = NULL;
 		};
 
 		struct semaphore_t

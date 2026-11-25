@@ -48,7 +48,7 @@ set_target_properties(freetype PROPERTIES FOLDER "stakeforge/dependencies")
 set(TRACY_ENABLE OFF CACHE BOOL "" FORCE)
 set(TRACY_STATIC ON CACHE BOOL "" FORCE)
 add_subdirectory(deps/tracy-0.13.1)
-target_compile_definitions(TracyClient PUBLIC $<$<CONFIG:Profile>:TRACY_ENABLE> PRIVATE TRACY_EXPORTS)
+target_compile_definitions(TracyClient PUBLIC $<$<CONFIG:Debug,Profile>:TRACY_ENABLE> PRIVATE TRACY_EXPORTS)
 set_target_properties(TracyClient PROPERTIES FOLDER "stakeforge/dependencies")
 
 add_subdirectory(deps/compressonator)

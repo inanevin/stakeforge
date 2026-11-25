@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
+#include <psapi.h>
 #include <cstdio>
 #include <shellapi.h>
 #include <shellscalingapi.h>
@@ -843,6 +844,21 @@ namespace
 
 namespace sfg
 {
+	bool process::get_memory_usage_bytes(u64& bytes)
+	{
+		PROCESS_MEMORY_COUNTERS counters{.cb = sizeof(PROCESS_MEMORY_COUNTERS)};
+		const bool				queried = K32GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters)) != FALSE;
+
+		if (!queried)
+		{
+			SFG_ERR("Failed to query process memory usage: {0}", GetLastError());
+			return false;
+		}
+
+		bytes = static_cast<u64>(counters.WorkingSetSize);
+		return true;
+	}
+
 	void* process::load_library(const char* path, string_t& diagnostics)
 	{
 		const wstring_t absolute_path = string_util::to_wstr(file_system_t::get_absolute_path(path));

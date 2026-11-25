@@ -23,12 +23,15 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/common/sfg_exports.hpp"
 
-#ifdef SFG_PROFILE
+#ifdef SFG_DEBUG
+#define SFG_USE_MEMORY_TRACER 1
+#endif
+
+#ifdef SFG_USE_MEMORY_TRACER
 
 #include "core/memory/malloc_allocator_map.hpp"
 
 #include "core/data/mutex.hpp"
-#include "core/data/atomic.hpp"
 #include "core/data/hash_map.hpp"
 #include "core/common/size_definitions.hpp"
 
@@ -40,7 +43,6 @@ namespace sfg
 	{
 		void*		   ptr							  = nullptr;
 		size_t		   size							  = 0;
-		bool		   is_vram						  = false;
 		unsigned short stack_size					  = 0;
 		void*		   stack[MEMORY_STACK_TRACE_SIZE] = {};
 	};
@@ -62,17 +64,7 @@ namespace sfg
 			return instance;
 		}
 
-		inline u64 get_ram_usage_bytes() const
-		{
-			return _ram_usage_bytes.load(std::memory_order_relaxed);
-		}
-
-		inline u64 get_vram_usage_bytes() const
-		{
-			return _vram_usage_bytes.load(std::memory_order_relaxed);
-		}
-
-		void on_allocation(void* ptr, size_t sz, bool is_vram = false);
+		void on_allocation(void* ptr, size_t sz);
 		void on_free(void* ptr);
 
 	private:
@@ -82,26 +74,14 @@ namespace sfg
 	private:
 		mutex_t	  _allocation_mtx;
 		alloc_map _allocations;
-
-		atomic_t<u64> _ram_usage_bytes	= 0;
-		atomic_t<u64> _vram_usage_bytes = 0;
 	};
 
-#define SFG_MEMTRACE_RAM_USAGE_BYTES()	sfg::memory_tracer_t::get().get_ram_usage_bytes()
-#define SFG_MEMTRACE_VRAM_USAGE_BYTES() sfg::memory_tracer_t::get().get_vram_usage_bytes()
-
-#define SFG_MEMTRACE_ALLOC(PTR, SIZE)	   sfg::memory_tracer_t::get().on_allocation(PTR, SIZE)
-#define SFG_MEMTRACE_ALLOC_VRAM(PTR, SIZE) sfg::memory_tracer_t::get().on_allocation(PTR, SIZE, true)
-#define SFG_MEMTRACE_DEALLOC(PTR)		   sfg::memory_tracer_t::get().on_free(PTR)
+#define SFG_MEMTRACE_ALLOC(PTR, SIZE) sfg::memory_tracer_t::get().on_allocation(PTR, SIZE)
+#define SFG_MEMTRACE_DEALLOC(PTR)	  sfg::memory_tracer_t::get().on_free(PTR)
 }
 
 #else
 
-#define SFG_MEMTRACE_RAM_USAGE_BYTES()	0ULL
-#define SFG_MEMTRACE_VRAM_USAGE_BYTES() 0ULL
-
-#define CHECK_LEAKS()
 #define SFG_MEMTRACE_ALLOC(PTR, SIZE)
-#define SFG_MEMTRACE_ALLOC_VRAM(PTR, SIZE)
 #define SFG_MEMTRACE_DEALLOC(PTR)
 #endif

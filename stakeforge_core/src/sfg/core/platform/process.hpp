@@ -95,6 +95,7 @@ namespace sfg
 		// os query
 		// -----------------------------------------------------------------------------
 
+		static bool					 get_memory_usage_bytes(u64& bytes);
 		static void					 get_all_monitors(vector_t<monitor_info_t>& out);
 		static const monitor_info_t& find_primary_monitor(const vector_t<monitor_info_t>& monitors);
 		static char					 get_character_from_key(u32 key);

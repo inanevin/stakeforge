@@ -48,7 +48,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/platform/time.hpp>
 #include <sfg/core/runtime/engine/engine_runtime.hpp>
 #include <sfg/core/runtime/engine/perf_metrics.hpp>
-#include <sfg/core/memory/memory_tracer.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/render/render_resources.hpp>
 #include <sfg/core/runtime/ui/input/input_router.hpp>
@@ -57,6 +56,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+#define EDITOR_MEMORY_QUERY_INTERVAL_US 10000000
+
 #define EDITOR_RAW_WHEEL_DELTA		120.0f
 #define EDITOR_SPLASH_ASPECT_X		16.0f
 #define EDITOR_SPLASH_ASPECT_Y		9.0f
@@ -491,7 +492,8 @@ namespace sfg
 		tracy::SetThreadName("main");
 #endif
 
-		const i64 start_cpu_microseconds = time_t::get_cpu_microseconds();
+		const i64 start_cpu_microseconds			 = time_t::get_cpu_microseconds();
+		i64		  next_memory_query_cpu_microseconds = start_cpu_microseconds;
 		perf_metrics_t::get().set_main_frame_count(0);
 		perf_metrics_t::get().set_elapsed_time_microseconds(0);
 
@@ -500,6 +502,17 @@ namespace sfg
 			++_tick_count;
 
 			const i64 main_thread_start_us = time_t::get_cpu_microseconds();
+
+			if (main_thread_start_us >= next_memory_query_cpu_microseconds)
+			{
+				u64		   ram_usage_bytes = 0;
+				const bool queried		   = process::get_memory_usage_bytes(ram_usage_bytes);
+
+				if (queried)
+					perf_metrics_t::get().set_ram_usage_bytes(ram_usage_bytes);
+
+				next_memory_query_cpu_microseconds = main_thread_start_us + EDITOR_MEMORY_QUERY_INTERVAL_US;
+			}
 
 			editor_project_t& project = editor_project_t::get();
 
@@ -597,10 +610,6 @@ namespace sfg
 			metrics.set_elapsed_time_microseconds(frame_end_cpu_microseconds - start_cpu_microseconds);
 			metrics.add_metric_main(SFG_PERF_METRIC_MAIN_THREAD_TIME, {.name = "CPU", .value = main_thread_time_us, .unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::main_thread});
 			metrics.add_metric_main(SFG_PERF_METRIC_MAIN_THREAD_FPS, {.name = "FPS", .value = main_thread_time_us == 0 ? 0 : 1000000 / main_thread_time_us, .category = perf_metric_category_e::main_thread});
-			metrics.add_metric_main(SFG_PERF_METRIC_RAM_USAGE,
-									{.name = "RAM", .value = static_cast<i64>(SFG_MEMTRACE_RAM_USAGE_BYTES()), .unit = perf_metric_unit_e::megabyte, .category = perf_metric_category_e::memory, .detail_type = perf_metric_detail_type_e::detailed});
-			metrics.add_metric_main(SFG_PERF_METRIC_VRAM_USAGE,
-									{.name = "VRAM", .value = static_cast<i64>(SFG_MEMTRACE_VRAM_USAGE_BYTES()), .unit = perf_metric_unit_e::megabyte, .category = perf_metric_category_e::memory, .detail_type = perf_metric_detail_type_e::detailed});
 			FrameMarkNamed("main");
 		}
 	}

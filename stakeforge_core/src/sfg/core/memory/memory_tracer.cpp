@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/memory/memory_tracer.hpp"
 
-#ifdef SFG_PROFILE
+#ifdef SFG_USE_MEMORY_TRACER
 
 #include "core/memory/memory.hpp"
 #include "core/io/assert.hpp"
@@ -41,8 +41,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	constexpr char VRAM_NAME[] = "VRAM";
-
 	namespace
 	{
 		void print(u32 n)
@@ -60,7 +58,7 @@ namespace sfg
 		}
 	}
 
-	void memory_tracer_t::on_allocation(void* ptr, size_t sz, bool is_vram)
+	void memory_tracer_t::on_allocation(void* ptr, size_t sz)
 	{
 		if (ptr == nullptr)
 			return;
@@ -71,19 +69,9 @@ namespace sfg
 		memory_track_t& track = _allocations[ptr];
 		track.ptr			  = ptr;
 		track.size			  = sz;
-		track.is_vram		  = is_vram;
 		capture_trace(track);
 
-		if (track.is_vram)
-		{
-			_vram_usage_bytes.fetch_add(track.size, std::memory_order_relaxed);
-			TracyAllocN(ptr, sz, VRAM_NAME);
-		}
-		else
-		{
-			_ram_usage_bytes.fetch_add(track.size, std::memory_order_relaxed);
-			TracyAlloc(ptr, sz);
-		}
+		TracyAlloc(ptr, sz);
 	}
 
 	void memory_tracer_t::on_free(void* ptr)
@@ -101,17 +89,7 @@ namespace sfg
 			return;
 		}
 
-		const memory_track_t& track = it->second;
-		if (track.is_vram)
-		{
-			_vram_usage_bytes.fetch_sub(track.size, std::memory_order_relaxed);
-			TracyFreeN(ptr, VRAM_NAME);
-		}
-		else
-		{
-			_ram_usage_bytes.fetch_sub(track.size, std::memory_order_relaxed);
-			TracyFree(ptr);
-		}
+		TracyFree(ptr);
 
 		_allocations.erase(it);
 	}

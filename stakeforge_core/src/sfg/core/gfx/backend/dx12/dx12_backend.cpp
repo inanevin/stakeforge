@@ -39,6 +39,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/memory/memory_tracer.hpp"
 #include "core/math/math_common.hpp"
 #include "core/runtime/engine/engine_threads.hpp"
+#include "core/runtime/engine/perf_metrics.hpp"
 
 #ifdef SFG_PROFILE
 #define USE_PIX
@@ -998,10 +999,11 @@ namespace sfg
 
 		throw_if_failed(_allocator->CreateResource(&allocation_desc, &resource_desc_t, state, NULL, &res.ptr, IID_NULL, NULL));
 
-		if (allocation_desc.HeapType == D3D12_HEAP_TYPE_DEFAULT)
-			SFG_MEMTRACE_ALLOC_VRAM(res.ptr, res.size);
-		else
-			SFG_MEMTRACE_ALLOC(res.ptr, res.size);
+		res.is_vram = allocation_desc.HeapType == D3D12_HEAP_TYPE_DEFAULT;
+		SFG_MEMTRACE_ALLOC(res.ptr, res.size);
+
+		if (res.is_vram)
+			perf_metrics_t::get().add_vram_usage_bytes(res.size);
 
 		if (desc.flags.is_set(resource_flags::rf_constant_buffer))
 		{
@@ -1009,6 +1011,7 @@ namespace sfg
 				.BufferLocation = res.ptr->GetResource()->GetGPUVirtualAddress(),
 				.SizeInBytes	= static_cast<UINT>(res.size),
 			};
+
 			res.descriptor_index	= _descriptors.add();
 			descriptor_handle_t& dh = _descriptors.get(res.descriptor_index);
 			dh						= _heap_gpu_buffer.get_heap_handle_block(1);
@@ -1031,6 +1034,7 @@ namespace sfg
 						},
 
 				};
+
 				res.descriptor_index	= _descriptors.add();
 				descriptor_handle_t& dh = _descriptors.get(res.descriptor_index);
 				dh						= _heap_gpu_buffer.get_heap_handle_block(1);
@@ -1099,6 +1103,9 @@ namespace sfg
 		resource_t& res = _resources.get(id);
 
 		SFG_MEMTRACE_DEALLOC(res.ptr);
+
+		if (res.is_vram)
+			perf_metrics_t::get().subtract_vram_usage_bytes(res.size);
 
 		if (!res.descriptor_index.is_null())
 		{
@@ -1188,7 +1195,8 @@ namespace sfg
 		throw_if_failed(_allocator->CreateResource(&allocation_desc, &resource_desc_t, state, clear_value_ptr, &txt.ptr, IID_NULL, NULL));
 		NAME_DX12_OBJECT_CSTR(txt.ptr->GetResource(), desc.debug_name);
 
-		SFG_MEMTRACE_ALLOC_VRAM(txt.ptr, txt.ptr->GetSize());
+		SFG_MEMTRACE_ALLOC(txt.ptr, txt.ptr->GetSize());
+		perf_metrics_t::get().add_vram_usage_bytes(txt.ptr->GetSize());
 
 		if (desc.flags.is_set(texture_flags::tf_shared))
 		{
@@ -1421,12 +1429,15 @@ namespace sfg
 		texture_t& txt = _textures.get(id);
 
 		SFG_MEMTRACE_DEALLOC(txt.ptr);
+		perf_metrics_t::get().subtract_vram_usage_bytes(txt.ptr->GetSize());
 
 		if (!txt.shared_handle.is_null())
 		{
 			texture_shared_handle_t& handle = _texture_shared_handles.get(txt.shared_handle);
+
 			if (handle.handle != 0)
 				CloseHandle(handle.handle);
+
 			handle.handle = 0;
 			_texture_shared_handles.remove(txt.shared_handle);
 			txt.shared_handle = {};
@@ -1511,6 +1522,7 @@ namespace sfg
 			swp.vsync = 0;
 
 		DXGI_FORMAT swap_format = DXGI_FORMAT_B8G8R8A8_UNORM;
+
 		if (desc.format == format_e::r16g16b16a16_sfloat)
 		{
 			swap_format = DXGI_FORMAT_R16G16B16A16_FLOAT;
@@ -1558,6 +1570,7 @@ namespace sfg
 
 #ifdef USE_WAITABLE_SWAPCHAIN
 		Microsoft::WRL::ComPtr<IDXGISwapChain2> sc2 = {};
+
 		if (SUCCEEDED(swp.ptr.As(&sc2)))
 		{
 			sc2->SetMaximumFrameLatency(FRAME_LATENCY);
@@ -1583,11 +1596,10 @@ namespace sfg
 			}
 		}
 
-#ifdef SFG_PROFILE
 		const D3D12_RESOURCE_DESC back_buffer_desc = swp.textures[0]->GetDesc();
 		swp.size								   = _device->GetResourceAllocationInfo(0, 1, &back_buffer_desc).SizeInBytes * BACK_BUFFER_COUNT;
-		SFG_MEMTRACE_ALLOC_VRAM(swp.ptr.Get(), swp.size);
-#endif
+		SFG_MEMTRACE_ALLOC(swp.ptr.Get(), swp.size);
+		perf_metrics_t::get().add_vram_usage_bytes(swp.size);
 
 		// swp.image_index = swp.ptr->GetCurrentBackBufferIndex();
 		return id;
@@ -1602,9 +1614,8 @@ namespace sfg
 		DXGI_SWAP_CHAIN_DESC swp_desc = {};
 		throw_if_failed(swp.ptr->GetDesc(&swp_desc));
 
-#ifdef SFG_PROFILE
 		SFG_MEMTRACE_DEALLOC(swp.ptr.Get());
-#endif
+		perf_metrics_t::get().subtract_vram_usage_bytes(swp.size);
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; i++)
 		{
@@ -1635,6 +1646,7 @@ namespace sfg
 		{
 #ifdef USE_WAITABLE_SWAPCHAIN
 			Microsoft::WRL::ComPtr<IDXGISwapChain2> sc2 = {};
+
 			if (SUCCEEDED(swp.ptr.As(&sc2)))
 			{
 				sc2->SetMaximumFrameLatency(FRAME_LATENCY);
@@ -1653,15 +1665,15 @@ namespace sfg
 				.Format		   = static_cast<DXGI_FORMAT>(swp.format),
 				.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D,
 			};
+
 			_device->CreateRenderTargetView(swp.textures[i].Get(), &rtv_desc, {dh.cpu});
 			NAME_DX12_OBJECT_CSTR(swp.textures[i], "Swapchain RTV");
 		}
 
-#ifdef SFG_PROFILE
 		const D3D12_RESOURCE_DESC back_buffer_desc = swp.textures[0]->GetDesc();
 		swp.size								   = _device->GetResourceAllocationInfo(0, 1, &back_buffer_desc).SizeInBytes * BACK_BUFFER_COUNT;
-		SFG_MEMTRACE_ALLOC_VRAM(swp.ptr.Get(), swp.size);
-#endif
+		SFG_MEMTRACE_ALLOC(swp.ptr.Get(), swp.size);
+		perf_metrics_t::get().add_vram_usage_bytes(swp.size);
 
 		return desc.swapchain_t;
 	}
@@ -1672,9 +1684,8 @@ namespace sfg
 
 		swapchain_t& swp = _swapchains.get(id);
 
-#ifdef SFG_PROFILE
 		SFG_MEMTRACE_DEALLOC(swp.ptr.Get());
-#endif
+		perf_metrics_t::get().subtract_vram_usage_bytes(swp.size);
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; i++)
 		{

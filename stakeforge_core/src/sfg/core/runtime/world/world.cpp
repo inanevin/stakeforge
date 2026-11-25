@@ -205,6 +205,15 @@ namespace sfg
 				}
 			}
 
+			if (_stats_debug_type == world_stats_debug_type_e::detailed)
+			{
+				const char* unit_label = PERF_METRIC_UNIT_LABELS[static_cast<u8>(perf_metric_unit_e::megabyte)];
+
+				std::snprintf(text, sizeof(text), "\nRAM: %.2f %s\nVRAM: %.2f %s", static_cast<double>(metrics.get_ram_usage_bytes()) / 1000000.0, unit_label, static_cast<double>(metrics.get_vram_usage_bytes()) / 1000000.0, unit_label);
+
+				categories[static_cast<u8>(perf_metric_category_e::memory)] += text;
+			}
+
 			_stats_debug.text.resize(0);
 
 			for (u32 category = 0; category < std::size(categories); ++category)

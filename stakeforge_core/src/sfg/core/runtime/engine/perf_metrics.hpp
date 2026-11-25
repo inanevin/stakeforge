@@ -39,8 +39,6 @@ namespace sfg
 
 #define SFG_PERF_METRIC_MAIN_THREAD_TIME		  0
 #define SFG_PERF_METRIC_MAIN_THREAD_FPS			  1
-#define SFG_PERF_METRIC_RAM_USAGE				  2
-#define SFG_PERF_METRIC_VRAM_USAGE				  3
 #define SFG_PERF_METRIC_RENDER_THREAD_TIME		  0
 #define SFG_PERF_METRIC_RENDER_THREAD_WORK_TIME	  1
 #define SFG_PERF_METRIC_RENDER_THREAD_FPS		  2
@@ -79,6 +77,46 @@ namespace sfg
 		void				   add_metric_render(u32 index, const perf_metric_t& metric);
 		void				   publish_render_metrics();
 		void				   acquire_render_metrics();
+
+		void set_ram_usage_bytes(u64 value)
+		{
+			_ram_usage_bytes.store(value, std::memory_order_relaxed);
+		}
+
+		void add_ram_usage_bytes(u64 value)
+		{
+			_ram_usage_bytes.fetch_add(value, std::memory_order_relaxed);
+		}
+
+		void subtract_ram_usage_bytes(u64 value)
+		{
+			_ram_usage_bytes.fetch_sub(value, std::memory_order_relaxed);
+		}
+
+		u64 get_ram_usage_bytes() const
+		{
+			return _ram_usage_bytes.load(std::memory_order_relaxed);
+		}
+
+		void set_vram_usage_bytes(u64 value)
+		{
+			_vram_usage_bytes.store(value, std::memory_order_relaxed);
+		}
+
+		void add_vram_usage_bytes(u64 value)
+		{
+			_vram_usage_bytes.fetch_add(value, std::memory_order_relaxed);
+		}
+
+		void subtract_vram_usage_bytes(u64 value)
+		{
+			_vram_usage_bytes.fetch_sub(value, std::memory_order_relaxed);
+		}
+
+		u64 get_vram_usage_bytes() const
+		{
+			return _vram_usage_bytes.load(std::memory_order_relaxed);
+		}
 
 		void set_main_frame_count(u64 value)
 		{
@@ -129,12 +167,14 @@ namespace sfg
 		};
 
 		alignas(64) perf_metric_t _main_thread_metrics[SFG_PERF_METRIC_COUNT_MAX] = {};
+		atomic_t<u64> _ram_usage_bytes											  = 0;
 		atomic_t<u64> _main_frame_count											  = 0;
 		atomic_t<i64> _elapsed_time_microseconds								  = 0;
 		u32			  _max_main_metric											  = 0;
 		u8			  _consumer_slot											  = 1;
 
 		alignas(64) perf_metric_t _render_thread_metrics[SFG_PERF_METRIC_COUNT_MAX] = {};
+		atomic_t<u64> _vram_usage_bytes												= 0;
 		atomic_t<u64> _render_frame_count											= 0;
 		u32			  _max_render_metric											= 0;
 		u8			  _producer_slot												= 0;
