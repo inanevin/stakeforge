@@ -4,8 +4,8 @@
 #include "core/common/sfg_exports.hpp"
 
 #include "core/common/size_definitions.hpp"
-#include "core/common/perf_metric.hpp"
 #include "core/data/vector.hpp"
+#include "core/data/string.hpp"
 #include "core/math/quat.hpp"
 #include "core/math/vec3f.hpp"
 #include "core/runtime/resources/resource_handle.hpp"
@@ -33,25 +33,8 @@ namespace sfg
 	enum class world_stats_debug_type_e : u8
 	{
 		none,
-		compact,
-		full,
-	};
-
-	struct world_stats_debug_data_t
-	{
-		resource_handle_t font							  = NULL_RESOURCE_HANDLE;
-		u64				  ram_usage_bytes				  = 0;
-		u64				  vram_usage_bytes				  = 0;
-		f32				  main_thread_cpu_ms			  = 0.0f;
-		f32				  render_thread_cpu_ms			  = 0.0f;
-		f32				  render_thread_work_cpu_ms		  = 0.0f;
-		f32				  main_fps						  = 0.0f;
-		f32				  render_fps					  = 0.0f;
-		u32				  world_draw_call_count			  = 0;
-		u32				  world_visible_renderables_count = 0;
-		u32				  world_bone_count				  = 0;
-		u32				  world_light_count				  = 0;
-		u32				  world_probe_count				  = 0;
+		light,
+		detailed,
 	};
 
 	struct prefab_spawn_params_t
@@ -102,7 +85,7 @@ namespace sfg
 		bool  refresh_main_camera(world_renderer_camera_t& out_view);
 		void  tick_post(f32 dt);
 		void  update();
-		void  draw_stats(const world_stats_debug_data_t& data);
+		void  draw_stats(resource_handle_t font);
 		void  key_event(u16 key, u16 scan_code, u8 action);
 		void  focus_event(bool focused);
 		void  mouse_button_event(u8 button, u8 action, f32 position_x, f32 position_y);
@@ -302,7 +285,8 @@ namespace sfg
 
 		inline void set_stats_debug_type(world_stats_debug_type_e type)
 		{
-			_stats_debug_type = type;
+			_stats_debug_type			 = type;
+			_stats_debug.next_refresh_us = 0;
 		}
 
 		inline world_screen_t& get_screen()
@@ -376,11 +360,8 @@ namespace sfg
 	private:
 		struct stats_debug_state_t
 		{
-			world_stats_debug_data_t data			 = {};
-			vector_t<perf_metric_t>	 metrics		 = {};
-			i64						 next_refresh_us = 0;
-			f32						 render_gpu_ms	 = 0.0f;
-			vec2u16_t				 resolution		 = vec2u16_t::zero;
+			string_t text			 = {};
+			i64		 next_refresh_us = 0;
 		};
 
 		struct world_text_allocation_t

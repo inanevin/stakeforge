@@ -53,7 +53,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/platform/process.hpp>
 #include <sfg/core/runtime/physics/physics_world.hpp>
 #include <sfg/core/runtime/engine/engine_threads.hpp>
-#include <sfg/core/runtime/engine/perf_metrics.hpp>
 #include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/reflection/plugin_type_schema.hpp>
@@ -579,8 +578,6 @@ namespace sfg
 	{
 		if (_main_world == handle && _main_world_asset_guid == asset_guid && _main_world_name == name)
 			return;
-
-		perf_metrics_t::reset_metrics();
 
 		const editor_world_handle_t previous_main_world = _main_world;
 

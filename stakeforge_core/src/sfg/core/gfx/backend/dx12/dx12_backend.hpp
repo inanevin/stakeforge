@@ -198,15 +198,12 @@ namespace sfg
 		struct command_buffer_t
 		{
 			Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList4> ptr;
-#ifdef SFG_PROFILE
-			Microsoft::WRL::ComPtr<ID3D12QueryHeap> gpu_timing_heap		 = nullptr;
-			u64										gpu_timing_frequency = 0;
-			gfx_handle_t							gpu_timing_readback	 = {};
-			gpu_timing_queue_e						gpu_timing_queue	 = gpu_timing_queue_e::none;
-			char									gpu_timing_name[32]	 = {};
-			bool									timings_collected	 = true;
-#endif
-			gfx_handle_t allocator = {};
+			Microsoft::WRL::ComPtr<ID3D12QueryHeap>			   gpu_timing_heap		= nullptr;
+			u64												   gpu_timing_frequency = 0;
+			gfx_handle_t									   gpu_timing_readback	= {};
+			gpu_timing_queue_e								   gpu_timing_queue		= gpu_timing_queue_e::none;
+			bool											   timings_collected	= true;
+			gfx_handle_t									   allocator			= {};
 		};
 
 		struct command_allocator_t
@@ -217,9 +214,7 @@ namespace sfg
 		struct queue_t
 		{
 			Microsoft::WRL::ComPtr<ID3D12CommandQueue> ptr;
-#ifdef SFG_PROFILE
-			u64 timestamp_frequency = 0;
-#endif
+			u64										   timestamp_frequency = 0;
 		};
 
 		struct bind_layout_t
@@ -316,7 +311,7 @@ namespace sfg
 		static u32	 align_texture_size_pitch(u32 size);
 		static void* adjust_buffer_pitch(void* data, u32 width, u32 height, u8 bpp, u32& out_total_size);
 
-		void get_timings(gfx_handle_t cmd_buffer, frame_vector_t<perf_metric_t>& timings);
+		bool get_timing(gfx_handle_t cmd_buffer, perf_metric_t& metric);
 
 		void cmd_begin_event(gfx_handle_t cmd_list, const char* label);
 		void cmd_end_event(gfx_handle_t cmd_list);

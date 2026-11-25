@@ -30,6 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/gfx/common/commands.hpp"
 #include "core/gfx/util/gfx_util.hpp"
 #include "core/memory/memory.hpp"
+#include "core/runtime/engine/perf_metrics.hpp"
 #include "core/runtime/render/render_globals.hpp"
 #include "core/runtime/render/render_resources.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
@@ -113,16 +114,37 @@ namespace sfg
 		create_resources(size);
 	}
 
-	void stock_world_renderer_gi_context_t::collect_timings(u8 frame_index, frame_vector_t<perf_metric_t>& timings) const
+	i64 stock_world_renderer_gi_context_t::collect_timings(u8 frame_index) const
 	{
-#ifdef SFG_PROFILE
 		if (_state == nullptr)
-			return;
+			return 0;
 
-		gfx_backend& backend = gfx_backend::get();
-		backend.get_timings(_state->commands[frame_index], timings);
-		backend.get_timings(_state->history_commands[frame_index], timings);
-#endif
+		gfx_backend&	backend			 = gfx_backend::get();
+		perf_metrics_t& metrics			 = perf_metrics_t::get();
+		i64				graphics_time_us = 0;
+		perf_metric_t	gi_metric{.name = "GI", .unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::gpu, .detail_type = perf_metric_detail_type_e::detailed};
+		const bool		gi_collected = backend.get_timing(_state->commands[frame_index], gi_metric);
+
+		if (gi_collected)
+		{
+			metrics.add_metric_render(SFG_PERF_METRIC_GPU_GI, gi_metric);
+
+			if (gi_metric.queue == gpu_timing_queue_e::graphics)
+				graphics_time_us += gi_metric.value;
+		}
+
+		perf_metric_t history_metric{.name = "GI history", .unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::gpu, .detail_type = perf_metric_detail_type_e::detailed};
+		const bool	  history_collected = backend.get_timing(_state->history_commands[frame_index], history_metric);
+
+		if (history_collected)
+		{
+			metrics.add_metric_render(SFG_PERF_METRIC_GPU_GI_HISTORY, history_metric);
+
+			if (history_metric.queue == gpu_timing_queue_e::graphics)
+				graphics_time_us += history_metric.value;
+		}
+
+		return graphics_time_us;
 	}
 
 	void stock_world_renderer_gi_context_t::prepare(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, const world_renderer_view_t& view, u8 frame_index)

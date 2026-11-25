@@ -83,41 +83,130 @@ namespace sfg
 
 	void stock_world_renderer_t::collect_timings(u8 frame_index)
 	{
-#ifdef SFG_PROFILE
-		frame_vector_t<perf_metric_t>			   timings = {};
-		gfx_backend&							   backend = gfx_backend::get();
-		const stock_world_renderer_core_context_t& core	   = _render_context.get_core_context();
+		gfx_backend&							   backend			= gfx_backend::get();
+		perf_metrics_t&							   metrics			= perf_metrics_t::get();
+		const stock_world_renderer_core_context_t& core				= _render_context.get_core_context();
+		i64										   graphics_time_us = 0;
 
-		const gfx_handle_t commands[] = {
-			core.get_command_buffer_prepare(frame_index),
-			core.get_command_buffer_depth(frame_index),
-			core.get_command_buffer_gbuffer(frame_index),
-			core.get_command_buffer_clustered_lighting(frame_index),
-			core.get_command_buffer_lighting(frame_index),
-			core.get_command_buffer_forward(frame_index),
-			core.get_command_buffer_post(frame_index),
-			core.get_command_buffer_finalize(frame_index),
-			core.get_reflection_context().get_command_buffer_graphics(frame_index),
-			core.get_reflection_context().get_command_buffer_compute(frame_index),
+		struct timing_command_t
+		{
+			const char*	 name	 = nullptr;
+			gfx_handle_t command = {};
+			u32			 index	 = 0;
 		};
 
-		for (gfx_handle_t command : commands)
-			backend.get_timings(command, timings);
+		const timing_command_t commands[] = {
+			{
+				.name	 = "Prepare",
+				.command = core.get_command_buffer_prepare(frame_index),
+				.index	 = SFG_PERF_METRIC_GPU_PREPARE,
+			},
+			{
+				.name	 = "Depth",
+				.command = core.get_command_buffer_depth(frame_index),
+				.index	 = SFG_PERF_METRIC_GPU_DEPTH,
+			},
+			{
+				.name	 = "Gbuffer",
+				.command = core.get_command_buffer_gbuffer(frame_index),
+				.index	 = SFG_PERF_METRIC_GPU_GBUFFER,
+			},
+			{
+				.name	 = "Clustered lighting",
+				.command = core.get_command_buffer_clustered_lighting(frame_index),
+				.index	 = SFG_PERF_METRIC_GPU_CLUSTERED_LIGHTING,
+			},
+			{
+				.name	 = "Lighting",
+				.command = core.get_command_buffer_lighting(frame_index),
+				.index	 = SFG_PERF_METRIC_GPU_LIGHTING,
+			},
+			{
+				.name	 = "Forward",
+				.command = core.get_command_buffer_forward(frame_index),
+				.index	 = SFG_PERF_METRIC_GPU_FORWARD,
+			},
+			{
+				.name	 = "Post",
+				.command = core.get_command_buffer_post(frame_index),
+				.index	 = SFG_PERF_METRIC_GPU_POST,
+			},
+			{
+				.name	 = "Finalize",
+				.command = core.get_command_buffer_finalize(frame_index),
+				.index	 = SFG_PERF_METRIC_GPU_FINALIZE,
+			},
+			{
+				.name	 = "Reflection capture",
+				.command = core.get_reflection_context().get_command_buffer_graphics(frame_index),
+				.index	 = SFG_PERF_METRIC_GPU_REFLECTION_GRAPHICS,
+			},
+			{
+				.name	 = "Reflection filter",
+				.command = core.get_reflection_context().get_command_buffer_compute(frame_index),
+				.index	 = SFG_PERF_METRIC_GPU_REFLECTION_COMPUTE,
+			},
+		};
+
+		for (const timing_command_t& command : commands)
+		{
+			perf_metric_t metric{.unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::gpu, .detail_type = perf_metric_detail_type_e::detailed};
+			const bool	  collected = backend.get_timing(command.command, metric);
+
+			if (!collected)
+				continue;
+
+			std::snprintf(metric.name, sizeof(metric.name), "%s", command.name);
+			metrics.add_metric_render(command.index, metric);
+
+			if (metric.queue == gpu_timing_queue_e::graphics)
+				graphics_time_us += metric.value;
+		}
 
 		if (core.get_shadow_context().get_view_max() != 0)
-			backend.get_timings(core.get_shadow_context().get_command_buffer(frame_index), timings);
+		{
+			perf_metric_t metric{.name = "Shadows", .unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::gpu, .detail_type = perf_metric_detail_type_e::detailed};
+			const bool	  collected = backend.get_timing(core.get_shadow_context().get_command_buffer(frame_index), metric);
+
+			if (collected)
+			{
+				metrics.add_metric_render(SFG_PERF_METRIC_GPU_SHADOWS, metric);
+
+				if (metric.queue == gpu_timing_queue_e::graphics)
+					graphics_time_us += metric.value;
+			}
+		}
 
 		if (_render_context.get_ssao_context().is_created())
-			backend.get_timings(_render_context.get_ssao_context().get_command_buffer_ssao(frame_index), timings);
+		{
+			perf_metric_t metric{.name = "SSAO", .unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::gpu, .detail_type = perf_metric_detail_type_e::detailed};
+			const bool	  collected = backend.get_timing(_render_context.get_ssao_context().get_command_buffer_ssao(frame_index), metric);
+
+			if (collected)
+			{
+				metrics.add_metric_render(SFG_PERF_METRIC_GPU_SSAO, metric);
+
+				if (metric.queue == gpu_timing_queue_e::graphics)
+					graphics_time_us += metric.value;
+			}
+		}
 
 		if (_render_context.get_bloom_context().is_created())
-			backend.get_timings(_render_context.get_bloom_context().get_command_buffer_bloom(frame_index), timings);
+		{
+			perf_metric_t metric{.name = "Bloom", .unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::gpu, .detail_type = perf_metric_detail_type_e::detailed};
+			const bool	  collected = backend.get_timing(_render_context.get_bloom_context().get_command_buffer_bloom(frame_index), metric);
 
-		_render_context.get_gi_context().collect_timings(frame_index, timings);
+			if (collected)
+			{
+				metrics.add_metric_render(SFG_PERF_METRIC_GPU_BLOOM, metric);
 
-		if (!timings.empty())
-			perf_metrics_t::submit_metrics({.data = timings.data(), .size = timings.size()});
-#endif
+				if (metric.queue == gpu_timing_queue_e::graphics)
+					graphics_time_us += metric.value;
+			}
+		}
+
+		graphics_time_us += _render_context.get_gi_context().collect_timings(frame_index);
+		metrics.add_metric_render(SFG_PERF_METRIC_GPU_GRAPHICS_TOTAL, {.name = "Graphics total", .value = graphics_time_us, .queue = gpu_timing_queue_e::graphics, .unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::gpu});
 	}
 
 	u8 stock_world_renderer_t::produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing)
@@ -183,7 +272,7 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		perf_metrics_t::update_world_draw_call_count(0);
+		_draw_call_count = 0;
 
 		SFG_ASSERT(SFG_IS_RENDER_THREAD() || !SFG_IS_RENDER_RUNNING());
 
@@ -294,10 +383,14 @@ namespace sfg
 		backend.close_command_buffer(cmd_prepare);
 		backend.submit_commands(backend.get_queue_gfx(), &cmd_prepare, 1);
 
-		perf_metrics_t::update_world_visible_renderables_count(prep_data.visible_renderables_count);
-		perf_metrics_t::update_world_bone_count(static_cast<u32>(snapshot.bones.size()));
-		perf_metrics_t::update_world_light_count(static_cast<u32>(snapshot.lights.size()));
-		perf_metrics_t::update_world_probe_count(prep_data.reflection_probe_count);
+		if (SFG_IS_RENDER_THREAD())
+		{
+			perf_metrics_t& metrics = perf_metrics_t::get();
+			metrics.add_metric_render(SFG_PERF_METRIC_WORLD_VISIBLE_RENDERABLES, {.name = "Visible renderables", .value = prep_data.visible_renderables_count, .category = perf_metric_category_e::draw, .detail_type = perf_metric_detail_type_e::detailed});
+			metrics.add_metric_render(SFG_PERF_METRIC_WORLD_BONES, {.name = "Bones", .value = static_cast<i64>(snapshot.bones.size()), .category = perf_metric_category_e::draw, .detail_type = perf_metric_detail_type_e::detailed});
+			metrics.add_metric_render(SFG_PERF_METRIC_WORLD_LIGHTS, {.name = "Lights", .value = static_cast<i64>(snapshot.lights.size()), .category = perf_metric_category_e::draw, .detail_type = perf_metric_detail_type_e::detailed});
+			metrics.add_metric_render(SFG_PERF_METRIC_WORLD_PROBES, {.name = "Probes", .value = prep_data.reflection_probe_count, .category = perf_metric_category_e::draw, .detail_type = perf_metric_detail_type_e::detailed});
+		}
 
 		// rendering
 		const gfx_handle_t cmd_depth	= ctx.get_core_context().get_command_buffer_depth(frame_index);
@@ -313,20 +406,22 @@ namespace sfg
 		const u32		   render_task_indices[5] = {0, 1, 2, 3, 4};
 		const u32		   first_phase_task_count = 3 + static_cast<u32>(ssao_active) + static_cast<u32>(reflection_allocation != nullptr);
 
+		u32 task_draw_counts[5] = {};
+
 		std::for_each(std::execution::par, render_task_indices, render_task_indices + first_phase_task_count, [&](u32 task_index) {
 			render_access_scope_t render_scope = {};
 
 			switch (task_index)
 			{
 			case 0:
-				stock_world_renderer_passes_t::render_depth_prepass(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
+				task_draw_counts[task_index] += stock_world_renderer_passes_t::render_depth_prepass(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
 
 				if (!prep_data.shadow_views.empty())
-					stock_world_renderer_passes_t::render_shadows(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
+					task_draw_counts[task_index] += stock_world_renderer_passes_t::render_shadows(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
 
 				return;
 			case 1:
-				stock_world_renderer_passes_t::render_gbuffer(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
+				task_draw_counts[task_index] += stock_world_renderer_passes_t::render_gbuffer(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
 				return;
 			case 2:
 				stock_world_renderer_passes_t::render_clustered_lighting(
@@ -358,18 +453,21 @@ namespace sfg
 
 			SFG_ASSERT(reflection_allocation != nullptr && task_index == reflection_task_index);
 
-			stock_world_renderer_passes_t::render_probe(reflection_context.get_command_buffer_graphics(frame_index),
-														ctx,
-														snapshot,
-														prep_data,
-														*reflection_allocation,
-														reflection_cull_view_indices,
-														reflection_probe->capture_type == stock_world_renderer_reflection_probe_capture_type_e::skybox,
-														frame_index,
-														global_cbv_index,
-														global_layout);
+			task_draw_counts[task_index] += stock_world_renderer_passes_t::render_probe(reflection_context.get_command_buffer_graphics(frame_index),
+																						ctx,
+																						snapshot,
+																						prep_data,
+																						*reflection_allocation,
+																						reflection_cull_view_indices,
+																						reflection_probe->capture_type == stock_world_renderer_reflection_probe_capture_type_e::skybox,
+																						frame_index,
+																						global_cbv_index,
+																						global_layout);
 			stock_world_renderer_passes_t::render_prefilter_diffuse_sh(ctx, *reflection_allocation, reflection_probe->capture_mode, frame_index, global_cbv_index);
 		});
+
+		for (u32 count : task_draw_counts)
+			_draw_call_count += count;
 
 		const gfx_handle_t depth_gbuffer_commands[2] = {cmd_depth, cmd_gbuffer};
 
@@ -441,8 +539,8 @@ namespace sfg
 			render_access_scope_t render_scope = {};
 
 			_render_context.get_gi_context().render(ctx, snapshot, view, frame_index, global_cbv_index);
-			stock_world_renderer_passes_t::render_lighting(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
-			stock_world_renderer_passes_t::render_forward(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
+			_draw_call_count += stock_world_renderer_passes_t::render_lighting(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
+			_draw_call_count += stock_world_renderer_passes_t::render_forward(ctx, snapshot, prep_data, frame_index, global_cbv_index, global_layout);
 		}
 
 		if (reflection_allocation != nullptr && !gi_environment_capture)
@@ -489,7 +587,7 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		stock_world_renderer_passes_t::render_post_process(_render_context, get_render_snapshot(), frame_index, global_cbv_index, global_layout);
+		_draw_call_count += stock_world_renderer_passes_t::render_post_process(_render_context, get_render_snapshot(), frame_index, global_cbv_index, global_layout);
 
 		gfx_backend&	   backend = gfx_backend::get();
 		const gfx_handle_t command = _render_context.get_core_context().get_command_buffer_post(frame_index);
@@ -500,20 +598,24 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		stock_world_renderer_passes_t::render_finalize(_render_context, get_render_snapshot(), frame_index, global_cbv_index, global_layout);
+		_draw_call_count += stock_world_renderer_passes_t::render_finalize(_render_context, get_render_snapshot(), frame_index, global_cbv_index, global_layout);
 
 		gfx_backend&	   backend = gfx_backend::get();
 		const gfx_handle_t command = _render_context.get_core_context().get_command_buffer_finalize(frame_index);
 		backend.submit_commands(backend.get_queue_gfx(), &command, 1);
+
+		if (SFG_IS_RENDER_THREAD())
+			perf_metrics_t::get().add_metric_render(SFG_PERF_METRIC_WORLD_DRAW_CALLS, {.name = "World draw calls", .value = _draw_call_count, .category = perf_metric_category_e::draw, .detail_type = perf_metric_detail_type_e::detailed});
 	}
 
 	void stock_world_renderer_t::draw_selection(gfx_handle_t cmd, span_t<const entity_id_t> selected_entities, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout) const
 	{
 		SFG_ASSERT(SFG_IS_RENDER_THREAD() || !SFG_IS_RENDER_RUNNING());
 
-		gfx_backend&						   backend		  = gfx_backend::get();
-		const stock_world_renderer_snapshot_t& snapshot		  = _snapshot_slots[_consumer_slot];
-		const gpu_index_t					   rp_constants[] = {
+		gfx_backend&						   backend	= gfx_backend::get();
+		const stock_world_renderer_snapshot_t& snapshot = _snapshot_slots[_consumer_slot];
+
+		const gpu_index_t rp_constants[] = {
 			_render_context.get_core_context().get_view_render_pass_data_index(frame_index),
 			_render_context.get_core_context().get_entity_buffer_index(frame_index),
 			_render_context.get_core_context().get_bone_buffer_index(frame_index),
@@ -530,6 +632,7 @@ namespace sfg
 		for (const stock_world_renderer_queue_item_t& item : visible_draws)
 		{
 			const stock_world_renderer_renderable_t& renderable = snapshot.renderables[item.renderable_index];
+
 			if (renderable.type == stock_world_renderer_renderable_type_e::particle)
 				continue;
 
@@ -539,7 +642,10 @@ namespace sfg
 				selected_draws.push_back(item);
 		}
 
-		stock_world_renderer_passes_t::draw_queue(cmd, _render_context, snapshot, {.data = selected_draws.data(), .size = selected_draws.size()}, 0, shader_variant_flags_selection_outline, frame_index);
+		_draw_call_count += stock_world_renderer_passes_t::draw_queue(cmd, _render_context, snapshot, {.data = selected_draws.data(), .size = selected_draws.size()}, 0, shader_variant_flags_selection_outline, frame_index);
+
+		if (SFG_IS_RENDER_THREAD())
+			perf_metrics_t::get().add_metric_render(SFG_PERF_METRIC_WORLD_DRAW_CALLS, {.name = "World draw calls", .value = _draw_call_count, .category = perf_metric_category_e::draw, .detail_type = perf_metric_detail_type_e::detailed});
 	}
 
 	void stock_world_renderer_t::draw_entity_ids(gfx_handle_t cmd, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout) const
@@ -548,9 +654,10 @@ namespace sfg
 
 		SFG_ASSERT(SFG_IS_RENDER_THREAD() || !SFG_IS_RENDER_RUNNING());
 
-		gfx_backend&						   backend		  = gfx_backend::get();
-		const stock_world_renderer_snapshot_t& snapshot		  = _snapshot_slots[_consumer_slot];
-		const gpu_index_t					   rp_constants[] = {
+		gfx_backend&						   backend	= gfx_backend::get();
+		const stock_world_renderer_snapshot_t& snapshot = _snapshot_slots[_consumer_slot];
+
+		const gpu_index_t rp_constants[] = {
 			_render_context.get_core_context().get_view_render_pass_data_index(frame_index),
 			_render_context.get_core_context().get_entity_buffer_index(frame_index),
 			_render_context.get_core_context().get_bone_buffer_index(frame_index),
@@ -560,7 +667,10 @@ namespace sfg
 		backend.cmd_bind_constants(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 		backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = constant_rp0, .count = std::size(rp_constants), .param_index = 0});
 
-		stock_world_renderer_passes_t::draw_queue(cmd, _render_context, snapshot, {.data = _visible_draws.data(), .size = _visible_draws.size()}, stock_world_renderer_pass_flags_id, shader_variant_flags_id_write, frame_index);
+		_draw_call_count += stock_world_renderer_passes_t::draw_queue(cmd, _render_context, snapshot, {.data = _visible_draws.data(), .size = _visible_draws.size()}, stock_world_renderer_pass_flags_id, shader_variant_flags_id_write, frame_index);
+
+		if (SFG_IS_RENDER_THREAD())
+			perf_metrics_t::get().add_metric_render(SFG_PERF_METRIC_WORLD_DRAW_CALLS, {.name = "World draw calls", .value = _draw_call_count, .category = perf_metric_category_e::draw, .detail_type = perf_metric_detail_type_e::detailed});
 	}
 
 }

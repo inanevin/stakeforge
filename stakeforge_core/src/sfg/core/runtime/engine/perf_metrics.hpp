@@ -23,129 +23,123 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "core/common/sfg_exports.hpp"
-
-#include "core/common/size_definitions.hpp"
 #include "core/common/perf_metric.hpp"
 #include "core/data/atomic.hpp"
-#include "core/data/vector.hpp"
+#include "core/data/span.hpp"
 
 namespace sfg
 {
-	template <typename T> struct span_t;
+#define SFG_PERF_METRIC_COUNT_MAX		  512
+#define SFG_PERF_METRIC_ENGINE_MAIN_MAX	  63
+#define SFG_PERF_METRIC_ENGINE_RENDER_MAX 63
+#define SFG_PERF_METRIC_GAME_MAIN_MIN	  64
+#define SFG_PERF_METRIC_GAME_RENDER_MIN	  64
+#define SFG_PERF_METRIC_GAME_MAIN_MAX	  (SFG_PERF_METRIC_COUNT_MAX - 1)
+#define SFG_PERF_METRIC_GAME_RENDER_MAX	  (SFG_PERF_METRIC_COUNT_MAX - 1)
+
+#define SFG_PERF_METRIC_MAIN_THREAD_TIME		  0
+#define SFG_PERF_METRIC_MAIN_THREAD_FPS			  1
+#define SFG_PERF_METRIC_RAM_USAGE				  2
+#define SFG_PERF_METRIC_VRAM_USAGE				  3
+#define SFG_PERF_METRIC_RENDER_THREAD_TIME		  0
+#define SFG_PERF_METRIC_RENDER_THREAD_WORK_TIME	  1
+#define SFG_PERF_METRIC_RENDER_THREAD_FPS		  2
+#define SFG_PERF_METRIC_WORLD_DRAW_CALLS		  3
+#define SFG_PERF_METRIC_WORLD_VISIBLE_RENDERABLES 4
+#define SFG_PERF_METRIC_WORLD_BONES				  5
+#define SFG_PERF_METRIC_WORLD_LIGHTS			  6
+#define SFG_PERF_METRIC_WORLD_PROBES			  7
+#define SFG_PERF_METRIC_GPU_PREPARE				  8
+#define SFG_PERF_METRIC_GPU_DEPTH				  9
+#define SFG_PERF_METRIC_GPU_GBUFFER				  10
+#define SFG_PERF_METRIC_GPU_CLUSTERED_LIGHTING	  11
+#define SFG_PERF_METRIC_GPU_LIGHTING			  12
+#define SFG_PERF_METRIC_GPU_FORWARD				  13
+#define SFG_PERF_METRIC_GPU_POST				  14
+#define SFG_PERF_METRIC_GPU_FINALIZE			  15
+#define SFG_PERF_METRIC_GPU_REFLECTION_GRAPHICS	  16
+#define SFG_PERF_METRIC_GPU_REFLECTION_COMPUTE	  17
+#define SFG_PERF_METRIC_GPU_SHADOWS				  18
+#define SFG_PERF_METRIC_GPU_SSAO				  19
+#define SFG_PERF_METRIC_GPU_BLOOM				  20
+#define SFG_PERF_METRIC_GPU_GI					  21
+#define SFG_PERF_METRIC_GPU_GI_HISTORY			  22
+#define SFG_PERF_METRIC_GPU_GRAPHICS_TOTAL		  23
 
 	class SFG_API perf_metrics_t final
 	{
 	public:
-		static void submit_metrics(span_t<const perf_metric_t> metrics);
-		static void update_metrics();
-		static void reset_metrics();
+		perf_metrics_t()									   = default;
+		~perf_metrics_t()									   = default;
+		perf_metrics_t(const perf_metrics_t& other)			   = delete;
+		perf_metrics_t& operator=(const perf_metrics_t& other) = delete;
 
-		static const vector_t<perf_metric_t>& get_metrics()
+		static perf_metrics_t& get();
+		void				   add_metric_main(u32 index, const perf_metric_t& metric);
+		void				   add_metric_render(u32 index, const perf_metric_t& metric);
+		void				   publish_render_metrics();
+		void				   acquire_render_metrics();
+
+		void set_main_frame_count(u64 value)
 		{
-			return s_metrics;
+			_main_frame_count.store(value, std::memory_order_relaxed);
 		}
 
-		static void update_world_draw_call_count(u32 count);
-		static void update_world_visible_renderables_count(u32 count);
-		static void update_world_bone_count(u32 count);
-		static void update_world_light_count(u32 count);
-		static void update_world_probe_count(u32 count);
-		static void update_ram_usage_bytes(u64 bytes);
-		static void update_vram_usage_bytes(u64 bytes);
-		static void add_world_draw_calls(u32 count);
-
-		static void update_main_thread(i64 time_us);
-		static void update_render_thread(i64 time_us, i64 wait_time_us);
-
-		static inline i64 get_main_thread_time_us()
+		u64 get_main_frame_count() const
 		{
-			return s_main_thread_time_us.load(std::memory_order_relaxed);
+			return _main_frame_count.load(std::memory_order_relaxed);
 		}
 
-		static inline i64 get_render_thread_time_us()
+		void set_render_frame_count(u64 value)
 		{
-			return s_render_thread_time_us.load(std::memory_order_relaxed);
+			_render_frame_count.store(value, std::memory_order_relaxed);
 		}
 
-		static inline i64 get_render_thread_work_time_us()
+		u64 get_render_frame_count() const
 		{
-			return s_render_thread_work_time_us.load(std::memory_order_relaxed);
+			return _render_frame_count.load(std::memory_order_relaxed);
 		}
 
-		static inline f32 get_main_thread_time_ms()
+		void set_elapsed_time_microseconds(i64 value)
 		{
-			return static_cast<f32>(get_main_thread_time_us()) * 0.001f;
+			_elapsed_time_microseconds.store(value, std::memory_order_relaxed);
 		}
 
-		static inline f32 get_render_thread_time_ms()
+		i64 get_elapsed_time_microseconds() const
 		{
-			return static_cast<f32>(get_render_thread_time_us()) * 0.001f;
+			return _elapsed_time_microseconds.load(std::memory_order_relaxed);
 		}
 
-		static inline f32 get_render_thread_work_time_ms()
+		span_t<const perf_metric_t> get_main_metrics() const
 		{
-			return static_cast<f32>(get_render_thread_work_time_us()) * 0.001f;
+			return {.data = _main_thread_metrics, .size = _max_main_metric + 1};
 		}
 
-		static inline f32 get_main_thread_fps()
+		span_t<const perf_metric_t> get_render_metrics() const
 		{
-			return s_main_thread_fps.load(std::memory_order_relaxed);
-		}
-
-		static inline f32 get_render_thread_fps()
-		{
-			return s_render_thread_fps.load(std::memory_order_relaxed);
-		}
-
-		static inline u32 get_world_draw_call_count()
-		{
-			return s_world_draw_call_count.load(std::memory_order_relaxed);
-		}
-
-		static inline u32 get_world_visible_renderables_count()
-		{
-			return s_world_visible_renderables_count.load(std::memory_order_relaxed);
-		}
-
-		static inline u32 get_world_bone_count()
-		{
-			return s_world_bone_count.load(std::memory_order_relaxed);
-		}
-
-		static inline u32 get_world_light_count()
-		{
-			return s_world_light_count.load(std::memory_order_relaxed);
-		}
-
-		static inline u32 get_world_probe_count()
-		{
-			return s_world_probe_count.load(std::memory_order_relaxed);
-		}
-
-		static inline u64 get_ram_usage_bytes()
-		{
-			return s_ram_usage_bytes.load(std::memory_order_relaxed);
-		}
-
-		static inline u64 get_vram_usage_bytes()
-		{
-			return s_vram_usage_bytes.load(std::memory_order_relaxed);
+			const render_snapshot_t& snapshot = _render_snapshots[_consumer_slot];
+			return {.data = snapshot.metrics, .size = snapshot.max_metric + 1};
 		}
 
 	private:
-		static vector_t<perf_metric_t> s_metrics;
+		struct alignas(64) render_snapshot_t
+		{
+			perf_metric_t metrics[SFG_PERF_METRIC_COUNT_MAX] = {};
+			u32			  max_metric						 = 0;
+		};
 
-		static atomic_t<u32> s_world_draw_call_count;
-		static atomic_t<u32> s_world_visible_renderables_count;
-		static atomic_t<u32> s_world_bone_count;
-		static atomic_t<u32> s_world_light_count;
-		static atomic_t<u32> s_world_probe_count;
-		static atomic_t<u64> s_ram_usage_bytes;
-		static atomic_t<u64> s_vram_usage_bytes;
-		static atomic_t<i64> s_main_thread_time_us;
-		static atomic_t<i64> s_render_thread_time_us;
-		static atomic_t<i64> s_render_thread_work_time_us;
-		static atomic_t<f32> s_main_thread_fps;
-		static atomic_t<f32> s_render_thread_fps;
+		alignas(64) perf_metric_t _main_thread_metrics[SFG_PERF_METRIC_COUNT_MAX] = {};
+		atomic_t<u64> _main_frame_count											  = 0;
+		atomic_t<i64> _elapsed_time_microseconds								  = 0;
+		u32			  _max_main_metric											  = 0;
+		u8			  _consumer_slot											  = 1;
+
+		alignas(64) perf_metric_t _render_thread_metrics[SFG_PERF_METRIC_COUNT_MAX] = {};
+		atomic_t<u64> _render_frame_count											= 0;
+		u32			  _max_render_metric											= 0;
+		u8			  _producer_slot												= 0;
+
+		render_snapshot_t _render_snapshots[3]	 = {};
+		alignas(64) atomic_t<u8> _render_mailbox = 2;
 	};
 }

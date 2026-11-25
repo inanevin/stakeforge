@@ -23,13 +23,11 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "core/gfx/common/gfx_constants.hpp"
-#include "core/data/frame_vector.hpp"
 #include "core/runtime/project/rendering_project_settings.hpp"
 
 namespace sfg
 {
 	class stock_world_renderer_context_t;
-	struct perf_metric_t;
 	struct stock_world_renderer_snapshot_t;
 	struct stock_world_renderer_prep_data_t;
 	struct world_renderer_view_t;
@@ -60,7 +58,7 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		void collect_timings(u8 frame_index, frame_vector_t<perf_metric_t>& timings) const;
+		i64	 collect_timings(u8 frame_index) const;
 		void prepare(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, const world_renderer_view_t& view, u8 frame_index);
 		void render(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& view, u8 frame_index, gpu_index_t global_cbv_index);
 		void capture_history(const stock_world_renderer_context_t& ctx, u8 frame_index);

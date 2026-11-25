@@ -28,8 +28,29 @@ namespace sfg
 {
 	enum class perf_metric_unit_e : u8
 	{
+		microseconds,
 		milliseconds,
 		count,
+		byte,
+		megabyte,
+	};
+
+	inline constexpr const char* PERF_METRIC_UNIT_LABELS[] = {"us", "ms", "", "B", "MB"};
+
+	enum class perf_metric_category_e : u8
+	{
+		main_thread,
+		render_thread,
+		gpu,
+		memory,
+		draw,
+		other,
+	};
+
+	enum class perf_metric_detail_type_e : u8
+	{
+		light,
+		detailed,
 	};
 
 	enum class gpu_timing_queue_e : u8
@@ -42,9 +63,14 @@ namespace sfg
 
 	struct perf_metric_t
 	{
-		f32				   value	= 0.0f;
-		char			   name[32] = {};
-		perf_metric_unit_e unit		= perf_metric_unit_e::milliseconds;
-		gpu_timing_queue_e queue	= gpu_timing_queue_e::none;
+		char					  name[100]						= {};
+		i64						  value							= 0;
+		i64						  _last_update_cpu_microseconds = 0;
+		gpu_timing_queue_e		  queue							= gpu_timing_queue_e::none;
+		perf_metric_unit_e		  unit							= perf_metric_unit_e::count;
+		perf_metric_category_e	  category						= perf_metric_category_e::other;
+		perf_metric_detail_type_e detail_type					= perf_metric_detail_type_e::light;
 	};
+
+	static_assert(sizeof(perf_metric_t) == 128);
 }

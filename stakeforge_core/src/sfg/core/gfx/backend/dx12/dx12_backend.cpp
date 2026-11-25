@@ -52,6 +52,8 @@ using Microsoft::WRL::ComPtr;
 
 namespace sfg
 {
+#define SFG_COLLECT_GPU_TIMINGS 1
+
 	Microsoft::WRL::ComPtr<IDxcLibrary> dx12_backend_t::s_idxcLib;
 
 #ifdef SFG_PROFILE
@@ -835,7 +837,7 @@ namespace sfg
 		ID3D12DescriptorHeap* heaps[] = {_heap_gpu_buffer.get_heap(), _heap_gpu_sampler.get_heap()};
 		cmd_list->SetDescriptorHeaps(_countof(heaps), heaps);
 
-#ifdef SFG_PROFILE
+#if SFG_COLLECT_GPU_TIMINGS
 		if (cmd_buf.gpu_timing_heap != nullptr)
 			cmd_list->EndQuery(cmd_buf.gpu_timing_heap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 0);
 #endif
@@ -849,7 +851,7 @@ namespace sfg
 		throw_if_failed(cmd_alloc->Reset());
 		throw_if_failed(cmd_list->Reset(cmd_alloc, nullptr));
 
-#ifdef SFG_PROFILE
+#if SFG_COLLECT_GPU_TIMINGS
 		if (cmd_buf.gpu_timing_heap != nullptr)
 			cmd_list->EndQuery(cmd_buf.gpu_timing_heap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 0);
 #endif
@@ -860,7 +862,7 @@ namespace sfg
 		command_buffer_t&			cmd_buf	 = _command_buffers.get(cmd_buffer);
 		ID3D12GraphicsCommandList4* cmd_list = cmd_buf.ptr.Get();
 
-#ifdef SFG_PROFILE
+#if SFG_COLLECT_GPU_TIMINGS
 		if (cmd_buf.gpu_timing_heap != nullptr)
 		{
 			cmd_list->EndQuery(cmd_buf.gpu_timing_heap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 1);
@@ -883,7 +885,7 @@ namespace sfg
 			command_buffer_t& cb = _command_buffers.get(commands[i]);
 			lists.push_back(cb.ptr.Get());
 
-#ifdef SFG_PROFILE
+#if SFG_COLLECT_GPU_TIMINGS
 			if (cb.gpu_timing_heap != nullptr)
 			{
 				cb.gpu_timing_frequency = q.timestamp_frequency;
@@ -2403,11 +2405,9 @@ namespace sfg
 		throw_if_failed(cmd.ptr->Close());
 		NAME_DX12_OBJECT_CSTR(cmd.ptr, desc.debug_name);
 
-#ifdef SFG_PROFILE
+#if SFG_COLLECT_GPU_TIMINGS
 		if (!desc.record_timings)
 			return id;
-
-		SFG_MEMCPY(cmd.gpu_timing_name, desc.debug_name, sizeof(cmd.gpu_timing_name));
 
 		switch (desc.type)
 		{
@@ -2471,7 +2471,7 @@ namespace sfg
 		command_buffer_t& cmd = _command_buffers.get(id);
 		cmd.ptr.Reset();
 
-#ifdef SFG_PROFILE
+#if SFG_COLLECT_GPU_TIMINGS
 		if (!cmd.gpu_timing_readback.is_null())
 			destroy_resource(cmd.gpu_timing_readback);
 #endif
@@ -2514,7 +2514,7 @@ namespace sfg
 		throw_if_failed(_device->CreateCommandQueue(&queue_desc_t, IID_PPV_ARGS(&q.ptr)));
 		NAME_DX12_OBJECT_CSTR(q.ptr, desc.debug_name);
 
-#ifdef SFG_PROFILE
+#if SFG_COLLECT_GPU_TIMINGS
 		const HRESULT frequency_result = q.ptr->GetTimestampFrequency(&q.timestamp_frequency);
 
 		if (FAILED(frequency_result))
@@ -3153,16 +3153,16 @@ namespace sfg
 		return buffer_t;
 	}
 
-	void dx12_backend_t::get_timings(gfx_handle_t cmd_buffer, frame_vector_t<perf_metric_t>& timings)
+	bool dx12_backend_t::get_timing(gfx_handle_t cmd_buffer, perf_metric_t& metric)
 	{
-#ifdef SFG_PROFILE
+#if SFG_COLLECT_GPU_TIMINGS
 		command_buffer_t& cmd = _command_buffers.get(cmd_buffer);
 
 		if (cmd.gpu_timing_heap == nullptr || cmd.timings_collected)
-			return;
+			return false;
 
 		if (cmd.gpu_timing_frequency == 0)
-			return;
+			return false;
 
 		ID3D12Resource*	  readback = _resources.get(cmd.gpu_timing_readback).ptr->GetResource();
 		const D3D12_RANGE read_range{.Begin = 0, .End = 2 * sizeof(u64)};
@@ -3172,19 +3172,19 @@ namespace sfg
 		if (FAILED(result))
 		{
 			SFG_ERR("failed to map GPU timing readback: {0}", static_cast<i32>(result));
-			return;
+			return false;
 		}
 
-		const u64*	   timestamps = static_cast<const u64*>(mapped);
-		perf_metric_t& metric	  = timings.emplace_back();
-		metric.value			  = static_cast<f32>(static_cast<double>(timestamps[1] - timestamps[0]) * 1000.0 / static_cast<double>(cmd.gpu_timing_frequency));
-		metric.unit				  = perf_metric_unit_e::milliseconds;
-		metric.queue			  = cmd.gpu_timing_queue;
-		SFG_MEMCPY(metric.name, cmd.gpu_timing_name, sizeof(metric.name));
+		const u64* timestamps = static_cast<const u64*>(mapped);
+		metric.value		  = static_cast<i64>(static_cast<double>(timestamps[1] - timestamps[0]) * 1000000.0 / static_cast<double>(cmd.gpu_timing_frequency));
+		metric.queue		  = cmd.gpu_timing_queue;
 
 		const D3D12_RANGE written_range{.Begin = 0, .End = 0};
 		readback->Unmap(0, &written_range);
 		cmd.timings_collected = true;
+		return true;
+#else
+		return false;
 #endif
 	}
 

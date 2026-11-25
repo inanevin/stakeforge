@@ -233,13 +233,18 @@ namespace sfg
 		tracy::SetThreadName("main");
 #endif
 
+		const i64 start_cpu_microseconds = time_t::get_cpu_microseconds();
+		u64		  main_frame_count		 = 0;
+		perf_metrics_t::get().set_main_frame_count(0);
+		perf_metrics_t::get().set_elapsed_time_microseconds(0);
+
 		while (!_window.has_flag(window_runtime_flags_e::close_requested))
 		{
 			const i64 main_thread_start_us = time_t::get_cpu_microseconds();
 
 			render_resources_t::get().recycle_handles();
 			frame_allocator_tls_t::reset();
-			perf_metrics_t::update_metrics();
+			perf_metrics_t::get().acquire_render_metrics();
 			process::pump_os_messages();
 
 			if (_window.has_flag(window_runtime_flags_e::close_requested))
@@ -261,9 +266,17 @@ namespace sfg
 
 			engine_runtime_t::get().tick();
 
-			perf_metrics_t::update_ram_usage_bytes(SFG_MEMTRACE_RAM_USAGE_BYTES());
-			perf_metrics_t::update_vram_usage_bytes(SFG_MEMTRACE_VRAM_USAGE_BYTES());
-			perf_metrics_t::update_main_thread(time_t::get_cpu_microseconds() - main_thread_start_us);
+			const i64		frame_end_cpu_microseconds = time_t::get_cpu_microseconds();
+			const i64		main_thread_time_us		   = frame_end_cpu_microseconds - main_thread_start_us;
+			perf_metrics_t& metrics					   = perf_metrics_t::get();
+			metrics.set_main_frame_count(++main_frame_count);
+			metrics.set_elapsed_time_microseconds(frame_end_cpu_microseconds - start_cpu_microseconds);
+			metrics.add_metric_main(SFG_PERF_METRIC_MAIN_THREAD_TIME, {.name = "CPU", .value = main_thread_time_us, .unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::main_thread});
+			metrics.add_metric_main(SFG_PERF_METRIC_MAIN_THREAD_FPS, {.name = "FPS", .value = main_thread_time_us == 0 ? 0 : 1000000 / main_thread_time_us, .category = perf_metric_category_e::main_thread});
+			metrics.add_metric_main(SFG_PERF_METRIC_RAM_USAGE,
+									{.name = "RAM", .value = static_cast<i64>(SFG_MEMTRACE_RAM_USAGE_BYTES()), .unit = perf_metric_unit_e::megabyte, .category = perf_metric_category_e::memory, .detail_type = perf_metric_detail_type_e::detailed});
+			metrics.add_metric_main(SFG_PERF_METRIC_VRAM_USAGE,
+									{.name = "VRAM", .value = static_cast<i64>(SFG_MEMTRACE_VRAM_USAGE_BYTES()), .unit = perf_metric_unit_e::megabyte, .category = perf_metric_category_e::memory, .detail_type = perf_metric_detail_type_e::detailed});
 			FrameMarkNamed("main");
 			time_t::yield_thread();
 		}

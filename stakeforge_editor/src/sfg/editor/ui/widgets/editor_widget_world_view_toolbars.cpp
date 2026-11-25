@@ -402,7 +402,7 @@ namespace sfg
 		const editor_world_view_settings_t& view_settings = editor_settings_t::get().configurable.world_view_settings;
 
 		if (!_edit_world.is_null() && _edit_type == editor_world_edit_type_e::full_control)
-			editor_world_controller_t::get().get_editor_world(_edit_world)->get_world().set_stats_debug_type(view_settings.perf_metrics_enabled ? world_stats_debug_type_e::full : world_stats_debug_type_e::none);
+			editor_world_controller_t::get().get_editor_world(_edit_world)->get_world().set_stats_debug_type(view_settings.perf_metrics_enabled ? world_stats_debug_type_e::detailed : world_stats_debug_type_e::none);
 
 		if (!_edit_world.is_null() && _edit_type != editor_world_edit_type_e::view_only)
 		{
@@ -460,7 +460,7 @@ namespace sfg
 			return;
 
 		_physics_debug_button.set_toggled(context.is_physics_debug_enabled());
-		_perf_metrics_button.set_toggled(editor_world_controller_t::get().get_editor_world(_edit_world)->get_world().get_stats_debug_type() == world_stats_debug_type_e::full);
+		_perf_metrics_button.set_toggled(editor_world_controller_t::get().get_editor_world(_edit_world)->get_world().get_stats_debug_type() == world_stats_debug_type_e::detailed);
 	}
 
 	void editor_widget_world_view_toolbars_t::save_editor_settings()
@@ -592,7 +592,7 @@ namespace sfg
 		editor_widget_world_view_toolbars_t& toolbar  = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
 		editor_settings_t&					 settings = editor_settings_t::get();
 
-		editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_world().set_stats_debug_type(toggled ? world_stats_debug_type_e::full : world_stats_debug_type_e::none);
+		editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_world().set_stats_debug_type(toggled ? world_stats_debug_type_e::detailed : world_stats_debug_type_e::none);
 
 		settings.configurable.world_view_settings.perf_metrics_enabled = toggled;
 

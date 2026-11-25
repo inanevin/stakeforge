@@ -126,6 +126,7 @@ namespace sfg
 		world_renderer_view_t						_render_views[BACK_BUFFER_COUNT]	 = {};
 		stock_world_renderer_context_t				_render_context						 = {};
 		stock_world_renderer_snapshot_t				_snapshot_slots[SNAPSHOT_SLOT_COUNT] = {};
+		mutable u32									_draw_call_count					 = 0;
 		atomic_t<u8>								_snapshot_mailbox					 = {};
 		u8											_producer_slot						 = 0;
 		u8											_consumer_slot						 = 0;

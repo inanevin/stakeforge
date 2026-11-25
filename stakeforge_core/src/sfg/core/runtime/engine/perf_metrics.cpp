@@ -21,142 +21,63 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "perf_metrics.hpp"
-
-#include "core/data/span.hpp"
-#include "core/io/log.hpp"
-#include "core/vendor/moodycamel/readerwriterqueue.h"
+#include "engine_threads.hpp"
+#include "core/io/assert.hpp"
+#include "core/math/math.hpp"
+#include "core/memory/memory.hpp"
+#include "core/platform/time.hpp"
 
 namespace sfg
 {
-#ifdef SFG_PROFILE
-	namespace
-	{
-		struct queued_metric_t
-		{
-			perf_metric_t metric	= {};
-			bool		  end_frame = false;
-		};
+#define PERF_METRIC_SNAPSHOT_FRESH_FLAG 0x80
+#define PERF_METRIC_SNAPSHOT_SLOT_MASK	0x03
 
-		moodycamel::ReaderWriterQueue<queued_metric_t> g_metric_queue{};
-		vector_t<perf_metric_t>						   g_pending_metrics = {};
+	perf_metrics_t& perf_metrics_t::get()
+	{
+		static perf_metrics_t instance{};
+		return instance;
 	}
-#endif
 
-	vector_t<perf_metric_t> perf_metrics_t::s_metrics = {};
-
-	atomic_t<u32> perf_metrics_t::s_world_draw_call_count			= 0;
-	atomic_t<u32> perf_metrics_t::s_world_visible_renderables_count = 0;
-	atomic_t<u32> perf_metrics_t::s_world_bone_count				= 0;
-	atomic_t<u32> perf_metrics_t::s_world_light_count				= 0;
-	atomic_t<u32> perf_metrics_t::s_world_probe_count				= 0;
-	atomic_t<u64> perf_metrics_t::s_ram_usage_bytes					= 0;
-	atomic_t<u64> perf_metrics_t::s_vram_usage_bytes				= 0;
-
-	atomic_t<i64> perf_metrics_t::s_main_thread_time_us		   = 0;
-	atomic_t<i64> perf_metrics_t::s_render_thread_time_us	   = 0;
-	atomic_t<i64> perf_metrics_t::s_render_thread_work_time_us = 0;
-	atomic_t<f32> perf_metrics_t::s_main_thread_fps			   = 0.0f;
-	atomic_t<f32> perf_metrics_t::s_render_thread_fps		   = 0.0f;
-
-	void perf_metrics_t::submit_metrics(span_t<const perf_metric_t> metrics)
+	void perf_metrics_t::add_metric_main(u32 index, const perf_metric_t& metric)
 	{
-#ifdef SFG_PROFILE
-		for (size_t i = 0; i <= metrics.size; ++i)
-		{
-			const queued_metric_t item{.metric = i < metrics.size ? metrics[i] : perf_metric_t{}, .end_frame = i == metrics.size};
-			const bool			  enqueued = g_metric_queue.enqueue(item);
+		SFG_ASSERT(SFG_IS_MAIN_THREAD());
+		SFG_ASSERT(index < SFG_PERF_METRIC_COUNT_MAX);
+		_main_thread_metrics[index]								  = metric;
+		_main_thread_metrics[index]._last_update_cpu_microseconds = time_t::get_cpu_microseconds();
+		_max_main_metric										  = math::max(_max_main_metric, index);
+	}
 
-			if (!enqueued)
+	void perf_metrics_t::add_metric_render(u32 index, const perf_metric_t& metric)
+	{
+		SFG_ASSERT(SFG_IS_RENDER_THREAD());
+		SFG_ASSERT(index < SFG_PERF_METRIC_COUNT_MAX);
+		_render_thread_metrics[index]								= metric;
+		_render_thread_metrics[index]._last_update_cpu_microseconds = time_t::get_cpu_microseconds();
+		_max_render_metric											= math::max(_max_render_metric, index);
+	}
+
+	void perf_metrics_t::publish_render_metrics()
+	{
+		SFG_ASSERT(SFG_IS_RENDER_THREAD());
+		render_snapshot_t& snapshot = _render_snapshots[_producer_slot];
+		SFG_MEMCPY(snapshot.metrics, _render_thread_metrics, (_max_render_metric + 1) * sizeof(perf_metric_t));
+		snapshot.max_metric = _max_render_metric;
+		const u8 previous	= _render_mailbox.exchange(_producer_slot | PERF_METRIC_SNAPSHOT_FRESH_FLAG, std::memory_order_acq_rel);
+		_producer_slot		= previous & PERF_METRIC_SNAPSHOT_SLOT_MASK;
+	}
+
+	void perf_metrics_t::acquire_render_metrics()
+	{
+		SFG_ASSERT(SFG_IS_MAIN_THREAD());
+		u8 current = _render_mailbox.load(std::memory_order_acquire);
+
+		while (current & PERF_METRIC_SNAPSHOT_FRESH_FLAG)
+		{
+			if (_render_mailbox.compare_exchange_weak(current, _consumer_slot, std::memory_order_acq_rel, std::memory_order_acquire))
 			{
-				SFG_ERR("failed to enqueue performance metrics");
-				throw std::bad_alloc();
+				_consumer_slot = current & PERF_METRIC_SNAPSHOT_SLOT_MASK;
+				break;
 			}
 		}
-#endif
-	}
-
-	void perf_metrics_t::update_metrics()
-	{
-#ifdef SFG_PROFILE
-		queued_metric_t item = {};
-
-		while (g_metric_queue.try_dequeue(item))
-		{
-			if (item.end_frame)
-			{
-				s_metrics.swap(g_pending_metrics);
-				g_pending_metrics.resize(0);
-			}
-			else
-				g_pending_metrics.push_back(item.metric);
-		}
-#endif
-	}
-
-	void perf_metrics_t::reset_metrics()
-	{
-#ifdef SFG_PROFILE
-		queued_metric_t item = {};
-
-		while (g_metric_queue.try_dequeue(item))
-		{
-		}
-
-		g_pending_metrics.resize(0);
-#endif
-		s_metrics.resize(0);
-	}
-
-	void perf_metrics_t::update_world_draw_call_count(u32 count)
-	{
-		s_world_draw_call_count.store(count, std::memory_order_relaxed);
-	}
-
-	void perf_metrics_t::update_world_visible_renderables_count(u32 count)
-	{
-		s_world_visible_renderables_count.store(count, std::memory_order_relaxed);
-	}
-
-	void perf_metrics_t::update_world_bone_count(u32 count)
-	{
-		s_world_bone_count.store(count, std::memory_order_relaxed);
-	}
-
-	void perf_metrics_t::update_world_light_count(u32 count)
-	{
-		s_world_light_count.store(count, std::memory_order_relaxed);
-	}
-
-	void perf_metrics_t::update_world_probe_count(u32 count)
-	{
-		s_world_probe_count.store(count, std::memory_order_relaxed);
-	}
-
-	void perf_metrics_t::update_ram_usage_bytes(u64 bytes)
-	{
-		s_ram_usage_bytes.store(bytes, std::memory_order_relaxed);
-	}
-
-	void perf_metrics_t::update_vram_usage_bytes(u64 bytes)
-	{
-		s_vram_usage_bytes.store(bytes, std::memory_order_relaxed);
-	}
-
-	void perf_metrics_t::add_world_draw_calls(u32 count)
-	{
-		s_world_draw_call_count.fetch_add(count, std::memory_order_relaxed);
-	}
-
-	void perf_metrics_t::update_main_thread(i64 time_us)
-	{
-		s_main_thread_time_us.store(time_us, std::memory_order_relaxed);
-		s_main_thread_fps.store(time_us == 0 ? 0.0f : 1000000.0f / static_cast<f32>(time_us), std::memory_order_relaxed);
-	}
-
-	void perf_metrics_t::update_render_thread(i64 time_us, i64 wait_time_us)
-	{
-		s_render_thread_time_us.store(time_us, std::memory_order_relaxed);
-		s_render_thread_work_time_us.store(time_us - wait_time_us, std::memory_order_relaxed);
-		s_render_thread_fps.store(time_us == 0 ? 0.0f : 1000000.0f / static_cast<f32>(time_us), std::memory_order_relaxed);
 	}
 }

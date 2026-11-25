@@ -150,9 +150,6 @@ namespace sfg
 			const u8				frame_index = static_cast<u8>((_frame_counter + i) % BACK_BUFFER_COUNT);
 			const per_frame_data_t& pfd			= _pfd[frame_index];
 			backend.wait_semaphore(pfd.semaphore_frame.sem, pfd.semaphore_frame.value);
-
-			if (_world_controller != nullptr)
-				_world_controller->collect_timings(frame_index);
 		}
 	}
 
@@ -331,7 +328,14 @@ namespace sfg
 
 			render_resources_t::get().drain_destroy_requests();
 			_frame_counter++;
-			perf_metrics_t::update_render_thread(time_t::get_cpu_microseconds() - render_thread_start_us, render_thread_wait_us);
+
+			const i64		render_thread_time_us = time_t::get_cpu_microseconds() - render_thread_start_us;
+			perf_metrics_t& metrics				  = perf_metrics_t::get();
+			metrics.set_render_frame_count(_frame_counter);
+			metrics.add_metric_render(SFG_PERF_METRIC_RENDER_THREAD_TIME, {.name = "CPU", .value = render_thread_time_us, .unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::render_thread});
+			metrics.add_metric_render(SFG_PERF_METRIC_RENDER_THREAD_WORK_TIME, {.name = "CPU work", .value = render_thread_time_us - render_thread_wait_us, .unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::render_thread});
+			metrics.add_metric_render(SFG_PERF_METRIC_RENDER_THREAD_FPS, {.name = "FPS", .value = render_thread_time_us == 0 ? 0 : 1000000 / render_thread_time_us, .category = perf_metric_category_e::render_thread});
+			metrics.publish_render_metrics();
 			return;
 		}
 
@@ -420,7 +424,14 @@ namespace sfg
 
 		render_resources_t::get().drain_destroy_requests();
 		_frame_counter++;
-		perf_metrics_t::update_render_thread(time_t::get_cpu_microseconds() - render_thread_start_us, render_thread_wait_us);
+
+		const i64		render_thread_time_us = time_t::get_cpu_microseconds() - render_thread_start_us;
+		perf_metrics_t& metrics				  = perf_metrics_t::get();
+		metrics.set_render_frame_count(_frame_counter);
+		metrics.add_metric_render(SFG_PERF_METRIC_RENDER_THREAD_TIME, {.name = "CPU", .value = render_thread_time_us, .unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::render_thread});
+		metrics.add_metric_render(SFG_PERF_METRIC_RENDER_THREAD_WORK_TIME, {.name = "CPU work", .value = render_thread_time_us - render_thread_wait_us, .unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::render_thread});
+		metrics.add_metric_render(SFG_PERF_METRIC_RENDER_THREAD_FPS, {.name = "FPS", .value = render_thread_time_us == 0 ? 0 : 1000000 / render_thread_time_us, .category = perf_metric_category_e::render_thread});
+		metrics.publish_render_metrics();
 	}
 
 	void editor_renderer_t::ensure_render(editor_world_controller_t& world_controller)

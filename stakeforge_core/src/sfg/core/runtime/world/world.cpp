@@ -52,7 +52,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-#define WORLD_STATS_UPDATE_INTERVAL_US 1500000
+#define WORLD_STATS_UPDATE_INTERVAL_US 1000000
+#define WORLD_STATS_METRIC_MAX_AGE_US  5000000
 
 	world_t::world_t()	= default;
 	world_t::~world_t() = default;
@@ -137,7 +138,7 @@ namespace sfg
 		_requested_level_load = NULL_SID;
 	}
 
-	void world_t::draw_stats(const world_stats_debug_data_t& data)
+	void world_t::draw_stats(resource_handle_t font)
 	{
 		if (_stats_debug_type == world_stats_debug_type_e::none)
 			return;
@@ -146,88 +147,84 @@ namespace sfg
 
 		if (now_us >= _stats_debug.next_refresh_us)
 		{
-			_stats_debug.data			 = data;
-			_stats_debug.metrics		 = perf_metrics_t::get_metrics();
-			_stats_debug.resolution		 = _screen.get_render_size();
-			_stats_debug.render_gpu_ms	 = 0.0f;
-			_stats_debug.next_refresh_us = now_us + WORLD_STATS_UPDATE_INTERVAL_US;
+			const perf_metrics_t&			  metrics								= perf_metrics_t::get();
+			const span_t<const perf_metric_t> sources[]								= {metrics.get_main_metrics(), metrics.get_render_metrics()};
+			const char*						  category_names[]						= {"Main thread", "Render thread", "GPU", "Memory", "Draw", "Other"};
+			frame_string_t<char>			  categories[std::size(category_names)] = {};
+			char							  text[160]								= {};
 
-			for (const perf_metric_t& metric : _stats_debug.metrics)
+			for (const span_t<const perf_metric_t>& source : sources)
 			{
-				if (metric.queue == gpu_timing_queue_e::graphics && metric.unit == perf_metric_unit_e::milliseconds)
-					_stats_debug.render_gpu_ms += metric.value;
-			}
-		}
-
-		const world_stats_debug_data_t& cached_data = _stats_debug.data;
-		const vector_t<perf_metric_t>&	metrics		= _stats_debug.metrics;
-		const vec2u16_t					resolution	= _stats_debug.resolution;
-		const vec2f_t					position	= {static_cast<f32>(_screen.get_render_size().x) - 12.0f, 12.0f};
-		char							text[512]	= {};
-
-		std::snprintf(text,
-					  sizeof(text),
-					  "Main CPU: %.2f ms\nRender CPU: %.2f ms\nRender work CPU: %.2f ms\nRender GPU: %.2f ms\nMain FPS: %.0f\nRender FPS: %.0f\nResolution: %u x %u",
-					  static_cast<double>(cached_data.main_thread_cpu_ms),
-					  static_cast<double>(cached_data.render_thread_cpu_ms),
-					  static_cast<double>(cached_data.render_thread_work_cpu_ms),
-					  static_cast<double>(_stats_debug.render_gpu_ms),
-					  static_cast<double>(cached_data.main_fps),
-					  static_cast<double>(cached_data.render_fps),
-					  static_cast<u32>(resolution.x),
-					  static_cast<u32>(resolution.y));
-
-		if (_stats_debug_type == world_stats_debug_type_e::full)
-		{
-			const size_t length = std::strlen(text);
-
-			std::snprintf(text + length,
-						  sizeof(text) - length,
-						  "\nWorld draw calls: %u\nVisible renderables: %u\nBones: %u\nLights: %u\nProbes: %u\nRAM: %.2f MiB\nVRAM: %.2f MiB",
-						  cached_data.world_draw_call_count,
-						  cached_data.world_visible_renderables_count,
-						  cached_data.world_bone_count,
-						  cached_data.world_light_count,
-						  cached_data.world_probe_count,
-						  static_cast<double>(cached_data.ram_usage_bytes) / (1024.0 * 1024.0),
-						  static_cast<double>(cached_data.vram_usage_bytes) / (1024.0 * 1024.0));
-		}
-
-		frame_string_t<char> stats = {};
-		stats.reserve(std::strlen(text) + (_stats_debug_type == world_stats_debug_type_e::full ? metrics.size() * 96 : 0));
-		stats = text;
-
-		if (_stats_debug_type == world_stats_debug_type_e::full)
-		{
-			for (const perf_metric_t& metric : metrics)
-			{
-				const char* queue = "";
-
-				switch (metric.queue)
+				for (const perf_metric_t& metric : source)
 				{
-				case gpu_timing_queue_e::none:
-					break;
-				case gpu_timing_queue_e::graphics:
-					queue = " [graphics]";
-					break;
-				case gpu_timing_queue_e::compute:
-					queue = " [compute]";
-					break;
-				case gpu_timing_queue_e::transfer:
-					queue = " [transfer]";
-					break;
+					if (metric.name[0] == '\0')
+						continue;
+
+					if (now_us - metric._last_update_cpu_microseconds > WORLD_STATS_METRIC_MAX_AGE_US)
+						continue;
+
+					if (_stats_debug_type == world_stats_debug_type_e::light && metric.detail_type == perf_metric_detail_type_e::detailed)
+						continue;
+
+					const char* queue = "";
+
+					switch (metric.queue)
+					{
+					case gpu_timing_queue_e::none:
+						break;
+					case gpu_timing_queue_e::graphics:
+						queue = " [graphics]";
+						break;
+					case gpu_timing_queue_e::compute:
+						queue = " [compute]";
+						break;
+					case gpu_timing_queue_e::transfer:
+						queue = " [transfer]";
+						break;
+					}
+
+					const char* unit_label	 = PERF_METRIC_UNIT_LABELS[static_cast<u8>(metric.unit)];
+					const char* unit_spacing = metric.unit == perf_metric_unit_e::count ? "" : " ";
+
+					switch (metric.unit)
+					{
+					case perf_metric_unit_e::milliseconds:
+						std::snprintf(text, sizeof(text), "\n%s%s: %.2f %s", metric.name, queue, static_cast<double>(metric.value) / 1000.0, unit_label);
+						break;
+					case perf_metric_unit_e::megabyte:
+						std::snprintf(text, sizeof(text), "\n%s%s: %.2f %s", metric.name, queue, static_cast<double>(metric.value) / 1000000.0, unit_label);
+						break;
+					case perf_metric_unit_e::microseconds:
+					case perf_metric_unit_e::count:
+					case perf_metric_unit_e::byte:
+						std::snprintf(text, sizeof(text), "\n%s%s: %lld%s%s", metric.name, queue, static_cast<long long>(metric.value), unit_spacing, unit_label);
+						break;
+					}
+
+					categories[static_cast<u8>(metric.category)] += text;
 				}
-
-				const bool milliseconds = metric.unit == perf_metric_unit_e::milliseconds;
-
-				std::snprintf(text, sizeof(text), "\n%s%s: %.*f%s", metric.name, queue, milliseconds ? 2 : 0, static_cast<double>(metric.value), milliseconds ? " ms" : "");
-
-				stats += text;
 			}
+
+			_stats_debug.text.resize(0);
+
+			for (u32 category = 0; category < std::size(categories); ++category)
+			{
+				if (categories[category].empty())
+					continue;
+
+				if (!_stats_debug.text.empty())
+					_stats_debug.text += "\n\n";
+
+				_stats_debug.text += category_names[category];
+				_stats_debug.text += categories[category].c_str();
+			}
+
+			_stats_debug.next_refresh_us = now_us + WORLD_STATS_UPDATE_INTERVAL_US;
 		}
 
-		_debug_draw.draw_text_2d(position + vec2f_t(1.0f, 1.0f), stats.c_str(), color_t::black, 16.0f, debug_draw_text_alignment_e::top_right, cached_data.font);
-		_debug_draw.draw_text_2d(position, stats.c_str(), color_t::white, 16.0f, debug_draw_text_alignment_e::top_right, cached_data.font);
+		const vec2f_t position{static_cast<f32>(_screen.get_render_size().x) - 12.0f, 12.0f};
+		_debug_draw.draw_text_2d(position + vec2f_t(1.0f, 1.0f), _stats_debug.text.c_str(), color_t::black, 16.0f, debug_draw_text_alignment_e::top_right, font);
+		_debug_draw.draw_text_2d(position, _stats_debug.text.c_str(), color_t::white, 16.0f, debug_draw_text_alignment_e::top_right, font);
 	}
 
 	void world_t::begin_play()
