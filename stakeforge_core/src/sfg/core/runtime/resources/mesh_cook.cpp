@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/resources/mesh.hpp"
 #include "core/runtime/resources/mesh_def.hpp"
 #include "core/common/hashing.hpp"
+#include "core/common/packing.hpp"
 #include "core/data/istream.hpp"
 #include "core/data/ostream.hpp"
 #include "core/io/assert.hpp"
@@ -39,6 +40,60 @@ namespace sfg
 
 	namespace
 	{
+		template <typename gpu_vertex_t, typename primitive_t> void write_mesh_data(const vector_t<primitive_t>& primitives, ostream_t& stream)
+		{
+			u32 vertex_count = 0;
+			u32 index_count	 = 0;
+
+			for (const primitive_t& primitive : primitives)
+			{
+				vertex_count += static_cast<u32>(primitive.vertices.size());
+				index_count += static_cast<u32>(primitive.indices.size());
+			}
+
+			stream << static_cast<u32>(primitives.size()) << vertex_count << index_count;
+			u32 start_vertex = 0;
+			u32 start_index	 = 0;
+
+			for (const primitive_t& primitive : primitives)
+			{
+				const mesh_primitive_runtime_t runtime{
+					.material_index = primitive.material_index,
+					.start_index	= start_index,
+					.start_vertex	= start_vertex,
+					.index_count	= static_cast<u32>(primitive.indices.size()),
+				};
+
+				stream.write(runtime);
+				start_vertex += static_cast<u32>(primitive.vertices.size());
+				start_index += static_cast<u32>(primitive.indices.size());
+			}
+
+			for (const primitive_t& primitive : primitives)
+			{
+				for (const auto& vertex : primitive.vertices)
+				{
+					gpu_vertex_t packed{
+						.pos	 = vertex.pos,
+						.normal	 = packing_t::pack_direction_10_10_10_2(vertex.normal.x, vertex.normal.y, vertex.normal.z, 1.0f),
+						.tangent = packing_t::pack_direction_10_10_10_2(vertex.tangent.x, vertex.tangent.y, vertex.tangent.z, vertex.tangent.w),
+						.uv		 = vertex.uv,
+					};
+
+					if constexpr (requires { packed.bone_weights; })
+					{
+						packed.bone_weights = vertex.bone_weights;
+						packed.bone_indices = vertex.bone_indices;
+					}
+
+					stream.write(packed);
+				}
+			}
+
+			for (const primitive_t& primitive : primitives)
+				stream.write_raw(reinterpret_cast<const u8*>(primitive.indices.data()), primitive.indices.size() * sizeof(primitive_index));
+		}
+
 		template <typename depth_vertex_t, typename primitive_t> void write_depth_vertices(const vector_t<primitive_t>& primitives, ostream_t& stream)
 		{
 			for (const primitive_t& primitive : primitives)
@@ -157,22 +212,20 @@ namespace sfg
 		}
 
 		ostream_t mesh_stream = {};
+		const u8  is_skinned  = def.static_primitives.empty() ? 1 : 0;
+		mesh_stream << def.local_bounds << is_skinned;
 
-		if (!reflection_registry_t::get().type_to_stream(type_id_t<mesh_def_t>::value, const_cast<mesh_def_t*>(&def), nullptr, mesh_stream))
+		if (is_skinned)
 		{
-			SFG_ERR("failed to serialize mesh definition");
-			return false;
-		}
-
-		if (!def.static_primitives.empty())
-		{
-			write_depth_vertices<vertex_depth_t>(def.static_primitives, mesh_stream);
-			write_depth_vertices<vertex_depth_alpha_t>(def.static_primitives, mesh_stream);
+			write_mesh_data<vertex_skinned_gpu_t>(def.skinned_primitives, mesh_stream);
+			write_depth_vertices<vertex_depth_skinned_t>(def.skinned_primitives, mesh_stream);
+			write_depth_vertices<vertex_depth_alpha_skinned_t>(def.skinned_primitives, mesh_stream);
 		}
 		else
 		{
-			write_depth_vertices<vertex_depth_skinned_t>(def.skinned_primitives, mesh_stream);
-			write_depth_vertices<vertex_depth_alpha_skinned_t>(def.skinned_primitives, mesh_stream);
+			write_mesh_data<vertex_static_gpu_t>(def.static_primitives, mesh_stream);
+			write_depth_vertices<vertex_depth_t>(def.static_primitives, mesh_stream);
+			write_depth_vertices<vertex_depth_alpha_t>(def.static_primitives, mesh_stream);
 		}
 
 		out_header = {

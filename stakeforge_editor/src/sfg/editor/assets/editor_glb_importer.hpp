@@ -56,6 +56,7 @@ namespace sfg
 		bool				  import_collisions		 = true;
 		bool				  import_lights			 = true;
 		bool				  combine_meshes		 = false;
+		bool				  optimize_mesh			 = true;
 		bool				  generate_mipmaps		 = false;
 
 		bool is_basis_valid() const;

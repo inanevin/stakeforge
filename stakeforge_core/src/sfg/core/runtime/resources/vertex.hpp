@@ -48,6 +48,29 @@ namespace sfg
 		vec4u_t bone_indices = vec4u_t::zero;
 	};
 
+	struct vertex_static_gpu_t
+	{
+		vec3f_t pos		= vec3f_t::zero;
+		u32		normal	= 0;
+		u32		tangent = 0;
+		vec2f_t uv		= vec2f_t::zero;
+	};
+
+	struct vertex_skinned_gpu_t
+	{
+		vec3f_t pos			 = vec3f_t::zero;
+		u32		normal		 = 0;
+		u32		tangent		 = 0;
+		vec2f_t uv			 = vec2f_t::zero;
+		vec4f_t bone_weights = vec4f_t::zero;
+		vec4u_t bone_indices = vec4u_t::zero;
+	};
+
+	static_assert(sizeof(vertex_static_t) == 48);
+	static_assert(sizeof(vertex_skinned_t) == 80);
+	static_assert(sizeof(vertex_static_gpu_t) == 28);
+	static_assert(sizeof(vertex_skinned_gpu_t) == 60);
+
 	struct vertex_depth_t
 	{
 		vec3f_t pos = vec3f_t::zero;

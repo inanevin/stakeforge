@@ -171,8 +171,8 @@ vs_output VSMain(vs_input IN, uint instance_id : SV_InstanceID)
         previous_obj_pos.w += weight;
 #endif
 #ifndef USE_ZPREPASS
-        skinned_normal += mul((float3x3)bone_mat, IN.normal) * weight;
-        skinned_tangent += mul((float3x3)bone_mat, IN.tangent.xyz) * weight;
+        skinned_normal += mul((float3x3)bone_mat, IN.normal * 2.0 - 1.0) * weight;
+        skinned_tangent += mul((float3x3)bone_mat, IN.tangent.xyz * 2.0 - 1.0) * weight;
 #endif
     }
 
@@ -184,8 +184,8 @@ vs_output VSMain(vs_input IN, uint instance_id : SV_InstanceID)
 #else
     obj_pos = float4(IN.pos, 1.0);
 #ifndef USE_ZPREPASS
-    obj_norm = IN.normal;
-    obj_tan = IN.tangent.xyz;
+    obj_norm = IN.normal * 2.0 - 1.0;
+    obj_tan = IN.tangent.xyz * 2.0 - 1.0;
 #endif
 #endif
 
@@ -213,7 +213,7 @@ vs_output VSMain(vs_input IN, uint instance_id : SV_InstanceID)
     OUT.world_pos = world_pos;
     OUT.world_norm = world_normal;
     OUT.world_tan = world_tangent;
-    OUT.world_bit = normalize(cross(world_normal, world_tangent)) * IN.tangent.w;
+    OUT.world_bit = normalize(cross(world_normal, world_tangent)) * (IN.tangent.w * 2.0 - 1.0);
 #endif
 
     return OUT;

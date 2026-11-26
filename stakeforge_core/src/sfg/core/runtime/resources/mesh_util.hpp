@@ -33,5 +33,7 @@ namespace sfg
 	public:
 		static bool generate_tangents(primitive_static_def_t& primitive);
 		static bool generate_tangents(primitive_skinned_def_t& primitive);
+		static void optimize(primitive_static_def_t& primitive);
+		static void optimize(primitive_skinned_def_t& primitive);
 	};
 }

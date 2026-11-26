@@ -32,6 +32,8 @@ namespace sfg
 	class SFG_API packing_t
 	{
 	public:
+		static u32 pack_direction_10_10_10_2(f32 x, f32 y, f32 z, f32 sign);
+
 		static inline u16 float_to_half(f32 f)
 		{
 			u32 x;

@@ -105,21 +105,37 @@ namespace sfg
 		{
 			if (accessor_index < 0)
 			{
+				if (vertex_count % 3 != 0)
+				{
+					SFG_ERR("glb triangle vertex count is not divisible by three");
+					return false;
+				}
+
 				out.resize(vertex_count);
+
 				for (u32 i = 0; i < vertex_count; ++i)
 					out[i] = i;
+
 				return true;
 			}
 
 			const tg3_accessor* accessor = get_accessor(model, accessor_index);
+
 			if (accessor == nullptr || accessor->type != TG3_TYPE_SCALAR || accessor->count > UINT32_MAX)
 			{
 				SFG_ERR("glb index accessor is invalid: {0}", accessor_index);
 				return false;
 			}
 
+			if (accessor->count == 0 || accessor->count % 3 != 0)
+			{
+				SFG_ERR("glb triangle index count is invalid: {0}", accessor->count);
+				return false;
+			}
+
 			const tg3_buffer_view* buffer_view = nullptr;
 			const u8*			   data		   = get_accessor_data(model, *accessor, buffer_view);
+
 			if (data == nullptr)
 			{
 				SFG_ERR("glb index data is invalid: {0}", accessor_index);
@@ -128,6 +144,7 @@ namespace sfg
 
 			const i32 component_size = tg3_component_size(accessor->component_type);
 			const i32 stride		 = tg3_accessor_byte_stride(accessor, buffer_view);
+
 			if (component_size <= 0 || stride < component_size)
 			{
 				SFG_ERR("glb index stride is invalid: {0}", accessor_index);
@@ -136,9 +153,11 @@ namespace sfg
 
 			const u32 count = static_cast<u32>(accessor->count);
 			out.resize(count);
+
 			for (u32 i = 0; i < count; ++i)
 			{
 				const u8* src = data + static_cast<size_t>(i) * stride;
+
 				switch (accessor->component_type)
 				{
 				case TG3_COMPONENT_TYPE_UNSIGNED_BYTE:
@@ -152,6 +171,12 @@ namespace sfg
 					break;
 				default:
 					SFG_ERR("glb index component type is unsupported: {0}", accessor->component_type);
+					return false;
+				}
+
+				if (out[i] >= vertex_count)
+				{
+					SFG_ERR("glb triangle index exceeds vertex count: {0}", out[i]);
 					return false;
 				}
 			}

@@ -53,6 +53,30 @@ set_target_properties(TracyClient PROPERTIES FOLDER "stakeforge/dependencies")
 
 add_subdirectory(deps/compressonator)
 
+function(sfg_add_meshoptimizer)
+    set(MESHOPT_BUILD_DEMO OFF)
+    set(MESHOPT_BUILD_GLTFPACK OFF)
+    set(MESHOPT_BUILD_SHARED_LIBS OFF)
+    set(MESHOPT_INSTALL OFF)
+
+    if(MSVC)
+        string(REGEX REPLACE "/RTC[^ ]*|/Od" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+    endif()
+
+    add_subdirectory(src/sfg/core/vendor/meshoptimizer)
+    target_compile_definitions(meshoptimizer PRIVATE NDEBUG)
+
+    if(MSVC)
+        target_compile_options(meshoptimizer PRIVATE /O2 /Ob2)
+    else()
+        target_compile_options(meshoptimizer PRIVATE -O3)
+    endif()
+
+    set_target_properties(meshoptimizer PROPERTIES MSVC_RUNTIME_CHECKS "" FOLDER "stakeforge/dependencies")
+endfunction()
+
+sfg_add_meshoptimizer()
+
 if(MSVC)
     target_compile_options(Jolt PRIVATE /wd4865 /wd5045)
 endif()
@@ -218,6 +242,7 @@ endif()
 target_link_libraries(${SFG_CORE_TARGET} PUBLIC lz4 freetype)
 target_link_libraries(${SFG_CORE_TARGET} PUBLIC Tracy::TracyClient)
 target_link_libraries(${SFG_CORE_TARGET} PRIVATE sfg_compressonator)
+target_link_libraries(${SFG_CORE_TARGET} PRIVATE meshoptimizer)
 
 include(cmake/fidelityfx.cmake)
 

@@ -10,7 +10,6 @@
 #include "core/io/assert.hpp"
 #include "core/io/log.hpp"
 #include "core/memory/memory.hpp"
-#include "core/reflection/reflection_registry.hpp"
 #include "core/runtime/render/render_resources.hpp"
 #include "core/serialization/compression.hpp"
 
@@ -36,66 +35,7 @@ namespace sfg
 			clear_mesh_runtime_cpu_data(runtime);
 		}
 
-		template <typename def_primitive_t, typename vertex_t> void build_mesh_data(const vector_t<def_primitive_t>& def_primitives, chunk_allocator_t& mem, mesh_runtime_t& runtime, mesh_internals_t& internals)
-		{
-			size_t vertex_count = 0;
-			size_t index_count	= 0;
-
-			for (const def_primitive_t& primitive : def_primitives)
-			{
-				vertex_count += primitive.vertices.size();
-				index_count += primitive.indices.size();
-			}
-
-			const size_t vertex_data_size = vertex_count * sizeof(vertex_t);
-			const size_t index_data_size  = index_count * sizeof(primitive_index);
-			const u32	 primitive_count  = static_cast<u32>(def_primitives.size());
-			runtime.vertex_data			  = mem.allocate_bytes(vertex_data_size, alignof(vertex_t));
-			runtime.index_data			  = mem.allocate_bytes(index_data_size, alignof(primitive_index));
-			runtime.primitives			  = mem.allocate_bytes(sizeof(mesh_primitive_runtime_t) * primitive_count, alignof(mesh_primitive_runtime_t));
-
-			u8*						  vertex_dst	= mem.get<u8>(runtime.vertex_data);
-			u8*						  index_dst		= mem.get<u8>(runtime.index_data);
-			mesh_primitive_runtime_t* primitive_dst = mem.get<mesh_primitive_runtime_t>(runtime.primitives);
-			u32						  start_vertex	= 0;
-			u32						  start_index	= 0;
-
-			for (u32 i = 0; i < primitive_count; ++i)
-			{
-				const def_primitive_t& primitive = def_primitives[i];
-
-				const size_t vertex_bytes = primitive.vertices.size() * sizeof(vertex_t);
-				const size_t index_bytes  = primitive.indices.size() * sizeof(primitive_index);
-				primitive_dst[i]		  = {
-					.material_index = primitive.material_index,
-					.start_index	= start_index,
-					.start_vertex	= start_vertex,
-					.index_count	= static_cast<u32>(primitive.indices.size()),
-				};
-				SFG_MEMCPY(vertex_dst, primitive.vertices.data(), vertex_bytes);
-				SFG_MEMCPY(index_dst, primitive.indices.data(), index_bytes);
-
-				vertex_dst += vertex_bytes;
-				index_dst += index_bytes;
-				start_vertex += static_cast<u32>(primitive.vertices.size());
-				start_index += static_cast<u32>(primitive.indices.size());
-			}
-
-			runtime.vertex_data_size = static_cast<u32>(vertex_data_size);
-			runtime.index_data_size	 = static_cast<u32>(index_data_size);
-			runtime.primitive_count	 = primitive_count;
-			runtime.vertex_count	 = static_cast<u32>(vertex_count);
-			runtime.index_count		 = static_cast<u32>(index_count);
-			runtime.vertex_stride	 = sizeof(vertex_t);
-			runtime.index_stride	 = sizeof(primitive_index);
-
-			internals.primitive_count = primitive_count;
-			internals.vertex_count	  = runtime.vertex_count;
-			internals.index_count	  = runtime.index_count;
-			internals.vertex_stride	  = runtime.vertex_stride;
-		}
-
-		bool load_mesh_def(resource_entry_t& entry, resource_context_t& ctx, istream_t& stream)
+		bool load_mesh_data(resource_entry_t& entry, resource_context_t& ctx, istream_t& stream)
 		{
 			chunk_allocator_t& mem		 = ctx.resource_manager.get_memory();
 			mesh_runtime_t*	   runtime	 = mem.get<mesh_runtime_t>(entry.runtime);
@@ -103,28 +43,25 @@ namespace sfg
 			*runtime					 = {};
 			*internals					 = {};
 
-			mesh_def_t mesh = {};
-
-			if (!reflection_registry_t::get().type_from_stream(type_id_t<mesh_def_t>::value, &mesh, nullptr, stream))
-			{
-				SFG_ERR("failed to deserialize mesh definition: {0}", entry.hash);
-				return false;
-			}
-
-			internals->local_bounds = mesh.local_bounds;
+			stream >> internals->local_bounds >> runtime->is_skinned >> runtime->primitive_count >> runtime->vertex_count >> runtime->index_count;
 			internals->local_bounds.update_half_extents();
+			runtime->vertex_stride		 = runtime->is_skinned ? sizeof(vertex_skinned_gpu_t) : sizeof(vertex_static_gpu_t);
+			runtime->index_stride		 = sizeof(primitive_index);
+			runtime->vertex_data_size	 = runtime->vertex_count * runtime->vertex_stride;
+			runtime->index_data_size	 = runtime->index_count * runtime->index_stride;
+			const size_t primitive_bytes = sizeof(mesh_primitive_runtime_t) * runtime->primitive_count;
+			runtime->primitives			 = mem.allocate_bytes(primitive_bytes, alignof(mesh_primitive_runtime_t));
+			runtime->vertex_data		 = mem.allocate_bytes(runtime->vertex_data_size, alignof(vertex_static_gpu_t));
+			runtime->index_data			 = mem.allocate_bytes(runtime->index_data_size, alignof(primitive_index));
 
-			if (!mesh.static_primitives.empty())
-			{
-				build_mesh_data<primitive_static_def_t, vertex_static_t>(mesh.static_primitives, mem, *runtime, *internals);
-			}
-			else
-			{
-				build_mesh_data<primitive_skinned_def_t, vertex_skinned_t>(mesh.skinned_primitives, mem, *runtime, *internals);
-
-				runtime->is_skinned	  = 1;
-				internals->is_skinned = 1;
-			}
+			stream.read_to_raw(mem.get<u8>(runtime->primitives), primitive_bytes);
+			stream.read_to_raw(mem.get<u8>(runtime->vertex_data), runtime->vertex_data_size);
+			stream.read_to_raw(mem.get<u8>(runtime->index_data), runtime->index_data_size);
+			internals->primitive_count = runtime->primitive_count;
+			internals->vertex_count	   = runtime->vertex_count;
+			internals->index_count	   = runtime->index_count;
+			internals->vertex_stride   = runtime->vertex_stride;
+			internals->is_skinned	   = runtime->is_skinned;
 
 			resource_desc_t vertex_desc = {};
 			vertex_desc.size			= runtime->vertex_data_size;
@@ -224,12 +161,12 @@ namespace sfg
 			return false;
 		}
 
-		return load_mesh_def(entry, ctx, payload);
+		return load_mesh_data(entry, ctx, payload);
 	}
 
 	bool mesh_loader_t::runtime_load(resource_entry_t& entry, resource_context_t& ctx, istream_t& stream)
 	{
-		return load_mesh_def(entry, ctx, stream);
+		return load_mesh_data(entry, ctx, stream);
 	}
 
 	void mesh_loader_t::unload(resource_entry_t& entry, resource_context_t& ctx)

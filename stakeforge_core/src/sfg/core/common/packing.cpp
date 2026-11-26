@@ -19,4 +19,18 @@ holders grant the Stakeforge Game Linking Exception, version 1.0,
 in GAME-LINKING-EXCEPTION.md.
 */
 
-#include "core/common/packing.hpp"
+#include "packing.hpp"
+
+#include <meshoptimizer.h>
+
+namespace sfg
+{
+	u32 packing_t::pack_direction_10_10_10_2(f32 x, f32 y, f32 z, f32 sign)
+	{
+		const u32 packed_x	  = static_cast<u32>(meshopt_quantizeUnorm(x * 0.5f + 0.5f, 10));
+		const u32 packed_y	  = static_cast<u32>(meshopt_quantizeUnorm(y * 0.5f + 0.5f, 10));
+		const u32 packed_z	  = static_cast<u32>(meshopt_quantizeUnorm(z * 0.5f + 0.5f, 10));
+		const u32 packed_sign = sign < 0.0f ? 0u : 3u;
+		return packed_x | (packed_y << 10) | (packed_z << 20) | (packed_sign << 30);
+	}
+}

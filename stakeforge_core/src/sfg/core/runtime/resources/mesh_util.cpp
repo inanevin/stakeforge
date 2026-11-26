@@ -24,10 +24,29 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/math/math.hpp"
 
+#include <meshoptimizer.h>
+
 namespace sfg
 {
 	namespace
 	{
+		template <typename vertex_t> void optimize_impl(vector_t<vertex_t>& vertices, vector_t<primitive_index>& indices)
+		{
+			vector_t<u32> remap = {};
+			remap.resize(vertices.size());
+
+			const size_t vertex_count = meshopt_generateVertexRemap(remap.data(), indices.data(), indices.size(), vertices.data(), vertices.size(), sizeof(vertex_t));
+			meshopt_remapIndexBuffer(indices.data(), indices.data(), indices.size(), remap.data());
+			meshopt_remapVertexBuffer(vertices.data(), vertices.data(), vertices.size(), sizeof(vertex_t), remap.data());
+			vertices.resize(vertex_count);
+
+			meshopt_optimizeVertexCache(indices.data(), indices.data(), indices.size(), vertices.size());
+			meshopt_optimizeOverdraw(indices.data(), indices.data(), indices.size(), &vertices[0].pos.x, vertices.size(), sizeof(vertex_t), 1.05f);
+
+			const size_t fetched_vertex_count = meshopt_optimizeVertexFetch(vertices.data(), indices.data(), indices.size(), vertices.data(), vertices.size(), sizeof(vertex_t));
+			vertices.resize(fetched_vertex_count);
+		}
+
 		vec3f_t get_fallback_tangent(const vec3f_t& normal)
 		{
 			const vec3f_t n = normal.normalized();
@@ -112,5 +131,15 @@ namespace sfg
 	bool mesh_util_t::generate_tangents(primitive_skinned_def_t& primitive)
 	{
 		return generate_tangents_impl(primitive.vertices, primitive.indices);
+	}
+
+	void mesh_util_t::optimize(primitive_static_def_t& primitive)
+	{
+		optimize_impl(primitive.vertices, primitive.indices);
+	}
+
+	void mesh_util_t::optimize(primitive_skinned_def_t& primitive)
+	{
+		optimize_impl(primitive.vertices, primitive.indices);
 	}
 }

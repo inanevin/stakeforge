@@ -46,6 +46,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/material_def.hpp>
 #include <sfg/core/runtime/resources/mesh_cook.hpp>
 #include <sfg/core/runtime/resources/mesh.hpp>
+#include <sfg/core/runtime/resources/mesh_util.hpp>
 #include <sfg/core/runtime/resources/physics_collision_mesh_cook.hpp>
 #include <sfg/core/runtime/resources/physics_collision_mesh_def.hpp>
 #include <sfg/core/runtime/resources/skeleton.hpp>
@@ -1340,6 +1341,7 @@ namespace sfg
 						 u32								  mesh_count,
 						 const hash_map_t<u32, sid_t>&		  material_guid_map,
 						 bool								  import_skinning,
+						 bool								  optimize_mesh,
 						 hash_map_t<u32, sid_t>*			  mesh_guid_map,
 						 glb_asset_name_registry_t&			  asset_names,
 						 const editor_asset_import_context_t& context,
@@ -1371,6 +1373,15 @@ namespace sfg
 			{
 				SFG_ERR("failed to build GLB mesh definition {0}", asset_name.c_str());
 				return false;
+			}
+
+			if (optimize_mesh)
+			{
+				for (primitive_static_def_t& primitive : mesh_def.static_primitives)
+					mesh_util_t::optimize(primitive);
+
+				for (primitive_skinned_def_t& primitive : mesh_def.skinned_primitives)
+					mesh_util_t::optimize(primitive);
 			}
 
 			const string_t blob_path	   = editor_asset_path_t::make_blob_path(target_directory, asset_name.c_str());
@@ -2415,7 +2426,8 @@ namespace sfg
 			{
 				if (cook_config.combine_meshes)
 				{
-					result = import_mesh(target_directory, source_full_path, model, model.meshes, basis, model.meshes_count, material_guid_map, import_skinning, nullptr, asset_names, context, &combined_mesh_guid, out_assets, out_asset_paths);
+					result = import_mesh(
+						target_directory, source_full_path, model, model.meshes, basis, model.meshes_count, material_guid_map, import_skinning, cook_config.optimize_mesh, nullptr, asset_names, context, &combined_mesh_guid, out_assets, out_asset_paths);
 
 					if (!result)
 						SFG_ERR("failed to import combined GLB mesh");
@@ -2430,7 +2442,7 @@ namespace sfg
 				{
 					for (u32 i = 0; i < model.meshes_count; ++i)
 					{
-						if (!import_mesh(target_directory, source_full_path, model, model.meshes + i, basis, 1, material_guid_map, import_skinning, &mesh_guid_map, asset_names, context, nullptr, out_assets, out_asset_paths))
+						if (!import_mesh(target_directory, source_full_path, model, model.meshes + i, basis, 1, material_guid_map, import_skinning, cook_config.optimize_mesh, &mesh_guid_map, asset_names, context, nullptr, out_assets, out_asset_paths))
 						{
 							SFG_ERR("failed to import GLB mesh {0}", i);
 							result = false;
@@ -2581,6 +2593,14 @@ namespace sfg
 						.type		  = reflected_value_type_e::u8,
 					},
 					{.name = "generate_mipmaps", .display_name = "Generate Mipmaps", .offset = offsetof(glb_cook_config_t, generate_mipmaps), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
+					{
+						.name		  = "optimize_mesh",
+						.display_name = "Optimize Mesh",
+						.tooltip = "Merges identical vertices and reorders triangles and vertices to improve GPU vertex reuse, overdraw, and memory access. Disable for meshes that depend on triangle order. Normals and tangents are always packed when cooked.",
+						.offset	 = offsetof(glb_cook_config_t, optimize_mesh),
+						.size	 = sizeof(bool),
+						.type	 = reflected_value_type_e::boolean,
+					},
 					{.name = "combine_meshes", .display_name = "Combine Meshes", .offset = offsetof(glb_cook_config_t, combine_meshes), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
 				},
 			.type_id   = type_id_t<glb_cook_config_t>::value,
