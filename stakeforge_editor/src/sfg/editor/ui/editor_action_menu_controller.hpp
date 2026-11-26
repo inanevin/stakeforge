@@ -87,7 +87,6 @@ namespace sfg
 		void hide_panels_from(u32 depth);
 		void refresh_popup_scope();
 		bool find_row_index(ui::widget_id_t id, u32& out_depth, u32& out_row) const;
-		f32	 measure_text_width(const char* text, resource_handle_t font_handle, f32 point_size) const;
 
 		static void handle_row_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void handle_row_hover(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);

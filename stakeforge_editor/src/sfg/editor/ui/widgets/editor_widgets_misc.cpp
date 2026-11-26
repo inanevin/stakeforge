@@ -19,11 +19,13 @@ holders grant the Stakeforge Game Linking Exception, version 1.0,
 in GAME-LINKING-EXCEPTION.md.
 
 */
-#include "editor/ui/widgets/editor_widgets_misc.hpp"
+#include "editor_widgets_misc.hpp"
+#include "editor_widgets_icons.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
-#include "editor/ui/widgets/editor_widgets_icons.hpp"
 
+#include <sfg/core/runtime/resources/font.hpp>
+#include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 
 namespace sfg
@@ -56,6 +58,28 @@ namespace sfg
 
 			return id;
 		}
+	}
+
+	f32 editor_misc_widgets_t::measure_text_width(const ui::ui_context& ui, const char* text, resource_handle_t font_handle, f32 point_size)
+	{
+		const u32 len = text != nullptr ? static_cast<u32>(strlen(text)) : 0;
+
+		if (len == 0)
+			return 0.0f;
+
+		const font_runtime_t* font = resource_manager_t::get().find_runtime<font_runtime_t>(font_handle);
+
+		if (font == nullptr || font->face == nullptr)
+			return static_cast<f32>(len) * point_size * 0.6f;
+
+		const ui::vg_text_paint_t paint{
+			.font		 = font,
+			.size_px	 = point_size,
+			.raster_px	 = ui::get_text_raster_px(point_size * ui::get_valid_scale(ui.get_ui_scale())),
+			.raster_mode = editor_text_rasterization_t::get_rasterization_type(),
+		};
+
+		return ui::vg_canvas_t::measure_text(text, len, paint).x;
 	}
 
 	ui::widget_id_t editor_misc_widgets_t::add_edit_blocker(ui::ui_context& ui, ui::widget_id_t parent)

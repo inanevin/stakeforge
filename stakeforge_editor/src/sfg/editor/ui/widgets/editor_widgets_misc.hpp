@@ -71,6 +71,7 @@ namespace sfg
 	class SFG_EDITOR_API editor_misc_widgets_t final
 	{
 	public:
+		static f32							measure_text_width(const ui::ui_context& ui, const char* text, resource_handle_t font_handle, f32 point_size);
 		static ui::widget_id_t				add_edit_blocker(ui::ui_context& ui, ui::widget_id_t parent);
 		static ui::widget_id_t				add_spacer(ui::ui_context& ui, ui::widget_id_t parent, const vec2f_t& size);
 		static ui::widget_id_t				make_section_label(ui::ui_context& ui, ui::widget_id_t parent, const char* text);

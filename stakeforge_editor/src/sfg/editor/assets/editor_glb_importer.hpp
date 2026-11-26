@@ -46,16 +46,17 @@ namespace sfg
 
 	struct SFG_EDITOR_API glb_cook_config_t
 	{
-		texture_compression_e texture_compression = texture_compression_e::block;
-		glb_axis_e			  source_up_axis	  = glb_axis_e::positive_y;
-		glb_axis_e			  source_forward_axis = glb_axis_e::positive_z;
-		bool				  import_textures	  = true;
-		bool				  import_materials	  = true;
-		bool				  import_animations	  = true;
-		bool				  import_collisions	  = true;
-		bool				  import_lights		  = true;
-		bool				  combine_meshes	  = false;
-		bool				  generate_mipmaps	  = false;
+		texture_compression_e texture_compression	 = texture_compression_e::block;
+		glb_axis_e			  source_up_axis		 = glb_axis_e::positive_y;
+		glb_axis_e			  source_forward_axis	 = glb_axis_e::positive_z;
+		bool				  import_textures		 = true;
+		bool				  import_materials		 = true;
+		bool				  force_double_sided_off = true;
+		bool				  import_animations		 = true;
+		bool				  import_collisions		 = true;
+		bool				  import_lights			 = true;
+		bool				  combine_meshes		 = false;
+		bool				  generate_mipmaps		 = false;
 
 		bool is_basis_valid() const;
 	};

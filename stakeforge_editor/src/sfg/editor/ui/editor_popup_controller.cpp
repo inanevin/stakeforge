@@ -20,20 +20,13 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/ui/editor_popup_controller.hpp"
-#include "editor/editor_world_controller.hpp"
-#include "editor/world/editor_world.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
-#include "editor/ui/widgets/editor_widget_thumbnail.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include <sfg/core/data/frame_string.hpp>
-#include <sfg/core/data/string_util.hpp>
 #include <sfg/core/input/input_mappings.hpp>
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
-#include <sfg/core/runtime/world/ecs.hpp>
-#include <sfg/core/runtime/world/engine_components.hpp>
 
 namespace sfg
 {
@@ -42,7 +35,6 @@ namespace sfg
 		constexpr u32 POPUP_FG_DRAW_ORDER = 61000u;
 		constexpr u32 POPUP_DRAW_ORDER	  = 61001u;
 		constexpr u32 POPUP_VISIBLE_ROWS  = 8u;
-#define ASSET_POPUP_MAX_WIDTH 520.0f
 
 		editor_popup_controller_t* s_controllers[editor_popup_controller_t::MAX_CONTROLLERS] = {};
 		u32						   s_controller_count										 = 0;
@@ -51,15 +43,6 @@ namespace sfg
 		{
 			ui::layout_in_t& in = tree.in(id);
 			in.flags			= visible ? static_cast<u16>(ui::wf_visible | (input ? ui::wf_input : 0) | ui::wf_focusable) : 0;
-		}
-
-		void set_rect(ui::paint_layer_t& paint, ui::widget_id_t id, const vec4f_t& fill, f32 rounding = 0.0f)
-		{
-			ui::vg_rect_paint_t rect = {};
-			rect.fill_color_a		 = fill;
-			rect.fill_color_b		 = fill;
-			rect.rounding			 = rounding;
-			paint.set_rect(id, rect);
 		}
 	}
 
@@ -87,6 +70,7 @@ namespace sfg
 		ui.set_widget_debug_name(_frame, "popup_frame");
 		tree.attach(_foreground, _frame);
 		tree.draw_order(_frame) = POPUP_DRAW_ORDER;
+		ui.set_post_layout_tick(_foreground, on_post_layout_tick, this);
 
 		ui::layout_in_t& frame_in = tree.in(_frame);
 		frame_in.flags			  = 0;
@@ -188,6 +172,7 @@ namespace sfg
 			marker_label_in.anchor_x		 = ui::anchor_e::center;
 			marker_label_in.anchor_y		 = ui::anchor_e::center;
 			ui.set_widget_text(_row_marker_labels[i], ICON_FILLED_CIRCLE);
+
 			paint.set_text(_row_marker_labels[i],
 						   ui.widget_text(_row_marker_labels[i]),
 						   ui.widget_text_len(_row_marker_labels[i]),
@@ -205,64 +190,6 @@ namespace sfg
 			paint.set_text(_row_labels[i], nullptr, 0, {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 		}
 
-		_asset_label_row = ui.allocate_widget();
-		ui.set_widget_debug_name(_asset_label_row, "asset_popup_label_row");
-		tree.attach(_frame, _asset_label_row);
-
-		ui::layout_in_t& asset_label_row_in = tree.in(_asset_label_row);
-		asset_label_row_in.flags			= 0;
-		asset_label_row_in.size_mode_x		= ui::axis_mode_e::parent_relative;
-		asset_label_row_in.size_mode_y		= ui::axis_mode_e::fixed;
-		asset_label_row_in.size_value		= {1.0f, theme.item_area_height};
-		asset_label_row_in.child_margins	= {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
-
-		_asset_label = ui.allocate_widget();
-		ui.set_widget_debug_name(_asset_label, "asset_popup_label");
-		tree.attach(_asset_label_row, _asset_label);
-
-		ui::layout_in_t& asset_label_in = tree.in(_asset_label);
-		asset_label_in.flags			= ui::wf_visible;
-		asset_label_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
-		asset_label_in.pos_value.y		= 0.5f;
-		asset_label_in.anchor_y			= ui::anchor_e::center;
-		ui.set_widget_text(_asset_label, "Select a resource");
-		paint.set_text(_asset_label,
-					   ui.widget_text(_asset_label),
-					   ui.widget_text_len(_asset_label),
-					   {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
-
-		_asset_search_row = ui.allocate_widget();
-		ui.set_widget_debug_name(_asset_search_row, "asset_popup_search_row");
-		tree.attach(_frame, _asset_search_row);
-
-		ui::layout_in_t& asset_search_row_in = tree.in(_asset_search_row);
-		asset_search_row_in.flags			 = 0;
-		asset_search_row_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
-		asset_search_row_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		asset_search_row_in.size_value		 = {1.0f, theme.item_area_height};
-		asset_search_row_in.child_margins	 = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
-
-		u8*							asset_search_text_field = reinterpret_cast<u8*>(&_asset_search_text);
-		editor_input_field_config_t asset_search_config		= {};
-		asset_search_config.placeholder						= "Search";
-		asset_search_config.field							= {
-			.fields = {.data = &asset_search_text_field, .size = 1},
-			.type	= editor_input_field_field_type_e::string,
-		};
-		asset_search_config.callbacks.edited	= on_asset_search_changed;
-		asset_search_config.callbacks.user_data = this;
-		_asset_search_input.init(ui, _asset_search_row, asset_search_config);
-
-		ui::layout_in_t& asset_search_in = tree.in(_asset_search_input.get_root());
-		asset_search_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
-		asset_search_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
-		asset_search_in.pos_value		 = {0.5f, 0.5f};
-		asset_search_in.anchor_x		 = ui::anchor_e::center;
-		asset_search_in.anchor_y		 = ui::anchor_e::center;
-		asset_search_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
-		asset_search_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		asset_search_in.size_value		 = {1.0f, theme.item_height};
-
 		tree.attach(_frame, _list_frame);
 		ui.set_pre_layout_tick(_list_frame, on_list_tick, this);
 
@@ -273,10 +200,12 @@ namespace sfg
 
 		u8*							input_text_field = reinterpret_cast<u8*>(&_input_text);
 		editor_input_field_config_t input_config	 = {};
-		input_config.field							 = {
+
+		input_config.field = {
 			.fields = {.data = &input_text_field, .size = 1},
 			.type	= editor_input_field_field_type_e::string,
 		};
+
 		input_config.callbacks.user_data = this;
 		input_config.return_pressed		 = on_input_submitted;
 		input_config.escape_pressed		 = on_input_cancelled;
@@ -288,9 +217,7 @@ namespace sfg
 	void editor_popup_controller_t::uninit()
 	{
 		close_popup(false);
-		destroy_asset_rows();
 		_list_scrollbar.uninit();
-		_asset_search_input.uninit();
 		_input.uninit();
 		_ui->deallocate_widget(_foreground);
 
@@ -305,20 +232,15 @@ namespace sfg
 			}
 		}
 
-		_ui				  = nullptr;
-		_foreground		  = NULL_WIDGET;
-		_frame			  = NULL_WIDGET;
-		_asset_label_row  = NULL_WIDGET;
-		_asset_label	  = NULL_WIDGET;
-		_asset_search_row = NULL_WIDGET;
-		_list_frame		  = NULL_WIDGET;
-		_desc			  = {};
-		_input_desc		  = {};
-		_asset_desc		  = {};
-		_entity_desc	  = {};
-		_custom_desc	  = {};
-		_mode			  = popup_mode_e::none;
-		_visible		  = false;
+		_ui			 = nullptr;
+		_foreground	 = NULL_WIDGET;
+		_frame		 = NULL_WIDGET;
+		_list_frame	 = NULL_WIDGET;
+		_desc		 = {};
+		_input_desc	 = {};
+		_custom_desc = {};
+		_mode		 = popup_mode_e::none;
+		_visible	 = false;
 
 		for (u32 i = 0; i < MAX_ITEMS; ++i)
 		{
@@ -330,11 +252,7 @@ namespace sfg
 			_items[i]			  = {};
 		}
 
-		_asset_items.resize(0);
-		_asset_filtered_items.resize(0);
-		_asset_rows.resize(0);
 		_input_text.resize(0);
-		_asset_search_text.resize(0);
 	}
 
 	void editor_popup_controller_t::request_popup(const editor_popup_desc_t& desc)
@@ -359,7 +277,6 @@ namespace sfg
 
 	void editor_popup_controller_t::request_input_popup(const editor_input_popup_desc_t& desc)
 	{
-
 		close_popup(false);
 		_input_desc = desc;
 		_mode		= popup_mode_e::input;
@@ -373,56 +290,6 @@ namespace sfg
 
 		ui::widget_id_t popup_roots[] = {_input.get_root()};
 		_ui->get_input().set_popup_scope(_input.get_root(), popup_roots, 1, on_popup_outside, this);
-	}
-
-	void editor_popup_controller_t::request_asset_popup(const editor_asset_popup_desc_t& desc)
-	{
-		close_popup(false);
-		_asset_desc = desc;
-		_mode		= popup_mode_e::assets;
-		_ui->set_widget_text(_asset_label, "Select a resource");
-
-		const editor_theme_t& theme = editor_theme_t::get();
-		_ui->get_paint().set_text(_asset_label,
-								  _ui->widget_text(_asset_label),
-								  _ui->widget_text_len(_asset_label),
-								  {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
-		_asset_search_text.resize(0);
-		_asset_search_input.refresh_field_data();
-		collect_asset_items();
-		filter_asset_items();
-		refresh_asset_rows();
-		refresh_layout();
-		begin_list_scroll_to_selected();
-		set_visible(true);
-
-		ui::widget_id_t popup_roots[] = {_frame, _list_scrollbar.get_root()};
-		_ui->get_input().set_popup_scope(_frame, popup_roots, 2, on_popup_outside, this);
-	}
-
-	void editor_popup_controller_t::request_entity_popup(const editor_entity_popup_desc_t& desc)
-	{
-		close_popup(false);
-		_entity_desc = desc;
-		_mode		 = popup_mode_e::entities;
-		_ui->set_widget_text(_asset_label, "Select an entity");
-
-		const editor_theme_t& theme = editor_theme_t::get();
-		_ui->get_paint().set_text(_asset_label,
-								  _ui->widget_text(_asset_label),
-								  _ui->widget_text_len(_asset_label),
-								  {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
-		_asset_search_text.resize(0);
-		_asset_search_input.refresh_field_data();
-		collect_entity_items();
-		filter_asset_items();
-		refresh_asset_rows();
-		refresh_layout();
-		begin_list_scroll_to_selected();
-		set_visible(true);
-
-		ui::widget_id_t popup_roots[] = {_frame, _list_scrollbar.get_root()};
-		_ui->get_input().set_popup_scope(_frame, popup_roots, 2, on_popup_outside, this);
 	}
 
 	void editor_popup_controller_t::request_custom_popup(const editor_custom_popup_desc_t& desc)
@@ -476,14 +343,6 @@ namespace sfg
 			popup_closed		   = _desc.closed;
 			popup_closed_user_data = _desc.user_data;
 			break;
-		case popup_mode_e::assets:
-			popup_closed		   = _asset_desc.closed;
-			popup_closed_user_data = _asset_desc.user_data;
-			break;
-		case popup_mode_e::entities:
-			popup_closed		   = _entity_desc.closed;
-			popup_closed_user_data = _entity_desc.user_data;
-			break;
 		default:
 			break;
 		}
@@ -496,17 +355,12 @@ namespace sfg
 
 		_desc						= {};
 		_input_desc					= {};
-		_asset_desc					= {};
-		_entity_desc				= {};
 		_custom_desc				= {};
 		_mode						= popup_mode_e::none;
 		_list_scroll_pending_frames = 0;
 
 		for (editor_popup_item_desc_t& item : _items)
 			item = {};
-
-		_asset_items.resize(0);
-		_asset_filtered_items.resize(0);
 
 		if (notify_input_submitted)
 			input_submitted(input_value.c_str(), input_callback_user_data);
@@ -533,7 +387,7 @@ namespace sfg
 		_visible				= visible;
 		ui::layout_tree_t& tree = _ui->get_tree();
 		tree.set_visible(_foreground, visible, false);
-		tree.set_visible(_frame, visible && (_mode == popup_mode_e::items || _mode == popup_mode_e::assets || _mode == popup_mode_e::entities || _mode == popup_mode_e::custom), false);
+		tree.set_visible(_frame, visible && (_mode == popup_mode_e::items || _mode == popup_mode_e::custom), false);
 
 		for (u32 i = 0; i < MAX_ITEMS; ++i)
 		{
@@ -541,22 +395,9 @@ namespace sfg
 			set_focusable_widget_visible(tree, _row_frames[i], item_visible, item_visible);
 		}
 
-		const bool		 list_popup_visible = visible && (_mode == popup_mode_e::items || _mode == popup_mode_e::assets || _mode == popup_mode_e::entities);
+		const bool		 list_popup_visible = visible && _mode == popup_mode_e::items;
 		ui::layout_in_t& list_frame_in		= tree.in(_list_frame);
 		list_frame_in.flags					= list_popup_visible ? static_cast<u16>(ui::wf_visible | ui::wf_input | ui::wf_scroll_y) : 0;
-
-		const bool search_popup_visible = visible && (_mode == popup_mode_e::assets || _mode == popup_mode_e::entities);
-		tree.set_visible(_asset_label_row, search_popup_visible, false);
-		tree.set_visible(_asset_search_row, search_popup_visible, false);
-
-		for (size_t i = 0; i < _asset_rows.size(); ++i)
-		{
-			const asset_row_t& row		   = _asset_rows[i];
-			const bool		   row_visible = search_popup_visible && i < _asset_filtered_items.size();
-			set_focusable_widget_visible(tree, row.root, row_visible, row_visible);
-			const bool thumbnail_visible = row_visible && _mode == popup_mode_e::assets;
-			tree.set_visible(row.thumbnail_frame, thumbnail_visible, false);
-		}
 
 		const bool input_visible = visible && _mode == popup_mode_e::input;
 		set_focusable_widget_visible(tree, _input.get_root(), input_visible, input_visible);
@@ -578,136 +419,16 @@ namespace sfg
 		}
 	}
 
-	void editor_popup_controller_t::refresh_asset_rows()
+	vec2f_t editor_popup_controller_t::calculate_list_size(ui::ui_context& ui, u32 item_count, f32 desired_width, f32 header_height)
 	{
-		ui::layout_tree_t&	  tree	= _ui->get_tree();
-		ui::paint_layer_t&	  paint = _ui->get_paint();
-		const editor_theme_t& theme = editor_theme_t::get();
-
-		ui::listener_bundle_t row_listener = {};
-		row_listener.user_data			   = this;
-		row_listener.on_click			   = on_asset_row_click;
-		row_listener.on_key				   = on_asset_row_key;
-
-		_asset_rows.reserve(_asset_filtered_items.size());
-
-		for (size_t i = 0; i < _asset_filtered_items.size(); ++i)
-		{
-			const asset_popup_item_t& item = _asset_filtered_items[i];
-
-			if (i >= _asset_rows.size())
-			{
-				const f32 row_margin = theme.outline_thickness;
-
-				asset_row_t row = {};
-
-				row.root = _ui->allocate_widget();
-				_ui->set_widget_debug_name(row.root, "asset_popup_item");
-				tree.attach(_list_frame, row.root);
-				tree.draw_order(row.root) = tree.draw_order_const(_list_frame) + 1;
-
-				ui::layout_in_t& row_in = tree.in(row.root);
-				row_in.flags			= 0;
-				row_in.size_mode_x		= ui::axis_mode_e::parent_relative;
-				row_in.size_mode_y		= ui::axis_mode_e::fixed;
-				row_in.size_value		= {1.0f, theme.item_height + row_margin * 2.0f};
-				row_in.flow				= ui::flow_e::none;
-				row_in.child_spacing	= 0.0f;
-				row_in.child_margins	= {row_margin, row_margin, row_margin, row_margin};
-
-				set_rect(paint, row.root, {0.0f, 0.0f, 0.0f, 0.0f});
-				_ui->get_input().set_listener(row.root, row_listener);
-
-				row.inner = _ui->allocate_widget();
-				_ui->set_widget_debug_name(row.inner, "asset_popup_item_inner");
-				tree.attach(row.root, row.inner);
-
-				ui::layout_in_t& inner_in = tree.in(row.inner);
-				inner_in.flags			  = ui::wf_visible;
-				inner_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
-				inner_in.size_mode_y	  = ui::axis_mode_e::parent_relative;
-				inner_in.size_value		  = {1.0f, 1.0f};
-				inner_in.flow			  = ui::flow_e::row;
-				inner_in.child_spacing	  = theme.item_spacing;
-				inner_in.child_margins	  = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
-
-				set_rect(paint, row.inner, {0.0f, 0.0f, 0.0f, 0.0f});
-				paint.set_hover_color(row.inner, theme.color_panel);
-				paint.set_press_color(row.inner, theme.color_frame_light);
-				paint.set_focus_color(row.inner, theme.color_accent0);
-				paint.set_state_source(row.inner, row.root);
-
-				row.marker = _ui->allocate_widget();
-				_ui->set_widget_debug_name(row.marker, "asset_popup_item_selected_marker");
-				tree.attach(row.inner, row.marker);
-
-				ui::layout_in_t& marker_in = tree.in(row.marker);
-				marker_in.flags			   = ui::wf_visible;
-				marker_in.size_mode_x	   = ui::axis_mode_e::fixed;
-				marker_in.size_mode_y	   = ui::axis_mode_e::parent_relative;
-				marker_in.size_value	   = {theme.item_height, 1.0f};
-
-				row.marker_icon = _ui->allocate_widget();
-				_ui->set_widget_debug_name(row.marker_icon, "asset_popup_item_selected_marker_icon");
-				tree.attach(row.marker, row.marker_icon);
-
-				ui::layout_in_t& marker_icon_in = tree.in(row.marker_icon);
-				marker_icon_in.flags			= ui::wf_visible;
-				marker_icon_in.pos_mode_x		= ui::pos_mode_e::relative_in_parent;
-				marker_icon_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
-				marker_icon_in.pos_value		= {0.5f, 0.5f};
-				marker_icon_in.anchor_x			= ui::anchor_e::center;
-				marker_icon_in.anchor_y			= ui::anchor_e::center;
-				_ui->set_widget_text(row.marker_icon, ICON_FILLED_CIRCLE);
-				paint.set_text(row.marker_icon,
-							   _ui->widget_text(row.marker_icon),
-							   _ui->widget_text_len(row.marker_icon),
-							   {.font = theme.font_icons, .color = {}, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
-
-				row.thumbnail_frame = _ui->allocate_widget();
-				_ui->set_widget_debug_name(row.thumbnail_frame, "asset_popup_item_thumbnail_frame");
-				tree.attach(row.inner, row.thumbnail_frame);
-
-				ui::layout_in_t& thumbnail_in = tree.in(row.thumbnail_frame);
-				thumbnail_in.flags			  = ui::wf_visible;
-				thumbnail_in.size_mode_x	  = ui::axis_mode_e::copy_other;
-				thumbnail_in.size_mode_y	  = ui::axis_mode_e::parent_relative;
-				thumbnail_in.size_value		  = {1.0f, 0.75f};
-				thumbnail_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
-				thumbnail_in.pos_value.y	  = 0.5f;
-				thumbnail_in.anchor_y		  = ui::anchor_e::center;
-				set_rect(paint, row.thumbnail_frame, theme.color_frame, theme.item_rounding);
-
-				row.thumbnail = new editor_widget_thumbnail_t();
-				row.thumbnail->init(*_ui, row.thumbnail_frame, {});
-
-				row.label = _ui->allocate_widget();
-				_ui->set_widget_debug_name(row.label, "asset_popup_item_label");
-				tree.attach(row.inner, row.label);
-
-				ui::layout_in_t& label_in = tree.in(row.label);
-				label_in.flags			  = ui::wf_visible;
-				label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
-				label_in.pos_value.y	  = 0.5f;
-				label_in.anchor_y		  = ui::anchor_e::center;
-
-				_asset_rows.push_back(row);
-			}
-
-			asset_row_t& row					  = _asset_rows[i];
-			row.guid							  = item.guid;
-			paint.def(row.marker_icon).text.color = item.guid == get_search_selected_value() ? theme.color_accent0 : vec4f_t{};
-			row.thumbnail->set_thumbnail(_mode == popup_mode_e::assets ? item.thumbnail : NULL_SID);
-
-			_ui->set_widget_text(row.label, item.name.c_str());
-			paint.set_text(row.label,
-						   _ui->widget_text(row.label),
-						   _ui->widget_text_len(row.label),
-						   {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
-		}
-
-		for (size_t i = _asset_filtered_items.size(); i < _asset_rows.size(); ++i)
-			_asset_rows[i].guid = NULL_SID;
+		const editor_theme_t&	theme			 = editor_theme_t::get();
+		const ui::layout_out_t& screen			 = ui.get_tree().out(ui.get_tree().get_root());
+		const f32				scale			 = ui::get_valid_scale(ui.get_ui_scale());
+		const f32				row_height		 = theme.item_height + theme.outline_thickness * 2.0f;
+		const f32				available_width	 = math::max(0.0f, screen.clip.z / scale - theme.margin_horizontal * 2.0f);
+		const f32				available_height = math::max(0.0f, screen.clip.w / scale - header_height - theme.margin_vertical * 2.0f);
+		const u32				visible_rows	 = math::min(POPUP_VISIBLE_ROWS, math::max(1u, item_count));
+		return {math::min(desired_width, available_width), math::min(static_cast<f32>(visible_rows) * row_height, available_height)};
 	}
 
 	void editor_popup_controller_t::refresh_layout()
@@ -715,198 +436,70 @@ namespace sfg
 		ui::layout_tree_t&	  tree	   = _ui->get_tree();
 		const editor_theme_t& theme	   = editor_theme_t::get();
 		ui::layout_in_t&	  frame_in = tree.in(_frame);
+
 		if (_mode == popup_mode_e::custom)
 		{
 			frame_in.pos_value	   = _custom_desc.pos;
 			frame_in.size_mode_x   = ui::axis_mode_e::max_children;
 			frame_in.size_mode_y   = ui::axis_mode_e::sum_children;
-			frame_in.size_value	   = {};
+			frame_in.size_value	   = vec2f_t::zero;
 			frame_in.child_margins = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
 			return;
 		}
 
-		const ui::layout_out_t& screen		  = tree.out(tree.get_root());
-		const f32				scale		  = _ui->get_ui_scale() > 0.0f ? _ui->get_ui_scale() : 1.0f;
-		const f32				screen_height = screen.clip.w / scale;
-		const f32				row_margin	  = theme.outline_thickness;
-		const f32				row_height	  = theme.item_height + row_margin * 2.0f;
-
-		f32 width		= _desc.width;
-		f32 height		= theme.margin_vertical * 2.0f;
-		f32 list_height = 0.0f;
-
-		if (_mode == popup_mode_e::items)
-		{
-			const f32 available_list_height = math::max(row_height, screen_height - theme.margin_vertical * 2.0f);
-			const u32 screen_rows			= static_cast<u32>(math::max(1.0f, available_list_height / row_height));
-			const u32 visible_rows			= math::min(POPUP_VISIBLE_ROWS, math::min(static_cast<u32>(_desc.item_count), screen_rows));
-			list_height						= static_cast<f32>(visible_rows) * row_height;
-			height							= list_height + theme.margin_vertical * 2.0f;
-
-			for (u32 i = 0; i < _desc.item_count; ++i)
-				width = math::max(width, theme.item_height + static_cast<f32>(_ui->widget_text_len(_row_labels[i])) * theme.text_default_px_size * 0.7f + theme.margin_horizontal * 2.0f + row_margin * 2.0f);
-		}
-		else if (_mode == popup_mode_e::input)
-		{
-			width  = math::max(_input_desc.width, theme.item_width);
-			height = theme.item_height + theme.margin_vertical * 2.0f;
-		}
-		else if (_mode == popup_mode_e::assets || _mode == popup_mode_e::entities)
-		{
-			const f32 fixed_height			= theme.item_area_height * 2.0f + theme.margin_vertical * 2.0f;
-			const f32 available_list_height = math::max(row_height, screen_height - fixed_height);
-			const u32 screen_rows			= static_cast<u32>(math::max(1.0f, available_list_height / row_height));
-			const u32 item_count			= static_cast<u32>(math::max<size_t>(1, _asset_filtered_items.size()));
-			const u32 visible_rows			= math::min(POPUP_VISIBLE_ROWS, math::min(item_count, screen_rows));
-			list_height						= static_cast<f32>(visible_rows) * row_height;
-			width							= theme.item_width * 2.0f;
-			height							= fixed_height + list_height;
-			width							= math::max(width, static_cast<f32>(_ui->widget_text_len(_asset_label)) * theme.text_default_px_size * 0.7f + theme.margin_horizontal * 2.0f);
-
-			for (size_t i = 0; i < _asset_filtered_items.size(); ++i)
-			{
-				const asset_row_t& row			   = _asset_rows[i];
-				const f32		   thumbnail_width = _mode == popup_mode_e::assets ? theme.item_height + theme.item_spacing : 0.0f;
-				width = math::max(width, theme.item_height + theme.item_spacing + thumbnail_width + static_cast<f32>(_ui->widget_text_len(row.label)) * theme.text_default_px_size * 0.7f + theme.margin_horizontal * 2.0f + row_margin * 2.0f);
-			}
-
-			const f32 screen_width		= screen.clip.z / scale;
-			const f32 max_allowed_width = math::max(theme.item_width, math::min(ASSET_POPUP_MAX_WIDTH, screen_width - theme.margin_horizontal * 2.0f));
-			width						= math::min(width, max_allowed_width);
-		}
-
-		const f32 width_px	= width * scale;
-		const f32 height_px = height * scale;
-		f32		  x			= _mode == popup_mode_e::input ? _input_desc.pos.x : _mode == popup_mode_e::assets ? _asset_desc.pos.x : _mode == popup_mode_e::entities ? _entity_desc.pos.x : _desc.pos.x;
-		f32		  y			= _mode == popup_mode_e::input ? _input_desc.pos.y : _mode == popup_mode_e::assets ? _asset_desc.pos.y : _mode == popup_mode_e::entities ? _entity_desc.pos.y : _desc.pos.y;
-
-		if (x + width_px > screen.clip.x + screen.clip.z)
-			x = screen.clip.x + screen.clip.z - width_px;
-
-		if (y + height_px > screen.clip.y + screen.clip.w)
-			y = (_mode == popup_mode_e::input ? _input_desc.pos.y : _mode == popup_mode_e::assets ? _asset_desc.pos.y : _mode == popup_mode_e::entities ? _entity_desc.pos.y : _desc.pos.y) - height_px;
-
-		x = math::clamp(x, screen.clip.x, math::max(screen.clip.x, screen.clip.x + screen.clip.z - width_px));
-		y = math::clamp(y, screen.clip.y, math::max(screen.clip.y, screen.clip.y + screen.clip.w - height_px));
-
 		if (_mode == popup_mode_e::input)
 		{
+			const f32		 width	  = math::max(_input_desc.width, theme.item_width);
+			const vec2f_t	 size	  = calculate_list_size(*_ui, 1, width, 0.0f);
 			ui::layout_in_t& input_in = tree.in(_input.get_root());
 			input_in.pos_mode_x		  = ui::pos_mode_e::absolute_screen;
 			input_in.pos_mode_y		  = ui::pos_mode_e::absolute_screen;
-			input_in.pos_value		  = {x, y};
+			input_in.pos_value		  = _input_desc.pos;
 			input_in.size_mode_x	  = ui::axis_mode_e::fixed;
 			input_in.size_mode_y	  = ui::axis_mode_e::fixed;
-			input_in.size_value		  = {width, theme.item_height};
+			input_in.size_value		  = {size.x, theme.item_height};
 			return;
 		}
 
-		frame_in.pos_value	   = {x, y};
-		frame_in.size_mode_x   = ui::axis_mode_e::fixed;
-		frame_in.size_mode_y   = ui::axis_mode_e::sum_children;
-		frame_in.size_value	   = {width, 0.0f};
-		frame_in.child_margins = {theme.margin_vertical, 0.0f, theme.margin_vertical, 0.0f};
+		f32 width = _desc.width;
 
-		tree.in(_list_frame).size_value.y = list_height;
+		for (u32 i = 0; i < _desc.item_count; ++i)
+			width = math::max(width, theme.item_height + static_cast<f32>(_ui->widget_text_len(_row_labels[i])) * theme.text_default_px_size * 0.7f + theme.margin_horizontal * 2.0f + theme.outline_thickness * 2.0f);
+
+		const vec2f_t size				  = calculate_list_size(*_ui, _desc.item_count, width, 0.0f);
+		frame_in.pos_value				  = _desc.pos;
+		frame_in.size_mode_x			  = ui::axis_mode_e::fixed;
+		frame_in.size_mode_y			  = ui::axis_mode_e::sum_children;
+		frame_in.size_value				  = {size.x, 0.0f};
+		frame_in.child_margins			  = {theme.margin_vertical, 0.0f, theme.margin_vertical, 0.0f};
+		tree.in(_list_frame).size_value.y = size.y;
 	}
 
-	void editor_popup_controller_t::collect_asset_items()
+	void editor_popup_controller_t::on_post_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
-		_asset_items.resize(0);
+		editor_popup_controller_t& popup = *static_cast<editor_popup_controller_t*>(user_data);
 
-		const editor_asset_manager_t& asset_manager = editor_asset_manager_t::get();
-		const editor_asset_tree_t&	  tree			= asset_manager.get_asset_tree();
-		_asset_items.reserve(asset_manager.get_assets().size() + 1);
-		_asset_items.push_back({.name = "None", .guid = NULL_SID});
-
-		for (auto it = tree.begin_handle(); it != tree.end_handle(); ++it)
-		{
-			const editor_asset_node_t& node = tree.value(*it);
-			if (node.type != editor_asset_node_type_e::asset)
-				continue;
-
-			const editor_asset_t* asset = asset_manager.find_asset(node.asset_id);
-			if (asset == nullptr)
-				continue;
-
-			if (_asset_desc.allow_any_resource_type)
-			{
-				if (asset->asset_type == editor_asset_type_e::invalid || asset->asset_type == editor_asset_type_e::world)
-					continue;
-			}
-			else if (asset->asset_type != _asset_desc.asset_type)
-				continue;
-
-			_asset_items.push_back({.name = node.name, .guid = asset->guid, .thumbnail = asset->thumbnail_guid});
-		}
-	}
-
-	void editor_popup_controller_t::collect_entity_items()
-	{
-		_asset_items.resize(0);
-		_asset_items.push_back({.name = "None", .guid = static_cast<sid_t>(NULL_ENTITY_GUID)});
-
-		const world_t&				 world		 = editor_world_controller_t::get().get_editor_world(_entity_desc.world)->get_world();
-		const ecs_component_table_t* alive_table = world.find_component_table(type_id_t<component_alive_t>::value);
-		const ecs_component_table_t* guid_table	 = world.find_component_table(type_id_t<component_guid_t>::value);
-		const ecs_component_table_t* name_table	 = world.find_component_table(type_id_t<component_name_t>::value);
-
-		const ecs_component_table_ref_t table_refs[] = {
-			alive_table->ref(),
-			guid_table->ref(),
-			name_table->ref(),
-		};
-
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
-		{
-			const component_guid_t& guid = row.get<component_guid_t>(1);
-			const component_name_t& name = row.get<component_name_t>(2);
-			_asset_items.push_back({.name = name.text, .guid = static_cast<sid_t>(guid.guid)});
-		}
-	}
-
-	void editor_popup_controller_t::filter_asset_items()
-	{
-		_asset_filtered_items.resize(0);
-		_asset_filtered_items.reserve(_asset_items.size());
-
-		const char* query = _asset_search_input.get_text();
-		if (query == nullptr || query[0] == '\0')
-		{
-			for (const asset_popup_item_t& item : _asset_items)
-				_asset_filtered_items.push_back(item);
+		if (!popup._visible)
 			return;
-		}
 
-		frame_string_t<char> query_lower;
-		query_lower.assign(query, std::strlen(query));
-		string_util::to_lower(query_lower);
-		for (const asset_popup_item_t& item : _asset_items)
-		{
-			frame_string_t<char> name_lower;
-			name_lower.assign(item.name.c_str(), item.name.size());
-			string_util::to_lower(name_lower);
-			if (name_lower.find(query_lower.c_str()) != frame_string_t<char>::npos)
-				_asset_filtered_items.push_back(item);
-		}
-	}
+		ui::layout_tree_t&	  tree		= ui.get_tree();
+		const ui::widget_id_t root		= popup._mode == popup_mode_e::input ? popup._input.get_root() : popup._frame;
+		const vec4f_t		  screen	= tree.out(tree.get_root()).clip;
+		const vec2f_t		  size		= tree.out(root).size;
+		const vec2f_t		  requested = popup._mode == popup_mode_e::input ? popup._input_desc.pos : popup._mode == popup_mode_e::custom ? popup._custom_desc.pos : popup._desc.pos;
+		vec2f_t				  position	= requested;
 
-	void editor_popup_controller_t::destroy_asset_rows()
-	{
-		for (size_t i = _asset_rows.size(); i > 0; --i)
-		{
-			if (_asset_rows[i - 1].thumbnail != nullptr)
-			{
-				_asset_rows[i - 1].thumbnail->uninit();
-				delete _asset_rows[i - 1].thumbnail;
-			}
-			_ui->deallocate_widget(_asset_rows[i - 1].root);
-		}
+		if (position.y + size.y > screen.y + screen.w)
+			position.y -= size.y;
 
-		_asset_rows.resize(0);
+		position.x = math::clamp(position.x, screen.x, math::max(screen.x, screen.x + screen.z - size.x));
+		position.y = math::clamp(position.y, screen.y, math::max(screen.y, screen.y + screen.w - size.y));
 
-		if (_ui != nullptr && _list_frame != NULL_WIDGET)
-			_ui->get_tree().in(_list_frame).scroll_offset = {};
+		if (tree.in_const(root).pos_value == position)
+			return;
+
+		tree.in(root).pos_value = position;
+		tree.solve(screen, ui.get_ui_scale());
 	}
 
 	void editor_popup_controller_t::begin_list_scroll_to_selected()
@@ -915,26 +508,9 @@ namespace sfg
 		_list_scroll_target			= 0;
 		_list_scrollbar.set_scroll_y_immediate(0.0f);
 
-		if (_mode == popup_mode_e::items)
+		for (u32 i = 0; i < _desc.item_count; ++i)
 		{
-			for (u32 i = 0; i < _desc.item_count; ++i)
-			{
-				if (_items[i].selected)
-				{
-					_list_scroll_target			= i;
-					_list_scroll_pending_frames = 2;
-					return;
-				}
-			}
-
-			return;
-		}
-
-		const sid_t selected = get_search_selected_value();
-
-		for (u32 i = 0; i < _asset_filtered_items.size(); ++i)
-		{
-			if (_asset_filtered_items[i].guid == selected)
+			if (_items[i].selected)
 			{
 				_list_scroll_target			= i;
 				_list_scroll_pending_frames = 2;
@@ -943,27 +519,11 @@ namespace sfg
 		}
 	}
 
-	sid_t editor_popup_controller_t::get_search_selected_value() const
-	{
-		return _mode == popup_mode_e::entities ? static_cast<sid_t>(_entity_desc.selected) : _asset_desc.selected;
-	}
-
 	u32 editor_popup_controller_t::find_row(ui::widget_id_t id) const
 	{
 		for (u32 i = 0; i < _desc.item_count; ++i)
 		{
 			if (_row_frames[i] == id)
-				return i;
-		}
-		SFG_ASSERT(false);
-		return 0;
-	}
-
-	u32 editor_popup_controller_t::find_asset_row(ui::widget_id_t id) const
-	{
-		for (u32 i = 0; i < _asset_rows.size(); ++i)
-		{
-			if (_asset_rows[i].root == id)
 				return i;
 		}
 		SFG_ASSERT(false);
@@ -980,25 +540,6 @@ namespace sfg
 			close_popup();
 		if (pressed != nullptr)
 			pressed(value, pressed_user_data);
-	}
-
-	void editor_popup_controller_t::activate_asset_row(u32 row)
-	{
-		const sid_t							 value			   = _asset_rows[row].guid;
-		const bool							 entity_popup	   = _mode == popup_mode_e::entities;
-		const editor_popup_asset_pressed_fn	 asset_pressed	   = _asset_desc.pressed;
-		const editor_popup_entity_pressed_fn entity_pressed	   = _entity_desc.pressed;
-		void*								 pressed_user_data = entity_popup ? _entity_desc.user_data : _asset_desc.user_data;
-		const bool							 close_on_pressed  = entity_popup ? _entity_desc.close_on_pressed : _asset_desc.close_on_pressed;
-		if (close_on_pressed)
-			close_popup();
-		if (entity_popup)
-		{
-			if (entity_pressed != nullptr)
-				entity_pressed(static_cast<entity_guid_t>(value), pressed_user_data);
-		}
-		else if (asset_pressed != nullptr)
-			asset_pressed(value, pressed_user_data);
 	}
 
 	void editor_popup_controller_t::on_row_click(ui::input_router_t&, ui::widget_id_t id, const vec2f_t&, ui::mouse_button_e btn, void* user_data)
@@ -1019,24 +560,6 @@ namespace sfg
 		popup.activate_row(popup.find_row(id));
 	}
 
-	void editor_popup_controller_t::on_asset_row_click(ui::input_router_t&, ui::widget_id_t id, const vec2f_t&, ui::mouse_button_e btn, void* user_data)
-	{
-		if (btn != ui::mouse_button_e::left)
-			return;
-
-		editor_popup_controller_t& popup = *static_cast<editor_popup_controller_t*>(user_data);
-		popup.activate_asset_row(popup.find_asset_row(id));
-	}
-
-	void editor_popup_controller_t::on_asset_row_key(ui::input_router_t&, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data)
-	{
-		if (ev.action != ui::key_action_e::press || ev.key != static_cast<u16>(input_code::key_return))
-			return;
-
-		editor_popup_controller_t& popup = *static_cast<editor_popup_controller_t*>(user_data);
-		popup.activate_asset_row(popup.find_asset_row(id));
-	}
-
 	void editor_popup_controller_t::on_popup_outside(ui::input_router_t&, const vec2f_t&, ui::mouse_button_e btn, void* user_data)
 	{
 		editor_popup_controller_t& popup = *static_cast<editor_popup_controller_t*>(user_data);
@@ -1053,25 +576,14 @@ namespace sfg
 		static_cast<editor_popup_controller_t*>(user_data)->close_popup_internal(input_close_reason_e::cancelled);
 	}
 
-	void editor_popup_controller_t::on_asset_search_changed(void* user_data)
-	{
-		editor_popup_controller_t& popup = *static_cast<editor_popup_controller_t*>(user_data);
-		popup.filter_asset_items();
-
-		popup.refresh_asset_rows();
-		popup.refresh_layout();
-		popup._list_scrollbar.set_scroll_y_immediate(0.0f);
-		popup.set_visible(true);
-	}
-
-	void editor_popup_controller_t::on_list_tick(ui::ui_context& ui, ui::widget_id_t, f32, void* user_data)
+	void editor_popup_controller_t::on_list_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_popup_controller_t& popup = *static_cast<editor_popup_controller_t*>(user_data);
 
 		if (popup._list_scroll_pending_frames == 0)
 			return;
 
-		if (!popup._visible || (popup._mode != popup_mode_e::items && popup._mode != popup_mode_e::assets && popup._mode != popup_mode_e::entities))
+		if (!popup._visible || popup._mode != popup_mode_e::items)
 		{
 			popup._list_scroll_pending_frames = 0;
 			return;

@@ -721,22 +721,29 @@ namespace sfg
 		install_tooltip(row.label, field->tooltip);
 
 		editor_widget_reference_t* reference = new editor_widget_reference_t();
+
 		reference->init(*_ui,
 						row.right,
 						{
 							.callbacks				 = _field_callbacks,
 							.fields					 = fields,
+							.filter_type_id			 = field->filter_type_id,
 							.world					 = world,
 							.asset_type				 = asset_type,
 							.type					 = entity_reference ? editor_widget_reference_type_e::entity : editor_widget_reference_type_e::asset,
 							.allow_any_resource_type = any_resource_reference,
 						});
+
 		fit_control(reference->get_root());
+
 		if (removable_item)
 			install_sub_item_button(row.right, reference->get_root(), container_data, element_index);
+
 		_references.push_back(reference);
+
 		if (track_row)
 			_rows.push_back(row.row);
+
 		return true;
 	}
 
@@ -1004,6 +1011,7 @@ namespace sfg
 				.display_name	  = element_label,
 				.field_identifier = hashing_t::hash_u64_combine(field->field_identifier, element_index),
 				.sub_type_id	  = element_sub_type_id,
+				.filter_type_id	  = field->filter_type_id,
 				.size			  = field->container_ops.element_value_size,
 				.value_type		  = element_value_type,
 			};

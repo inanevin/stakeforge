@@ -672,6 +672,7 @@ namespace sfg
 							 u32								  material_index,
 							 const texture_cook_config_t&		  texture_config,
 							 bool								  import_textures,
+							 bool								  force_double_sided_off,
 							 const hash_map_t<u64, sid_t>&		  texture_guid_map,
 							 hash_map_t<u32, sid_t>&			  material_guid_map,
 							 glb_asset_name_registry_t&			  asset_names,
@@ -680,12 +681,14 @@ namespace sfg
 							 vector_t<string_t>&				  out_asset_paths)
 		{
 			string_t asset_name = get_asset_name(material.name);
+
 			if (asset_name.empty())
 			{
 				asset_name = file_system_t::get_filename_from_path(source_full_path);
 				asset_name += "_material_";
 				asset_name += std::to_string(material_index);
 			}
+
 			asset_name = reserve_glb_asset_name(asset_names, asset_name);
 
 			string_t status = "Importing material ";
@@ -713,30 +716,30 @@ namespace sfg
 			const f32  ao_multiplier  = import_textures && orm_index >= 0 && orm_index == occlusion_index ? math::clamp(static_cast<f32>(material.occlusion_texture.strength), 0.0f, 1.0f) : 1.0f;
 
 			resource_handle_t orm_guid = DEFAULT_ORM_TEXTURE_ASSET_GUID;
+
 			if (import_textures && orm_index >= 0 && orm_index == occlusion_index)
-			{
 				orm_guid = get_texture_guid(texture_guid_map, orm_index, true, DEFAULT_ORM_TEXTURE_ASSET_GUID);
-			}
 			else if (import_textures && (orm_index >= 0 || occlusion_index >= 0))
 			{
-				editor_asset_t orm_asset = {};
-				string_t	   orm_asset_path;
+				editor_asset_t orm_asset	  = {};
+				string_t	   orm_asset_path = {};
+
 				if (!import_orm_texture(target_directory, model, material, texture_config, asset_name.c_str(), asset_names, context, orm_asset, orm_asset_path))
 				{
 					SFG_ERR("failed to import GLB ORM texture for material {0}", material_index);
 					return false;
 				}
+
 				orm_guid = orm_asset.guid;
 				out_assets.push_back(std::move(orm_asset));
 				out_asset_paths.push_back(std::move(orm_asset_path));
 			}
 			else
-			{
 				orm_guid = get_texture_guid(texture_guid_map, orm_index, true, DEFAULT_ORM_TEXTURE_ASSET_GUID);
-			}
 
 			const resource_handle_t sampler_guid = get_sampler_guid(model, material);
-			const material_def_t	material_def = {
+
+			const material_def_t material_def = {
 				.textures =
 					{
 						make_texture_value("albedo", get_texture_guid(texture_guid_map, base_index, false, DEFAULT_ALBEDO_TEXTURE_ASSET_GUID)),
@@ -774,13 +777,14 @@ namespace sfg
 				.blend_mode		   = is_transparent ? material_blend_mode_e::alpha : material_blend_mode_e::opaque,
 				.write_shadows	   = !is_transparent,
 				.write_reflections = true,
-				.double_sided	   = material.double_sided != 0,
+				.double_sided	   = !force_double_sided_off && material.double_sided != 0,
 				.use_alpha_cutoff  = is_cutoff,
 			};
 
 			nlohmann::json embedded_source = material_def;
 
-			editor_asset_t							 asset = {};
+			editor_asset_t asset = {};
+
 			const editor_asset_write_embedded_desc_t write_desc{
 				.embedded_source = &embedded_source,
 				.parent_path	 = target_directory,
@@ -789,7 +793,9 @@ namespace sfg
 				.sub_type		 = static_cast<u8>(is_transparent ? editor_material_type_e::transparent : editor_material_type_e::opaque),
 				.allow_overwrite = true,
 			};
-			string_t asset_path;
+
+			string_t asset_path = {};
+
 			if (!editor_asset_writer_t::write_embedded_asset(write_desc, &asset, &asset_path))
 			{
 				SFG_ERR("failed to write GLB material asset {0}", asset_name.c_str());
@@ -2370,7 +2376,20 @@ namespace sfg
 			{
 				for (u32 i = 0; i < model.materials_count; ++i)
 				{
-					if (!import_material(target_directory, source_full_path, model, model.materials[i], i, texture_config, cook_config.import_textures, texture_guid_map, material_guid_map, asset_names, context, out_assets, out_asset_paths))
+					if (!import_material(target_directory,
+										 source_full_path,
+										 model,
+										 model.materials[i],
+										 i,
+										 texture_config,
+										 cook_config.import_textures,
+										 cook_config.force_double_sided_off,
+										 texture_guid_map,
+										 material_guid_map,
+										 asset_names,
+										 context,
+										 out_assets,
+										 out_asset_paths))
 					{
 						SFG_ERR("failed to import GLB material {0}", i);
 						result = false;
@@ -2443,6 +2462,7 @@ namespace sfg
 
 			const bool has_prefab_meshes = model.meshes_count != 0 && (cook_config.combine_meshes || model.nodes_count != 0);
 			const bool has_prefab_lights = import_lights && model.nodes_count != 0;
+
 			if (result && (has_prefab_meshes || has_prefab_lights))
 			{
 				const sid_t prefab_mesh_guid	  = cook_config.combine_meshes ? combined_mesh_guid : NULL_SID;
@@ -2535,6 +2555,14 @@ namespace sfg
 					{.name = "source_forward_axis", .display_name = "Source Forward Axis", .sub_type_id = type_id_t<glb_axis_e>::value, .offset = offsetof(glb_cook_config_t, source_forward_axis), .size = sizeof(glb_axis_e), .type = reflected_value_type_e::u8},
 					{.name = "import_textures", .display_name = "Import Textures", .offset = offsetof(glb_cook_config_t, import_textures), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
 					{.name = "import_materials", .display_name = "Import Materials", .offset = offsetof(glb_cook_config_t, import_materials), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
+					{
+						.name		  = "force_double_sided_off",
+						.display_name = "Force Double Sided Off",
+						.tooltip	  = "Some glTF exports mark all materials as double-sided. This forces double-sided off for all imported materials.",
+						.offset		  = offsetof(glb_cook_config_t, force_double_sided_off),
+						.size		  = sizeof(bool),
+						.type		  = reflected_value_type_e::boolean,
+					},
 					{.name = "import_animations", .display_name = "Import Animations", .offset = offsetof(glb_cook_config_t, import_animations), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
 					{.name = "import_collisions", .display_name = "Import Collisions", .offset = offsetof(glb_cook_config_t, import_collisions), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
 					{

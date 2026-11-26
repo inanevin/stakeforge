@@ -32,8 +32,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
 
-#include <sfg/core/data/frame_string.hpp>
 #include <sfg/core/data/string_util.hpp>
+#include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 
 namespace sfg
@@ -66,15 +66,57 @@ namespace sfg
 		const bool search_active = !_search_str_lower.empty();
 		u16		   hidden_depth	 = UINT16_MAX;
 
-		editor_world_edit_context_t&			metadata			  = editor_world->get_edit_context();
-		const vector_t<editor_outliner_item_t>& items				  = _outliner_items;
-		frame_vector_t<u8>						search_visible		  = {};
-		frame_vector_t<size_t>					search_ancestor_stack = {};
+		editor_world_edit_context_t&			metadata	   = editor_world->get_edit_context();
+		const vector_t<editor_outliner_item_t>& items		   = _outliner_items;
+		frame_vector_t<u8>						search_visible = {};
 
 		if (search_active)
 		{
+			const size_t type_prefix = _search_str_lower.find("t:");
+			const bool	 type_search = type_prefix != string_t::npos;
+			const char*	 query		 = _search_str_lower.c_str();
+
+			if (type_search)
+				query += type_prefix + 2;
+
+			const size_t								 query_size		   = std::strlen(query);
+			frame_vector_t<sid_t>						 matching_type_ids = {};
+			frame_vector_t<const ecs_component_table_t*> matching_tables   = {};
+
+			if (type_search && query_size != 0)
+			{
+				const reflection_registry_t& registry = reflection_registry_t::get();
+				matching_type_ids.reserve(registry.get_types().size() + registry.get_game_plugin_types().size());
+
+				for (const vector_t<reflected_type_t>* types : {&registry.get_types(), &registry.get_game_plugin_types()})
+				{
+					for (const reflected_type_t& type : *types)
+					{
+						const bool component = type.flags.is_set(reflected_type_flag_component | reflected_type_flag_tag_component | reflected_type_flag_system_component);
+
+						if (!component)
+							continue;
+
+						if (type.display_name == nullptr)
+							continue;
+
+						if (string_util::contains_case_insensitive(type.display_name, std::strlen(type.display_name), query, query_size))
+							matching_type_ids.push_back(type.type_id);
+					}
+				}
+
+				matching_tables.reserve(matching_type_ids.size());
+
+				for (sid_t type_id : matching_type_ids)
+				{
+					const ecs_component_table_t* table = editor_world->get_world().find_component_table(type_id);
+
+					if (table != nullptr)
+						matching_tables.push_back(table);
+				}
+			}
+
 			search_visible.reserve(items.size());
-			search_ancestor_stack.reserve(ENTITIES_INITIAL_ROW_CAPACITY);
 
 			for (size_t i = 0; i < items.size(); ++i)
 				search_visible.push_back(0);
@@ -83,23 +125,23 @@ namespace sfg
 			{
 				const editor_outliner_item_t& item = items[i];
 
-				while (search_ancestor_stack.size() > item.depth)
-					search_ancestor_stack.pop_back();
+				bool matches = query_size == 0;
 
-				frame_string_t<char> name_lower = {};
-
-				name_lower.assign(item.name, std::strlen(item.name));
-				string_util::to_lower(name_lower);
-
-				if (name_lower.find(_search_str_lower.c_str()) != string_t::npos)
+				if (!type_search)
+					matches = string_util::contains_case_insensitive(item.name, std::strlen(item.name), query, query_size);
+				else if (item.type == editor_outliner_item_type_e::entity)
 				{
-					search_visible[i] = 1;
-
-					for (size_t ancestor_index : search_ancestor_stack)
-						search_visible[ancestor_index] = 1;
+					for (const ecs_component_table_t* table : matching_tables)
+					{
+						if (table->has(item.entity))
+						{
+							matches = true;
+							break;
+						}
+					}
 				}
 
-				search_ancestor_stack.push_back(i);
+				search_visible[i] = matches;
 			}
 		}
 
@@ -122,7 +164,15 @@ namespace sfg
 			const bool			   is_folded   = item.has_children && !search_active && !is_expanded;
 			editor_outliner_row_t& row		   = get_or_create_outliner_row(_visible_entity_count++);
 
-			update_outliner_row(row, item, is_folded);
+			if (search_active)
+			{
+				editor_outliner_item_t flat_item = item;
+				flat_item.depth					 = 0;
+				flat_item.has_children			 = false;
+				update_outliner_row(row, flat_item, false);
+			}
+			else
+				update_outliner_row(row, item, is_folded);
 
 			if (is_folded)
 				hidden_depth = item.depth;

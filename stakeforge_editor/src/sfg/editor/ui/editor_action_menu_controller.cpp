@@ -19,13 +19,12 @@ holders grant the Stakeforge Game Linking Exception, version 1.0,
 in GAME-LINKING-EXCEPTION.md.
 
 */
-#include "editor/ui/editor_action_menu_controller.hpp"
+#include "editor_action_menu_controller.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
+#include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include <sfg/core/math/math.hpp>
-#include <sfg/core/runtime/resources/font.hpp>
-#include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 
 namespace sfg
@@ -466,8 +465,8 @@ namespace sfg
 		for (u32 i = 0; i < row_count; ++i)
 		{
 			const bool is_title	  = rows[i].kind == editor_action_menu_row_kind_e::title;
-			const f32  label_w	  = measure_text_width(rows[i].text, is_title ? theme.font_title : theme.font_default, is_title ? style.title_size : style.text_size);
-			const f32  shortcut_w = is_title ? 0.0f : measure_text_width(rows[i].shortcut, theme.font_title_bold, style.shortcut_size);
+			const f32  label_w	  = editor_misc_widgets_t::measure_text_width(*_ui, rows[i].text, is_title ? theme.font_title : theme.font_default, is_title ? style.title_size : style.text_size);
+			const f32  shortcut_w = is_title ? 0.0f : editor_misc_widgets_t::measure_text_width(*_ui, rows[i].shortcut, theme.font_title_bold, style.shortcut_size);
 			f32		   row_w	  = style.padding_x * 2.0f + label_w;
 
 			if (is_title)
@@ -547,6 +546,7 @@ namespace sfg
 			}
 
 			label_in.anchor_y = ui::anchor_e::center;
+
 			paint.set_text(_row_labels[depth][i],
 						   _ui->widget_text(_row_labels[depth][i]),
 						   _ui->widget_text_len(_row_labels[depth][i]),
@@ -579,7 +579,7 @@ namespace sfg
 
 			if (is_title)
 			{
-				const f32		 title_w = measure_text_width(rows[i].text, theme.font_title, style.title_size);
+				const f32		 title_w = editor_misc_widgets_t::measure_text_width(*_ui, rows[i].text, theme.font_title, style.title_size);
 				ui::layout_in_t& line_in = tree.in(_row_title_lines[depth][i]);
 				line_in.pos_value		 = {style.padding_x, 0.5f};
 				line_in.size_value		 = {math::max(0.0f, width - title_w - style.title_gap - style.padding_x * 2.0f), style.title_line_thickness};
@@ -669,25 +669,4 @@ namespace sfg
 		return false;
 	}
 
-	f32 editor_action_menu_controller_t::measure_text_width(const char* text, resource_handle_t font_handle, f32 point_size) const
-	{
-		const u32 len = text != nullptr ? static_cast<u32>(strlen(text)) : 0;
-
-		if (len == 0)
-			return 0.0f;
-
-		const font_runtime_t* font = resource_manager_t::get().find_runtime<font_runtime_t>(font_handle);
-
-		if (font == nullptr || font->face == nullptr)
-			return static_cast<f32>(len) * point_size * 0.6f;
-
-		ui::vg_text_paint_t paint = {};
-		paint.font				  = font;
-		paint.color				  = _desc.style.text_color;
-		paint.size_px			  = point_size;
-		paint.raster_px			  = ui::get_text_raster_px(point_size * ui::get_valid_scale(_ui->get_ui_scale()));
-		paint.raster_mode		  = editor_text_rasterization_t::get_rasterization_type();
-
-		return ui::vg_canvas_t::measure_text(text, len, paint).x;
-	}
 }

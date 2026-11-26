@@ -429,6 +429,7 @@ namespace sfg
 
 			for (u32 i = 0; i < payload.count; ++i)
 				panel.refresh_entity_name(entities[i]);
+
 			break;
 		}
 
@@ -453,6 +454,7 @@ namespace sfg
 
 			for (u32 i = 0; i < payload.count; ++i)
 				panel.refresh_entity_name(entities[i]);
+
 			break;
 		}
 
@@ -479,16 +481,28 @@ namespace sfg
 		case editor_command_type_e::component_add: {
 			const editor_command_add_component_payload_t& payload = system.get_payload_as<editor_command_add_component_payload_t>(command);
 
-			if (payload.world == panel._edit_world && payload.component_type == type_id_t<component_prefab_reference_t>::value)
+			if (!(payload.world == panel._edit_world))
+				return;
+
+			const bool type_search = panel._search_str_lower.find("t:") != string_t::npos;
+
+			if (type_search || payload.component_type == type_id_t<component_prefab_reference_t>::value)
 				panel.refresh_entities();
+
 			break;
 		}
 
 		case editor_command_type_e::component_remove: {
 			const editor_command_remove_component_payload_t& payload = system.get_payload_as<editor_command_remove_component_payload_t>(command);
 
-			if (payload.world == panel._edit_world && payload.component_type == type_id_t<component_prefab_reference_t>::value)
+			if (!(payload.world == panel._edit_world))
+				return;
+
+			const bool type_search = panel._search_str_lower.find("t:") != string_t::npos;
+
+			if (type_search || payload.component_type == type_id_t<component_prefab_reference_t>::value)
 				panel.refresh_entities();
+
 			break;
 		}
 

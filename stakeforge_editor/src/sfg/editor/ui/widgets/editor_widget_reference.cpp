@@ -21,6 +21,8 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_reference.hpp"
+#include "editor/ui/widgets/popups/editor_popup_resource.hpp"
+#include "editor/ui/widgets/popups/editor_popup_entity.hpp"
 #include "editor/assets/editor_asset.hpp"
 #include "editor/assets/editor_asset_util.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
@@ -258,12 +260,25 @@ namespace sfg
 			return NULL_ENTITY_GUID;
 
 		const editor_entity_payload_t& entity_payload = *static_cast<const editor_entity_payload_t*>(payload.user_ptr);
+
 		if (!(entity_payload.world == _config.world))
 			return NULL_ENTITY_GUID;
 
 		const world_t& world = editor_world_controller_t::get().get_editor_world(_config.world)->get_world();
+
 		if (entity_payload.entity == NULL_ENTITY_ID || !world.is_alive(entity_payload.entity))
 			return NULL_ENTITY_GUID;
+
+		if (_config.filter_type_id != 0)
+		{
+			const ecs_component_table_t* filter_table = world.find_component_table(_config.filter_type_id);
+
+			if (filter_table == nullptr)
+				return NULL_ENTITY_GUID;
+
+			if (!filter_table->has(entity_payload.entity))
+				return NULL_ENTITY_GUID;
+		}
 
 		return world.get_entity_guid(entity_payload.entity);
 	}
@@ -363,32 +378,81 @@ namespace sfg
 
 	void editor_widget_reference_t::open_popup()
 	{
-		editor_popup_controller_t* popup = editor_popup_controller_t::find(*_ui);
+		editor_popup_controller_t* popup	= editor_popup_controller_t::find(*_ui);
+		const editor_theme_t&	   theme	= editor_theme_t::get();
+		const ui::layout_out_t&	   root_out = _ui->get_tree().out(_frame);
+		const f32				   scale	= ui::get_valid_scale(_ui->get_ui_scale());
+		const vec2f_t			   position = {root_out.pos.x, root_out.pos.y + root_out.size.y + theme.item_spacing * scale};
 
-		const editor_theme_t&	theme	 = editor_theme_t::get();
-		const ui::layout_out_t& root_out = _ui->get_tree().out(_frame);
 		if (_config.type == editor_widget_reference_type_e::asset)
 		{
-			editor_asset_popup_desc_t desc = {};
-			desc.asset_type				   = _config.asset_type;
-			desc.pos					   = {root_out.pos.x, root_out.pos.y + root_out.size.y + theme.item_spacing};
-			desc.width					   = root_out.size.x;
-			desc.pressed				   = on_popup_asset_pressed;
-			desc.user_data				   = this;
-			desc.selected				   = get_selected_value();
-			desc.allow_any_resource_type   = _config.allow_any_resource_type;
-			popup->request_asset_popup(desc);
+			popup->request_custom_popup({
+				.install   = on_resource_popup_install,
+				.uninstall = on_resource_popup_uninstall,
+				.user_data = this,
+				.pos	   = position,
+			});
+
+			_resource_popup->focus_search();
 			return;
 		}
 
-		editor_entity_popup_desc_t desc = {};
-		desc.world						= _config.world;
-		desc.pos						= {root_out.pos.x, root_out.pos.y + root_out.size.y + theme.item_spacing};
-		desc.width						= root_out.size.x;
-		desc.pressed					= on_popup_entity_pressed;
-		desc.user_data					= this;
-		desc.selected					= get_selected_value();
-		popup->request_entity_popup(desc);
+		popup->request_custom_popup({
+			.install   = on_entity_popup_install,
+			.uninstall = on_entity_popup_uninstall,
+			.user_data = this,
+			.pos	   = position,
+		});
+
+		_entity_popup->focus_search();
+	}
+
+	void editor_widget_reference_t::on_resource_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	{
+		editor_widget_reference_t& reference = *static_cast<editor_widget_reference_t*>(user_data);
+		reference._resource_popup			 = new editor_popup_resource_t();
+
+		reference._resource_popup->init(ui,
+										parent,
+										{
+											.pressed				 = on_popup_asset_pressed,
+											.user_data				 = &reference,
+											.selected				 = reference.get_selected_value(),
+											.asset_type				 = reference._config.asset_type,
+											.allow_any_resource_type = reference._config.allow_any_resource_type,
+										});
+	}
+
+	void editor_widget_reference_t::on_resource_popup_uninstall(ui::ui_context& ui, void* user_data)
+	{
+		editor_widget_reference_t& reference = *static_cast<editor_widget_reference_t*>(user_data);
+		reference._resource_popup->uninit();
+		delete reference._resource_popup;
+		reference._resource_popup = nullptr;
+	}
+
+	void editor_widget_reference_t::on_entity_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	{
+		editor_widget_reference_t& reference = *static_cast<editor_widget_reference_t*>(user_data);
+		reference._entity_popup				 = new editor_popup_entity_t();
+
+		reference._entity_popup->init(ui,
+									  parent,
+									  {
+										  .pressed		  = on_popup_entity_pressed,
+										  .user_data	  = &reference,
+										  .selected		  = reference.get_selected_value(),
+										  .filter_type_id = reference._config.filter_type_id,
+										  .world		  = reference._config.world,
+									  });
+	}
+
+	void editor_widget_reference_t::on_entity_popup_uninstall(ui::ui_context& ui, void* user_data)
+	{
+		editor_widget_reference_t& reference = *static_cast<editor_widget_reference_t*>(user_data);
+		reference._entity_popup->uninit();
+		delete reference._entity_popup;
+		reference._entity_popup = nullptr;
 	}
 
 	void editor_widget_reference_t::modify_reference(u64 value)
