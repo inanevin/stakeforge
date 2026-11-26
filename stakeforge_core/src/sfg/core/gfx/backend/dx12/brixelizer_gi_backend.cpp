@@ -599,6 +599,7 @@ namespace sfg
 		// upload this frame's noise through the normal backend commands
 		const barrier_t noise_write{.from_states = resource_state_non_ps_resource, .to_states = resource_state_copy_dest, .texture = state.noise, .flags = baf_is_texture};
 		backend.cmd_barrier(command, {.barriers = &noise_write, .barrier_count = 1});
+
 		backend.cmd_copy_buffer_region_to_texture(command,
 												  {
 													  .src_buffer	 = state.noise_upload,
@@ -609,6 +610,7 @@ namespace sfg
 													  .height		 = 128,
 													  .bpp			 = 8,
 												  });
+
 		const barrier_t noise_read{.from_states = resource_state_copy_dest, .to_states = resource_state_non_ps_resource, .texture = state.noise, .flags = baf_is_texture};
 		backend.cmd_barrier(command, {.barriers = &noise_read, .barrier_count = 1});
 
@@ -668,7 +670,9 @@ namespace sfg
 		{
 			ZoneScopedN("ffxBrixelizerUpdate");
 
+			BEGIN_DEBUG_EVENT((&backend), command, "brixelizer_sdf_update");
 			const bool updated = check_brixelizer_result(ffxBrixelizerUpdate(&state.brixelizer, &state.baked_update, state.scratch.resource, ffxGetCommandListDX12(native)));
+			END_DEBUG_EVENT((&backend), command);
 
 			if (!updated)
 				return false;
@@ -730,7 +734,10 @@ namespace sfg
 		{
 			ZoneScopedN("ffxBrixelizerGIContextDispatch");
 
-			return check_brixelizer_result(ffxBrixelizerGIContextDispatch(&state.gi, &dispatch, ffxGetCommandListDX12(native)));
+			BEGIN_DEBUG_EVENT((&backend), command, "brixelizer_gi_dispatch");
+			const bool dispatched = check_brixelizer_result(ffxBrixelizerGIContextDispatch(&state.gi, &dispatch, ffxGetCommandListDX12(native)));
+			END_DEBUG_EVENT((&backend), command);
+			return dispatched;
 		}
 	}
 }

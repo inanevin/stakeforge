@@ -160,6 +160,7 @@ namespace sfg
 		const char*							   tooltip				= nullptr;
 		sid_t								   field_identifier		= 0;
 		sid_t								   sub_type_id			= 0;
+		sid_t								   filter_type_id		= 0;
 		size_t								   offset				= 0;
 		size_t								   size					= 0;
 		bitmask32							   flags				= 0;
@@ -176,6 +177,7 @@ namespace sfg
 		const char*							   tooltip				= "";
 		sid_t								   field_identifier		= 0;
 		sid_t								   sub_type_id			= 0;
+		sid_t								   filter_type_id		= 0;
 		size_t								   offset				= 0;
 		size_t								   size					= 0;
 		bitmask32							   flags				= 0;

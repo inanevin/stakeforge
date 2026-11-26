@@ -1028,11 +1028,12 @@ namespace sfg
 			if (field_desc.display_name != nullptr)
 				field.display_name = text_allocator.allocate(field_desc.display_name);
 
-			field.value_type  = field_desc.type;
-			field.sub_type_id = field_desc.sub_type_id;
-			field.flags		  = field_desc.flags;
-			field.offset	  = field_desc.offset;
-			field.size		  = field_desc.size;
+			field.value_type	 = field_desc.type;
+			field.sub_type_id	 = field_desc.sub_type_id;
+			field.filter_type_id = field_desc.filter_type_id;
+			field.flags			 = field_desc.flags;
+			field.offset		 = field_desc.offset;
+			field.size			 = field_desc.size;
 
 			field.ui_definition					  = field_desc.ui_definition;
 			field.ui_definition.min_clamp		  = field_desc.min_clamp;

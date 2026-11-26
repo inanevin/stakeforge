@@ -622,7 +622,7 @@ namespace sfg
 			},
 			{
 				.from_states = resource_state_render_target,
-				.to_states	 = resource_state_ps_resource,
+				.to_states	 = gi_active ? resource_state_non_ps_resource : resource_state_ps_resource,
 				.texture	 = gbuffer_orm,
 				.flags		 = barrier_flags::baf_is_texture,
 			},
@@ -637,7 +637,18 @@ namespace sfg
 		backend.cmd_barrier(cmd, {.barriers = end_barriers, .barrier_count = 4});
 
 		if (gi_active)
+		{
 			ctx.get_gi_context().finish_motion(cmd);
+
+			const barrier_t depth_read{
+				.from_states = resource_state_depth_read | resource_state_ps_resource | resource_state_non_ps_resource,
+				.to_states	 = resource_state_non_ps_resource,
+				.texture	 = depth_texture,
+				.flags		 = baf_is_texture,
+			};
+
+			backend.cmd_barrier(cmd, {.barriers = &depth_read, .barrier_count = 1});
+		}
 
 		backend.close_command_buffer(cmd);
 
@@ -991,7 +1002,7 @@ namespace sfg
 	}
 
 	u32 stock_world_renderer_passes_t::render_lighting(
-		const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
+		stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const stock_world_renderer_prep_data_t& prep_data, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
 		ZoneScoped;
 
@@ -1002,6 +1013,9 @@ namespace sfg
 		const bool		   ssao_active		= snapshot.post_process.ssao.enabled != 0;
 		const bool		   gi_active		= ctx.get_gi_context().is_active();
 		backend.reset_command_buffer(cmd);
+
+		ctx.get_gi_context().finish_compute(ctx, cmd, frame_index);
+
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
 		backend.cmd_bind_constants(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 

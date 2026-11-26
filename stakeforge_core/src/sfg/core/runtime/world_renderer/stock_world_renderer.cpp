@@ -479,6 +479,9 @@ namespace sfg
 		backend.submit_commands(queue_compute, &cmd_clustered_lighting, 1);
 		backend.queue_signal(queue_compute, &clustered_lighting_semaphore, &clustered_lighting_ready, 1);
 
+		if (ctx.get_gi_context().is_active())
+			ctx.get_gi_context().begin_compute(frame_index);
+
 		gfx_handle_t ssao_semaphore = {};
 		u64			 gbuffer_ready	= 0;
 		u64			 ssao_ready		= 0;

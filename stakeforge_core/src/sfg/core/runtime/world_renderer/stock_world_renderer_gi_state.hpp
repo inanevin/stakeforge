@@ -92,6 +92,8 @@ namespace sfg
 		brixelizer_gi_backend_t							   gi											= {};
 		u8*												   mapped_constants[BACK_BUFFER_COUNT]			= {};
 		world_gi_settings_t								   settings										= {};
+		u64												   semaphore_values[BACK_BUFFER_COUNT]			= {};
+		gfx_handle_t									   semaphores[BACK_BUFFER_COUNT]				= {};
 		gfx_handle_t									   commands[BACK_BUFFER_COUNT]					= {};
 		gfx_handle_t									   history_commands[BACK_BUFFER_COUNT]			= {};
 		gfx_handle_t									   constants[BACK_BUFFER_COUNT]					= {};

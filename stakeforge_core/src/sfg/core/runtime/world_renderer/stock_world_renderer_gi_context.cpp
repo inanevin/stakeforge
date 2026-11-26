@@ -99,9 +99,10 @@ namespace sfg
 		SFG_ASSERT(_state != nullptr);
 		_state->uninit();
 		delete _state;
-		_state	= nullptr;
-		_active = false;
-		_failed = false;
+		_state			 = nullptr;
+		_active			 = false;
+		_failed			 = false;
+		_compute_pending = false;
 	}
 
 	void stock_world_renderer_gi_context_t::resize(vec2u16_t size)
@@ -193,6 +194,16 @@ namespace sfg
 		SFG_MEMCPY(_state->mapped_constants[frame_index], &data, sizeof(data));
 	}
 
+	void stock_world_renderer_gi_context_t::begin_compute(u8 frame_index)
+	{
+		stock_world_renderer_gi_state_t& state		  = *_state;
+		gfx_backend&					 backend	  = gfx_backend::get();
+		const gfx_handle_t				 semaphore	  = state.semaphores[frame_index];
+		const u64						 inputs_ready = ++state.semaphore_values[frame_index];
+		backend.queue_signal(backend.get_queue_gfx(), &semaphore, &inputs_ready, 1);
+		backend.queue_wait(backend.get_queue_compute(), &semaphore, &inputs_ready, 1);
+	}
+
 	void stock_world_renderer_gi_context_t::render(const stock_world_renderer_context_t& ctx, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& view, u8 frame_index, gpu_index_t global_cbv_index)
 	{
 		ZoneScoped;
@@ -236,13 +247,6 @@ namespace sfg
 		}
 
 		// the graphics adapter records amd's passes into this command buffer
-		barrier_t inputs[] = {
-			{.from_states = resource_state_ps_resource, .to_states = resource_state_non_ps_resource, .texture = ctx.get_core_context().get_gbuffer_orm_texture(frame_index), .flags = baf_is_texture},
-			{.from_states = resource_state_depth_read | resource_state_ps_resource | resource_state_non_ps_resource, .to_states = resource_state_non_ps_resource, .texture = ctx.get_core_context().get_depth_texture(frame_index), .flags = baf_is_texture},
-		};
-
-		backend.cmd_barrier(command, {.barriers = inputs, .barrier_count = 2});
-
 		const gfx_handle_t environment = state.prepare_environment(ctx, snapshot, command, _environment_shader);
 
 		const brixelizer_gi_dispatch_t dispatch{
@@ -270,22 +274,9 @@ namespace sfg
 
 		const bool succeeded = state.gi.dispatch(command, dispatch);
 
-		for (barrier_t& barrier : inputs)
-			std::swap(barrier.from_states, barrier.to_states);
-
-		backend.cmd_barrier(command, {.barriers = inputs, .barrier_count = 2});
-
 		// expose the outputs to deferred lighting only after a successful dispatch
 		if (succeeded)
 		{
-			const gfx_handle_t outputs[] = {state.diffuse, state.specular, state.motion};
-
-			for (gfx_handle_t output : outputs)
-			{
-				const barrier_t barrier{.from_states = resource_state_non_ps_resource, .to_states = resource_state_ps_resource, .texture = output, .flags = baf_is_texture};
-				backend.cmd_barrier(command, {.barriers = &barrier, .barrier_count = 1});
-			}
-
 			auto* lighting				= reinterpret_cast<stock_world_renderer_render_pass_data_deferred_lighting_gpu_t*>(ctx.get_core_context().get_mapped_deferred_lighting_render_pass_data(frame_index));
 			lighting->gi_diffuse_index	= backend.get_texture_gpu_index(state.diffuse, 0);
 			lighting->gi_specular_index = backend.get_texture_gpu_index(state.specular, 0);
@@ -299,10 +290,45 @@ namespace sfg
 
 		END_DEBUG_EVENT((&backend), command);
 		backend.close_command_buffer(command);
-		backend.submit_commands(backend.get_queue_gfx(), &command, 1);
+		backend.submit_commands(backend.get_queue_compute(), &command, 1);
+
+		const gfx_handle_t semaphore = state.semaphores[frame_index];
+		const u64		   gi_ready	 = ++state.semaphore_values[frame_index];
+		backend.queue_signal(backend.get_queue_compute(), &semaphore, &gi_ready, 1);
+		backend.queue_wait(backend.get_queue_gfx(), &semaphore, &gi_ready, 1);
+		_compute_pending = true;
 
 		state.previous_view		  = view.view;
 		state.previous_projection = view.proj;
+	}
+
+	void stock_world_renderer_gi_context_t::finish_compute(const stock_world_renderer_context_t& ctx, gfx_handle_t command, u8 frame_index)
+	{
+		if (!_compute_pending)
+			return;
+
+		stock_world_renderer_gi_state_t& state	 = *_state;
+		gfx_backend&					 backend = gfx_backend::get();
+
+		const barrier_t inputs[] = {
+			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_ps_resource, .texture = ctx.get_core_context().get_gbuffer_orm_texture(frame_index), .flags = baf_is_texture},
+			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_depth_read | resource_state_ps_resource | resource_state_non_ps_resource, .texture = ctx.get_core_context().get_depth_texture(frame_index), .flags = baf_is_texture},
+		};
+
+		backend.cmd_barrier(command, {.barriers = inputs, .barrier_count = 2});
+
+		if (!_failed)
+		{
+			const gfx_handle_t outputs[] = {state.diffuse, state.specular, state.motion};
+
+			for (gfx_handle_t output : outputs)
+			{
+				const barrier_t barrier{.from_states = resource_state_non_ps_resource, .to_states = resource_state_ps_resource, .texture = output, .flags = baf_is_texture};
+				backend.cmd_barrier(command, {.barriers = &barrier, .barrier_count = 1});
+			}
+		}
+
+		_compute_pending = false;
 	}
 
 	void stock_world_renderer_gi_context_t::prepare_motion(gfx_handle_t command, render_pass_color_attachment_t& attachment, u8 frame_index) const

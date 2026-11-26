@@ -57,7 +57,8 @@ namespace sfg
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
-			commands[i] = backend.create_command_buffer({.type = command_type::graphics, .debug_name = "brixelizer_gi", .record_timings = record_timings});
+			semaphores[i] = backend.create_semaphore();
+			commands[i]	  = backend.create_command_buffer({.type = command_type::compute, .debug_name = "brixelizer_gi", .record_timings = record_timings});
 
 			if (commands[i].is_null())
 			{
@@ -222,6 +223,9 @@ namespace sfg
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
+			if (!semaphores[i].is_null())
+				backend.destroy_semaphore(semaphores[i]);
+
 			if (!commands[i].is_null())
 				backend.destroy_command_buffer(commands[i]);
 
