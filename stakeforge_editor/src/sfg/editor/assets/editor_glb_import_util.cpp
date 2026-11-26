@@ -699,6 +699,98 @@ namespace sfg
 		return true;
 	}
 
+	bool editor_glb_import_util_t::collect_mesh_instances(const tg3_model& model, const glb_basis_conversion_t& basis, vector_t<glb_mesh_instance_t>& out)
+	{
+		const u32 scene_index = model.default_scene >= 0 ? static_cast<u32>(model.default_scene) : 0;
+
+		if (scene_index >= model.scenes_count)
+		{
+			SFG_ERR("GLB mesh combining requires a scene");
+			return false;
+		}
+
+		vector_t<u8> visited = {};
+		visited.resize(model.nodes_count);
+		out.resize(0);
+		out.reserve(model.nodes_count);
+
+		const auto visit_node = [&](const auto& self, u32 node_index, const mat4x3_t& parent_matrix) -> bool {
+			if (node_index >= model.nodes_count)
+			{
+				SFG_ERR("GLB scene node index is out of range: {0}", node_index);
+				return false;
+			}
+
+			if (visited[node_index] != 0)
+			{
+				SFG_ERR("GLB scene references node {0} more than once", node_index);
+				return false;
+			}
+
+			visited[node_index]			 = 1;
+			const tg3_node& node		 = model.nodes[node_index];
+			mat4x3_t		local_matrix = mat4x3_t::identity;
+
+			if (node.has_matrix)
+			{
+				local_matrix = mat4x3_t{
+					static_cast<f32>(node.matrix[0]),
+					static_cast<f32>(node.matrix[1]),
+					static_cast<f32>(node.matrix[2]),
+					static_cast<f32>(node.matrix[4]),
+					static_cast<f32>(node.matrix[5]),
+					static_cast<f32>(node.matrix[6]),
+					static_cast<f32>(node.matrix[8]),
+					static_cast<f32>(node.matrix[9]),
+					static_cast<f32>(node.matrix[10]),
+					static_cast<f32>(node.matrix[12]),
+					static_cast<f32>(node.matrix[13]),
+					static_cast<f32>(node.matrix[14]),
+				};
+			}
+			else
+			{
+				const vec3f_t position{static_cast<f32>(node.translation[0]), static_cast<f32>(node.translation[1]), static_cast<f32>(node.translation[2])};
+				const quat_t  rotation{static_cast<f32>(node.rotation[0]), static_cast<f32>(node.rotation[1]), static_cast<f32>(node.rotation[2]), static_cast<f32>(node.rotation[3])};
+				const vec3f_t scale{static_cast<f32>(node.scale[0]), static_cast<f32>(node.scale[1]), static_cast<f32>(node.scale[2])};
+				local_matrix = mat4x3_t::transform(position, rotation, scale);
+			}
+
+			const mat4x3_t node_matrix = parent_matrix * local_matrix;
+
+			if (node.mesh >= 0)
+			{
+				const u32 mesh_index = static_cast<u32>(node.mesh);
+
+				if (mesh_index >= model.meshes_count)
+				{
+					SFG_ERR("GLB node {0} mesh index is out of range: {1}", node_index, mesh_index);
+					return false;
+				}
+
+				out.push_back({.transform = convert_transform(basis, node_matrix), .mesh_index = mesh_index});
+			}
+
+			for (u32 i = 0; i < node.children_count; ++i)
+			{
+				if (!self(self, static_cast<u32>(node.children[i]), node_matrix))
+					return false;
+			}
+
+			return true;
+		};
+
+		const tg3_scene& scene = model.scenes[scene_index];
+
+		for (u32 i = 0; i < scene.nodes_count; ++i)
+		{
+			if (!visit_node(visit_node, static_cast<u32>(scene.nodes[i]), mat4x3_t::identity))
+				return false;
+		}
+
+		return true;
+	}
+
 	bool editor_glb_import_util_t::import_static_primitive(const tg3_model& model, const tg3_primitive& primitive, const glb_basis_conversion_t& basis, u32 material_index, primitive_static_def_t& out)
 	{
 		if (primitive.mode != TG3_MODE_TRIANGLES)

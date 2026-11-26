@@ -28,6 +28,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	class mat4x3_t;
+
 	class SFG_API mesh_util_t final
 	{
 	public:
@@ -35,5 +37,6 @@ namespace sfg
 		static bool generate_tangents(primitive_skinned_def_t& primitive);
 		static void optimize(primitive_static_def_t& primitive);
 		static void optimize(primitive_skinned_def_t& primitive);
+		static void transform(primitive_static_def_t& primitive, const mat4x3_t& matrix);
 	};
 }

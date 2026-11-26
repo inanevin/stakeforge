@@ -1196,7 +1196,7 @@ namespace sfg
 			}
 		}
 
-		bool build_mesh_def(const tg3_model& model, const tg3_mesh* meshes, const glb_basis_conversion_t& basis, u32 mesh_count, const hash_map_t<u32, sid_t>& material_guid_map, const char* name, bool import_skinning, mesh_def_t& out)
+		bool build_mesh_def(const tg3_model& model, const tg3_mesh* meshes, const glb_basis_conversion_t& basis, u32 mesh_count, const hash_map_t<u32, sid_t>& material_guid_map, const char* name, bool import_skinning, bool combine_meshes, mesh_def_t& out)
 		{
 			out.name = name;
 
@@ -1204,6 +1204,13 @@ namespace sfg
 			vector_t<u32>				local_material_indices = {};
 			u32							default_material_index = UINT32_MAX;
 			collect_mesh_materials(model, meshes, mesh_count, material_guid_map, materials, &local_material_indices, &default_material_index);
+
+			if (materials.size() > SFG_MESH_RENDERER_MAX_MATERIALS)
+			{
+				SFG_ERR("GLB mesh {0} requires {1} material slots, exceeding the limit of {2}", name, materials.size(), SFG_MESH_RENDERER_MAX_MATERIALS);
+				return false;
+			}
+
 			out.preview_materials = std::move(materials);
 
 			bool is_skinned = false;
@@ -1222,9 +1229,32 @@ namespace sfg
 				}
 			}
 
-			for (u32 mesh_i = 0; mesh_i < mesh_count; ++mesh_i)
+			const bool					  bake_node_transforms = combine_meshes && !is_skinned;
+			vector_t<glb_mesh_instance_t> instances			   = {};
+
+			if (bake_node_transforms)
 			{
-				const tg3_mesh& mesh = meshes[mesh_i];
+				if (!editor_glb_import_util_t::collect_mesh_instances(model, basis, instances))
+					return false;
+			}
+
+			const size_t instance_count	 = bake_node_transforms ? instances.size() : mesh_count;
+			size_t		 primitive_count = 0;
+
+			for (size_t mesh_i = 0; mesh_i < instance_count; ++mesh_i)
+			{
+				const tg3_mesh& mesh = bake_node_transforms ? model.meshes[instances[mesh_i].mesh_index] : meshes[mesh_i];
+				primitive_count += mesh.primitives_count;
+			}
+
+			if (is_skinned)
+				out.skinned_primitives.reserve(primitive_count);
+			else
+				out.static_primitives.reserve(primitive_count);
+
+			for (size_t mesh_i = 0; mesh_i < instance_count; ++mesh_i)
+			{
+				const tg3_mesh& mesh = bake_node_transforms ? model.meshes[instances[mesh_i].mesh_index] : meshes[mesh_i];
 
 				for (u32 primitive_i = 0; primitive_i < mesh.primitives_count; ++primitive_i)
 				{
@@ -1253,6 +1283,9 @@ namespace sfg
 							SFG_ERR("failed to import GLB static primitive {0}", primitive_i);
 							return false;
 						}
+
+						if (bake_node_transforms)
+							mesh_util_t::transform(primitive_def, instances[mesh_i].transform);
 
 						out.static_primitives.push_back(std::move(primitive_def));
 					}
@@ -1314,11 +1347,23 @@ namespace sfg
 			return asset_name;
 		}
 
-		bool build_physics_collision_mesh_def(const tg3_model& model, const tg3_mesh* meshes, const glb_basis_conversion_t& basis, u32 mesh_count, physics_collision_mesh_def_t& out)
+		bool build_physics_collision_mesh_def(const tg3_model& model, const tg3_mesh* meshes, const glb_basis_conversion_t& basis, u32 mesh_count, bool combine_meshes, physics_collision_mesh_def_t& out)
 		{
-			for (u32 mesh_i = 0; mesh_i < mesh_count; ++mesh_i)
+			vector_t<glb_mesh_instance_t> instances = {};
+
+			if (combine_meshes)
 			{
-				const tg3_mesh& mesh = meshes[mesh_i];
+				if (!editor_glb_import_util_t::collect_mesh_instances(model, basis, instances))
+					return false;
+			}
+
+			const size_t instance_count = combine_meshes ? instances.size() : mesh_count;
+
+			for (size_t mesh_i = 0; mesh_i < instance_count; ++mesh_i)
+			{
+				const tg3_mesh& mesh		 = combine_meshes ? model.meshes[instances[mesh_i].mesh_index] : meshes[mesh_i];
+				const size_t	vertex_begin = out.vertices.size();
+				const size_t	index_begin	 = out.indices.size();
 
 				for (u32 primitive_i = 0; primitive_i < mesh.primitives_count; ++primitive_i)
 				{
@@ -1326,6 +1371,20 @@ namespace sfg
 					{
 						SFG_ERR("failed to import GLB collision primitive {0}", primitive_i);
 						return false;
+					}
+				}
+
+				if (combine_meshes)
+				{
+					const mat4x3_t& transform = instances[mesh_i].transform;
+
+					for (size_t i = vertex_begin; i < out.vertices.size(); ++i)
+						out.vertices[i] = transform * out.vertices[i];
+
+					if (transform.to_linear3x3().determinant() < 0.0f)
+					{
+						for (size_t i = index_begin; i < out.indices.size(); i += 3)
+							std::swap(out.indices[i + 1], out.indices[i + 2]);
 					}
 				}
 			}
@@ -1342,6 +1401,7 @@ namespace sfg
 						 const hash_map_t<u32, sid_t>&		  material_guid_map,
 						 bool								  import_skinning,
 						 bool								  optimize_mesh,
+						 bool								  combine_meshes,
 						 hash_map_t<u32, sid_t>*			  mesh_guid_map,
 						 glb_asset_name_registry_t&			  asset_names,
 						 const editor_asset_import_context_t& context,
@@ -1369,7 +1429,7 @@ namespace sfg
 
 			mesh_def_t mesh_def = {};
 
-			if (!build_mesh_def(model, meshes, basis, mesh_count, material_guid_map, asset_name.c_str(), import_skinning, mesh_def))
+			if (!build_mesh_def(model, meshes, basis, mesh_count, material_guid_map, asset_name.c_str(), import_skinning, combine_meshes, mesh_def))
 			{
 				SFG_ERR("failed to build GLB mesh definition {0}", asset_name.c_str());
 				return false;
@@ -1399,7 +1459,8 @@ namespace sfg
 				return false;
 			}
 
-			editor_asset_t								  asset = {};
+			editor_asset_t asset = {};
+
 			const editor_asset_write_existing_file_desc_t write_desc{
 				.parent_path	  = target_directory,
 				.name			  = asset_name.c_str(),
@@ -1442,6 +1503,7 @@ namespace sfg
 										   const tg3_mesh*						meshes,
 										   const glb_basis_conversion_t&		basis,
 										   u32									mesh_count,
+										   bool									combine_meshes,
 										   hash_map_t<u32, sid_t>*				collision_guid_map,
 										   glb_asset_name_registry_t&			asset_names,
 										   const editor_asset_import_context_t& context,
@@ -1459,7 +1521,7 @@ namespace sfg
 
 			physics_collision_mesh_def_t collision_def = {};
 
-			if (!build_physics_collision_mesh_def(model, meshes, basis, mesh_count, collision_def))
+			if (!build_physics_collision_mesh_def(model, meshes, basis, mesh_count, combine_meshes, collision_def))
 			{
 				SFG_ERR("failed to build GLB physics collision mesh definition {0}", asset_name.c_str());
 				return false;
@@ -1480,7 +1542,8 @@ namespace sfg
 				return false;
 			}
 
-			editor_asset_t								  asset = {};
+			editor_asset_t asset = {};
+
 			const editor_asset_write_existing_file_desc_t write_desc{
 				.parent_path	  = target_directory,
 				.name			  = asset_name.c_str(),
@@ -1689,6 +1752,7 @@ namespace sfg
 					return;
 
 				const u32 light_index = static_cast<u32>(node.light);
+
 				if (light_index >= model.lights_count)
 				{
 					SFG_ERR("GLB light index is out of range: {0}", light_index);
@@ -1699,6 +1763,7 @@ namespace sfg
 				const tg3_light&	source		= model.lights[light_index];
 				const string_view_t source_type = source.type.data != nullptr ? string_view_t(source.type.data, source.type.len) : string_view_t{};
 				component_light_t	light		= {};
+
 				if (source_type == "directional")
 					light.type = light_type_e::directional;
 				else if (source_type == "point")
@@ -1715,6 +1780,7 @@ namespace sfg
 				light.color		= {static_cast<f32>(source.color[0]), static_cast<f32>(source.color[1]), static_cast<f32>(source.color[2]), 1.0f};
 				light.intensity = static_cast<f32>(source.intensity);
 				light.range		= static_cast<f32>(source.range);
+
 				if (light.type == light_type_e::spot)
 				{
 					light.inner_cone_degrees = math::radians_to_degrees(static_cast<f32>(source.spot.inner_cone_angle));
@@ -1723,6 +1789,7 @@ namespace sfg
 
 				nlohmann::json light_json = nlohmann::json::object();
 				const bool	   serialized = serialize_reflected_to_json(light, light_json);
+
 				if (!serialized)
 				{
 					SFG_ERR("failed to serialize GLB light {0} for prefab", light_index);
@@ -1731,8 +1798,10 @@ namespace sfg
 				}
 
 				string_t light_name = get_asset_name(source.name);
+
 				if (light_name.empty())
 					light_name = get_asset_name(node.name);
+
 				if (light_name.empty())
 					light_name = "light_" + std::to_string(light_index);
 
@@ -1742,6 +1811,7 @@ namespace sfg
 				local_matrix.decompose(local_pos, local_rot, local_scale);
 
 				const entity_guid_t light_guid = next_guid++;
+
 				prefab_json["local_entities"].push_back(world_cook_entity_header_t{
 					.guid		 = light_guid,
 					.parent_guid = parent_guid,
@@ -1751,6 +1821,7 @@ namespace sfg
 					.local_scale = vec3f_t::one,
 					.prefab		 = NULL_RESOURCE_HANDLE,
 				});
+
 				prefab_json["components"].push_back({
 					{"type", type_id_t<component_light_t>::value},
 					{"entity", light_guid},
@@ -1770,6 +1841,7 @@ namespace sfg
 				{
 					if (!import_lights)
 						return;
+
 					lights_only = true;
 				}
 
@@ -1844,7 +1916,7 @@ namespace sfg
 						vector_t<resource_handle_t> materials = {};
 						collect_mesh_materials(model, model.meshes + mesh_index, 1, material_guid_map, materials, nullptr, nullptr);
 
-						if (materials.size() > 64)
+						if (materials.size() > SFG_MESH_RENDERER_MAX_MATERIALS)
 						{
 							SFG_ERR("GLB mesh {0} has too many prefab material slots", mesh_index);
 							prefab_valid = false;
@@ -1873,8 +1945,10 @@ namespace sfg
 				if (import_lights && node.light >= 0)
 				{
 					mat4x3_t light_matrix = mat4x3_t::identity;
+
 					if (import_skinning && node.skin >= 0 && static_cast<u32>(node.skin) < skin_bind_corrections.size())
 						light_matrix = skin_bind_corrections[static_cast<u32>(node.skin)].inverse();
+
 					add_light(node, guid, light_matrix);
 				}
 
@@ -1888,6 +1962,7 @@ namespace sfg
 			};
 
 			const bool combined_mesh = combined_mesh_guid != NULL_SID || combined_collision_guid != NULL_SID;
+
 			if (combined_mesh)
 			{
 				vector_t<resource_handle_t> materials = {};
@@ -1895,7 +1970,7 @@ namespace sfg
 				if (combined_mesh_guid != NULL_SID)
 					collect_mesh_materials(model, model.meshes, model.meshes_count, material_guid_map, materials, nullptr, nullptr);
 
-				if (combined_mesh_guid != NULL_SID && materials.size() > 64)
+				if (combined_mesh_guid != NULL_SID && materials.size() > SFG_MESH_RENDERER_MAX_MATERIALS)
 				{
 					SFG_ERR("combined GLB mesh has too many prefab material slots");
 					prefab_valid = false;
@@ -2030,7 +2105,7 @@ namespace sfg
 					quat_t	local_rot	= quat_t::identity;
 					vec3f_t local_scale = vec3f_t::one;
 
-					if (mesh_node_count == 1)
+					if (mesh_node_count == 1 && has_skinned_mesh_node)
 					{
 						if (combined_skin_index >= 0 && static_cast<u32>(combined_skin_index) < skin_bind_corrections.size())
 							render_node_matrix = render_node_matrix * skin_bind_corrections[static_cast<u32>(combined_skin_index)];
@@ -2039,6 +2114,7 @@ namespace sfg
 					}
 
 					const entity_guid_t mesh_guid = next_guid++;
+
 					prefab_json["local_entities"].push_back(world_cook_entity_header_t{
 						.guid		 = mesh_guid,
 						.parent_guid = root_guid,
@@ -2115,7 +2191,8 @@ namespace sfg
 			if (!prefab_valid)
 				return false;
 
-			editor_asset_t							 asset = {};
+			editor_asset_t asset = {};
+
 			const editor_asset_write_embedded_desc_t write_desc{
 				.embedded_source = &prefab_json,
 				.parent_path	 = target_directory,
@@ -2427,13 +2504,13 @@ namespace sfg
 				if (cook_config.combine_meshes)
 				{
 					result = import_mesh(
-						target_directory, source_full_path, model, model.meshes, basis, model.meshes_count, material_guid_map, import_skinning, cook_config.optimize_mesh, nullptr, asset_names, context, &combined_mesh_guid, out_assets, out_asset_paths);
+						target_directory, source_full_path, model, model.meshes, basis, model.meshes_count, material_guid_map, import_skinning, cook_config.optimize_mesh, true, nullptr, asset_names, context, &combined_mesh_guid, out_assets, out_asset_paths);
 
 					if (!result)
 						SFG_ERR("failed to import combined GLB mesh");
 
 					if (result && cook_config.import_collisions)
-						result = import_physics_collision_mesh(target_directory, source_full_path, model, model.meshes, basis, model.meshes_count, nullptr, asset_names, context, &combined_collision_guid, out_assets, out_asset_paths);
+						result = import_physics_collision_mesh(target_directory, source_full_path, model, model.meshes, basis, model.meshes_count, !import_skinning, nullptr, asset_names, context, &combined_collision_guid, out_assets, out_asset_paths);
 
 					if (!result && cook_config.import_collisions)
 						SFG_ERR("failed to import combined GLB collision mesh");
@@ -2442,14 +2519,14 @@ namespace sfg
 				{
 					for (u32 i = 0; i < model.meshes_count; ++i)
 					{
-						if (!import_mesh(target_directory, source_full_path, model, model.meshes + i, basis, 1, material_guid_map, import_skinning, cook_config.optimize_mesh, &mesh_guid_map, asset_names, context, nullptr, out_assets, out_asset_paths))
+						if (!import_mesh(target_directory, source_full_path, model, model.meshes + i, basis, 1, material_guid_map, import_skinning, cook_config.optimize_mesh, false, &mesh_guid_map, asset_names, context, nullptr, out_assets, out_asset_paths))
 						{
 							SFG_ERR("failed to import GLB mesh {0}", i);
 							result = false;
 							break;
 						}
 
-						if (cook_config.import_collisions && !import_physics_collision_mesh(target_directory, source_full_path, model, model.meshes + i, basis, 1, &collision_guid_map, asset_names, context, nullptr, out_assets, out_asset_paths))
+						if (cook_config.import_collisions && !import_physics_collision_mesh(target_directory, source_full_path, model, model.meshes + i, basis, 1, false, &collision_guid_map, asset_names, context, nullptr, out_assets, out_asset_paths))
 						{
 							SFG_ERR("failed to import GLB collision mesh {0}", i);
 							result = false;

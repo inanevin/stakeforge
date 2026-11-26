@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 
 #include <sfg/core/common/size_definitions.hpp>
+#include <sfg/core/data/vector.hpp>
 #include <sfg/core/math/mat4x3.hpp>
 
 struct tg3_model;
@@ -49,6 +50,12 @@ namespace sfg
 		mat4x3_t inverse_transform = mat4x3_t::identity;
 	};
 
+	struct glb_mesh_instance_t
+	{
+		mat4x3_t transform	= mat4x3_t::identity;
+		u32		 mesh_index = 0;
+	};
+
 	class SFG_EDITOR_API editor_glb_import_util_t final
 	{
 	public:
@@ -68,6 +75,7 @@ namespace sfg
 		static quat_t				  convert_rotation(const glb_basis_conversion_t& basis, const quat_t& value);
 		static quat_t				  convert_rotation_tangent(const glb_basis_conversion_t& basis, const quat_t& value);
 		static mat4x3_t				  convert_transform(const glb_basis_conversion_t& basis, const mat4x3_t& value);
+		static bool					  collect_mesh_instances(const tg3_model& model, const glb_basis_conversion_t& basis, vector_t<glb_mesh_instance_t>& out);
 
 		static i32	find_attribute(const tg3_primitive& primitive, const char* name);
 		static bool import_animation(const tg3_model& model, const tg3_animation& animation, const glb_basis_conversion_t& basis, animation_def_t& out, u32& out_skin_index);

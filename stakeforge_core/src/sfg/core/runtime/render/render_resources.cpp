@@ -534,7 +534,6 @@ namespace sfg
 
 		gfx_backend& backend = gfx_backend::get();
 
-		SFG_ASSERT(!command.is_null());
 		bool copies_recorded = false;
 
 		release_retired_resources(false);

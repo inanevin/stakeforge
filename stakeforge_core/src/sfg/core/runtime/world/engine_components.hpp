@@ -43,6 +43,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+#define SFG_MESH_RENDERER_MAX_MATERIALS 128
+
 	struct component_hierarchy_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_hierarchy";
@@ -88,9 +90,9 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_mesh_renderer";
 
-		inplace_vector_t<resource_handle_t, 64> materials  = {};
-		resource_handle_t						mesh	   = NULL_RESOURCE_HANDLE;
-		bool									dynamic_gi = false;
+		inplace_vector_t<resource_handle_t, SFG_MESH_RENDERER_MAX_MATERIALS> materials	= {};
+		resource_handle_t													 mesh		= NULL_RESOURCE_HANDLE;
+		bool																 dynamic_gi = false;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_mesh_renderer_t);
@@ -217,9 +219,9 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_skinned_mesh_renderer";
 
-		inplace_vector_t<resource_handle_t, 64> materials = {};
-		resource_handle_t						mesh	  = NULL_RESOURCE_HANDLE;
-		resource_handle_t						skeleton  = NULL_RESOURCE_HANDLE;
+		inplace_vector_t<resource_handle_t, SFG_MESH_RENDERER_MAX_MATERIALS> materials = {};
+		resource_handle_t													 mesh	   = NULL_RESOURCE_HANDLE;
+		resource_handle_t													 skeleton  = NULL_RESOURCE_HANDLE;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_skinned_mesh_renderer_t);

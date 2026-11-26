@@ -319,23 +319,28 @@ namespace sfg
 	{
 		if (!_is_visible)
 			return;
+
 		const editor_log_store_t& store			  = editor_log_store_t::get();
 		const bool				  history_changed = _revision != store.get_revision();
+
 		if (!history_changed && !_filter_dirty)
 			return;
 
 		const bool scroll_to_end								= history_changed && is_scrolled_to_end();
 		bool	   visible[editor_log_store_t::RECORD_CAPACITY] = {};
+
 		for (u32 i = 0; i < store.get_record_count(); ++i)
 		{
 			const editor_log_record_t& record		  = store.get_record(i);
 			const char*				   text			  = store.get_text(record);
-			const u32				   slot			  = static_cast<u32>(record.sequence % editor_log_store_t::RECORD_CAPACITY);
+			const u32				   slot			  = store.get_record_slot(i);
 			log_row_t&				   row			  = _rows[slot];
 			const bool				   changed		  = row.sequence != record.sequence;
 			bool					   matches_filter = row.visible;
+
 			if (changed || _filter_dirty)
 				matches_filter = is_record_visible(record, text);
+
 			if (!matches_filter)
 			{
 				row.sequence = record.sequence;
@@ -344,30 +349,37 @@ namespace sfg
 
 			visible[slot]	   = true;
 			const bool created = row.root == NULL_WIDGET;
+
 			if (created)
 				create_row(row);
+
 			if (changed || !row.visible)
 				update_row(row, record, text);
+
 			if (!created && (changed || _filter_dirty))
 			{
 				ui::layout_tree_t& tree = _ui->get_tree();
 				tree.attach(_body, row.root);
 				tree.draw_order(row.root) = tree.draw_order_const(_body) + 1;
 			}
+
 			set_row_visible(row, true);
 		}
 
 		for (u32 i = 0; i < editor_log_store_t::RECORD_CAPACITY; ++i)
 		{
 			log_row_t& row = _rows[i];
+
 			if (visible[i] || !row.visible)
 				continue;
+
 			set_row_visible(row, false);
 			_ui->clear_widget_text(row.text);
 		}
 
 		_revision	  = store.get_revision();
 		_filter_dirty = false;
+
 		if (scroll_to_end)
 			_scrollbar.scroll_to_end_y();
 	}

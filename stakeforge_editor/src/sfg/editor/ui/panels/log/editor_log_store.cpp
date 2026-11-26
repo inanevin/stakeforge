@@ -31,24 +31,27 @@ namespace sfg
 	{
 		const u32 bytes	 = record.text_size + 1;
 		u64		  begin	 = text_end;
-		const u32 offset = static_cast<u32>(begin % TEXT_CAPACITY);
-		if (offset + bytes > TEXT_CAPACITY)
-			begin += TEXT_CAPACITY - offset;
+		const u32 offset = static_cast<u32>(begin % CATEGORY_TEXT_CAPACITY);
+
+		if (offset + bytes > CATEGORY_TEXT_CAPACITY)
+			begin += CATEGORY_TEXT_CAPACITY - offset;
 
 		const u64 end	  = begin + bytes;
 		u32		  evicted = 0;
+
 		while (count != 0)
 		{
-			if (count < RECORD_CAPACITY && end - records[head].text_begin <= TEXT_CAPACITY)
+			if (count < CATEGORY_RECORD_CAPACITY && end - records[head].text_begin <= CATEGORY_TEXT_CAPACITY)
 				break;
-			head = (head + 1) % RECORD_CAPACITY;
+
+			head = (head + 1) % CATEGORY_RECORD_CAPACITY;
 			--count;
 			++evicted;
 		}
 
-		record.text_begin						  = begin;
-		records[(head + count) % RECORD_CAPACITY] = record;
-		char* destination						  = text + begin % TEXT_CAPACITY;
+		record.text_begin								   = begin;
+		records[(head + count) % CATEGORY_RECORD_CAPACITY] = record;
+		char* destination								   = text + begin % CATEGORY_TEXT_CAPACITY;
 		SFG_MEMCPY(destination, message, record.text_size);
 		destination[record.text_size] = '\0';
 		text_end					  = end;
@@ -78,50 +81,118 @@ namespace sfg
 	{
 		editor_log_store_t& store  = *static_cast<editor_log_store_t*>(user_data);
 		u32					length = 0;
+
 		while (length < MAX_TEXT_LENGTH && message[length] != '\0')
 			++length;
+
 		const bool truncated = message[length] != '\0';
+
 		if (truncated)
 		{
 			while (length != 0 && (static_cast<u8>(message[length]) & 0xC0) == 0x80)
 				--length;
 		}
 
-		const editor_log_record_t record{
+		editor_log_record_t record{
 			.timestamp = static_cast<i64>(std::time(nullptr)),
 			.text_size = length,
 			.level	   = level,
 			.source	   = source,
 			.truncated = truncated,
 		};
+
 		LOCK_GUARD(store._mutex);
-		store._pending_dropped_count += store._pending[store._write_buffer].append(record, message);
+		record.sequence = store._next_sequence++;
+		store._pending_dropped_count += store._pending[store._write_buffer][get_category_index(level)].append(record, message);
 		store._pending_truncated_count += truncated ? 1 : 0;
+		store._has_pending = true;
+	}
+
+	u32 editor_log_store_t::get_category_index(log_level level)
+	{
+		switch (level)
+		{
+		case log_level::error:
+			return 0;
+		case log_level::warning:
+			return 1;
+		case log_level::info:
+		case log_level::progress:
+			return 2;
+		case log_level::trace:
+			return 3;
+		}
+
+		SFG_ASSERT(false);
+		return 0;
 	}
 
 	void editor_log_store_t::drain()
 	{
 		u32 read_buffer = 0;
+
 		{
 			LOCK_GUARD(_mutex);
-			if (_pending[_write_buffer].count == 0)
+
+			if (!_has_pending)
 				return;
+
 			read_buffer = _write_buffer;
 			_write_buffer ^= 1;
+			_has_pending = false;
 			_dropped_count += _pending_dropped_count;
 			_truncated_count += _pending_truncated_count;
 			_pending_dropped_count	 = 0;
 			_pending_truncated_count = 0;
 		}
 
-		buffer_t& pending = _pending[read_buffer];
-		for (u32 i = 0; i < pending.count; ++i)
+		for (u32 category = 0; category < CATEGORY_COUNT; ++category)
 		{
-			editor_log_record_t record = pending.records[(pending.head + i) % RECORD_CAPACITY];
-			record.sequence			   = _next_sequence++;
-			_history.append(record, pending.text + record.text_begin % TEXT_CAPACITY);
+			buffer_t& pending = _pending[read_buffer][category];
+
+			for (u32 i = 0; i < pending.count; ++i)
+			{
+				const editor_log_record_t& record = pending.records[(pending.head + i) % CATEGORY_RECORD_CAPACITY];
+				_history[category].append(record, pending.text + record.text_begin % CATEGORY_TEXT_CAPACITY);
+			}
+
+			pending.reset();
 		}
-		pending.reset();
+
+		u32 indices[CATEGORY_COUNT] = {};
+		_record_count				= 0;
+
+		while (true)
+		{
+			u64 next_sequence = UINT64_MAX;
+			u32 next_category = CATEGORY_COUNT;
+			u32 next_slot	  = 0;
+
+			for (u32 category = 0; category < CATEGORY_COUNT; ++category)
+			{
+				const buffer_t& history = _history[category];
+
+				if (indices[category] == history.count)
+					continue;
+
+				const u32 slot	   = (history.head + indices[category]) % CATEGORY_RECORD_CAPACITY;
+				const u64 sequence = history.records[slot].sequence;
+
+				if (sequence < next_sequence)
+				{
+					next_sequence = sequence;
+					next_category = category;
+					next_slot	  = slot;
+				}
+			}
+
+			if (next_category == CATEGORY_COUNT)
+				break;
+
+			_record_slots[_record_count++] = static_cast<u16>(next_category * CATEGORY_RECORD_CAPACITY + next_slot);
+			++indices[next_category];
+		}
+
 		++_revision;
 	}
 
@@ -129,12 +200,19 @@ namespace sfg
 	{
 		{
 			LOCK_GUARD(_mutex);
-			_pending[_write_buffer].reset();
+
+			for (buffer_t& pending : _pending[_write_buffer])
+				pending.reset();
+
+			_has_pending			 = false;
 			_pending_dropped_count	 = 0;
 			_pending_truncated_count = 0;
 		}
 
-		_history.reset();
+		for (buffer_t& history : _history)
+			history.reset();
+
+		_record_count	 = 0;
 		_dropped_count	 = 0;
 		_truncated_count = 0;
 		++_revision;

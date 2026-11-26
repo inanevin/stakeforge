@@ -23,11 +23,35 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/resources/mesh_util.hpp"
 
 #include "core/math/math.hpp"
+#include "core/math/mat4x3.hpp"
 
 #include <meshoptimizer.h>
 
 namespace sfg
 {
+	void mesh_util_t::transform(primitive_static_def_t& primitive, const mat4x3_t& matrix)
+	{
+		const mat3x3_t linear		 = matrix.to_linear3x3();
+		const mat3x3_t normal_matrix = linear.inversed().transposed();
+		const bool	   mirrored		 = linear.determinant() < 0.0f;
+		const f32	   tangent_sign	 = mirrored ? -1.0f : 1.0f;
+
+		for (vertex_static_t& vertex : primitive.vertices)
+		{
+			vertex.pos		= matrix * vertex.pos;
+			vertex.normal	= (normal_matrix * vertex.normal).normalized();
+			vec3f_t tangent = linear * vec3f_t{vertex.tangent.x, vertex.tangent.y, vertex.tangent.z};
+			tangent			= (tangent - vertex.normal * vec3f_t::dot(vertex.normal, tangent)).normalized();
+			vertex.tangent	= {tangent.x, tangent.y, tangent.z, vertex.tangent.w * tangent_sign};
+		}
+
+		if (mirrored)
+		{
+			for (size_t i = 0; i < primitive.indices.size(); i += 3)
+				std::swap(primitive.indices[i + 1], primitive.indices[i + 2]);
+		}
+	}
+
 	namespace
 	{
 		template <typename vertex_t> void optimize_impl(vector_t<vertex_t>& vertices, vector_t<primitive_index>& indices)
