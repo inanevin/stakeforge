@@ -30,6 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
+#include <sfg/core/runtime/resources/texture.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <algorithm>
 #include <string>
@@ -122,10 +123,11 @@ namespace sfg
 
 		void add_table_cells(ui::ui_context& ui, ui::widget_id_t row, const char* const* labels, const vec4f_t& text_color)
 		{
-			for (u32 i = 0; i < 6; ++i)
+			for (u32 i = 0; i < 7; ++i)
 			{
 				add_table_cell(ui, row, labels[i], text_color);
-				if (i != 5)
+
+				if (i != 6)
 					add_table_divider(ui, row);
 			}
 		}
@@ -168,7 +170,7 @@ namespace sfg
 		header_rect.outline_thickness	= theme.outline_thickness;
 		paint.set_rect(_header, header_rect);
 
-		const char* const header_labels[] = {"Name", "Type", "GUID", "Cache Size", "Ref Count", "State"};
+		const char* const header_labels[] = {"Name", "Type", "GUID", "Cache Size", "Ref Count", "State", "Detail"};
 		add_table_cells(ui, _header, header_labels, theme.color_text0);
 
 		_body = ui.allocate_widget();
@@ -250,6 +252,7 @@ namespace sfg
 		const editor_theme_t& theme = editor_theme_t::get();
 
 		resource_row_t& row = _rows.emplace_back();
+
 		if (_rows.size() > 1)
 			row.divider = add_row_divider(*_ui, _body);
 
@@ -275,23 +278,38 @@ namespace sfg
 		const char*			  name		   = display_name != nullptr ? display_name : (debug_name != nullptr && debug_name[0] != '\0' ? debug_name : hash_text.c_str());
 
 		const editor_asset_descriptor_t* descriptor = nullptr;
+
 		if (asset != nullptr)
 		{
 			const auto desc_it = editor_asset_manager_t::get().get_asset_descriptors().find(asset->asset_type);
+
 			if (desc_it != editor_asset_manager_t::get().get_asset_descriptors().end())
 				descriptor = &desc_it->second;
 		}
 
 		string_t cache_path = editor_asset_path_t::get_cache_path_for_guid(hash);
+
 		if (asset == nullptr && !file_system_t::exists(cache_path.c_str()))
 			cache_path = editor_directories_t::get_editor_resource_cache() + hash_text + ".sfg_bin";
 
 		const char*	   type_name  = descriptor != nullptr ? descriptor->display_name.c_str() : resource_type_to_string(entry.type);
 		const u64	   cache_size = file_system_t::exists(cache_path.c_str()) ? file_system_t::get_file_size(cache_path.c_str()) : 0;
-		const string_t size_text  = std::to_string(cache_size) + " B";
 		const string_t ref_text	  = std::to_string(entry.ref_count);
 
-		const char* const labels[] = {name, type_name, hash_text.c_str(), size_text.c_str(), ref_text.c_str(), resource_state_to_string(entry.state)};
+		char size_text[32] = {};
+		std::snprintf(size_text, sizeof(size_text), "%.2f (mb)", static_cast<double>(cache_size) / (1024.0 * 1024.0));
+
+		char detail_text[32] = {};
+
+		if (entry.type == resource_type_e::texture)
+		{
+			const texture_runtime_t* runtime = resource_manager_t::get().find_runtime<texture_runtime_t>(hash);
+
+			if (runtime != nullptr)
+				std::snprintf(detail_text, sizeof(detail_text), "%.2f (mb)", static_cast<double>(runtime->runtime_size_bytes) / (1024.0 * 1024.0));
+		}
+
+		const char* const labels[] = {name, type_name, hash_text.c_str(), size_text, ref_text.c_str(), resource_state_to_string(entry.state), detail_text};
 		add_table_cells(*_ui, row.root, labels, theme.color_text1);
 	}
 

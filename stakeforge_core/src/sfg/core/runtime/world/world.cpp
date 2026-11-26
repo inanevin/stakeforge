@@ -214,6 +214,10 @@ namespace sfg
 				categories[static_cast<u8>(perf_metric_category_e::memory)] += text;
 			}
 
+			const vec2u16_t resolution = _screen.get_render_size();
+			std::snprintf(text, sizeof(text), "\nResolution: %u x %u", static_cast<u32>(resolution.x), static_cast<u32>(resolution.y));
+			categories[static_cast<u8>(perf_metric_category_e::draw)] += text;
+
 			_stats_debug.text.resize(0);
 
 			for (u32 category = 0; category < std::size(categories); ++category)

@@ -99,8 +99,12 @@ namespace sfg
 		_payload_format_value = append_property_value_row("Payload Format");
 		_runtime_format_value = append_property_value_row("Runtime Format");
 
+		if (_resource_type == editor_widget_texture_viewer_resource_e::texture)
+			_runtime_size_value = append_property_value_row("Runtime Size (mb):");
+
 		const ui::widget_id_t zoom_row = append_property_control_row("Zoom (%)");
 		_zoom_field					   = &_zoom_percent;
+
 		_zoom_slider.init(ui,
 						  zoom_row,
 						  {
@@ -130,6 +134,7 @@ namespace sfg
 				.type	= ui::ui_resource_type_e::texture,
 			}},
 		};
+
 		paint.set_rect(_bottom_pane, {.fill_color_a = vec4f_t::one, .fill_color_b = vec4f_t::one}, checker_state);
 
 		ui.get_input().set_listener(_bottom_pane,
@@ -203,6 +208,7 @@ namespace sfg
 		_mip_dropdown_row	  = NULL_WIDGET;
 		_payload_format_value = NULL_WIDGET;
 		_runtime_format_value = NULL_WIDGET;
+		_runtime_size_value	  = NULL_WIDGET;
 		_mip_count_value	  = NULL_WIDGET;
 		_selected_mip		  = 0;
 		_loaded_mip_count	  = 0;
@@ -318,11 +324,12 @@ namespace sfg
 		if (_ui == nullptr)
 			return;
 
-		_texture_size_text	 = _texture_failed ? "Failed" : "-";
-		_is_linear_text		 = "-";
-		_payload_format_text = "-";
-		_runtime_format_text = "-";
-		_mip_count_text		 = "-";
+		_texture_size_text		   = _texture_failed ? "Failed" : "-";
+		_is_linear_text			   = "-";
+		_payload_format_text	   = "-";
+		_runtime_format_text	   = "-";
+		_mip_count_text			   = "-";
+		char runtime_size_text[32] = "-";
 
 		if (_texture_loaded && _resource_type == editor_widget_texture_viewer_resource_e::texture)
 		{
@@ -337,6 +344,7 @@ namespace sfg
 				_payload_format_text = reflected_enum_display_name(type_id_t<texture_compression_e>::value, static_cast<u32>(header.compression));
 				_runtime_format_text = reflected_enum_display_name(type_id_t<format_e>::value, static_cast<u32>(header.texture_format));
 				_mip_count_text		 = std::to_string(header.mip_count);
+				std::snprintf(runtime_size_text, sizeof(runtime_size_text), "%.2f", static_cast<double>(runtime->runtime_size_bytes) / (1024.0 * 1024.0));
 			}
 		}
 		else if (_texture_loaded)
@@ -345,6 +353,7 @@ namespace sfg
 			{
 				const sprite_header_t& header		  = runtime->header;
 				format_e			   runtime_format = header.is_linear ? format_e::r8g8b8a8_unorm : format_e::r8g8b8a8_srgb;
+
 				if (header.compression == texture_compression_e::block)
 					runtime_format = header.is_linear ? format_e::bc7_block_unorm : format_e::bc7_block_srgb;
 
@@ -364,15 +373,23 @@ namespace sfg
 		_ui->set_widget_text(_runtime_format_value, _runtime_format_text.c_str());
 		_ui->set_widget_text(_mip_count_value, _mip_count_text.c_str());
 
-		ui::paint_layer_t&		  paint		  = _ui->get_paint();
-		const editor_theme_t&	  theme		  = editor_theme_t::get();
+		ui::paint_layer_t&	  paint = _ui->get_paint();
+		const editor_theme_t& theme = editor_theme_t::get();
+
 		const ui::vg_text_style_t value_paint = {
 			.font = theme.font_default, .color = _texture_failed ? theme.color_accent_warn : theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()};
+
 		paint.set_text(_texture_size_value, _ui->widget_text(_texture_size_value), _ui->widget_text_len(_texture_size_value), value_paint);
 		paint.set_text(_is_linear_value, _ui->widget_text(_is_linear_value), _ui->widget_text_len(_is_linear_value), value_paint);
 		paint.set_text(_payload_format_value, _ui->widget_text(_payload_format_value), _ui->widget_text_len(_payload_format_value), value_paint);
 		paint.set_text(_runtime_format_value, _ui->widget_text(_runtime_format_value), _ui->widget_text_len(_runtime_format_value), value_paint);
 		paint.set_text(_mip_count_value, _ui->widget_text(_mip_count_value), _ui->widget_text_len(_mip_count_value), value_paint);
+
+		if (_resource_type == editor_widget_texture_viewer_resource_e::texture)
+		{
+			_ui->set_widget_text(_runtime_size_value, runtime_size_text);
+			paint.set_text(_runtime_size_value, _ui->widget_text(_runtime_size_value), _ui->widget_text_len(_runtime_size_value), value_paint);
+		}
 	}
 
 	void editor_widget_texture_viewer_t::refresh_texture_state()

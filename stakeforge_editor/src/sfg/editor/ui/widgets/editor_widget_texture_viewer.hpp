@@ -124,6 +124,7 @@ namespace sfg
 		ui::widget_id_t							_mip_dropdown_row	   = NULL_WIDGET;
 		ui::widget_id_t							_payload_format_value  = NULL_WIDGET;
 		ui::widget_id_t							_runtime_format_value  = NULL_WIDGET;
+		ui::widget_id_t							_runtime_size_value	   = NULL_WIDGET;
 		ui::widget_id_t							_mip_count_value	   = NULL_WIDGET;
 		u16										_selected_mip		   = 0;
 		u8										_loaded_mip_count	   = 0;

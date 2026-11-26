@@ -85,6 +85,7 @@ namespace sfg
 	{
 		texture_buffer_t	mips[texture_loader_t::MAX_MIPS] = {};
 		texture_header_t	header							 = {};
+		u64					runtime_size_bytes				 = 0;
 		texture_residency_e residency						 = texture_residency_e::placeholder;
 	};
 

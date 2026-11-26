@@ -210,9 +210,16 @@ namespace sfg
 
 		SFG_ASSERT(runtime->header.mip_count <= MAX_MIPS);
 
+		for (u8 i = 0; i < runtime->header.mip_count; ++i)
+		{
+			const texture_mip_header_t& mip = runtime->header.mips[i];
+			runtime->runtime_size_bytes += format_get_data_size(runtime->header.texture_format, mip.size.x, mip.size.y);
+		}
+
 		if (runtime->header.use_streaming == 0)
 		{
 			texture_stream_result_t result = texture_streamer_t::load_result(entry.hash, entry.source_ticks, rfs, payload_offset);
+
 			if (!result.success)
 			{
 				texture_streamer_t::release_result(result);
