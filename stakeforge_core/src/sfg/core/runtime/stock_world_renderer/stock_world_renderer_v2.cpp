@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "stock_world_renderer_v2.hpp"
+#include "stock_world_renderer_v2_gpu_data.hpp"
 
 #include "core/data/span.hpp"
 
