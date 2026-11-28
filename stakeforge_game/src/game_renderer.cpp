@@ -378,9 +378,13 @@ namespace sfg
 
 		const gpu_index_t source_texture = _world_controller->get_world_texture_index(frame_index);
 
-		backend.cmd_bind_constants(pfd.cmd_gfx, {.data = &source_texture, .offset = constant_rp0, .count = 1, .param_index = 0});
-		backend.cmd_bind_pipeline(pfd.cmd_gfx, {.pipeline = _blit_shader});
-		backend.cmd_draw_instanced(pfd.cmd_gfx, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
+		if (source_texture != NULL_GPU_INDEX)
+		{
+			backend.cmd_bind_constants(pfd.cmd_gfx, {.data = &source_texture, .offset = constant_rp0, .count = 1, .param_index = 0});
+			backend.cmd_bind_pipeline(pfd.cmd_gfx, {.pipeline = _blit_shader});
+			backend.cmd_draw_instanced(pfd.cmd_gfx, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
+		}
+
 		backend.cmd_end_render_pass(pfd.cmd_gfx, {});
 
 		barrier = {

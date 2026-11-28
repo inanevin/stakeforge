@@ -80,6 +80,8 @@ artifacts/
 *.vcxproj.user
 *.vcxproj.filters
 AGENTS.md
+.agent/
+.agents/
 # Chutzpah Test files
 _Chutzpah*
 

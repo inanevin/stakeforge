@@ -83,11 +83,14 @@ float4 PSMain(vs_output input) : SV_TARGET
 #ifdef WRITE_ID
 	return input.entity_id;
 #else
-	Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(sfg_constant_rp1);
-	float scene_depth = depth_texture.Load(int3(uint2(input.pos.xy), 0));
+	if (sfg_constant_rp1 != 0xFFFFFFFF)
+	{
+		Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(sfg_constant_rp1);
+		float scene_depth = depth_texture.Load(int3(uint2(input.pos.xy), 0));
 
-	if (scene_depth > 0.000001 && input.pos.z + EDITOR_ICON_DEPTH_BIAS < scene_depth)
-		color.a *= EDITOR_ICON_OCCLUDED_ALPHA;
+		if (scene_depth > 0.000001 && input.pos.z + EDITOR_ICON_DEPTH_BIAS < scene_depth)
+			color.a *= EDITOR_ICON_OCCLUDED_ALPHA;
+	}
 
 	return color;
 #endif

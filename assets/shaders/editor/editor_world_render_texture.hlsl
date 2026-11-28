@@ -56,10 +56,14 @@ vs_output VSMain(uint vertex_id : SV_VertexID)
 float4 PSMain(vs_output input) : SV_TARGET
 {
 	editor_world_render_data data = sfg_get_cbv<editor_world_render_data>(sfg_constant_rp0);
-	Texture2D source = sfg_get_texture<Texture2D>(sfg_constant_obj0);
 	int2 pixel = int2(input.pos.xy);
-	float4 color = source.Load(int3(pixel, 0));
-	if (data.camera_grid.w > 0.0)
+	float4 color = float4(0.0, 0.0, 0.0, 1.0);
+	if (sfg_constant_obj0 != 0xFFFFFFFF)
+	{
+		Texture2D source = sfg_get_texture<Texture2D>(sfg_constant_obj0);
+		color = source.Load(int3(pixel, 0));
+	}
+	if (data.camera_grid.w > 0.0 && data.grid_params.z > 0.0)
 	{
 		float2 ndc = float2(input.uv.x * 2.0 - 1.0, 1.0 - input.uv.y * 2.0);
 		float4 near_view = mul(data.inv_proj, float4(ndc, 1.0, 1.0));
@@ -74,8 +78,12 @@ float4 PSMain(vs_output input) : SV_TARGET
 		{
 			float4 plane_clip = mul(data.proj, float4(view_origin + view_ray * ray_distance, 1.0));
 			float plane_depth = plane_clip.z / plane_clip.w;
-			Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(sfg_constant_obj2);
-			float scene_depth = depth_texture.Load(int3(pixel, 0));
+			float scene_depth = 0.0;
+			if (sfg_constant_obj2 != 0xFFFFFFFF)
+			{
+				Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(sfg_constant_obj2);
+				scene_depth = depth_texture.Load(int3(pixel, 0));
+			}
 			if (plane_depth >= 0.0 && plane_depth <= 1.0 && (scene_depth <= 0.000001 || plane_depth > scene_depth + 0.000001))
 			{
 				float grid_scale = data.grid_params.x;
@@ -107,14 +115,18 @@ float4 PSMain(vs_output input) : SV_TARGET
 				float grid_alpha = max(max(max(fine_alpha, medium_line_alpha), max(coarse_alpha, x_axis_alpha)), z_axis_alpha);
 				if (grid_alpha > 0.0)
 				{
-					scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(-1, -1), 0)));
-					scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(0, -1), 0)));
-					scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(1, -1), 0)));
-					scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(-1, 0), 0)));
-					scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(1, 0), 0)));
-					scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(-1, 1), 0)));
-					scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(0, 1), 0)));
-					scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(1, 1), 0)));
+					if (sfg_constant_obj2 != 0xFFFFFFFF)
+					{
+						Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(sfg_constant_obj2);
+						scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(-1, -1), 0)));
+						scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(0, -1), 0)));
+						scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(1, -1), 0)));
+						scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(-1, 0), 0)));
+						scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(1, 0), 0)));
+						scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(-1, 1), 0)));
+						scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(0, 1), 0)));
+						scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(1, 1), 0)));
+					}
 					if (scene_depth <= 0.000001 || plane_depth > scene_depth + 0.000001)
 					{
 						color.rgb = lerp(color.rgb, data.grid_minor_color.rgb, fine_alpha);
@@ -158,8 +170,12 @@ float4 PSMain(vs_output input) : SV_TARGET
 		{
 			float4 plane_clip = mul(data.proj, float4(view_origin + view_ray * ray_distance, 1.0));
 			float plane_depth = plane_clip.z / plane_clip.w;
-			Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(sfg_constant_obj2);
-			float scene_depth = depth_texture.Load(int3(pixel, 0));
+			float scene_depth = 0.0;
+			if (sfg_constant_obj2 != 0xFFFFFFFF)
+			{
+				Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(sfg_constant_obj2);
+				scene_depth = depth_texture.Load(int3(pixel, 0));
+			}
 
 			if (plane_depth >= 0.0 && plane_depth <= 1.0 && (scene_depth <= 0.000001 || plane_depth > scene_depth + 0.000001))
 				color.rgb = lerp(color.rgb, lerp(data.grid_minor_color.rgb, data.grid_major_color.rgb, major_line), saturate(alpha));

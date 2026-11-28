@@ -26,7 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/io/log.hpp"
 #include "core/memory/memory.hpp"
 #include "core/platform/process.hpp"
-#include "core/runtime/world_renderer/stock_world_renderer.hpp"
+#include "core/runtime/stock_world_renderer/stock_world_renderer_v2.hpp"
 #include "core/runtime/engine/engine_runtime.hpp"
 #include "core/runtime/world/world_config.hpp"
 
@@ -243,7 +243,7 @@ namespace sfg
 
 	world_renderer_t* game_plugin_runtime_t::create_world_renderer(world_t& world)
 	{
-		world_renderer_t* renderer = _callbacks.create_world_renderer != nullptr ? _callbacks.create_world_renderer(world) : new stock_world_renderer_t();
+		world_renderer_t* renderer = _callbacks.create_world_renderer != nullptr ? _callbacks.create_world_renderer(world) : new stock_world_renderer_v2_t();
 
 		if (renderer == nullptr)
 		{

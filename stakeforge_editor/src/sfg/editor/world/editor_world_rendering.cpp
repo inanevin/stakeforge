@@ -60,10 +60,12 @@ namespace sfg
 		prep_icons(ctx, view, snapshot_data, interpolation_alpha, frame_index);
 
 		backend.reset_command_buffer(cmd);
+		backend.cmd_bind_layout(cmd, {.layout = global_layout});
+		backend.cmd_bind_constants(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 
 		render_outlines(ctx, world_renderer, snapshot_data, frame_index, global_cbv_index, global_layout);
 		render_object_ids(ctx, world_renderer, snapshot_data, frame_index, global_cbv_index, global_layout);
-		blit_world_texture(ctx, source_texture_index, depth_texture_index, view, snapshot_data, interpolation_alpha, frame_index);
+		blit_world_texture(ctx, source_texture_index, depth_texture_index, view, snapshot_data, interpolation_alpha, frame_index, global_cbv_index, global_layout);
 
 		const barrier_t end_barrier{
 			.from_states = resource_state_render_target,
@@ -138,6 +140,9 @@ namespace sfg
 		const gfx_handle_t object_id_texture = ctx.get_object_id_texture(frame_index);
 		const gfx_handle_t depth_texture	 = world_renderer.get_depth_texture(frame_index);
 
+		if (depth_texture.is_null())
+			return;
+
 		const vec2u16_t size = ctx.get_size();
 
 		const barrier_t begin_barrier = {
@@ -179,6 +184,9 @@ namespace sfg
 
 		// draw visible object ids
 		world_renderer.draw_entity_ids(cmd, frame_index, global_cbv_index, global_layout);
+
+		backend.cmd_bind_layout(cmd, {.layout = global_layout});
+		backend.cmd_bind_constants(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 		draw_icons(ctx, ctx.get_icon_id_shader(), NULL_GPU_INDEX, static_cast<u32>(snapshot_data.icons.size()), frame_index);
 
 		backend.cmd_end_render_pass(cmd, {});
@@ -238,8 +246,15 @@ namespace sfg
 		backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 6, .instance_count = icon_count, .start_vertex_location = 0, .start_instance_location = 0});
 	}
 
-	void editor_world_rendering_t::blit_world_texture(
-		const editor_world_render_context_t& ctx, gpu_index_t source_texture_index, gpu_index_t depth_texture_index, const world_renderer_view_t& view, const editor_world_snapshot_data_t& snapshot_data, f32 interpolation_alpha, u8 frame_index)
+	void editor_world_rendering_t::blit_world_texture(const editor_world_render_context_t& ctx,
+													  gpu_index_t						   source_texture_index,
+													  gpu_index_t						   depth_texture_index,
+													  const world_renderer_view_t&		   view,
+													  const editor_world_snapshot_data_t&  snapshot_data,
+													  f32								   interpolation_alpha,
+													  u8								   frame_index,
+													  gpu_index_t						   global_cbv_index,
+													  gfx_handle_t						   global_layout)
 	{
 		ZoneScoped;
 
@@ -351,6 +366,8 @@ namespace sfg
 		backend.cmd_begin_render_pass(cmd, {.color_attachments = &color_attachment, .color_attachment_count = 1});
 		backend.cmd_set_viewport(cmd, {.x = 0.0f, .y = 0.0f, .min_depth = 0.0f, .max_depth = 1.0f, .width = size.x, .height = size.y});
 		backend.cmd_set_scissors(cmd, {.x = 0, .y = 0, .width = size.x, .height = size.y});
+		backend.cmd_bind_layout(cmd, {.layout = global_layout});
+		backend.cmd_bind_constants(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 		backend.cmd_bind_constants(cmd, {.data = &composite_data_index, .offset = constant_rp0, .count = 1, .param_index = 0});
 
 		const gpu_index_t obj_constants[3] = {source_texture_index, selection_texture_index, depth_texture_index};
