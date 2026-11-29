@@ -22,10 +22,11 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
+#include "core/data/atomic.hpp"
 #include "core/math/vec2u16.hpp"
 #include "core/runtime/stock_world_renderer/stock_world_renderer_v2_shaders.hpp"
+#include "core/runtime/stock_world_renderer/stock_world_renderer_v2_snapshot.hpp"
 #include "core/runtime/world_renderer/world_renderer.hpp"
-#include "core/runtime/world_renderer/world_renderer_snapshot_timing.hpp"
 #include "core/runtime/world_renderer/world_renderer_view.hpp"
 
 namespace sfg
@@ -67,17 +68,17 @@ namespace sfg
 
 		const world_renderer_snapshot_timing_t& get_render_snapshot_timing() const override
 		{
-			return _snapshot_timing;
+			return _snapshot_slots[_consumer_slot].timing;
 		}
 
 		vec2u16_t get_size() const override
 		{
-			return vec2u16_t::zero;
+			return _size;
 		}
 
 		const world_renderer_view_t& get_render_view(u8 frame_index) const override
 		{
-			return _render_view;
+			return _render_views[frame_index];
 		}
 
 		gpu_index_t get_world_texture_final(u8 frame_index) const override
@@ -102,7 +103,7 @@ namespace sfg
 
 		u8 get_render_snapshot_slot() const override
 		{
-			return 1;
+			return _consumer_slot;
 		}
 
 		inline const stock_world_renderer_v2_shaders_t& get_shaders() const
@@ -110,9 +111,18 @@ namespace sfg
 			return _shaders;
 		}
 
+		inline const stock_world_renderer_v2_snapshot_t& get_render_snapshot() const
+		{
+			return _snapshot_slots[_consumer_slot];
+		}
+
 	private:
-		stock_world_renderer_v2_shaders_t _shaders		   = {};
-		world_renderer_view_t			  _render_view	   = {};
-		world_renderer_snapshot_timing_t  _snapshot_timing = {};
+		stock_world_renderer_v2_shaders_t  _shaders								= {};
+		world_renderer_view_t			   _render_views[BACK_BUFFER_COUNT]		= {};
+		stock_world_renderer_v2_snapshot_t _snapshot_slots[SNAPSHOT_SLOT_COUNT] = {};
+		vec2u16_t						   _size								= vec2u16_t::zero;
+		atomic_t<u8>					   _snapshot_mailbox					= {};
+		u8								   _producer_slot						= 0;
+		u8								   _consumer_slot						= 0;
 	};
 }

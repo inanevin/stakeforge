@@ -24,21 +24,60 @@ in GAME-LINKING-EXCEPTION.md.
 #include "stock_world_renderer_v2_gpu_data.hpp"
 
 #include "core/data/span.hpp"
+#include "core/io/assert.hpp"
+#include "core/math/math.hpp"
+#include "core/runtime/engine/engine_threads.hpp"
+#include "core/runtime/world_renderer/world_render_config.hpp"
+
+#include <tracy/Tracy.hpp>
 
 namespace sfg
 {
+	namespace
+	{
+		static constexpr u8 SNAPSHOT_SLOT_MASK	= 0x3;
+		static constexpr u8 SNAPSHOT_FRESH_FLAG = 0x80;
+	}
+
 	void stock_world_renderer_v2_t::init(const world_render_context_config_t& config, const world_debug_draw_config_t& debug_draw_config)
 	{
+		_size = config.size;
 		_shaders.init();
+
+		for (stock_world_renderer_v2_snapshot_t& snapshot : _snapshot_slots)
+		{
+			snapshot.init(config, debug_draw_config);
+			snapshot.timing	   = {};
+			snapshot.main_view = {
+				.near_plane	 = 0.1f,
+				.far_plane	 = 1000.0f,
+				.fov_degrees = 60.0f,
+			};
+		}
+
+		_producer_slot = 0;
+		_consumer_slot = 1;
+		_snapshot_mailbox.store(2, std::memory_order_relaxed);
 	}
 
 	void stock_world_renderer_v2_t::uninit()
 	{
+		SFG_ASSERT(!SFG_IS_RENDER_RUNNING());
+
 		_shaders.uninit();
+
+		for (stock_world_renderer_v2_snapshot_t& snapshot : _snapshot_slots)
+			snapshot.uninit();
+
+		_size = vec2u16_t::zero;
+		_snapshot_mailbox.store(0, std::memory_order_relaxed);
+		_producer_slot = 0;
+		_consumer_slot = 0;
 	}
 
 	void stock_world_renderer_v2_t::resize(vec2u16_t size)
 	{
+		_size = size;
 	}
 
 	void stock_world_renderer_v2_t::collect_timings(u8 frame_index)
@@ -47,19 +86,59 @@ namespace sfg
 
 	u8 stock_world_renderer_v2_t::produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing)
 	{
-		return 0;
+		ZoneScoped;
+
+		_snapshot_slots[_producer_slot].release_resources();
+		stock_world_renderer_v2_snapshot_t::produce(world, _snapshot_slots[_producer_slot], project_settings);
+		_snapshot_slots[_producer_slot].timing = timing;
+		return _producer_slot;
 	}
 
 	void stock_world_renderer_v2_t::publish_snapshot()
 	{
+		ZoneScoped;
+
+		_snapshot_slots[_producer_slot].retain_resources();
+		const u8 previous = _snapshot_mailbox.exchange(_producer_slot | SNAPSHOT_FRESH_FLAG, std::memory_order_acq_rel);
+		_producer_slot	  = previous & SNAPSHOT_SLOT_MASK;
 	}
 
 	void stock_world_renderer_v2_t::acquire_snapshot()
 	{
+		ZoneScoped;
+
+		SFG_ASSERT(SFG_IS_RENDER_THREAD() || !SFG_IS_RENDER_RUNNING());
+
+		u8 current = _snapshot_mailbox.load(std::memory_order_acquire);
+
+		while (current & SNAPSHOT_FRESH_FLAG)
+		{
+			if (_snapshot_mailbox.compare_exchange_weak(current, _consumer_slot, std::memory_order_acq_rel, std::memory_order_acquire))
+			{
+				_consumer_slot = current & SNAPSHOT_SLOT_MASK;
+				break;
+			}
+		}
 	}
 
 	void stock_world_renderer_v2_t::build_render_view(const world_renderer_camera_t& camera, const vec2u16_t& resolution, f32 interpolation_alpha, world_renderer_view_t& out_view) const
 	{
+		ZoneScoped;
+
+		const vec3f_t p	  = vec3f_t::lerp(camera.prev_pos, camera.pos, interpolation_alpha);
+		const quat_t  rot = quat_t::slerp(camera.prev_rot, camera.rot, interpolation_alpha);
+
+		out_view.view		   = mat4x4_t::view(rot, p);
+		out_view.inv_view	   = out_view.view.inverse();
+		out_view.proj		   = mat4x4_t::perspective_reverse_z(camera.fov_degrees, static_cast<f32>(resolution.x) / static_cast<f32>(resolution.y), camera.near_plane, camera.far_plane);
+		out_view.view_proj	   = out_view.proj * out_view.view;
+		out_view.frustum	   = frustum_t::extract(out_view.view_proj);
+		out_view.inv_proj	   = out_view.proj.inverse();
+		out_view.inv_view_proj = out_view.view_proj.inverse();
+		out_view.pos		   = p;
+		out_view.near_plane	   = camera.near_plane;
+		out_view.far_plane	   = camera.far_plane;
+		out_view.fov_rads	   = camera.fov_degrees * DEG_2_RAD;
 	}
 
 	void stock_world_renderer_v2_t::render_scene(f32 interpolation_alpha, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
