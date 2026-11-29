@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "core/math/vec2u16.hpp"
+#include "core/runtime/stock_world_renderer/stock_world_renderer_v2_shaders.hpp"
 #include "core/runtime/world_renderer/world_renderer.hpp"
 #include "core/runtime/world_renderer/world_renderer_snapshot_timing.hpp"
 #include "core/runtime/world_renderer/world_renderer_view.hpp"
@@ -104,8 +105,14 @@ namespace sfg
 			return 1;
 		}
 
+		inline const stock_world_renderer_v2_shaders_t& get_shaders() const
+		{
+			return _shaders;
+		}
+
 	private:
-		world_renderer_view_t			 _render_view	  = {};
-		world_renderer_snapshot_timing_t _snapshot_timing = {};
+		stock_world_renderer_v2_shaders_t _shaders		   = {};
+		world_renderer_view_t			  _render_view	   = {};
+		world_renderer_snapshot_timing_t  _snapshot_timing = {};
 	};
 }

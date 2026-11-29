@@ -2,7 +2,7 @@
     "resources": [
         {
             "name": "smaa",
-            "path": "shaders/smaa.hlsl",
+            "path": "shaders/stock_renderer/post/smaa.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -43,7 +43,7 @@
         },
         {
             "name": "deferred_lighting",
-            "path": "shaders/lighting/deferred_lighting.hlsl",
+            "path": "shaders/stock_renderer/lighting/deferred_lighting.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -56,7 +56,7 @@
         },
         {
             "name": "post_combiner",
-            "path": "shaders/post_combiner.hlsl",
+            "path": "shaders/stock_renderer/post/post_combiner.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -69,7 +69,7 @@
         },
         {
             "name": "debug_line",
-            "path": "shaders/debug/debug_line.hlsl",
+            "path": "shaders/stock_renderer/debug/debug_line.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -82,7 +82,7 @@
         },
         {
             "name": "debug_triangle",
-            "path": "shaders/debug/debug_triangle.hlsl",
+            "path": "shaders/stock_renderer/debug/debug_triangle.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -95,7 +95,7 @@
         },
         {
             "name": "debug_text",
-            "path": "shaders/debug/debug_text.hlsl",
+            "path": "shaders/stock_renderer/debug/debug_text.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -108,7 +108,7 @@
         },
         {
             "name": "debug_texture",
-            "path": "shaders/debug/debug_texture.hlsl",
+            "path": "shaders/stock_renderer/debug/debug_texture.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -121,7 +121,7 @@
         },
         {
             "name": "brixelizer_environment",
-            "path": "shaders/lighting/brixelizer_environment.hlsl",
+            "path": "shaders/stock_renderer/lighting/brixelizer_environment.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -134,7 +134,7 @@
         },
         {
             "name": "brixelizer_prepare",
-            "path": "shaders/lighting/brixelizer_prepare.hlsl",
+            "path": "shaders/stock_renderer/lighting/brixelizer_prepare.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -147,7 +147,7 @@
         },
         {
             "name": "ssao",
-            "path": "shaders/lighting/ssao.hlsl",
+            "path": "shaders/stock_renderer/lighting/ssao.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -160,7 +160,7 @@
         },
         {
             "name": "ssao_blur",
-            "path": "shaders/lighting/ssao_blur.hlsl",
+            "path": "shaders/stock_renderer/lighting/ssao_blur.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -173,7 +173,7 @@
         },
         {
             "name": "ssao_deinterleave",
-            "path": "shaders/lighting/ssao_deinterleave.hlsl",
+            "path": "shaders/stock_renderer/lighting/ssao_deinterleave.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -186,7 +186,7 @@
         },
         {
             "name": "bloom_downsample",
-            "path": "shaders/bloom/bloom_downsample.hlsl",
+            "path": "shaders/stock_renderer/bloom/bloom_downsample.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -199,7 +199,7 @@
         },
         {
             "name": "bloom_upsample",
-            "path": "shaders/bloom/bloom_upsample.hlsl",
+            "path": "shaders/stock_renderer/bloom/bloom_upsample.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -212,7 +212,7 @@
         },
         {
             "name": "clustered_light_culling",
-            "path": "shaders/lighting/clustered_light_culling.hlsl",
+            "path": "shaders/stock_renderer/lighting/clustered_light_culling.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -225,7 +225,7 @@
         },
         {
             "name": "reflection_specular_prefilter",
-            "path": "shaders/lighting/reflection_specular_prefilter.hlsl",
+            "path": "shaders/stock_renderer/lighting/reflection_specular_prefilter.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -238,7 +238,7 @@
         },
         {
             "name": "reflection_diffuse_sh",
-            "path": "shaders/lighting/reflection_diffuse_sh.hlsl",
+            "path": "shaders/stock_renderer/lighting/reflection_diffuse_sh.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -679,7 +679,7 @@
         },
         {
             "name": "exposure_histogram",
-            "path": "shaders/exposure/exposure_histogram.hlsl",
+            "path": "shaders/stock_renderer/exposure/exposure_histogram.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",
@@ -692,7 +692,7 @@
         },
         {
             "name": "exposure_reduce",
-            "path": "shaders/exposure/exposure_reduce.hlsl",
+            "path": "shaders/stock_renderer/exposure/exposure_reduce.hlsl",
             "type": 7,
             "config": {
                 "schema": "sfg.schema.shader",

@@ -29,10 +29,12 @@ namespace sfg
 {
 	void stock_world_renderer_v2_t::init(const world_render_context_config_t& config, const world_debug_draw_config_t& debug_draw_config)
 	{
+		_shaders.init();
 	}
 
 	void stock_world_renderer_v2_t::uninit()
 	{
+		_shaders.uninit();
 	}
 
 	void stock_world_renderer_v2_t::resize(vec2u16_t size)
