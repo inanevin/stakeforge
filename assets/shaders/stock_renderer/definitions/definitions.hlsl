@@ -186,10 +186,10 @@ struct sfg_v2_gpu_cull_object
 	uint vertex_offset;
 	uint pass_mask;
 	uint flags;
-	uint index_count;
-	uint start_index;
-	int base_vertex;
-	uint pso_bucket;
+	uint batch_index;
+	uint pad0;
+	uint pad1;
+	uint pad2;
 };
 
 struct sfg_v2_gpu_indirect_draw_indexed

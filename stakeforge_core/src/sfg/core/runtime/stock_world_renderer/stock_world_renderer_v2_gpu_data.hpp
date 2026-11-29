@@ -190,10 +190,8 @@ namespace sfg
 		u32		vertex_offset  = 0;
 		u32		pass_mask	   = 0;
 		u32		flags		   = stock_world_renderer_v2_gpu_cull_object_flag_none;
-		u32		index_count	   = 0;
-		u32		start_index	   = 0;
-		i32		base_vertex	   = 0;
-		u32		pso_bucket	   = 0;
+		u32		batch_index	   = 0;
+		u32		pad[3]		   = {};
 	};
 
 	static_assert(sizeof(stock_world_renderer_v2_gpu_cull_object_t) == 64);

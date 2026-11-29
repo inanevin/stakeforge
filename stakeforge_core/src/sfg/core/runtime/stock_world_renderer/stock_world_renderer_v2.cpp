@@ -41,7 +41,7 @@ namespace sfg
 
 	void stock_world_renderer_v2_t::init(const world_render_context_config_t& config, const world_debug_draw_config_t& debug_draw_config)
 	{
-		_size = config.size;
+		_core_context.init(config);
 		_shaders.init();
 
 		for (stock_world_renderer_v2_snapshot_t& snapshot : _snapshot_slots)
@@ -65,11 +65,11 @@ namespace sfg
 		SFG_ASSERT(!SFG_IS_RENDER_RUNNING());
 
 		_shaders.uninit();
+		_core_context.uninit();
 
 		for (stock_world_renderer_v2_snapshot_t& snapshot : _snapshot_slots)
 			snapshot.uninit();
 
-		_size = vec2u16_t::zero;
 		_snapshot_mailbox.store(0, std::memory_order_relaxed);
 		_producer_slot = 0;
 		_consumer_slot = 0;
@@ -77,7 +77,7 @@ namespace sfg
 
 	void stock_world_renderer_v2_t::resize(vec2u16_t size)
 	{
-		_size = size;
+		_core_context.resize(size);
 	}
 
 	void stock_world_renderer_v2_t::collect_timings(u8 frame_index)

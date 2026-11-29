@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/data/atomic.hpp"
 #include "core/math/vec2u16.hpp"
+#include "core/runtime/stock_world_renderer/stock_world_renderer_v2_core_context.hpp"
 #include "core/runtime/stock_world_renderer/stock_world_renderer_v2_shaders.hpp"
 #include "core/runtime/stock_world_renderer/stock_world_renderer_v2_snapshot.hpp"
 #include "core/runtime/world_renderer/world_renderer.hpp"
@@ -73,7 +74,7 @@ namespace sfg
 
 		vec2u16_t get_size() const override
 		{
-			return _size;
+			return _core_context.get_size();
 		}
 
 		const world_renderer_view_t& get_render_view(u8 frame_index) const override
@@ -88,17 +89,17 @@ namespace sfg
 
 		gpu_index_t get_world_texture_unlit(u8 frame_index) const override
 		{
-			return NULL_GPU_INDEX;
+			return _core_context.get_gbuffer_albedo_index(frame_index);
 		}
 
 		gfx_handle_t get_depth_texture(u8 frame_index) const override
 		{
-			return {};
+			return _core_context.get_depth_texture(frame_index);
 		}
 
 		gpu_index_t get_depth_texture_index(u8 frame_index) const override
 		{
-			return NULL_GPU_INDEX;
+			return _core_context.get_depth_texture_index(frame_index);
 		}
 
 		u8 get_render_snapshot_slot() const override
@@ -111,18 +112,28 @@ namespace sfg
 			return _shaders;
 		}
 
+		inline stock_world_renderer_v2_core_context_t& get_core_context()
+		{
+			return _core_context;
+		}
+
+		inline const stock_world_renderer_v2_core_context_t& get_core_context() const
+		{
+			return _core_context;
+		}
+
 		inline const stock_world_renderer_v2_snapshot_t& get_render_snapshot() const
 		{
 			return _snapshot_slots[_consumer_slot];
 		}
 
 	private:
-		stock_world_renderer_v2_shaders_t  _shaders								= {};
-		world_renderer_view_t			   _render_views[BACK_BUFFER_COUNT]		= {};
-		stock_world_renderer_v2_snapshot_t _snapshot_slots[SNAPSHOT_SLOT_COUNT] = {};
-		vec2u16_t						   _size								= vec2u16_t::zero;
-		atomic_t<u8>					   _snapshot_mailbox					= {};
-		u8								   _producer_slot						= 0;
-		u8								   _consumer_slot						= 0;
+		stock_world_renderer_v2_core_context_t _core_context						= {};
+		stock_world_renderer_v2_shaders_t	   _shaders								= {};
+		world_renderer_view_t				   _render_views[BACK_BUFFER_COUNT]		= {};
+		stock_world_renderer_v2_snapshot_t	   _snapshot_slots[SNAPSHOT_SLOT_COUNT] = {};
+		atomic_t<u8>						   _snapshot_mailbox					= {};
+		u8									   _producer_slot						= 0;
+		u8									   _consumer_slot						= 0;
 	};
 }
