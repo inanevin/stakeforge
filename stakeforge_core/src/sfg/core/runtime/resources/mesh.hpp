@@ -35,6 +35,7 @@ namespace sfg
 
 	struct mesh_internals_t
 	{
+		render_resource_handle_t mesh_handle			   = {};
 		render_resource_handle_t depth_vertex_buffer	   = {};
 		render_resource_handle_t depth_alpha_vertex_buffer = {};
 		render_resource_handle_t vertex_buffer			   = {};

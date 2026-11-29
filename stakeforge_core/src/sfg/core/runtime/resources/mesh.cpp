@@ -63,76 +63,13 @@ namespace sfg
 			internals->vertex_stride   = runtime->vertex_stride;
 			internals->is_skinned	   = runtime->is_skinned;
 
-			resource_desc_t vertex_desc = {};
-			vertex_desc.size			= runtime->vertex_data_size;
-			vertex_desc.structure_size	= runtime->vertex_stride;
-			vertex_desc.structure_count = runtime->vertex_count;
-			vertex_desc.flags			= resource_flags::rf_vertex_buffer | resource_flags::rf_gpu_only;
-			vertex_desc.set_name(mem.get_text(entry.debug_name));
-			internals->vertex_buffer = render_resources_t::get().enqueue_create_resource(vertex_desc);
-
-			const resource_desc_t vertex_staging_desc{
-				.size		= runtime->vertex_data_size,
-				.flags		= resource_flags::rf_cpu_visible,
-				.debug_name = "mesh_vertex_staging",
-			};
-
-			const render_resource_handle_t vertex_staging = render_resources_t::get().enqueue_create_resource(vertex_staging_desc);
-			render_resources_t::get().enqueue_data_upload({.data = mem.get<u8>(runtime->vertex_data), .resource = vertex_staging, .data_size = runtime->vertex_data_size});
-			render_resources_t::get().enqueue_buffer_copy({.source = vertex_staging, .destination = internals->vertex_buffer, .size = runtime->vertex_data_size});
-			render_resources_t::get().release_resource(vertex_staging);
-
-			resource_desc_t index_desc = {};
-			index_desc.size			   = runtime->index_data_size;
-			index_desc.structure_size  = sizeof(primitive_index);
-			index_desc.structure_count = runtime->index_count;
-			index_desc.flags		   = resource_flags::rf_index_buffer | resource_flags::rf_gpu_only;
-			index_desc.set_name(mem.get_text(entry.debug_name));
-			internals->index_buffer = render_resources_t::get().enqueue_create_resource(index_desc);
-
-			const resource_desc_t index_staging_desc{
-				.size		= runtime->index_data_size,
-				.flags		= resource_flags::rf_cpu_visible,
-				.debug_name = "mesh_index_staging",
-			};
-
-			const render_resource_handle_t index_staging = render_resources_t::get().enqueue_create_resource(index_staging_desc);
-			render_resources_t::get().enqueue_data_upload({.data = mem.get<u8>(runtime->index_data), .resource = index_staging, .data_size = runtime->index_data_size});
-			render_resources_t::get().enqueue_buffer_copy({.source = index_staging, .destination = internals->index_buffer, .size = runtime->index_data_size});
-			render_resources_t::get().release_resource(index_staging);
-
-			internals->depth_vertex_stride			   = runtime->is_skinned ? sizeof(vertex_depth_skinned_t) : sizeof(vertex_depth_t);
-			internals->depth_alpha_vertex_stride	   = runtime->is_skinned ? sizeof(vertex_depth_alpha_skinned_t) : sizeof(vertex_depth_alpha_t);
-			const u16				  depth_strides[2] = {internals->depth_vertex_stride, internals->depth_alpha_vertex_stride};
-			render_resource_handle_t* depth_buffers[2] = {&internals->depth_vertex_buffer, &internals->depth_alpha_vertex_buffer};
-			const char*				  depth_names[2]   = {"mesh_depth_vertices", "mesh_depth_alpha_vertices"};
-
-			for (u32 i = 0; i < std::size(depth_buffers); ++i)
-			{
-				const u32 depth_size = runtime->vertex_count * depth_strides[i];
-
-				resource_desc_t depth_desc{
-					.size			 = depth_size,
-					.structure_size	 = depth_strides[i],
-					.structure_count = runtime->vertex_count,
-					.flags			 = resource_flags::rf_vertex_buffer | resource_flags::rf_gpu_only,
-				};
-
-				depth_desc.set_name(depth_names[i]);
-				*depth_buffers[i] = render_resources_t::get().enqueue_create_resource(depth_desc);
-
-				const resource_desc_t staging_desc{
-					.size		= depth_size,
-					.flags		= resource_flags::rf_cpu_visible,
-					.debug_name = "mesh_depth_staging",
-				};
-
-				const render_resource_handle_t staging = render_resources_t::get().enqueue_create_resource(staging_desc);
-				render_resources_t::get().enqueue_data_upload({.data = stream.get_data_current(), .resource = staging, .data_size = depth_size});
-				render_resources_t::get().enqueue_buffer_copy({.source = staging, .destination = *depth_buffers[i], .size = depth_size});
-				render_resources_t::get().release_resource(staging);
-				stream.skip_by(depth_size);
-			}
+			internals->mesh_handle = render_resources_t::get().enqueue_mesh_upload({
+				.vertex_data	  = mem.get<u8>(runtime->vertex_data),
+				.index_data		  = mem.get<u8>(runtime->index_data),
+				.vertex_data_size = runtime->vertex_data_size,
+				.index_data_size  = runtime->index_data_size,
+				.is_skinned		  = runtime->is_skinned != 0,
+			});
 
 			free_mesh_cpu_data(mem, *runtime);
 
@@ -176,10 +113,8 @@ namespace sfg
 		mesh_internals_t*  internals = mem.get<mesh_internals_t>(entry.internals);
 
 		clear_mesh_runtime_cpu_data(*runtime);
-		render_resources_t::get().release_resource(internals->vertex_buffer);
-		render_resources_t::get().release_resource(internals->index_buffer);
-		render_resources_t::get().release_resource(internals->depth_vertex_buffer);
-		render_resources_t::get().release_resource(internals->depth_alpha_vertex_buffer);
+		if (!internals->mesh_handle.is_null())
+			render_resources_t::get().release_mesh(internals->mesh_handle);
 		mem.free(runtime->primitives);
 		*runtime   = {};
 		*internals = {};

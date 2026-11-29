@@ -31,6 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/math/vec2f.hpp"
 #include "core/math/vec3f.hpp"
 #include "core/math/vec4f.hpp"
+#include "core/math/vec4u.hpp"
 #include "core/runtime/resources/material_limits.hpp"
 #include "core/runtime/world/post_process_settings.hpp"
 
@@ -123,6 +124,30 @@ namespace sfg
 
 	static_assert(sizeof(stock_world_renderer_v2_gpu_bone_previous_t) == 48);
 
+	/* mesh vertices (srv) */
+
+	struct stock_world_renderer_v2_gpu_vertex_t
+	{
+		vec3f_t pos		= vec3f_t::zero;
+		u32		normal	= 0;
+		u32		tangent = 0;
+		vec2f_t uv		= vec2f_t::zero;
+	};
+
+	static_assert(sizeof(stock_world_renderer_v2_gpu_vertex_t) == 28);
+
+	struct stock_world_renderer_v2_gpu_skinned_vertex_t
+	{
+		vec3f_t pos			 = vec3f_t::zero;
+		u32		normal		 = 0;
+		u32		tangent		 = 0;
+		vec2f_t uv			 = vec2f_t::zero;
+		vec4f_t bone_weights = vec4f_t::zero;
+		vec4u_t bone_indices = vec4u_t::zero;
+	};
+
+	static_assert(sizeof(stock_world_renderer_v2_gpu_skinned_vertex_t) == 60);
+
 	/* materials (srv) */
 
 	enum stock_world_renderer_v2_gpu_material_flags_e : u32
@@ -162,7 +187,7 @@ namespace sfg
 		vec3f_t bounds_extents = vec3f_t::zero;
 		u32		material_index = UINT32_MAX;
 		u32		skinning_index = UINT32_MAX;
-		u32		entity_id	   = UINT32_MAX;
+		u32		vertex_offset  = 0;
 		u32		pass_mask	   = 0;
 		u32		flags		   = stock_world_renderer_v2_gpu_cull_object_flag_none;
 		u32		index_count	   = 0;
@@ -189,8 +214,8 @@ namespace sfg
 	{
 		u32 entity_index   = UINT32_MAX;
 		u32 material_index = UINT32_MAX;
+		u32 vertex_offset  = 0;
 		u32 skinning_index = UINT32_MAX;
-		u32 entity_id	   = UINT32_MAX;
 	};
 
 	static_assert(sizeof(stock_world_renderer_v2_gpu_mesh_instance_t) == 16);
@@ -460,60 +485,60 @@ namespace sfg
 
 	struct stock_world_renderer_v2_gpu_scene_t
 	{
-		gpu_index_t views_buffer	 = NULL_GPU_INDEX;
-		gpu_index_t entities_buffer	 = NULL_GPU_INDEX;
-		gpu_index_t bones_buffer	 = NULL_GPU_INDEX;
-		gpu_index_t materials_buffer = NULL_GPU_INDEX;
+		gpu_index_t views_buffer		  = NULL_GPU_INDEX;
+		gpu_index_t entities_buffer		  = NULL_GPU_INDEX;
+		gpu_index_t materials_buffer	  = NULL_GPU_INDEX;
+		gpu_index_t mesh_instances_buffer = NULL_GPU_INDEX;
 
-		gpu_index_t mesh_instances_buffer	 = NULL_GPU_INDEX;
-		gpu_index_t cull_objects_buffer		 = NULL_GPU_INDEX;
+		gpu_index_t static_vertices_buffer	 = NULL_GPU_INDEX;
+		gpu_index_t skinned_vertices_buffer	 = NULL_GPU_INDEX;
+		gpu_index_t bones_buffer			 = NULL_GPU_INDEX;
 		gpu_index_t previous_entities_buffer = NULL_GPU_INDEX;
-		gpu_index_t previous_bones_buffer	 = NULL_GPU_INDEX;
 
-		gpu_index_t sprite_instances_buffer	 = NULL_GPU_INDEX;
-		gpu_index_t line_buffer				 = NULL_GPU_INDEX;
-		gpu_index_t line_instances_buffer	 = NULL_GPU_INDEX;
-		gpu_index_t particle_emitters_buffer = NULL_GPU_INDEX;
+		gpu_index_t previous_bones_buffer	= NULL_GPU_INDEX;
+		gpu_index_t cull_objects_buffer		= NULL_GPU_INDEX;
+		gpu_index_t sprite_instances_buffer = NULL_GPU_INDEX;
+		gpu_index_t line_buffer				= NULL_GPU_INDEX;
 
+		gpu_index_t line_instances_buffer	  = NULL_GPU_INDEX;
+		gpu_index_t particle_emitters_buffer  = NULL_GPU_INDEX;
 		gpu_index_t particle_instances_buffer = NULL_GPU_INDEX;
 		u32			main_view_index			  = 0;
-		u32			view_count				  = 0;
-		u32			entity_count			  = 0;
 
-		gpu_index_t lights_buffer			 = NULL_GPU_INDEX;
-		gpu_index_t shadow_views_buffer		 = NULL_GPU_INDEX;
+		u32			view_count			= 0;
+		u32			entity_count		= 0;
+		gpu_index_t lights_buffer		= NULL_GPU_INDEX;
+		gpu_index_t shadow_views_buffer = NULL_GPU_INDEX;
+
 		gpu_index_t reflection_probes_buffer = NULL_GPU_INDEX;
 		gpu_index_t diffuse_sh_buffer		 = NULL_GPU_INDEX;
+		gpu_index_t cluster_buffer			 = NULL_GPU_INDEX;
+		gpu_index_t cluster_buffer_uav		 = NULL_GPU_INDEX;
 
-		gpu_index_t cluster_buffer					 = NULL_GPU_INDEX;
-		gpu_index_t cluster_buffer_uav				 = NULL_GPU_INDEX;
 		gpu_index_t cluster_light_indices_buffer	 = NULL_GPU_INDEX;
 		gpu_index_t cluster_light_indices_buffer_uav = NULL_GPU_INDEX;
+		gpu_index_t depth_texture					 = NULL_GPU_INDEX;
+		gpu_index_t gbuffer_albedo_texture			 = NULL_GPU_INDEX;
 
-		gpu_index_t depth_texture		   = NULL_GPU_INDEX;
-		gpu_index_t gbuffer_albedo_texture = NULL_GPU_INDEX;
-		gpu_index_t gbuffer_normal_texture = NULL_GPU_INDEX;
-		gpu_index_t gbuffer_orm_texture	   = NULL_GPU_INDEX;
-
+		gpu_index_t gbuffer_normal_texture	  = NULL_GPU_INDEX;
+		gpu_index_t gbuffer_orm_texture		  = NULL_GPU_INDEX;
 		gpu_index_t gbuffer_emissive_texture  = NULL_GPU_INDEX;
 		gpu_index_t ambient_occlusion_texture = NULL_GPU_INDEX;
-		gpu_index_t lighting_texture		  = NULL_GPU_INDEX;
-		gpu_index_t brdf_lut_texture		  = NULL_GPU_INDEX;
 
-		gpu_index_t gi_diffuse_texture	  = NULL_GPU_INDEX;
-		gpu_index_t gi_specular_texture	  = NULL_GPU_INDEX;
+		gpu_index_t lighting_texture	= NULL_GPU_INDEX;
+		gpu_index_t brdf_lut_texture	= NULL_GPU_INDEX;
+		gpu_index_t gi_diffuse_texture	= NULL_GPU_INDEX;
+		gpu_index_t gi_specular_texture = NULL_GPU_INDEX;
+
 		gpu_index_t gi_motion_texture	  = NULL_GPU_INDEX;
 		gpu_index_t debug_textures_buffer = NULL_GPU_INDEX;
+		gpu_index_t ssao_cbv			  = NULL_GPU_INDEX;
+		gpu_index_t exposure_cbv		  = NULL_GPU_INDEX;
 
-		gpu_index_t ssao_cbv		  = NULL_GPU_INDEX;
-		gpu_index_t exposure_cbv	  = NULL_GPU_INDEX;
 		gpu_index_t tonemap_cbv		  = NULL_GPU_INDEX;
 		u32			cull_object_count = 0;
-
-		u32 material_count = 0;
-		u32 flags		   = 0;
-		u32 pad0		   = 0;
-		u32 pad1		   = 0;
+		u32			material_count	  = 0;
+		u32			flags			  = 0;
 
 		stock_world_renderer_v2_gpu_lighting_t			lighting		  = {};
 		stock_world_renderer_v2_gpu_deferred_lighting_t deferred_lighting = {};
@@ -525,8 +550,8 @@ namespace sfg
 	};
 
 	static_assert(sizeof(stock_world_renderer_v2_gpu_scene_t) == 464);
-	static_assert(offsetof(stock_world_renderer_v2_gpu_scene_t, lights_buffer) == 64);
-	static_assert(offsetof(stock_world_renderer_v2_gpu_scene_t, gi_diffuse_texture) == 128);
+	static_assert(offsetof(stock_world_renderer_v2_gpu_scene_t, view_count) == 64);
+	static_assert(offsetof(stock_world_renderer_v2_gpu_scene_t, lighting_texture) == 128);
 	static_assert(offsetof(stock_world_renderer_v2_gpu_scene_t, lighting) == 176);
 	static_assert(offsetof(stock_world_renderer_v2_gpu_scene_t, deferred_lighting) == 224);
 	static_assert(offsetof(stock_world_renderer_v2_gpu_scene_t, fog) == 256);

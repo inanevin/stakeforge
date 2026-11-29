@@ -31,9 +31,9 @@ struct vs_output
 	nointerpolation uint material_index : TEXCOORD2;
 };
 
-vs_output VSMain(sfg_v2_mesh_vs_input IN, uint instance_id : SV_InstanceID)
+vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
 {
-	sfg_v2_mesh_vertex_result v = sfg_v2_transform_mesh_vertex(IN, instance_id, false);
+	sfg_v2_mesh_vertex_result v = sfg_v2_transform_mesh_vertex(vertex_id, instance_id, false);
 
 	vs_output OUT;
 	OUT.pos = v.clip_pos;

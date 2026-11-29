@@ -40,8 +40,7 @@ namespace sfg
 			const mesh_internals_t* mesh = resource_manager_t::get().find_internals<mesh_internals_t>(guid);
 			SFG_ASSERT(mesh != nullptr);
 			return {
-				.vertex_buffer = mesh->vertex_buffer,
-				.index_buffer  = mesh->index_buffer,
+				.mesh_handle   = mesh->mesh_handle,
 				.index_count   = mesh->index_count,
 				.vertex_stride = static_cast<u16>(mesh->vertex_stride),
 				.index_stride  = static_cast<u8>(sizeof(primitive_index)),

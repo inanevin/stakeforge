@@ -35,7 +35,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/engine/engine_runtime.hpp>
 #include <sfg/core/runtime/world_renderer/world_renderer_view.hpp>
 #include <sfg/core/runtime/render/render_globals.hpp>
-#include <sfg/core/runtime/world_renderer/stock_world_renderer.hpp>
+#include <sfg/core/runtime/stock_world_renderer/stock_world_renderer_v2.hpp>
 #include <sfg/core/runtime/render/render_resources.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/resources/shader.hpp>
@@ -165,7 +165,7 @@ namespace sfg
 		_readback_pixels.reserve(readback_desc.size);
 		backend.map_resource(_thumbnail_readback, _mapped_readback);
 
-		_world_renderer = new stock_world_renderer_t();
+		_world_renderer = new stock_world_renderer_v2_t();
 		_world_renderer->init(config.render_context, config.world.debug_draw);
 
 		const shader_internals_t* shader = resource_manager_t::get().find_internals<shader_internals_t>("shaders/editor/thumbnail_capture_copy.hlsl"_hs);
@@ -480,9 +480,12 @@ namespace sfg
 
 		const gpu_index_t source_texture = _world_renderer->get_world_texture_final(0);
 
-		backend.cmd_bind_constants(cmd, {.data = &source_texture, .offset = constant_rp0, .count = 1, .param_index = 0});
-		backend.cmd_bind_pipeline(cmd, {.pipeline = _thumbnail_shader});
-		backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
+		if (source_texture != NULL_GPU_INDEX)
+		{
+			backend.cmd_bind_constants(cmd, {.data = &source_texture, .offset = constant_rp0, .count = 1, .param_index = 0});
+			backend.cmd_bind_pipeline(cmd, {.pipeline = _thumbnail_shader});
+			backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
+		}
 
 		backend.cmd_end_render_pass(cmd, {});
 

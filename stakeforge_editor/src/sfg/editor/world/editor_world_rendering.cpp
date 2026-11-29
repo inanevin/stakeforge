@@ -398,10 +398,12 @@ namespace sfg
 				break;
 			}
 
-			const editor_world_gizmo_mesh_t& mesh			  = ctx.get_gizmo_mesh(mesh_index);
-			const render_resources_t&		 render_resources = render_resources_t::get();
-			const gfx_handle_t				 vertex_buffer	  = render_resources.get_resource(mesh.vertex_buffer);
-			const gfx_handle_t				 index_buffer	  = render_resources.get_resource(mesh.index_buffer);
+			const editor_world_gizmo_mesh_t&	   mesh				= ctx.get_gizmo_mesh(mesh_index);
+			const render_resources_t&			   render_resources = render_resources_t::get();
+			const render_resources_mesh_context_t& mesh_ctx			= render_resources.get_mesh_context();
+			const gfx_handle_t					   vertex_buffer	= mesh_ctx.get_static_vertices_buffer();
+			const gfx_handle_t					   index_buffer		= mesh_ctx.get_indices_buffer();
+			const render_mesh_allocation_t&		   mesh_alloc		= render_resources.get_mesh(mesh.mesh_handle);
 
 			SFG_ASSERT(!vertex_buffer.is_null() && !index_buffer.is_null());
 
@@ -411,17 +413,13 @@ namespace sfg
 			backend.cmd_bind_constants(cmd, {.data = &view_data_index, .offset = constant_rp0, .count = 1, .param_index = 0});
 			backend.cmd_bind_constants(cmd, {.data = &gizmo_data_index, .offset = constant_rp4, .count = 1, .param_index = 0});
 			backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_gizmo_shader()});
+			backend.cmd_bind_vertex_buffers(cmd, {.buffer = vertex_buffer, .slot = 0, .vertex_size = mesh.vertex_stride, .offset = 0});
+			backend.cmd_bind_index_buffers(cmd, {.buffer = index_buffer, .offset = 0, .index_size = mesh.index_stride});
 
 			if (snapshot_data.gizmo.control_type == editor_transform_control_type_e::rotate)
 			{
-				const editor_world_gizmo_mesh_t& orientation_mesh		   = ctx.get_gizmo_mesh(0);
-				const gfx_handle_t				 orientation_vertex_buffer = render_resources.get_resource(orientation_mesh.vertex_buffer);
-				const gfx_handle_t				 orientation_index_buffer  = render_resources.get_resource(orientation_mesh.index_buffer);
-
-				SFG_ASSERT(!orientation_vertex_buffer.is_null() && !orientation_index_buffer.is_null());
-
-				backend.cmd_bind_vertex_buffers(cmd, {.buffer = orientation_vertex_buffer, .slot = 0, .vertex_size = orientation_mesh.vertex_stride, .offset = 0});
-				backend.cmd_bind_index_buffers(cmd, {.buffer = orientation_index_buffer, .offset = 0, .index_size = orientation_mesh.index_stride});
+				const editor_world_gizmo_mesh_t& orientation_mesh  = ctx.get_gizmo_mesh(0);
+				const render_mesh_allocation_t&	 orientation_alloc = render_resources.get_mesh(orientation_mesh.mesh_handle);
 
 				for (u32 axis = 0; axis < 3; ++axis)
 				{
@@ -432,8 +430,8 @@ namespace sfg
 													   {
 														   .index_count_per_instance = orientation_mesh.index_count,
 														   .instance_count			 = 1,
-														   .start_index_location	 = 0,
-														   .base_vertex_location	 = 0,
+														   .start_index_location	 = orientation_alloc.index_offset,
+														   .base_vertex_location	 = orientation_alloc.vertex_offset,
 														   .start_instance_location	 = 0,
 													   });
 				}
@@ -441,14 +439,8 @@ namespace sfg
 
 			if (snapshot_data.gizmo.control_type == editor_transform_control_type_e::move)
 			{
-				const editor_world_gizmo_mesh_t& plane_mesh			 = ctx.get_gizmo_central_mesh(1);
-				const gfx_handle_t				 plane_vertex_buffer = render_resources.get_resource(plane_mesh.vertex_buffer);
-				const gfx_handle_t				 plane_index_buffer	 = render_resources.get_resource(plane_mesh.index_buffer);
-
-				SFG_ASSERT(!plane_vertex_buffer.is_null() && !plane_index_buffer.is_null());
-
-				backend.cmd_bind_vertex_buffers(cmd, {.buffer = plane_vertex_buffer, .slot = 0, .vertex_size = plane_mesh.vertex_stride, .offset = 0});
-				backend.cmd_bind_index_buffers(cmd, {.buffer = plane_index_buffer, .offset = 0, .index_size = plane_mesh.index_stride});
+				const editor_world_gizmo_mesh_t& plane_mesh	 = ctx.get_gizmo_central_mesh(1);
+				const render_mesh_allocation_t&	 plane_alloc = render_resources.get_mesh(plane_mesh.mesh_handle);
 
 				for (u32 plane = static_cast<u32>(editor_gizmo_axis_e::xy); plane <= static_cast<u32>(editor_gizmo_axis_e::zx); ++plane)
 				{
@@ -459,15 +451,12 @@ namespace sfg
 													   {
 														   .index_count_per_instance = plane_mesh.index_count,
 														   .instance_count			 = 1,
-														   .start_index_location	 = 0,
-														   .base_vertex_location	 = 0,
+														   .start_index_location	 = plane_alloc.index_offset,
+														   .base_vertex_location	 = plane_alloc.vertex_offset,
 														   .start_instance_location	 = 0,
 													   });
 				}
 			}
-
-			backend.cmd_bind_vertex_buffers(cmd, {.buffer = vertex_buffer, .slot = 0, .vertex_size = mesh.vertex_stride, .offset = 0});
-			backend.cmd_bind_index_buffers(cmd, {.buffer = index_buffer, .offset = 0, .index_size = mesh.index_stride});
 
 			for (u32 axis = 0; axis < 3; ++axis)
 			{
@@ -478,23 +467,17 @@ namespace sfg
 												   {
 													   .index_count_per_instance = mesh.index_count,
 													   .instance_count			 = 1,
-													   .start_index_location	 = 0,
-													   .base_vertex_location	 = 0,
+													   .start_index_location	 = mesh_alloc.index_offset,
+													   .base_vertex_location	 = mesh_alloc.vertex_offset,
 													   .start_instance_location	 = 0,
 												   });
 			}
 
 			if (snapshot_data.gizmo.control_type == editor_transform_control_type_e::move || snapshot_data.gizmo.control_type == editor_transform_control_type_e::scale)
 			{
-				const u8						 central_mesh_index	   = snapshot_data.gizmo.control_type == editor_transform_control_type_e::move ? 0 : 1;
-				const editor_world_gizmo_mesh_t& central_mesh		   = ctx.get_gizmo_central_mesh(central_mesh_index);
-				const gfx_handle_t				 central_vertex_buffer = render_resources.get_resource(central_mesh.vertex_buffer);
-				const gfx_handle_t				 central_index_buffer  = render_resources.get_resource(central_mesh.index_buffer);
-
-				SFG_ASSERT(!central_vertex_buffer.is_null() && !central_index_buffer.is_null());
-
-				backend.cmd_bind_vertex_buffers(cmd, {.buffer = central_vertex_buffer, .slot = 0, .vertex_size = central_mesh.vertex_stride, .offset = 0});
-				backend.cmd_bind_index_buffers(cmd, {.buffer = central_index_buffer, .offset = 0, .index_size = central_mesh.index_stride});
+				const u8						 central_mesh_index = snapshot_data.gizmo.control_type == editor_transform_control_type_e::move ? 0 : 1;
+				const editor_world_gizmo_mesh_t& central_mesh		= ctx.get_gizmo_central_mesh(central_mesh_index);
+				const render_mesh_allocation_t&	 central_alloc		= render_resources.get_mesh(central_mesh.mesh_handle);
 
 				const u32 obj_constants[2] = {static_cast<u32>(editor_gizmo_axis_e::central), EDITOR_WORLD_GIZMO_SCALE_FULL};
 
@@ -503,8 +486,8 @@ namespace sfg
 												   {
 													   .index_count_per_instance = central_mesh.index_count,
 													   .instance_count			 = 1,
-													   .start_index_location	 = 0,
-													   .base_vertex_location	 = 0,
+													   .start_index_location	 = central_alloc.index_offset,
+													   .base_vertex_location	 = central_alloc.vertex_offset,
 													   .start_instance_location	 = 0,
 												   });
 			}

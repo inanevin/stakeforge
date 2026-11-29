@@ -81,8 +81,7 @@ namespace sfg
 
 	struct editor_world_gizmo_mesh_t
 	{
-		render_resource_handle_t vertex_buffer = {};
-		render_resource_handle_t index_buffer  = {};
+		render_resource_handle_t mesh_handle   = {};
 		u32						 index_count   = 0;
 		u16						 vertex_stride = 0;
 		u8						 index_stride  = 0;

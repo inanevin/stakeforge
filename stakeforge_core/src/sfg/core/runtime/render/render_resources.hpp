@@ -10,6 +10,7 @@
 #include "core/gfx/common/texture_queue.hpp"
 #include "core/memory/dynamic_gen_pool.hpp"
 #include "core/runtime/render/render_resource_handle.hpp"
+#include "core/runtime/render/render_resources_mesh_context.hpp"
 #include "core/runtime/resources/material_limits.hpp"
 #include "core/vendor/moodycamel/readerwriterqueue.h"
 
@@ -98,6 +99,15 @@ namespace sfg
 		u32						 size				= 0;
 	};
 
+	struct render_mesh_upload_desc_t
+	{
+		const void* vertex_data		 = nullptr;
+		const void* index_data		 = nullptr;
+		u32			vertex_data_size = 0;
+		u32			index_data_size	 = 0;
+		bool		is_skinned		 = false;
+	};
+
 	struct render_material_parameter_update_desc_t
 	{
 		sid_t					 material							  = NULL_SID;
@@ -136,23 +146,26 @@ namespace sfg
 		void retain_texture(render_resource_handle_t handle);
 		void retain_sampler(render_resource_handle_t handle);
 		void retain_shader(render_resource_handle_t handle);
+		void retain_mesh(render_resource_handle_t handle);
 
 		void release_resource(render_resource_handle_t handle);
 		void release_texture(render_resource_handle_t handle);
 		void release_sampler(render_resource_handle_t handle);
 		void release_shader(render_resource_handle_t handle);
+		void release_mesh(render_resource_handle_t handle);
 
 		// -----------------------------------------------------------------------------
 		// upload
 		// -----------------------------------------------------------------------------
 
-		void enqueue_texture_upload(const render_texture_upload_desc_t& desc);
-		void enqueue_texture_region_upload(const render_texture_region_upload_desc_t& desc);
-		void enqueue_texture_region_data_upload(const render_texture_region_data_upload_desc_t& desc);
-		void enqueue_replace_texture(const render_texture_replace_desc_t& desc);
-		void enqueue_data_upload(const render_data_upload_desc_t& desc);
-		void enqueue_buffer_copy(const render_buffer_copy_desc_t& desc);
-		void enqueue_material_parameter_update(const render_material_parameter_update_desc_t& desc);
+		void					 enqueue_texture_upload(const render_texture_upload_desc_t& desc);
+		void					 enqueue_texture_region_upload(const render_texture_region_upload_desc_t& desc);
+		void					 enqueue_texture_region_data_upload(const render_texture_region_data_upload_desc_t& desc);
+		void					 enqueue_replace_texture(const render_texture_replace_desc_t& desc);
+		void					 enqueue_data_upload(const render_data_upload_desc_t& desc);
+		void					 enqueue_buffer_copy(const render_buffer_copy_desc_t& desc);
+		render_resource_handle_t enqueue_mesh_upload(const render_mesh_upload_desc_t& desc);
+		void					 enqueue_material_parameter_update(const render_material_parameter_update_desc_t& desc);
 
 		// -----------------------------------------------------------------------------
 		// impl
@@ -205,6 +218,13 @@ namespace sfg
 			return _texture_upload_queue;
 		}
 
+		inline const render_resources_mesh_context_t& get_mesh_context() const
+		{
+			return _mesh_context;
+		}
+
+		const render_mesh_allocation_t& get_mesh(render_resource_handle_t handle) const;
+
 	private:
 		static constexpr u8 MAX_SHADER_STAGES = 4;
 
@@ -220,10 +240,12 @@ namespace sfg
 			replace_texture,
 			data_upload,
 			buffer_copy,
+			mesh_upload,
 			destroy_resource,
 			destroy_texture,
 			destroy_sampler,
 			destroy_shader,
+			destroy_mesh,
 		};
 
 		struct request_t
@@ -243,11 +265,13 @@ namespace sfg
 			render_resource_handle_t									  resource			= {};
 			inplace_vector_t<texture_buffer_t, texture_queue_t::MAX_MIPS> mips				= {};
 			u8*															  data				= nullptr;
+			u8*															  index_data		= nullptr;
 			u64															  src_offset		= 0;
 			u64															  dst_offset		= 0;
 			u32															  src_row_pitch		= 0;
 			u32															  target_states		= 0;
 			u32															  data_size			= 0;
+			u32															  index_data_size	= 0;
 			u16															  dst_x				= 0;
 			u16															  dst_y				= 0;
 			u16															  width				= 0;
@@ -255,6 +279,7 @@ namespace sfg
 			u8															  bpp				= 0;
 			u8															  dst_mip			= 0;
 			u8															  destination_slice = 0;
+			u8															  is_skinned		= 0;
 			texture_data_ownership_e									  ownership			= texture_data_ownership_e::none;
 		};
 
@@ -320,6 +345,9 @@ namespace sfg
 		dynamic_gen_pool_t<render_resource_t, u32, render_resource_tag_t> _textures;
 		dynamic_gen_pool_t<render_resource_t, u32, render_resource_tag_t> _samplers;
 		dynamic_gen_pool_t<render_resource_t, u32, render_resource_tag_t> _shaders;
+		dynamic_gen_pool_t<render_resource_t, u32, render_resource_tag_t> _meshes;
+
+		render_resources_mesh_context_t _mesh_context = {};
 
 		vector_t<render_thread_resource_t> _rt_resources;
 		vector_t<render_thread_resource_t> _rt_textures;

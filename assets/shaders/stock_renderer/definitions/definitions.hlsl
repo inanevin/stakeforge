@@ -109,6 +109,36 @@ struct sfg_v2_gpu_bone_previous
 	column_major float3x4 model;
 };
 
+/* mesh vertices (srv) */
+
+struct sfg_v2_gpu_vertex
+{
+	float3 pos;
+	uint normal;
+	uint tangent;
+	float2 uv;
+};
+
+struct sfg_v2_gpu_skinned_vertex
+{
+	float3 pos;
+	uint normal;
+	uint tangent;
+	float2 uv;
+	float4 bone_weights;
+	uint4 bone_indices;
+};
+
+float4 sfg_v2_unpack_direction_10_10_10_2(uint packed)
+{
+	float3 dir = float3(
+		float(packed & 0x3FFu),
+		float((packed >> 10u) & 0x3FFu),
+		float((packed >> 20u) & 0x3FFu)) * (2.0 / 1023.0) - 1.0;
+	float sign = (packed >> 30u) == 0u ? -1.0 : 1.0;
+	return float4(dir, sign);
+}
+
 /* materials (srv) */
 
 static const uint SFG_V2_MATERIAL_MAX_TEXTURES      = 8u;
@@ -153,7 +183,7 @@ struct sfg_v2_gpu_cull_object
 	float3 bounds_extents;
 	uint material_index;
 	uint skinning_index;
-	uint entity_id;
+	uint vertex_offset;
 	uint pass_mask;
 	uint flags;
 	uint index_count;
@@ -176,8 +206,8 @@ struct sfg_v2_gpu_mesh_instance
 {
 	uint entity_index;
 	uint material_index;
+	uint vertex_offset;
 	uint skinning_index;
-	uint entity_id;
 };
 
 struct sfg_v2_gpu_sprite_instance
@@ -423,58 +453,58 @@ struct sfg_v2_gpu_scene
 {
 	uint views_buffer;
 	uint entities_buffer;
-	uint bones_buffer;
 	uint materials_buffer;
-
 	uint mesh_instances_buffer;
-	uint cull_objects_buffer;
-	uint previous_entities_buffer;
-	uint previous_bones_buffer;
 
+	uint static_vertices_buffer;
+	uint skinned_vertices_buffer;
+	uint bones_buffer;
+	uint previous_entities_buffer;
+
+	uint previous_bones_buffer;
+	uint cull_objects_buffer;
 	uint sprite_instances_buffer;
 	uint line_buffer;
+
 	uint line_instances_buffer;
 	uint particle_emitters_buffer;
-
 	uint particle_instances_buffer;
 	uint main_view_index;
+
 	uint view_count;
 	uint entity_count;
-
 	uint lights_buffer;
 	uint shadow_views_buffer;
+
 	uint reflection_probes_buffer;
 	uint diffuse_sh_buffer;
-
 	uint cluster_buffer;
 	uint cluster_buffer_uav;
+
 	uint cluster_light_indices_buffer;
 	uint cluster_light_indices_buffer_uav;
-
 	uint depth_texture;
 	uint gbuffer_albedo_texture;
+
 	uint gbuffer_normal_texture;
 	uint gbuffer_orm_texture;
-
 	uint gbuffer_emissive_texture;
 	uint ambient_occlusion_texture;
+
 	uint lighting_texture;
 	uint brdf_lut_texture;
-
 	uint gi_diffuse_texture;
 	uint gi_specular_texture;
+
 	uint gi_motion_texture;
 	uint debug_textures_buffer;
-
 	uint ssao_cbv;
 	uint exposure_cbv;
+
 	uint tonemap_cbv;
 	uint cull_object_count;
-
 	uint material_count;
 	uint flags;
-	uint pad0;
-	uint pad1;
 
 	sfg_v2_gpu_lighting lighting;
 	sfg_v2_gpu_deferred_lighting deferred_lighting;

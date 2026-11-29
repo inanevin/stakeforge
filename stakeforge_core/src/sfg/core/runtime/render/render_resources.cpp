@@ -33,6 +33,7 @@ namespace sfg
 		gfx_backend& backend = gfx_backend::get();
 
 		_retirement_semaphore.sem = backend.create_semaphore();
+		_mesh_context.init();
 
 		for (u8 frame_index = 0; frame_index < BACK_BUFFER_COUNT; ++frame_index)
 		{
@@ -96,6 +97,7 @@ namespace sfg
 
 		release_retired_resources(true);
 		recycle_handles();
+		_mesh_context.uninit();
 
 		for (u8 frame_index = 0; frame_index < BACK_BUFFER_COUNT; ++frame_index)
 		{
@@ -139,6 +141,9 @@ namespace sfg
 				break;
 			case request_kind_e::destroy_shader:
 				_shaders.remove(recycled.handle);
+				break;
+			case request_kind_e::destroy_mesh:
+				_meshes.remove(recycled.handle);
 				break;
 			default:
 				SFG_ASSERT(false);
@@ -241,6 +246,16 @@ namespace sfg
 		++resource.reference_count;
 	}
 
+	void render_resources_t::retain_mesh(render_resource_handle_t handle)
+	{
+		SFG_ASSERT(is_main_thread() || !SFG_IS_RENDER_RUNNING());
+
+		render_resource_t& resource = _meshes.get(handle);
+		SFG_ASSERT(resource.reference_count != 0);
+		SFG_ASSERT(resource.reference_count != UINT32_MAX);
+		++resource.reference_count;
+	}
+
 	void render_resources_t::release_resource(render_resource_handle_t handle)
 	{
 		SFG_ASSERT(is_main_thread() || !SFG_IS_RENDER_RUNNING());
@@ -287,6 +302,18 @@ namespace sfg
 
 		if (resource.reference_count == 0)
 			_request_q.enqueue({.kind = request_kind_e::destroy_shader, .render_handle = handle});
+	}
+
+	void render_resources_t::release_mesh(render_resource_handle_t handle)
+	{
+		SFG_ASSERT(is_main_thread() || !SFG_IS_RENDER_RUNNING());
+
+		render_resource_t& resource = _meshes.get(handle);
+		SFG_ASSERT(resource.reference_count != 0);
+		--resource.reference_count;
+
+		if (resource.reference_count == 0)
+			_request_q.enqueue({.kind = request_kind_e::destroy_mesh, .render_handle = handle});
 	}
 
 	void render_resources_t::enqueue_texture_upload(const render_texture_upload_desc_t& desc)
@@ -414,6 +441,32 @@ namespace sfg
 		});
 	}
 
+	render_resource_handle_t render_resources_t::enqueue_mesh_upload(const render_mesh_upload_desc_t& desc)
+	{
+		SFG_ASSERT(is_main_thread() || !SFG_IS_RENDER_RUNNING());
+		SFG_ASSERT(desc.vertex_data != nullptr && desc.vertex_data_size != 0);
+		SFG_ASSERT(desc.index_data != nullptr && desc.index_data_size != 0);
+
+		const render_resource_handle_t handle	   = _meshes.add();
+		u8*							   vertex_copy = static_cast<u8*>(SFG_MALLOC(desc.vertex_data_size));
+		u8*							   index_copy  = static_cast<u8*>(SFG_MALLOC(desc.index_data_size));
+
+		SFG_MEMCPY(vertex_copy, desc.vertex_data, desc.vertex_data_size);
+		SFG_MEMCPY(index_copy, desc.index_data, desc.index_data_size);
+
+		_request_q.enqueue({
+			.kind			 = request_kind_e::mesh_upload,
+			.render_handle	 = handle,
+			.data			 = vertex_copy,
+			.index_data		 = index_copy,
+			.data_size		 = desc.vertex_data_size,
+			.index_data_size = desc.index_data_size,
+			.is_skinned		 = desc.is_skinned ? static_cast<u8>(1) : static_cast<u8>(0),
+		});
+
+		return handle;
+	}
+
 	void render_resources_t::enqueue_material_parameter_update(const render_material_parameter_update_desc_t& desc)
 	{
 		SFG_ASSERT(is_main_thread() || !SFG_IS_RENDER_RUNNING());
@@ -496,6 +549,12 @@ namespace sfg
 	{
 		SFG_ASSERT(is_render_access_thread());
 		return get_render_thread_resource_entry(_rt_samplers, handle).gpu_index;
+	}
+
+	const render_mesh_allocation_t& render_resources_t::get_mesh(render_resource_handle_t handle) const
+	{
+		SFG_ASSERT(is_render_access_thread());
+		return _mesh_context.get_mesh(handle);
 	}
 
 	bool render_resources_t::drain_requests(u8 frame_index, gfx_handle_t command)
@@ -648,6 +707,16 @@ namespace sfg
 				copies_recorded = true;
 				break;
 			}
+			case request_kind_e::mesh_upload: {
+				_mesh_context.upload_mesh(req.render_handle, req.data, req.data_size, req.index_data, req.index_data_size, req.is_skinned != 0);
+				SFG_FREE(req.data);
+				SFG_FREE(req.index_data);
+				break;
+			}
+			case request_kind_e::destroy_mesh: {
+				_retired_resources.push_back({.render_handle = req.render_handle, .kind = request_kind_e::destroy_mesh});
+				break;
+			}
 			case request_kind_e::destroy_resource:
 			case request_kind_e::destroy_texture:
 			case request_kind_e::destroy_sampler:
@@ -675,6 +744,9 @@ namespace sfg
 			}
 			}
 		}
+
+		if (!command.is_null() && _mesh_context.flush_uploads(command))
+			copies_recorded = true;
 
 		if (frame_index == 0x80)
 			return copies_recorded;
@@ -837,12 +909,17 @@ namespace sfg
 				entries = &_rt_shaders;
 				backend.destroy_shader(retired.hw_handle);
 				break;
+			case request_kind_e::destroy_mesh:
+				_mesh_context.free_mesh(retired.render_handle);
+				if (!retired.render_handle.is_null())
+					_recycled_handles.enqueue({.handle = retired.render_handle, .kind = retired.kind});
+				break;
 			default:
 				SFG_ASSERT(false);
 				break;
 			}
 
-			if (!retired.render_handle.is_null())
+			if (retired.kind != request_kind_e::destroy_mesh && !retired.render_handle.is_null())
 			{
 				const gfx_handle_t handle = remove_render_thread_resource(*entries, retired.render_handle);
 				SFG_ASSERT(handle == retired.hw_handle);
