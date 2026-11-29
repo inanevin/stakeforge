@@ -322,6 +322,36 @@ namespace sfg
 		bool		 record_timings = false;
 	};
 
+	enum class indirect_argument_type_e : u8
+	{
+		draw,
+		draw_indexed,
+		dispatch,
+		constant,
+	};
+
+	struct indirect_argument_desc_t
+	{
+		indirect_argument_type_e type				  = indirect_argument_type_e::draw_indexed;
+		u8						 root_parameter_index = 0;
+		u16						 dest_offset_in_32bit = 0;
+		u16						 num_32bit_values	  = 0;
+	};
+
+	struct SFG_API indirect_signature_desc_t
+	{
+		static constexpr size_t MAX_DEBUG_NAME = 64;
+		static constexpr u8		MAX_ARGUMENTS  = 4;
+
+		gfx_handle_t			 bind_layout				= {};
+		indirect_argument_desc_t arguments[MAX_ARGUMENTS]	= {};
+		u32						 byte_stride				= 0;
+		u8						 argument_count				= 0;
+		char					 debug_name[MAX_DEBUG_NAME] = {"indirect_signature"};
+
+		void set_name(const char* name);
+	};
+
 	struct sampler_filter_reflection_t
 	{
 		sampler_filter_reflection_t();

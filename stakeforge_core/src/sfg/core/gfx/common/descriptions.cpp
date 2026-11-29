@@ -71,6 +71,11 @@ namespace sfg
 		set_desc_name(debug_name, MAX_DEBUG_NAME, name);
 	}
 
+	void indirect_signature_desc_t::set_name(const char* name)
+	{
+		set_desc_name(debug_name, MAX_DEBUG_NAME, name);
+	}
+
 	void sampler_desc_t::serialize(ostream_t& stream) const
 	{
 		stream << anisotropy;

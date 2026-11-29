@@ -165,24 +165,16 @@ namespace sfg
 		u32 start_instance_location	 = 0;
 	};
 
-	struct command_draw_indexed_indirect_t
+	struct command_execute_indirect_t
 	{
 		static constexpr u8 TID = 7;
 
+		gfx_handle_t indirect_signature		= {};
 		gfx_handle_t indirect_buffer		= {};
-		u32			 indirect_buffer_offset = 0;
-		u16			 count					= 0;
-		gfx_handle_t indirect_signature_t	= {};
-	};
-
-	struct command_draw_indirect_t
-	{
-		static constexpr u8 TID = 8;
-
-		gfx_handle_t indirect_buffer		= {};
-		u32			 indirect_buffer_offset = 0;
-		u16			 count					= 0;
-		gfx_handle_t indirect_signature_t	= {};
+		gfx_handle_t count_buffer			= {};
+		u64			 indirect_buffer_offset = 0;
+		u64			 count_buffer_offset	= 0;
+		u32			 max_command_count		= 0;
 	};
 
 	struct command_copy_resource_t

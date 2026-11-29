@@ -1044,7 +1044,7 @@ namespace sfg
 			if (desc.flags.is_set(resource_flags::rf_gpu_write))
 			{
 				const D3D12_UNORDERED_ACCESS_VIEW_DESC uav = {
-					.Format		   = DXGI_FORMAT_UNKNOWN,
+					.Format		   = desc.structure_size == 0 ? DXGI_FORMAT_R32_TYPELESS : DXGI_FORMAT_UNKNOWN,
 					.ViewDimension = D3D12_UAV_DIMENSION_BUFFER,
 					.Buffer =
 						{
@@ -2549,72 +2549,70 @@ namespace sfg
 		return id;
 	}
 
-	gfx_handle_t dx12_backend_t::create_draw_indirect_signature(gfx_handle_t bind_layout_id, size_t struct_size)
+	gfx_handle_t dx12_backend_t::create_indirect_signature(const indirect_signature_desc_t& desc)
 	{
+		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
+		SFG_ASSERT(desc.argument_count > 0 && desc.argument_count <= indirect_signature_desc_t::MAX_ARGUMENTS);
+		SFG_ASSERT(desc.byte_stride > 0);
+
 		const gfx_handle_t	  id = _indirect_signatures.add();
 		indirect_signature_t& s	 = _indirect_signatures.get(id);
 
-		D3D12_INDIRECT_ARGUMENT_DESC argumentDesc = {};
-		argumentDesc.Type						  = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW;
+		D3D12_INDIRECT_ARGUMENT_DESC args[indirect_signature_desc_t::MAX_ARGUMENTS] = {};
+		bool						 needs_root_signature							= false;
 
-		D3D12_COMMAND_SIGNATURE_DESC commandSignatureDesc = {};
-		commandSignatureDesc.pArgumentDescs				  = &argumentDesc;
-		commandSignatureDesc.NumArgumentDescs			  = 1;
-		commandSignatureDesc.ByteStride					  = struct_size;
-
-		ID3D12RootSignature* root = NULL;
-
-		if (!bind_layout_id.is_null())
+		for (u8 i = 0; i < desc.argument_count; ++i)
 		{
-			bind_layout_t& bl = _bind_layouts.get(bind_layout_id);
-			root			  = bl.root_signature.Get();
+			const indirect_argument_desc_t& arg = desc.arguments[i];
+
+			switch (arg.type)
+			{
+			case indirect_argument_type_e::draw:
+				args[i].Type = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW;
+				break;
+			case indirect_argument_type_e::draw_indexed:
+				args[i].Type = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED;
+				break;
+			case indirect_argument_type_e::dispatch:
+				args[i].Type = D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH;
+				break;
+			case indirect_argument_type_e::constant:
+				SFG_ASSERT(arg.num_32bit_values > 0);
+				args[i].Type							 = D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT;
+				args[i].Constant.RootParameterIndex		 = arg.root_parameter_index;
+				args[i].Constant.DestOffsetIn32BitValues = arg.dest_offset_in_32bit;
+				args[i].Constant.Num32BitValuesToSet	 = arg.num_32bit_values;
+				needs_root_signature					 = true;
+				break;
+			}
 		}
 
-		try
+		const D3D12_COMMAND_SIGNATURE_DESC command_signature_desc = {
+			.ByteStride		  = desc.byte_stride,
+			.NumArgumentDescs = desc.argument_count,
+			.pArgumentDescs	  = args,
+			.NodeMask		  = 0,
+		};
+
+		ID3D12RootSignature* root = nullptr;
+
+		if (needs_root_signature)
 		{
-			_device->CreateCommandSignature(&commandSignatureDesc, root, IID_PPV_ARGS(&s.signature));
-		}
-		catch (HrException e)
-		{
-			SFG_ERR("Error while creating indirect signature {0}", e.what());
-		}
-		return id;
-	}
-
-	gfx_handle_t dx12_backend_t::create_dispatch_indirect_signature(gfx_handle_t bind_layout_id, size_t struct_size)
-	{
-		const gfx_handle_t	  id = _indirect_signatures.add();
-		indirect_signature_t& s	 = _indirect_signatures.get(id);
-
-		D3D12_INDIRECT_ARGUMENT_DESC argumentDesc = {};
-		argumentDesc.Type						  = D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH;
-
-		D3D12_COMMAND_SIGNATURE_DESC commandSignatureDesc = {};
-		commandSignatureDesc.pArgumentDescs				  = &argumentDesc;
-		commandSignatureDesc.NumArgumentDescs			  = 1;
-		commandSignatureDesc.ByteStride					  = struct_size;
-
-		ID3D12RootSignature* root = NULL;
-
-		if (!bind_layout_id.is_null())
-		{
-			bind_layout_t& bl = _bind_layouts.get(bind_layout_id);
-			root			  = bl.root_signature.Get();
+			SFG_ASSERT(!desc.bind_layout.is_null());
+			const bind_layout_t& bl = _bind_layouts.get(desc.bind_layout);
+			root					= bl.root_signature.Get();
 		}
 
-		try
-		{
-			_device->CreateCommandSignature(&commandSignatureDesc, root, IID_PPV_ARGS(&s.signature));
-		}
-		catch (HrException e)
-		{
-			SFG_ERR("Error while creating indirect signature {0}", e.what());
-		}
+		throw_if_failed(_device->CreateCommandSignature(&command_signature_desc, root, IID_PPV_ARGS(&s.signature)));
+		NAME_DX12_OBJECT_CSTR(s.signature.Get(), desc.debug_name);
+
 		return id;
 	}
 
 	void dx12_backend_t::destroy_indirect_signature(gfx_handle_t sig)
 	{
+		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
+
 		indirect_signature_t& s = _indirect_signatures.get(sig);
 		s.signature.Reset();
 		_indirect_signatures.remove(sig);
@@ -3067,12 +3065,31 @@ namespace sfg
 		cmd_list->DrawIndexedInstanced(cmd.index_count_per_instance, cmd.instance_count, cmd.start_index_location, cmd.base_vertex_location, cmd.start_instance_location);
 	}
 
-	void dx12_backend_t::cmd_execute_indirect(gfx_handle_t cmd_id, const command_draw_indirect_t& cmd) const
+	void dx12_backend_t::cmd_execute_indirect(gfx_handle_t cmd_id, const command_execute_indirect_t& cmd) const
 	{
-		const command_buffer_t&		buffer_t = _command_buffers.get(cmd_id);
-		ID3D12GraphicsCommandList4* cmd_list = buffer_t.ptr.Get();
+		if (cmd.max_command_count == 0)
+			return;
 
-		cmd_list->ExecuteIndirect(_indirect_signatures.get(cmd.indirect_signature_t).signature.Get(), cmd.count, _resources.get(cmd.indirect_buffer).ptr->GetResource(), cmd.indirect_buffer_offset, NULL, 0);
+		const command_buffer_t&		buffer_t   = _command_buffers.get(cmd_id);
+		ID3D12GraphicsCommandList4* cmd_list   = buffer_t.ptr.Get();
+		ID3D12CommandSignature*		signature  = _indirect_signatures.get(cmd.indirect_signature).signature.Get();
+		const resource_t&			arg_res	   = _resources.get(cmd.indirect_buffer);
+		ID3D12Resource*				arg_buffer = arg_res.ptr->GetResource();
+
+		SFG_ASSERT(cmd.indirect_buffer_offset <= arg_res.size);
+
+		ID3D12Resource* count_buffer		= nullptr;
+		u64				count_buffer_offset = 0;
+
+		if (!cmd.count_buffer.is_null())
+		{
+			const resource_t& count_res = _resources.get(cmd.count_buffer);
+			SFG_ASSERT(cmd.count_buffer_offset + sizeof(u32) <= count_res.size);
+			count_buffer		= count_res.ptr->GetResource();
+			count_buffer_offset = cmd.count_buffer_offset;
+		}
+
+		cmd_list->ExecuteIndirect(signature, cmd.max_command_count, arg_buffer, cmd.indirect_buffer_offset, count_buffer, count_buffer_offset);
 	}
 
 	void dx12_backend_t::cmd_bind_vertex_buffers(gfx_handle_t cmd_id, const command_bind_vertex_buffers_t& cmd) const

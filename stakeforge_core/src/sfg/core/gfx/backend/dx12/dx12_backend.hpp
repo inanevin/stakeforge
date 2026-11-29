@@ -61,6 +61,7 @@ namespace sfg
 	struct shader_desc_t;
 	struct bind_group_desc_t;
 	struct command_buffer_desc_t;
+	struct indirect_signature_desc_t;
 	struct queue_desc_t;
 	struct bind_group_update_desc_t;
 	struct bind_layout_desc_t;
@@ -81,8 +82,7 @@ namespace sfg
 	struct command_draw_instanced_t;
 	struct command_draw_instanced_t;
 	struct command_draw_indexed_instanced_t;
-	struct command_draw_indexed_indirect_t;
-	struct command_draw_indirect_t;
+	struct command_execute_indirect_t;
 	struct command_bind_vertex_buffers_t;
 	struct command_bind_index_buffers_t;
 	struct command_copy_resource_t;
@@ -168,11 +168,10 @@ namespace sfg
 
 		struct shader_t
 		{
-			Microsoft::WRL::ComPtr<ID3D12PipelineState> ptr					 = nullptr;
-			Microsoft::WRL::ComPtr<ID3D12RootSignature> root_signature		 = nullptr;
-			u8											indirect_signature_t = 0;
-			u8											topology			 = 0;
-			u8											owns_root_sig		 = 0;
+			Microsoft::WRL::ComPtr<ID3D12PipelineState> ptr			   = nullptr;
+			Microsoft::WRL::ComPtr<ID3D12RootSignature> root_signature = nullptr;
+			u8											topology	   = 0;
+			u8											owns_root_sig  = 0;
 		};
 
 		struct indirect_signature_t
@@ -265,8 +264,7 @@ namespace sfg
 		gfx_handle_t create_command_allocator(u8 ctype);
 		gfx_handle_t create_queue(const queue_desc_t& desc);
 		gfx_handle_t create_empty_bind_layout();
-		gfx_handle_t create_draw_indirect_signature(gfx_handle_t bind_layout_t, size_t sz);
-		gfx_handle_t create_dispatch_indirect_signature(gfx_handle_t bind_layout_t, size_t sz);
+		gfx_handle_t create_indirect_signature(const indirect_signature_desc_t& desc);
 		void		 destroy_indirect_signature(gfx_handle_t sig);
 		void		 bind_group_add_descriptor(gfx_handle_t group, u8 root_param_index, u8 binding_type);
 		void		 bind_group_add_constant(gfx_handle_t group, u8 root_param_index, u8* data, u8 count);
@@ -327,7 +325,7 @@ namespace sfg
 		void cmd_bind_pipeline_compute(gfx_handle_t cmd_list, const command_bind_pipeline_compute_t& command) const;
 		void cmd_draw_instanced(gfx_handle_t cmd_list, const command_draw_instanced_t& command) const;
 		void cmd_draw_indexed_instanced(gfx_handle_t cmd_list, const command_draw_indexed_instanced_t& command) const;
-		void cmd_execute_indirect(gfx_handle_t cmd_list, const command_draw_indirect_t& command) const;
+		void cmd_execute_indirect(gfx_handle_t cmd_list, const command_execute_indirect_t& command) const;
 		void cmd_bind_vertex_buffers(gfx_handle_t cmd_list, const command_bind_vertex_buffers_t& command) const;
 		void cmd_bind_index_buffers(gfx_handle_t cmd_list, const command_bind_index_buffers_t& command) const;
 		void cmd_copy_resource(gfx_handle_t cmd_list, const command_copy_resource_t& command) const;
