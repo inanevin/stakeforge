@@ -704,6 +704,19 @@
             "editor_only": false
         },
         {
+            "name": "frustum_cull",
+            "path": "shaders/stock_renderer/culling/frustum_cull.hlsl",
+            "type": 7,
+            "config": {
+                "schema": "sfg.schema.shader",
+                "type": 40,
+                "include_dirs": [
+                    "assets/shaders/"
+                ]
+            },
+            "editor_only": false
+        },
+        {
             "name": "aces_2_sdr",
             "path": "textures/tonemapping/aces_2_sdr.png",
             "type": 8,

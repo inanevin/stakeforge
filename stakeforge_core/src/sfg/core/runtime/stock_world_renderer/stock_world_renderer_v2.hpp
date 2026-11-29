@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/data/atomic.hpp"
 #include "core/math/vec2u16.hpp"
 #include "core/runtime/stock_world_renderer/stock_world_renderer_v2_core_context.hpp"
+#include "core/runtime/stock_world_renderer/stock_world_renderer_v2_prepare.hpp"
 #include "core/runtime/stock_world_renderer/stock_world_renderer_v2_shaders.hpp"
 #include "core/runtime/stock_world_renderer/stock_world_renderer_v2_snapshot.hpp"
 #include "core/runtime/world_renderer/world_renderer.hpp"
@@ -122,6 +123,16 @@ namespace sfg
 			return _core_context;
 		}
 
+		inline stock_world_renderer_v2_prepare_t& get_prepare()
+		{
+			return _prepare;
+		}
+
+		inline const stock_world_renderer_v2_prepare_t& get_prepare() const
+		{
+			return _prepare;
+		}
+
 		inline const stock_world_renderer_v2_snapshot_t& get_render_snapshot() const
 		{
 			return _snapshot_slots[_consumer_slot];
@@ -129,6 +140,7 @@ namespace sfg
 
 	private:
 		stock_world_renderer_v2_core_context_t _core_context						= {};
+		stock_world_renderer_v2_prepare_t	   _prepare								= {};
 		stock_world_renderer_v2_shaders_t	   _shaders								= {};
 		world_renderer_view_t				   _render_views[BACK_BUFFER_COUNT]		= {};
 		stock_world_renderer_v2_snapshot_t	   _snapshot_slots[SNAPSHOT_SLOT_COUNT] = {};

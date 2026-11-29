@@ -648,6 +648,7 @@ namespace sfg
 			break;
 		case shader_type_e::exposure_histogram:
 		case shader_type_e::exposure_reduce:
+		case shader_type_e::frustum_cull:
 		case shader_type_e::ssao:
 		case shader_type_e::ssao_blur:
 		case shader_type_e::ssao_deinterleave:
