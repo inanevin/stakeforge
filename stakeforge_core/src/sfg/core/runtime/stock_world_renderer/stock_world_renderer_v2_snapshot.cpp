@@ -24,8 +24,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/data/frame_hash_map.hpp"
 #include "core/io/assert.hpp"
+#include "core/math/math.hpp"
 #include "core/runtime/render/render_resources.hpp"
 #include "core/runtime/resources/cubemap.hpp"
+#include "core/runtime/resources/curve.hpp"
 #include "core/runtime/resources/material.hpp"
 #include "core/runtime/resources/material_def.hpp"
 #include "core/runtime/resources/mesh.hpp"
@@ -38,6 +40,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/world/engine_components.hpp"
 #include "core/runtime/world/system_components.hpp"
 #include "core/runtime/world/world.hpp"
+#include "core/runtime/world/world_debug_draw.hpp"
 #include "core/runtime/world/world_debug_draw_config.hpp"
 #include "core/runtime/world/world_util.hpp"
 #include "core/runtime/world_renderer/world_render_config.hpp"
@@ -370,23 +373,49 @@ namespace sfg
 		snapshot.fog		  = {};
 		snapshot.post_process = {};
 
+		world.get_debug_draw().write_render_snapshot(snapshot.debug_draw);
+		world.get_canvas_controller().write_render_snapshot(snapshot.canvas);
+
 		const ecs_component_table_t& transform_table					= world.get_component_table(type_id_t<component_system_transform_t>::value);
 		const ecs_component_table_t& aabb_table							= world.get_component_table(type_id_t<component_system_aabb_t>::value);
 		const ecs_component_table_t& alive_table						= world.get_component_table(type_id_t<component_alive_t>::value);
 		const ecs_component_table_t& camera_table						= world.get_component_table(type_id_t<component_camera_t>::value);
+		const ecs_component_table_t& post_process_table					= world.get_component_table(type_id_t<component_post_process_t>::value);
+		const ecs_component_table_t& environment_table					= world.get_component_table(type_id_t<component_environment_t>::value);
+		const ecs_component_table_t& fog_table							= world.get_component_table(type_id_t<component_fog_t>::value);
 		const ecs_component_table_t& disabled_table						= world.get_component_table(type_id_t<component_disabled_t>::value);
 		const ecs_component_table_t& light_table						= world.get_component_table(type_id_t<component_light_t>::value);
+		const ecs_component_table_t& reflection_probe_table				= world.get_component_table(type_id_t<component_reflection_probe_t>::value);
 		const ecs_component_table_t& mesh_renderer_table				= world.get_component_table(type_id_t<component_mesh_renderer_t>::value);
 		const ecs_component_table_t& skinned_mesh_renderer_table		= world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value);
 		const ecs_component_table_t& system_skinned_mesh_renderer_table = world.get_component_table(type_id_t<component_system_skinned_mesh_renderer_t>::value);
+		const ecs_component_table_t& sprite_renderer_table				= world.get_component_table(type_id_t<component_sprite_renderer_t>::value);
+		const ecs_component_table_t& system_sprite_renderer_table		= world.get_component_table(type_id_t<component_system_sprite_renderer_t>::value);
+		const ecs_component_table_t& line_renderer_table				= world.get_component_table(type_id_t<component_line_renderer_t>::value);
+		const ecs_component_table_t& particle_emitter_table				= world.get_component_table(type_id_t<component_particle_emitter_t>::value);
+		const ecs_component_table_t& system_particle_emitter_table		= world.get_component_table(type_id_t<component_system_particle_emitter_t>::value);
 		const ecs_component_table_t& view_model_table					= world.get_component_table(type_id_t<component_view_model_t>::value);
 
-		const resource_manager_t&  rm	  = resource_manager_t::get();
+		resource_manager_t&		   rm	  = resource_manager_t::get();
 		const chunk_allocator32_t& rm_aux = rm.get_memory();
 
 		frame_hash_map_t<entity_id_t, u32>		 entity_to_index		= {};
 		frame_hash_map_t<resource_handle_t, u32> shader_guid_to_index	= {};
 		frame_hash_map_t<resource_handle_t, u32> material_guid_to_index = {};
+
+		{
+			world_canvas_draw_snapshot_t* canvas_stages[2] = {&snapshot.canvas.before_post_process, &snapshot.canvas.after_post_process};
+
+			for (world_canvas_draw_snapshot_t* stage : canvas_stages)
+			{
+				for (u32 i = 0; i < stage->canvas_data.size(); ++i)
+				{
+					const u32 entity_index = push_entity(entity_to_index, snapshot, stage->owners[i], transform_table, world);
+					SFG_ASSERT(entity_index != UINT32_MAX);
+					stage->canvas_data[i].entity_index = entity_index;
+				}
+			}
+		}
 
 		{
 			const entity_id_t camera_entity = world_util_t::get_active_camera(world);
@@ -405,6 +434,152 @@ namespace sfg
 					.far_plane	 = cam.far_plane,
 					.fov_degrees = cam.fov_degrees,
 				};
+
+				entity_id_t post_process_entity = camera_entity;
+
+				if (cam.priority == -1)
+				{
+					post_process_entity = NULL_ENTITY_ID;
+
+					const ecs_component_table_ref_t table_refs[] = {alive_table.ref(), transform_table.ref(), camera_table.ref(), !disabled_table.ref()};
+					i8								min_priority = 0;
+
+					for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+					{
+						const component_camera_t& candidate = row.get<component_camera_t>(2);
+
+						if (candidate.priority != -1 && (post_process_entity == NULL_ENTITY_ID || candidate.priority < min_priority))
+						{
+							min_priority		= candidate.priority;
+							post_process_entity = row.id;
+						}
+					}
+				}
+
+				const component_post_process_t* post_process = post_process_entity == NULL_ENTITY_ID ? nullptr : post_process_table.find_as_const<component_post_process_t>(post_process_entity);
+
+				if (post_process != nullptr)
+				{
+					snapshot.post_process = {
+						.camera_id	   = camera_entity,
+						.auto_exposure = post_process->auto_exposure,
+						.lpm		   = post_process->lpm,
+						.lut_strength  = post_process->lut_strength,
+						.ssao =
+							{
+								.radius_world			  = post_process->ssao.radius_world,
+								.bias					  = post_process->ssao.bias,
+								.intensity				  = post_process->ssao.intensity,
+								.power					  = post_process->ssao.power,
+								.random_rotation_strength = post_process->ssao.random_rotation_strength,
+								.blur_sharpness			  = post_process->ssao.blur_sharpness,
+								.small_scale			  = post_process->ssao.small_scale,
+								.large_scale			  = post_process->ssao.large_scale,
+								.direction_count		  = post_process->ssao.direction_count,
+								.step_count				  = post_process->ssao.step_count,
+								.enabled				  = post_process->ssao.enabled,
+							},
+						.smaa =
+							{
+								.threshold = post_process->smaa.threshold,
+								.enabled   = post_process->smaa.enabled,
+							},
+						.bloom =
+							{
+								.strength	   = post_process->bloom.strength,
+								.filter_radius = post_process->bloom.filter_radius,
+								.enabled	   = post_process->bloom.enabled,
+							},
+						.exposure_ev		  = post_process->exposure_ev,
+						.saturation			  = post_process->saturation,
+						.temperature		  = post_process->temperature,
+						.tint				  = post_process->tint,
+						.reinhard_white_point = post_process->reinhard_white_point,
+						.exposure_mode		  = post_process->exposure_mode,
+						.tonemap_mode		  = post_process->tonemap_mode,
+					};
+
+					const resource_entry_t* lut_entry = rm.find_entry(post_process->lut_texture);
+
+					if (lut_entry != nullptr && lut_entry->type == resource_type_e::texture)
+					{
+						const texture_runtime_t& lut		   = *rm_aux.get<texture_runtime_t>(lut_entry->runtime);
+						const u32				 edge		   = lut.header.size.y;
+						const bool				 valid_layout  = edge >= 2 && edge <= 128 && lut.header.size.x == edge * edge;
+						const bool				 valid_storage = !lut.header.is_linear && lut.header.mip_count == 1 && !lut.header.use_streaming && lut.header.compression != texture_compression_e::block;
+
+						if (valid_layout && valid_storage && lut.residency == texture_residency_e::resident)
+							snapshot.post_process.lut_texture = rm_aux.get<texture_internals_t>(lut_entry->internals)->texture;
+					}
+				}
+			}
+		}
+
+		{
+			const ecs_component_table_ref_t table_refs[] = {
+				alive_table.ref(),
+				environment_table.ref(),
+				!disabled_table.ref(),
+			};
+
+			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+			{
+				const component_environment_t& environment = row.get<component_environment_t>(1);
+
+				snapshot.environment.intensity	   = environment.intensity;
+				snapshot.environment.ambient_color = environment.ambient_color.to_vector();
+				snapshot.environment.debug_view	   = environment.debug_view;
+				snapshot.environment.gi			   = environment.gi;
+
+				const resource_entry_t* material_entry = rm.find_entry(environment.skybox_material);
+
+				if (material_entry == nullptr || material_entry->type != resource_type_e::material)
+					break;
+
+				const material_runtime_t* material_runtime = rm_aux.get<material_runtime_t>(material_entry->runtime);
+				const resource_entry_t*	  shader_entry	   = rm.find_entry(material_runtime->shader_guid);
+
+				if (shader_entry == nullptr || shader_entry->type != resource_type_e::shader)
+					break;
+
+				const shader_runtime_t* shader_runtime = rm_aux.get<shader_runtime_t>(shader_entry->runtime);
+
+				if (shader_runtime->type != shader_type_e::skybox_shader)
+					break;
+
+				const u32 material_index = push_material(shader_guid_to_index, material_guid_to_index, snapshot, environment.skybox_material);
+
+				if (material_index != UINT32_MAX)
+					snapshot.environment.material_index = material_index;
+
+				break;
+			}
+		}
+
+		{
+			const ecs_component_table_ref_t table_refs[] = {
+				alive_table.ref(),
+				fog_table.ref(),
+				!disabled_table.ref(),
+			};
+
+			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+			{
+				const component_fog_t& fog = row.get<component_fog_t>(1);
+
+				snapshot.fog = {
+					.color			= fog.color.to_vector(),
+					.intensity		= fog.intensity,
+					.density		= fog.density,
+					.start_distance = fog.start_distance,
+					.end_distance	= fog.end_distance,
+					.height			= fog.height,
+					.height_falloff = fog.height_falloff,
+					.max_opacity	= fog.max_opacity,
+					.type			= static_cast<stock_world_renderer_v2_fog_type_e>(fog.type),
+				};
+
+				break;
 			}
 		}
 
@@ -462,6 +637,53 @@ namespace sfg
 
 			if (snapshot.lights.size() > 1)
 				std::sort(snapshot.lights.begin(), snapshot.lights.end(), [](const stock_world_renderer_v2_light_t& l0, const stock_world_renderer_v2_light_t& l1) -> bool { return l0.type < l1.type; });
+		}
+
+		{
+			const ecs_component_table_ref_t table_refs[] = {
+				transform_table.ref(),
+				alive_table.ref(),
+				reflection_probe_table.ref(),
+				!disabled_table.ref(),
+			};
+
+			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+			{
+				if (snapshot.reflection_probes.full())
+					break;
+
+				const component_system_transform_t& transform		 = row.get<component_system_transform_t>(0);
+				const component_reflection_probe_t& reflection_probe = row.get<component_reflection_probe_t>(2);
+
+				if (snapshot.environment.gi.environment_probe != NULL_ENTITY_GUID)
+				{
+					if (world.get_entity_guid(row.id) == snapshot.environment.gi.environment_probe)
+						snapshot.environment.gi_environment_probe_id = row.id;
+				}
+
+				snapshot.reflection_probes.push_back({
+					.prev_rot				= transform.prev_abs_rot,
+					.rot					= transform.abs_rot,
+					.prev_pos				= transform.prev_abs_pos,
+					.diffuse_intensity		= reflection_probe.diffuse_intensity,
+					.pos					= transform.abs_pos,
+					.specular_intensity		= reflection_probe.specular_intensity,
+					.prev_scale				= transform.prev_abs_scale,
+					.scale					= transform.abs_scale,
+					.resolution				= reflection_probe.resolution,
+					.extents				= reflection_probe.extents,
+					.max_distance			= reflection_probe.max_distance,
+					.near_plane				= reflection_probe.near_plane,
+					.far_plane				= reflection_probe.far_plane,
+					.stable_id				= row.id,
+					.generation				= reflection_probe.generation,
+					.realtime_tick_interval = reflection_probe.realtime_tick_interval,
+					.capture_type			= static_cast<stock_world_renderer_v2_reflection_probe_capture_type_e>(reflection_probe.capture_type),
+					.capture_mode			= static_cast<stock_world_renderer_v2_reflection_probe_capture_mode_e>(reflection_probe.capture_mode),
+					.is_global				= reflection_probe.is_global ? static_cast<u8>(1) : static_cast<u8>(0),
+					.disabled				= disabled_table.has(row.id) ? static_cast<u8>(1) : static_cast<u8>(0),
+				});
+			}
 		}
 
 		{
@@ -638,6 +860,263 @@ namespace sfg
 						.flags			= renderable_flags,
 					});
 				}
+			}
+		}
+
+		{
+			const ecs_component_table_ref_t table_refs[] = {
+				transform_table.ref(),
+				alive_table.ref(),
+				sprite_renderer_table.ref(),
+				system_sprite_renderer_table.ref(),
+				!disabled_table.ref(),
+			};
+
+			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+			{
+				if (snapshot.sprite_draws.full())
+					break;
+
+				const component_sprite_renderer_t&		  sprite		   = row.get<component_sprite_renderer_t>(2);
+				const component_system_sprite_renderer_t& system_sprite	   = row.get<component_system_sprite_renderer_t>(3);
+				const material_runtime_t*				  material_runtime = rm.find_runtime<material_runtime_t>(sprite.material);
+
+				if (material_runtime == nullptr)
+					continue;
+
+				const shader_runtime_t* shader_runtime = rm.find_runtime<shader_runtime_t>(material_runtime->shader_guid);
+
+				if (shader_runtime == nullptr || (shader_runtime->type != shader_type_e::sprite_lit_shader && shader_runtime->type != shader_type_e::sprite_unlit_shader))
+					continue;
+
+				const u32 material_index = push_material(shader_guid_to_index, material_guid_to_index, snapshot, sprite.material);
+
+				if (material_index == UINT32_MAX)
+					continue;
+
+				const u32 entity_index = push_entity(entity_to_index, snapshot, row.id, transform_table, world);
+
+				if (entity_index == UINT32_MAX)
+					continue;
+
+				const f32								  frame_width  = system_sprite.uv_size.x * static_cast<f32>(system_sprite.texture_size.x);
+				const f32								  frame_height = system_sprite.uv_size.y * static_cast<f32>(system_sprite.texture_size.y);
+				const f32								  aspect	   = frame_height > 0.0f ? (frame_width / frame_height) : 1.0f;
+				const stock_world_renderer_v2_material_t& mat		   = snapshot.materials[material_index];
+				const component_system_aabb_t&			  system_aabb  = aabb_table.get_as_const<component_system_aabb_t>(row.id);
+
+				snapshot.sprite_draws.push_back({
+					.aabb			  = system_aabb.bounds,
+					.texture		  = system_sprite.texture,
+					.uv_start		  = system_sprite.uv_start,
+					.uv_size		  = system_sprite.uv_size,
+					.size			  = {aspect, 1.0f},
+					.entity_index	  = entity_index,
+					.material_index	  = material_index,
+					.shader_index	  = mat.shader_index,
+					.pass_mask		  = mat.pass_mask,
+					.flags			  = system_aabb.is_world_space ? static_cast<u8>(stock_world_renderer_v2_renderable_flag_world_space_aabb) : static_cast<u8>(stock_world_renderer_v2_renderable_flag_none),
+					.is_linear_sample = static_cast<u8>(sprite.is_linear_sample),
+				});
+			}
+		}
+
+		{
+			const ecs_component_table_ref_t table_refs[] = {
+				transform_table.ref(),
+				alive_table.ref(),
+				line_renderer_table.ref(),
+				!disabled_table.ref(),
+			};
+
+			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+			{
+				if (snapshot.lines.full() || snapshot.line_draws.full())
+					break;
+
+				const component_line_renderer_t& line = row.get<component_line_renderer_t>(2);
+
+				if (line.positions.size() < 2)
+					continue;
+
+				const material_runtime_t* material_runtime = rm.find_runtime<material_runtime_t>(line.material);
+
+				if (material_runtime == nullptr)
+					continue;
+
+				const shader_runtime_t* shader_runtime = rm.find_runtime<shader_runtime_t>(material_runtime->shader_guid);
+
+				if (shader_runtime == nullptr || shader_runtime->type != shader_type_e::line_shader)
+					continue;
+
+				const u32 material_index = push_material(shader_guid_to_index, material_guid_to_index, snapshot, line.material);
+
+				if (material_index == UINT32_MAX)
+					continue;
+
+				const u32 entity_index = push_entity(entity_to_index, snapshot, row.id, transform_table, world);
+
+				if (entity_index == UINT32_MAX)
+					continue;
+
+				stock_world_renderer_v2_gpu_line_t& gpu_line = snapshot.lines.emplace_back();
+				gpu_line.start_color						 = line.start_color.to_vector();
+				gpu_line.end_color							 = line.end_color.to_vector();
+				gpu_line.start_width						 = math::max(line.start_width, 0.0f);
+				gpu_line.end_width							 = math::max(line.end_width, 0.0f);
+				gpu_line.texture_tiling						 = line.texture_tiling;
+				gpu_line.closed								 = line.closed;
+				gpu_line.entity_id							 = row.id;
+				gpu_line.entity_index						 = line.world_space ? UINT32_MAX : entity_index;
+
+				for (const vec3f_t& point : line.positions)
+				{
+					if (gpu_line.point_count != 0)
+					{
+						const vec4f_t& previous = gpu_line.points[gpu_line.point_count - 1];
+
+						if ((point - vec3f_t{previous.x, previous.y, previous.z}).magnitude_sqr() < 0.00000001f)
+							continue;
+					}
+
+					gpu_line.points[gpu_line.point_count++] = {point.x, point.y, point.z, 0.0f};
+				}
+
+				if (gpu_line.closed != 0 && gpu_line.point_count > 1)
+				{
+					const vec4f_t& first = gpu_line.points[0];
+					const vec4f_t& last	 = gpu_line.points[gpu_line.point_count - 1];
+
+					if ((vec3f_t{first.x, first.y, first.z} - vec3f_t{last.x, last.y, last.z}).magnitude_sqr() < 0.00000001f)
+						--gpu_line.point_count;
+				}
+
+				if (gpu_line.point_count < 2)
+				{
+					snapshot.lines.pop_back();
+					continue;
+				}
+
+				const stock_world_renderer_v2_material_t& mat = snapshot.materials[material_index];
+
+				snapshot.line_draws.push_back({
+					.aabb			= aabb_table.get_as_const<component_system_aabb_t>(row.id).bounds,
+					.entity_index	= entity_index,
+					.material_index = material_index,
+					.shader_index	= mat.shader_index,
+					.pass_mask		= static_cast<u8>(mat.pass_mask & ~stock_world_renderer_v2_pass_flag_shadow),
+					.flags			= stock_world_renderer_v2_renderable_flag_world_space_aabb,
+				});
+			}
+		}
+
+		{
+			const ecs_component_table_ref_t table_refs[] = {
+				transform_table.ref(),
+				alive_table.ref(),
+				particle_emitter_table.ref(),
+				system_particle_emitter_table.ref(),
+				!disabled_table.ref(),
+			};
+
+			const chunk_allocator_t& particle_memory = world.get_particle_simulation().get_memory();
+
+			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+			{
+				if (snapshot.particles.full() || snapshot.particle_draws.full())
+					break;
+
+				const component_system_transform_t&		   transform	  = row.get<component_system_transform_t>(0);
+				const component_particle_emitter_t&		   emitter		  = row.get<component_particle_emitter_t>(2);
+				const component_system_particle_emitter_t& system_emitter = row.get<component_system_particle_emitter_t>(3);
+
+				if (system_emitter.particle_count == 0)
+					continue;
+
+				const material_runtime_t* material_runtime = rm.find_runtime<material_runtime_t>(emitter.material);
+
+				if (material_runtime == nullptr || material_runtime->texture_count == 0 || material_runtime->texture_types[0] != shader_texture_type_e::sprite)
+					continue;
+
+				const shader_runtime_t* shader_runtime = rm.find_runtime<shader_runtime_t>(material_runtime->shader_guid);
+
+				if (shader_runtime == nullptr || shader_runtime->type != shader_type_e::particle_shader)
+					continue;
+
+				const sprite_runtime_t* sprite_runtime = rm.find_runtime<sprite_runtime_t>(material_runtime->texture_guids[0]);
+
+				if (sprite_runtime == nullptr)
+					continue;
+
+				const u32 material_index = push_material(shader_guid_to_index, material_guid_to_index, snapshot, emitter.material);
+
+				if (material_index == UINT32_MAX)
+					continue;
+
+				const u32 entity_index = push_entity(entity_to_index, snapshot, row.id, transform_table, world);
+
+				if (entity_index == UINT32_MAX)
+					continue;
+
+				const u32				particle_count = std::min(system_emitter.particle_count, static_cast<u32>(snapshot.particles.capacity() - snapshot.particles.size()));
+				const curve_runtime_t*	size_curve	   = emitter.size_over_lifetime != NULL_RESOURCE_HANDLE ? rm.find_runtime<curve_runtime_t>(emitter.size_over_lifetime) : nullptr;
+				const curve_runtime_t*	opacity_curve  = emitter.opacity_over_lifetime != NULL_RESOURCE_HANDLE ? rm.find_runtime<curve_runtime_t>(emitter.opacity_over_lifetime) : nullptr;
+				const curve_runtime_t*	color_curve	   = emitter.color_over_lifetime != NULL_RESOURCE_HANDLE ? rm.find_runtime<curve_runtime_t>(emitter.color_over_lifetime) : nullptr;
+				const u32				particle_start = static_cast<u32>(snapshot.particles.size());
+				const particle_state_t* particles	   = particle_memory.get<particle_state_t>(system_emitter.particles);
+
+				for (u32 particle_index = 0; particle_index < particle_count; ++particle_index)
+				{
+					const particle_state_t& particle		   = particles[particle_index];
+					const f32				normalized_age	   = particle.age / particle.lifetime;
+					const f32				size_multiplier	   = math::max((size_curve != nullptr ? size_curve->sample(normalized_age).x : 1.0f) * emitter.size_amplitude, 0.0f);
+					const f32				opacity_multiplier = math::max((opacity_curve != nullptr ? opacity_curve->sample(normalized_age).x : 1.0f) * emitter.opacity_amplitude, 0.0f);
+					const vec4f_t			color_curve_sample = color_curve != nullptr ? color_curve->sample(normalized_age) : vec4f_t{1.0f, 1.0f, 1.0f, 1.0f};
+					const vec4f_t			color_amplitude	   = emitter.color_amplitude.to_vector();
+					const vec4f_t			start_color		   = particle.start_color.to_vector();
+					const vec3f_t			position		   = emitter.simulation_space == particle_simulation_space_e::world ? particle.position : transform.abs_mat * particle.position;
+					const vec3f_t			previous_position  = emitter.simulation_space == particle_simulation_space_e::world ? particle.previous_position : transform.prev_abs_mat * particle.previous_position;
+					const vec3f_t			velocity		   = emitter.simulation_space == particle_simulation_space_e::world ? particle.velocity : transform.abs_rot * particle.velocity;
+
+					snapshot.particles.push_back({
+						.position		   = position,
+						.rotation		   = particle.rotation,
+						.previous_position = previous_position,
+						.size			   = particle.start_size * size_multiplier,
+						.velocity		   = velocity,
+						.color =
+							{
+								start_color.x * color_curve_sample.x * color_amplitude.x,
+								start_color.y * color_curve_sample.y * color_amplitude.y,
+								start_color.z * color_curve_sample.z * color_amplitude.z,
+								start_color.w * color_curve_sample.w * color_amplitude.w * opacity_multiplier,
+							},
+					});
+				}
+
+				const f32								  frame_width  = sprite_runtime->uv_size.x * static_cast<f32>(sprite_runtime->header.size.x);
+				const f32								  frame_height = sprite_runtime->uv_size.y * static_cast<f32>(sprite_runtime->header.size.y);
+				const stock_world_renderer_v2_material_t& mat		   = snapshot.materials[material_index];
+				u8										  pass_mask	   = stock_world_renderer_v2_pass_flag_forward | stock_world_renderer_v2_pass_flag_id;
+
+				if ((mat.pass_mask & stock_world_renderer_v2_pass_flag_reflections) != 0)
+					pass_mask |= stock_world_renderer_v2_pass_flag_reflections;
+
+				snapshot.particle_draws.push_back({
+					.aabb			  = aabb_table.get_as_const<component_system_aabb_t>(row.id).bounds,
+					.uv_start		  = vec2f_t::zero,
+					.uv_size		  = sprite_runtime->uv_size,
+					.entity_index	  = entity_index,
+					.material_index	  = material_index,
+					.shader_index	  = mat.shader_index,
+					.particle_start	  = particle_start,
+					.particle_count	  = particle_count,
+					.aspect			  = frame_height > 0.0f ? (frame_width / frame_height) : 1.0f,
+					.velocity_stretch = math::max(emitter.velocity_stretch, 0.0f),
+					.pass_mask		  = pass_mask,
+					.flags			  = stock_world_renderer_v2_renderable_flag_world_space_aabb,
+					.alignment		  = static_cast<u8>(emitter.alignment),
+				});
 			}
 		}
 	}

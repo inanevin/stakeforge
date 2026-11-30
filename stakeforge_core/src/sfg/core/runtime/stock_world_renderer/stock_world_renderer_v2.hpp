@@ -85,7 +85,7 @@ namespace sfg
 
 		gpu_index_t get_world_texture_final(u8 frame_index) const override
 		{
-			return NULL_GPU_INDEX;
+			return _core_context.get_world_texture_index(frame_index);
 		}
 
 		gpu_index_t get_world_texture_unlit(u8 frame_index) const override
@@ -145,6 +145,7 @@ namespace sfg
 		world_renderer_view_t				   _render_views[BACK_BUFFER_COUNT]		= {};
 		stock_world_renderer_v2_snapshot_t	   _snapshot_slots[SNAPSHOT_SLOT_COUNT] = {};
 		atomic_t<u8>						   _snapshot_mailbox					= {};
+		mutable u32							   _draw_call_count						= 0;
 		u8									   _producer_slot						= 0;
 		u8									   _consumer_slot						= 0;
 	};
