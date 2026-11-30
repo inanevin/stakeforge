@@ -4,7 +4,7 @@
     "asset_type": "shader",
     "sub_type": 25,
     "source_type": "file",
-    "source_relative": "shaders/sprite/sprite_unlit.hlsl",
+    "source_relative": "shaders/stock_renderer/sprite/sprite_unlit.hlsl",
     "cook_options": {
         "schema": "sfg.schema.shader",
         "type": 25,

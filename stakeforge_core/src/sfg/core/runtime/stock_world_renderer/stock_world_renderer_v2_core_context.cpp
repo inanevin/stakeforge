@@ -28,7 +28,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/gfx/util/render_util.hpp"
 #include "core/io/assert.hpp"
 #include "core/runtime/engine/engine_threads.hpp"
-#include "core/runtime/render/render_globals.hpp"
 
 #include <algorithm>
 
@@ -61,47 +60,27 @@ namespace sfg
 		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
 		SFG_ASSERT(config.entity_max > 0);
 		SFG_ASSERT(config.bone_max > 0);
+		SFG_ASSERT(config.shadow_view_max <= STOCK_WORLD_RENDERER_V2_SHADOW_VIEW_CAPACITY);
 
 		_config		   = config;
 		_material_max  = std::max(config.material_max, 1u);
 		_mesh_draw_max = std::max(config.mesh_draw_max, 1u);
 		_view_max	   = std::max(16u, 1u + static_cast<u32>(config.shadow_view_max) + (config.reflection_probe_max > 0 ? 6u : 0u));
 
+		const u64 instance_max = static_cast<u64>(_mesh_draw_max) * (2ull + static_cast<u64>(config.shadow_view_max));
+		SFG_ASSERT(instance_max <= UINT32_MAX / sizeof(stock_world_renderer_v2_gpu_mesh_instance_t));
+		_mesh_instance_max = static_cast<u32>(instance_max);
+
 		render_util_t::ensure_world_resolution(_config.size);
 
 		gfx_backend& backend = gfx_backend::get();
-
-		indirect_signature_desc_t sig_desc = {};
-		sig_desc.bind_layout			   = render_globals_t::get_global_bind_layout();
-		sig_desc.byte_stride			   = static_cast<u32>(sizeof(stock_world_renderer_v2_gpu_indirect_draw_indexed_t));
-		sig_desc.argument_count			   = 2;
-		sig_desc.arguments[0]			   = {
-			.type				  = indirect_argument_type_e::constant,
-			.root_parameter_index = 0,
-			.dest_offset_in_32bit = stock_world_renderer_v2_constant_draw_id,
-			.num_32bit_values	  = 1,
-		};
-		sig_desc.arguments[1] = {
-			.type = indirect_argument_type_e::draw_indexed,
-		};
-		sig_desc.set_name("world_v2_mesh_indirect_signature");
-
-		_mesh_indirect_signature = backend.create_indirect_signature(sig_desc);
 
 		resource_desc_t scene_cbv_desc = {};
 		scene_cbv_desc.size			   = static_cast<u32>(sizeof(stock_world_renderer_v2_gpu_scene_t));
 		scene_cbv_desc.flags		   = resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible;
 		scene_cbv_desc.set_name("world_v2_scene_cbv");
 
-		resource_desc_t mesh_instances_desc = {};
-		mesh_instances_desc.size			= static_cast<u32>(sizeof(stock_world_renderer_v2_gpu_mesh_instance_t)) * _mesh_draw_max;
-		mesh_instances_desc.structure_size	= static_cast<u32>(sizeof(stock_world_renderer_v2_gpu_mesh_instance_t));
-		mesh_instances_desc.structure_count = _mesh_draw_max;
-		mesh_instances_desc.flags			= resource_flags::rf_storage_buffer | resource_flags::rf_gpu_write | resource_flags::rf_gpu_only;
-		mesh_instances_desc.set_name("world_v2_mesh_instances");
-
-		const bitmask_t<u16> srv_gpu_flags		= resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
-		const bitmask_t<u16> indirect_gpu_flags = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_write | resource_flags::rf_indirect_buffer | resource_flags::rf_gpu_only;
+		const bitmask_t<u16> srv_gpu_flags = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
@@ -110,7 +89,6 @@ namespace sfg
 			SFG_ASSERT(frame.cmd_prepare.is_null());
 			SFG_ASSERT(frame.cmd_depth.is_null());
 			SFG_ASSERT(frame.cmd_gbuffer.is_null());
-			SFG_ASSERT(frame.mesh_instances.is_null());
 
 			frame.cmd_prepare = backend.create_command_buffer({
 				.type			= command_type::graphics,
@@ -138,21 +116,21 @@ namespace sfg
 			create_staged_structured_buffer(frame.bones, static_cast<u32>(sizeof(stock_world_renderer_v2_gpu_bone_t)), _config.bone_max, srv_gpu_flags, "world_v2_bones_staging", "world_v2_bones");
 			create_staged_structured_buffer(frame.previous_bones, static_cast<u32>(sizeof(stock_world_renderer_v2_gpu_bone_previous_t)), _config.bone_max, srv_gpu_flags, "world_v2_previous_bones_staging", "world_v2_previous_bones");
 			create_staged_structured_buffer(frame.materials, static_cast<u32>(sizeof(stock_world_renderer_v2_gpu_material_t)), _material_max, srv_gpu_flags, "world_v2_materials_staging", "world_v2_materials");
-			create_staged_structured_buffer(frame.cull_objects, static_cast<u32>(sizeof(stock_world_renderer_v2_gpu_cull_object_t)), _mesh_draw_max, srv_gpu_flags, "world_v2_cull_objects_staging", "world_v2_cull_objects");
-			create_staged_structured_buffer(frame.indirect_args, static_cast<u32>(sizeof(stock_world_renderer_v2_gpu_indirect_draw_indexed_t)), _mesh_draw_max, indirect_gpu_flags, "world_v2_indirect_args_staging", "world_v2_indirect_args");
-
-			frame.mesh_instances	 = backend.create_resource(mesh_instances_desc);
-			frame.mesh_instances_srv = backend.get_resource_gpu_index(frame.mesh_instances, false);
-			frame.mesh_instances_uav = backend.get_resource_gpu_index(frame.mesh_instances, true);
+			create_staged_structured_buffer(frame.mesh_instances, static_cast<u32>(sizeof(stock_world_renderer_v2_gpu_mesh_instance_t)), _mesh_instance_max, srv_gpu_flags, "world_v2_mesh_instances_staging", "world_v2_mesh_instances");
 		}
 
 		create_textures(_config.size);
+		_shadow_context.init({
+			.view_max		= _config.shadow_view_max,
+			.record_timings = _config.record_timings,
+		});
 	}
 
 	void stock_world_renderer_v2_core_context_t::uninit()
 	{
 		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
 
+		_shadow_context.uninit();
 		destroy_textures();
 
 		gfx_backend& backend = gfx_backend::get();
@@ -172,20 +150,16 @@ namespace sfg
 			frame.bones.destroy();
 			frame.previous_bones.destroy();
 			frame.materials.destroy();
-			frame.cull_objects.destroy();
-			frame.indirect_args.destroy();
-
-			backend.destroy_resource(frame.mesh_instances);
+			frame.mesh_instances.destroy();
 
 			frame = {};
 		}
 
-		backend.destroy_indirect_signature(_mesh_indirect_signature);
-		_mesh_indirect_signature = {};
-		_config					 = {};
-		_material_max			 = 0;
-		_mesh_draw_max			 = 0;
-		_view_max				 = 0;
+		_config			   = {};
+		_material_max	   = 0;
+		_mesh_draw_max	   = 0;
+		_mesh_instance_max = 0;
+		_view_max		   = 0;
 	}
 
 	void stock_world_renderer_v2_core_context_t::resize(vec2u16_t size)

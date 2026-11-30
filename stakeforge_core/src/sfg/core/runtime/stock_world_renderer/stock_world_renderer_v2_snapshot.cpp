@@ -375,6 +375,7 @@ namespace sfg
 		const ecs_component_table_t& alive_table						= world.get_component_table(type_id_t<component_alive_t>::value);
 		const ecs_component_table_t& camera_table						= world.get_component_table(type_id_t<component_camera_t>::value);
 		const ecs_component_table_t& disabled_table						= world.get_component_table(type_id_t<component_disabled_t>::value);
+		const ecs_component_table_t& light_table						= world.get_component_table(type_id_t<component_light_t>::value);
 		const ecs_component_table_t& mesh_renderer_table				= world.get_component_table(type_id_t<component_mesh_renderer_t>::value);
 		const ecs_component_table_t& skinned_mesh_renderer_table		= world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value);
 		const ecs_component_table_t& system_skinned_mesh_renderer_table = world.get_component_table(type_id_t<component_system_skinned_mesh_renderer_t>::value);
@@ -405,6 +406,62 @@ namespace sfg
 					.fov_degrees = cam.fov_degrees,
 				};
 			}
+		}
+
+		{
+			const ecs_component_table_ref_t table_refs[] = {
+				transform_table.ref(),
+				alive_table.ref(),
+				light_table.ref(),
+				!disabled_table.ref(),
+			};
+
+			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+			{
+				if (snapshot.lights.full())
+					break;
+
+				const component_system_transform_t& transform = row.get<component_system_transform_t>(0);
+				const component_light_t&			light	  = row.get<component_light_t>(2);
+
+				render_resource_handle_t cookie_texture = {};
+
+				if (light.type != light_type_e::directional && light.cookie_texture != NULL_RESOURCE_HANDLE)
+				{
+					const texture_internals_t* cookie = rm.find_internals<texture_internals_t>(light.cookie_texture);
+
+					if (cookie != nullptr)
+						cookie_texture = cookie->texture;
+				}
+
+				snapshot.lights.push_back({
+					.prev_rot				 = transform.prev_abs_rot,
+					.rot					 = transform.abs_rot,
+					.cookie_texture			 = cookie_texture,
+					.prev_pos				 = transform.prev_abs_pos,
+					.intensity				 = light.intensity,
+					.pos					 = transform.abs_pos,
+					.range					 = light.range,
+					.color					 = {light.color.x, light.color.y, light.color.z},
+					.inner_cone_degrees		 = light.inner_cone_degrees,
+					.outer_cone_degrees		 = light.outer_cone_degrees,
+					.area_width				 = light.area_size.x,
+					.area_height			 = light.area_size.y,
+					.area_shadow_fov_degrees = light.area_shadow_fov_degrees,
+					.directional_shadows	 = light.directional_shadows,
+					.shadow_near_plane		 = light.shadow_near_plane,
+					.shadow_bias			 = light.shadow_bias,
+					.shadow_normal_bias		 = light.shadow_normal_bias,
+					.stable_id				 = row.id,
+					.shadow_resolution		 = light.shadow_resolution,
+					.type					 = static_cast<u8>(light.type),
+					.flags					 = light.two_sided != 0 ? static_cast<u8>(1) : static_cast<u8>(0),
+					.cast_shadows			 = light.cast_shadows,
+				});
+			}
+
+			if (snapshot.lights.size() > 1)
+				std::sort(snapshot.lights.begin(), snapshot.lights.end(), [](const stock_world_renderer_v2_light_t& l0, const stock_world_renderer_v2_light_t& l1) -> bool { return l0.type < l1.type; });
 		}
 
 		{

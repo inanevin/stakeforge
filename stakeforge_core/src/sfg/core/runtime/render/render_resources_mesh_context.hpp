@@ -49,9 +49,9 @@ namespace sfg
 	class SFG_API render_resources_mesh_context_t final
 	{
 	public:
-		static constexpr u32 STATIC_VERTICES_BYTES	= 32u * 1024u * 1024u;
-		static constexpr u32 SKINNED_VERTICES_BYTES = 16u * 1024u * 1024u;
-		static constexpr u32 INDICES_BYTES			= 16u * 1024u * 1024u;
+		static constexpr u32 STATIC_VERTICES_BYTES	= 64u * 1024u * 1024u;
+		static constexpr u32 SKINNED_VERTICES_BYTES = 48u * 1024u * 1024u;
+		static constexpr u32 INDICES_BYTES			= 64u * 1024u * 1024u;
 
 		render_resources_mesh_context_t()														 = default;
 		~render_resources_mesh_context_t()														 = default;

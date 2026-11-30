@@ -147,13 +147,6 @@ namespace sfg
 				add_attachment(desc, format_e::r16g16b16a16_sfloat, blend_attachments_t::get_alpha_blend());
 			}
 
-			if (flags.is_set(shader_variant_flags_z_prepass))
-				vertex_inputs_t::get_depth(desc, flags.is_set(shader_variant_flags_skinned), flags.is_set(shader_variant_flags_alpha_cutoff));
-			else if (flags.is_set(shader_variant_flags_skinned))
-				vertex_inputs_t::get_pos_normal_tangent_uv_skinned(desc);
-			else
-				vertex_inputs_t::get_pos_normal_tangent_uv(desc);
-
 			bitmask_t<u8> depth_flags = flags.is_set(shader_variant_flags_selection_outline) ? 0 : dsf_depth_test;
 			depth_flags.set(dsf_depth_write, flags.is_set(shader_variant_flags_z_prepass));
 

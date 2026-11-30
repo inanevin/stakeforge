@@ -33,7 +33,6 @@ namespace sfg
 	{
 		deferred_lighting = 0,
 		deferred_lighting_gi,
-		frustum_cull,
 		clustered_light_culling,
 		reflection_diffuse_sh,
 		reflection_specular_prefilter,

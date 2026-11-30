@@ -27,6 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/gfx/buffer.hpp"
 #include "core/gfx/common/gfx_constants.hpp"
 #include "core/math/vec2u16.hpp"
+#include "core/runtime/stock_world_renderer/stock_world_renderer_v2_shadow_context.hpp"
 #include "core/runtime/world_renderer/world_render_config.hpp"
 
 namespace sfg
@@ -76,14 +77,14 @@ namespace sfg
 			return _mesh_draw_max;
 		}
 
+		inline u32 get_mesh_instance_max() const
+		{
+			return _mesh_instance_max;
+		}
+
 		inline u32 get_view_max() const
 		{
 			return _view_max;
-		}
-
-		inline gfx_handle_t get_mesh_indirect_signature() const
-		{
-			return _mesh_indirect_signature;
 		}
 
 		inline gfx_handle_t get_command_buffer_prepare(u8 frame_index) const
@@ -171,39 +172,14 @@ namespace sfg
 			return _pfd[frame_index].materials;
 		}
 
-		inline buffer_t& get_cull_objects_buffer(u8 frame_index)
-		{
-			return _pfd[frame_index].cull_objects;
-		}
-
-		inline const buffer_t& get_cull_objects_buffer(u8 frame_index) const
-		{
-			return _pfd[frame_index].cull_objects;
-		}
-
-		inline buffer_t& get_indirect_args_buffer(u8 frame_index)
-		{
-			return _pfd[frame_index].indirect_args;
-		}
-
-		inline const buffer_t& get_indirect_args_buffer(u8 frame_index) const
-		{
-			return _pfd[frame_index].indirect_args;
-		}
-
-		inline gfx_handle_t get_mesh_instances_buffer(u8 frame_index) const
+		inline buffer_t& get_mesh_instances_buffer(u8 frame_index)
 		{
 			return _pfd[frame_index].mesh_instances;
 		}
 
-		inline gpu_index_t get_mesh_instances_srv(u8 frame_index) const
+		inline const buffer_t& get_mesh_instances_buffer(u8 frame_index) const
 		{
-			return _pfd[frame_index].mesh_instances_srv;
-		}
-
-		inline gpu_index_t get_mesh_instances_uav(u8 frame_index) const
-		{
-			return _pfd[frame_index].mesh_instances_uav;
+			return _pfd[frame_index].mesh_instances;
 		}
 
 		inline gfx_handle_t get_depth_texture(u8 frame_index) const
@@ -256,6 +232,16 @@ namespace sfg
 			return _pfd[frame_index].gbuffer_emissive_index;
 		}
 
+		inline stock_world_renderer_v2_shadow_context_t& get_shadow_context()
+		{
+			return _shadow_context;
+		}
+
+		inline const stock_world_renderer_v2_shadow_context_t& get_shadow_context() const
+		{
+			return _shadow_context;
+		}
+
 	private:
 		struct frame_data_t
 		{
@@ -270,12 +256,7 @@ namespace sfg
 			buffer_t	 bones			   = {};
 			buffer_t	 previous_bones	   = {};
 			buffer_t	 materials		   = {};
-			buffer_t	 cull_objects	   = {};
-			buffer_t	 indirect_args	   = {};
-
-			gfx_handle_t mesh_instances		= {};
-			gpu_index_t	 mesh_instances_srv = NULL_GPU_INDEX;
-			gpu_index_t	 mesh_instances_uav = NULL_GPU_INDEX;
+			buffer_t	 mesh_instances	   = {};
 
 			gfx_handle_t depth_texture			= {};
 			gfx_handle_t gbuffer_albedo			= {};
@@ -292,11 +273,12 @@ namespace sfg
 		void create_textures(vec2u16_t size);
 		void destroy_textures();
 
-		world_render_context_config_t _config				   = {};
-		frame_data_t				  _pfd[BACK_BUFFER_COUNT]  = {};
-		gfx_handle_t				  _mesh_indirect_signature = {};
-		u32							  _material_max			   = 0;
-		u32							  _mesh_draw_max		   = 0;
-		u32							  _view_max				   = 0;
+		world_render_context_config_t			 _config				 = {};
+		frame_data_t							 _pfd[BACK_BUFFER_COUNT] = {};
+		stock_world_renderer_v2_shadow_context_t _shadow_context		 = {};
+		u32										 _material_max			 = 0;
+		u32										 _mesh_draw_max			 = 0;
+		u32										 _mesh_instance_max		 = 0;
+		u32										 _view_max				 = 0;
 	};
 }

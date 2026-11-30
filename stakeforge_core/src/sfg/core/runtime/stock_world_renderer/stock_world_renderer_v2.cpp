@@ -22,8 +22,11 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "stock_world_renderer_v2.hpp"
 #include "stock_world_renderer_v2_gpu_data.hpp"
+#include "stock_world_renderer_v2_passes.hpp"
 
+#include "core/data/inplace_vector.hpp"
 #include "core/data/span.hpp"
+#include "core/gfx/backend/backend.hpp"
 #include "core/io/assert.hpp"
 #include "core/math/math.hpp"
 #include "core/runtime/engine/engine_threads.hpp"
@@ -146,6 +149,31 @@ namespace sfg
 
 	void stock_world_renderer_v2_t::render_scene(f32 interpolation_alpha, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
+		ZoneScoped;
+
+		SFG_ASSERT(SFG_IS_RENDER_THREAD() || !SFG_IS_RENDER_RUNNING());
+
+		const stock_world_renderer_v2_snapshot_t& snapshot = _snapshot_slots[_consumer_slot];
+		world_renderer_view_t&					  view	   = _render_views[frame_index];
+
+		build_render_view(snapshot.main_view, _core_context.get_size(), interpolation_alpha, view);
+
+		stock_world_renderer_v2_passes_t::record_prepare(_core_context, _prepare, snapshot, view, interpolation_alpha, frame_index);
+		stock_world_renderer_v2_passes_t::record_shadows(_core_context, _prepare, frame_index, global_cbv_index, global_layout);
+		stock_world_renderer_v2_passes_t::record_depth_prepass(_core_context, _prepare, frame_index, global_cbv_index, global_layout);
+		stock_world_renderer_v2_passes_t::record_gbuffer(_core_context, _prepare, frame_index, global_cbv_index, global_layout);
+
+		inplace_vector_t<gfx_handle_t, 4> cmds = {};
+		cmds.push_back(_core_context.get_command_buffer_prepare(frame_index));
+
+		if (_core_context.get_shadow_context().get_view_max() > 0)
+			cmds.push_back(_core_context.get_shadow_context().get_command_buffer(frame_index));
+
+		cmds.push_back(_core_context.get_command_buffer_depth(frame_index));
+		cmds.push_back(_core_context.get_command_buffer_gbuffer(frame_index));
+
+		gfx_backend& backend = gfx_backend::get();
+		backend.submit_commands(backend.get_queue_gfx(), cmds.data(), static_cast<u8>(cmds.size()));
 	}
 
 	void stock_world_renderer_v2_t::render_post_process(u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)

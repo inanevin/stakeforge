@@ -27,7 +27,11 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/data/span.hpp"
 #include "core/data/vector.hpp"
 #include "core/gfx/common/gfx_constants.hpp"
+#include "core/math/frustum.hpp"
+#include "core/math/mat4x3.hpp"
 #include "core/math/mat4x4.hpp"
+#include "core/math/vec2u16.hpp"
+#include "core/math/vec3f.hpp"
 #include "core/runtime/stock_world_renderer/stock_world_renderer_v2_gpu_data.hpp"
 #include "core/runtime/stock_world_renderer/stock_world_renderer_v2_snapshot.hpp"
 
@@ -37,14 +41,26 @@ namespace sfg
 	struct world_render_context_config_t;
 	struct world_renderer_view_t;
 
-	struct stock_world_renderer_v2_pso_bucket_t
+	struct stock_world_renderer_v2_draw_batch_t
 	{
-		u32 shader_index	   = UINT32_MAX;
-		u32 base_variant_flags = 0;
-		u32 batch_offset	   = 0;
-		u32 batch_count		   = 0;
-		u8	pass_mask		   = stock_world_renderer_v2_pass_flag_none;
-		u8	flags			   = stock_world_renderer_v2_renderable_flag_none;
+		gfx_handle_t pipeline		= {};
+		u32			 index_count	= 0;
+		u32			 start_index	= 0;
+		u32			 draw_id		= 0;
+		u32			 instance_count = 0;
+	};
+
+	struct stock_world_renderer_v2_shadow_view_t
+	{
+		gfx_handle_t texture		= {};
+		gpu_index_t	 texture_index	= NULL_GPU_INDEX;
+		u32			 light_index	= UINT32_MAX;
+		u32			 gpu_view_index = 0;
+		u32			 batch_offset	= 0;
+		u32			 batch_count	= 0;
+		vec2u16_t	 resolution		= vec2u16_t::zero;
+		u8			 layer_index	= 0;
+		u8			 light_type		= 0;
 	};
 
 	class SFG_API stock_world_renderer_v2_prepare_t final
@@ -73,19 +89,29 @@ namespace sfg
 		// accessors
 		// -----------------------------------------------------------------------------
 
-		inline span_t<const stock_world_renderer_v2_pso_bucket_t> get_pso_buckets() const
+		inline span_t<const stock_world_renderer_v2_draw_batch_t> get_depth_batches() const
 		{
-			return {.data = _pso_buckets.data(), .size = _pso_buckets.size()};
+			return {.data = _depth_batches.data(), .size = _depth_batches.size()};
 		}
 
-		inline u32 get_batch_count() const
+		inline span_t<const stock_world_renderer_v2_draw_batch_t> get_gbuffer_batches() const
 		{
-			return _batch_count;
+			return {.data = _gbuffer_batches.data(), .size = _gbuffer_batches.size()};
 		}
 
-		inline u32 get_cull_object_count() const
+		inline span_t<const stock_world_renderer_v2_draw_batch_t> get_shadow_batches() const
 		{
-			return _cull_object_count;
+			return {.data = _shadow_batches.data(), .size = _shadow_batches.size()};
+		}
+
+		inline span_t<const stock_world_renderer_v2_shadow_view_t> get_shadow_views() const
+		{
+			return {.data = _shadow_views.data(), .size = _shadow_views.size()};
+		}
+
+		inline u32 get_mesh_instance_count() const
+		{
+			return _mesh_instance_count;
 		}
 
 		inline bool is_motion_off() const
@@ -103,20 +129,39 @@ namespace sfg
 			u32											  skin_seen = UINT32_MAX;
 		};
 
-		void prepare_views(stock_world_renderer_v2_core_context_t& core, const world_renderer_view_t& main_view, u8 frame_index, gfx_handle_t cmd);
+		struct shadow_cull_view_t
+		{
+			frustum_t frustum = {};
+		};
+
+		struct shadow_light_group_t
+		{
+			vec3f_t pos			   = vec3f_t::zero;
+			f32		range		   = 0.0f;
+			u16		view_offset	   = 0;
+			u8		view_count	   = 0;
+			u8		is_directional = 0;
+		};
+
+		void prepare_views_and_shadows(stock_world_renderer_v2_core_context_t& core, const stock_world_renderer_v2_snapshot_t& snapshot, const world_renderer_view_t& main_view, f32 interpolation_alpha, u8 frame_index, gfx_handle_t cmd);
 		void prepare_entities_and_bones(stock_world_renderer_v2_core_context_t& core, const stock_world_renderer_v2_snapshot_t& snapshot, f32 interpolation_alpha, u8 frame_index, gfx_handle_t cmd);
 		void prepare_materials(stock_world_renderer_v2_core_context_t& core, const stock_world_renderer_v2_snapshot_t& snapshot, u8 frame_index, gfx_handle_t cmd);
-		void prepare_meshes(stock_world_renderer_v2_core_context_t& core, const stock_world_renderer_v2_snapshot_t& snapshot, u8 frame_index, gfx_handle_t cmd);
+		void prepare_draws(stock_world_renderer_v2_core_context_t& core, const stock_world_renderer_v2_snapshot_t& snapshot, const world_renderer_view_t& main_view, u8 frame_index, gfx_handle_t cmd);
 		void prepare_scene_cbv(stock_world_renderer_v2_core_context_t& core, const stock_world_renderer_v2_snapshot_t& snapshot, const world_renderer_view_t& main_view, u8 frame_index);
 
-		vector_t<entity_history_t>							  _entity_history	  = {};
-		vector_t<stock_world_renderer_v2_gpu_bone_previous_t> _bone_history		  = {};
-		vector_t<stock_world_renderer_v2_pso_bucket_t>		  _pso_buckets		  = {};
-		mat4x4_t											  _previous_view_proj = mat4x4_t::identity;
-		u32													  _batch_count		  = 0;
-		u32													  _cull_object_count  = 0;
-		u32													  _frame			  = 0;
-		bool												  _history_valid	  = false;
-		bool												  _motion_off		  = true;
+		vector_t<entity_history_t>							  _entity_history	   = {};
+		vector_t<stock_world_renderer_v2_gpu_bone_previous_t> _bone_history		   = {};
+		vector_t<mat4x3_t>									  _entity_models	   = {};
+		vector_t<stock_world_renderer_v2_draw_batch_t>		  _depth_batches	   = {};
+		vector_t<stock_world_renderer_v2_draw_batch_t>		  _gbuffer_batches	   = {};
+		vector_t<stock_world_renderer_v2_draw_batch_t>		  _shadow_batches	   = {};
+		vector_t<stock_world_renderer_v2_shadow_view_t>		  _shadow_views		   = {};
+		vector_t<shadow_cull_view_t>						  _shadow_cull_views   = {};
+		vector_t<shadow_light_group_t>						  _shadow_light_groups = {};
+		mat4x4_t											  _previous_view_proj  = mat4x4_t::identity;
+		u32													  _mesh_instance_count = 0;
+		u32													  _frame			   = 0;
+		bool												  _history_valid	   = false;
+		bool												  _motion_off		   = true;
 	};
 }

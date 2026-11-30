@@ -24,11 +24,13 @@ in GAME-LINKING-EXCEPTION.md.
 #include "stock_world_renderer_v2_core_context.hpp"
 
 #include "core/data/bitmask.hpp"
-#include "core/data/frame_hash_map.hpp"
 #include "core/data/frame_vector.hpp"
+#include "core/data/inplace_vector.hpp"
+#include "core/gfx/util/shadow_util.hpp"
 #include "core/io/assert.hpp"
+#include "core/math/frustum.hpp"
 #include "core/math/mat3x3.hpp"
-#include "core/math/mat4x3.hpp"
+#include "core/math/math.hpp"
 #include "core/math/quat.hpp"
 #include "core/math/vec2f.hpp"
 #include "core/math/vec3f.hpp"
@@ -39,82 +41,223 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/world_renderer/world_render_config.hpp"
 #include "core/runtime/world_renderer/world_renderer_view.hpp"
 
+#include <algorithm>
+#include <bit>
 #include <tracy/Tracy.hpp>
 
 namespace sfg
 {
 	namespace
 	{
-		struct mesh_batch_key_t
-		{
-			u32 bucket_index  = 0;
-			u32 start_index	  = 0;
-			u32 vertex_offset = 0;
-			u32 index_count	  = 0;
+		static constexpr u32 DEPTH_BUCKET_MAX = 63u;
 
-			inline bool operator==(const mesh_batch_key_t& other) const
+		static const vec3f_t CUBEMAP_FACE_DIRECTIONS[6] = {
+			vec3f_t::right,
+			-vec3f_t::right,
+			vec3f_t::up,
+			-vec3f_t::up,
+			vec3f_t::forward,
+			-vec3f_t::forward,
+		};
+
+		static const vec3f_t CUBEMAP_FACE_UPS[6] = {
+			vec3f_t::up,
+			vec3f_t::up,
+			-vec3f_t::forward,
+			vec3f_t::forward,
+			vec3f_t::up,
+			vec3f_t::up,
+		};
+
+		struct mesh_sort_item_t
+		{
+			u64			 sort_key	   = 0;
+			gfx_handle_t pipeline	   = {};
+			u32			 start_index   = 0;
+			u32			 vertex_offset = 0;
+			u32			 index_count   = 0;
+			u32			 draw_index	   = 0;
+		};
+
+		struct shadow_sort_item_t
+		{
+			u64			 sort_key	   = 0;
+			gfx_handle_t pipeline	   = {};
+			u32			 start_index   = 0;
+			u32			 vertex_offset = 0;
+			u32			 index_count   = 0;
+			u32			 draw_index	   = 0;
+			u16			 shadow_view   = 0;
+		};
+
+		u32 quantize_depth_bucket(f32 view_depth, f32 safe_near, f32 safe_far, u32 near_bits)
+		{
+			const f32 clamped	 = math::clamp(view_depth, safe_near, safe_far);
+			const u32 depth_bits = std::bit_cast<u32>(clamped);
+			return math::min((depth_bits - near_bits) >> 21u, DEPTH_BUCKET_MAX);
+		}
+
+		u64 make_depth_sort_key(bool is_alpha_cutoff, u32 depth_bucket, gfx_handle_t pipeline, u32 start_index)
+		{
+			const u64 alpha_bits = is_alpha_cutoff ? (1ull << 63) : 0ull;
+			const u64 depth_bits = is_alpha_cutoff ? 0ull : (static_cast<u64>(depth_bucket & DEPTH_BUCKET_MAX) << 57);
+			const u64 pso_bits	 = static_cast<u64>(pipeline.index) << 41;
+			const u64 index_bits = static_cast<u64>(start_index);
+			return alpha_bits | depth_bits | pso_bits | index_bits;
+		}
+
+		u64 make_gbuffer_sort_key(bool is_alpha_cutoff, gfx_handle_t pipeline, u32 start_index)
+		{
+			const u64 alpha_bits = is_alpha_cutoff ? (1ull << 63) : 0ull;
+			const u64 pso_bits	 = static_cast<u64>(pipeline.index) << 47;
+			const u64 index_bits = static_cast<u64>(start_index);
+			return alpha_bits | pso_bits | index_bits;
+		}
+
+		u64 make_shadow_sort_key(u32 shadow_view_index, bool is_alpha_cutoff, gfx_handle_t pipeline, u32 start_index)
+		{
+			const u64 view_bits	 = static_cast<u64>(shadow_view_index & 0x3Fu) << 58;
+			const u64 alpha_bits = is_alpha_cutoff ? (1ull << 57) : 0ull;
+			const u64 pso_bits	 = static_cast<u64>(pipeline.index) << 41;
+			const u64 index_bits = static_cast<u64>(start_index);
+			return view_bits | alpha_bits | pso_bits | index_bits;
+		}
+
+		void build_draw_batches(
+			frame_vector_t<mesh_sort_item_t>& items, const stock_world_renderer_v2_snapshot_t& snapshot, stock_world_renderer_v2_gpu_mesh_instance_t* gpu_instances, u32& instance_cursor, vector_t<stock_world_renderer_v2_draw_batch_t>& out_batches)
+		{
+			if (items.empty())
+				return;
+
+			std::sort(items.begin(), items.end(), [](const mesh_sort_item_t& a, const mesh_sort_item_t& b) -> bool { return a.sort_key < b.sort_key; });
+
+			for (const mesh_sort_item_t& item : items)
 			{
-				return bucket_index == other.bucket_index && start_index == other.start_index && vertex_offset == other.vertex_offset && index_count == other.index_count;
-			}
-		};
+				const stock_world_renderer_v2_mesh_draw_t& draw = snapshot.mesh_draws[item.draw_index];
 
-		struct mesh_batch_key_hash_t
+				gpu_instances[instance_cursor] = {
+					.entity_index	= draw.entity_index,
+					.material_index = draw.material_index,
+					.vertex_offset	= item.vertex_offset,
+					.skinning_index = draw.skinning_index,
+				};
+
+				const bool can_merge = !out_batches.empty() && out_batches.back().pipeline == item.pipeline && out_batches.back().start_index == item.start_index && out_batches.back().index_count == item.index_count;
+
+				if (can_merge)
+				{
+					out_batches.back().instance_count++;
+				}
+				else
+				{
+					out_batches.push_back({
+						.pipeline		= item.pipeline,
+						.index_count	= item.index_count,
+						.start_index	= item.start_index,
+						.draw_id		= instance_cursor,
+						.instance_count = 1,
+					});
+				}
+
+				++instance_cursor;
+			}
+		}
+
+		void build_shadow_batches(frame_vector_t<shadow_sort_item_t>&			   items,
+								  const stock_world_renderer_v2_snapshot_t&		   snapshot,
+								  stock_world_renderer_v2_gpu_mesh_instance_t*	   gpu_instances,
+								  u32&											   instance_cursor,
+								  vector_t<stock_world_renderer_v2_draw_batch_t>&  out_batches,
+								  vector_t<stock_world_renderer_v2_shadow_view_t>& shadow_views)
 		{
-			inline size_t operator()(const mesh_batch_key_t& key) const
+			if (items.empty())
+				return;
+
+			std::sort(items.begin(), items.end(), [](const shadow_sort_item_t& a, const shadow_sort_item_t& b) -> bool { return a.sort_key < b.sort_key; });
+
+			u32 active_view = UINT32_MAX;
+
+			for (const shadow_sort_item_t& item : items)
 			{
-				u64 h = static_cast<u64>(key.bucket_index) | (static_cast<u64>(key.start_index) << 32);
-				h ^= static_cast<u64>(key.vertex_offset) * 0x9e3779b97f4a7c15ull;
-				h ^= static_cast<u64>(key.index_count) * 0xbf58476d1ce4e5b9ull;
-				h ^= h >> 30;
-				h *= 0xbf58476d1ce4e5b9ull;
-				h ^= h >> 27;
-				h *= 0x94d049bb133111ebull;
-				h ^= h >> 31;
-				return static_cast<size_t>(h);
+				const bool same_view = item.shadow_view == active_view;
+
+				if (!same_view)
+				{
+					if (active_view != UINT32_MAX)
+						shadow_views[active_view].batch_count = static_cast<u32>(out_batches.size()) - shadow_views[active_view].batch_offset;
+
+					active_view							   = item.shadow_view;
+					shadow_views[active_view].batch_offset = static_cast<u32>(out_batches.size());
+				}
+
+				const stock_world_renderer_v2_mesh_draw_t& draw = snapshot.mesh_draws[item.draw_index];
+
+				gpu_instances[instance_cursor] = {
+					.entity_index	= draw.entity_index,
+					.material_index = draw.material_index,
+					.vertex_offset	= item.vertex_offset,
+					.skinning_index = draw.skinning_index,
+				};
+
+				const bool can_merge = same_view && !out_batches.empty() && out_batches.back().pipeline == item.pipeline && out_batches.back().start_index == item.start_index && out_batches.back().index_count == item.index_count;
+
+				if (can_merge)
+				{
+					out_batches.back().instance_count++;
+				}
+				else
+				{
+					out_batches.push_back({
+						.pipeline		= item.pipeline,
+						.index_count	= item.index_count,
+						.start_index	= item.start_index,
+						.draw_id		= instance_cursor,
+						.instance_count = 1,
+					});
+				}
+
+				++instance_cursor;
 			}
-		};
 
-		struct temp_mesh_batch_t
-		{
-			u32 bucket_index  = 0;
-			u32 start_index	  = 0;
-			u32 vertex_offset = 0;
-			u32 index_count	  = 0;
-			u32 max_instances = 0;
-		};
-
-		struct resolved_mesh_draw_t
-		{
-			u32 draw_index		 = 0;
-			u32 temp_batch_index = 0;
-			u32 vertex_offset	 = 0;
-		};
+			if (active_view != UINT32_MAX)
+				shadow_views[active_view].batch_count = static_cast<u32>(out_batches.size()) - shadow_views[active_view].batch_offset;
+		}
 	}
 
 	void stock_world_renderer_v2_prepare_t::init(const world_render_context_config_t& config)
 	{
 		_entity_history.reserve(config.entity_max);
 		_bone_history.reserve(config.bone_max);
-		_pso_buckets.reserve(32);
-		_previous_view_proj = mat4x4_t::identity;
-		_batch_count		= 0;
-		_cull_object_count	= 0;
-		_frame				= 0;
-		_history_valid		= false;
-		_motion_off			= true;
+		_entity_models.reserve(config.entity_max);
+		_depth_batches.reserve(std::min(config.mesh_draw_max, 512u));
+		_gbuffer_batches.reserve(std::min(config.mesh_draw_max, 512u));
+		_shadow_batches.reserve(std::min(config.mesh_draw_max, 512u));
+		_shadow_views.reserve(config.shadow_view_max);
+		_shadow_cull_views.reserve(config.shadow_view_max);
+		_shadow_light_groups.reserve(config.shadow_view_max);
+		_previous_view_proj	 = mat4x4_t::identity;
+		_mesh_instance_count = 0;
+		_frame				 = 0;
+		_history_valid		 = false;
+		_motion_off			 = true;
 	}
 
 	void stock_world_renderer_v2_prepare_t::uninit()
 	{
-		_entity_history		= {};
-		_bone_history		= {};
-		_pso_buckets		= {};
-		_previous_view_proj = mat4x4_t::identity;
-		_batch_count		= 0;
-		_cull_object_count	= 0;
-		_frame				= 0;
-		_history_valid		= false;
-		_motion_off			= true;
+		_entity_history		 = {};
+		_bone_history		 = {};
+		_entity_models		 = {};
+		_depth_batches		 = {};
+		_gbuffer_batches	 = {};
+		_shadow_batches		 = {};
+		_shadow_views		 = {};
+		_shadow_cull_views	 = {};
+		_shadow_light_groups = {};
+		_previous_view_proj	 = mat4x4_t::identity;
+		_mesh_instance_count = 0;
+		_frame				 = 0;
+		_history_valid		 = false;
+		_motion_off			 = true;
 	}
 
 	void stock_world_renderer_v2_prepare_t::reset_history()
@@ -148,10 +291,10 @@ namespace sfg
 			}
 		}
 
-		prepare_views(core, main_view, frame_index, cmd);
+		prepare_views_and_shadows(core, snapshot, main_view, interpolation_alpha, frame_index, cmd);
 		prepare_entities_and_bones(core, snapshot, interpolation_alpha, frame_index, cmd);
 		prepare_materials(core, snapshot, frame_index, cmd);
-		prepare_meshes(core, snapshot, frame_index, cmd);
+		prepare_draws(core, snapshot, main_view, frame_index, cmd);
 		prepare_scene_cbv(core, snapshot, main_view, frame_index);
 
 		if (!_motion_off)
@@ -161,16 +304,24 @@ namespace sfg
 		}
 	}
 
-	void stock_world_renderer_v2_prepare_t::prepare_views(stock_world_renderer_v2_core_context_t& core, const world_renderer_view_t& main_view, u8 frame_index, gfx_handle_t cmd)
+	void stock_world_renderer_v2_prepare_t::prepare_views_and_shadows(
+		stock_world_renderer_v2_core_context_t& core, const stock_world_renderer_v2_snapshot_t& snapshot, const world_renderer_view_t& main_view, f32 interpolation_alpha, u8 frame_index, gfx_handle_t cmd)
 	{
 		ZoneScoped;
+
+		_shadow_views.resize(0);
+		_shadow_cull_views.resize(0);
+		_shadow_light_groups.resize(0);
 
 		const vec2u16_t	 size		   = core.get_size();
 		const vec2f_t	 viewport_size = {static_cast<f32>(size.x), static_cast<f32>(size.y)};
 		const vec2f_t	 inv_viewport  = {size.x != 0 ? 1.0f / viewport_size.x : 0.0f, size.y != 0 ? 1.0f / viewport_size.y : 0.0f};
 		const frustum_t& fr			   = main_view.frustum;
 
-		const stock_world_renderer_v2_gpu_view_t gpu_view = {
+		buffer_t& views_buffer = core.get_views_buffer(frame_index);
+		auto*	  gpu_views	   = reinterpret_cast<stock_world_renderer_v2_gpu_view_t*>(views_buffer.get_mapped());
+
+		gpu_views[0] = {
 			.view_proj	   = main_view.view_proj,
 			.view		   = main_view.view,
 			.inv_view	   = main_view.inv_view,
@@ -193,9 +344,212 @@ namespace sfg
 			.flags				 = stock_world_renderer_v2_gpu_view_flag_sample_reflections | stock_world_renderer_v2_gpu_view_flag_sample_fog,
 		};
 
-		buffer_t& views_buffer = core.get_views_buffer(frame_index);
-		views_buffer.buffer_data(0, &gpu_view, sizeof(gpu_view));
-		views_buffer.copy_region(cmd, 0, sizeof(gpu_view));
+		stock_world_renderer_v2_shadow_context_t& shadow_context	  = core.get_shadow_context();
+		const engine_shadow_settings_t&			  shadows			  = snapshot.shadows;
+		const u16								  shadow_view_max	  = math::min(shadow_context.get_view_max(), shadows.max_views);
+		const u64								  shadow_texel_budget = static_cast<u64>(shadows.memory_budget_mb) * (1024u * 1024u / 4u);
+
+		buffer_t& shadow_views_buffer = shadow_context.get_shadow_views_buffer(frame_index);
+		auto*	  gpu_shadow_views	  = reinterpret_cast<stock_world_renderer_v2_gpu_shadow_view_t*>(shadow_views_buffer.get_mapped());
+
+		shadow_context.begin_allocations();
+
+		u64 shadow_texels = 0;
+
+		for (u32 light_index = 0; light_index < snapshot.lights.size() && _shadow_views.size() < shadow_view_max; ++light_index)
+		{
+			const stock_world_renderer_v2_light_t& light = snapshot.lights[light_index];
+
+			if (light.cast_shadows == 0)
+				continue;
+
+			const bool	  is_directional  = light.type == static_cast<u8>(stock_world_renderer_v2_light_type_e::directional);
+			const f32	  shadow_distance = is_directional ? light.directional_shadows.shadow_distance : shadows.shadow_distance;
+			const vec3f_t pos			  = vec3f_t::lerp(light.prev_pos, light.pos, interpolation_alpha);
+			const quat_t  rot			  = quat_t::slerp(light.prev_rot, light.rot, interpolation_alpha);
+			const f32	  camera_distance = vec3f_t::distance(pos, main_view.pos);
+
+			if (!is_directional && camera_distance - light.range > shadow_distance)
+				continue;
+
+			const f32 shadow_fade = is_directional ? 1.0f : 1.0f - math::clamp((camera_distance - light.range - (shadow_distance - shadows.shadow_fade_distance)) / math::max(shadows.shadow_fade_distance, 0.001f), 0.0f, 1.0f);
+
+			u16 resolution = static_cast<u16>(math::clamp<u32>(light.shadow_resolution, shadows.min_resolution, shadows.max_resolution));
+
+			if (!is_directional)
+			{
+				const f32 projected = light.range * static_cast<f32>(size.y) / math::max(camera_distance, 0.1f);
+
+				while (resolution > shadows.min_resolution && projected < static_cast<f32>(resolution) * 0.5f)
+					resolution = static_cast<u16>(resolution / 2);
+
+				const stock_world_renderer_v2_shadow_allocation_t* current = shadow_context.find_allocation(light.stable_id, light.type);
+
+				if (current != nullptr && current->resolution.x >= shadows.min_resolution && current->resolution.x <= shadows.max_resolution)
+				{
+					if (resolution > current->resolution.x && projected < static_cast<f32>(current->resolution.x) * 0.75f)
+						resolution = current->resolution.x;
+					else if (resolution < current->resolution.x && projected > static_cast<f32>(current->resolution.x) * 0.35f)
+						resolution = current->resolution.x;
+				}
+			}
+
+			u8 layer_count = 1;
+
+			if (light.type == static_cast<u8>(stock_world_renderer_v2_light_type_e::point))
+				layer_count = 6;
+			else if (is_directional)
+				layer_count = light.directional_shadows.cascade_count;
+			else if (light.type == static_cast<u8>(stock_world_renderer_v2_light_type_e::area) && (light.flags & 1u) != 0)
+				layer_count = 2;
+
+			if (layer_count == 0)
+				continue;
+
+			const u64 requested_texels = static_cast<u64>(resolution) * resolution * layer_count;
+
+			if (shadow_texels + requested_texels > shadow_texel_budget || _shadow_views.size() + layer_count > shadow_view_max)
+				continue;
+
+			stock_world_renderer_v2_shadow_allocation_t* allocation = shadow_context.get_or_create_allocation(light.stable_id, light.type, {resolution, resolution}, layer_count);
+
+			if (allocation == nullptr)
+				continue;
+
+			shadow_texels += requested_texels;
+
+			const u16 group_view_offset = static_cast<u16>(_shadow_views.size());
+
+			_shadow_light_groups.push_back({
+				.pos			= pos,
+				.range			= light.range,
+				.view_offset	= group_view_offset,
+				.view_count		= layer_count,
+				.is_directional = static_cast<u8>(is_directional ? 1 : 0),
+			});
+
+			const f32 res_f	  = static_cast<f32>(resolution);
+			const f32 inv_res = 1.0f / res_f;
+
+			for (u8 layer = 0; layer < layer_count; ++layer)
+			{
+				mat4x4_t light_view		 = mat4x4_t::identity;
+				mat4x4_t light_proj		 = mat4x4_t::identity;
+				vec3f_t	 light_view_pos	 = pos;
+				f32		 split_near		 = light.shadow_near_plane;
+				f32		 split_far		 = light.range;
+				f32		 projection_near = light.shadow_near_plane;
+				f32		 projection_far	 = light.range;
+				f32		 texel_world	 = 0.0f;
+
+				if (light.type == static_cast<u8>(stock_world_renderer_v2_light_type_e::spot))
+				{
+					light_view = mat4x4_t::view(rot, pos);
+					light_proj = mat4x4_t::perspective(light.outer_cone_degrees * 2.0f, 1.0f, light.shadow_near_plane, light.range);
+				}
+				else if (light.type == static_cast<u8>(stock_world_renderer_v2_light_type_e::point))
+				{
+					light_view = mat4x4_t::look_at(pos, pos + CUBEMAP_FACE_DIRECTIONS[layer], CUBEMAP_FACE_UPS[layer]);
+					light_proj = mat4x4_t::perspective(90.0f, 1.0f, light.shadow_near_plane, light.range);
+				}
+				else if (light.type == static_cast<u8>(stock_world_renderer_v2_light_type_e::area))
+				{
+					const vec3f_t forward = layer == 0 ? rot.get_forward() : -rot.get_forward();
+					const f32	  fov	  = math::clamp(light.area_shadow_fov_degrees, 10.0f, 175.0f);
+					light_view			  = mat4x4_t::look_at(pos, pos + forward, rot.get_up());
+					light_proj			  = mat4x4_t::perspective(fov, 1.0f, light.shadow_near_plane, light.range);
+				}
+				else
+				{
+					const f32 n	 = main_view.near_plane;
+					const f32 f	 = math::min(main_view.far_plane, shadow_distance);
+					split_near	 = shadow_util_t::get_directional_split_depth(light.directional_shadows, n, f, layer, layer_count);
+					split_far	 = shadow_util_t::get_directional_split_depth(light.directional_shadows, n, f, layer + 1, layer_count);
+					f32 fit_near = split_near;
+
+					if (layer != 0)
+					{
+						const f32 previous_near = shadow_util_t::get_directional_split_depth(light.directional_shadows, n, f, layer - 1, layer_count);
+						fit_near -= (split_near - previous_near) * light.directional_shadows.cascade_blend_fraction;
+					}
+
+					const f32					 aspect		  = size.y != 0 ? static_cast<f32>(size.x) / static_cast<f32>(size.y) : 1.0f;
+					const mat4x4_t				 cascade_proj = mat4x4_t::perspective_reverse_z(snapshot.main_view.fov_degrees, aspect, fit_near, split_far);
+					inplace_vector_t<vec4f_t, 8> corners	  = {};
+					vec3f_t						 center		  = vec3f_t::zero;
+					shadow_util_t::get_world_space_ndc((cascade_proj * main_view.view).inverse(), corners, center);
+
+					const vec3f_t forward = rot.get_forward();
+					vec2f_t		  texel	  = vec2f_t::zero;
+					shadow_util_t::get_stable_directional_matrices(light_view, light_proj, forward, corners, center, {resolution, resolution}, shadow_distance, static_cast<u8>(light.directional_shadows.filter), texel, projection_near, projection_far);
+					light_view_pos = light_view.inverse().get_translation();
+					texel_world	   = math::max(texel.x, texel.y);
+				}
+
+				const mat4x4_t	view_proj		  = light_proj * light_view;
+				const frustum_t shadow_frustum	  = frustum_t::extract(view_proj);
+				const u32		shadow_view_index = static_cast<u32>(_shadow_views.size());
+				const u32		gpu_view_index	  = 1u + shadow_view_index;
+				const f32		depth_range		  = math::max(projection_far - projection_near, 0.001f);
+
+				SFG_ASSERT(gpu_view_index < core.get_view_max());
+
+				gpu_views[gpu_view_index] = {
+					.view_proj	   = view_proj,
+					.view		   = light_view,
+					.inv_view	   = light_view.inverse(),
+					.inv_view_proj = view_proj.inverse(),
+					.frustum_planes =
+						{
+							{shadow_frustum.left.normal.x, shadow_frustum.left.normal.y, shadow_frustum.left.normal.z, shadow_frustum.left.distance},
+							{shadow_frustum.right.normal.x, shadow_frustum.right.normal.y, shadow_frustum.right.normal.z, shadow_frustum.right.distance},
+							{shadow_frustum.bottom.normal.x, shadow_frustum.bottom.normal.y, shadow_frustum.bottom.normal.z, shadow_frustum.bottom.distance},
+							{shadow_frustum.top.normal.x, shadow_frustum.top.normal.y, shadow_frustum.top.normal.z, shadow_frustum.top.distance},
+							{shadow_frustum.near.normal.x, shadow_frustum.near.normal.y, shadow_frustum.near.normal.z, shadow_frustum.near.distance},
+							{shadow_frustum.far.normal.x, shadow_frustum.far.normal.y, shadow_frustum.far.normal.z, shadow_frustum.far.distance},
+						},
+					.camera_pos			 = {light_view_pos.x, light_view_pos.y, light_view_pos.z, 1.0f},
+					.viewport_size		 = {res_f, res_f},
+					.inv_viewport_size	 = {inv_res, inv_res},
+					.near_plane			 = projection_near,
+					.far_plane			 = projection_far,
+					.depth_texture_index = allocation->texture_index,
+					.flags				 = stock_world_renderer_v2_gpu_view_flag_none,
+				};
+
+				gpu_shadow_views[shadow_view_index] = {
+					.view_proj				= view_proj,
+					.params0				= {split_near, split_far, projection_near, projection_far},
+					.params1				= {inv_res, inv_res, texel_world, 1.0f / depth_range},
+					.params2				= {light.shadow_bias, light.shadow_normal_bias, shadow_fade, shadows.shadow_fade_distance},
+					.texture_index			= allocation->texture_index,
+					.slice					= layer,
+					.filter_radius			= is_directional ? static_cast<u32>(light.directional_shadows.filter) : 1u,
+					.cascade_blend_fraction = light.directional_shadows.cascade_blend_fraction,
+				};
+
+				_shadow_cull_views.push_back({.frustum = shadow_frustum});
+				_shadow_views.push_back({
+					.texture		= allocation->texture,
+					.texture_index	= allocation->texture_index,
+					.light_index	= light_index,
+					.gpu_view_index = gpu_view_index,
+					.batch_offset	= 0,
+					.batch_count	= 0,
+					.resolution		= {resolution, resolution},
+					.layer_index	= layer,
+					.light_type		= light.type,
+				});
+			}
+		}
+
+		shadow_context.end_allocations();
+
+		const u32 total_views = 1u + static_cast<u32>(_shadow_views.size());
+		views_buffer.copy_region(cmd, 0, sizeof(stock_world_renderer_v2_gpu_view_t) * total_views);
+
+		if (!_shadow_views.empty())
+			shadow_views_buffer.copy_region(cmd, 0, sizeof(stock_world_renderer_v2_gpu_shadow_view_t) * _shadow_views.size());
 	}
 
 	void stock_world_renderer_v2_prepare_t::prepare_entities_and_bones(stock_world_renderer_v2_core_context_t& core, const stock_world_renderer_v2_snapshot_t& snapshot, f32 interpolation_alpha, u8 frame_index, gfx_handle_t cmd)
@@ -211,6 +565,8 @@ namespace sfg
 		auto* gpu_entities = reinterpret_cast<stock_world_renderer_v2_gpu_entity_t*>(entities_buffer.get_mapped());
 		auto* gpu_bones	   = reinterpret_cast<stock_world_renderer_v2_gpu_bone_t*>(bones_buffer.get_mapped());
 
+		_entity_models.resize(snapshot.entities.size());
+
 		if (_motion_off)
 		{
 			for (u32 i = 0; i < snapshot.entities.size(); ++i)
@@ -221,7 +577,8 @@ namespace sfg
 				const vec3f_t							scale  = vec3f_t::lerp(entity.prev_scale, entity.scale, interpolation_alpha);
 				const mat4x3_t							model  = mat4x3_t::transform(pos, rot, scale);
 
-				gpu_entities[i] = {
+				_entity_models[i] = model;
+				gpu_entities[i]	  = {
 					.model		   = model,
 					.normal_matrix = model.to_linear3x3().inversed().transposed(),
 					.entity_id	   = entity.entity_id,
@@ -267,7 +624,8 @@ namespace sfg
 			const vec3f_t							scale  = vec3f_t::lerp(entity.prev_scale, entity.scale, interpolation_alpha);
 			const mat4x3_t							model  = mat4x3_t::transform(pos, rot, scale);
 
-			gpu_entities[i] = {
+			_entity_models[i] = model;
+			gpu_entities[i]	  = {
 				.model		   = model,
 				.normal_matrix = model.to_linear3x3().inversed().transposed(),
 				.entity_id	   = entity.entity_id,
@@ -369,13 +727,14 @@ namespace sfg
 		materials_buffer.copy_region(cmd, 0, sizeof(stock_world_renderer_v2_gpu_material_t) * snapshot.materials.size());
 	}
 
-	void stock_world_renderer_v2_prepare_t::prepare_meshes(stock_world_renderer_v2_core_context_t& core, const stock_world_renderer_v2_snapshot_t& snapshot, u8 frame_index, gfx_handle_t cmd)
+	void stock_world_renderer_v2_prepare_t::prepare_draws(stock_world_renderer_v2_core_context_t& core, const stock_world_renderer_v2_snapshot_t& snapshot, const world_renderer_view_t& main_view, u8 frame_index, gfx_handle_t cmd)
 	{
 		ZoneScoped;
 
-		_pso_buckets.resize(0);
-		_batch_count	   = 0;
-		_cull_object_count = 0;
+		_depth_batches.resize(0);
+		_gbuffer_batches.resize(0);
+		_shadow_batches.resize(0);
+		_mesh_instance_count = 0;
 
 		if (snapshot.mesh_draws.empty())
 			return;
@@ -383,18 +742,34 @@ namespace sfg
 		SFG_ASSERT(snapshot.mesh_draws.size() <= core.get_mesh_draw_max());
 
 		const render_resources_t& render_resources = render_resources_t::get();
+		const mat4x4_t&			  view_mat		   = main_view.view;
+		const f32				  safe_near		   = math::max(main_view.near_plane, 0.001f);
+		const f32				  safe_far		   = math::max(main_view.far_plane, safe_near + 0.001f);
+		const u32				  near_bits		   = std::bit_cast<u32>(safe_near);
+		const bool				  has_shadows	   = !_shadow_light_groups.empty();
 
-		frame_hash_map_t<u64, u32>									   bucket_map	  = {};
-		frame_hash_map_t<mesh_batch_key_t, u32, mesh_batch_key_hash_t> batch_map	  = {};
-		frame_vector_t<temp_mesh_batch_t>							   temp_batches	  = {};
-		frame_vector_t<resolved_mesh_draw_t>						   resolved_draws = {};
+		frame_vector_t<mesh_sort_item_t>   depth_items	 = {};
+		frame_vector_t<mesh_sort_item_t>   gbuffer_items = {};
+		frame_vector_t<shadow_sort_item_t> shadow_items	 = {};
+		depth_items.reserve(snapshot.mesh_draws.size());
+		gbuffer_items.reserve(snapshot.mesh_draws.size());
 
-		temp_batches.reserve(snapshot.mesh_draws.size());
-		resolved_draws.reserve(snapshot.mesh_draws.size());
+		if (has_shadows)
+			shadow_items.reserve(snapshot.mesh_draws.size() * 2u);
 
 		for (u32 i = 0; i < snapshot.mesh_draws.size(); ++i)
 		{
 			const stock_world_renderer_v2_mesh_draw_t& draw = snapshot.mesh_draws[i];
+
+			const bool wants_depth	 = (draw.pass_mask & stock_world_renderer_v2_pass_flag_depth) != 0;
+			const bool wants_gbuffer = (draw.pass_mask & stock_world_renderer_v2_pass_flag_gbuffer) != 0;
+			const bool wants_shadow	 = has_shadows && (draw.pass_mask & stock_world_renderer_v2_pass_flag_shadow) != 0;
+
+			if (!wants_depth && !wants_gbuffer && !wants_shadow)
+				continue;
+
+			if ((draw.flags & stock_world_renderer_v2_renderable_flag_view_model) != 0)
+				continue;
 
 			if (draw.index_count == 0 || draw.mesh_handle.is_null())
 				continue;
@@ -404,165 +779,156 @@ namespace sfg
 			if (!alloc.is_valid())
 				continue;
 
-			const stock_world_renderer_v2_material_t& mat = snapshot.materials[draw.material_index];
+			const vec3f_t local_center = (draw.aabb.bounds_min + draw.aabb.bounds_max) * 0.5f;
+			const vec3f_t local_extent = (draw.aabb.bounds_max - draw.aabb.bounds_min) * 0.5f;
 
-			bitmask_t<u32> base_variant_flags = 0;
-			base_variant_flags.set(shader_variant_flags_alpha_cutoff, mat.use_alpha_cutoff != 0);
-			base_variant_flags.set(shader_variant_flags_double_sided, mat.double_sided != 0);
-			base_variant_flags.set(shader_variant_flags_skinned, draw.skinning_index != UINT32_MAX);
+			vec3f_t world_center = local_center;
+			vec3f_t half_axis_x	 = {local_extent.x, 0.0f, 0.0f};
+			vec3f_t half_axis_y	 = {0.0f, local_extent.y, 0.0f};
+			vec3f_t half_axis_z	 = {0.0f, 0.0f, local_extent.z};
 
-			const bool is_opaque	 = (draw.pass_mask & stock_world_renderer_v2_pass_flag_gbuffer) != 0;
-			const bool is_view_model = (draw.flags & stock_world_renderer_v2_renderable_flag_view_model) != 0;
-
-			const u64 bucket_key = (static_cast<u64>(draw.shader_index) << 32) | static_cast<u64>(base_variant_flags.value()) | (is_opaque ? (1ull << 24) : 0ull) | (is_view_model ? (1ull << 25) : 0ull);
-
-			u32	 bucket_index = 0;
-			auto bucket_it	  = bucket_map.find(bucket_key);
-
-			if (bucket_it != bucket_map.end())
+			if ((draw.flags & stock_world_renderer_v2_renderable_flag_world_space_aabb) == 0)
 			{
-				bucket_index = bucket_it->second;
-			}
-			else
-			{
-				bucket_index		   = static_cast<u32>(_pso_buckets.size());
-				bucket_map[bucket_key] = bucket_index;
-
-				_pso_buckets.push_back({
-					.shader_index		= draw.shader_index,
-					.base_variant_flags = base_variant_flags.value(),
-					.batch_offset		= 0,
-					.batch_count		= 0,
-					.pass_mask			= 0,
-					.flags				= is_view_model ? static_cast<u8>(stock_world_renderer_v2_renderable_flag_view_model) : static_cast<u8>(stock_world_renderer_v2_renderable_flag_none),
-				});
+				const mat4x3_t& model = _entity_models[draw.entity_index];
+				world_center		  = model * local_center;
+				half_axis_x			  = model.get_column(0) * local_extent.x;
+				half_axis_y			  = model.get_column(1) * local_extent.y;
+				half_axis_z			  = model.get_column(2) * local_extent.z;
 			}
 
-			_pso_buckets[bucket_index].pass_mask |= draw.pass_mask;
+			const bool has_bounds	= !draw.aabb.is_empty();
+			const bool visible_main = (wants_depth || wants_gbuffer) && (!has_bounds || frustum_t::test(main_view.frustum, world_center, half_axis_x, half_axis_y, half_axis_z) != frustum_result::outside);
 
-			const u32 resolved_start_index	 = alloc.index_offset + draw.start_index;
-			const u32 resolved_vertex_offset = alloc.vertex_offset + draw.start_vertex;
+			if (!visible_main && !wants_shadow)
+				continue;
 
-			const mesh_batch_key_t batch_key = {
-				.bucket_index  = bucket_index,
-				.start_index   = resolved_start_index,
-				.vertex_offset = resolved_vertex_offset,
-				.index_count   = draw.index_count,
-			};
+			const stock_world_renderer_v2_material_t& mat			  = snapshot.materials[draw.material_index];
+			const stock_world_renderer_v2_shader_t&	  shader		  = snapshot.shaders[draw.shader_index];
+			const bool								  is_alpha_cutoff = mat.use_alpha_cutoff != 0;
 
-			u32	 temp_batch_index = 0;
-			auto batch_it		  = batch_map.find(batch_key);
+			bitmask_t<u32> surface_flags = 0;
+			surface_flags.set(shader_variant_flags_alpha_cutoff, is_alpha_cutoff);
+			surface_flags.set(shader_variant_flags_double_sided, mat.double_sided != 0);
+			surface_flags.set(shader_variant_flags_skinned, draw.skinning_index != UINT32_MAX);
 
-			if (batch_it != batch_map.end())
+			const u32 start_index	= alloc.index_offset + draw.start_index;
+			const u32 vertex_offset = alloc.vertex_offset + draw.start_vertex;
+
+			if (visible_main)
 			{
-				temp_batch_index = batch_it->second;
-				temp_batches[temp_batch_index].max_instances++;
+				if (wants_depth)
+				{
+					const render_resource_handle_t pso_handle = shader.find_pso(surface_flags.value() | shader_variant_flags_z_prepass);
+					const gfx_handle_t			   pipeline	  = pso_handle.is_null() ? gfx_handle_t{} : render_resources.get_shader_hw(pso_handle);
+
+					if (!pipeline.is_null())
+					{
+						u32 depth_bucket = 0;
+
+						if (!is_alpha_cutoff)
+						{
+							const f32 view_depth = -(view_mat[2] * world_center.x + view_mat[6] * world_center.y + view_mat[10] * world_center.z + view_mat[14]);
+							depth_bucket		 = quantize_depth_bucket(view_depth, safe_near, safe_far, near_bits);
+						}
+
+						depth_items.push_back({
+							.sort_key	   = make_depth_sort_key(is_alpha_cutoff, depth_bucket, pipeline, start_index),
+							.pipeline	   = pipeline,
+							.start_index   = start_index,
+							.vertex_offset = vertex_offset,
+							.index_count   = draw.index_count,
+							.draw_index	   = i,
+						});
+					}
+				}
+
+				if (wants_gbuffer)
+				{
+					const render_resource_handle_t pso_handle = shader.find_pso(surface_flags.value() | shader_variant_flags_gbuffer);
+					const gfx_handle_t			   pipeline	  = pso_handle.is_null() ? gfx_handle_t{} : render_resources.get_shader_hw(pso_handle);
+
+					if (!pipeline.is_null())
+					{
+						gbuffer_items.push_back({
+							.sort_key	   = make_gbuffer_sort_key(is_alpha_cutoff, pipeline, start_index),
+							.pipeline	   = pipeline,
+							.start_index   = start_index,
+							.vertex_offset = vertex_offset,
+							.index_count   = draw.index_count,
+							.draw_index	   = i,
+						});
+					}
+				}
 			}
-			else
+
+			if (wants_shadow)
 			{
-				temp_batch_index	 = static_cast<u32>(temp_batches.size());
-				batch_map[batch_key] = temp_batch_index;
+				const f32	 obj_radius			 = has_bounds ? math::sqrt(half_axis_x.magnitude_sqr() + half_axis_y.magnitude_sqr() + half_axis_z.magnitude_sqr()) : 0.0f;
+				gfx_handle_t shadow_pipeline	 = {};
+				bool		 shadow_pso_resolved = false;
 
-				temp_batches.push_back({
-					.bucket_index  = bucket_index,
-					.start_index   = resolved_start_index,
-					.vertex_offset = resolved_vertex_offset,
-					.index_count   = draw.index_count,
-					.max_instances = 1,
-				});
+				for (const shadow_light_group_t& group : _shadow_light_groups)
+				{
+					if (group.is_directional == 0 && has_bounds)
+					{
+						const vec3f_t delta	   = world_center - group.pos;
+						const f32	  max_dist = group.range + obj_radius;
 
-				_pso_buckets[bucket_index].batch_count++;
+						if (delta.magnitude_sqr() > max_dist * max_dist)
+							continue;
+					}
+
+					const u32 view_end = static_cast<u32>(group.view_offset) + static_cast<u32>(group.view_count);
+
+					for (u32 v = group.view_offset; v < view_end; ++v)
+					{
+						if (has_bounds && frustum_t::test(_shadow_cull_views[v].frustum, world_center, half_axis_x, half_axis_y, half_axis_z) == frustum_result::outside)
+							continue;
+
+						if (!shadow_pso_resolved)
+						{
+							shadow_pso_resolved						  = true;
+							const render_resource_handle_t pso_handle = shader.find_pso(surface_flags.value() | shader_variant_flags_z_prepass | shader_variant_flags_shadow_rendering);
+							shadow_pipeline							  = pso_handle.is_null() ? gfx_handle_t{} : render_resources.get_shader_hw(pso_handle);
+						}
+
+						if (shadow_pipeline.is_null())
+							break;
+
+						shadow_items.push_back({
+							.sort_key	   = make_shadow_sort_key(v, is_alpha_cutoff, shadow_pipeline, start_index),
+							.pipeline	   = shadow_pipeline,
+							.start_index   = start_index,
+							.vertex_offset = vertex_offset,
+							.index_count   = draw.index_count,
+							.draw_index	   = i,
+							.shadow_view   = static_cast<u16>(v),
+						});
+					}
+
+					if (shadow_pso_resolved && shadow_pipeline.is_null())
+						break;
+				}
 			}
-
-			resolved_draws.push_back({
-				.draw_index		  = i,
-				.temp_batch_index = temp_batch_index,
-				.vertex_offset	  = resolved_vertex_offset,
-			});
 		}
 
-		if (resolved_draws.empty())
+		const u32 total_instances = static_cast<u32>(depth_items.size() + gbuffer_items.size() + shadow_items.size());
+
+		if (total_instances == 0)
 			return;
 
-		u32 running_batch_offset = 0;
+		SFG_ASSERT(total_instances <= core.get_mesh_instance_max());
 
-		for (stock_world_renderer_v2_pso_bucket_t& bucket : _pso_buckets)
-		{
-			bucket.batch_offset = running_batch_offset;
-			running_batch_offset += bucket.batch_count;
-		}
+		buffer_t& mesh_instances_buffer = core.get_mesh_instances_buffer(frame_index);
+		auto*	  gpu_instances			= reinterpret_cast<stock_world_renderer_v2_gpu_mesh_instance_t*>(mesh_instances_buffer.get_mapped());
 
-		_batch_count = running_batch_offset;
-		SFG_ASSERT(_batch_count <= core.get_mesh_draw_max());
+		u32 instance_cursor = 0;
+		build_draw_batches(depth_items, snapshot, gpu_instances, instance_cursor, _depth_batches);
+		build_draw_batches(gbuffer_items, snapshot, gpu_instances, instance_cursor, _gbuffer_batches);
+		build_shadow_batches(shadow_items, snapshot, gpu_instances, instance_cursor, _shadow_batches, _shadow_views);
 
-		frame_vector_t<u32> bucket_cursors = {};
-		frame_vector_t<u32> temp_to_final  = {};
-		bucket_cursors.resize(_pso_buckets.size(), 0);
-		temp_to_final.resize(temp_batches.size(), 0);
-
-		buffer_t& indirect_args_buffer = core.get_indirect_args_buffer(frame_index);
-		auto*	  seeded_indirect	   = reinterpret_cast<stock_world_renderer_v2_gpu_indirect_draw_indexed_t*>(indirect_args_buffer.get_mapped());
-
-		u32 running_instance_offset = 0;
-
-		for (u32 i = 0; i < temp_batches.size(); ++i)
-		{
-			const temp_mesh_batch_t& batch			   = temp_batches[i];
-			const u32				 final_batch_index = _pso_buckets[batch.bucket_index].batch_offset + bucket_cursors[batch.bucket_index]++;
-			temp_to_final[i]						   = final_batch_index;
-
-			seeded_indirect[final_batch_index] = {
-				.draw_id				  = running_instance_offset,
-				.index_count_per_instance = batch.index_count,
-				.instance_count			  = 0,
-				.start_index_location	  = batch.start_index,
-				.base_vertex_location	  = 0,
-				.start_instance_location  = 0,
-			};
-
-			running_instance_offset += batch.max_instances;
-		}
-
-		SFG_ASSERT(running_instance_offset == resolved_draws.size());
-
-		buffer_t& cull_objects_buffer = core.get_cull_objects_buffer(frame_index);
-		auto*	  gpu_cull_objects	  = reinterpret_cast<stock_world_renderer_v2_gpu_cull_object_t*>(cull_objects_buffer.get_mapped());
-
-		for (u32 i = 0; i < resolved_draws.size(); ++i)
-		{
-			const resolved_mesh_draw_t&				   resolved = resolved_draws[i];
-			const stock_world_renderer_v2_mesh_draw_t& draw		= snapshot.mesh_draws[resolved.draw_index];
-			const vec3f_t							   center	= (draw.aabb.bounds_min + draw.aabb.bounds_max) * 0.5f;
-			const vec3f_t							   extents	= (draw.aabb.bounds_max - draw.aabb.bounds_min) * 0.5f;
-
-			u32 cull_flags = stock_world_renderer_v2_gpu_cull_object_flag_none;
-
-			if ((draw.flags & stock_world_renderer_v2_renderable_flag_world_space_aabb) != 0)
-				cull_flags |= stock_world_renderer_v2_gpu_cull_object_flag_world_space_aabb;
-
-			if ((draw.flags & stock_world_renderer_v2_renderable_flag_view_model) != 0)
-				cull_flags |= stock_world_renderer_v2_gpu_cull_object_flag_view_model | stock_world_renderer_v2_gpu_cull_object_flag_skip_culling;
-
-			if (draw.skinning_index != UINT32_MAX)
-				cull_flags |= stock_world_renderer_v2_gpu_cull_object_flag_skinned;
-
-			gpu_cull_objects[i] = {
-				.bounds_center	= center,
-				.entity_index	= draw.entity_index,
-				.bounds_extents = extents,
-				.material_index = draw.material_index,
-				.skinning_index = draw.skinning_index,
-				.vertex_offset	= resolved.vertex_offset,
-				.pass_mask		= draw.pass_mask,
-				.flags			= cull_flags,
-				.batch_index	= temp_to_final[resolved.temp_batch_index],
-			};
-		}
-
-		_cull_object_count = static_cast<u32>(resolved_draws.size());
-
-		cull_objects_buffer.copy_region(cmd, 0, sizeof(stock_world_renderer_v2_gpu_cull_object_t) * _cull_object_count);
-		indirect_args_buffer.copy_region(cmd, 0, sizeof(stock_world_renderer_v2_gpu_indirect_draw_indexed_t) * _batch_count);
+		_mesh_instance_count = instance_cursor;
+		mesh_instances_buffer.copy_region(cmd, 0, sizeof(stock_world_renderer_v2_gpu_mesh_instance_t) * _mesh_instance_count);
 	}
 
 	void stock_world_renderer_v2_prepare_t::prepare_scene_cbv(stock_world_renderer_v2_core_context_t& core, const stock_world_renderer_v2_snapshot_t& snapshot, const world_renderer_view_t& main_view, u8 frame_index)
@@ -577,23 +943,22 @@ namespace sfg
 		scene.views_buffer						  = core.get_views_buffer(frame_index).get_index();
 		scene.entities_buffer					  = core.get_entities_buffer(frame_index).get_index();
 		scene.materials_buffer					  = core.get_materials_buffer(frame_index).get_index();
-		scene.mesh_instances_buffer				  = core.get_mesh_instances_srv(frame_index);
+		scene.mesh_instances_buffer				  = core.get_mesh_instances_buffer(frame_index).get_index();
 		scene.static_vertices_buffer			  = mesh_context.get_static_vertices_srv();
 		scene.skinned_vertices_buffer			  = mesh_context.get_skinned_vertices_srv();
 		scene.bones_buffer						  = core.get_bones_buffer(frame_index).get_index();
 		scene.previous_entities_buffer			  = core.get_previous_entities_buffer(frame_index).get_index();
 		scene.previous_bones_buffer				  = core.get_previous_bones_buffer(frame_index).get_index();
-		scene.cull_objects_buffer				  = core.get_cull_objects_buffer(frame_index).get_index();
 		scene.main_view_index					  = 0;
-		scene.view_count						  = 1;
+		scene.view_count						  = 1u + static_cast<u32>(_shadow_views.size());
 		scene.entity_count						  = static_cast<u32>(snapshot.entities.size());
+		scene.shadow_views_buffer				  = core.get_shadow_context().get_shadow_views_buffer(frame_index).get_index();
 		scene.depth_texture						  = core.get_depth_texture_index(frame_index);
 		scene.gbuffer_albedo_texture			  = core.get_gbuffer_albedo_index(frame_index);
 		scene.gbuffer_normal_texture			  = core.get_gbuffer_normal_index(frame_index);
 		scene.gbuffer_orm_texture				  = core.get_gbuffer_orm_index(frame_index);
 		scene.gbuffer_emissive_texture			  = core.get_gbuffer_emissive_index(frame_index);
 		scene.brdf_lut_texture					  = render_resources.get_texture_gpu_index(render_resources.get_brdf_lut(), 0);
-		scene.cull_object_count					  = _cull_object_count;
 		scene.material_count					  = static_cast<u32>(snapshot.materials.size());
 		scene.gi.previous_view_proj				  = (!_motion_off && _history_valid) ? _previous_view_proj : main_view.view_proj;
 		scene.gi.size[0]						  = size.x;

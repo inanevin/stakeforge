@@ -4,7 +4,7 @@
     "asset_type": "shader",
     "sub_type": 20,
     "source_type": "file",
-    "source_relative": "shaders/sky/skybox_gradient.hlsl",
+    "source_relative": "shaders/stock_renderer/sky/skybox_gradient.hlsl",
     "cook_options": {
         "schema": "sfg.schema.shader",
         "type": 20,

@@ -44,7 +44,6 @@ namespace sfg
 		static constexpr shader_binding_t bindings[] = {
 			{stock_world_renderer_v2_shader_e::deferred_lighting, "shaders/stock_renderer/lighting/deferred_lighting.hlsl"_hs, 0},
 			{stock_world_renderer_v2_shader_e::deferred_lighting_gi, "shaders/stock_renderer/lighting/deferred_lighting.hlsl"_hs, 1},
-			{stock_world_renderer_v2_shader_e::frustum_cull, "shaders/stock_renderer/culling/frustum_cull.hlsl"_hs, 0},
 			{stock_world_renderer_v2_shader_e::clustered_light_culling, "shaders/stock_renderer/lighting/clustered_light_culling.hlsl"_hs, 0},
 			{stock_world_renderer_v2_shader_e::reflection_diffuse_sh, "shaders/stock_renderer/lighting/reflection_diffuse_sh.hlsl"_hs, 0},
 			{stock_world_renderer_v2_shader_e::reflection_specular_prefilter, "shaders/stock_renderer/lighting/reflection_specular_prefilter.hlsl"_hs, 0},
