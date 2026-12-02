@@ -23,9 +23,9 @@ in GAME-LINKING-EXCEPTION.md.
 #include "stock_renderer/sprite/particle_common.hlsl"
 #include "stock_renderer/lighting/fog.hlsl"
 
-#define SFG_V2_PARTICLE_VELOCITY_MIN_LENGTH 0.05
+#define SFG_PARTICLE_VELOCITY_MIN_LENGTH 0.05
 
-struct sfg_v2_particle_vs_output
+struct sfg_particle_vs_output
 {
 	float4 pos : SV_POSITION;
 	float2 uv : TEXCOORD0;
@@ -35,7 +35,7 @@ struct sfg_v2_particle_vs_output
 	nointerpolation uint entity_id : TEXCOORD3;
 };
 
-float2 sfg_v2_rotate_particle_position(float2 position, float angle)
+float2 sfg_rotate_particle_position(float2 position, float angle)
 {
 	float sine;
 	float cosine;
@@ -43,7 +43,7 @@ float2 sfg_v2_rotate_particle_position(float2 position, float angle)
 	return float2(position.x * cosine - position.y * sine, position.x * sine + position.y * cosine);
 }
 
-sfg_v2_particle_vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
+sfg_particle_vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
 {
 	static const float2 positions[6] = {
 		float2(-0.5, -0.5),
@@ -62,14 +62,14 @@ sfg_v2_particle_vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id 
 		float2(1.0, 1.0)
 	};
 
-	sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-	StructuredBuffer<sfg_v2_gpu_particle_emitter> emitters = sfg_get_ssbo<sfg_v2_gpu_particle_emitter>(scene.particle_emitters_buffer);
-	StructuredBuffer<sfg_v2_gpu_particle_instance> instances = sfg_get_ssbo<sfg_v2_gpu_particle_instance>(scene.particle_instances_buffer);
+	sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+	StructuredBuffer<sfg_gpu_particle_emitter> emitters = sfg_get_ssbo<sfg_gpu_particle_emitter>(scene.particle_emitters_buffer);
+	StructuredBuffer<sfg_gpu_particle_instance> instances = sfg_get_ssbo<sfg_gpu_particle_instance>(scene.particle_instances_buffer);
 
-	sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
-	sfg_v2_gpu_particle_emitter emitter = emitters[SFG_V2_DRAW_ID];
-	sfg_v2_gpu_particle_instance instance = instances[emitter.particle_offset + instance_id];
+	sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
+	sfg_gpu_particle_emitter emitter = emitters[SFG_DRAW_ID];
+	sfg_gpu_particle_instance instance = instances[emitter.particle_offset + instance_id];
 
 	float rotation = radians(instance.rotation);
 	float particle_length = instance.size;
@@ -94,7 +94,7 @@ sfg_v2_particle_vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id 
 
 			float stretched_length = instance.size + sqrt(speed_squared) * emitter.velocity_stretch;
 			float foreshortening = saturate(length(cross(motion_direction, view_direction)));
-			particle_length = max(instance.size * SFG_V2_PARTICLE_VELOCITY_MIN_LENGTH, stretched_length * foreshortening);
+			particle_length = max(instance.size * SFG_PARTICLE_VELOCITY_MIN_LENGTH, stretched_length * foreshortening);
 		}
 	}
 	else if (emitter.alignment == 2)
@@ -113,10 +113,10 @@ sfg_v2_particle_vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id 
 	}
 
 	float2 local_position = positions[vertex_id] * float2(instance.size * emitter.aspect, particle_length);
-	local_position = sfg_v2_rotate_particle_position(local_position, rotation);
+	local_position = sfg_rotate_particle_position(local_position, rotation);
 	float3 world_position = instance.position + axis_x * local_position.x + axis_y * local_position.y;
 
-	sfg_v2_particle_vs_output OUT;
+	sfg_particle_vs_output OUT;
 	OUT.pos = mul(view_data.view_proj, float4(world_position, 1.0));
 	OUT.uv = emitter.uv_start + uvs[vertex_id] * emitter.uv_size;
 	OUT.world_pos = world_position;
@@ -126,14 +126,14 @@ sfg_v2_particle_vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id 
 	return OUT;
 }
 
-float4 sfg_v2_eval_particle_pixel(sfg_v2_particle_vs_output IN, out sfg_v2_gpu_scene scene)
+float4 sfg_eval_particle_pixel(sfg_particle_vs_output IN, out sfg_gpu_scene scene)
 {
-	scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	StructuredBuffer<sfg_v2_gpu_material> materials = sfg_get_ssbo<sfg_v2_gpu_material>(scene.materials_buffer);
-	sfg_v2_gpu_material mat = materials[IN.material_index];
-	material_data mat_data = sfg_v2_get_cbv_non_uniform<material_data>(mat.parameter_buffer_index);
+	scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	StructuredBuffer<sfg_gpu_material> materials = sfg_get_ssbo<sfg_gpu_material>(scene.materials_buffer);
+	sfg_gpu_material mat = materials[IN.material_index];
+	material_data mat_data = sfg_get_cbv_non_uniform<material_data>(mat.parameter_buffer_index);
 
-	sfg_v2_particle_input particle_in;
+	sfg_particle_input particle_in;
 	particle_in.uv = IN.uv;
 	particle_in.world_pos = IN.world_pos;
 	particle_in.color = IN.color;
@@ -150,34 +150,34 @@ float4 sfg_v2_eval_particle_pixel(sfg_v2_particle_vs_output IN, out sfg_v2_gpu_s
 
 #ifdef USE_SELECTION
 
-float4 PSMain(sfg_v2_particle_vs_output IN) : SV_TARGET
+float4 PSMain(sfg_particle_vs_output IN) : SV_TARGET
 {
-	sfg_v2_gpu_scene scene;
-	sfg_v2_eval_particle_pixel(IN, scene);
+	sfg_gpu_scene scene;
+	sfg_eval_particle_pixel(IN, scene);
 	return float4(1.0, 1.0, 1.0, 1.0);
 }
 
 #elif defined(WRITE_ID)
 
-uint PSMain(sfg_v2_particle_vs_output IN) : SV_TARGET
+uint PSMain(sfg_particle_vs_output IN) : SV_TARGET
 {
-	sfg_v2_gpu_scene scene;
-	sfg_v2_eval_particle_pixel(IN, scene);
+	sfg_gpu_scene scene;
+	sfg_eval_particle_pixel(IN, scene);
 	return IN.entity_id;
 }
 
 #else
 
-float4 PSMain(sfg_v2_particle_vs_output IN) : SV_TARGET
+float4 PSMain(sfg_particle_vs_output IN) : SV_TARGET
 {
-	sfg_v2_gpu_scene scene;
-	float4 color = sfg_v2_eval_particle_pixel(IN, scene);
+	sfg_gpu_scene scene;
+	float4 color = sfg_eval_particle_pixel(IN, scene);
 
-	StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-	sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
+	StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+	sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
 
-	if ((view_data.flags & SFG_V2_VIEW_FLAG_SAMPLE_FOG) != 0)
-		color.rgb = sfg_v2_apply_fog(color.rgb, IN.world_pos, view_data.camera_pos.xyz, scene.fog);
+	if ((view_data.flags & SFG_VIEW_FLAG_SAMPLE_FOG) != 0)
+		color.rgb = sfg_apply_fog(color.rgb, IN.world_pos, view_data.camera_pos.xyz, scene.fog);
 
 	return color;
 }

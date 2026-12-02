@@ -43,7 +43,7 @@ struct material_data
 	float rotation_z;
 };
 
-float3 sfg_eval_sky(float3 direction, sfg_v2_gpu_material mat, material_data mat_data)
+float3 sfg_eval_sky(float3 direction, sfg_gpu_material mat, material_data mat_data)
 {
 	const float3 angles = -radians(float3(mat_data.rotation_x, mat_data.rotation_y, mat_data.rotation_z));
 	const float3 s = sin(angles);
@@ -55,7 +55,7 @@ float3 sfg_eval_sky(float3 direction, sfg_v2_gpu_material mat, material_data mat
 	sample_dir.yz = float2(c.x * sample_dir.y - s.x * sample_dir.z, s.x * sample_dir.y + c.x * sample_dir.z);
 
 	TextureCube cubemap = sfg_get_texture_non_uniform<TextureCube>(mat.texture_indices[0]);
-	SamplerState cubemap_sampler = sfg_v2_get_sampler_state_non_uniform(sfg_v2_get_material_sampler_index(mat, 0));
+	SamplerState cubemap_sampler = sfg_get_sampler_state_non_uniform(sfg_get_material_sampler_index(mat, 0));
 
 	uint width = 0;
 	uint height = 0;

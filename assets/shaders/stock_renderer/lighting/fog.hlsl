@@ -20,17 +20,17 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#ifndef SFG_V2_FOG_HLSL
-#define SFG_V2_FOG_HLSL
+#ifndef SFG_FOG_HLSL
+#define SFG_FOG_HLSL
 
 #include "stock_renderer/definitions/definitions.hlsl"
 
-static const uint SFG_V2_FOG_TYPE_LINEAR = 0u;
-static const uint SFG_V2_FOG_TYPE_EXPONENTIAL = 1u;
-static const uint SFG_V2_FOG_TYPE_EXPONENTIAL_SQUARED = 2u;
-static const uint SFG_V2_FOG_TYPE_EXPONENTIAL_HEIGHT = 3u;
+static const uint SFG_FOG_TYPE_LINEAR = 0u;
+static const uint SFG_FOG_TYPE_EXPONENTIAL = 1u;
+static const uint SFG_FOG_TYPE_EXPONENTIAL_SQUARED = 2u;
+static const uint SFG_FOG_TYPE_EXPONENTIAL_HEIGHT = 3u;
 
-float sfg_v2_evaluate_fog_amount(float3 world_position, float3 camera_position, sfg_v2_gpu_fog fog_data)
+float sfg_evaluate_fog_amount(float3 world_position, float3 camera_position, sfg_gpu_fog fog_data)
 {
 	const float3 camera_to_surface = world_position - camera_position;
 	const float surface_distance = length(camera_to_surface);
@@ -42,15 +42,15 @@ float sfg_v2_evaluate_fog_amount(float3 world_position, float3 camera_position, 
 
 	float fog_amount = 0.0;
 
-	if (fog_data.type == SFG_V2_FOG_TYPE_LINEAR)
+	if (fog_data.type == SFG_FOG_TYPE_LINEAR)
 	{
 		fog_amount = saturate(fog_distance / max(fog_data.distance_height.z - start_distance, 0.0001));
 	}
-	else if (fog_data.type == SFG_V2_FOG_TYPE_EXPONENTIAL)
+	else if (fog_data.type == SFG_FOG_TYPE_EXPONENTIAL)
 	{
 		fog_amount = 1.0 - exp(-fog_data.distance_height.x * fog_distance);
 	}
-	else if (fog_data.type == SFG_V2_FOG_TYPE_EXPONENTIAL_SQUARED)
+	else if (fog_data.type == SFG_FOG_TYPE_EXPONENTIAL_SQUARED)
 	{
 		const float extinction = fog_data.distance_height.x * fog_distance;
 		fog_amount = 1.0 - exp(-(extinction * extinction));
@@ -72,9 +72,9 @@ float sfg_v2_evaluate_fog_amount(float3 world_position, float3 camera_position, 
 	return min(saturate(fog_amount * fog_data.color_intensity.w), saturate(fog_data.max_opacity));
 }
 
-float3 sfg_v2_apply_fog(float3 scene_color, float3 world_position, float3 camera_position, sfg_v2_gpu_fog fog_data)
+float3 sfg_apply_fog(float3 scene_color, float3 world_position, float3 camera_position, sfg_gpu_fog fog_data)
 {
-	return lerp(scene_color, fog_data.color_intensity.rgb, sfg_v2_evaluate_fog_amount(world_position, camera_position, fog_data));
+	return lerp(scene_color, fog_data.color_intensity.rgb, sfg_evaluate_fog_amount(world_position, camera_position, fog_data));
 }
 
 #endif

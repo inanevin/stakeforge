@@ -22,9 +22,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "stock_renderer/definitions/definitions.hlsl"
 
-static const uint SFG_V2_DEBUG_TEXTURE_FLAG_DEPTH_TESTED  = 1u << 0;
-static const uint SFG_V2_DEBUG_TEXTURE_FLAG_LINEAR_SAMPLE = 1u << 1;
-static const float SFG_V2_DEBUG_TEXTURE_DEPTH_BIAS        = 0.00005;
+static const uint SFG_DEBUG_TEXTURE_FLAG_DEPTH_TESTED  = 1u << 0;
+static const uint SFG_DEBUG_TEXTURE_FLAG_LINEAR_SAMPLE = 1u << 1;
+static const float SFG_DEBUG_TEXTURE_DEPTH_BIAS        = 0.00005;
 
 struct vs_output
 {
@@ -55,12 +55,12 @@ vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
 		float2(1.0, 0.0)
 	};
 
-	const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-	StructuredBuffer<sfg_v2_gpu_debug_texture> texture_buffer = sfg_get_ssbo<sfg_v2_gpu_debug_texture>(scene.debug_textures_buffer);
+	const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+	StructuredBuffer<sfg_gpu_debug_texture> texture_buffer = sfg_get_ssbo<sfg_gpu_debug_texture>(scene.debug_textures_buffer);
 
-	const sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
-	const sfg_v2_gpu_debug_texture instance = texture_buffer[SFG_V2_DRAW_ID + instance_id];
+	const sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
+	const sfg_gpu_debug_texture instance = texture_buffer[SFG_DRAW_ID + instance_id];
 	float4 clip_position = mul(view_data.view_proj, float4(instance.position, 1.0));
 	float2 pixel_offset = positions[vertex_id] * instance.size_px + instance.screen_offset;
 	clip_position.xy += pixel_offset * float2(2.0 / view_data.viewport_size.x, -2.0 / view_data.viewport_size.y) * clip_position.w;
@@ -78,19 +78,19 @@ vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
 float4 PSMain(vs_output input) : SV_TARGET
 {
 	Texture2D tex = sfg_get_texture_non_uniform<Texture2D>(input.texture_index);
-	float4 color = (input.flags & SFG_V2_DEBUG_TEXTURE_FLAG_LINEAR_SAMPLE) != 0 ? tex.Sample(sfg_v2_smp_linear, input.uv) : tex.Sample(sfg_v2_smp_nearest, input.uv);
+	float4 color = (input.flags & SFG_DEBUG_TEXTURE_FLAG_LINEAR_SAMPLE) != 0 ? tex.Sample(sfg_smp_linear, input.uv) : tex.Sample(sfg_smp_nearest, input.uv);
 	color *= input.color;
 	clip(color.a - 0.001);
 
-	if ((input.flags & SFG_V2_DEBUG_TEXTURE_FLAG_DEPTH_TESTED) != 0)
+	if ((input.flags & SFG_DEBUG_TEXTURE_FLAG_DEPTH_TESTED) != 0)
 	{
-		const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-		StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-		const sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
+		const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+		StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+		const sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
 		Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(view_data.depth_texture_index);
 		float scene_depth = depth_texture.Load(int3(uint2(input.pos.xy), 0));
 
-		if (scene_depth > 0.000001 && input.pos.z + SFG_V2_DEBUG_TEXTURE_DEPTH_BIAS < scene_depth)
+		if (scene_depth > 0.000001 && input.pos.z + SFG_DEBUG_TEXTURE_DEPTH_BIAS < scene_depth)
 			discard;
 	}
 

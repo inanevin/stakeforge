@@ -33,7 +33,7 @@ struct material_data
 	float4 ground_color;
 };
 
-float3 sfg_eval_sky(float3 direction, sfg_v2_gpu_material mat, material_data mat_data)
+float3 sfg_eval_sky(float3 direction, sfg_gpu_material mat, material_data mat_data)
 {
 	const float horizon = direction.y;
 	return horizon >= 0.0

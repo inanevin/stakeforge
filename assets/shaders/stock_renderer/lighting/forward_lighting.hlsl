@@ -20,18 +20,18 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#ifndef SFG_V2_FORWARD_LIGHTING_HLSL
-#define SFG_V2_FORWARD_LIGHTING_HLSL
+#ifndef SFG_FORWARD_LIGHTING_HLSL
+#define SFG_FORWARD_LIGHTING_HLSL
 
 #include "stock_renderer/definitions/definitions.hlsl"
 #include "stock_renderer/lighting/light.hlsl"
 #include "stock_renderer/lighting/clustered_lighting.hlsl"
 #include "stock_renderer/lighting/fog.hlsl"
 
-float3 sfg_v2_evaluate_forward_lit(
-	sfg_v2_gpu_scene scene,
-	sfg_v2_gpu_view view_data,
-	sfg_v2_gpu_view main_view_data,
+float3 sfg_evaluate_forward_lit(
+	sfg_gpu_scene scene,
+	sfg_gpu_view view_data,
+	sfg_gpu_view main_view_data,
 	float2 screen_pos,
 	float3 world_pos,
 	float3 world_normal,
@@ -41,15 +41,15 @@ float3 sfg_v2_evaluate_forward_lit(
 	float metallic,
 	float3 emissive)
 {
-	StructuredBuffer<sfg_v2_gpu_light> light_buffer = sfg_get_ssbo<sfg_v2_gpu_light>(scene.lights_buffer);
-	StructuredBuffer<sfg_v2_gpu_shadow_view> shadow_buffer = sfg_get_ssbo<sfg_v2_gpu_shadow_view>(scene.shadow_views_buffer);
-	StructuredBuffer<sfg_v2_gpu_reflection_probe> reflection_probe_buffer = sfg_get_ssbo<sfg_v2_gpu_reflection_probe>(scene.reflection_probes_buffer);
-	StructuredBuffer<sfg_v2_gpu_light_cluster> cluster_buffer = sfg_get_ssbo<sfg_v2_gpu_light_cluster>(scene.cluster_buffer);
+	StructuredBuffer<sfg_gpu_light> light_buffer = sfg_get_ssbo<sfg_gpu_light>(scene.lights_buffer);
+	StructuredBuffer<sfg_gpu_shadow_view> shadow_buffer = sfg_get_ssbo<sfg_gpu_shadow_view>(scene.shadow_views_buffer);
+	StructuredBuffer<sfg_gpu_reflection_probe> reflection_probe_buffer = sfg_get_ssbo<sfg_gpu_reflection_probe>(scene.reflection_probes_buffer);
+	StructuredBuffer<sfg_gpu_light_cluster> cluster_buffer = sfg_get_ssbo<sfg_gpu_light_cluster>(scene.cluster_buffer);
 	StructuredBuffer<uint> cluster_light_indices = sfg_get_ssbo<uint>(scene.cluster_light_indices_buffer);
 
 	float view_depth = abs(mul(view_data.view, float4(world_pos, 1.0)).z);
-	uint cluster_index = view_data.cluster_buffer_offset + sfg_v2_get_light_cluster_index((uint2)screen_pos, view_depth, view_data.cluster_dims, view_data.cluster_depth);
-	sfg_v2_gpu_light_cluster cluster = cluster_buffer[cluster_index];
+	uint cluster_index = view_data.cluster_buffer_offset + sfg_get_light_cluster_index((uint2)screen_pos, view_depth, view_data.cluster_dims, view_data.cluster_depth);
+	sfg_gpu_light_cluster cluster = cluster_buffer[cluster_index];
 
 	surface_lighting_data surface;
 	surface.world_pos = world_pos;
@@ -73,11 +73,11 @@ float3 sfg_v2_evaluate_forward_lit(
 		cluster_light_indices,
 		cluster.light_offset,
 		cluster.light_count,
-		sfg_v2_smp_shadow,
-		sfg_v2_smp_shadow_cube,
-		sfg_v2_smp_linear).color;
+		sfg_smp_shadow,
+		sfg_smp_shadow_cube,
+		sfg_smp_linear).color;
 
-	if ((view_data.flags & SFG_V2_VIEW_FLAG_SAMPLE_REFLECTIONS) != 0)
+	if ((view_data.flags & SFG_VIEW_FLAG_SAMPLE_REFLECTIONS) != 0)
 	{
 		lighting += evaluate_reflection_probe_lighting(
 			surface,
@@ -86,13 +86,13 @@ float3 sfg_v2_evaluate_forward_lit(
 			scene.brdf_lut_texture,
 			0.0.xx,
 			false,
-			sfg_v2_smp_linear).color;
+			sfg_smp_linear).color;
 	}
 
 	float3 final_color = lighting + emissive;
 
-	if ((view_data.flags & SFG_V2_VIEW_FLAG_SAMPLE_FOG) != 0)
-		final_color = sfg_v2_apply_fog(final_color, world_pos, view_data.camera_pos.xyz, scene.fog);
+	if ((view_data.flags & SFG_VIEW_FLAG_SAMPLE_FOG) != 0)
+		final_color = sfg_apply_fog(final_color, world_pos, view_data.camera_pos.xyz, scene.fog);
 
 	return final_color;
 }

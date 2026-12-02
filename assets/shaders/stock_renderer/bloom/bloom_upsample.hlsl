@@ -28,8 +28,8 @@ in GAME-LINKING-EXCEPTION.md.
 [numthreads(8, 8, 1)]
 void CSMain(uint3 dtid : SV_DispatchThreadID)
 {
-	Texture2D<float4> src = sfg_get_texture<Texture2D<float4> >(SFG_V2_PASS0);
-	RWTexture2D<float4> dst = sfg_get_texture<RWTexture2D<float4> >(SFG_V2_PASS2);
+	Texture2D<float4> src = sfg_get_texture<Texture2D<float4> >(SFG_PASS0);
+	RWTexture2D<float4> dst = sfg_get_texture<RWTexture2D<float4> >(SFG_PASS2);
 
 	uint dst_w = 0;
 	uint dst_h = 0;
@@ -39,29 +39,29 @@ void CSMain(uint3 dtid : SV_DispatchThreadID)
 	if (p.x >= dst_w || p.y >= dst_h)
 		return;
 
-	const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
+	const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
 	const float2 uv = (float2(p) + 0.5) / float2(dst_w, dst_h);
 	const float x = scene.bloom.filter_radius;
 	const float y = scene.bloom.filter_radius;
 
-	float3 a = src.SampleLevel(sfg_v2_smp_linear, uv + float2(-x, +y), 0).rgb;
-	float3 b = src.SampleLevel(sfg_v2_smp_linear, uv + float2(0, +y), 0).rgb;
-	float3 c = src.SampleLevel(sfg_v2_smp_linear, uv + float2(+x, +y), 0).rgb;
+	float3 a = src.SampleLevel(sfg_smp_linear, uv + float2(-x, +y), 0).rgb;
+	float3 b = src.SampleLevel(sfg_smp_linear, uv + float2(0, +y), 0).rgb;
+	float3 c = src.SampleLevel(sfg_smp_linear, uv + float2(+x, +y), 0).rgb;
 
-	float3 d = src.SampleLevel(sfg_v2_smp_linear, uv + float2(-x, 0), 0).rgb;
-	float3 e = src.SampleLevel(sfg_v2_smp_linear, uv, 0).rgb;
-	float3 f = src.SampleLevel(sfg_v2_smp_linear, uv + float2(+x, 0), 0).rgb;
+	float3 d = src.SampleLevel(sfg_smp_linear, uv + float2(-x, 0), 0).rgb;
+	float3 e = src.SampleLevel(sfg_smp_linear, uv, 0).rgb;
+	float3 f = src.SampleLevel(sfg_smp_linear, uv + float2(+x, 0), 0).rgb;
 
-	float3 g = src.SampleLevel(sfg_v2_smp_linear, uv + float2(-x, -y), 0).rgb;
-	float3 h = src.SampleLevel(sfg_v2_smp_linear, uv + float2(0, -y), 0).rgb;
-	float3 i = src.SampleLevel(sfg_v2_smp_linear, uv + float2(+x, -y), 0).rgb;
+	float3 g = src.SampleLevel(sfg_smp_linear, uv + float2(-x, -y), 0).rgb;
+	float3 h = src.SampleLevel(sfg_smp_linear, uv + float2(0, -y), 0).rgb;
+	float3 i = src.SampleLevel(sfg_smp_linear, uv + float2(+x, -y), 0).rgb;
 
 	float3 up = (e * 4.0 + (b + d + f + h) * 2.0 + (a + c + g + i)) * (1.0 / 16.0);
 
-	if (SFG_V2_PASS1 != SFG_V2_INVALID_GPU_INDEX)
+	if (SFG_PASS1 != SFG_INVALID_GPU_INDEX)
 	{
-		Texture2D<float4> downsample = sfg_get_texture<Texture2D<float4> >(SFG_V2_PASS1);
-		up += downsample.SampleLevel(sfg_v2_smp_linear, uv, 0).rgb;
+		Texture2D<float4> downsample = sfg_get_texture<Texture2D<float4> >(SFG_PASS1);
+		up += downsample.SampleLevel(sfg_smp_linear, uv, 0).rgb;
 	}
 
 	dst[p] = float4(up, 1.0);

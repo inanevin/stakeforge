@@ -20,12 +20,12 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#ifndef SFG_V2_OBJECT_VERTEX_TRANSFORM_HLSL
-#define SFG_V2_OBJECT_VERTEX_TRANSFORM_HLSL
+#ifndef SFG_OBJECT_VERTEX_TRANSFORM_HLSL
+#define SFG_OBJECT_VERTEX_TRANSFORM_HLSL
 
 #include "stock_renderer/object/surface_common.hlsl"
 
-struct sfg_v2_mesh_vertex_result
+struct sfg_mesh_vertex_result
 {
 	float4 clip_pos;
 	float3 world_pos;
@@ -40,43 +40,43 @@ struct sfg_v2_mesh_vertex_result
 #endif
 };
 
-sfg_v2_mesh_vertex_result sfg_v2_transform_mesh_vertex(uint vertex_id, uint instance_id, bool compute_basis)
+sfg_mesh_vertex_result sfg_transform_mesh_vertex(uint vertex_id, uint instance_id, bool compute_basis)
 {
-	const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-	StructuredBuffer<sfg_v2_gpu_entity> entities = sfg_get_ssbo<sfg_v2_gpu_entity>(scene.entities_buffer);
-	StructuredBuffer<sfg_v2_gpu_mesh_instance> instances = sfg_get_ssbo<sfg_v2_gpu_mesh_instance>(scene.mesh_instances_buffer);
+	const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+	StructuredBuffer<sfg_gpu_entity> entities = sfg_get_ssbo<sfg_gpu_entity>(scene.entities_buffer);
+	StructuredBuffer<sfg_gpu_mesh_instance> instances = sfg_get_ssbo<sfg_gpu_mesh_instance>(scene.mesh_instances_buffer);
 
-	const sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
-	const sfg_v2_gpu_mesh_instance instance = instances[SFG_V2_DRAW_ID + instance_id];
-	const sfg_v2_gpu_entity entity = entities[instance.entity_index];
+	const sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
+	const sfg_gpu_mesh_instance instance = instances[SFG_DRAW_ID + instance_id];
+	const sfg_gpu_entity entity = entities[instance.entity_index];
 	const uint vertex_index = instance.vertex_offset + vertex_id;
 
 #ifdef USE_SKINNING
-	StructuredBuffer<sfg_v2_gpu_skinned_vertex> skinned_vertices = sfg_get_ssbo<sfg_v2_gpu_skinned_vertex>(scene.skinned_vertices_buffer);
-	const sfg_v2_gpu_skinned_vertex pulled = skinned_vertices[vertex_index];
+	StructuredBuffer<sfg_gpu_skinned_vertex> skinned_vertices = sfg_get_ssbo<sfg_gpu_skinned_vertex>(scene.skinned_vertices_buffer);
+	const sfg_gpu_skinned_vertex pulled = skinned_vertices[vertex_index];
 #else
-	StructuredBuffer<sfg_v2_gpu_vertex> static_vertices = sfg_get_ssbo<sfg_v2_gpu_vertex>(scene.static_vertices_buffer);
-	const sfg_v2_gpu_vertex pulled = static_vertices[vertex_index];
+	StructuredBuffer<sfg_gpu_vertex> static_vertices = sfg_get_ssbo<sfg_gpu_vertex>(scene.static_vertices_buffer);
+	const sfg_gpu_vertex pulled = static_vertices[vertex_index];
 #endif
 
-	const float4 unpacked_tangent = compute_basis ? sfg_v2_unpack_direction_10_10_10_2(pulled.tangent) : float4(1.0, 0.0, 0.0, 1.0);
+	const float4 unpacked_tangent = compute_basis ? sfg_unpack_direction_10_10_10_2(pulled.tangent) : float4(1.0, 0.0, 0.0, 1.0);
 
-	sfg_v2_vertex_data v;
+	sfg_vertex_data v;
 	v.local_pos = pulled.pos;
-	v.local_normal = compute_basis ? sfg_v2_unpack_direction_10_10_10_2(pulled.normal).xyz : float3(0.0, 1.0, 0.0);
+	v.local_normal = compute_basis ? sfg_unpack_direction_10_10_10_2(pulled.normal).xyz : float3(0.0, 1.0, 0.0);
 	v.local_tangent = unpacked_tangent.xyz;
 	v.uv = pulled.uv;
 
 #ifdef SFG_CUSTOM_VERTEX
-	StructuredBuffer<sfg_v2_gpu_material> materials = sfg_get_ssbo<sfg_v2_gpu_material>(scene.materials_buffer);
-	sfg_v2_gpu_material mat = materials[instance.material_index];
-	material_data mat_data = sfg_v2_get_cbv_non_uniform<material_data>(mat.parameter_buffer_index);
+	StructuredBuffer<sfg_gpu_material> materials = sfg_get_ssbo<sfg_gpu_material>(scene.materials_buffer);
+	sfg_gpu_material mat = materials[instance.material_index];
+	material_data mat_data = sfg_get_cbv_non_uniform<material_data>(mat.parameter_buffer_index);
 	sfg_modify_vertex(v, entity, mat, mat_data);
 #endif
 
 #if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
-	StructuredBuffer<sfg_v2_gpu_entity_previous> previous_entities = sfg_get_ssbo<sfg_v2_gpu_entity_previous>(scene.previous_entities_buffer);
+	StructuredBuffer<sfg_gpu_entity_previous> previous_entities = sfg_get_ssbo<sfg_gpu_entity_previous>(scene.previous_entities_buffer);
 	float4 previous_obj_pos = float4(v.local_pos, 1.0);
 #endif
 
@@ -85,10 +85,10 @@ sfg_v2_mesh_vertex_result sfg_v2_transform_mesh_vertex(uint vertex_id, uint inst
 	float3 obj_tan = v.local_tangent;
 
 #ifdef USE_SKINNING
-	StructuredBuffer<sfg_v2_gpu_bone> bones = sfg_get_ssbo<sfg_v2_gpu_bone>(scene.bones_buffer);
+	StructuredBuffer<sfg_gpu_bone> bones = sfg_get_ssbo<sfg_gpu_bone>(scene.bones_buffer);
 	float3 skinned_pos = float3(0.0, 0.0, 0.0);
 #if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
-	StructuredBuffer<sfg_v2_gpu_bone_previous> previous_bones = sfg_get_ssbo<sfg_v2_gpu_bone_previous>(scene.previous_bones_buffer);
+	StructuredBuffer<sfg_gpu_bone_previous> previous_bones = sfg_get_ssbo<sfg_gpu_bone_previous>(scene.previous_bones_buffer);
 	previous_obj_pos = 0.0;
 #endif
 	float3 skinned_normal = float3(0.0, 0.0, 0.0);
@@ -123,7 +123,7 @@ sfg_v2_mesh_vertex_result sfg_v2_transform_mesh_vertex(uint vertex_id, uint inst
 	const float3 world_pos = mul(entity.model, obj_pos);
 	const float4 clip_pos = mul(view_data.view_proj, float4(world_pos, 1.0));
 
-	sfg_v2_mesh_vertex_result result;
+	sfg_mesh_vertex_result result;
 	result.clip_pos = clip_pos;
 	result.world_pos = world_pos;
 	result.world_normal = float3(0.0, 1.0, 0.0);

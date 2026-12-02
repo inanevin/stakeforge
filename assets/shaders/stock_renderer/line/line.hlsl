@@ -31,9 +31,9 @@ struct material_data
 	float4 tint;
 };
 
-float4 sfg_eval_line(sfg_v2_line_input IN, sfg_v2_gpu_material mat, material_data mat_data)
+float4 sfg_eval_line(sfg_line_input IN, sfg_gpu_material mat, material_data mat_data)
 {
-	return sfg_v2_sample_material_tex2d(mat, 0, IN.uv) * mat_data.tint * IN.color;
+	return sfg_sample_material_tex2d(mat, 0, IN.uv) * mat_data.tint * IN.color;
 }
 
 #include "stock_renderer/line/line_pass.hlsl"

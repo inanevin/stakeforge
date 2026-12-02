@@ -41,24 +41,24 @@ struct material_data
 	uint2 emissive_tiling_offset;
 };
 
-float4 sample_albedo(float2 uv, sfg_v2_gpu_material mat, material_data mat_data)
+float4 sample_albedo(float2 uv, sfg_gpu_material mat, material_data mat_data)
 {
-	float2 albedo_uv = sfg_v2_transform_uv(uv, mat_data.albedo_tiling_offset);
-	return sfg_v2_sample_material_tex2d(mat, 0, albedo_uv) * mat_data.base_color_factor;
+	float2 albedo_uv = sfg_transform_uv(uv, mat_data.albedo_tiling_offset);
+	return sfg_sample_material_tex2d(mat, 0, albedo_uv) * mat_data.base_color_factor;
 }
 
-float sfg_eval_alpha_test(float2 uv, sfg_v2_gpu_material mat, material_data mat_data)
+float sfg_eval_alpha_test(float2 uv, sfg_gpu_material mat, material_data mat_data)
 {
 	return sample_albedo(uv, mat, mat_data).a - mat_data.alpha_cutoff;
 }
 
-sfg_v2_unlit_surface sfg_eval_surface(sfg_v2_surface_input IN, sfg_v2_gpu_material mat, material_data mat_data)
+sfg_unlit_surface sfg_eval_surface(sfg_surface_input IN, sfg_gpu_material mat, material_data mat_data)
 {
-	float2 emissive_uv = sfg_v2_transform_uv(IN.uv, mat_data.emissive_tiling_offset);
+	float2 emissive_uv = sfg_transform_uv(IN.uv, mat_data.emissive_tiling_offset);
 
-	sfg_v2_unlit_surface surface = sfg_v2_default_unlit_surface();
+	sfg_unlit_surface surface = sfg_default_unlit_surface();
 	surface.albedo = sample_albedo(IN.uv, mat, mat_data);
-	surface.emissive = sfg_v2_sample_material_tex2d(mat, 1, emissive_uv).rgb * mat_data.emissive_factor.rgb;
+	surface.emissive = sfg_sample_material_tex2d(mat, 1, emissive_uv).rgb * mat_data.emissive_factor.rgb;
 	surface.alpha_cutoff = mat_data.alpha_cutoff;
 	return surface;
 }

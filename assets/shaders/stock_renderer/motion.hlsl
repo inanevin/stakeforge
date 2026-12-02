@@ -20,10 +20,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#ifndef SFG_V2_MOTION_HLSL
-#define SFG_V2_MOTION_HLSL
+#ifndef SFG_MOTION_HLSL
+#define SFG_MOTION_HLSL
 
-float2 sfg_v2_get_motion_vector(float4 current_clip, float4 previous_clip)
+float2 sfg_get_motion_vector(float4 current_clip, float4 previous_clip)
 {
 	if (current_clip.w <= 0.0 || previous_clip.w <= 0.0)
 		return 0.0;

@@ -23,16 +23,16 @@ in GAME-LINKING-EXCEPTION.md.
 #include "stock_renderer/sprite/passes/sprite_vertex.hlsl"
 #include "stock_renderer/lighting/forward_lighting.hlsl"
 
-float4 PSMain(sfg_v2_sprite_vs_output IN) : SV_TARGET
+float4 PSMain(sfg_sprite_vs_output IN) : SV_TARGET
 {
-	sfg_v2_gpu_scene scene;
-	sfg_v2_sprite_surface surface = sfg_v2_eval_sprite_pixel(IN, scene);
+	sfg_gpu_scene scene;
+	sfg_sprite_surface surface = sfg_eval_sprite_pixel(IN, scene);
 
-	StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-	sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
-	sfg_v2_gpu_view main_view_data = views[scene.main_view_index];
+	StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+	sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
+	sfg_gpu_view main_view_data = views[scene.main_view_index];
 
-	float3 final_color = sfg_v2_evaluate_forward_lit(
+	float3 final_color = sfg_evaluate_forward_lit(
 		scene,
 		view_data,
 		main_view_data,

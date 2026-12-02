@@ -92,7 +92,7 @@ namespace sfg
 			switch (shader_type)
 			{
 			case shader_type_e::object_shader:
-				return object_shader_template == editor_object_shader_template_e::unlit ? COMMON_SHADERS "object/object_unlit.hlsl" : COMMON_SHADERS "object/object_lit.hlsl";
+				return object_shader_template == editor_object_shader_template_e::unlit ? COMMON_SHADERS "stock_renderer/object/object_unlit.hlsl" : COMMON_SHADERS "stock_renderer/object/object_lit.hlsl";
 			case shader_type_e::canvas_ui:
 				return COMMON_SHADERS "canvas/canvas_ui.hlsl";
 			case shader_type_e::canvas_ui_text:
@@ -100,19 +100,19 @@ namespace sfg
 			case shader_type_e::canvas_ui_texture:
 				return COMMON_SHADERS "canvas/canvas_ui_texture.hlsl";
 			case shader_type_e::skybox_shader:
-				return COMMON_SHADERS "sky/skybox_cube.hlsl";
+				return COMMON_SHADERS "stock_renderer/sky/skybox_cube.hlsl";
 			case shader_type_e::sprite_lit_shader:
-				return COMMON_SHADERS "sprite/sprite_lit.hlsl";
+				return COMMON_SHADERS "stock_renderer/sprite/sprite_lit.hlsl";
 			case shader_type_e::sprite_unlit_shader:
-				return COMMON_SHADERS "sprite/sprite_unlit.hlsl";
+				return COMMON_SHADERS "stock_renderer/sprite/sprite_unlit.hlsl";
 			case shader_type_e::line_shader:
-				return COMMON_SHADERS "line/line.hlsl";
+				return COMMON_SHADERS "stock_renderer/line/line.hlsl";
 			case shader_type_e::particle_shader:
-				return COMMON_SHADERS "sprite/particle.hlsl";
+				return COMMON_SHADERS "stock_renderer/sprite/particle.hlsl";
 			case shader_type_e::custom_shader:
 				return COMMON_SHADERS "custom/custom.hlsl";
 			default:
-				return COMMON_SHADERS "object/object_lit.hlsl";
+				return COMMON_SHADERS "stock_renderer/object/object_lit.hlsl";
 			}
 		}
 

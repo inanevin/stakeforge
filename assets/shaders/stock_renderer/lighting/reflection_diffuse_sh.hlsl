@@ -43,10 +43,10 @@ float radical_inverse_vdc(uint bits)
 [numthreads(THREAD_COUNT, 1, 1)]
 void CSMain(uint thread_index : SV_GroupIndex)
 {
-	TextureCube<float4> source = sfg_get_texture<TextureCube<float4> >(SFG_V2_PASS0);
-	RWStructuredBuffer<float4> destination = sfg_get_rws_buffer<float4>(SFG_V2_PASS1);
-	const uint coefficient_offset = SFG_V2_PASS2;
-	const uint sample_count = SFG_V2_PASS3;
+	TextureCube<float4> source = sfg_get_texture<TextureCube<float4> >(SFG_PASS0);
+	RWStructuredBuffer<float4> destination = sfg_get_rws_buffer<float4>(SFG_PASS1);
+	const uint coefficient_offset = SFG_PASS2;
+	const uint sample_count = SFG_PASS3;
 	float3 coefficients[COEFFICIENT_COUNT];
 
 	for (uint coefficient = 0; coefficient < COEFFICIENT_COUNT; ++coefficient)
@@ -58,7 +58,7 @@ void CSMain(uint thread_index : SV_GroupIndex)
 		const float radius = sqrt(max(1.0 - z * z, 0.0));
 		const float phi = 2.0 * PI * radical_inverse_vdc(sample_index);
 		const float3 direction = float3(radius * cos(phi), radius * sin(phi), z);
-		const float3 radiance = source.SampleLevel(sfg_v2_smp_linear, direction, 0.0).rgb;
+		const float3 radiance = source.SampleLevel(sfg_smp_linear, direction, 0.0).rgb;
 		const float basis[COEFFICIENT_COUNT] = {
 			0.282095,
 			0.488603 * direction.y,

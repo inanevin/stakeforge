@@ -33,7 +33,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/engine/engine_threads.hpp>
 #include <sfg/core/runtime/project/project_settings.hpp>
 #include <sfg/core/runtime/plugin/game_plugin_runtime.hpp>
-#include <sfg/core/runtime/world_renderer/stock_world_renderer_context.hpp>
 #include <sfg/core/runtime/world_renderer/world_renderer_view.hpp>
 #include <sfg/core/runtime/world_renderer/world_renderer_camera.hpp>
 #include <sfg/core/runtime/world_renderer/world_renderer_snapshot_timing.hpp>

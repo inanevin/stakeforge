@@ -26,16 +26,16 @@ in GAME-LINKING-EXCEPTION.md.
 [numthreads(8, 8, 1)]
 void CSMain(uint3 dispatch_id : SV_DispatchThreadID)
 {
-	const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	const sfg_v2_gpu_ssao params = sfg_get_cbv<sfg_v2_gpu_ssao>(scene.ssao_cbv);
+	const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	const sfg_gpu_ssao params = sfg_get_cbv<sfg_gpu_ssao>(scene.ssao_cbv);
 	if (any(dispatch_id.xy >= params.quarter_size))
 		return;
 
-	StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-	const sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
+	StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+	const sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
 
 	Texture2D<float> source = sfg_get_texture<Texture2D<float> >(view_data.depth_texture_index);
-	RWTexture2DArray<float> destination = sfg_get_texture<RWTexture2DArray<float> >(SFG_V2_PASS0);
+	RWTexture2DArray<float> destination = sfg_get_texture<RWTexture2DArray<float> >(SFG_PASS0);
 
 	const uint2 layer_offset = uint2(dispatch_id.z & 3, dispatch_id.z >> 2);
 	const uint2 full_pixel = dispatch_id.xy * 4 + layer_offset;

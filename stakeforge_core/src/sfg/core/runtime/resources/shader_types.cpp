@@ -77,10 +77,6 @@ namespace sfg
 						.name		  = "exposure_reduce",
 						.display_name = "Exposure Reduce",
 					},
-					{
-						.name		  = "frustum_cull",
-						.display_name = "Frustum Cull",
-					},
 				},
 			.type_id   = type_id_t<shader_type_e>::value,
 			.size	   = sizeof(shader_type_e),

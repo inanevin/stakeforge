@@ -27,8 +27,8 @@ groupshared uint histogram[256];
 [numthreads(16, 16, 1)]
 void CSMain(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex)
 {
-	RWTexture2D<uint> output = sfg_get_texture<RWTexture2D<uint> >(SFG_V2_PASS0);
-	if (SFG_V2_PASS1 != 0)
+	RWTexture2D<uint> output = sfg_get_texture<RWTexture2D<uint> >(SFG_PASS0);
+	if (SFG_PASS1 != 0)
 	{
 		output[uint2(lane, 0)] = 0;
 		return;
@@ -37,7 +37,7 @@ void CSMain(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex)
 	histogram[lane] = 0;
 	GroupMemoryBarrierWithGroupSync();
 
-	const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
+	const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
 	Texture2D<float4> input = sfg_get_texture<Texture2D<float4> >(scene.lighting_texture);
 	uint width = 0;
 	uint height = 0;

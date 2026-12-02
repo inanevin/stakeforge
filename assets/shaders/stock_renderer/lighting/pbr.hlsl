@@ -20,8 +20,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#ifndef SFG_V2_PBR_HLSL
-#define SFG_V2_PBR_HLSL
+#ifndef SFG_PBR_HLSL
+#define SFG_PBR_HLSL
 
 struct lighting_result
 {

@@ -36,10 +36,10 @@ struct ps_output
 #endif
 };
 
-ps_output PSMain(sfg_v2_sprite_vs_output IN)
+ps_output PSMain(sfg_sprite_vs_output IN)
 {
-	sfg_v2_gpu_scene scene;
-	sfg_v2_sprite_surface surface = sfg_v2_eval_sprite_pixel(IN, scene);
+	sfg_gpu_scene scene;
+	sfg_sprite_surface surface = sfg_eval_sprite_pixel(IN, scene);
 
 	if (surface.color.a < surface.alpha_cutoff)
 		discard;
@@ -50,7 +50,7 @@ ps_output PSMain(sfg_v2_sprite_vs_output IN)
 	OUT.rt2 = float4(1.0, 1.0, 0.0, 0.0);
 	OUT.rt3 = float4(0.0, 0.0, 0.0, 1.0);
 #ifdef SFG_GI_FEEDBACK
-	OUT.motion = sfg_v2_get_motion_vector(IN.current_clip, IN.previous_clip);
+	OUT.motion = sfg_get_motion_vector(IN.current_clip, IN.previous_clip);
 #endif
 	return OUT;
 }

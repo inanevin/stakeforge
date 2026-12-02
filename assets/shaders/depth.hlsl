@@ -24,12 +24,6 @@
 //  in GAME-LINKING-EXCEPTION.md.
 // -------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-float linearize_depth(float depth, float nearZ, float farZ) 
-{
-    float z = (1.0 - depth) * 2.0 - 1.0; // reverse z flip
-    return (2.0 * nearZ * farZ) / (farZ + nearZ - z * (farZ - nearZ));
-}
-
 static float3 reconstruct_world_position(float2 uv, float device_depth, float4x4 inv_view_proj)
 {
     // NDC y is Y up, uv Y is Y down.

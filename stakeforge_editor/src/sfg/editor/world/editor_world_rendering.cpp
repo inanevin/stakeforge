@@ -372,7 +372,7 @@ namespace sfg
 
 		const gpu_index_t obj_constants[3] = {source_texture_index, selection_texture_index, depth_texture_index};
 
-		backend.cmd_bind_constants(cmd, {.data = obj_constants, .offset = constant_obj0, .count = 3, .param_index = 0});
+		backend.cmd_bind_constants(cmd, {.data = obj_constants, .offset = constant_rp1, .count = 3, .param_index = 0});
 		backend.cmd_bind_pipeline(cmd, {.pipeline = ctx.get_composite_shader()});
 		backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
 
@@ -425,7 +425,7 @@ namespace sfg
 				{
 					const u32 obj_constants[2] = {axis, EDITOR_WORLD_GIZMO_ROTATION_ORIENTATION_SCALE};
 
-					backend.cmd_bind_constants(cmd, {.data = obj_constants, .offset = constant_obj0, .count = 2, .param_index = 0});
+					backend.cmd_bind_constants(cmd, {.data = obj_constants, .offset = constant_rp1, .count = 2, .param_index = 0});
 					backend.cmd_draw_indexed_instanced(cmd,
 													   {
 														   .index_count_per_instance = orientation_mesh.index_count,
@@ -446,7 +446,7 @@ namespace sfg
 				{
 					const u32 obj_constants[2] = {plane, EDITOR_WORLD_GIZMO_SCALE_FULL};
 
-					backend.cmd_bind_constants(cmd, {.data = obj_constants, .offset = constant_obj0, .count = 2, .param_index = 0});
+					backend.cmd_bind_constants(cmd, {.data = obj_constants, .offset = constant_rp1, .count = 2, .param_index = 0});
 					backend.cmd_draw_indexed_instanced(cmd,
 													   {
 														   .index_count_per_instance = plane_mesh.index_count,
@@ -462,7 +462,7 @@ namespace sfg
 			{
 				const u32 obj_constants[2] = {axis, EDITOR_WORLD_GIZMO_SCALE_FULL};
 
-				backend.cmd_bind_constants(cmd, {.data = obj_constants, .offset = constant_obj0, .count = 2, .param_index = 0});
+				backend.cmd_bind_constants(cmd, {.data = obj_constants, .offset = constant_rp1, .count = 2, .param_index = 0});
 				backend.cmd_draw_indexed_instanced(cmd,
 												   {
 													   .index_count_per_instance = mesh.index_count,
@@ -481,7 +481,7 @@ namespace sfg
 
 				const u32 obj_constants[2] = {static_cast<u32>(editor_gizmo_axis_e::central), EDITOR_WORLD_GIZMO_SCALE_FULL};
 
-				backend.cmd_bind_constants(cmd, {.data = obj_constants, .offset = constant_obj0, .count = 2, .param_index = 0});
+				backend.cmd_bind_constants(cmd, {.data = obj_constants, .offset = constant_rp1, .count = 2, .param_index = 0});
 				backend.cmd_draw_indexed_instanced(cmd,
 												   {
 													   .index_count_per_instance = central_mesh.index_count,

@@ -36,7 +36,7 @@ struct vs_output
 
 vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
 {
-	sfg_v2_mesh_vertex_result v = sfg_v2_transform_mesh_vertex(vertex_id, instance_id, true);
+	sfg_mesh_vertex_result v = sfg_transform_mesh_vertex(vertex_id, instance_id, true);
 
 	vs_output OUT;
 	OUT.pos = v.clip_pos;
@@ -51,16 +51,16 @@ vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
 
 float4 PSMain(vs_output IN, bool is_front_face : SV_IsFrontFace) : SV_TARGET
 {
-	sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-	StructuredBuffer<sfg_v2_gpu_material> materials = sfg_get_ssbo<sfg_v2_gpu_material>(scene.materials_buffer);
+	sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+	StructuredBuffer<sfg_gpu_material> materials = sfg_get_ssbo<sfg_gpu_material>(scene.materials_buffer);
 
-	sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
-	sfg_v2_gpu_view main_view_data = views[scene.main_view_index];
-	sfg_v2_gpu_material mat = materials[IN.material_index];
-	material_data mat_data = sfg_v2_get_cbv_non_uniform<material_data>(mat.parameter_buffer_index);
+	sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
+	sfg_gpu_view main_view_data = views[scene.main_view_index];
+	sfg_gpu_material mat = materials[IN.material_index];
+	material_data mat_data = sfg_get_cbv_non_uniform<material_data>(mat.parameter_buffer_index);
 
-	sfg_v2_surface_input surface_in;
+	sfg_surface_input surface_in;
 	surface_in.world_pos = IN.world_pos;
 	surface_in.world_normal = IN.world_norm;
 	surface_in.world_tangent = IN.world_tan;
@@ -68,14 +68,14 @@ float4 PSMain(vs_output IN, bool is_front_face : SV_IsFrontFace) : SV_TARGET
 	surface_in.uv = IN.uv;
 	surface_in.is_front_face = is_front_face;
 
-	sfg_v2_lit_surface surface = sfg_eval_surface(surface_in, mat, mat_data);
+	sfg_lit_surface surface = sfg_eval_surface(surface_in, mat, mat_data);
 
 #ifdef USE_ALPHA_CUTOFF
 	if (surface.albedo.a < surface.alpha_cutoff)
 		discard;
 #endif
 
-	float3 final_color = sfg_v2_evaluate_forward_lit(
+	float3 final_color = sfg_evaluate_forward_lit(
 		scene,
 		view_data,
 		main_view_data,

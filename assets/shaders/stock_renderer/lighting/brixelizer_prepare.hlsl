@@ -26,13 +26,13 @@ in GAME-LINKING-EXCEPTION.md.
 [numthreads(8, 8, 1)]
 void CSMain(uint3 thread_id : SV_DispatchThreadID)
 {
-	const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
+	const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
 	if (any(thread_id.xy >= scene.gi.size))
 		return;
 
 	Texture2D<float4> packed_normal = sfg_get_texture<Texture2D<float4> >(scene.gbuffer_normal_texture);
-	RWTexture2D<float4> normals = sfg_get_texture<RWTexture2D<float4> >(SFG_V2_PASS0);
-	RWTexture2D<float4> history_light = sfg_get_texture<RWTexture2D<float4> >(SFG_V2_PASS1);
+	RWTexture2D<float4> normals = sfg_get_texture<RWTexture2D<float4> >(SFG_PASS0);
+	RWTexture2D<float4> history_light = sfg_get_texture<RWTexture2D<float4> >(SFG_PASS1);
 	const uint2 pixel = thread_id.xy;
 	normals[pixel] = float4(oct_decode(packed_normal.Load(int3(pixel, 0)).xy), 1.0);
 	if (scene.gi.reset_history != 0)

@@ -20,13 +20,13 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#ifndef SFG_V2_SPRITE_COMMON_HLSL
-#define SFG_V2_SPRITE_COMMON_HLSL
+#ifndef SFG_SPRITE_COMMON_HLSL
+#define SFG_SPRITE_COMMON_HLSL
 
 #include "stock_renderer/definitions/definitions.hlsl"
 #include "normal.hlsl"
 
-struct sfg_v2_sprite_input
+struct sfg_sprite_input
 {
 	float2 uv;
 	float3 world_pos;
@@ -35,24 +35,24 @@ struct sfg_v2_sprite_input
 	uint is_linear_sample;
 };
 
-struct sfg_v2_sprite_surface
+struct sfg_sprite_surface
 {
 	float4 color;
 	float alpha_cutoff;
 };
 
-sfg_v2_sprite_surface sfg_v2_default_sprite_surface()
+sfg_sprite_surface sfg_default_sprite_surface()
 {
-	sfg_v2_sprite_surface s;
+	sfg_sprite_surface s;
 	s.color = float4(1.0, 1.0, 1.0, 1.0);
 	s.alpha_cutoff = 0.5;
 	return s;
 }
 
-float4 sfg_v2_sample_sprite_texture(sfg_v2_sprite_input IN)
+float4 sfg_sample_sprite_texture(sfg_sprite_input IN)
 {
 	Texture2D tex = sfg_get_texture_non_uniform<Texture2D>(IN.texture_index);
-	return IN.is_linear_sample != 0 ? tex.Sample(sfg_v2_smp_linear, IN.uv) : tex.Sample(sfg_v2_smp_nearest, IN.uv);
+	return IN.is_linear_sample != 0 ? tex.Sample(sfg_smp_linear, IN.uv) : tex.Sample(sfg_smp_nearest, IN.uv);
 }
 
 #endif

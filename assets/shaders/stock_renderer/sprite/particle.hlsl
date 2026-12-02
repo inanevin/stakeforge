@@ -31,9 +31,9 @@ struct material_data
 	float4 tint;
 };
 
-float4 sfg_eval_particle(sfg_v2_particle_input IN, sfg_v2_gpu_material mat, material_data mat_data)
+float4 sfg_eval_particle(sfg_particle_input IN, sfg_gpu_material mat, material_data mat_data)
 {
-	return sfg_v2_sample_material_tex2d(mat, 0, IN.uv) * IN.color * mat_data.tint;
+	return sfg_sample_material_tex2d(mat, 0, IN.uv) * IN.color * mat_data.tint;
 }
 
 #include "stock_renderer/sprite/particle_pass.hlsl"

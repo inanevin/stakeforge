@@ -27,15 +27,15 @@ groupshared uint bins[256];
 [numthreads(256, 1, 1)]
 void CSMain(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex)
 {
-	Texture2D<uint> histogram = sfg_get_texture<Texture2D<uint> >(SFG_V2_PASS0);
+	Texture2D<uint> histogram = sfg_get_texture<Texture2D<uint> >(SFG_PASS0);
 	bins[lane] = histogram.Load(int3(lane, 0, 0));
 	GroupMemoryBarrierWithGroupSync();
 	if (lane != 0)
 		return;
 
-	const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	ConstantBuffer<sfg_v2_gpu_exposure> data = sfg_get_cbv<sfg_v2_gpu_exposure>(scene.exposure_cbv);
-	RWTexture2D<float> output = sfg_get_texture<RWTexture2D<float> >(SFG_V2_PASS1);
+	const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	ConstantBuffer<sfg_gpu_exposure> data = sfg_get_cbv<sfg_gpu_exposure>(scene.exposure_cbv);
+	RWTexture2D<float> output = sfg_get_texture<RWTexture2D<float> >(SFG_PASS1);
 
 	float count = 0.0;
 	for (uint i = 1; i < 256; ++i)

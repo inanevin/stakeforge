@@ -43,9 +43,9 @@ struct vs_output
 vs_output VSMain(vs_input input)
 {
 	vs_output output = (vs_output)0;
-	const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-	const sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
+	const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+	const sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
 
 	if (input.mode < 0.5)
 	{
@@ -69,16 +69,16 @@ vs_output VSMain(vs_input input)
 
 float4 PSMain(vs_output input) : SV_TARGET
 {
-	Texture2D atlas = sfg_get_texture<Texture2D>(SFG_V2_PASS0);
-	float coverage = atlas.SampleLevel(sfg_v2_smp_nearest, input.uv, 0).r;
+	Texture2D atlas = sfg_get_texture<Texture2D>(SFG_PASS0);
+	float coverage = atlas.SampleLevel(sfg_smp_nearest, input.uv, 0).r;
 
 	clip(coverage - 0.001);
 
 	if (input.mode > 0.5 && input.mode < 1.5)
 	{
-		const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-		StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-		const sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
+		const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+		StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+		const sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
 		Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(view_data.depth_texture_index);
 		float scene_depth = depth_texture.Load(int3(uint2(input.pos.xy), 0));
 

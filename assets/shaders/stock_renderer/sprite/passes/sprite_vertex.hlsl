@@ -20,12 +20,12 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#ifndef SFG_V2_SPRITE_VERTEX_HLSL
-#define SFG_V2_SPRITE_VERTEX_HLSL
+#ifndef SFG_SPRITE_VERTEX_HLSL
+#define SFG_SPRITE_VERTEX_HLSL
 
 #include "stock_renderer/sprite/sprite_common.hlsl"
 
-struct sfg_v2_sprite_vs_output
+struct sfg_sprite_vs_output
 {
 	float4 pos : SV_POSITION;
 #if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
@@ -41,7 +41,7 @@ struct sfg_v2_sprite_vs_output
 	nointerpolation uint material_index : TEXCOORD8;
 };
 
-sfg_v2_sprite_vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
+sfg_sprite_vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
 {
 	static const float2 positions[6] = {
 		float2(-0.5, -0.5),
@@ -60,22 +60,22 @@ sfg_v2_sprite_vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : 
 		float2(1.0, 1.0)
 	};
 
-	sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-	StructuredBuffer<sfg_v2_gpu_entity> entities = sfg_get_ssbo<sfg_v2_gpu_entity>(scene.entities_buffer);
-	StructuredBuffer<sfg_v2_gpu_sprite_instance> instances = sfg_get_ssbo<sfg_v2_gpu_sprite_instance>(scene.sprite_instances_buffer);
+	sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+	StructuredBuffer<sfg_gpu_entity> entities = sfg_get_ssbo<sfg_gpu_entity>(scene.entities_buffer);
+	StructuredBuffer<sfg_gpu_sprite_instance> instances = sfg_get_ssbo<sfg_gpu_sprite_instance>(scene.sprite_instances_buffer);
 
-	sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
-	sfg_v2_gpu_sprite_instance instance = instances[SFG_V2_DRAW_ID + instance_id];
-	sfg_v2_gpu_entity entity = entities[instance.entity_index];
+	sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
+	sfg_gpu_sprite_instance instance = instances[SFG_DRAW_ID + instance_id];
+	sfg_gpu_entity entity = entities[instance.entity_index];
 
 	float2 local_position = positions[vertex_id] * instance.size;
 	float3 world_position = mul(entity.model, float4(local_position, 0.0, 1.0));
 
-	sfg_v2_sprite_vs_output OUT;
+	sfg_sprite_vs_output OUT;
 	OUT.pos = mul(view_data.view_proj, float4(world_position, 1.0));
 #if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
-	StructuredBuffer<sfg_v2_gpu_entity_previous> previous_entities = sfg_get_ssbo<sfg_v2_gpu_entity_previous>(scene.previous_entities_buffer);
+	StructuredBuffer<sfg_gpu_entity_previous> previous_entities = sfg_get_ssbo<sfg_gpu_entity_previous>(scene.previous_entities_buffer);
 	float3 previous_world_pos = mul(previous_entities[instance.entity_index].model, float4(local_position, 0.0, 1.0));
 	OUT.current_clip = OUT.pos;
 	OUT.previous_clip = scene.gi.reset_history != 0 ? OUT.pos : mul(scene.gi.previous_view_proj, float4(previous_world_pos, 1.0));
@@ -90,21 +90,21 @@ sfg_v2_sprite_vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : 
 	return OUT;
 }
 
-sfg_v2_sprite_surface sfg_v2_eval_sprite_pixel(sfg_v2_sprite_vs_output IN, out sfg_v2_gpu_scene scene)
+sfg_sprite_surface sfg_eval_sprite_pixel(sfg_sprite_vs_output IN, out sfg_gpu_scene scene)
 {
-	scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	StructuredBuffer<sfg_v2_gpu_material> materials = sfg_get_ssbo<sfg_v2_gpu_material>(scene.materials_buffer);
-	sfg_v2_gpu_material mat = materials[IN.material_index];
-	material_data mat_data = sfg_v2_get_cbv_non_uniform<material_data>(mat.parameter_buffer_index);
+	scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	StructuredBuffer<sfg_gpu_material> materials = sfg_get_ssbo<sfg_gpu_material>(scene.materials_buffer);
+	sfg_gpu_material mat = materials[IN.material_index];
+	material_data mat_data = sfg_get_cbv_non_uniform<material_data>(mat.parameter_buffer_index);
 
-	sfg_v2_sprite_input sprite_in;
+	sfg_sprite_input sprite_in;
 	sprite_in.uv = IN.uv;
 	sprite_in.world_pos = IN.world_pos;
 	sprite_in.world_normal = IN.world_normal;
 	sprite_in.texture_index = IN.texture_index;
 	sprite_in.is_linear_sample = IN.is_linear_sample;
 
-	sfg_v2_sprite_surface surface = sfg_eval_sprite(sprite_in, mat, mat_data);
+	sfg_sprite_surface surface = sfg_eval_sprite(sprite_in, mat, mat_data);
 	clip(surface.color.a - 0.001);
 	return surface;
 }

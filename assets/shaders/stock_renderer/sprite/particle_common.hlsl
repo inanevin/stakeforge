@@ -20,12 +20,12 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#ifndef SFG_V2_PARTICLE_COMMON_HLSL
-#define SFG_V2_PARTICLE_COMMON_HLSL
+#ifndef SFG_PARTICLE_COMMON_HLSL
+#define SFG_PARTICLE_COMMON_HLSL
 
 #include "stock_renderer/definitions/definitions.hlsl"
 
-struct sfg_v2_particle_input
+struct sfg_particle_input
 {
 	float2 uv;
 	float3 world_pos;

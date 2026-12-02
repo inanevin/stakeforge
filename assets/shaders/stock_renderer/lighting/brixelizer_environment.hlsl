@@ -23,7 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "stock_renderer/definitions/definitions.hlsl"
 #include "cubemap.hlsl"
 
-struct sfg_v2_brixelizer_env_params
+struct sfg_brixelizer_env_params
 {
 	float4 row0;
 	float4 row1;
@@ -37,7 +37,7 @@ struct sfg_v2_brixelizer_env_params
 [numthreads(8, 8, 1)]
 void CSMain(uint3 thread_id : SV_DispatchThreadID)
 {
-	const sfg_v2_brixelizer_env_params params = sfg_get_cbv<sfg_v2_brixelizer_env_params>(SFG_V2_PASS0);
+	const sfg_brixelizer_env_params params = sfg_get_cbv<sfg_brixelizer_env_params>(SFG_PASS0);
 	TextureCube<float4> source = sfg_get_texture<TextureCube<float4> >(params.source_texture);
 	RWTexture2DArray<float4> destination = sfg_get_texture<RWTexture2DArray<float4> >(params.destination_texture);
 
@@ -53,5 +53,5 @@ void CSMain(uint3 thread_id : SV_DispatchThreadID)
 	const float3 direction = cubemap_direction(thread_id.z, (float2(thread_id.xy) + 0.5) / float(size));
 	const float3 source_direction = float3(dot(params.row0.xyz, direction), dot(params.row1.xyz, direction), dot(params.row2.xyz, direction));
 
-	destination[thread_id] = float4(source.SampleLevel(sfg_v2_smp_linear, source_direction, params.mip_level).rgb, 1.0);
+	destination[thread_id] = float4(source.SampleLevel(sfg_smp_linear, source_direction, params.mip_level).rgb, 1.0);
 }

@@ -33,7 +33,7 @@ struct vs_output
 
 vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
 {
-	sfg_v2_mesh_vertex_result v = sfg_v2_transform_mesh_vertex(vertex_id, instance_id, false);
+	sfg_mesh_vertex_result v = sfg_transform_mesh_vertex(vertex_id, instance_id, false);
 
 	vs_output OUT;
 	OUT.pos = v.clip_pos;
@@ -47,10 +47,10 @@ vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
 #ifdef USE_ALPHA_CUTOFF
 void PSMain(vs_output IN)
 {
-	sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	StructuredBuffer<sfg_v2_gpu_material> materials = sfg_get_ssbo<sfg_v2_gpu_material>(scene.materials_buffer);
-	sfg_v2_gpu_material mat = materials[IN.material_index];
-	material_data mat_data = sfg_v2_get_cbv_non_uniform<material_data>(mat.parameter_buffer_index);
+	sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	StructuredBuffer<sfg_gpu_material> materials = sfg_get_ssbo<sfg_gpu_material>(scene.materials_buffer);
+	sfg_gpu_material mat = materials[IN.material_index];
+	material_data mat_data = sfg_get_cbv_non_uniform<material_data>(mat.parameter_buffer_index);
 
 	if (sfg_eval_alpha_test(IN.uv, mat, mat_data) < 0.0)
 		discard;

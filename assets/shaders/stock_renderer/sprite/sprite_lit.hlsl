@@ -31,10 +31,10 @@ struct material_data
 	float alpha_cutoff;
 };
 
-sfg_v2_sprite_surface sfg_eval_sprite(sfg_v2_sprite_input IN, sfg_v2_gpu_material mat, material_data mat_data)
+sfg_sprite_surface sfg_eval_sprite(sfg_sprite_input IN, sfg_gpu_material mat, material_data mat_data)
 {
-	sfg_v2_sprite_surface surface = sfg_v2_default_sprite_surface();
-	surface.color = sfg_v2_sample_sprite_texture(IN) * mat_data.tint;
+	sfg_sprite_surface surface = sfg_default_sprite_surface();
+	surface.color = sfg_sample_sprite_texture(IN) * mat_data.tint;
 	surface.alpha_cutoff = mat_data.alpha_cutoff;
 	return surface;
 }

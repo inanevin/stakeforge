@@ -58,9 +58,9 @@ float4 PSMain(vs_output input) : SV_TARGET
 	editor_world_render_data data = sfg_get_cbv<editor_world_render_data>(sfg_constant_rp0);
 	int2 pixel = int2(input.pos.xy);
 	float4 color = float4(0.0, 0.0, 0.0, 1.0);
-	if (sfg_constant_obj0 != 0xFFFFFFFF)
+	if (sfg_constant_rp1 != 0xFFFFFFFF)
 	{
-		Texture2D source = sfg_get_texture<Texture2D>(sfg_constant_obj0);
+		Texture2D source = sfg_get_texture<Texture2D>(sfg_constant_rp1);
 		color = source.Load(int3(pixel, 0));
 	}
 	if (data.camera_grid.w > 0.0 && data.grid_params.z > 0.0)
@@ -79,9 +79,9 @@ float4 PSMain(vs_output input) : SV_TARGET
 			float4 plane_clip = mul(data.proj, float4(view_origin + view_ray * ray_distance, 1.0));
 			float plane_depth = plane_clip.z / plane_clip.w;
 			float scene_depth = 0.0;
-			if (sfg_constant_obj2 != 0xFFFFFFFF)
+			if (sfg_constant_rp3 != 0xFFFFFFFF)
 			{
-				Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(sfg_constant_obj2);
+				Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(sfg_constant_rp3);
 				scene_depth = depth_texture.Load(int3(pixel, 0));
 			}
 			if (plane_depth >= 0.0 && plane_depth <= 1.0 && (scene_depth <= 0.000001 || plane_depth > scene_depth + 0.000001))
@@ -115,9 +115,9 @@ float4 PSMain(vs_output input) : SV_TARGET
 				float grid_alpha = max(max(max(fine_alpha, medium_line_alpha), max(coarse_alpha, x_axis_alpha)), z_axis_alpha);
 				if (grid_alpha > 0.0)
 				{
-					if (sfg_constant_obj2 != 0xFFFFFFFF)
+					if (sfg_constant_rp3 != 0xFFFFFFFF)
 					{
-						Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(sfg_constant_obj2);
+						Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(sfg_constant_rp3);
 						scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(-1, -1), 0)));
 						scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(0, -1), 0)));
 						scene_depth = max(scene_depth, depth_texture.Load(int3(pixel + int2(1, -1), 0)));
@@ -171,9 +171,9 @@ float4 PSMain(vs_output input) : SV_TARGET
 			float4 plane_clip = mul(data.proj, float4(view_origin + view_ray * ray_distance, 1.0));
 			float plane_depth = plane_clip.z / plane_clip.w;
 			float scene_depth = 0.0;
-			if (sfg_constant_obj2 != 0xFFFFFFFF)
+			if (sfg_constant_rp3 != 0xFFFFFFFF)
 			{
-				Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(sfg_constant_obj2);
+				Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(sfg_constant_rp3);
 				scene_depth = depth_texture.Load(int3(pixel, 0));
 			}
 
@@ -185,7 +185,7 @@ float4 PSMain(vs_output input) : SV_TARGET
 	if (data.params.w <= 0.0)
 		return color;
 
-	Texture2D selection = sfg_get_texture<Texture2D>(sfg_constant_obj1);
+	Texture2D selection = sfg_get_texture<Texture2D>(sfg_constant_rp2);
 	float2 texel = 1.0 / data.params.xy;
 	float thickness = data.params.z;
 	float2 diff_uv = texel * thickness;

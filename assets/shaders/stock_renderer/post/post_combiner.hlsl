@@ -47,16 +47,16 @@ vs_output VSMain(uint vertex_id : SV_VertexID)
 
 float4 PSMain(vs_output input) : SV_TARGET
 {
-	const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
+	const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
 	Texture2D<float4> lighting_texture = sfg_get_texture<Texture2D<float4> >(scene.lighting_texture);
-	float3 color = lighting_texture.SampleLevel(sfg_v2_smp_linear, input.uv, 0).rgb;
+	float3 color = lighting_texture.SampleLevel(sfg_smp_linear, input.uv, 0).rgb;
 
-	if (SFG_V2_PASS0 != SFG_V2_INVALID_GPU_INDEX && scene.post_process.params0.x > 0.0)
+	if (SFG_PASS0 != SFG_INVALID_GPU_INDEX && scene.post_process.params0.x > 0.0)
 	{
-		Texture2D<float4> bloom_texture = sfg_get_texture<Texture2D<float4> >(SFG_V2_PASS0);
-		color = lerp(color, bloom_texture.SampleLevel(sfg_v2_smp_linear, input.uv, 0).rgb, scene.post_process.params0.x);
+		Texture2D<float4> bloom_texture = sfg_get_texture<Texture2D<float4> >(SFG_PASS0);
+		color = lerp(color, bloom_texture.SampleLevel(sfg_smp_linear, input.uv, 0).rgb, scene.post_process.params0.x);
 	}
 
-	color = sfg_v2_apply_post_process(color, scene);
+	color = sfg_apply_post_process(color, scene);
 	return float4(color, 1.0);
 }

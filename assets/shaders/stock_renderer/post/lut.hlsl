@@ -20,10 +20,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#ifndef SFG_V2_LUT_HLSL
-#define SFG_V2_LUT_HLSL
+#ifndef SFG_LUT_HLSL
+#define SFG_LUT_HLSL
 
-float3 sfg_v2_sample_lut_strip(Texture2D<float4> lut, SamplerState lut_sampler, float3 coordinate)
+float3 sfg_sample_lut_strip(Texture2D<float4> lut, SamplerState lut_sampler, float3 coordinate)
 {
 	uint width = 0;
 	uint height = 0;
@@ -36,7 +36,7 @@ float3 sfg_v2_sample_lut_strip(Texture2D<float4> lut, SamplerState lut_sampler, 
 	return lerp(lut.SampleLevel(lut_sampler, uv0, 0).rgb, lut.SampleLevel(lut_sampler, uv1, 0).rgb, frac(p.b));
 }
 
-float3 sfg_v2_linear_to_srgb(float3 color)
+float3 sfg_linear_to_srgb(float3 color)
 {
 	return select(color <= 0.0031308, color * 12.92, 1.055 * pow(max(color, 0.0), 1.0 / 2.4) - 0.055);
 }

@@ -49,7 +49,6 @@ namespace sfg
 		brixelizer_environment,
 		exposure_histogram,
 		exposure_reduce,
-		frustum_cull,
 		count,
 	};
 

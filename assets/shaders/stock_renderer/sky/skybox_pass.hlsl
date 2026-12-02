@@ -23,13 +23,13 @@ in GAME-LINKING-EXCEPTION.md.
 #include "stock_renderer/definitions/definitions.hlsl"
 #include "stock_renderer/lighting/fog.hlsl"
 
-struct sfg_v2_skybox_vs_output
+struct sfg_skybox_vs_output
 {
 	float4 pos : SV_POSITION;
 	float3 direction : TEXCOORD0;
 };
 
-static const float3 SFG_V2_SKYBOX_VERTICES[36] = {
+static const float3 SFG_SKYBOX_VERTICES[36] = {
 	float3(-1.0, -1.0, -1.0), float3(-1.0, 1.0, -1.0), float3(1.0, 1.0, -1.0),
 	float3(1.0, 1.0, -1.0), float3(1.0, -1.0, -1.0), float3(-1.0, -1.0, -1.0),
 	float3(-1.0, -1.0, 1.0), float3(1.0, -1.0, 1.0), float3(1.0, 1.0, 1.0),
@@ -44,34 +44,34 @@ static const float3 SFG_V2_SKYBOX_VERTICES[36] = {
 	float3(1.0, 1.0, 1.0), float3(1.0, -1.0, 1.0), float3(1.0, -1.0, -1.0)
 };
 
-sfg_v2_skybox_vs_output VSMain(uint vertex_id : SV_VertexID)
+sfg_skybox_vs_output VSMain(uint vertex_id : SV_VertexID)
 {
-	sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-	sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
+	sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+	sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
 
-	sfg_v2_skybox_vs_output OUT;
-	OUT.direction = SFG_V2_SKYBOX_VERTICES[vertex_id];
+	sfg_skybox_vs_output OUT;
+	OUT.direction = SFG_SKYBOX_VERTICES[vertex_id];
 	const float4 clip = mul(view_data.view_proj, float4(OUT.direction, 0.0));
 	OUT.pos = float4(clip.xy, 0.0, clip.w);
 	return OUT;
 }
 
-float4 PSMain(sfg_v2_skybox_vs_output IN) : SV_TARGET
+float4 PSMain(sfg_skybox_vs_output IN) : SV_TARGET
 {
-	sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-	StructuredBuffer<sfg_v2_gpu_material> materials = sfg_get_ssbo<sfg_v2_gpu_material>(scene.materials_buffer);
+	sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+	StructuredBuffer<sfg_gpu_material> materials = sfg_get_ssbo<sfg_gpu_material>(scene.materials_buffer);
 
-	sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
-	sfg_v2_gpu_material mat = materials[SFG_V2_DRAW_ID];
-	material_data mat_data = sfg_v2_get_cbv_non_uniform<material_data>(mat.parameter_buffer_index);
+	sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
+	sfg_gpu_material mat = materials[SFG_DRAW_ID];
+	material_data mat_data = sfg_get_cbv_non_uniform<material_data>(mat.parameter_buffer_index);
 
 	const float3 direction = normalize(IN.direction);
 	float3 color = sfg_eval_sky(direction, mat, mat_data) * scene.lighting.environment_intensity;
 
-	if ((view_data.flags & SFG_V2_VIEW_FLAG_SAMPLE_FOG) != 0)
-		color = sfg_v2_apply_fog(color, view_data.camera_pos.xyz + direction * view_data.far_plane, view_data.camera_pos.xyz, scene.fog);
+	if ((view_data.flags & SFG_VIEW_FLAG_SAMPLE_FOG) != 0)
+		color = sfg_apply_fog(color, view_data.camera_pos.xyz + direction * view_data.far_plane, view_data.camera_pos.xyz, scene.fog);
 
 	return float4(color, 1.0);
 }

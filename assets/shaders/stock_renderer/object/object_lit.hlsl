@@ -57,30 +57,30 @@ struct material_data
 	uint2 emissive_tiling_offset;
 };
 
-float4 sample_albedo(float2 uv, sfg_v2_gpu_material mat, material_data mat_data)
+float4 sample_albedo(float2 uv, sfg_gpu_material mat, material_data mat_data)
 {
-	float2 albedo_uv = sfg_v2_transform_uv(uv, mat_data.albedo_tiling_offset);
-	return sfg_v2_sample_material_tex2d(mat, 0, albedo_uv) * mat_data.base_color_factor;
+	float2 albedo_uv = sfg_transform_uv(uv, mat_data.albedo_tiling_offset);
+	return sfg_sample_material_tex2d(mat, 0, albedo_uv) * mat_data.base_color_factor;
 }
 
-float sfg_eval_alpha_test(float2 uv, sfg_v2_gpu_material mat, material_data mat_data)
+float sfg_eval_alpha_test(float2 uv, sfg_gpu_material mat, material_data mat_data)
 {
 	return sample_albedo(uv, mat, mat_data).a - mat_data.alpha_cutoff;
 }
 
-sfg_v2_lit_surface sfg_eval_surface(sfg_v2_surface_input IN, sfg_v2_gpu_material mat, material_data mat_data)
+sfg_lit_surface sfg_eval_surface(sfg_surface_input IN, sfg_gpu_material mat, material_data mat_data)
 {
-	float2 normal_uv = sfg_v2_transform_uv(IN.uv, mat_data.normal_tiling_offset);
-	float2 orm_uv = sfg_v2_transform_uv(IN.uv, mat_data.orm_tiling_offset);
-	float2 emissive_uv = sfg_v2_transform_uv(IN.uv, mat_data.emissive_tiling_offset);
+	float2 normal_uv = sfg_transform_uv(IN.uv, mat_data.normal_tiling_offset);
+	float2 orm_uv = sfg_transform_uv(IN.uv, mat_data.orm_tiling_offset);
+	float2 emissive_uv = sfg_transform_uv(IN.uv, mat_data.emissive_tiling_offset);
 
-	float3 raw_normal = sfg_v2_sample_material_tex2d(mat, 1, normal_uv).xyz;
-	float3 orm = sfg_v2_sample_material_tex2d(mat, 2, orm_uv).rgb;
-	float3 emissive = sfg_v2_sample_material_tex2d(mat, 3, emissive_uv).rgb;
+	float3 raw_normal = sfg_sample_material_tex2d(mat, 1, normal_uv).xyz;
+	float3 orm = sfg_sample_material_tex2d(mat, 2, orm_uv).rgb;
+	float3 emissive = sfg_sample_material_tex2d(mat, 3, emissive_uv).rgb;
 
-	sfg_v2_lit_surface surface = sfg_v2_default_lit_surface(IN);
+	sfg_lit_surface surface = sfg_default_lit_surface(IN);
 	surface.albedo = sample_albedo(IN.uv, mat, mat_data);
-	surface.normal = sfg_v2_unpack_world_normal(raw_normal, mat_data.normal_strength, IN);
+	surface.normal = sfg_unpack_world_normal(raw_normal, mat_data.normal_strength, IN);
 	surface.emissive = emissive * mat_data.emissive_factor.rgb;
 	surface.ambient_occlusion = saturate(orm.r * mat_data.ao_multiplier);
 	surface.roughness = saturate(orm.g * mat_data.roughness_multiplier);

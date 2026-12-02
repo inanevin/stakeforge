@@ -46,21 +46,21 @@ in GAME-LINKING-EXCEPTION.md.
 //
 // Copyright (c) 2008-2021 NVIDIA Corporation. All rights reserved.
 
-#ifndef SFG_V2_SSAO_COMMON_HLSL
-#define SFG_V2_SSAO_COMMON_HLSL
+#ifndef SFG_SSAO_COMMON_HLSL
+#define SFG_SSAO_COMMON_HLSL
 
 #include "stock_renderer/definitions/definitions.hlsl"
 
-#define SFG_V2_SSAO_PI 3.14159265358979323846f
+#define SFG_SSAO_PI 3.14159265358979323846f
 
-float3 sfg_v2_ssao_view_position(uint2 pixel, float view_depth, sfg_v2_gpu_ssao params)
+float3 sfg_ssao_view_position(uint2 pixel, float view_depth, sfg_gpu_ssao params)
 {
 	const float2 uv = (float2(pixel) + 0.5f) * params.inv_full;
 	const float2 ray = uv * params.uv_to_view.xy + params.uv_to_view.zw;
 	return float3(ray * view_depth, -view_depth);
 }
 
-float sfg_v2_ssao_obscurance(float3 position, float3 normal, float3 sample_position, sfg_v2_gpu_ssao params)
+float sfg_ssao_obscurance(float3 position, float3 normal, float3 sample_position, sfg_gpu_ssao params)
 {
 	const float3 delta = sample_position - position;
 	const float distance_squared = dot(delta, delta);

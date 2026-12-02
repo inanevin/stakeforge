@@ -20,8 +20,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#ifndef SFG_V2_LPM_HLSL
-#define SFG_V2_LPM_HLSL
+#ifndef SFG_LPM_HLSL
+#define SFG_LPM_HLSL
 
 #include "stock_renderer/definitions/definitions.hlsl"
 
@@ -32,8 +32,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 uint4 LpmFilterCtl(uint index)
 {
-	const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	ConstantBuffer<sfg_v2_gpu_tonemap> data = sfg_get_cbv<sfg_v2_gpu_tonemap>(scene.tonemap_cbv);
+	const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	ConstantBuffer<sfg_gpu_tonemap> data = sfg_get_cbv<sfg_gpu_tonemap>(scene.tonemap_cbv);
 	return data.lpm_control[index];
 }
 

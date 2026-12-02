@@ -47,9 +47,9 @@ vs_output VSMain(vs_input input)
 	output.pos = float4(0.0, 0.0, 0.0, 1.0);
 	output.clip_distance = -1.0;
 
-	const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-	StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-	const sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
+	const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+	StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+	const sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
 
 	bool at_end = input.corner >= 2.0;
 	float endpoint = at_end ? 1.0 : -1.0;
@@ -132,9 +132,9 @@ float4 PSMain(vs_output input) : SV_TARGET
 
 	if (input.depth_mode < 0.5)
 	{
-		const sfg_v2_gpu_scene scene = sfg_get_cbv<sfg_v2_gpu_scene>(SFG_V2_SCENE_CBV);
-		StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-		const sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
+		const sfg_gpu_scene scene = sfg_get_cbv<sfg_gpu_scene>(SFG_SCENE_CBV);
+		StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+		const sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
 		Texture2D<float> depth_texture = sfg_get_texture<Texture2D<float> >(view_data.depth_texture_index);
 		float scene_depth = depth_texture.Load(int3(uint2(input.pos.xy), 0));
 

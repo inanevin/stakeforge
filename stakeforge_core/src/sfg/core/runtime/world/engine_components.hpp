@@ -90,9 +90,10 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_mesh_renderer";
 
-		inplace_vector_t<resource_handle_t, SFG_MESH_RENDERER_MAX_MATERIALS> materials	= {};
-		resource_handle_t													 mesh		= NULL_RESOURCE_HANDLE;
-		bool																 dynamic_gi = false;
+		inplace_vector_t<resource_handle_t, SFG_MESH_RENDERER_MAX_MATERIALS> materials	  = {};
+		resource_handle_t													 mesh		  = NULL_RESOURCE_HANDLE;
+		bool																 cast_shadows = true;
+		bool																 dynamic_gi	  = false;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_mesh_renderer_t);
@@ -106,6 +107,7 @@ namespace sfg
 		u16				  row			   = 0;
 		u16				  column		   = 0;
 		bool			  is_linear_sample = false;
+		bool			  cast_shadows	   = true;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_sprite_renderer_t);
@@ -219,9 +221,10 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_skinned_mesh_renderer";
 
-		inplace_vector_t<resource_handle_t, SFG_MESH_RENDERER_MAX_MATERIALS> materials = {};
-		resource_handle_t													 mesh	   = NULL_RESOURCE_HANDLE;
-		resource_handle_t													 skeleton  = NULL_RESOURCE_HANDLE;
+		inplace_vector_t<resource_handle_t, SFG_MESH_RENDERER_MAX_MATERIALS> materials	  = {};
+		resource_handle_t													 mesh		  = NULL_RESOURCE_HANDLE;
+		resource_handle_t													 skeleton	  = NULL_RESOURCE_HANDLE;
+		bool																 cast_shadows = true;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_skinned_mesh_renderer_t);

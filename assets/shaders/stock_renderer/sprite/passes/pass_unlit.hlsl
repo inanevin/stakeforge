@@ -39,10 +39,10 @@ struct ps_output
 #endif
 };
 
-ps_output PSMain(sfg_v2_sprite_vs_output IN)
+ps_output PSMain(sfg_sprite_vs_output IN)
 {
-	sfg_v2_gpu_scene scene;
-	sfg_v2_sprite_surface surface = sfg_v2_eval_sprite_pixel(IN, scene);
+	sfg_gpu_scene scene;
+	sfg_sprite_surface surface = sfg_eval_sprite_pixel(IN, scene);
 
 	ps_output OUT;
 	OUT.rt0 = float4(surface.color.rgb, 1.0);
@@ -50,25 +50,25 @@ ps_output PSMain(sfg_v2_sprite_vs_output IN)
 	OUT.rt2 = float4(1.0, 1.0, 0.0, 1.0);
 	OUT.rt3 = float4(surface.color.rgb, 1.0);
 #ifdef SFG_GI_FEEDBACK
-	OUT.motion = sfg_v2_get_motion_vector(IN.current_clip, IN.previous_clip);
+	OUT.motion = sfg_get_motion_vector(IN.current_clip, IN.previous_clip);
 #endif
 	return OUT;
 }
 
 #else
 
-float4 PSMain(sfg_v2_sprite_vs_output IN) : SV_TARGET
+float4 PSMain(sfg_sprite_vs_output IN) : SV_TARGET
 {
-	sfg_v2_gpu_scene scene;
-	sfg_v2_sprite_surface surface = sfg_v2_eval_sprite_pixel(IN, scene);
+	sfg_gpu_scene scene;
+	sfg_sprite_surface surface = sfg_eval_sprite_pixel(IN, scene);
 
-	StructuredBuffer<sfg_v2_gpu_view> views = sfg_get_ssbo<sfg_v2_gpu_view>(scene.views_buffer);
-	sfg_v2_gpu_view view_data = views[SFG_V2_VIEW_INDEX];
+	StructuredBuffer<sfg_gpu_view> views = sfg_get_ssbo<sfg_gpu_view>(scene.views_buffer);
+	sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
 
 	float3 final_color = surface.color.rgb;
 
-	if ((view_data.flags & SFG_V2_VIEW_FLAG_SAMPLE_FOG) != 0)
-		final_color = sfg_v2_apply_fog(final_color, IN.world_pos, view_data.camera_pos.xyz, scene.fog);
+	if ((view_data.flags & SFG_VIEW_FLAG_SAMPLE_FOG) != 0)
+		final_color = sfg_apply_fog(final_color, IN.world_pos, view_data.camera_pos.xyz, scene.fog);
 
 	return float4(final_color, surface.color.a);
 }

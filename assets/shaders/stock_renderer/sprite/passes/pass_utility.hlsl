@@ -24,28 +24,28 @@ in GAME-LINKING-EXCEPTION.md.
 
 #ifdef USE_SELECTION
 
-float4 PSMain(sfg_v2_sprite_vs_output IN) : SV_TARGET
+float4 PSMain(sfg_sprite_vs_output IN) : SV_TARGET
 {
-	sfg_v2_gpu_scene scene;
-	sfg_v2_eval_sprite_pixel(IN, scene);
+	sfg_gpu_scene scene;
+	sfg_eval_sprite_pixel(IN, scene);
 	return float4(1.0, 1.0, 1.0, 1.0);
 }
 
 #elif defined(WRITE_ID)
 
-uint PSMain(sfg_v2_sprite_vs_output IN) : SV_TARGET
+uint PSMain(sfg_sprite_vs_output IN) : SV_TARGET
 {
-	sfg_v2_gpu_scene scene;
-	sfg_v2_eval_sprite_pixel(IN, scene);
+	sfg_gpu_scene scene;
+	sfg_eval_sprite_pixel(IN, scene);
 	return IN.entity_id;
 }
 
 #elif defined(USE_ZPREPASS)
 
-void PSMain(sfg_v2_sprite_vs_output IN)
+void PSMain(sfg_sprite_vs_output IN)
 {
-	sfg_v2_gpu_scene scene;
-	sfg_v2_eval_sprite_pixel(IN, scene);
+	sfg_gpu_scene scene;
+	sfg_eval_sprite_pixel(IN, scene);
 }
 
 #endif

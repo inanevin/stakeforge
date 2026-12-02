@@ -35,7 +35,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/engine/engine_runtime.hpp>
 #include <sfg/core/runtime/world_renderer/world_renderer_view.hpp>
 #include <sfg/core/runtime/render/render_globals.hpp>
-#include <sfg/core/runtime/stock_world_renderer/stock_world_renderer_v2.hpp>
+#include <sfg/core/runtime/stock_world_renderer/stock_world_renderer.hpp>
 #include <sfg/core/runtime/render/render_resources.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/resources/shader.hpp>
@@ -165,7 +165,7 @@ namespace sfg
 		_readback_pixels.reserve(readback_desc.size);
 		backend.map_resource(_thumbnail_readback, _mapped_readback);
 
-		_world_renderer = new stock_world_renderer_v2_t();
+		_world_renderer = new stock_world_renderer_t();
 		_world_renderer->init(config.render_context, config.world.debug_draw);
 
 		const shader_internals_t* shader = resource_manager_t::get().find_internals<shader_internals_t>("shaders/editor/thumbnail_capture_copy.hlsl"_hs);

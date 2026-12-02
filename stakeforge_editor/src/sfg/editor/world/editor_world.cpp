@@ -49,7 +49,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/world/system_components.hpp>
 #include <sfg/core/runtime/world/world_screen.hpp>
 #include <sfg/core/runtime/world/world_util.hpp>
-#include <sfg/core/runtime/stock_world_renderer/stock_world_renderer_v2.hpp>
+#include <sfg/core/runtime/stock_world_renderer/stock_world_renderer.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
@@ -88,7 +88,7 @@ namespace sfg
 		_render_resolution = init_config.render_context.size;
 		_render_context.init(init_config.render_context.size);
 
-		_world_renderer = new stock_world_renderer_v2_t();
+		_world_renderer = new stock_world_renderer_t();
 		_world_renderer->init(init_config.render_context, init_config.world.debug_draw);
 
 		for (editor_world_snapshot_data_t& snapshot : _snapshot_slots)

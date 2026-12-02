@@ -36,18 +36,14 @@ namespace sfg
 
 		const shader_stage_e stg = is_compute ? shader_stage_e::compute : shader_stage_e::fragment;
 
-		backend.bind_layout_add_immutable_sampler(layout, 0, 0, gfx_util_t::get_sampler_desc_anisotropic(), stg);
-		backend.bind_layout_add_immutable_sampler(layout, 0, 1, gfx_util_t::get_sampler_desc_anisotropic_repeat(), stg);
-		backend.bind_layout_add_immutable_sampler(layout, 0, 2, gfx_util_t::get_sampler_desc_linear(), stg);
-		backend.bind_layout_add_immutable_sampler(layout, 0, 3, gfx_util_t::get_sampler_desc_linear_repeat(), stg);
-		backend.bind_layout_add_immutable_sampler(layout, 0, 4, gfx_util_t::get_sampler_desc_nearest(), stg);
-		backend.bind_layout_add_immutable_sampler(layout, 0, 5, gfx_util_t::get_sampler_desc_nearest_repeat(), stg);
-		backend.bind_layout_add_immutable_sampler(layout, 0, 6, gfx_util_t::get_sampler_desc_linear(), stg);
+		backend.bind_layout_add_immutable_sampler(layout, 0, 0, gfx_util_t::get_sampler_desc_linear(), stg);
+		backend.bind_layout_add_immutable_sampler(layout, 0, 1, gfx_util_t::get_sampler_desc_nearest(), stg);
+		backend.bind_layout_add_immutable_sampler(layout, 0, 2, gfx_util_t::get_sampler_desc_nearest_repeat(), stg);
 
 		if (!is_compute)
 		{
-			backend.bind_layout_add_immutable_sampler(layout, 0, 8, gfx_util_t::get_sampler_desc_shadow_2d(), stg);
-			backend.bind_layout_add_immutable_sampler(layout, 0, 9, gfx_util_t::get_sampler_desc_shadow_cube(), stg);
+			backend.bind_layout_add_immutable_sampler(layout, 0, 3, gfx_util_t::get_sampler_desc_shadow_2d(), stg);
+			backend.bind_layout_add_immutable_sampler(layout, 0, 4, gfx_util_t::get_sampler_desc_shadow_cube(), stg);
 		}
 
 		backend.finalize_bind_layout(layout, is_compute, true, "global_layout");
@@ -55,37 +51,6 @@ namespace sfg
 		return layout;
 	}
 
-	sampler_desc_t gfx_util_t::get_sampler_desc_anisotropic()
-	{
-		return {
-			.anisotropy = 6,
-			.min_lod	= 0.0f,
-			.max_lod	= 16.0f,
-			.lod_bias	= 0.0f,
-			.address_u	= address_mode::clamp,
-			.address_v	= address_mode::clamp,
-			.min_filter = sampler_filter_e::anisotropic,
-			.mag_filter = sampler_filter_e::anisotropic,
-			.mip_filter = sampler_filter_e::linear,
-			.border		= sampler_border_e::transparent,
-		};
-	}
-
-	sampler_desc_t gfx_util_t::get_sampler_desc_anisotropic_repeat()
-	{
-		return {
-			.anisotropy = 8,
-			.min_lod	= 0.0f,
-			.max_lod	= 16.0f,
-			.lod_bias	= 0.0f,
-			.address_u	= address_mode::repeat,
-			.address_v	= address_mode::repeat,
-			.min_filter = sampler_filter_e::anisotropic,
-			.mag_filter = sampler_filter_e::anisotropic,
-			.mip_filter = sampler_filter_e::linear,
-			.border		= sampler_border_e::transparent,
-		};
-	}
 	sampler_desc_t gfx_util_t::get_sampler_desc_linear()
 	{
 		return {
@@ -95,22 +60,6 @@ namespace sfg
 			.lod_bias	= 0.0f,
 			.address_u	= address_mode::clamp,
 			.address_v	= address_mode::clamp,
-			.min_filter = sampler_filter_e::linear,
-			.mag_filter = sampler_filter_e::linear,
-			.mip_filter = sampler_filter_e::linear,
-			.border		= sampler_border_e::transparent,
-		};
-	}
-
-	sampler_desc_t gfx_util_t::get_sampler_desc_linear_repeat()
-	{
-		return {
-			.anisotropy = 0,
-			.min_lod	= 0.0f,
-			.max_lod	= 16.0f,
-			.lod_bias	= 0.0f,
-			.address_u	= address_mode::repeat,
-			.address_v	= address_mode::repeat,
 			.min_filter = sampler_filter_e::linear,
 			.mag_filter = sampler_filter_e::linear,
 			.mip_filter = sampler_filter_e::linear,

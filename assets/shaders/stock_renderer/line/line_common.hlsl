@@ -20,13 +20,13 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#ifndef SFG_V2_LINE_COMMON_HLSL
-#define SFG_V2_LINE_COMMON_HLSL
+#ifndef SFG_LINE_COMMON_HLSL
+#define SFG_LINE_COMMON_HLSL
 
 #include "stock_renderer/definitions/definitions.hlsl"
 #include "normal.hlsl"
 
-struct sfg_v2_line_input
+struct sfg_line_input
 {
 	float2 uv;
 	float3 world_pos;
