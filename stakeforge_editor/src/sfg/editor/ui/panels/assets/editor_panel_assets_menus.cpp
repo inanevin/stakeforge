@@ -99,6 +99,20 @@ namespace sfg
 			{.text = "Physics", .children = ASSETS_ACTION_MENU_PHYSICS_ROWS, .child_count = static_cast<u16>(sizeof(ASSETS_ACTION_MENU_PHYSICS_ROWS) / sizeof(ASSETS_ACTION_MENU_PHYSICS_ROWS[0]))},
 		};
 
+		enum assets_action_menu_row_e : u8
+		{
+			assets_action_menu_row_create = 0,
+			assets_action_menu_row_import,
+			assets_action_menu_row_import_orm_texture,
+			assets_action_menu_row_import_sprite,
+			assets_action_menu_row_delete,
+			assets_action_menu_row_duplicate,
+			assets_action_menu_row_rename,
+			assets_action_menu_row_toggle_favourite,
+			assets_action_menu_row_open_directory,
+			assets_action_menu_row_count,
+		};
+
 		editor_action_menu_row_desc_t ASSETS_ACTION_MENU_ROWS[] = {
 			{.text = "Create", .children = ASSETS_ACTION_MENU_CREATE_ROWS, .child_count = static_cast<u16>(sizeof(ASSETS_ACTION_MENU_CREATE_ROWS) / sizeof(ASSETS_ACTION_MENU_CREATE_ROWS[0]))},
 			{.text = "Import", .command = assets_action_menu_import},
@@ -110,6 +124,8 @@ namespace sfg
 			{.text = "Toggle Favourite", .icon = ICON_STAR, .command = assets_action_menu_toggle_favourite, .has_icon_color = true},
 			{.text = "Open In OS", .command = assets_action_menu_open_directory},
 		};
+
+		static_assert(sizeof(ASSETS_ACTION_MENU_ROWS) / sizeof(ASSETS_ACTION_MENU_ROWS[0]) == assets_action_menu_row_count);
 
 		editor_action_menu_row_desc_t ASSETS_ITEM_ACTION_MENU_ROWS[] = {
 			{.text = "Rename", .shortcut = "F2", .command = assets_item_action_menu_rename},
@@ -149,24 +165,27 @@ namespace sfg
 	{
 		editor_action_menu_controller_t* menu = editor_action_menu_controller_t::find(*_ui);
 
-		_create_asset_popup_command						= 0;
-		_create_folder_popup_pending					= false;
-		_action_menu_pos								= pos;
-		const editor_asset_manager_t&	 asset_manager	= editor_asset_manager_t::get();
-		const editor_asset_tree_t&		 tree			= asset_manager.get_asset_tree();
-		const editor_asset_node_handle_t root_handle	= asset_manager.get_root_node();
-		const bool						 folder_context = !_selected_folder_hashes.empty() && !_selected_folder_node.is_null() && tree.is_valid(_selected_folder_node) && !(_selected_folder_node == root_handle);
-		const bool						 folder_actions = allow_folder_actions && folder_context;
-		const bool						 multi_selected = _selected_folder_hashes.size() > 1;
+		_create_asset_popup_command						 = 0;
+		_create_folder_popup_pending					 = false;
+		_action_menu_pos								 = pos;
+		const editor_asset_manager_t&	 asset_manager	 = editor_asset_manager_t::get();
+		const editor_asset_tree_t&		 tree			 = asset_manager.get_asset_tree();
+		const editor_asset_node_handle_t root_handle	 = asset_manager.get_root_node();
+		const bool						 folder_context	 = !_selected_folder_hashes.empty() && !_selected_folder_node.is_null() && tree.is_valid(_selected_folder_node) && !(_selected_folder_node == root_handle);
+		const bool						 folder_actions	 = allow_folder_actions && folder_context;
+		const bool						 multi_selected	 = _selected_folder_hashes.size() > 1;
+		const bool						 import_disabled = _selected_folder_node.is_null();
 
-		ASSETS_ACTION_MENU_ROWS[0].disabled	  = multi_selected;
-		ASSETS_ACTION_MENU_ROWS[1].disabled	  = _selected_folder_node.is_null();
-		ASSETS_ACTION_MENU_ROWS[2].disabled	  = !folder_actions;
-		ASSETS_ACTION_MENU_ROWS[3].disabled	  = !folder_actions;
-		ASSETS_ACTION_MENU_ROWS[4].disabled	  = !folder_actions || multi_selected;
-		ASSETS_ACTION_MENU_ROWS[5].disabled	  = !folder_actions;
-		ASSETS_ACTION_MENU_ROWS[6].disabled	  = !folder_context || multi_selected;
-		ASSETS_ACTION_MENU_ROWS[5].icon_color = editor_theme_t::get().color_accent1;
+		ASSETS_ACTION_MENU_ROWS[assets_action_menu_row_create].disabled				= multi_selected;
+		ASSETS_ACTION_MENU_ROWS[assets_action_menu_row_import].disabled				= import_disabled;
+		ASSETS_ACTION_MENU_ROWS[assets_action_menu_row_import_orm_texture].disabled = import_disabled;
+		ASSETS_ACTION_MENU_ROWS[assets_action_menu_row_import_sprite].disabled		= import_disabled;
+		ASSETS_ACTION_MENU_ROWS[assets_action_menu_row_delete].disabled				= !folder_actions;
+		ASSETS_ACTION_MENU_ROWS[assets_action_menu_row_duplicate].disabled			= !folder_actions;
+		ASSETS_ACTION_MENU_ROWS[assets_action_menu_row_rename].disabled				= !folder_actions || multi_selected;
+		ASSETS_ACTION_MENU_ROWS[assets_action_menu_row_toggle_favourite].disabled	= !folder_actions;
+		ASSETS_ACTION_MENU_ROWS[assets_action_menu_row_toggle_favourite].icon_color = editor_theme_t::get().color_accent1;
+		ASSETS_ACTION_MENU_ROWS[assets_action_menu_row_open_directory].disabled		= !folder_context || multi_selected;
 
 		editor_action_menu_desc_t desc = {};
 		desc.rows					   = ASSETS_ACTION_MENU_ROWS;
