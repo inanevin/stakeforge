@@ -1,27 +1,8 @@
 {
-    "version": 0,
+    "cook_options": "",
+    "descriptor": 16236617666659617082,
+    "embedded_source": "{\"schema\":\"sfg.schema.material\",\"write_shadows\":false,\"write_reflections\":true,\"blend_mode\":\"alpha\",\"shader\":1045,\"textures\":[{\"name\":\"sprite\",\"texture\":1049,\"type\":\"sprite\"}],\"samplers\":[{\"name\":\"sprite\",\"sampler\":1009}],\"parameters\":[{\"name\":\"tint\",\"type\":\"vec4\",\"hint\":\"color_hdr\",\"value\":[1.0,1.0,1.0,1.0]}],\"double_sided\":true,\"use_alpha_cutoff\":false}",
     "guid": 1046,
-    "asset_type": "material",
-    "sub_type": 7,
-    "embedded_source": {
-        "schema": "sfg.schema.material",
-        "write_shadows": false,
-        "write_reflections": true,
-        "blend_mode": "alpha",
-        "shader": 1045,
-        "textures": [
-            {"name": "sprite", "texture": 1049, "type": "sprite"}
-        ],
-        "samplers": [
-            {"name": "sprite", "sampler": 1009}
-        ],
-        "parameters": [
-            {"name": "tint", "type": "vec4", "hint": "color_hdr", "value": [1.0, 1.0, 1.0, 1.0]}
-        ],
-        "double_sided": true,
-        "use_alpha_cutoff": false
-    },
-    "cook_options": {},
-    "source_relative": "",
-    "source_type": "embedded"
+    "source_guid": 0,
+    "thumbnail_guid": 0
 }

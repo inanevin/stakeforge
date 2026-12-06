@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets_v2/editor_asset_creator_v2.hpp"
 #include "editor/editor_directories.hpp"
 
 #include <sfg/core/common/hashing.hpp>
@@ -31,6 +32,14 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	namespace
+	{
+		constexpr vec4f_t make_asset_v2_color(f32 r, f32 g, f32 b)
+		{
+			return {r / 255.0f, g / 255.0f, b / 255.0f, 1.0f};
+		}
+	}
+
 	editor_asset_manager_v2_t& editor_asset_manager_v2_t::get()
 	{
 		static editor_asset_manager_v2_t s_instance = {};
@@ -44,24 +53,131 @@ namespace sfg
 		_table_descriptors.clear();
 		_table_descriptors.reserve(18);
 
-		register_descriptor({.asset_type = "audio"_hs, .extension = "mp3", .file_source = true});
-		register_descriptor({.asset_type = "font"_hs, .extension = "ttf", .file_source = true});
-		register_descriptor({.asset_type = "mesh"_hs, .extension = "glb", .file_source = true});
-		register_descriptor({.asset_type = "skeleton"_hs, .file_source = false});
-		register_descriptor({.asset_type = "animation"_hs, .file_source = false});
-		register_descriptor({.asset_type = "material"_hs, .file_source = false});
-		register_descriptor({.asset_type = "shader"_hs, .extension = "hlsl", .file_source = true});
-		register_descriptor({.asset_type = "texture"_hs, .extension = "png;jpg;jpeg", .file_source = true});
-		register_descriptor({.asset_type = "texture_sampler"_hs, .file_source = false});
-		register_descriptor({.asset_type = "physical_material"_hs, .file_source = false});
-		register_descriptor({.asset_type = "prefab"_hs, .file_source = false});
-		register_descriptor({.asset_type = "animation_library"_hs, .file_source = false});
-		register_descriptor({.asset_type = "cubemap"_hs, .extension = "hdr", .file_source = true});
-		register_descriptor({.asset_type = "physics_collision_mesh"_hs, .file_source = true});
-		register_descriptor({.asset_type = "sprite"_hs, .extension = "png", .file_source = true});
-		register_descriptor({.asset_type = "curve"_hs, .file_source = false});
-		register_descriptor({.asset_type = "ragdoll"_hs, .file_source = false});
-		register_descriptor({.asset_type = "world"_hs, .file_source = false});
+		register_descriptor({.color = make_asset_v2_color(64.0f, 177.0f, 255.0f), .asset_type = "audio"_hs, .display_name = "Audio", .extension = "mp3", .file_source = true});
+		register_descriptor({.color = make_asset_v2_color(245.0f, 194.0f, 82.0f), .asset_type = "font"_hs, .display_name = "Font", .extension = "ttf", .file_source = true});
+		register_descriptor({.color = make_asset_v2_color(158.0f, 120.0f, 255.0f), .asset_type = "mesh"_hs, .display_name = "Mesh", .extension = "glb", .file_source = true});
+		register_descriptor({.color = make_asset_v2_color(184.0f, 155.0f, 255.0f), .asset_type = "skeleton"_hs, .display_name = "Skeleton", .file_source = false});
+		register_descriptor({.color = make_asset_v2_color(255.0f, 129.0f, 80.0f), .asset_type = "animation"_hs, .display_name = "Animation", .file_source = false});
+		register_descriptor({
+			.create_menu_items =
+				{
+					{.title = "Opaque Material", .id = "opaque"_hs},
+					{.title = "Opaque Unlit Material", .id = "opaque_unlit"_hs},
+					{.title = "Transparent Material", .id = "transparent"_hs},
+					{.title = "Transparent Unlit Material", .id = "transparent_unlit"_hs},
+					{.title = "Skybox Material", .id = "skybox"_hs},
+					{.title = "Sprite Lit Material", .id = "sprite_lit"_hs},
+					{.title = "Sprite Unlit Material", .id = "sprite_unlit"_hs},
+					{.title = "Line Material", .id = "line"_hs},
+					{.title = "Particle Material", .id = "particle"_hs},
+				},
+			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data = this,
+			.color			  = make_asset_v2_color(255.0f, 102.0f, 0.0f),
+			.asset_type		  = "material"_hs,
+			.display_name	  = "Material",
+			.file_source	  = false,
+		});
+		register_descriptor({
+			.create_menu_items =
+				{
+					{.title = "Lit Shader", .id = "lit"_hs},
+					{.title = "Unlit Shader", .id = "unlit"_hs},
+					{.title = "UI Shader", .id = "ui"_hs},
+					{.title = "UI Text Shader", .id = "ui_text"_hs},
+					{.title = "UI Texture Shader", .id = "ui_texture"_hs},
+					{.title = "Skybox Shader", .id = "skybox"_hs},
+					{.title = "Sprite Lit Shader", .id = "sprite_lit"_hs},
+					{.title = "Sprite Unlit Shader", .id = "sprite_unlit"_hs},
+					{.title = "Line Shader", .id = "line"_hs},
+					{.title = "Particle Shader", .id = "particle"_hs},
+					{.title = "Custom Shader", .id = "custom"_hs},
+				},
+			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data = this,
+			.color			  = make_asset_v2_color(90.0f, 190.0f, 255.0f),
+			.asset_type		  = "shader"_hs,
+			.display_name	  = "Shader",
+			.extension		  = "hlsl",
+			.file_source	  = true,
+		});
+		register_descriptor({.color = make_asset_v2_color(151.0f, 0.0f, 119.0f), .asset_type = "texture"_hs, .display_name = "Texture", .extension = "png;jpg;jpeg", .file_source = true});
+		register_descriptor({
+			.create_menu_items =
+				{
+					{.title = "Texture Sampler", .id = "texture_sampler"_hs},
+				},
+			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data = this,
+			.color			  = make_asset_v2_color(180.0f, 0.0f, 119.0f),
+			.asset_type		  = "texture_sampler"_hs,
+			.display_name	  = "Texture Sampler",
+			.file_source	  = false,
+		});
+		register_descriptor({
+			.create_menu_items =
+				{
+					{.title = "Physical Material", .id = "physical_material"_hs},
+				},
+			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data = this,
+			.color			  = make_asset_v2_color(214.0f, 65.0f, 57.0f),
+			.asset_type		  = "physical_material"_hs,
+			.display_name	  = "Physical Material",
+			.file_source	  = false,
+		});
+		register_descriptor({.color = make_asset_v2_color(107.0f, 210.0f, 132.0f), .asset_type = "prefab"_hs, .display_name = "Prefab", .file_source = false});
+		register_descriptor({
+			.create_menu_items =
+				{
+					{.title = "Animation Library", .id = "animation_library"_hs},
+				},
+			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data = this,
+			.color			  = make_asset_v2_color(245.0f, 118.0f, 182.0f),
+			.asset_type		  = "animation_library"_hs,
+			.display_name	  = "Animation Library",
+			.file_source	  = false,
+		});
+		register_descriptor({.color = make_asset_v2_color(87.0f, 175.0f, 142.0f), .asset_type = "cubemap"_hs, .display_name = "Cubemap", .extension = "hdr", .file_source = true});
+		register_descriptor({.color = make_asset_v2_color(214.0f, 96.0f, 57.0f), .asset_type = "physics_collision_mesh"_hs, .display_name = "Collision Mesh", .file_source = true});
+		register_descriptor({.color = make_asset_v2_color(212.0f, 85.0f, 169.0f), .asset_type = "sprite"_hs, .display_name = "Sprite", .extension = "png", .file_source = true});
+		register_descriptor({
+			.create_menu_items =
+				{
+					{.title = "Curve", .id = "curve"_hs},
+				},
+			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data = this,
+			.color			  = make_asset_v2_color(235.0f, 89.0f, 102.0f),
+			.asset_type		  = "curve"_hs,
+			.display_name	  = "Curve",
+			.file_source	  = false,
+		});
+		register_descriptor({
+			.create_menu_items =
+				{
+					{.title = "Ragdoll", .id = "ragdoll"_hs},
+				},
+			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data = this,
+			.color			  = make_asset_v2_color(184.0f, 155.0f, 255.0f),
+			.asset_type		  = "ragdoll"_hs,
+			.display_name	  = "Ragdoll",
+			.file_source	  = false,
+		});
+		register_descriptor({
+			.create_menu_items =
+				{
+					{.title = "World", .id = "world"_hs},
+				},
+			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data = this,
+			.color			  = make_asset_v2_color(98.0f, 212.0f, 205.0f),
+			.asset_type		  = "world"_hs,
+			.display_name	  = "World",
+			.file_source	  = false,
+		});
 	}
 
 	void editor_asset_manager_v2_t::uninit()
@@ -73,12 +189,13 @@ namespace sfg
 		_table_assets.clear();
 	}
 
-	void editor_asset_manager_v2_t::register_descriptor(const editor_asset_descriptor_v2_t& descriptor)
+	void editor_asset_manager_v2_t::register_descriptor(editor_asset_descriptor_v2_t descriptor)
 	{
 		SFG_ASSERT(descriptor.asset_type != NULL_SID);
 		SFG_ASSERT(_table_descriptors.find(descriptor.asset_type) == _table_descriptors.end());
 
-		_table_descriptors.emplace(descriptor.asset_type, descriptor);
+		const sid_t asset_type = descriptor.asset_type;
+		_table_descriptors.emplace(asset_type, std::move(descriptor));
 	}
 
 	void editor_asset_manager_v2_t::unregister_descriptor(sid_t asset_type)
@@ -86,6 +203,46 @@ namespace sfg
 		SFG_ASSERT(asset_type != NULL_SID);
 
 		_table_descriptors.erase(asset_type);
+	}
+
+	const editor_asset_descriptor_v2_t* editor_asset_manager_v2_t::find_descriptor(sid_t asset_type) const
+	{
+		if (asset_type == NULL_SID)
+			return nullptr;
+
+		const auto it = _table_descriptors.find(asset_type);
+
+		return it != _table_descriptors.end() ? &it->second : nullptr;
+	}
+
+	const editor_asset_v2_t* editor_asset_manager_v2_t::find_asset(sid_t guid) const
+	{
+		if (guid == NULL_SID)
+			return nullptr;
+
+		const auto it = _table_assets.find(guid);
+
+		return it != _table_assets.end() ? &it->second : nullptr;
+	}
+
+	const editor_asset_folder_v2_t* editor_asset_manager_v2_t::find_folder(sid_t guid) const
+	{
+		if (guid == NULL_SID)
+			return nullptr;
+
+		const auto it = _table_folders.find(guid);
+
+		return it != _table_folders.end() ? &it->second : nullptr;
+	}
+
+	const editor_asset_source_v2_t* editor_asset_manager_v2_t::find_source(sid_t guid) const
+	{
+		if (guid == NULL_SID)
+			return nullptr;
+
+		const auto it = _table_sources.find(guid);
+
+		return it != _table_sources.end() ? &it->second : nullptr;
 	}
 
 	bool editor_asset_manager_v2_t::insert_asset(editor_asset_v2_t asset)

@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/assets_v2/editor_asset_operations.hpp"
 #include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
 
 #include <sfg/core/common/hashing.hpp>
@@ -687,6 +688,280 @@ namespace sfg
 	{
 		if (_action_listeners.is_valid(handle))
 			_action_listeners.remove(handle);
+	}
+
+	bool editor_asset_operations_t::create_folder(sid_t parent_folder_guid, const char* name, sid_t* out_guid)
+	{
+		SFG_ASSERT(_manager != nullptr);
+
+		if (!editor_directories_t::is_valid_asset_name(name))
+			return false;
+
+		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
+
+		if (assets_path.empty())
+			return false;
+
+		string_t parent_rel = {};
+
+		if (parent_folder_guid != NULL_SID)
+		{
+			const auto folder_it = _manager->_table_folders.find(parent_folder_guid);
+
+			if (folder_it == _manager->_table_folders.end() || folder_it->second.is_engine_asset)
+				return false;
+
+			parent_rel = folder_it->second.relative_path;
+		}
+
+		string_t folder_rel = parent_rel;
+
+		if (!folder_rel.empty())
+			folder_rel += '/';
+
+		folder_rel += name;
+
+		string_t folder_full = assets_path;
+		folder_full += folder_rel;
+
+		if (file_system_t::exists(folder_full.c_str()))
+		{
+			SFG_ERR("cannot create v2 folder, path already exists: {0}", folder_full);
+			return false;
+		}
+
+		if (!file_system_t::ensure_directory(folder_full.c_str()))
+		{
+			SFG_ERR("failed to create v2 folder: {0}", folder_full);
+			return false;
+		}
+
+		const sid_t folder_guid = TO_SID(folder_rel);
+		_manager->_table_folders.emplace(folder_guid, editor_asset_folder_v2_t{.relative_path = std::move(folder_rel), .parent_folder_guid = parent_folder_guid, .is_engine_asset = false});
+
+		if (out_guid != nullptr)
+			*out_guid = folder_guid;
+
+		return true;
+	}
+
+	bool editor_asset_operations_t::create_asset(const editor_asset_create_v2_desc_t& desc, sid_t* out_guid)
+	{
+		SFG_ASSERT(_manager != nullptr);
+
+		if (desc.descriptor == NULL_SID || !editor_directories_t::is_valid_asset_name(desc.name))
+			return false;
+
+		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
+
+		if (assets_path.empty())
+			return false;
+
+		string_t target_folder_rel = {};
+
+		if (desc.parent_folder_guid != NULL_SID)
+		{
+			const auto folder_it = _manager->_table_folders.find(desc.parent_folder_guid);
+
+			if (folder_it == _manager->_table_folders.end() || folder_it->second.is_engine_asset)
+				return false;
+
+			target_folder_rel = folder_it->second.relative_path;
+		}
+
+		string_t target_folder_full = assets_path;
+		target_folder_full += target_folder_rel;
+
+		if (!file_system_t::exists(target_folder_full.c_str()) || !file_system_t::is_directory(target_folder_full.c_str()))
+			return false;
+
+		string_t asset_rel = target_folder_rel;
+
+		if (!asset_rel.empty())
+			asset_rel += '/';
+
+		asset_rel += desc.name;
+		asset_rel += ".sfg_asset";
+
+		string_t asset_full = assets_path;
+		asset_full += asset_rel;
+
+		const bool file_exists = file_system_t::exists(asset_full.c_str());
+
+		if (!desc.allow_overwrite && file_exists)
+		{
+			SFG_ERR("cannot create v2 asset, file already exists: {0}", asset_full);
+			return false;
+		}
+
+		sid_t existing_guid			  = NULL_SID;
+		sid_t existing_thumbnail_guid = NULL_SID;
+
+		if (desc.allow_overwrite)
+		{
+			for (const auto& pair : _manager->_table_assets)
+			{
+				if (!pair.second.runtime.is_engine_asset && pair.second.runtime.relative_path == asset_rel)
+				{
+					existing_guid			= pair.second.guid;
+					existing_thumbnail_guid = pair.second.thumbnail_guid;
+					break;
+				}
+			}
+
+			if (existing_guid == NULL_SID && file_exists)
+			{
+				const string_t		 existing_text = file_system_t::read_file_as_string(asset_full.c_str());
+				const nlohmann::json existing_doc  = nlohmann::json::parse(existing_text, nullptr, false);
+
+				if (!existing_doc.is_discarded())
+				{
+					editor_asset_v2_t existing_asset = {};
+
+					try
+					{
+						existing_doc.get_to(existing_asset);
+						existing_guid			= existing_asset.guid;
+						existing_thumbnail_guid = existing_asset.thumbnail_guid;
+					}
+					catch (const nlohmann::json::exception&)
+					{
+					}
+				}
+			}
+
+			if (desc.guid != NULL_SID)
+			{
+				const auto forced_it = _manager->_table_assets.find(desc.guid);
+
+				if (forced_it != _manager->_table_assets.end())
+				{
+					if (forced_it->second.runtime.is_engine_asset)
+					{
+						SFG_WARN("cannot overwrite read-only engine asset {0}", desc.guid);
+						return false;
+					}
+
+					if (existing_thumbnail_guid == NULL_SID)
+						existing_thumbnail_guid = forced_it->second.thumbnail_guid;
+				}
+			}
+		}
+
+		sid_t	 source_guid		= desc.source_guid;
+		bool	 copied_source		= false;
+		string_t copied_source_full = {};
+
+		if (desc.source_template_full_path != nullptr && desc.source_template_full_path[0] != '\0')
+		{
+			if (desc.source_extension == nullptr || desc.source_extension[0] == '\0' || !file_system_t::exists(desc.source_template_full_path))
+			{
+				SFG_ERR("cannot create v2 asset, source template missing: {0}", desc.source_template_full_path);
+				return false;
+			}
+
+			string_t source_rel = {};
+			u64		 suffix		= 0;
+
+			while (true)
+			{
+				source_rel = target_folder_rel;
+
+				if (!source_rel.empty())
+					source_rel += '/';
+
+				source_rel += desc.name;
+
+				if (suffix > 0)
+				{
+					char  suffix_text[32] = {};
+					char* suffix_cur	  = suffix_text;
+
+					if (!char_util::append_u64(suffix_cur, suffix_text + sizeof(suffix_text), suffix))
+						SFG_ASSERT(false);
+
+					source_rel += '_';
+					source_rel += suffix_text;
+				}
+
+				source_rel += '.';
+				source_rel += desc.source_extension;
+
+				copied_source_full = assets_path;
+				copied_source_full += source_rel;
+
+				if (!file_system_t::exists(copied_source_full.c_str()))
+					break;
+
+				++suffix;
+			}
+
+			if (!file_system_t::copy_file(desc.source_template_full_path, copied_source_full.c_str()))
+			{
+				SFG_ERR("failed to copy v2 asset source template {0} to {1}", desc.source_template_full_path, copied_source_full);
+				return false;
+			}
+
+			source_guid = TO_SID(source_rel);
+
+			auto [source_it, source_inserted]	 = _manager->_table_sources.try_emplace(source_guid);
+			source_it->second.relative_path		 = std::move(source_rel);
+			source_it->second.parent_folder_guid = desc.parent_folder_guid;
+			source_it->second.is_engine_asset	 = false;
+
+			if (source_inserted)
+				source_it->second.ref_count = 0;
+
+			copied_source = true;
+		}
+
+		const sid_t resolved_guid			= desc.guid != NULL_SID ? desc.guid : (existing_guid != NULL_SID ? existing_guid : generate_unique_guid());
+		const sid_t resolved_thumbnail_guid = (existing_thumbnail_guid != NULL_SID && existing_thumbnail_guid != resolved_guid) ? existing_thumbnail_guid : generate_unique_guid(resolved_guid);
+
+		editor_asset_v2_t asset			 = {};
+		asset.guid						 = resolved_guid;
+		asset.thumbnail_guid			 = resolved_thumbnail_guid;
+		asset.source_guid				 = source_guid;
+		asset.descriptor				 = desc.descriptor;
+		asset.embedded_source			 = desc.embedded_source;
+		asset.cook_options				 = desc.cook_options;
+		asset.runtime.relative_path		 = std::move(asset_rel);
+		asset.runtime.parent_folder_guid = desc.parent_folder_guid;
+		asset.runtime.fingerprint		 = 0;
+		asset.runtime.is_engine_asset	 = false;
+
+		if (!write_asset_v2_file(asset_full.c_str(), asset))
+		{
+			if (copied_source)
+			{
+				if (file_system_t::exists(copied_source_full.c_str()))
+					file_system_t::delete_file(copied_source_full.c_str());
+
+				_manager->_table_sources.erase(source_guid);
+			}
+
+			return false;
+		}
+
+		const sid_t created_guid = asset.guid;
+
+		if (desc.allow_overwrite)
+		{
+			if (existing_guid != NULL_SID && existing_guid != created_guid)
+				_manager->remove_asset(existing_guid);
+
+			if (_manager->_table_assets.find(created_guid) != _manager->_table_assets.end())
+				_manager->remove_asset(created_guid);
+		}
+
+		_manager->insert_asset(std::move(asset));
+
+		if (out_guid != nullptr)
+			*out_guid = created_guid;
+
+		on_assets_action(editor_asset_action_v2_e::created, {.data = &created_guid, .size = 1});
+
+		return true;
 	}
 
 	bool editor_asset_operations_t::delete_assets(span_t<const sid_t> asset_guids)

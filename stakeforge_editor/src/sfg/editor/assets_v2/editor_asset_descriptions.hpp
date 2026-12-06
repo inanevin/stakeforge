@@ -26,16 +26,31 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include <sfg/core/common/size_definitions.hpp>
 #include <sfg/core/data/string.hpp>
+#include <sfg/core/data/vector.hpp>
+#include <sfg/core/math/vec4f.hpp>
 #include <sfg/core/vendor/nhlohmann/json_fwd.hpp>
 
 namespace sfg
 {
+	using editor_asset_create_menu_v2_fn = bool (*)(sid_t descriptor, sid_t item_id, sid_t parent_folder_guid, const char* name, void* user_data);
+
+	struct SFG_EDITOR_API editor_asset_create_menu_item_v2_t
+	{
+		char  title[64] = {};
+		sid_t id		= NULL_SID;
+	};
+
 	struct SFG_EDITOR_API editor_asset_descriptor_v2_t
 	{
-		sid_t asset_type	= NULL_SID;
-		char  extension[64] = {}; // without "."
-		u8	  sub_type		= 0;
-		bool  file_source	= false;
+		vector_t<editor_asset_create_menu_item_v2_t> create_menu_items = {};
+		editor_asset_create_menu_v2_fn				 on_create_menu	   = nullptr;
+		void*										 create_user_data  = nullptr;
+		vec4f_t										 color			   = {1.0f, 1.0f, 1.0f, 1.0f};
+		sid_t										 asset_type		   = NULL_SID;
+		char										 display_name[64]  = {};
+		char										 extension[64]	   = {}; // without "."
+		u8											 sub_type		   = 0;
+		bool										 file_source	   = false;
 	};
 
 	struct SFG_EDITOR_API editor_asset_folder_v2_t

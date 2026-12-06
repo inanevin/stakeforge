@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 #include "editor/editor_app.hpp"
 #include "editor/assets/editor_asset_manager_util.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/assets/thumbnail/editor_asset_thumbnail_manager.hpp"
 #include "editor/assets/thumbnail/editor_thumbnail_render_service.hpp"
 #include "editor/editor_directories.hpp"
@@ -99,6 +100,7 @@ namespace sfg
 		}
 
 		_asset_manager.init();
+		editor_asset_manager_v2_t::get().init();
 
 		/* resources & renderers init */
 
@@ -199,6 +201,7 @@ namespace sfg
 
 		SFG_ASSERT(_splash_work.is_null());
 
+		editor_asset_manager_v2_t::get().uninit();
 		_asset_manager.uninit();
 		surfaces.uninit();
 		runtime.uninit();
@@ -429,6 +432,15 @@ namespace sfg
 								return false;
 
 							const bool assets_ready = editor_asset_manager_util_t::ensure_project_assets(app._asset_manager, context);
+
+							editor_asset_manager_v2_t& manager_v2 = editor_asset_manager_v2_t::get();
+							manager_v2.ensure_default_assets_exist();
+							manager_v2.get_operations().purge_folders();
+							manager_v2.get_operations().purge_sources();
+							manager_v2.get_operations().purge_assets();
+							manager_v2.get_operations().rescan_folders();
+							manager_v2.get_operations().rescan_sources();
+							manager_v2.get_operations().rescan_assets();
 
 							editor_plugin_manager_t::get().prepare_startup(context);
 							return assets_ready;

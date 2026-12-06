@@ -51,7 +51,7 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		void register_descriptor(const editor_asset_descriptor_v2_t& descriptor);
+		void register_descriptor(editor_asset_descriptor_v2_t descriptor);
 		void unregister_descriptor(sid_t asset_type);
 		bool insert_asset(editor_asset_v2_t asset);
 		bool remove_asset(sid_t asset_guid);
@@ -70,6 +70,31 @@ namespace sfg
 		{
 			return _operations;
 		}
+
+		inline const hash_map_t<sid_t, editor_asset_descriptor_v2_t>& get_descriptors() const
+		{
+			return _table_descriptors;
+		}
+
+		inline const hash_map_t<sid_t, editor_asset_folder_v2_t>& get_folders() const
+		{
+			return _table_folders;
+		}
+
+		inline const hash_map_t<sid_t, editor_asset_source_v2_t>& get_sources() const
+		{
+			return _table_sources;
+		}
+
+		inline const hash_map_t<sid_t, editor_asset_v2_t>& get_assets() const
+		{
+			return _table_assets;
+		}
+
+		const editor_asset_descriptor_v2_t* find_descriptor(sid_t asset_type) const;
+		const editor_asset_v2_t*			find_asset(sid_t guid) const;
+		const editor_asset_folder_v2_t*		find_folder(sid_t guid) const;
+		const editor_asset_source_v2_t*		find_source(sid_t guid) const;
 
 	private:
 		friend class editor_asset_operations_t;

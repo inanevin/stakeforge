@@ -37,9 +37,24 @@ namespace sfg
 
 	enum class editor_asset_action_v2_e : u8
 	{
+		created,
 		deleted,
 		moved,
 		duplicated,
+	};
+
+	struct SFG_EDITOR_API editor_asset_create_v2_desc_t
+	{
+		const char* name					  = nullptr;
+		const char* source_template_full_path = nullptr;
+		const char* source_extension		  = nullptr;
+		string_t	embedded_source			  = {};
+		string_t	cook_options			  = {};
+		sid_t		parent_folder_guid		  = NULL_SID;
+		sid_t		descriptor				  = NULL_SID;
+		sid_t		source_guid				  = NULL_SID;
+		sid_t		guid					  = NULL_SID;
+		bool		allow_overwrite			  = false;
 	};
 
 	using editor_asset_action_listener_v2_handle_t = pool_handle_t<u32, editor_asset_action_listener_v2_tag_t>;
@@ -76,6 +91,8 @@ namespace sfg
 		void									 purge_sources();
 		void									 rescan_assets(sid_t parent_folder_guid = NULL_SID, bool recursive = true);
 		void									 purge_assets();
+		bool									 create_folder(sid_t parent_folder_guid, const char* name, sid_t* out_guid = nullptr);
+		bool									 create_asset(const editor_asset_create_v2_desc_t& desc, sid_t* out_guid = nullptr);
 		bool									 delete_folders(span_t<const sid_t> folder_guids);
 		bool									 move_folders(span_t<const sid_t> folder_guids, sid_t target_folder_guid);
 		bool									 duplicate_folders(span_t<const sid_t> folder_guids);
