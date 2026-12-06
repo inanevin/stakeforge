@@ -1,15 +1,8 @@
 {
-    "version": 0,
+    "cook_options": "{\"schema\":\"sfg.schema.shader\",\"type\":30,\"include_dirs\":[\"assets/shaders/\"]}",
+    "descriptor": 2301498994952670126,
+    "embedded_source": "",
     "guid": 1057,
-    "asset_type": "shader",
-    "sub_type": 30,
-    "source_type": "file",
-    "source_relative": "shaders/canvas/canvas_ui_texture.hlsl",
-    "cook_options": {
-        "schema": "sfg.schema.shader",
-        "type": 30,
-        "include_dirs": [
-            "assets/shaders/"
-        ]
-    }
+    "source_guid": 14833480956859197325,
+    "thumbnail_guid": 0
 }

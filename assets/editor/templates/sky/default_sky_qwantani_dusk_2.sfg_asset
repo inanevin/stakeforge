@@ -1,13 +1,8 @@
 {
-    "version": 0,
+    "cook_options": "{\"resolution\":512.0,\"generate_mipmaps\":true}",
+    "descriptor": 7839318260591009168,
+    "embedded_source": "",
     "guid": 1012,
-    "asset_type": "cubemap",
-    "sub_type": 0,
-    "embedded_source": null,
-    "cook_options": {
-        "resolution": 512.0,
-        "generate_mipmaps": true
-    },
-    "source_relative": "editor/templates/sky/default_sky_qwantani_dusk_2.hdr",
-    "source_type": "file"
+    "source_guid": 16441405396491952409,
+    "thumbnail_guid": 0
 }

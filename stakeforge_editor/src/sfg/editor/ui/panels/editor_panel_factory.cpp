@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/ui/panels/editor_panel_factory.hpp"
+#include "editor/assets_v2/editor_asset_panel_v2.hpp"
 #include "editor/ui/panels/editor_panel_animation.hpp"
 #include "editor/ui/panels/assets/editor_panel_assets.hpp"
 #include "editor/ui/panels/editor_panel_entities.hpp"
@@ -54,6 +55,7 @@ namespace sfg
 				.type					   = editor_panel_type_e::animation_library,
 				.allows_multiple_instances = true,
 			},
+			{.type = editor_panel_type_e::assets_v2},
 		};
 
 		static_assert(static_cast<u8>(editor_panel_type_e::max) == static_cast<u8>(sizeof(PANEL_DESCS) / sizeof(PANEL_DESCS[0])));
@@ -87,6 +89,8 @@ namespace sfg
 			return new editor_panel_skeleton_viewer_t();
 		case editor_panel_type_e::ragdoll_viewer:
 			return new editor_panel_ragdoll_viewer_t();
+		case editor_panel_type_e::assets_v2:
+			return new editor_asset_panel_v2_t();
 		default:
 			return nullptr;
 		}

@@ -52,6 +52,8 @@ namespace sfg
 			return "Ragdoll Viewer";
 		case editor_panel_type_e::animation_library:
 			return "Animation Library";
+		case editor_panel_type_e::assets_v2:
+			return "Assets V2";
 		default:
 			return "";
 		}

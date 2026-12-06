@@ -1,15 +1,8 @@
 {
-    "version": 0,
+    "cook_options": "{\"schema\":\"sfg.schema.shader\",\"type\":20,\"include_dirs\":[\"assets/shaders/\"]}",
+    "descriptor": 2301498994952670126,
+    "embedded_source": "",
     "guid": 1025,
-    "asset_type": "shader",
-    "sub_type": 20,
-    "source_type": "file",
-    "source_relative": "shaders/stock_renderer/sky/skybox_cube.hlsl",
-    "cook_options": {
-        "schema": "sfg.schema.shader",
-        "type": 20,
-        "include_dirs": [
-            "assets/shaders/"
-        ]
-    }
+    "source_guid": 3059627270502158108,
+    "thumbnail_guid": 0
 }

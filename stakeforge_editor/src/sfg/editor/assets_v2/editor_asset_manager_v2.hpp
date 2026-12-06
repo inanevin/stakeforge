@@ -1,0 +1,88 @@
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+
+*/
+
+#pragma once
+
+#include "editor/editor_exports.hpp"
+
+#include "editor/assets_v2/editor_asset_descriptions.hpp"
+#include "editor/assets_v2/editor_asset_operations.hpp"
+#include <sfg/core/data/hash_map.hpp>
+
+namespace sfg
+{
+	class SFG_EDITOR_API editor_asset_manager_v2_t final
+	{
+	public:
+		editor_asset_manager_v2_t()											   = default;
+		~editor_asset_manager_v2_t()										   = default;
+		editor_asset_manager_v2_t(const editor_asset_manager_v2_t&)			   = delete;
+		editor_asset_manager_v2_t& operator=(const editor_asset_manager_v2_t&) = delete;
+
+		static editor_asset_manager_v2_t& get();
+
+		// -----------------------------------------------------------------------------
+		// lifetime
+		// -----------------------------------------------------------------------------
+
+		void init();
+		void uninit();
+
+		// -----------------------------------------------------------------------------
+		// impl
+		// -----------------------------------------------------------------------------
+
+		void register_descriptor(const editor_asset_descriptor_v2_t& descriptor);
+		void unregister_descriptor(sid_t asset_type);
+		bool insert_asset(editor_asset_v2_t asset);
+		bool remove_asset(sid_t asset_guid);
+		void ensure_default_assets_exist();
+
+		// -----------------------------------------------------------------------------
+		// accessors
+		// -----------------------------------------------------------------------------
+
+		inline editor_asset_operations_t& get_operations()
+		{
+			return _operations;
+		}
+
+		inline const editor_asset_operations_t& get_operations() const
+		{
+			return _operations;
+		}
+
+	private:
+		friend class editor_asset_operations_t;
+
+		bool is_file_source_asset(const editor_asset_v2_t& asset) const;
+		void increment_source_ref(sid_t source_guid);
+		void decrement_source_ref(sid_t source_guid);
+
+	private:
+		editor_asset_operations_t						_operations;
+		hash_map_t<sid_t, editor_asset_descriptor_v2_t> _table_descriptors;
+		hash_map_t<sid_t, editor_asset_folder_v2_t>		_table_folders;
+		hash_map_t<sid_t, editor_asset_source_v2_t>		_table_sources;
+		hash_map_t<sid_t, editor_asset_v2_t>			_table_assets;
+	};
+}

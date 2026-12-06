@@ -97,7 +97,7 @@ namespace sfg
 			return static_cast<u16>(PANEL_MENU_COMMAND_BASE + static_cast<u16>(type));
 		}
 
-		static_assert(static_cast<u16>(editor_panel_type_e::max) == 12);
+		static_assert(static_cast<u16>(editor_panel_type_e::max) == 13);
 
 		bool is_editor_debug_bounds_enabled(void*)
 		{
@@ -162,6 +162,7 @@ namespace sfg
 			{.text = "Panels", .kind = editor_action_menu_row_kind_e::title},
 			{.text = editor_panel_type_to_string(editor_panel_type_e::entities), .command = panel_menu_command(editor_panel_type_e::entities)},
 			{.text = editor_panel_type_to_string(editor_panel_type_e::assets), .command = panel_menu_command(editor_panel_type_e::assets)},
+			{.text = editor_panel_type_to_string(editor_panel_type_e::assets_v2), .command = panel_menu_command(editor_panel_type_e::assets_v2)},
 			{.text = editor_panel_type_to_string(editor_panel_type_e::log), .command = panel_menu_command(editor_panel_type_e::log)},
 			{.text = editor_panel_type_to_string(editor_panel_type_e::world), .command = panel_menu_command(editor_panel_type_e::world)},
 			{.text = editor_panel_type_to_string(editor_panel_type_e::inspector), .command = panel_menu_command(editor_panel_type_e::inspector)},

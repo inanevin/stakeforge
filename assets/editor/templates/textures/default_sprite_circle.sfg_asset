@@ -1,16 +1,8 @@
 {
-    "version": 0,
+    "cook_options": "{\"row_count\":0,\"column_count\":0,\"padding_x\":0,\"padding_y\":0,\"compression\":1}",
+    "descriptor": 13524603849001377114,
+    "embedded_source": "",
     "guid": 1049,
-    "asset_type": "sprite",
-    "sub_type": 0,
-    "embedded_source": null,
-    "cook_options": {
-        "row_count": 0,
-        "column_count": 0,
-        "padding_x": 0,
-        "padding_y": 0,
-        "compression": 1
-    },
-    "source_relative": "editor/templates/textures/default_sprite_circle.png",
-    "source_type": "file"
+    "source_guid": 17473232089269851005,
+    "thumbnail_guid": 0
 }

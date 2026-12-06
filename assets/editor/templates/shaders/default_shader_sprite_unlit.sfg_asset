@@ -1,15 +1,8 @@
 {
-    "version": 0,
+    "cook_options": "{\"schema\":\"sfg.schema.shader\",\"type\":25,\"include_dirs\":[\"assets/shaders/\"]}",
+    "descriptor": 2301498994952670126,
+    "embedded_source": "",
     "guid": 1043,
-    "asset_type": "shader",
-    "sub_type": 25,
-    "source_type": "file",
-    "source_relative": "shaders/stock_renderer/sprite/sprite_unlit.hlsl",
-    "cook_options": {
-        "schema": "sfg.schema.shader",
-        "type": 25,
-        "include_dirs": [
-            "assets/shaders/"
-        ]
-    }
+    "source_guid": 16772881731486298732,
+    "thumbnail_guid": 0
 }

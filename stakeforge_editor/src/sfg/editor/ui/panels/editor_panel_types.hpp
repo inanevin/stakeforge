@@ -41,9 +41,10 @@ namespace sfg
 		skeleton_viewer,
 		ragdoll_viewer,
 		animation_library,
+		assets_v2,
 		max,
 	};
 
-	SFG_EDITOR_API const char*		  editor_panel_type_to_string(editor_panel_type_e type);
+	SFG_EDITOR_API const char*		   editor_panel_type_to_string(editor_panel_type_e type);
 	SFG_EDITOR_API editor_panel_type_e editor_panel_type_from_string(const char* value);
 }

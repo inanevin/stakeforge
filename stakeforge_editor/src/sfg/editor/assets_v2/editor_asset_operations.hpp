@@ -1,0 +1,99 @@
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+
+*/
+
+#pragma once
+
+#include "editor/editor_exports.hpp"
+
+#include <sfg/core/data/span.hpp>
+#include <sfg/core/data/string.hpp>
+#include <sfg/core/memory/gen_pool.hpp>
+
+namespace sfg
+{
+	class editor_asset_manager_v2_t;
+	struct editor_asset_source_v2_t;
+	struct editor_asset_v2_t;
+	struct editor_asset_action_listener_v2_tag_t;
+
+	enum class editor_asset_action_v2_e : u8
+	{
+		deleted,
+		moved,
+		duplicated,
+	};
+
+	using editor_asset_action_listener_v2_handle_t = pool_handle_t<u32, editor_asset_action_listener_v2_tag_t>;
+	using editor_asset_action_listener_v2_fn	   = void (*)(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_guids, void* user_data);
+
+	struct editor_asset_action_listener_v2_t
+	{
+		editor_asset_action_listener_v2_fn on_assets_action = nullptr;
+		void*							   user_data		= nullptr;
+	};
+
+	class SFG_EDITOR_API editor_asset_operations_t final
+	{
+	public:
+		editor_asset_operations_t()											   = default;
+		~editor_asset_operations_t()										   = default;
+		editor_asset_operations_t(const editor_asset_operations_t&)			   = delete;
+		editor_asset_operations_t& operator=(const editor_asset_operations_t&) = delete;
+
+		// -----------------------------------------------------------------------------
+		// lifetime
+		// -----------------------------------------------------------------------------
+
+		void init(editor_asset_manager_v2_t& manager);
+		void uninit();
+
+		// -----------------------------------------------------------------------------
+		// impl
+		// -----------------------------------------------------------------------------
+
+		void									 rescan_folders(sid_t parent_folder_guid = NULL_SID, bool recursive = true);
+		void									 purge_folders();
+		void									 rescan_sources(sid_t parent_folder_guid = NULL_SID, bool recursive = true);
+		void									 purge_sources();
+		void									 rescan_assets(sid_t parent_folder_guid = NULL_SID, bool recursive = true);
+		void									 purge_assets();
+		bool									 delete_folders(span_t<const sid_t> folder_guids);
+		bool									 move_folders(span_t<const sid_t> folder_guids, sid_t target_folder_guid);
+		bool									 duplicate_folders(span_t<const sid_t> folder_guids);
+		bool									 delete_assets(span_t<const sid_t> asset_guids);
+		bool									 move_assets(span_t<const sid_t> asset_guids, sid_t target_folder_guid);
+		bool									 duplicate_assets(span_t<const sid_t> asset_guids);
+		editor_asset_action_listener_v2_handle_t add_action_listener(editor_asset_action_listener_v2_fn on_assets_action, void* user_data);
+		void									 remove_action_listener(editor_asset_action_listener_v2_handle_t handle);
+
+	private:
+		bool  resolve_scan_root(const string_t& assets_path, sid_t parent_folder_guid, bool recursive, string_t& out_scan_root, bool& out_recursive) const;
+		bool  is_source_protected(const editor_asset_source_v2_t& source) const;
+		u32	  count_source_references(sid_t source_guid) const;
+		sid_t generate_unique_guid(sid_t exclude_guid = NULL_SID) const;
+		void  on_assets_action(editor_asset_action_v2_e action, span_t<const sid_t> asset_guids);
+
+	private:
+		gen_pool_t<editor_asset_action_listener_v2_t, u32, editor_asset_action_listener_v2_tag_t> _action_listeners;
+		editor_asset_manager_v2_t*																  _manager = nullptr;
+	};
+}

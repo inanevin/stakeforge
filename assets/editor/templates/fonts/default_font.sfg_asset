@@ -1,11 +1,8 @@
 {
-    "version": 0,
+    "cook_options": "{\"schema\":\"sfg.schema.font\"}",
+    "descriptor": 3219146652336501034,
+    "embedded_source": "",
     "guid": 1054,
-    "asset_type": "font",
-    "sub_type": 0,
-    "source_type": "file",
-    "source_relative": "editor/templates/fonts/IBMPlexMono-Regular.ttf",
-    "cook_options": {
-        "schema": "sfg.schema.font"
-    }
+    "source_guid": 18053728324906025465,
+    "thumbnail_guid": 0
 }
