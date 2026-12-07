@@ -81,7 +81,6 @@ namespace sfg
 			sid_t			folder_guid	 = NULL_SID;
 			u16				depth		 = 0;
 			bool			has_children = false;
-			bool			is_engine	 = false;
 		};
 
 		struct asset_grid_item_t
@@ -105,9 +104,9 @@ namespace sfg
 		};
 
 		void				refresh_folder_rows();
-		bool				append_folder_rows(sid_t folder_guid, const char* display_name, u16 depth, bool is_engine);
+		bool				append_folder_rows(sid_t folder_guid, const char* display_name, u16 depth);
 		folder_row_t&		get_or_create_folder_row(size_t index);
-		void				update_folder_row(folder_row_t& row, sid_t folder_guid, const char* name, u16 depth, bool has_children, bool is_folded, bool is_engine);
+		void				update_folder_row(folder_row_t& row, sid_t folder_guid, const char* name, u16 depth, bool has_children, bool is_folded);
 		void				update_folder_row_background(const folder_row_t& row);
 		void				set_folder_row_visible(const folder_row_t& row, bool visible);
 		bool				is_folder_expanded(sid_t folder_guid) const;
@@ -117,6 +116,7 @@ namespace sfg
 		const folder_row_t* find_folder_row_by_widget(ui::widget_id_t id) const;
 		const folder_row_t* find_folder_row_by_icon(ui::widget_id_t id) const;
 		void				select_folder(sid_t folder_guid, bool extend_range, bool toggle);
+		void				clear_folder_selection();
 		void				update_current_directory_label();
 
 		void					 refresh_asset_grid(bool preserve_scroll);
@@ -156,7 +156,9 @@ namespace sfg
 		static void on_asset_type_pressed(u16 value, void* user_data);
 		static u16	get_selected_item_style(void* user_data);
 		static void on_item_style_pressed(u16 value, void* user_data);
-		static void on_pane_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void on_left_pane_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void on_body_pane_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void on_pane_wheel(ui::input_router_t& router, ui::widget_id_t id, f32 delta, void* user_data);
 		static void on_pane_key(ui::input_router_t& router, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data);
 		static void on_folder_row_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_folder_row_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);

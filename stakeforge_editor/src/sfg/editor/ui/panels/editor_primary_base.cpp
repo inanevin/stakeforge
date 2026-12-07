@@ -161,7 +161,6 @@ namespace sfg
 		const editor_action_menu_row_desc_t VIEW_ROWS[] = {
 			{.text = "Panels", .kind = editor_action_menu_row_kind_e::title},
 			{.text = editor_panel_type_to_string(editor_panel_type_e::entities), .command = panel_menu_command(editor_panel_type_e::entities)},
-			{.text = editor_panel_type_to_string(editor_panel_type_e::assets), .command = panel_menu_command(editor_panel_type_e::assets)},
 			{.text = editor_panel_type_to_string(editor_panel_type_e::assets_v2), .command = panel_menu_command(editor_panel_type_e::assets_v2)},
 			{.text = editor_panel_type_to_string(editor_panel_type_e::log), .command = panel_menu_command(editor_panel_type_e::log)},
 			{.text = editor_panel_type_to_string(editor_panel_type_e::world), .command = panel_menu_command(editor_panel_type_e::world)},

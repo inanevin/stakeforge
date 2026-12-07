@@ -426,24 +426,13 @@ namespace sfg
 				_splash_work = _work_controller.submit_work({
 					.fn =
 						[](editor_work_context_t& context, void* user_data) {
-							editor_app_t& app = *static_cast<editor_app_t*>(user_data);
+							(void)user_data;
 
-							if (!editor_upgrader_t::validate_project_assets())
+							if (!editor_asset_manager_v2_t::get().ensure_project_assets(context))
 								return false;
 
-							const bool assets_ready = editor_asset_manager_util_t::ensure_project_assets(app._asset_manager, context);
-
-							editor_asset_manager_v2_t& manager_v2 = editor_asset_manager_v2_t::get();
-							manager_v2.ensure_default_assets_exist();
-							manager_v2.get_operations().purge_folders();
-							manager_v2.get_operations().purge_sources();
-							manager_v2.get_operations().purge_assets();
-							manager_v2.get_operations().rescan_folders();
-							manager_v2.get_operations().rescan_sources();
-							manager_v2.get_operations().rescan_assets();
-
 							editor_plugin_manager_t::get().prepare_startup(context);
-							return assets_ready;
+							return true;
 						},
 					.completed =
 						[](editor_work_handle_t handle, editor_work_state_e state, void* user_data) {

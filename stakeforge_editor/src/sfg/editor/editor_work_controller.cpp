@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_work_controller.hpp"
 
 #include <sfg/core/io/assert.hpp>
+#include <sfg/core/memory/frame_allocator.hpp>
 #include <sfg/core/platform/time.hpp>
 #include <sfg/core/runtime/engine/engine_threads.hpp>
 #include <tracy/Tracy.hpp>
@@ -30,6 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 #define EDITOR_WORK_BUCKET_CAPACITY 512
+	constexpr size_t EDITOR_WORK_FRAME_BUDGET_BYTES = 4ull * 1024ull * 1024ull;
 
 	editor_work_context_t::editor_work_context_t(editor_work_controller_t& controller, editor_work_handle_t handle, void* work) : _controller(&controller), _work(work), _handle(handle)
 	{
@@ -188,6 +190,8 @@ namespace sfg
 		tracy::SetThreadName("editor work");
 #endif
 
+		frame_allocator_tls_t::init(EDITOR_WORK_FRAME_BUDGET_BYTES);
+
 		while (true)
 		{
 			work_request_t request = {};
@@ -207,9 +211,10 @@ namespace sfg
 
 			work.state.store(editor_work_state_e::running, std::memory_order_release);
 
-			editor_work_context_t	  context{*this, request.handle, &work};
-			const bool				  succeeded = work.fn(context, work.user_data);
-			const editor_work_state_e state		= succeeded ? editor_work_state_e::succeeded : editor_work_state_e::failed;
+			editor_work_context_t context{*this, request.handle, &work};
+			const bool			  succeeded = work.fn(context, work.user_data);
+			frame_allocator_tls_t::reset();
+			const editor_work_state_e state = succeeded ? editor_work_state_e::succeeded : editor_work_state_e::failed;
 
 			if (succeeded)
 				work.progress.store(1.0f, std::memory_order_relaxed);
@@ -229,6 +234,8 @@ namespace sfg
 			work.completion_queued.store(true, std::memory_order_release);
 			work.completion_queued.notify_all();
 		}
+
+		frame_allocator_tls_t::uninit();
 	}
 
 	void editor_work_controller_t::set_work_progress(void* work_ptr, f32 progress, const char* text)

@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_surface.hpp"
 #include "editor/ui/editor_action_menu_controller.hpp"
 #include "editor/ui/editor_modal_controller.hpp"
+#include "editor/ui/notification/editor_notification_overlay.hpp"
 #include "editor/ui/editor_popup_controller.hpp"
 #include "editor/ui/editor_tooltip_controller.hpp"
 #include "editor/ui/panels/editor_primary_base.hpp"

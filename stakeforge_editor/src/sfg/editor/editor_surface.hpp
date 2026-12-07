@@ -32,6 +32,7 @@ namespace sfg
 {
 	class editor_action_menu_controller_t;
 	class editor_modal_controller_t;
+	class editor_notification_overlay_t;
 	class editor_popup_controller_t;
 	class editor_primary_base_t;
 	class editor_widget_project_creator_t;
@@ -70,6 +71,7 @@ namespace sfg
 		unique_t<editor_widget_window_frame_t>	  window_frame;
 		unique_t<editor_action_menu_controller_t> action_menu_controller;
 		unique_t<editor_modal_controller_t>		  modal_controller;
+		unique_t<editor_notification_overlay_t>	  notification_overlay;
 		unique_t<editor_popup_controller_t>		  popup_controller;
 		unique_t<editor_tooltip_controller_t>	  tooltip_controller;
 		unique_t<window_runtime_t>				  runtime;

@@ -52,11 +52,10 @@ namespace sfg
 {
 	namespace
 	{
-		constexpr f32	ASSETS_V2_SPLIT_BORDER_THICKNESS_MULT = 2.0f;
-		constexpr f32	ASSETS_V2_FOLDER_INDENT_MULT		  = 0.75f;
-		constexpr f32	ASSETS_V2_PANE_SPLIT_MIN			  = 0.12f;
-		constexpr f32	ASSETS_V2_PANE_SPLIT_MAX			  = 0.7f;
-		constexpr sid_t ASSETS_V2_ENGINE_FOLDER_GUID		  = "_engine"_hs;
+		constexpr f32 ASSETS_V2_SPLIT_BORDER_THICKNESS_MULT = 2.0f;
+		constexpr f32 ASSETS_V2_FOLDER_INDENT_MULT			= 0.75f;
+		constexpr f32 ASSETS_V2_PANE_SPLIT_MIN				= 0.12f;
+		constexpr f32 ASSETS_V2_PANE_SPLIT_MAX				= 0.7f;
 
 		enum assets_v2_folder_menu_cmd_e : u16
 		{
@@ -138,6 +137,11 @@ namespace sfg
 				return "asset";
 
 			return file_system_t::get_filename_from_path(asset.runtime.relative_path);
+		}
+
+		bool is_hidden_folder_name(const string_t& name)
+		{
+			return !name.empty() && name[0] == '_';
 		}
 
 		bool contains_lowercase(const string_t& text, const string_t& needle_lower)
@@ -458,18 +462,20 @@ namespace sfg
 		right_scrollbar_config.axes						 = editor_scrollbar_axis_y;
 		_right_scrollbar.init(ui, right_scrollbar_config);
 
-		ui::listener_bundle_t pane_listener = {};
-		pane_listener.user_data				= this;
-		pane_listener.on_click				= on_pane_clicked;
-		pane_listener.on_key				= on_pane_key;
-		pane_listener.on_focus_gain			= on_focus_gain;
-		pane_listener.on_focus_lose			= on_focus_lose;
-		ui.get_input().set_listener(_body_pane_mid, pane_listener);
-		ui.get_input().set_listener(_left_pane_body, pane_listener);
+		ui::listener_bundle_t body_pane_listener = {};
+		body_pane_listener.user_data			 = this;
+		body_pane_listener.on_click				 = on_body_pane_clicked;
+		body_pane_listener.on_wheel				 = on_pane_wheel;
+		body_pane_listener.on_key				 = on_pane_key;
+		body_pane_listener.on_focus_gain		 = on_focus_gain;
+		body_pane_listener.on_focus_lose		 = on_focus_lose;
+		ui.get_input().set_listener(_body_pane_mid, body_pane_listener);
+
+		ui::listener_bundle_t left_pane_listener = body_pane_listener;
+		left_pane_listener.on_click				 = on_left_pane_clicked;
+		ui.get_input().set_listener(_left_pane_body, left_pane_listener);
 		ui.set_pre_layout_tick(_body_pane_mid, on_body_pane_tick, this);
 
-		_expanded_folder_guids.push_back(NULL_SID);
-		_selected_folder_guids.push_back(NULL_SID);
 		_selected_folder_guid	 = NULL_SID;
 		_folder_selection_anchor = NULL_SID;
 
@@ -549,11 +555,35 @@ namespace sfg
 		_visible_folder_row_count = 0;
 
 		const editor_asset_manager_v2_t& manager = editor_asset_manager_v2_t::get();
+		const auto&						 folders = manager.get_folders();
 
-		append_folder_rows(NULL_SID, "Assets", 0, false);
+		struct root_folder_t
+		{
+			sid_t	 guid = NULL_SID;
+			string_t name = {};
+		};
 
-		if (manager.find_folder(ASSETS_V2_ENGINE_FOLDER_GUID) != nullptr)
-			append_folder_rows(ASSETS_V2_ENGINE_FOLDER_GUID, "Engine", 0, true);
+		frame_vector_t<root_folder_t> root_folders = {};
+
+		for (const auto& pair : folders)
+		{
+			const editor_asset_folder_v2_t& folder = pair.second;
+
+			if (folder.is_engine_asset || folder.parent_folder_guid != NULL_SID)
+				continue;
+
+			string_t name = get_leaf_name(folder.relative_path);
+
+			if (is_hidden_folder_name(name))
+				continue;
+
+			root_folders.push_back({.guid = pair.first, .name = std::move(name)});
+		}
+
+		std::sort(root_folders.begin(), root_folders.end(), [](const root_folder_t& a, const root_folder_t& b) { return a.name < b.name; });
+
+		for (const root_folder_t& root_folder : root_folders)
+			append_folder_rows(root_folder.guid, root_folder.name.c_str(), 0);
 
 		for (size_t i = _visible_folder_row_count; i < _folder_rows.size(); ++i)
 			set_folder_row_visible(_folder_rows[i], false);
@@ -565,9 +595,6 @@ namespace sfg
 			else
 				++i;
 		}
-
-		if (_selected_folder_guids.empty() && _visible_folder_row_count > 0)
-			_selected_folder_guids.push_back(_folder_rows[0].folder_guid);
 
 		_selected_folder_guid = _selected_folder_guids.empty() ? NULL_SID : _selected_folder_guids.back();
 
@@ -582,7 +609,7 @@ namespace sfg
 		refresh_asset_grid(true);
 	}
 
-	bool editor_asset_panel_v2_t::append_folder_rows(sid_t folder_guid, const char* display_name, u16 depth, bool is_engine)
+	bool editor_asset_panel_v2_t::append_folder_rows(sid_t folder_guid, const char* display_name, u16 depth)
 	{
 		const editor_asset_manager_v2_t& manager = editor_asset_manager_v2_t::get();
 		const auto&						 folders = manager.get_folders();
@@ -599,16 +626,15 @@ namespace sfg
 		{
 			const editor_asset_folder_v2_t& folder = pair.second;
 
-			if (folder.is_engine_asset != is_engine)
+			if (folder.is_engine_asset || folder.parent_folder_guid != folder_guid)
 				continue;
 
-			if (is_engine && pair.first == ASSETS_V2_ENGINE_FOLDER_GUID)
+			string_t name = get_leaf_name(folder.relative_path);
+
+			if (is_hidden_folder_name(name))
 				continue;
 
-			if (folder.parent_folder_guid != folder_guid)
-				continue;
-
-			children.push_back({.guid = pair.first, .name = get_leaf_name(folder.relative_path)});
+			children.push_back({.guid = pair.first, .name = std::move(name)});
 		}
 
 		std::sort(children.begin(), children.end(), [](const child_folder_t& a, const child_folder_t& b) { return a.name < b.name; });
@@ -624,7 +650,7 @@ namespace sfg
 		if (!folded)
 		{
 			for (const child_folder_t& child : children)
-				any_child |= append_folder_rows(child.guid, child.name.c_str(), static_cast<u16>(depth + 1), is_engine);
+				any_child |= append_folder_rows(child.guid, child.name.c_str(), static_cast<u16>(depth + 1));
 		}
 
 		const bool should_emit = !search_active || self_matches || any_child;
@@ -636,95 +662,100 @@ namespace sfg
 		}
 
 		folder_row_t& row = get_or_create_folder_row(my_slot);
-		update_folder_row(row, folder_guid, display_name, depth, has_children, folded, is_engine);
+		update_folder_row(row, folder_guid, display_name, depth, has_children, folded);
 
 		return true;
 	}
 
 	editor_asset_panel_v2_t::folder_row_t& editor_asset_panel_v2_t::get_or_create_folder_row(size_t index)
 	{
-		if (index < _folder_rows.size())
-			return _folder_rows[index];
+		while (_folder_rows.size() <= index)
+		{
+			ui::ui_context&		  ui	= *_ui;
+			ui::layout_tree_t&	  tree	= ui.get_tree();
+			ui::paint_layer_t&	  paint = ui.get_paint();
+			const editor_theme_t& theme = editor_theme_t::get();
 
-		ui::ui_context&		  ui	= *_ui;
-		ui::layout_tree_t&	  tree	= ui.get_tree();
-		ui::paint_layer_t&	  paint = ui.get_paint();
-		const editor_theme_t& theme = editor_theme_t::get();
+			folder_row_t row = {};
 
-		folder_row_t row = {};
+			row.root = ui.allocate_widget();
+			ui.set_widget_debug_name(row.root, "assets_v2_folder_row");
+			tree.attach(_left_pane_body, row.root);
+			tree.draw_order(row.root) = tree.draw_order_const(_left_pane_body) + 1;
 
-		row.root = ui.allocate_widget();
-		ui.set_widget_debug_name(row.root, "assets_v2_folder_row");
-		tree.attach(_left_pane_body, row.root);
+			ui::layout_in_t& row_in = tree.in(row.root);
+			row_in.flags |= ui::wf_input | ui::wf_focusable;
+			row_in.size_mode_x	 = ui::axis_mode_e::parent_relative;
+			row_in.size_mode_y	 = ui::axis_mode_e::fixed;
+			row_in.size_value	 = {1.0f, theme.item_height};
+			row_in.flow			 = ui::flow_e::row;
+			row_in.child_spacing = theme.item_spacing * 0.5f;
 
-		ui::layout_in_t& row_in = tree.in(row.root);
-		row_in.flags |= ui::wf_input | ui::wf_focusable;
-		row_in.size_mode_x	 = ui::axis_mode_e::parent_relative;
-		row_in.size_mode_y	 = ui::axis_mode_e::fixed;
-		row_in.size_value	 = {1.0f, theme.item_height};
-		row_in.flow			 = ui::flow_e::row;
-		row_in.child_spacing = theme.item_spacing * 0.5f;
+			ui::vg_rect_paint_t row_rect = {};
+			row_rect.rounding			 = theme.item_rounding;
+			row_rect.rounding_segs		 = 4;
+			paint.set_rect(row.root, row_rect);
 
-		ui::vg_rect_paint_t row_rect = {};
-		row_rect.rounding			 = theme.item_rounding;
-		row_rect.rounding_segs		 = 4;
-		paint.set_rect(row.root, row_rect);
+			ui::listener_bundle_t listener = {};
+			listener.user_data			   = this;
+			listener.on_click			   = on_folder_row_clicked;
+			listener.on_double_click	   = on_folder_row_double_clicked;
+			listener.on_key				   = on_pane_key;
+			listener.on_focus_gain		   = on_focus_gain;
+			listener.on_focus_lose		   = on_focus_lose;
+			ui.get_input().set_listener(row.root, listener);
 
-		ui::listener_bundle_t listener = {};
-		listener.user_data			   = this;
-		listener.on_click			   = on_folder_row_clicked;
-		listener.on_double_click	   = on_folder_row_double_clicked;
-		listener.on_key				   = on_pane_key;
-		listener.on_focus_gain		   = on_focus_gain;
-		listener.on_focus_lose		   = on_focus_lose;
-		ui.get_input().set_listener(row.root, listener);
+			row.icon = ui.allocate_widget();
+			ui.set_widget_debug_name(row.icon, "assets_v2_folder_row_icon_wrapper");
+			tree.attach(row.root, row.icon);
+			tree.draw_order(row.icon) = tree.draw_order_const(row.root) + 1;
 
-		row.icon = ui.allocate_widget();
-		ui.set_widget_debug_name(row.icon, "assets_v2_folder_row_icon_wrapper");
-		tree.attach(row.root, row.icon);
+			ui::layout_in_t& icon_in = tree.in(row.icon);
+			icon_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+			icon_in.pos_value.y		 = 0.5f;
+			icon_in.anchor_y		 = ui::anchor_e::center;
+			icon_in.size_mode_x		 = ui::axis_mode_e::fixed;
+			icon_in.size_mode_y		 = ui::axis_mode_e::fixed;
+			icon_in.size_value		 = {theme.item_height, theme.item_height};
 
-		ui::layout_in_t& icon_in = tree.in(row.icon);
-		icon_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
-		icon_in.pos_value.y		 = 0.5f;
-		icon_in.anchor_y		 = ui::anchor_e::center;
-		icon_in.size_mode_x		 = ui::axis_mode_e::fixed;
-		icon_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		icon_in.size_value		 = {theme.item_height, theme.item_height};
+			ui::listener_bundle_t icon_listener = {};
+			icon_listener.user_data				= this;
+			icon_listener.on_click				= on_folder_icon_clicked;
+			ui.get_input().set_listener(row.icon, icon_listener);
 
-		ui::listener_bundle_t icon_listener = {};
-		icon_listener.user_data				= this;
-		icon_listener.on_click				= on_folder_icon_clicked;
-		ui.get_input().set_listener(row.icon, icon_listener);
+			row.icon_text = ui.allocate_widget();
+			ui.set_widget_debug_name(row.icon_text, "assets_v2_folder_row_icon");
+			tree.attach(row.icon, row.icon_text);
+			tree.draw_order(row.icon_text) = tree.draw_order_const(row.icon) + 1;
 
-		row.icon_text = ui.allocate_widget();
-		ui.set_widget_debug_name(row.icon_text, "assets_v2_folder_row_icon");
-		tree.attach(row.icon, row.icon_text);
+			ui::layout_in_t& icon_text_in = tree.in(row.icon_text);
+			icon_text_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
+			icon_text_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+			icon_text_in.pos_value		  = {0.5f, 0.5f};
+			icon_text_in.anchor_x		  = ui::anchor_e::center;
+			icon_text_in.anchor_y		  = ui::anchor_e::center;
+			icon_text_in.size_mode_x	  = ui::axis_mode_e::fixed;
+			icon_text_in.size_mode_y	  = ui::axis_mode_e::fixed;
 
-		ui::layout_in_t& icon_text_in = tree.in(row.icon_text);
-		icon_text_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
-		icon_text_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
-		icon_text_in.pos_value		  = {0.5f, 0.5f};
-		icon_text_in.anchor_x		  = ui::anchor_e::center;
-		icon_text_in.anchor_y		  = ui::anchor_e::center;
-		icon_text_in.size_mode_x	  = ui::axis_mode_e::fixed;
-		icon_text_in.size_mode_y	  = ui::axis_mode_e::fixed;
+			row.label = ui.allocate_widget();
+			ui.set_widget_debug_name(row.label, "assets_v2_folder_row_label");
+			tree.attach(row.root, row.label);
+			tree.draw_order(row.label) = tree.draw_order_const(row.root) + 1;
 
-		row.label = ui.allocate_widget();
-		ui.set_widget_debug_name(row.label, "assets_v2_folder_row_label");
-		tree.attach(row.root, row.label);
+			ui::layout_in_t& label_in = tree.in(row.label);
+			label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+			label_in.pos_value.y	  = 0.5f;
+			label_in.anchor_y		  = ui::anchor_e::center;
+			label_in.size_mode_x	  = ui::axis_mode_e::fixed;
+			label_in.size_mode_y	  = ui::axis_mode_e::fixed;
 
-		ui::layout_in_t& label_in = tree.in(row.label);
-		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
-		label_in.pos_value.y	  = 0.5f;
-		label_in.anchor_y		  = ui::anchor_e::center;
-		label_in.size_mode_x	  = ui::axis_mode_e::fixed;
-		label_in.size_mode_y	  = ui::axis_mode_e::fixed;
+			_folder_rows.push_back(row);
+		}
 
-		_folder_rows.push_back(row);
-		return _folder_rows.back();
+		return _folder_rows[index];
 	}
 
-	void editor_asset_panel_v2_t::update_folder_row(folder_row_t& row, sid_t folder_guid, const char* name, u16 depth, bool has_children, bool is_folded, bool is_engine)
+	void editor_asset_panel_v2_t::update_folder_row(folder_row_t& row, sid_t folder_guid, const char* name, u16 depth, bool has_children, bool is_folded)
 	{
 		ui::layout_tree_t&	  tree	= _ui->get_tree();
 		ui::paint_layer_t&	  paint = _ui->get_paint();
@@ -733,7 +764,6 @@ namespace sfg
 		row.folder_guid	 = folder_guid;
 		row.depth		 = depth;
 		row.has_children = has_children;
-		row.is_engine	 = is_engine;
 
 		set_folder_row_visible(row, true);
 		update_folder_row_background(row);
@@ -755,12 +785,11 @@ namespace sfg
 					   _ui->widget_text_len(row.icon_text),
 					   {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
-		const vec4f_t label_color = is_engine ? theme.color_text2 : theme.color_text0;
 		_ui->set_widget_text(row.label, name);
 		paint.set_text(row.label,
 					   _ui->widget_text(row.label),
 					   _ui->widget_text_len(row.label),
-					   {.font = theme.font_default, .color = label_color, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+					   {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 	}
 
 	void editor_asset_panel_v2_t::update_folder_row_background(const folder_row_t& row)
@@ -878,10 +907,7 @@ namespace sfg
 			const auto it = std::find(_selected_folder_guids.begin(), _selected_folder_guids.end(), folder_guid);
 
 			if (it != _selected_folder_guids.end())
-			{
-				if (_selected_folder_guids.size() > 1)
-					_selected_folder_guids.erase(it);
-			}
+				_selected_folder_guids.erase(it);
 			else
 				_selected_folder_guids.push_back(folder_guid);
 
@@ -903,6 +929,25 @@ namespace sfg
 		update_current_directory_label();
 
 		if (prev_folder != _selected_folder_guid)
+		{
+			clear_item_selection();
+			refresh_asset_grid(false);
+		}
+	}
+
+	void editor_asset_panel_v2_t::clear_folder_selection()
+	{
+		const sid_t prev_folder = _selected_folder_guid;
+		_selected_folder_guids.resize(0);
+		_selected_folder_guid	 = NULL_SID;
+		_folder_selection_anchor = NULL_SID;
+
+		for (size_t i = 0; i < _visible_folder_row_count; ++i)
+			update_folder_row_background(_folder_rows[i]);
+
+		update_current_directory_label();
+
+		if (prev_folder != NULL_SID)
 		{
 			clear_item_selection();
 			refresh_asset_grid(false);
@@ -981,7 +1026,7 @@ namespace sfg
 		{
 			const editor_asset_v2_t& asset = pair.second;
 
-			if (asset.runtime.parent_folder_guid != _selected_folder_guid)
+			if (asset.runtime.is_engine_asset || asset.runtime.parent_folder_guid != _selected_folder_guid)
 				continue;
 
 			if (filter_type != NULL_SID && asset.descriptor != filter_type)
@@ -1010,7 +1055,7 @@ namespace sfg
 			{
 				const editor_asset_source_v2_t& source = pair.second;
 
-				if (source.parent_folder_guid != _selected_folder_guid)
+				if (source.is_engine_asset || source.parent_folder_guid != _selected_folder_guid)
 					continue;
 
 				string_t display_name = get_leaf_name(source.relative_path);
@@ -1378,6 +1423,7 @@ namespace sfg
 		item.label = ui.allocate_widget();
 		ui.set_widget_debug_name(item.label, "assets_v2_list_item_label");
 		tree.attach(item.root, item.label);
+		tree.draw_order(item.label) = tree.draw_order_const(item.root) + 1;
 
 		ui::layout_in_t& label_in = tree.in(item.label);
 		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
@@ -1396,6 +1442,7 @@ namespace sfg
 		item.type_label = ui.allocate_widget();
 		ui.set_widget_debug_name(item.type_label, "assets_v2_list_item_type_label");
 		tree.attach(item.root, item.type_label);
+		tree.draw_order(item.type_label) = tree.draw_order_const(item.root) + 1;
 
 		ui::layout_in_t& type_in = tree.in(item.type_label);
 		type_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
@@ -2051,7 +2098,26 @@ namespace sfg
 		panel.refresh_asset_grid(false);
 	}
 
-	void editor_asset_panel_v2_t::on_pane_clicked(ui::input_router_t&, ui::widget_id_t, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
+	void editor_asset_panel_v2_t::on_left_pane_clicked(ui::input_router_t&, ui::widget_id_t, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
+	{
+		editor_asset_panel_v2_t& panel = *static_cast<editor_asset_panel_v2_t*>(user_data);
+
+		if (btn == ui::mouse_button_e::left)
+		{
+			panel.clear_folder_selection();
+			panel.clear_item_selection();
+			return;
+		}
+
+		if (btn == ui::mouse_button_e::right)
+		{
+			panel.clear_folder_selection();
+			panel.clear_item_selection();
+			panel.open_folder_context_menu(pos, false);
+		}
+	}
+
+	void editor_asset_panel_v2_t::on_body_pane_clicked(ui::input_router_t&, ui::widget_id_t, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
 	{
 		editor_asset_panel_v2_t& panel = *static_cast<editor_asset_panel_v2_t*>(user_data);
 
@@ -2066,6 +2132,16 @@ namespace sfg
 			panel.clear_item_selection();
 			panel.open_folder_context_menu(pos, false);
 		}
+	}
+
+	void editor_asset_panel_v2_t::on_pane_wheel(ui::input_router_t&, ui::widget_id_t id, f32 delta, void* user_data)
+	{
+		editor_asset_panel_v2_t& panel = *static_cast<editor_asset_panel_v2_t*>(user_data);
+
+		if (id == panel._body_pane_mid)
+			panel._right_scrollbar.scroll_y(delta);
+		else
+			panel._left_scrollbar.scroll_y(delta);
 	}
 
 	void editor_asset_panel_v2_t::on_pane_key(ui::input_router_t&, ui::widget_id_t, const ui::key_event_t& ev, void* user_data)
@@ -2300,7 +2376,7 @@ namespace sfg
 
 		if (editor_asset_manager_v2_t::get().get_operations().create_folder(panel._selected_folder_guid, value, &new_folder_guid))
 		{
-			if (!panel.is_folder_expanded(panel._selected_folder_guid))
+			if (panel._selected_folder_guid != NULL_SID && !panel.is_folder_expanded(panel._selected_folder_guid))
 				panel._expanded_folder_guids.push_back(panel._selected_folder_guid);
 
 			panel.refresh_folder_rows();

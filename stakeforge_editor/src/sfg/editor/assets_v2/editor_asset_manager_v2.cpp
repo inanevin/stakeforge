@@ -23,6 +23,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/assets_v2/editor_asset_creator_v2.hpp"
 #include "editor/editor_directories.hpp"
+#include "editor/editor_upgrader.hpp"
+#include "editor/editor_work_controller.hpp"
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/io/assert.hpp>
@@ -386,6 +388,32 @@ namespace sfg
 
 			insert_asset(std::move(asset));
 		}
+	}
+
+	bool editor_asset_manager_v2_t::ensure_project_assets(editor_work_context_t& work_context)
+	{
+		work_context.set_progress(0.0f, "Validating project assets");
+
+		if (!editor_upgrader_t::validate_project_assets())
+			return false;
+
+		work_context.set_progress(0.15f, "Ensuring default assets");
+		ensure_default_assets_exist();
+
+		work_context.set_progress(0.35f, "Scanning project assets");
+		_operations.purge_folders();
+		_operations.purge_sources();
+		_operations.purge_assets();
+		_operations.rescan_folders();
+		_operations.rescan_sources();
+		_operations.rescan_assets();
+
+		// TODO: clean stale cache binaries
+		// TODO: ensure cooked binaries (missing / stale fingerprint)
+		// TODO: ensure thumbnails
+		// TODO: reimport / source change reconciliation flow
+
+		return true;
 	}
 
 	bool editor_asset_manager_v2_t::is_file_source_asset(const editor_asset_v2_t& asset) const

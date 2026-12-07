@@ -27,6 +27,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_settings.hpp"
 #include "editor/ui/editor_action_menu_controller.hpp"
 #include "editor/ui/editor_modal_controller.hpp"
+#include "editor/editor_notification_controller.hpp"
+#include "editor/ui/notification/editor_notification_overlay.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
 #include "editor/ui/editor_popup_controller.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
@@ -430,6 +432,13 @@ namespace sfg
 
 		if (surface.type == editor_surface_type_e::primary)
 		{
+			surface.notification_overlay = make_unique<editor_notification_overlay_t>();
+			surface.notification_overlay->init(*surface.ui);
+			editor_notification_controller_t::get().bind_overlay(*surface.notification_overlay);
+		}
+
+		if (surface.type == editor_surface_type_e::primary)
+		{
 			surface.primary = make_unique<editor_primary_base_t>();
 			surface.primary->init(*surface.ui, surface.content_root, *surface.runtime);
 		}
@@ -503,6 +512,12 @@ namespace sfg
 			surface.window_frame->uninit();
 
 		surface.ui->deallocate_widget(surface.root);
+
+		if (surface.notification_overlay)
+		{
+			editor_notification_controller_t::get().unbind_overlay(*surface.notification_overlay);
+			surface.notification_overlay->uninit();
+		}
 
 		surface.tooltip_controller->uninit();
 		surface.popup_controller->uninit();

@@ -30,6 +30,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	class editor_work_context_t;
+
 	class SFG_EDITOR_API editor_asset_manager_v2_t final
 	{
 	public:
@@ -56,6 +58,7 @@ namespace sfg
 		bool insert_asset(editor_asset_v2_t asset);
 		bool remove_asset(sid_t asset_guid);
 		void ensure_default_assets_exist();
+		bool ensure_project_assets(editor_work_context_t& work_context);
 
 		// -----------------------------------------------------------------------------
 		// accessors

@@ -37,6 +37,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/commands/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/plugin/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/world/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/*.cpp
+${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/notification/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/panels/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/panels/*/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/widgets/*.cpp
@@ -53,6 +54,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/commands/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/plugin/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/world/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/*.hpp
+${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/notification/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/panels/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/panels/*/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/widgets/*.hpp
