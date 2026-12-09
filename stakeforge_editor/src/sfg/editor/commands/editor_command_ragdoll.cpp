@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/commands/editor_command_ragdoll.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/ui/panels/editor_panel_ragdoll_viewer.hpp"
 
@@ -70,6 +70,30 @@ namespace sfg
 			return true;
 		}
 
+		bool save_ragdoll_asset(editor_panel_ragdoll_viewer_t& viewer)
+		{
+			if (viewer.get_ragdoll_guid() == NULL_SID)
+				return false;
+
+			nlohmann::json source = nlohmann::json::object();
+
+			if (!reflection_registry_t::get().type_to_json(type_id_t<ragdoll_def_t>::value, &viewer.get_ragdoll_def(), nullptr, source))
+			{
+				SFG_ERR("failed to serialize ragdoll asset {0}", viewer.get_ragdoll_guid());
+				return false;
+			}
+
+			source["schema"] = "sfg.schema.ragdoll";
+
+			if (!editor_asset_manager_v2_t::get().get_operations().save_embedded_source(viewer.get_ragdoll_guid(), source.dump()))
+			{
+				SFG_ERR("failed to save ragdoll asset {0}", viewer.get_ragdoll_guid());
+				return false;
+			}
+
+			return true;
+		}
+
 		bool ragdoll_edit_undo(editor_command_system_t& system, editor_command_t& command)
 		{
 			const editor_command_ragdoll_edit_payload_t& payload = system.get_payload_as<editor_command_ragdoll_edit_payload_t>(command);
@@ -78,6 +102,7 @@ namespace sfg
 			if (!ragdoll_from_aux(system, viewer, payload.previous_stream))
 				return false;
 
+			save_ragdoll_asset(viewer);
 			return true;
 		}
 
@@ -89,6 +114,7 @@ namespace sfg
 			if (!ragdoll_from_aux(system, viewer, payload.post_stream))
 				return false;
 
+			save_ragdoll_asset(viewer);
 			return true;
 		}
 
@@ -169,6 +195,7 @@ namespace sfg
 		}
 
 		viewer._edit_previous_stream = {};
+		save_ragdoll_asset(viewer);
 		return true;
 	}
 

@@ -548,6 +548,7 @@ namespace sfg
 				}
 
 				_asset_manager.tick();
+				editor_asset_manager_v2_t::get().tick();
 
 				if (!_asset_manager.is_import_in_progress())
 					editor_asset_thumbnail_manager_t::get().tick();

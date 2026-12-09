@@ -20,10 +20,8 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/panels/editor_panel_skeleton_viewer.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_io.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
-#include "editor/assets/editor_asset_util.hpp"
+#include "editor/assets/editor_asset_builtin_types.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/commands/editor_command_skeleton.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_surface_controller.hpp"
@@ -40,6 +38,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world.hpp"
 #include "editor/world/editor_world_util.hpp"
 
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/char_util.hpp>
 #include <sfg/core/input/input_mappings.hpp>
@@ -51,6 +50,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/rectf.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/mesh.hpp>
+#include <sfg/core/runtime/resources/mesh_def.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/resources/skeleton.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
@@ -112,7 +112,7 @@ namespace sfg
 	{
 		editor_panel_t::init(ui, parent);
 
-		_asset_deletion_listener = editor_asset_manager_t::get().add_asset_deletion_listener(on_asset_deletion, this);
+		_asset_action_listener = editor_asset_manager_v2_t::get().get_operations().add_action_listener(on_assets_action, this);
 
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -260,11 +260,6 @@ namespace sfg
 
 		init_animation_controls();
 
-		editor_misc_widgets_t::add_spacer(ui, _right_content, {0.0f, theme.item_spacing});
-		_save_changes_button.init(ui, _right_content, {.text = "Save Changes"});
-		tree.in(_save_changes_button.get_root()).flags |= ui::wf_disabled;
-		ui.get_input().set_listener(_save_changes_button.get_root(), {.on_click = on_save_changes_pressed, .user_data = this});
-
 		editor_misc_widgets_t::make_section_label(ui, _right_content, "Masks");
 
 		const ui::widget_id_t mask_controls = ui.allocate_widget();
@@ -346,9 +341,9 @@ namespace sfg
 		_slot_preview_scale_field.uninit();
 		_slot_rotation_field.uninit();
 
-		editor_asset_manager_t::get().remove_asset_deletion_listener(_asset_deletion_listener);
+		editor_asset_manager_v2_t::get().get_operations().remove_action_listener(_asset_action_listener);
 
-		_asset_deletion_listener = {};
+		_asset_action_listener = {};
 		_right_scrollbar.uninit();
 		_preview_mesh_reference.uninit();
 		_motion_joint.uninit();
@@ -356,7 +351,6 @@ namespace sfg
 		_preview_animation_reference.uninit();
 		_animation_play_button.uninit();
 		_animation_reset_button.uninit();
-		_save_changes_button.uninit();
 		editor_tooltip_controller_t::find(*_ui)->clear_tooltip(_make_mask_button.get_root());
 		_make_mask_button.uninit();
 		_clear_masks_button.uninit();
@@ -408,11 +402,6 @@ namespace sfg
 
 		_skeleton_guid = skeleton_guid;
 
-		if (skeleton_guid != NULL_SID)
-			_ui->get_tree().in(_save_changes_button.get_root()).flags &= ~ui::wf_disabled;
-		else
-			_ui->get_tree().in(_save_changes_button.get_root()).flags |= ui::wf_disabled;
-
 		set_sub_item_id(skeleton_guid);
 		_asset_name		  = asset_name;
 		_skeleton		  = {};
@@ -420,13 +409,13 @@ namespace sfg
 
 		if (skeleton_guid != NULL_SID)
 		{
-			const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(skeleton_guid);
+			const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(skeleton_guid);
 
-			if (asset != nullptr && asset->asset_type == editor_asset_type_e::skeleton && !asset->embedded_source.empty())
+			if (asset != nullptr && asset->descriptor == "skeleton"_hs && !asset->embedded_source.empty())
 			{
-				nlohmann::json embedded_source = {};
+				const nlohmann::json embedded_source = nlohmann::json::parse(asset->embedded_source, nullptr, false);
 
-				if (!editor_asset_io_t::parse_embedded_source_json(*asset, embedded_source) || !reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &_skeleton, nullptr, embedded_source))
+				if (embedded_source.is_discarded() || !embedded_source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &_skeleton, nullptr, embedded_source))
 					_skeleton = {};
 			}
 		}
@@ -453,7 +442,7 @@ namespace sfg
 		refresh_title(_asset_name.c_str(), "S: ");
 	}
 
-	void editor_panel_skeleton_viewer_t::apply_edits(vector_t<skeleton_slot_def_t>&& slots, vector_t<skeleton_mask_def_t>&& masks, u32 selected_joint, u32 selected_slot, u32 motion_joint)
+	void editor_panel_skeleton_viewer_t::apply_edits(vector_t<skeleton_slot_def_t>&& slots, vector_t<skeleton_mask_def_t>&& masks, u32 selected_joint, u32 selected_slot, u32 motion_joint, resource_handle_t preview_mesh, resource_handle_t preview_animation)
 	{
 		if (_rename_slot_index != UINT32_MAX)
 		{
@@ -471,11 +460,40 @@ namespace sfg
 		++_slot_generation;
 
 		clear_mask_items();
-		_selected_mask				 = UINT32_MAX;
-		_mask_name_edit_active		 = false;
+		_selected_mask		   = UINT32_MAX;
+		_mask_name_edit_active = false;
+
+		const bool preview_mesh_changed		 = _skeleton.preview_mesh != preview_mesh;
+		const bool preview_animation_changed = _skeleton.preview_animation != preview_animation;
+
 		_skeleton.slots				 = std::move(slots);
 		_skeleton.masks				 = std::move(masks);
 		_skeleton.motion_joint_index = motion_joint;
+		_skeleton.preview_mesh		 = preview_mesh;
+		_skeleton.preview_animation	 = preview_animation;
+
+		if (preview_mesh_changed)
+		{
+			_preview_mesh = preview_mesh;
+			refresh_preview_mesh_reference();
+		}
+
+		if (preview_animation_changed)
+		{
+			_preview_animation	  = preview_animation;
+			_is_animation_playing = false;
+			refresh_preview_animation_reference();
+		}
+
+		if (preview_mesh_changed)
+			create_display_entity();
+		else if (preview_animation_changed)
+		{
+			update_animation_player(true);
+
+			if (_display_entity != NULL_ENTITY_ID)
+				editor_world_controller_t::get().get_editor_world(_world)->get_world().scan_for_resources(_display_entity, true);
+		}
 
 		_motion_joint.refresh_title();
 		refresh_mask_items();
@@ -561,10 +579,9 @@ namespace sfg
 		skinned_renderer.mesh	  = _preview_mesh;
 		skinned_renderer.skeleton = _skeleton_guid;
 
-		const editor_asset_t* mesh_asset = editor_asset_manager_t::get().find_asset(_preview_mesh);
-		mesh_def_t			  mesh_def	 = {};
+		mesh_def_t mesh_def = {};
 
-		if (mesh_asset != nullptr && mesh_asset->asset_type == editor_asset_type_e::mesh && editor_asset_util_t::load_mesh_def(*mesh_asset, mesh_def) && !mesh_def.preview_materials.empty())
+		if (editor_asset_manager_v2_t::get().load_mesh_def(_preview_mesh, mesh_def) && !mesh_def.preview_materials.empty())
 		{
 			for (const resource_handle_t material : mesh_def.preview_materials)
 				skinned_renderer.materials.push_back(material);
@@ -810,9 +827,19 @@ namespace sfg
 		editor_world_t&					world  = *editor_world_controller_t::get().get_editor_world(viewer._world);
 
 		world.cancel_gizmo_action();
+		on_slot_fields_edit_submitted(&viewer);
+
+		if (!editor_command_skeleton_edit_t::begin(viewer))
+		{
+			viewer._preview_animation = viewer._skeleton.preview_animation;
+			viewer.refresh_preview_animation_reference();
+			return;
+		}
+
 		++viewer._slot_generation;
 		viewer._skeleton.preview_animation = viewer._preview_animation;
 		viewer._is_animation_playing	   = false;
+		editor_command_skeleton_edit_t::submit(viewer, "Skeleton Preview Animation", false);
 		viewer.update_animation_player(true);
 
 		if (viewer._display_entity != NULL_ENTITY_ID)
@@ -837,29 +864,6 @@ namespace sfg
 		++viewer._slot_generation;
 		viewer._is_animation_playing = false;
 		viewer.update_animation_player(true);
-	}
-
-	void editor_panel_skeleton_viewer_t::on_save_changes_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data)
-	{
-		if (button != ui::mouse_button_e::left)
-			return;
-
-		editor_panel_skeleton_viewer_t& viewer = *static_cast<editor_panel_skeleton_viewer_t*>(user_data);
-
-		editor_world_controller_t::get().get_editor_world(viewer._world)->end_gizmo_action();
-		router.set_focus(id, false);
-		on_slot_fields_edit_submitted(&viewer);
-
-		nlohmann::json embedded_source = nlohmann::json::object();
-
-		if (!reflection_registry_t::get().type_to_json(type_id_t<skeleton_def_t>::value, &viewer._skeleton, nullptr, embedded_source))
-		{
-			SFG_ERR("failed to serialize skeleton definition for asset {0}", viewer._skeleton_guid);
-			return;
-		}
-
-		if (!editor_asset_manager_t::get().save_and_cook_embedded_asset_async(viewer._skeleton_guid, embedded_source))
-			SFG_ERR("failed to save and queue cooking for skeleton asset {0}", viewer._skeleton_guid);
 	}
 
 	void editor_panel_skeleton_viewer_t::refresh_preview_mesh_reference()
@@ -949,12 +953,11 @@ namespace sfg
 			preview.entity = world.create_entity("skeleton_viewer_slot");
 
 			component_mesh_renderer_t& renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(preview.entity);
-			const editor_asset_t*	   asset	= editor_asset_manager_t::get().find_asset(slot.preview_mesh);
 			mesh_def_t				   mesh_def = {};
 
 			renderer.mesh = slot.preview_mesh;
 
-			if (asset != nullptr && asset->asset_type == editor_asset_type_e::mesh && editor_asset_util_t::load_mesh_def(*asset, mesh_def) && !mesh_def.preview_materials.empty())
+			if (editor_asset_manager_v2_t::get().load_mesh_def(slot.preview_mesh, mesh_def) && !mesh_def.preview_materials.empty())
 			{
 				for (const resource_handle_t material : mesh_def.preview_materials)
 					renderer.materials.push_back(material);
@@ -2133,8 +2136,11 @@ namespace sfg
 			_ui->get_tree().in(_left_pane).size_value.x = _pane_split;
 	}
 
-	void editor_panel_skeleton_viewer_t::on_asset_deletion(editor_asset_manager_t& asset_manager, span_t<const sid_t> asset_ids, void* user_data)
+	void editor_panel_skeleton_viewer_t::on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data)
 	{
+		if (action != editor_asset_action_v2_e::deleted)
+			return;
+
 		editor_panel_skeleton_viewer_t& panel			 = *static_cast<editor_panel_skeleton_viewer_t*>(user_data);
 		bool							skeleton_deleted = false;
 
@@ -2223,7 +2229,17 @@ namespace sfg
 	{
 		editor_panel_skeleton_viewer_t& viewer = *static_cast<editor_panel_skeleton_viewer_t*>(user_data);
 
+		on_slot_fields_edit_submitted(&viewer);
+
+		if (!editor_command_skeleton_edit_t::begin(viewer))
+		{
+			viewer._preview_mesh = viewer._skeleton.preview_mesh;
+			viewer.refresh_preview_mesh_reference();
+			return;
+		}
+
 		viewer._skeleton.preview_mesh = viewer._preview_mesh;
+		editor_command_skeleton_edit_t::submit(viewer, "Skeleton Preview Mesh", false);
 		viewer.create_display_entity();
 	}
 

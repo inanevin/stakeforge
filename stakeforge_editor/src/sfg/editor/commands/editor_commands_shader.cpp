@@ -21,8 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor_commands_shader.hpp"
-#include "editor/assets/editor_asset_io.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/editor_command_system.hpp"
 
 #include <sfg/core/data/frame_vector.hpp>
@@ -44,58 +43,44 @@ namespace sfg
 
 		bool apply_shader_type_names(editor_command_system_t& system, chunk_handle32_t names)
 		{
-			struct pending_edit_t
-			{
-				nlohmann::json options = {};
-				sid_t		   id	   = NULL_SID;
-			};
-
 			istream_t stream = {};
 			stream.open(system.get_aux_data().get<u8>(names), names.size);
 
 			u32 count = 0;
 			stream >> count;
 
-			frame_vector_t<pending_edit_t> pending = {};
-			pending.reserve(count);
+			frame_vector_t<sid_t>	 asset_ids	  = {};
+			frame_vector_t<string_t> cook_options = {};
+			asset_ids.reserve(count);
+			cook_options.reserve(count);
 
-			editor_asset_manager_t& assets = editor_asset_manager_t::get();
+			editor_asset_manager_v2_t& assets = editor_asset_manager_v2_t::get();
 
 			for (u32 i = 0; i < count; ++i)
 			{
-				pending_edit_t edit		 = {};
-				string_t	   type_name = {};
-				stream >> edit.id >> type_name;
+				sid_t	 id		   = NULL_SID;
+				string_t type_name = {};
+				stream >> id >> type_name;
 
-				const editor_asset_t* asset = assets.find_asset(edit.id);
+				const editor_asset_v2_t* asset = assets.find_asset(id);
 
 				if (asset == nullptr)
 					return false;
 
-				const bool parsed = editor_asset_io_t::parse_cook_options_json(*asset, edit.options);
+				nlohmann::json options = asset->cook_options.empty() ? nlohmann::json::object() : nlohmann::json::parse(asset->cook_options, nullptr, false);
 
-				if (!parsed)
-					return false;
-
-				if (!edit.options.is_object())
+				if (options.is_discarded() || !options.is_object())
 				{
-					SFG_ERR("invalid shader cook options for asset {0}", edit.id);
+					SFG_ERR("invalid shader cook options for asset {0}", id);
 					return false;
 				}
 
-				edit.options["custom_type_name"] = type_name;
-				pending.push_back(std::move(edit));
+				options["custom_type_name"] = type_name;
+				asset_ids.push_back(id);
+				cook_options.push_back(options.dump());
 			}
 
-			for (const pending_edit_t& edit : pending)
-			{
-				const bool saved = assets.save_and_cook_file_asset_options_async(edit.id, edit.options);
-
-				if (!saved)
-					return false;
-			}
-
-			return true;
+			return assets.get_operations().save_cook_options({.data = asset_ids.data(), .size = asset_ids.size()}, {.data = cook_options.data(), .size = cook_options.size()});
 		}
 
 		bool shader_options_edit_undo(editor_command_system_t& system, editor_command_t& command)

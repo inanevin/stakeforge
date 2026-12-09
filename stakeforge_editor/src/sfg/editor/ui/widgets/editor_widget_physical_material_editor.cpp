@@ -21,13 +21,12 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_physical_material_editor.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_io.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/commands/editor_commands_physical_material.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
@@ -81,18 +80,18 @@ namespace sfg
 		_physical_materials.reserve(physical_materials.size);
 		_physical_material_ids.reserve(physical_materials.size);
 
-		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
+		const editor_asset_manager_v2_t& assets = editor_asset_manager_v2_t::get();
 		for (size_t i = 0; i < physical_materials.size; ++i)
 		{
-			const sid_t			  physical_material_id = physical_materials.data[i];
-			const editor_asset_t* asset				   = assets.find_asset(physical_material_id);
-			if (asset == nullptr || asset->asset_type != editor_asset_type_e::physical_material)
+			const sid_t				 physical_material_id = physical_materials.data[i];
+			const editor_asset_v2_t* asset				  = assets.find_asset(physical_material_id);
+			if (asset == nullptr || asset->descriptor != "physical_material"_hs || asset->embedded_source.empty())
 				continue;
 
 			physical_material_def_t material		= {};
-			nlohmann::json			embedded_source = {};
+			const nlohmann::json	embedded_source = nlohmann::json::parse(asset->embedded_source, nullptr, false);
 
-			if (!editor_asset_io_t::parse_embedded_source_json(*asset, embedded_source) || !reflection_registry_t::get().type_from_json(type_id_t<physical_material_def_t>::value, &material, nullptr, embedded_source))
+			if (embedded_source.is_discarded() || !embedded_source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<physical_material_def_t>::value, &material, nullptr, embedded_source))
 				continue;
 
 			_physical_material_ids.push_back(physical_material_id);

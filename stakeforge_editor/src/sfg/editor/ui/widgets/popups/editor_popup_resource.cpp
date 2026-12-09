@@ -26,13 +26,16 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/ui/widgets/editor_widget_thumbnail.hpp"
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/frame_string.hpp>
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/input/input_mappings.hpp>
+#include <sfg/core/io/file_system.hpp>
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
+#include <algorithm>
 
 namespace sfg
 {
@@ -159,33 +162,30 @@ namespace sfg
 	{
 		_items.resize(0);
 
-		const editor_asset_manager_t& asset_manager = editor_asset_manager_t::get();
-		const editor_asset_tree_t&	  tree			= asset_manager.get_asset_tree();
+		const editor_asset_manager_v2_t& asset_manager		 = editor_asset_manager_v2_t::get();
+		const sid_t						 expected_descriptor = editor_asset_descriptor_from_type(_config.asset_type);
+
 		_items.reserve(asset_manager.get_assets().size() + 1);
 		_items.push_back({.name = "None", .guid = NULL_SID});
 
-		for (auto it = tree.begin_handle(); it != tree.end_handle(); ++it)
+		for (const auto& pair : asset_manager.get_assets())
 		{
-			const editor_asset_node_t& node = tree.value(*it);
-
-			if (node.type != editor_asset_node_type_e::asset)
-				continue;
-
-			const editor_asset_t* asset = asset_manager.find_asset(node.asset_id);
-
-			if (asset == nullptr)
-				continue;
+			const editor_asset_v2_t& asset = pair.second;
 
 			if (_config.allow_any_resource_type)
 			{
-				if (asset->asset_type == editor_asset_type_e::invalid || asset->asset_type == editor_asset_type_e::world)
+				if (asset.descriptor == NULL_SID || asset.descriptor == "world"_hs)
 					continue;
 			}
-			else if (asset->asset_type != _config.asset_type)
+			else if (expected_descriptor == NULL_SID || asset.descriptor != expected_descriptor)
 				continue;
 
-			_items.push_back({.name = node.name, .guid = asset->guid, .thumbnail = asset->thumbnail_guid});
+			const string_t name = file_system_t::get_filename_from_path(asset.runtime.relative_path);
+			_items.push_back({.name = name, .guid = asset.guid, .thumbnail = asset.thumbnail_guid});
 		}
+
+		if (_items.size() > 2)
+			std::sort(_items.begin() + 1, _items.end(), [](const item_t& left, const item_t& right) { return left.name < right.name; });
 	}
 
 	void editor_popup_resource_t::filter_items()

@@ -1,7 +1,10 @@
 {
-    "cook_options": "{\"resolution\":512.0,\"generate_mipmaps\":true}",
+    "cook_options": {
+        "generate_mipmaps": true,
+        "resolution": 512.0
+    },
     "descriptor": 7839318260591009168,
-    "embedded_source": "",
+    "embedded_source": null,
     "guid": 1012,
     "source_guid": 16441405396491952409,
     "thumbnail_guid": 0

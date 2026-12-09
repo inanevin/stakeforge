@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_ragdoll_util.hpp"
 #include "editor/assets_v2/editor_asset_descriptions.hpp"
 #include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets_v2/editor_asset_validator_v2.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
 #include "editor/world/editor_world.hpp"
@@ -122,7 +123,7 @@ namespace sfg
 			}
 		}
 
-		bool create_from_template(editor_asset_operations_t& operations, sid_t descriptor, const char* template_rel, sid_t parent_folder_guid, const char* name)
+		bool create_from_template(editor_asset_manager_v2_t& manager, sid_t descriptor, const char* template_rel, sid_t parent_folder_guid, const char* name)
 		{
 			if (template_rel == nullptr || template_rel[0] == '\0')
 				return false;
@@ -164,7 +165,10 @@ namespace sfg
 			desc.parent_folder_guid			   = parent_folder_guid;
 			desc.descriptor					   = descriptor;
 
-			return operations.create_asset(desc);
+			if (descriptor == "material"_hs && !editor_asset_validator_v2_t::validate_material_embedded_source(manager, desc.embedded_source))
+				return false;
+
+			return manager.get_operations().create_asset(desc);
 		}
 
 		template <typename def_t> bool create_from_reflected_def(editor_asset_operations_t& operations, sid_t descriptor, const char* schema, sid_t parent_folder_guid, const char* name)
@@ -230,15 +234,15 @@ namespace sfg
 		switch (descriptor)
 		{
 		case "material"_hs:
-			return create_from_template(operations, descriptor, get_material_template_relative(item_id), parent_folder_guid, name);
+			return create_from_template(manager, descriptor, get_material_template_relative(item_id), parent_folder_guid, name);
 		case "shader"_hs:
 			return create_shader(operations, item_id, parent_folder_guid, name);
 		case "texture_sampler"_hs:
-			return create_from_template(operations, descriptor, "editor/templates/samplers/sampler_linear_repeat.sfg_asset", parent_folder_guid, name);
+			return create_from_template(manager, descriptor, "editor/templates/samplers/sampler_linear_repeat.sfg_asset", parent_folder_guid, name);
 		case "physical_material"_hs:
-			return create_from_template(operations, descriptor, "editor/templates/physical_materials/physical_material.sfg_asset", parent_folder_guid, name);
+			return create_from_template(manager, descriptor, "editor/templates/physical_materials/physical_material.sfg_asset", parent_folder_guid, name);
 		case "world"_hs:
-			return create_from_template(operations, descriptor, "editor/templates/worlds/world.sfg_asset", parent_folder_guid, name);
+			return create_from_template(manager, descriptor, "editor/templates/worlds/world.sfg_asset", parent_folder_guid, name);
 		case "curve"_hs:
 			return create_from_reflected_def<curve_def_t>(operations, descriptor, "sfg.schema.curve", parent_folder_guid, name);
 		case "animation_library"_hs:

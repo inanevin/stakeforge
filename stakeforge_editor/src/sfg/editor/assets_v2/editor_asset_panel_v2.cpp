@@ -25,10 +25,18 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
+#include "editor/editor_settings.hpp"
+#include "editor/editor_surface_controller.hpp"
 #include "editor/ui/editor_action_menu_controller.hpp"
+#include "editor/ui/editor_modal_controller.hpp"
 #include "editor/ui/editor_popup_controller.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/editor_tooltip_controller.hpp"
+#include "editor/ui/panels/animation_library/editor_panel_animation_library.hpp"
+#include "editor/ui/panels/editor_panel_animation.hpp"
+#include "editor/ui/panels/editor_panel_inspector.hpp"
+#include "editor/ui/panels/editor_panel_ragdoll_viewer.hpp"
+#include "editor/ui/panels/editor_panel_skeleton_viewer.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
@@ -40,9 +48,13 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/input/input_mappings.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/file_system.hpp>
+#include <sfg/core/io/log.hpp>
 #include <sfg/core/math/math.hpp>
+#include <sfg/core/memory/memory.hpp>
 #include <sfg/core/platform/process.hpp>
+#include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
+#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -56,10 +68,12 @@ namespace sfg
 		constexpr f32 ASSETS_V2_FOLDER_INDENT_MULT			= 0.75f;
 		constexpr f32 ASSETS_V2_PANE_SPLIT_MIN				= 0.12f;
 		constexpr f32 ASSETS_V2_PANE_SPLIT_MAX				= 0.7f;
+		constexpr u32 ASSETS_V2_IMPORT_FILE_MAX				= 256;
 
 		enum assets_v2_folder_menu_cmd_e : u16
 		{
 			assets_v2_cmd_create_folder = 1,
+			assets_v2_cmd_import,
 			assets_v2_cmd_duplicate_folder,
 			assets_v2_cmd_delete_folder,
 			assets_v2_cmd_open_folder_os,
@@ -220,6 +234,7 @@ namespace sfg
 		import_button_config.icon						 = ICON_IMPORT;
 		import_button_config.toggled_icon				 = ICON_IMPORT;
 		import_button_config.tooltip					 = "Import";
+		import_button_config.on_clicked					 = on_import_button_pressed;
 		_import_button.init(ui, _left_pane_top_row, import_button_config);
 
 		u8*							search_field  = reinterpret_cast<u8*>(&_search_str);
@@ -410,36 +425,16 @@ namespace sfg
 		asset_favourites_only_config.toggle_enabled				 = true;
 		_asset_favourites_only_button.init(ui, _body_pane_controls, asset_favourites_only_config);
 
-		_asset_type_dropdown_items.clear();
-		_asset_type_filter_ids.clear();
-		_asset_type_dropdown_items.push_back({.text = "All", .value = 0});
-		_asset_type_filter_ids.push_back(NULL_SID);
-
-		const auto&											descriptors	 = editor_asset_manager_v2_t::get().get_descriptors();
-		frame_vector_t<const editor_asset_descriptor_v2_t*> sorted_descs = {};
-		sorted_descs.reserve(descriptors.size());
-
-		for (const auto& pair : descriptors)
-			sorted_descs.push_back(&pair.second);
-
-		std::sort(sorted_descs.begin(), sorted_descs.end(), [](const editor_asset_descriptor_v2_t* a, const editor_asset_descriptor_v2_t* b) { return std::strcmp(a->display_name, b->display_name) < 0; });
-
-		for (const editor_asset_descriptor_v2_t* desc : sorted_descs)
-		{
-			const u16 idx = static_cast<u16>(_asset_type_filter_ids.size());
-			_asset_type_dropdown_items.push_back({.text = desc->display_name, .value = idx});
-			_asset_type_filter_ids.push_back(desc->asset_type);
-		}
-
 		const editor_dropdown_config_t asset_type_config{
-			.items		 = _asset_type_dropdown_items.data(),
-			.selected	 = get_selected_asset_type,
-			.pressed	 = on_asset_type_pressed,
-			.user_data	 = this,
-			.item_count	 = static_cast<u16>(_asset_type_dropdown_items.size()),
-			.width		 = editor_dropdown_width_e::fixed,
-			.pos_y		 = editor_dropdown_pos_y_e::center,
-			.fixed_width = theme.item_width,
+			.selected		 = get_selected_asset_type,
+			.pressed		 = on_asset_type_pressed,
+			.build_title	 = build_asset_type_title,
+			.on_open		 = on_asset_type_dropdown_open,
+			.user_data		 = this,
+			.title_user_data = this,
+			.width			 = editor_dropdown_width_e::fixed,
+			.pos_y			 = editor_dropdown_pos_y_e::center,
+			.fixed_width	 = theme.item_width,
 		};
 		_asset_type_dropdown.init(ui, _body_pane_controls, asset_type_config);
 
@@ -500,15 +495,16 @@ namespace sfg
 		_create_menu_rows.clear();
 		_create_menu_subrows.clear();
 		_create_menu_entries.clear();
-		_asset_type_dropdown_items.clear();
 		_asset_type_filter_ids.clear();
 		_folder_rows.clear();
 		_expanded_folder_guids.clear();
 		_selected_folder_guids.clear();
 		_selected_asset_guids.clear();
 		_selected_source_guids.clear();
-		_pending_create_entry  = -1;
-		_pending_create_folder = false;
+		_pending_create_entry	= -1;
+		_pending_import_command = 0;
+		_pending_create_folder	= false;
+		clear_pending_import();
 
 		_search_input.uninit();
 		_filter_button.uninit();
@@ -1008,7 +1004,7 @@ namespace sfg
 
 		const editor_asset_manager_v2_t& manager	 = editor_asset_manager_v2_t::get();
 		const editor_theme_t&			 theme		 = editor_theme_t::get();
-		const sid_t						 filter_type = _asset_type_filter_index < _asset_type_filter_ids.size() ? _asset_type_filter_ids[_asset_type_filter_index] : NULL_SID;
+		const sid_t						 filter_type = _asset_type_filter;
 
 		struct visible_item_t
 		{
@@ -1120,10 +1116,15 @@ namespace sfg
 			column_index = (column_index + 1) % column_count;
 		}
 
+		bool asset_selection_pruned = false;
+
 		for (size_t i = 0; i < _selected_asset_guids.size();)
 		{
 			if (find_grid_item_index(_selected_asset_guids[i], grid_item_kind_e::asset) == SIZE_MAX)
+			{
 				_selected_asset_guids.erase(_selected_asset_guids.begin() + static_cast<ptrdiff_t>(i));
+				asset_selection_pruned = true;
+			}
 			else
 				++i;
 		}
@@ -1135,6 +1136,9 @@ namespace sfg
 			else
 				++i;
 		}
+
+		if (asset_selection_pruned)
+			notify_asset_selection_changed();
 	}
 
 	void editor_asset_panel_v2_t::clear_asset_grid(bool reset_scroll)
@@ -1202,6 +1206,7 @@ namespace sfg
 		ui::listener_bundle_t listener = {};
 		listener.user_data			   = this;
 		listener.on_click			   = on_grid_item_clicked;
+		listener.on_double_click	   = on_grid_item_double_clicked;
 		listener.on_key				   = on_pane_key;
 		listener.on_focus_gain		   = on_focus_gain;
 		listener.on_focus_lose		   = on_focus_lose;
@@ -1347,6 +1352,7 @@ namespace sfg
 		ui::listener_bundle_t listener = {};
 		listener.user_data			   = this;
 		listener.on_click			   = on_grid_item_clicked;
+		listener.on_double_click	   = on_grid_item_double_clicked;
 		listener.on_key				   = on_pane_key;
 		listener.on_focus_gain		   = on_focus_gain;
 		listener.on_focus_lose		   = on_focus_lose;
@@ -1591,16 +1597,91 @@ namespace sfg
 
 		for (const asset_grid_item_t& item : _asset_grid_items)
 			update_asset_item_background(item);
+
+		notify_asset_selection_changed();
 	}
 
 	void editor_asset_panel_v2_t::clear_item_selection()
 	{
+		const bool had_asset_selection = !_selected_asset_guids.empty();
+
 		_selected_asset_guids.resize(0);
 		_selected_source_guids.resize(0);
 		_item_selection_anchor_guid = NULL_SID;
 
 		for (const asset_grid_item_t& item : _asset_grid_items)
 			update_asset_item_background(item);
+
+		if (had_asset_selection)
+			notify_asset_selection_changed();
+	}
+
+	void editor_asset_panel_v2_t::notify_asset_selection_changed()
+	{
+		if (editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::inspector))
+			static_cast<editor_panel_inspector_t*>(panel)->on_asset_selection_changed();
+	}
+
+	bool editor_asset_panel_v2_t::is_asset_selection_empty() const
+	{
+		return _selected_asset_guids.empty();
+	}
+
+	void editor_asset_panel_v2_t::collect_selected_asset_guids(frame_vector_t<sid_t>& out_guids) const
+	{
+		out_guids.resize(0);
+		out_guids.reserve(_selected_asset_guids.size());
+
+		for (sid_t guid : _selected_asset_guids)
+			out_guids.push_back(guid);
+	}
+
+	sid_t editor_asset_panel_v2_t::get_single_selected_asset_guid() const
+	{
+		return _selected_asset_guids.size() == 1 ? _selected_asset_guids.front() : NULL_SID;
+	}
+
+	bool editor_asset_panel_v2_t::show_asset(sid_t asset_guid)
+	{
+		const editor_asset_manager_v2_t& manager = editor_asset_manager_v2_t::get();
+		const editor_asset_v2_t*		 asset	 = manager.find_asset(asset_guid);
+
+		if (asset == nullptr)
+			return false;
+
+		sid_t folder_guid = asset->runtime.parent_folder_guid;
+		sid_t walk_guid	  = folder_guid;
+
+		while (walk_guid != NULL_SID)
+		{
+			const editor_asset_folder_v2_t* folder = manager.find_folder(walk_guid);
+
+			if (folder == nullptr)
+				break;
+
+			if (folder->parent_folder_guid != NULL_SID && !is_folder_expanded(folder->parent_folder_guid))
+				_expanded_folder_guids.push_back(folder->parent_folder_guid);
+
+			walk_guid = folder->parent_folder_guid;
+		}
+
+		_asset_search_str.resize(0);
+		_asset_search_str_lower.resize(0);
+		_asset_type_filter = NULL_SID;
+		_asset_type_dropdown.refresh_title();
+
+		refresh_folder_rows();
+
+		if (folder_guid != NULL_SID)
+			select_folder(folder_guid, false, false);
+		else
+		{
+			clear_folder_selection();
+			refresh_asset_grid(false);
+		}
+
+		select_grid_item(asset_guid, grid_item_kind_e::asset, false, false);
+		return true;
 	}
 
 	// -----------------------------------------------------------------------------
@@ -1725,6 +1806,11 @@ namespace sfg
 			.disabled	 = !can_create,
 		});
 		_action_menu_rows.push_back({
+			.text	  = "Import",
+			.command  = assets_v2_cmd_import,
+			.disabled = !can_create,
+		});
+		_action_menu_rows.push_back({
 			.text	  = "Duplicate",
 			.shortcut = "CTRL+D",
 			.command  = assets_v2_cmd_duplicate_folder,
@@ -1797,9 +1883,10 @@ namespace sfg
 		if (menu == nullptr)
 			return;
 
-		_pending_create_entry  = -1;
-		_pending_create_folder = false;
-		_context_menu_pos	   = pos;
+		_pending_create_entry	= -1;
+		_pending_import_command = 0;
+		_pending_create_folder	= false;
+		_context_menu_pos		= pos;
 
 		build_folder_context_menu(allow_folder_actions);
 
@@ -1822,9 +1909,10 @@ namespace sfg
 		if (menu == nullptr)
 			return;
 
-		_pending_create_entry  = -1;
-		_pending_create_folder = false;
-		_context_menu_pos	   = pos;
+		_pending_create_entry	= -1;
+		_pending_import_command = 0;
+		_pending_create_folder	= false;
+		_context_menu_pos		= pos;
 
 		build_asset_context_menu();
 
@@ -1971,7 +2059,49 @@ namespace sfg
 		if (_selected_asset_guids.size() != 1)
 			return;
 
-		editor_asset_creator_v2_t::create_ragdoll_from_skeleton(_selected_asset_guids[0]);
+		sid_t ragdoll_guid = NULL_SID;
+
+		if (editor_asset_creator_v2_t::create_ragdoll_from_skeleton(_selected_asset_guids[0], &ragdoll_guid) && ragdoll_guid != NULL_SID)
+			open_asset(ragdoll_guid);
+	}
+
+	void editor_asset_panel_v2_t::open_asset(sid_t asset_guid)
+	{
+		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(asset_guid);
+
+		if (asset == nullptr)
+			return;
+
+		const string_t asset_name = file_system_t::get_filename_from_path(asset->runtime.relative_path);
+
+		if (asset->descriptor == "skeleton"_hs)
+		{
+			editor_panel_t* panel = editor_surface_controller_t::get().create_panel_instance(editor_panel_type_e::skeleton_viewer, {}, true, asset->guid);
+
+			if (panel != nullptr)
+				static_cast<editor_panel_skeleton_viewer_t*>(panel)->set_skeleton(asset->guid, asset_name.c_str());
+		}
+		else if (asset->descriptor == "animation_library"_hs)
+		{
+			editor_panel_t* panel = editor_surface_controller_t::get().create_panel_instance(editor_panel_type_e::animation_library, {}, true, asset->guid);
+
+			if (panel != nullptr)
+				static_cast<editor_panel_animation_library_t*>(panel)->set_library(asset->guid, asset_name.c_str());
+		}
+		else if (asset->descriptor == "ragdoll"_hs)
+		{
+			editor_panel_t* panel = editor_surface_controller_t::get().create_panel_instance(editor_panel_type_e::ragdoll_viewer, {}, true, asset->guid);
+
+			if (panel != nullptr)
+				static_cast<editor_panel_ragdoll_viewer_t*>(panel)->set_ragdoll(asset->guid, asset_name.c_str());
+		}
+		else if (asset->descriptor == "animation"_hs)
+		{
+			editor_panel_t* panel = editor_surface_controller_t::get().create_panel_instance(editor_panel_type_e::animation, {}, true, asset->guid);
+
+			if (panel != nullptr)
+				static_cast<editor_panel_animation_t*>(panel)->set_animation(asset->guid, asset_name.c_str());
+		}
 	}
 
 	void editor_asset_panel_v2_t::open_selected_asset_in_os()
@@ -2006,6 +2136,233 @@ namespace sfg
 
 		if (!dir.empty())
 			process::open_directory(dir.c_str());
+	}
+
+	// -----------------------------------------------------------------------------
+	// import ui
+	// -----------------------------------------------------------------------------
+
+	void editor_asset_panel_v2_t::request_import_files()
+	{
+		clear_item_selection();
+
+		string_t extensions = {};
+		editor_asset_manager_v2_t::get().build_import_extensions_filter(extensions);
+
+		if (extensions.empty())
+			return;
+
+		vector_t<string_t> paths = {};
+		process::select_files("Import Assets", extensions.c_str(), paths);
+
+		if (!paths.empty())
+			request_import_assets(paths);
+	}
+
+	void editor_asset_panel_v2_t::request_import_assets(const vector_t<string_t>& paths)
+	{
+		clear_pending_import();
+		collect_pending_import_options(paths);
+
+		if (_pending_import_paths.empty())
+			return;
+
+		show_pending_import_options();
+	}
+
+	void editor_asset_panel_v2_t::collect_pending_import_options(const vector_t<string_t>& paths)
+	{
+		_pending_import_paths.reserve(paths.size());
+
+		editor_asset_manager_v2_t& asset_manager  = editor_asset_manager_v2_t::get();
+		frame_vector_t<sid_t>	   descriptor_ids = {};
+		descriptor_ids.reserve(8);
+
+		for (const string_t& path : paths)
+		{
+			if (_pending_import_paths.size() == ASSETS_V2_IMPORT_FILE_MAX)
+				break;
+
+			const string_t							   extension = file_system_t::get_file_extension(path);
+			const editor_asset_import_descriptor_v2_t* desc		 = asset_manager.find_import_descriptor_by_extension(extension);
+
+			if (desc == nullptr)
+				continue;
+
+			_pending_import_paths.push_back(path);
+
+			if (std::find(descriptor_ids.begin(), descriptor_ids.end(), desc->id) == descriptor_ids.end())
+				descriptor_ids.push_back(desc->id);
+		}
+
+		reflection_registry_t&				  registry		= reflection_registry_t::get();
+		const hash_map_t<string_t, string_t>& saved_options = editor_settings_t::get().import_options;
+
+		_pending_import_options.reserve(descriptor_ids.size());
+
+		for (const sid_t descriptor_id : descriptor_ids)
+		{
+			const editor_asset_import_descriptor_v2_t* desc = asset_manager.find_import_descriptor(descriptor_id);
+
+			if (desc == nullptr || desc->options_type_id == 0)
+				continue;
+
+			const reflected_type_t* type = registry.find_type(desc->options_type_id);
+
+			if (type == nullptr || type->size == 0 || type->alignment == 0)
+			{
+				SFG_ERR("import descriptor {0} references unregistered or unsized options type {1}", desc->id, desc->options_type_id);
+				continue;
+			}
+
+			void* buffer = SFG_ALIGNED_MALLOC(type->alignment, type->size);
+
+			if (buffer == nullptr)
+				continue;
+
+			SFG_MEMSET(buffer, 0, type->size);
+
+			if (type->default_init_fn != nullptr)
+				type->default_init_fn(buffer);
+
+			if (type->name != nullptr)
+			{
+				const auto saved_it = saved_options.find(type->name);
+
+				if (saved_it != saved_options.end() && !saved_it->second.empty())
+				{
+					const nlohmann::json parsed = nlohmann::json::parse(saved_it->second, nullptr, false);
+
+					if (!parsed.is_discarded() && parsed.is_object())
+						registry.type_from_json(desc->options_type_id, buffer, nullptr, parsed);
+				}
+			}
+
+			_pending_import_options.push_back({
+				.buffer				  = buffer,
+				.import_descriptor_id = desc->id,
+				.options_type_id	  = desc->options_type_id,
+			});
+		}
+	}
+
+	void editor_asset_panel_v2_t::show_pending_import_options()
+	{
+		editor_asset_manager_v2_t&						asset_manager = editor_asset_manager_v2_t::get();
+		frame_vector_t<editor_modal_cook_option_desc_t> modal_options = {};
+		modal_options.reserve(_pending_import_options.size());
+
+		for (pending_import_option_t& option : _pending_import_options)
+		{
+			const editor_asset_import_descriptor_v2_t* desc = asset_manager.find_import_descriptor(option.import_descriptor_id);
+
+			if (desc == nullptr || option.buffer == nullptr || option.options_type_id == 0)
+				continue;
+
+			modal_options.push_back({
+				.object	 = option.buffer,
+				.title	 = desc->display_name[0] != '\0' ? desc->display_name : "Import",
+				.type_id = option.options_type_id,
+			});
+		}
+
+		if (modal_options.empty())
+		{
+			submit_pending_import();
+			return;
+		}
+
+		_cook_options_modal.set_options(modal_options.data(), static_cast<u16>(modal_options.size()));
+
+		const editor_modal_button_desc_t buttons[] = {
+			{.text = "Cancel", .callback = on_import_options_cancelled, .user_data = this},
+			{.text = "Import", .callback = on_import_options_submitted, .user_data = this},
+		};
+
+		editor_modal_controller_t*		  modal	  = editor_modal_controller_t::find(*_ui);
+		const editor_modal_content_desc_t content = _cook_options_modal.get_content_desc();
+		modal->request_modal("Import Options", "Configure import and cook options for the selected assets.", true, buttons, static_cast<u16>(sizeof(buttons) / sizeof(buttons[0])), &content);
+	}
+
+	void editor_asset_panel_v2_t::submit_pending_import()
+	{
+		editor_asset_manager_v2_t& asset_manager = editor_asset_manager_v2_t::get();
+
+		for (const pending_import_option_t& option : _pending_import_options)
+		{
+			const editor_asset_import_descriptor_v2_t* desc = asset_manager.find_import_descriptor(option.import_descriptor_id);
+
+			if (desc == nullptr || desc->validate_options == nullptr || option.buffer == nullptr)
+				continue;
+
+			string_t error_title   = {};
+			string_t error_message = {};
+
+			if (!desc->validate_options(option.buffer, error_title, error_message, desc->user_data))
+			{
+				const editor_modal_button_desc_t buttons[] = {
+					{.text = "Back", .callback = on_import_options_error_ack, .user_data = this},
+				};
+
+				editor_modal_controller_t::find(*_ui)->request_modal(error_title.empty() ? "Invalid Import Options" : error_title.c_str(),
+																	 error_message.empty() ? "The configured import options are invalid." : error_message.c_str(),
+																	 buttons,
+																	 static_cast<u16>(sizeof(buttons) / sizeof(buttons[0])),
+																	 editor_modal_severity_e::error);
+				return;
+			}
+		}
+
+		reflection_registry_t&								  registry		 = reflection_registry_t::get();
+		hash_map_t<string_t, string_t>&						  saved_options	 = editor_settings_t::get().import_options;
+		frame_vector_t<editor_asset_import_option_entry_v2_t> option_entries = {};
+		option_entries.reserve(_pending_import_options.size());
+
+		for (const pending_import_option_t& option : _pending_import_options)
+		{
+			if (option.buffer == nullptr || option.options_type_id == 0)
+				continue;
+
+			nlohmann::json serialized = nlohmann::json::object();
+
+			if (!registry.type_to_json(option.options_type_id, option.buffer, nullptr, serialized))
+			{
+				SFG_ERR("failed to serialize import options for descriptor {0}", option.import_descriptor_id);
+				continue;
+			}
+
+			string_t dumped = serialized.dump();
+
+			if (const reflected_type_t* type = registry.find_type(option.options_type_id); type != nullptr && type->name != nullptr)
+				saved_options[type->name] = dumped;
+
+			option_entries.push_back({
+				.options_json		  = std::move(dumped),
+				.import_descriptor_id = option.import_descriptor_id,
+			});
+		}
+
+		if (!option_entries.empty())
+			editor_settings_t::get().save();
+
+		asset_manager.get_importer().enqueue_import(_selected_folder_guid, {.data = _pending_import_paths.data(), .size = _pending_import_paths.size()}, {.data = option_entries.data(), .size = option_entries.size()});
+
+		clear_pending_import();
+	}
+
+	void editor_asset_panel_v2_t::clear_pending_import()
+	{
+		for (pending_import_option_t& option : _pending_import_options)
+		{
+			if (option.buffer != nullptr)
+			{
+				SFG_ALIGNED_FREE(option.buffer);
+				option.buffer = nullptr;
+			}
+		}
+
+		_pending_import_paths.resize(0);
+		_pending_import_options.resize(0);
 	}
 
 	// -----------------------------------------------------------------------------
@@ -2059,6 +2416,11 @@ namespace sfg
 		panel.refresh_folder_rows();
 	}
 
+	void editor_asset_panel_v2_t::on_import_button_pressed(bool, void* user_data)
+	{
+		static_cast<editor_asset_panel_v2_t*>(user_data)->request_import_files();
+	}
+
 	void editor_asset_panel_v2_t::on_asset_search_changed(void* user_data)
 	{
 		editor_asset_panel_v2_t& panel = *static_cast<editor_asset_panel_v2_t*>(user_data);
@@ -2074,15 +2436,68 @@ namespace sfg
 		panel.refresh_asset_grid(false);
 	}
 
+	void editor_asset_panel_v2_t::on_asset_type_dropdown_open(editor_dropdown_t& dropdown, void* user_data)
+	{
+		editor_asset_panel_v2_t& panel = *static_cast<editor_asset_panel_v2_t*>(user_data);
+
+		const auto&											descriptors	 = editor_asset_manager_v2_t::get().get_descriptors();
+		frame_vector_t<const editor_asset_descriptor_v2_t*> sorted_descs = {};
+		sorted_descs.reserve(descriptors.size());
+
+		for (const auto& pair : descriptors)
+			sorted_descs.push_back(&pair.second);
+
+		std::sort(sorted_descs.begin(), sorted_descs.end(), [](const editor_asset_descriptor_v2_t* a, const editor_asset_descriptor_v2_t* b) { return std::strcmp(a->display_name, b->display_name) < 0; });
+
+		panel._asset_type_filter_ids.resize(0);
+		panel._asset_type_filter_ids.reserve(sorted_descs.size() + 1);
+		panel._asset_type_filter_ids.push_back(NULL_SID);
+
+		frame_vector_t<editor_dropdown_item_t> items = {};
+		items.reserve(sorted_descs.size() + 1);
+		items.push_back({.text = "All", .value = 0});
+
+		for (const editor_asset_descriptor_v2_t* desc : sorted_descs)
+		{
+			const u16 idx = static_cast<u16>(panel._asset_type_filter_ids.size());
+			items.push_back({.text = desc->display_name, .value = idx});
+			panel._asset_type_filter_ids.push_back(desc->asset_type);
+		}
+
+		dropdown.set_items(items.data(), static_cast<u16>(items.size()));
+	}
+
+	const char* editor_asset_panel_v2_t::build_asset_type_title(u64 value, void* user_data)
+	{
+		const editor_asset_panel_v2_t& panel = *static_cast<const editor_asset_panel_v2_t*>(user_data);
+
+		if (panel._asset_type_filter == NULL_SID)
+			return "All";
+
+		const editor_asset_descriptor_v2_t* desc = editor_asset_manager_v2_t::get().find_descriptor(panel._asset_type_filter);
+		return desc != nullptr && desc->display_name[0] != '\0' ? desc->display_name : "All";
+	}
+
 	u16 editor_asset_panel_v2_t::get_selected_asset_type(void* user_data)
 	{
-		return static_cast<editor_asset_panel_v2_t*>(user_data)->_asset_type_filter_index;
+		const editor_asset_panel_v2_t& panel = *static_cast<const editor_asset_panel_v2_t*>(user_data);
+
+		if (panel._asset_type_filter == NULL_SID)
+			return 0;
+
+		for (size_t i = 1; i < panel._asset_type_filter_ids.size(); ++i)
+		{
+			if (panel._asset_type_filter_ids[i] == panel._asset_type_filter)
+				return static_cast<u16>(i);
+		}
+
+		return 0;
 	}
 
 	void editor_asset_panel_v2_t::on_asset_type_pressed(u16 value, void* user_data)
 	{
 		editor_asset_panel_v2_t& panel = *static_cast<editor_asset_panel_v2_t*>(user_data);
-		panel._asset_type_filter_index = value;
+		panel._asset_type_filter	   = value < panel._asset_type_filter_ids.size() ? panel._asset_type_filter_ids[value] : NULL_SID;
 		panel.refresh_asset_grid(false);
 	}
 
@@ -2253,6 +2668,20 @@ namespace sfg
 		panel.select_grid_item(item->guid, item->kind, shift_pressed, ctrl_pressed);
 	}
 
+	void editor_asset_panel_v2_t::on_grid_item_double_clicked(ui::input_router_t&, ui::widget_id_t id, const vec2f_t&, ui::mouse_button_e btn, void* user_data)
+	{
+		if (btn != ui::mouse_button_e::left)
+			return;
+
+		editor_asset_panel_v2_t& panel = *static_cast<editor_asset_panel_v2_t*>(user_data);
+		const asset_grid_item_t* item  = panel.find_grid_item_by_widget(id);
+
+		if (item == nullptr || item->kind != grid_item_kind_e::asset)
+			return;
+
+		panel.open_asset(item->guid);
+	}
+
 	void editor_asset_panel_v2_t::on_focus_gain(ui::input_router_t&, ui::widget_id_t, bool, void* user_data)
 	{
 		editor_asset_panel_v2_t& panel = *static_cast<editor_asset_panel_v2_t*>(user_data);
@@ -2274,6 +2703,12 @@ namespace sfg
 		if (command == assets_v2_cmd_create_folder)
 		{
 			panel._pending_create_folder = true;
+			return;
+		}
+
+		if (command == assets_v2_cmd_import)
+		{
+			panel._pending_import_command = command;
 			return;
 		}
 
@@ -2341,6 +2776,16 @@ namespace sfg
 		{
 			panel._pending_create_folder = false;
 			panel.open_create_folder_popup();
+			return;
+		}
+
+		if (panel._pending_import_command != 0)
+		{
+			const u16 import_cmd		  = panel._pending_import_command;
+			panel._pending_import_command = 0;
+
+			if (import_cmd == assets_v2_cmd_import)
+				panel.request_import_files();
 		}
 	}
 
@@ -2382,5 +2827,20 @@ namespace sfg
 			panel.refresh_folder_rows();
 			panel.select_folder(new_folder_guid, false, false);
 		}
+	}
+
+	void editor_asset_panel_v2_t::on_import_options_submitted(void* user_data)
+	{
+		static_cast<editor_asset_panel_v2_t*>(user_data)->submit_pending_import();
+	}
+
+	void editor_asset_panel_v2_t::on_import_options_cancelled(void* user_data)
+	{
+		static_cast<editor_asset_panel_v2_t*>(user_data)->clear_pending_import();
+	}
+
+	void editor_asset_panel_v2_t::on_import_options_error_ack(void* user_data)
+	{
+		static_cast<editor_asset_panel_v2_t*>(user_data)->show_pending_import_options();
 	}
 }

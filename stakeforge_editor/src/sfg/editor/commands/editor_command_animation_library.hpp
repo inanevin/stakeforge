@@ -46,6 +46,7 @@ namespace sfg
 
 		static bool begin(editor_panel_animation_library_t& panel);
 		static bool submit(editor_panel_animation_library_t& panel, const char* debug_name);
+		static void cancel(editor_panel_animation_library_t& panel);
 		static bool select(editor_panel_animation_library_t& panel, u32 selected_layer, u32 selected_state = UINT32_MAX, u32 selected_clip = UINT32_MAX);
 	};
 }

@@ -21,17 +21,22 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_texture_viewer.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/commands/editor_commands_asset_cook_options.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
+#include <sfg/core/io/log.hpp>
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/resources/sprite.hpp>
 #include <sfg/core/runtime/resources/texture.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
+#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -114,6 +119,9 @@ namespace sfg
 							  .decimal_count = 0,
 						  });
 
+		_labels.push_back(editor_misc_widgets_t::make_section_label(ui, _root, "Cook Options"));
+		_cook_reflection.init(ui, _root, {});
+
 		_bottom_pane = ui.allocate_widget();
 		ui.set_widget_debug_name(_bottom_pane, "texture_viewer_bottom_pane");
 		tree.attach(_root, _bottom_pane);
@@ -178,9 +186,15 @@ namespace sfg
 		}
 
 		_ui->clear_pre_layout_tick(_bottom_pane);
+		_cook_reflection.uninit();
 		_zoom_slider.uninit();
 		unload_texture();
 		_ui->deallocate_widget(_root);
+
+		_texture_cook_config		  = {};
+		_previous_texture_cook_config = {};
+		_sprite_cook_config			  = {};
+		_previous_sprite_cook_config  = {};
 
 		_mip_dropdown_items.resize(0);
 		_rows.resize(0);
@@ -240,6 +254,7 @@ namespace sfg
 
 		_texture_guid = resource_guid;
 		load_texture();
+		refresh_cook_options();
 
 		if (_resource_type == editor_widget_texture_viewer_resource_e::texture)
 			rebuild_mip_dropdown();
@@ -390,6 +405,100 @@ namespace sfg
 			_ui->set_widget_text(_runtime_size_value, runtime_size_text);
 			paint.set_text(_runtime_size_value, _ui->widget_text(_runtime_size_value), _ui->widget_text_len(_runtime_size_value), value_paint);
 		}
+	}
+
+	void editor_widget_texture_viewer_t::refresh_cook_options()
+	{
+		if (_ui == nullptr)
+			return;
+
+		_cook_reflection.set_reflection({});
+		_texture_cook_config		  = {};
+		_previous_texture_cook_config = {};
+		_sprite_cook_config			  = {};
+		_previous_sprite_cook_config  = {};
+
+		if (_texture_guid == 0)
+			return;
+
+		const sid_t				 expected_descriptor = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? "sprite"_hs : "texture"_hs;
+		const editor_asset_v2_t* asset				 = editor_asset_manager_v2_t::get().find_asset(_texture_guid);
+
+		if (asset == nullptr || asset->descriptor != expected_descriptor)
+			return;
+
+		const sid_t type_id	   = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? type_id_t<sprite_cook_config_t>::value : type_id_t<texture_cook_config_t>::value;
+		void*		config_ptr = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? static_cast<void*>(&_sprite_cook_config) : static_cast<void*>(&_texture_cook_config);
+
+		if (!asset->cook_options.empty())
+		{
+			const nlohmann::json cook_options = nlohmann::json::parse(asset->cook_options, nullptr, false);
+
+			if (cook_options.is_discarded() || !cook_options.is_object())
+			{
+				SFG_ERR("invalid cook options JSON for asset {0}", _texture_guid);
+				return;
+			}
+
+			if (!reflection_registry_t::get().type_from_json(type_id, config_ptr, nullptr, cook_options))
+			{
+				SFG_ERR("failed to deserialize cook options for asset {0}", _texture_guid);
+				return;
+			}
+		}
+
+		editor_widget_callbacks_t callbacks = {};
+		callbacks.edit_begin				= on_cook_options_edit_begin;
+		callbacks.edit_submitted			= on_cook_options_edit_submitted;
+		callbacks.user_data					= this;
+
+		void* objects[] = {config_ptr};
+
+		_cook_reflection.set_reflection({
+			.callbacks	 = callbacks,
+			.objects	 = {.data = objects, .size = std::size(objects)},
+			.type_id	 = type_id,
+			.block_edits = asset->runtime.is_engine_asset,
+		});
+	}
+
+	void editor_widget_texture_viewer_t::begin_cook_options_edit()
+	{
+		if (_resource_type == editor_widget_texture_viewer_resource_e::sprite)
+			_previous_sprite_cook_config = _sprite_cook_config;
+		else
+			_previous_texture_cook_config = _texture_cook_config;
+	}
+
+	void editor_widget_texture_viewer_t::submit_cook_options_edit()
+	{
+		if (_texture_guid == 0)
+			return;
+
+		const sid_t type_id		 = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? type_id_t<sprite_cook_config_t>::value : type_id_t<texture_cook_config_t>::value;
+		void*		previous_ptr = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? static_cast<void*>(&_previous_sprite_cook_config) : static_cast<void*>(&_previous_texture_cook_config);
+		void*		post_ptr	 = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? static_cast<void*>(&_sprite_cook_config) : static_cast<void*>(&_texture_cook_config);
+
+		nlohmann::json previous_json = nlohmann::json::object();
+		nlohmann::json post_json	 = nlohmann::json::object();
+
+		if (!reflection_registry_t::get().type_to_json(type_id, previous_ptr, nullptr, previous_json) || !reflection_registry_t::get().type_to_json(type_id, post_ptr, nullptr, post_json))
+		{
+			SFG_ERR("failed to serialize cook options for asset {0}", _texture_guid);
+			return;
+		}
+
+		editor_command_asset_cook_options_edit_t::edit(_texture_guid, previous_json.dump(), post_json.dump());
+	}
+
+	void editor_widget_texture_viewer_t::on_cook_options_edit_begin(void* user_data)
+	{
+		static_cast<editor_widget_texture_viewer_t*>(user_data)->begin_cook_options_edit();
+	}
+
+	void editor_widget_texture_viewer_t::on_cook_options_edit_submitted(void* user_data)
+	{
+		static_cast<editor_widget_texture_viewer_t*>(user_data)->submit_cook_options_edit();
 	}
 
 	void editor_widget_texture_viewer_t::refresh_texture_state()

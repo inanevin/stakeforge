@@ -20,10 +20,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/ui/panels/editor_panel_animation.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_io.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
-#include "editor/assets/editor_asset_util.hpp"
+#include "editor/assets/editor_asset_builtin_types.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/commands/editor_command_animation_events.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_surface_controller.hpp"
@@ -38,6 +36,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world.hpp"
 #include "editor/world/editor_world_util.hpp"
 
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/ostream.hpp>
 #include <sfg/core/input/input_mappings.hpp>
@@ -49,9 +48,9 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/rectf.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/animation.hpp>
-#include <sfg/core/runtime/resources/animation_cook.hpp>
 #include <sfg/core/runtime/resources/font.hpp>
 #include <sfg/core/runtime/resources/mesh.hpp>
+#include <sfg/core/runtime/resources/mesh_def.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/ui/input/input_router.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
@@ -134,7 +133,7 @@ namespace sfg
 	{
 		editor_panel_t::init(ui, parent);
 
-		_asset_deletion_listener = editor_asset_manager_t::get().add_asset_deletion_listener(on_asset_deletion, this);
+		_asset_action_listener = editor_asset_manager_v2_t::get().get_operations().add_action_listener(on_assets_action, this);
 
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -516,10 +515,6 @@ namespace sfg
 								  .block_edits = _animation_guid == NULL_SID,
 							  });
 
-		editor_misc_widgets_t::add_spacer(ui, _right_pane, {0.0f, theme.item_spacing});
-		_save_changes_button.init(ui, _right_pane, {.text = "Save Changes"});
-		ui.get_input().set_listener(_save_changes_button.get_root(), {.on_click = on_save_changes_pressed, .user_data = this});
-
 		editor_misc_widgets_t::make_section_label(ui, _right_pane, "Events");
 
 		const ui::widget_id_t events_area = ui.allocate_widget();
@@ -594,8 +589,8 @@ namespace sfg
 
 	void editor_panel_animation_t::uninit()
 	{
-		editor_asset_manager_t::get().remove_asset_deletion_listener(_asset_deletion_listener);
-		_asset_deletion_listener = {};
+		editor_asset_manager_v2_t::get().get_operations().remove_action_listener(_asset_action_listener);
+		_asset_action_listener = {};
 
 		if (_event_menu_open)
 			editor_action_menu_controller_t::find(*_ui)->close_action_menu();
@@ -607,7 +602,6 @@ namespace sfg
 		_event_scrollbar.uninit();
 		_add_event_button.uninit();
 		_clear_events_button.uninit();
-		_save_changes_button.uninit();
 		_reset_button.uninit();
 		_data_reflection.uninit();
 		_world_view.uninit();
@@ -718,9 +712,7 @@ namespace sfg
 		world.add_resource(resource_type_e::animation, _animation_guid);
 		world.load_all_used_resources();
 
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(_animation_guid);
-
-		if (asset != nullptr && editor_asset_util_t::load_animation_def(*asset, _animation))
+		if (editor_asset_manager_v2_t::get().load_animation_def(_animation_guid, _animation))
 		{
 			_events.resize(_animation.event_count);
 
@@ -769,10 +761,9 @@ namespace sfg
 		animation_player.is_scrub		  = !_is_playing;
 		animation_player.in_place		  = _data.in_place;
 
-		const editor_asset_t* mesh_asset = editor_asset_manager_t::get().find_asset(_data.target_mesh);
-		mesh_def_t			  mesh_def	 = {};
+		mesh_def_t mesh_def = {};
 
-		if (mesh_asset != nullptr && mesh_asset->asset_type == editor_asset_type_e::mesh && editor_asset_util_t::load_mesh_def(*mesh_asset, mesh_def) && !mesh_def.preview_materials.empty())
+		if (editor_asset_manager_v2_t::get().load_mesh_def(_data.target_mesh, mesh_def) && !mesh_def.preview_materials.empty())
 		{
 			for (const resource_handle_t material : mesh_def.preview_materials)
 				skinned_renderer.materials.push_back(material);
@@ -812,13 +803,13 @@ namespace sfg
 
 		if (_data.target_skeleton != NULL_RESOURCE_HANDLE)
 		{
-			const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(_data.target_skeleton);
+			const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(_data.target_skeleton);
 
-			if (asset != nullptr && asset->asset_type == editor_asset_type_e::skeleton && !asset->embedded_source.empty())
+			if (asset != nullptr && asset->descriptor == "skeleton"_hs && !asset->embedded_source.empty())
 			{
-				nlohmann::json embedded_source = {};
+				const nlohmann::json embedded_source = nlohmann::json::parse(asset->embedded_source, nullptr, false);
 
-				if (!editor_asset_io_t::parse_embedded_source_json(*asset, embedded_source) || !reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &_preview_skeleton, nullptr, embedded_source))
+				if (embedded_source.is_discarded() || !embedded_source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &_preview_skeleton, nullptr, embedded_source))
 					_preview_skeleton = {};
 			}
 		}
@@ -1452,8 +1443,11 @@ namespace sfg
 		canvas.add_line({x, out.pos.y}, {x, out.pos.y + out.size.y}, line_paint, state, tree.draw_order_const(id));
 	}
 
-	void editor_panel_animation_t::on_asset_deletion(editor_asset_manager_t& asset_manager, span_t<const sid_t> asset_ids, void* user_data)
+	void editor_panel_animation_t::on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data)
 	{
+		if (action != editor_asset_action_v2_e::deleted)
+			return;
+
 		editor_panel_animation_t& panel				= *static_cast<editor_panel_animation_t*>(user_data);
 		bool					  animation_deleted = false;
 
@@ -1469,6 +1463,8 @@ namespace sfg
 		if (!animation_deleted)
 			return;
 
+		editor_command_animation_events_edit_t::cancel(panel);
+		editor_command_system_t::get().clear_user_data(&panel);
 		editor_world_controller_t::get().get_editor_world(panel._world)->get_world().unload_all_used_resources();
 
 		panel._animation_guid = NULL_SID;
@@ -1480,12 +1476,23 @@ namespace sfg
 
 	void editor_panel_animation_t::on_data_edit_submitted(void* user_data)
 	{
-		editor_panel_animation_t&				 panel			  = *static_cast<editor_panel_animation_t*>(user_data);
-		world_t&								 world			  = editor_world_controller_t::get().get_editor_world(panel._world)->get_world();
-		const component_skinned_mesh_renderer_t& skinned_renderer = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value).get_as_const<component_skinned_mesh_renderer_t>(panel._display_entity);
+		editor_panel_animation_t& panel = *static_cast<editor_panel_animation_t*>(user_data);
 
-		if (skinned_renderer.mesh != panel._data.target_mesh || skinned_renderer.skeleton != panel._data.target_skeleton)
+		if (panel._animation.preview_mesh != panel._data.target_mesh || panel._animation.preview_skeleton != panel._data.target_skeleton)
 		{
+			panel.finish_event_edit();
+
+			if (!editor_command_animation_events_edit_t::begin(panel))
+			{
+				panel._data.target_mesh		= panel._animation.preview_mesh;
+				panel._data.target_skeleton = panel._animation.preview_skeleton;
+				panel.refresh_data_reflection();
+				return;
+			}
+
+			panel._animation.preview_mesh	  = panel._data.target_mesh;
+			panel._animation.preview_skeleton = panel._data.target_skeleton;
+			editor_command_animation_events_edit_t::submit(panel, "Edit Animation Preview", false);
 			panel.refresh_preview_skeleton();
 			panel.create_display_entity();
 			return;
@@ -1640,15 +1647,28 @@ namespace sfg
 		panel._left_pane_bottom_scrollbar.scroll_y(delta);
 	}
 
-	void editor_panel_animation_t::apply_events(vector_t<animation_event_def_t>&& events, u32 selected_event)
+	void editor_panel_animation_t::apply_events(vector_t<animation_event_def_t>&& events, u32 selected_event, resource_handle_t preview_mesh, resource_handle_t preview_skeleton)
 	{
 		if (_event_menu_open)
 			editor_action_menu_controller_t::find(*_ui)->close_action_menu();
 
+		const bool preview_changed = _animation.preview_mesh != preview_mesh || _animation.preview_skeleton != preview_skeleton;
+
+		_animation.preview_mesh		= preview_mesh;
+		_animation.preview_skeleton = preview_skeleton;
 		_event_expanded.resize(events.size(), false);
 		_events				  = std::move(events);
 		_selected_event		  = selected_event;
 		_refresh_event_fields = true;
+
+		if (preview_changed)
+		{
+			_data.target_mesh	  = preview_mesh;
+			_data.target_skeleton = preview_skeleton;
+			refresh_data_reflection();
+			refresh_preview_skeleton();
+			create_display_entity();
+		}
 	}
 
 	void editor_panel_animation_t::select_event(u32 event_index)
@@ -1736,11 +1756,6 @@ namespace sfg
 		}
 
 		refresh_event_selection();
-
-		if (_animation_guid == NULL_SID)
-			tree.in(_save_changes_button.get_root()).flags |= ui::wf_disabled;
-		else
-			tree.in(_save_changes_button.get_root()).flags &= ~ui::wf_disabled;
 
 		if (_animation_guid == NULL_SID || _events.size() == MAX_CLIP_EVENTS)
 			tree.in(_add_event_button.get_root()).flags |= ui::wf_disabled;
@@ -2084,50 +2099,6 @@ namespace sfg
 			if (player != nullptr)
 				player->sample_time = 0.0f;
 		}
-	}
-
-	void editor_panel_animation_t::on_save_changes_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data)
-	{
-		if (button != ui::mouse_button_e::left)
-			return;
-
-		editor_panel_animation_t& panel = *static_cast<editor_panel_animation_t*>(user_data);
-
-		panel.finish_event_edit();
-
-		const editor_asset_t* asset		 = editor_asset_manager_t::get().find_asset(panel._animation_guid);
-		animation_def_t		  definition = {};
-
-		if (!editor_asset_util_t::load_animation_def(*asset, definition))
-			return;
-
-		definition.event_count = panel._events.size();
-
-		std::copy_n(panel._events.begin(), definition.event_count, definition.events);
-
-		definition.preview_mesh		= panel._data.target_mesh;
-		definition.preview_skeleton = panel._data.target_skeleton;
-
-		if (asset->source_type == editor_asset_source_type_e::file_blob)
-		{
-			ostream_t source = {};
-
-			if (!animation_cooker::serialize_def_blob(definition, source) || !editor_asset_manager_t::get().save_and_cook_file_asset_blob_async(panel._animation_guid, source))
-				SFG_ERR("failed to save and queue cooking for animation asset {0}", panel._animation_guid);
-
-			return;
-		}
-
-		nlohmann::json embedded_source = nlohmann::json::object();
-
-		if (!reflection_registry_t::get().type_to_json(type_id_t<animation_def_t>::value, &definition, nullptr, embedded_source))
-		{
-			SFG_ERR("failed to serialize animation definition for asset {0}", panel._animation_guid);
-			return;
-		}
-
-		if (!editor_asset_manager_t::get().save_and_cook_embedded_asset_async(panel._animation_guid, embedded_source))
-			SFG_ERR("failed to save and queue cooking for animation asset {0}", panel._animation_guid);
 	}
 
 	panel_animation_data_reflection_t::panel_animation_data_reflection_t()

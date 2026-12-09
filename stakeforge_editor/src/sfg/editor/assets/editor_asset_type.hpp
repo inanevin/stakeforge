@@ -58,8 +58,9 @@ namespace sfg
 		count,
 	};
 
-	SFG_EDITOR_API void				  to_json(nlohmann::json& j, const editor_asset_type_e& t);
-	SFG_EDITOR_API void				  from_json(const nlohmann::json& j, editor_asset_type_e& t);
+	SFG_EDITOR_API void				   to_json(nlohmann::json& j, const editor_asset_type_e& t);
+	SFG_EDITOR_API void				   from_json(const nlohmann::json& j, editor_asset_type_e& t);
 	SFG_EDITOR_API editor_asset_type_e editor_asset_type_from_resource_type(resource_type_e type);
 	SFG_EDITOR_API editor_asset_type_e editor_asset_type_from_reflection_sub_type_id(sid_t sub_type_id);
+	SFG_EDITOR_API sid_t			   editor_asset_descriptor_from_type(editor_asset_type_e type);
 }

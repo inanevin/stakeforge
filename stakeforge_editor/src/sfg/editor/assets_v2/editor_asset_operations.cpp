@@ -690,6 +690,11 @@ namespace sfg
 			_action_listeners.remove(handle);
 	}
 
+	void editor_asset_operations_t::notify_assets_action(editor_asset_action_v2_e action, span_t<const sid_t> asset_guids)
+	{
+		on_assets_action(action, asset_guids);
+	}
+
 	bool editor_asset_operations_t::create_folder(sid_t parent_folder_guid, const char* name, sid_t* out_guid)
 	{
 		SFG_ASSERT(_manager != nullptr);
@@ -1709,5 +1714,135 @@ namespace sfg
 			on_assets_action(editor_asset_action_v2_e::duplicated, {.data = duplicated_asset_guids.data(), .size = duplicated_asset_guids.size()});
 
 		return all_duplicated;
+	}
+
+	bool editor_asset_operations_t::save_embedded_source(sid_t asset_guid, const string_t& embedded_source)
+	{
+		return save_embedded_sources({.data = &asset_guid, .size = 1}, {.data = &embedded_source, .size = 1});
+	}
+
+	bool editor_asset_operations_t::save_embedded_sources(span_t<const sid_t> asset_guids, span_t<const string_t> embedded_sources)
+	{
+		SFG_ASSERT(_manager != nullptr);
+
+		if (asset_guids.size == 0 || asset_guids.size != embedded_sources.size)
+			return false;
+
+		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
+
+		if (assets_path.empty())
+			return false;
+
+		bool	 all_saved = true;
+		string_t full_path = {};
+
+		for (size_t i = 0; i < asset_guids.size; ++i)
+		{
+			const sid_t asset_guid = asset_guids.data[i];
+			const auto	it		   = _manager->_table_assets.find(asset_guid);
+
+			if (it == _manager->_table_assets.end())
+			{
+				SFG_ERR("cannot save embedded source for missing v2 asset {0}", asset_guid);
+				all_saved = false;
+				continue;
+			}
+
+			editor_asset_v2_t& asset = it->second;
+
+			if (asset.runtime.is_engine_asset)
+			{
+				SFG_WARN("cannot modify engine asset {0}", asset.runtime.relative_path);
+				all_saved = false;
+				continue;
+			}
+
+			if (asset.runtime.relative_path.empty())
+			{
+				SFG_ERR("cannot save embedded source for v2 asset {0} with empty path", asset_guid);
+				all_saved = false;
+				continue;
+			}
+
+			const string_t previous_embedded = asset.embedded_source;
+			asset.embedded_source			 = embedded_sources.data[i];
+
+			full_path = assets_path;
+			full_path += asset.runtime.relative_path;
+
+			if (!write_asset_v2_file(full_path.c_str(), asset))
+			{
+				asset.embedded_source = previous_embedded;
+				all_saved			  = false;
+				continue;
+			}
+		}
+
+		return all_saved;
+	}
+
+	bool editor_asset_operations_t::save_cook_options(sid_t asset_guid, const string_t& cook_options)
+	{
+		return save_cook_options({.data = &asset_guid, .size = 1}, {.data = &cook_options, .size = 1});
+	}
+
+	bool editor_asset_operations_t::save_cook_options(span_t<const sid_t> asset_guids, span_t<const string_t> cook_options)
+	{
+		SFG_ASSERT(_manager != nullptr);
+
+		if (asset_guids.size == 0 || asset_guids.size != cook_options.size)
+			return false;
+
+		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
+
+		if (assets_path.empty())
+			return false;
+
+		bool	 all_saved = true;
+		string_t full_path = {};
+
+		for (size_t i = 0; i < asset_guids.size; ++i)
+		{
+			const sid_t asset_guid = asset_guids.data[i];
+			const auto	it		   = _manager->_table_assets.find(asset_guid);
+
+			if (it == _manager->_table_assets.end())
+			{
+				SFG_ERR("cannot save cook options for missing v2 asset {0}", asset_guid);
+				all_saved = false;
+				continue;
+			}
+
+			editor_asset_v2_t& asset = it->second;
+
+			if (asset.runtime.is_engine_asset)
+			{
+				SFG_WARN("cannot modify engine asset {0}", asset.runtime.relative_path);
+				all_saved = false;
+				continue;
+			}
+
+			if (asset.runtime.relative_path.empty())
+			{
+				SFG_ERR("cannot save cook options for v2 asset {0} with empty path", asset_guid);
+				all_saved = false;
+				continue;
+			}
+
+			const string_t previous_options = asset.cook_options;
+			asset.cook_options				= cook_options.data[i];
+
+			full_path = assets_path;
+			full_path += asset.runtime.relative_path;
+
+			if (!write_asset_v2_file(full_path.c_str(), asset))
+			{
+				asset.cook_options = previous_options;
+				all_saved		   = false;
+				continue;
+			}
+		}
+
+		return all_saved;
 	}
 }

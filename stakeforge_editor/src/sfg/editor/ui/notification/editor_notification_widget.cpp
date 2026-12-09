@@ -33,11 +33,12 @@ namespace sfg
 {
 	namespace
 	{
-		constexpr f32 CARD_HEIGHT_MULTIPLIER   = 2.4f;
-		constexpr f32 CARD_ROUNDING			   = 4.0f;
-		constexpr u16 CARD_ROUNDING_SEGS	   = 6u;
-		constexpr f32 CARD_ACCENT_WIDTH		   = 3.0f;
-		constexpr f32 ACTION_TEXT_WIDTH_FACTOR = 0.65f;
+		constexpr f32 CARD_HEIGHT_MULTIPLIER		  = 2.4f;
+		constexpr f32 CARD_PROGRESS_HEIGHT_MULTIPLIER = 4.2f;
+		constexpr f32 CARD_ROUNDING					  = 4.0f;
+		constexpr u16 CARD_ROUNDING_SEGS			  = 6u;
+		constexpr f32 CARD_ACCENT_WIDTH				  = 3.0f;
+		constexpr f32 ACTION_TEXT_WIDTH_FACTOR		  = 0.65f;
 
 		vec4f_t get_severity_color(editor_notification_severity_e severity)
 		{
@@ -71,7 +72,7 @@ namespace sfg
 			}
 		}
 
-		ui::widget_id_t make_card_root(ui::ui_context& ui, ui::widget_id_t parent, const char* debug_name, const vec4f_t& accent_color, ui::widget_id_t& out_row)
+		ui::widget_id_t make_card_root(ui::ui_context& ui, ui::widget_id_t parent, const char* debug_name, const vec4f_t& accent_color, ui::widget_id_t& out_row, f32 height_multiplier = CARD_HEIGHT_MULTIPLIER)
 		{
 			const editor_theme_t& theme = editor_theme_t::get();
 			ui::layout_tree_t&	  tree	= ui.get_tree();
@@ -85,7 +86,7 @@ namespace sfg
 			root_in.flags			 = ui::wf_visible | ui::wf_input;
 			root_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
 			root_in.size_mode_y		 = ui::axis_mode_e::fixed;
-			root_in.size_value		 = {1.0f, theme.item_height * CARD_HEIGHT_MULTIPLIER};
+			root_in.size_value		 = {1.0f, theme.item_height * height_multiplier};
 			root_in.flow			 = ui::flow_e::row;
 			root_in.child_spacing	 = 0.0f;
 			root_in.child_margins	 = {0.0f, 0.0f, 0.0f, theme.margin_horizontal * 0.5f};
@@ -320,8 +321,11 @@ namespace sfg
 	editor_notification_work_widget_t::editor_notification_work_widget_t(const editor_notification_work_desc_t& desc)
 	{
 		_title			   = desc.title != nullptr ? desc.title : "";
+		_subtitle		   = desc.subtitle != nullptr ? desc.subtitle : "";
 		_spinner_outer	   = desc.spinner_outer;
 		_spinner_inner	   = desc.spinner_inner;
+		_progress		   = math::clamp(desc.progress, 0.0f, 1.0f);
+		_show_progress_bar = desc.show_progress_bar;
 		_show_close_button = desc.show_close_button;
 	}
 
@@ -336,12 +340,33 @@ namespace sfg
 
 		const vec4f_t outer_color = _spinner_outer.w > 0.0f ? _spinner_outer : theme.color_accent1;
 		const vec4f_t inner_color = _spinner_inner.w > 0.0f ? _spinner_inner : theme.color_accent0;
+		const f32	  height_mult = _show_progress_bar ? CARD_PROGRESS_HEIGHT_MULTIPLIER : CARD_HEIGHT_MULTIPLIER;
 
-		_root = make_card_root(ui, parent, "notification_work_card", outer_color, row);
+		_root = make_card_root(ui, parent, "notification_work_card", outer_color, row, height_mult);
+
+		ui::widget_id_t header_row = row;
+
+		if (_show_progress_bar)
+		{
+			ui::layout_in_t& row_in = tree.in(row);
+			row_in.flow				= ui::flow_e::column;
+			row_in.child_spacing	= theme.item_spacing;
+
+			header_row = ui.allocate_widget();
+			ui.set_widget_debug_name(header_row, "notification_work_header_row");
+			tree.attach(row, header_row);
+
+			ui::layout_in_t& header_in = tree.in(header_row);
+			header_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+			header_in.size_mode_y	   = ui::axis_mode_e::fixed;
+			header_in.size_value	   = {1.0f, theme.item_height};
+			header_in.flow			   = ui::flow_e::row;
+			header_in.child_spacing	   = theme.item_spacing;
+		}
 
 		const ui::widget_id_t spinner_wrapper = ui.allocate_widget();
 		ui.set_widget_debug_name(spinner_wrapper, "notification_work_spinner_wrapper");
-		tree.attach(row, spinner_wrapper);
+		tree.attach(header_row, spinner_wrapper);
 
 		ui::layout_in_t& spinner_wrapper_in = tree.in(spinner_wrapper);
 		spinner_wrapper_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
@@ -354,16 +379,27 @@ namespace sfg
 		_spinner.init(ui, spinner_wrapper, {.outer_color = outer_color, .inner_color = inner_color});
 		_spinner_initialized = true;
 
-		_label = make_card_label(ui, row, "notification_work_label", _title.c_str());
+		_label = make_card_label(ui, header_row, "notification_work_label", _title.c_str());
 
 		if (_show_close_button)
 		{
-			_close_button = editor_icon_widgets_t::add_naked_icon_button(ui, row, ICON_CROSS, theme.icon_default_px_size, theme.color_text2, theme.color_text0, theme.color_text1, theme.color_text_disabled);
+			_close_button = editor_icon_widgets_t::add_naked_icon_button(ui, header_row, ICON_CROSS, theme.icon_default_px_size, theme.color_text2, theme.color_text0, theme.color_text1, theme.color_text_disabled);
 
 			ui::listener_bundle_t close_listener = {};
 			close_listener.user_data			 = this;
 			close_listener.on_click				 = on_close_click;
 			ui.get_input().set_listener(_close_button, close_listener);
+		}
+
+		if (_show_progress_bar)
+		{
+			const editor_widget_progress_bar_config_t progress_config = {
+				.progress_text	 = _subtitle.c_str(),
+				.progress_amount = _progress,
+				.frame_height	 = theme.item_height * 0.85f,
+			};
+			_progress_bar.init(ui, row, progress_config);
+			_progress_bar_initialized = true;
 		}
 	}
 
@@ -371,6 +407,12 @@ namespace sfg
 	{
 		if (_ui == nullptr || _root == NULL_WIDGET)
 			return;
+
+		if (_progress_bar_initialized)
+		{
+			_progress_bar.uninit();
+			_progress_bar_initialized = false;
+		}
 
 		if (_spinner_initialized)
 		{
@@ -397,6 +439,22 @@ namespace sfg
 
 		if (_ui != nullptr && _label != NULL_WIDGET)
 			update_card_label_text(*_ui, _label, _title.c_str());
+	}
+
+	void editor_notification_work_widget_t::set_subtitle(const char* subtitle)
+	{
+		_subtitle = subtitle != nullptr ? subtitle : "";
+
+		if (_progress_bar_initialized)
+			_progress_bar.update_progress_text(_subtitle.c_str());
+	}
+
+	void editor_notification_work_widget_t::set_progress(f32 progress)
+	{
+		_progress = math::clamp(progress, 0.0f, 1.0f);
+
+		if (_progress_bar_initialized)
+			_progress_bar.update_progress(_progress);
 	}
 
 	void editor_notification_work_widget_t::on_close_click(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, ui::mouse_button_e btn, void* user_data)

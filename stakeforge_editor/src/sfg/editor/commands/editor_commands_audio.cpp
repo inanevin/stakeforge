@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/commands/editor_commands_audio.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/editor_command_system.hpp"
 
 #include <sfg/core/common/type_id.hpp>
@@ -43,7 +43,7 @@ namespace sfg
 				return false;
 			}
 
-			return editor_asset_manager_t::get().save_and_cook_file_asset_options_async(payload.audio_id, cook_options);
+			return editor_asset_manager_v2_t::get().get_operations().save_cook_options(payload.audio_id, cook_options.dump());
 		}
 
 		bool audio_edit_undo(editor_command_system_t& system, editor_command_t& command)

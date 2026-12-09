@@ -38,6 +38,7 @@ namespace sfg::ui
 
 namespace sfg
 {
+	class editor_dropdown_t;
 	struct editor_popup_item_desc_t;
 
 	enum class editor_dropdown_width_e : u8
@@ -62,6 +63,7 @@ namespace sfg
 	using editor_dropdown_selected_fn	 = u16 (*)(void* user_data);
 	using editor_dropdown_pressed_fn	 = void (*)(u16 value, void* user_data);
 	using editor_dropdown_build_title_fn = const char* (*)(u64 value, void* user_data);
+	using editor_dropdown_open_fn		 = void (*)(editor_dropdown_t& dropdown, void* user_data);
 
 	struct editor_dropdown_field_t
 	{
@@ -76,6 +78,7 @@ namespace sfg
 		editor_dropdown_selected_fn	   selected				= nullptr;
 		editor_dropdown_pressed_fn	   pressed				= nullptr;
 		editor_dropdown_build_title_fn build_title			= nullptr;
+		editor_dropdown_open_fn		   on_open				= nullptr;
 		void*						   user_data			= nullptr;
 		void*						   title_user_data		= nullptr;
 		editor_dropdown_field_t		   field				= {};

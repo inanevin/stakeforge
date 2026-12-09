@@ -21,9 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_material_editor.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_io.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/commands/editor_commands_material.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widget_checkbox.hpp"
@@ -34,7 +32,11 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/ui/widgets/editor_widgets_vec_fields.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
+#include <sfg/core/common/hashing.hpp>
+#include <sfg/core/common/type_id.hpp>
 #include <sfg/core/io/assert.hpp>
+#include <sfg/core/reflection/reflection_registry.hpp>
+#include <sfg/core/runtime/resources/shader_cook.hpp>
 #include <sfg/core/runtime/resources/shader_types.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
@@ -73,10 +75,8 @@ namespace sfg
 		_edit_material_ids.resize(0);
 		_shader_edit_previous_materials.resize(0);
 		_shader_edit_material_ids.resize(0);
-		_shader_definition	= {};
 		_ui					= nullptr;
 		_root				= NULL_WIDGET;
-		_has_shared_shader	= false;
 		_edit_active		= false;
 		_shader_edit_active = false;
 	}
@@ -88,23 +88,21 @@ namespace sfg
 		clear_display();
 		_materials.resize(0);
 		_material_ids.resize(0);
-		_shader_definition = {};
-		_has_shared_shader = false;
 		_materials.reserve(materials.size);
 		_material_ids.reserve(materials.size);
 
-		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
+		const editor_asset_manager_v2_t& assets = editor_asset_manager_v2_t::get();
 		for (size_t i = 0; i < materials.size; ++i)
 		{
-			const sid_t			  material_id = materials.data[i];
-			const editor_asset_t* asset		  = assets.find_asset(material_id);
-			if (asset == nullptr || asset->asset_type != editor_asset_type_e::material)
+			const sid_t				 material_id = materials.data[i];
+			const editor_asset_v2_t* asset		 = assets.find_asset(material_id);
+			if (asset == nullptr || asset->descriptor != "material"_hs || asset->embedded_source.empty())
 				continue;
 
-			material_def_t material		   = {};
-			nlohmann::json embedded_source = {};
+			material_def_t		 material		 = {};
+			const nlohmann::json embedded_source = nlohmann::json::parse(asset->embedded_source, nullptr, false);
 
-			if (!editor_asset_io_t::parse_embedded_source_json(*asset, embedded_source))
+			if (embedded_source.is_discarded() || !embedded_source.is_object())
 				continue;
 
 			embedded_source.get_to(material);
@@ -121,12 +119,8 @@ namespace sfg
 		if (_materials.empty())
 			return;
 
-		_has_shared_shader = load_shared_shader_definition();
-		if (_has_shared_shader)
-			normalize_materials_to_shader_definition();
-
 		refresh_display_common();
-		if (_has_shared_shader)
+		if (has_matching_material_layout())
 			refresh_display_data();
 	}
 
@@ -182,9 +176,24 @@ namespace sfg
 			append_property_row(row.row);
 		};
 
-		const editor_asset_t* shader_asset		 = _materials.empty() ? nullptr : editor_asset_manager_t::get().find_asset(_materials.front().shader);
-		const bool			  is_particle_shader = shader_asset != nullptr && shader_asset->asset_type == editor_asset_type_e::shader && shader_asset->sub_type == static_cast<u8>(shader_type_e::particle_shader);
-		const bool			  is_line_shader	 = shader_asset != nullptr && shader_asset->asset_type == editor_asset_type_e::shader && shader_asset->sub_type == static_cast<u8>(shader_type_e::line_shader);
+		const editor_asset_v2_t* shader_asset = _materials.empty() ? nullptr : editor_asset_manager_v2_t::get().find_asset(_materials.front().shader);
+		shader_type_e			 shader_type  = shader_type_e::invalid;
+
+		if (shader_asset != nullptr && shader_asset->descriptor == "shader"_hs && !shader_asset->cook_options.empty())
+		{
+			const nlohmann::json shader_options = nlohmann::json::parse(shader_asset->cook_options, nullptr, false);
+
+			if (!shader_options.is_discarded() && shader_options.is_object())
+			{
+				shader_cook_config_t shader_config = {};
+
+				if (reflection_registry_t::get().type_from_json(type_id_t<shader_cook_config_t>::value, &shader_config, nullptr, shader_options))
+					shader_type = shader_config.type;
+			}
+		}
+
+		const bool is_particle_shader = shader_type == shader_type_e::particle_shader;
+		const bool is_line_shader	  = shader_type == shader_type_e::line_shader;
 
 		if (!is_line_shader)
 			append_bool_property("Write Shadows", &material_def_t::write_shadows);
@@ -250,26 +259,29 @@ namespace sfg
 
 	void editor_widget_material_editor_t::refresh_display_data()
 	{
+		const material_def_t& layout = _materials.front();
+
 		editor_widget_callbacks_t callbacks = {};
 		callbacks.edit_begin				= on_material_edit_begin;
 		callbacks.edited					= on_material_edited;
 		callbacks.edit_submitted			= on_material_edit_submitted;
 		callbacks.user_data					= this;
 
-		if (!_shader_definition.textures.empty())
+		if (!layout.textures.empty())
 			_labels.push_back(editor_misc_widgets_t::make_section_label(*_ui, _root, "Textures"));
 
-		for (size_t texture_index = 0; texture_index < _shader_definition.textures.size(); ++texture_index)
+		for (size_t texture_index = 0; texture_index < layout.textures.size(); ++texture_index)
 		{
 			vector_t<u64*> fields = {};
 			fields.reserve(_materials.size());
 			for (material_def_t& material : _materials)
 				fields.push_back(reinterpret_cast<u64*>(&material.textures[texture_index].texture));
 
-			const char*			label	   = _shader_definition.textures[texture_index].texture_name;
-			editor_asset_type_e asset_type = editor_asset_type_e::texture;
+			const material_texture_value_t& texture_slot = layout.textures[texture_index];
+			const char*						label		 = !texture_slot.name.empty() ? texture_slot.name.c_str() : "Texture";
+			editor_asset_type_e				asset_type	 = editor_asset_type_e::texture;
 
-			switch (_shader_definition.textures[texture_index].type)
+			switch (texture_slot.type)
 			{
 			case shader_texture_type_e::texture_cube:
 				asset_type = editor_asset_type_e::cubemap;
@@ -281,7 +293,7 @@ namespace sfg
 				break;
 			}
 
-			const editor_property_row_t row		= editor_misc_widgets_t::make_property_row_with_label(*_ui, _root, label != nullptr ? label : "Texture");
+			const editor_property_row_t row		= editor_misc_widgets_t::make_property_row_with_label(*_ui, _root, label);
 			editor_widget_reference_t*	control = new editor_widget_reference_t();
 			control->init(*_ui,
 						  row.right,
@@ -296,19 +308,20 @@ namespace sfg
 			append_property_row(row.row);
 		}
 
-		if (!_shader_definition.samplers.empty())
+		if (!layout.samplers.empty())
 			_labels.push_back(editor_misc_widgets_t::make_section_label(*_ui, _root, "Samplers"));
 
-		for (size_t sampler_index = 0; sampler_index < _shader_definition.samplers.size(); ++sampler_index)
+		for (size_t sampler_index = 0; sampler_index < layout.samplers.size(); ++sampler_index)
 		{
 			vector_t<u64*> fields = {};
 			fields.reserve(_materials.size());
 			for (material_def_t& material : _materials)
 				fields.push_back(reinterpret_cast<u64*>(&material.samplers[sampler_index].sampler));
 
-			const char*					label	= _shader_definition.samplers[sampler_index].sampler_name;
-			const editor_property_row_t row		= editor_misc_widgets_t::make_property_row_with_label(*_ui, _root, label != nullptr ? label : "Sampler");
-			editor_widget_reference_t*	control = new editor_widget_reference_t();
+			const material_sampler_value_t& sampler_slot = layout.samplers[sampler_index];
+			const char*						label		 = !sampler_slot.name.empty() ? sampler_slot.name.c_str() : "Sampler";
+			const editor_property_row_t		row			 = editor_misc_widgets_t::make_property_row_with_label(*_ui, _root, label);
+			editor_widget_reference_t*		control		 = new editor_widget_reference_t();
 			control->init(*_ui,
 						  row.right,
 						  {
@@ -322,14 +335,14 @@ namespace sfg
 			append_property_row(row.row);
 		}
 
-		if (!_shader_definition.parameters.empty())
+		if (!layout.parameters.empty())
 			_labels.push_back(editor_misc_widgets_t::make_section_label(*_ui, _root, "Material Parameters"));
 
-		for (size_t parameter_index = 0; parameter_index < _shader_definition.parameters.size(); ++parameter_index)
+		for (size_t parameter_index = 0; parameter_index < layout.parameters.size(); ++parameter_index)
 		{
-			const shader_param_definition_t& definition = _shader_definition.parameters[parameter_index];
-			const char*						 label		= definition.param_name != nullptr ? definition.param_name : "Parameter";
-			const editor_property_row_t		 row		= editor_misc_widgets_t::make_property_row_with_label(*_ui, _root, label);
+			const material_param_value_t& definition = layout.parameters[parameter_index];
+			const char*					  label		 = !definition.name.empty() ? definition.name.c_str() : "Parameter";
+			const editor_property_row_t	  row		 = editor_misc_widgets_t::make_property_row_with_label(*_ui, _root, label);
 
 			if (definition.hint == shader_param_hint_e::toggle)
 			{
@@ -356,7 +369,8 @@ namespace sfg
 				for (material_def_t& material : _materials)
 					fields.push_back(reinterpret_cast<u8*>(&material.parameters[parameter_index].value[0]));
 
-				editor_input_field_t* control = new editor_input_field_t();
+				const bool			  has_range = definition.max_value[0] > definition.min_value[0];
+				editor_input_field_t* control	= new editor_input_field_t();
 				control->init(*_ui,
 							  row.right,
 							  {
@@ -365,7 +379,7 @@ namespace sfg
 										  .fields	  = {.data = fields.data(), .size = fields.size()},
 										  .field_size = sizeof(f32),
 										  .type		  = editor_input_field_field_type_e::pod_number,
-										  .is_slider  = true,
+										  .is_slider  = has_range,
 									  },
 								  .callbacks   = callbacks,
 								  .placeholder = label,
@@ -383,7 +397,8 @@ namespace sfg
 				for (material_def_t& material : _materials)
 					fields.push_back(reinterpret_cast<u8*>(&material.parameters[parameter_index].value_u32[0]));
 
-				editor_input_field_t* control = new editor_input_field_t();
+				const bool			  has_range = definition.max_value_u32[0] > definition.min_value_u32[0];
+				editor_input_field_t* control	= new editor_input_field_t();
 				control->init(*_ui,
 							  row.right,
 							  {
@@ -392,7 +407,7 @@ namespace sfg
 										  .fields	  = {.data = fields.data(), .size = fields.size()},
 										  .field_size = sizeof(u32),
 										  .type		  = editor_input_field_field_type_e::pod_number,
-										  .is_slider  = true,
+										  .is_slider  = has_range,
 									  },
 								  .callbacks   = callbacks,
 								  .placeholder = label,
@@ -530,71 +545,40 @@ namespace sfg
 		_dividers.push_back(editor_dividers_t::add_divider_hor(*_ui, _root, editor_theme_t::get().divider_thickness * 2.0f, editor_theme_t::get().color_frame, editor_theme_t::get().color_frame, ui::vg_gradient_e::none));
 	}
 
-	bool editor_widget_material_editor_t::load_shared_shader_definition()
+	bool editor_widget_material_editor_t::has_matching_material_layout() const
 	{
-		const resource_handle_t shader = _materials[0].shader;
+		if (_materials.empty())
+			return false;
+
+		const material_def_t& first = _materials.front();
+
 		for (size_t i = 1; i < _materials.size(); ++i)
 		{
-			if (_materials[i].shader != shader)
+			const material_def_t& other = _materials[i];
+
+			if (other.textures.size() != first.textures.size() || other.samplers.size() != first.samplers.size() || other.parameters.size() != first.parameters.size())
 				return false;
+
+			for (size_t t = 0; t < first.textures.size(); ++t)
+			{
+				if (other.textures[t].name != first.textures[t].name || other.textures[t].type != first.textures[t].type)
+					return false;
+			}
+
+			for (size_t s = 0; s < first.samplers.size(); ++s)
+			{
+				if (other.samplers[s].name != first.samplers[s].name)
+					return false;
+			}
+
+			for (size_t p = 0; p < first.parameters.size(); ++p)
+			{
+				if (other.parameters[p].name != first.parameters[p].name || other.parameters[p].type != first.parameters[p].type || other.parameters[p].hint != first.parameters[p].hint)
+					return false;
+			}
 		}
 
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(shader);
-		if (asset == nullptr || asset->asset_type != editor_asset_type_e::shader || asset->embedded_source.empty())
-			return false;
-
-		nlohmann::json embedded_source = {};
-
-		if (!editor_asset_io_t::parse_embedded_source_json(*asset, embedded_source))
-			return false;
-
-		embedded_source.get_to(_shader_definition);
-		return !_shader_definition.textures.empty() || !_shader_definition.samplers.empty() || !_shader_definition.parameters.empty();
-	}
-
-	void editor_widget_material_editor_t::normalize_materials_to_shader_definition()
-	{
-		for (material_def_t& material : _materials)
-		{
-			material_def_t normalized	 = material_def_from_shader_def(_shader_definition, material.shader);
-			normalized.blend_mode		 = material.blend_mode;
-			normalized.write_shadows	 = material.write_shadows;
-			normalized.write_reflections = material.write_reflections;
-			normalized.double_sided		 = material.double_sided;
-			normalized.use_alpha_cutoff	 = material.use_alpha_cutoff;
-
-			for (material_texture_value_t& texture : normalized.textures)
-			{
-				const auto it = std::find_if(material.textures.begin(), material.textures.end(), [&](const material_texture_value_t& value) { return value.name == texture.name; });
-				if (it != material.textures.end())
-					texture.texture = it->texture;
-			}
-
-			for (material_sampler_value_t& sampler : normalized.samplers)
-			{
-				const auto it = std::find_if(material.samplers.begin(), material.samplers.end(), [&](const material_sampler_value_t& value) { return value.name == sampler.name; });
-				if (it != material.samplers.end())
-					sampler.sampler = it->sampler;
-			}
-
-			for (material_param_value_t& parameter : normalized.parameters)
-			{
-				const auto it = std::find_if(material.parameters.begin(), material.parameters.end(), [&](const material_param_value_t& value) { return value.name == parameter.name && value.type == parameter.type; });
-				if (it != material.parameters.end())
-				{
-					parameter.hint = it->hint;
-					for (u8 i = 0; i < 4; ++i)
-					{
-						if (parameter.type == shader_param_type_e::u32)
-							parameter.value_u32[i] = it->value_u32[i];
-						else
-							parameter.value[i] = it->value[i];
-					}
-				}
-			}
-
-			material = normalized;
-		}
+		return !first.textures.empty() || !first.samplers.empty() || !first.parameters.empty();
 	}
 
 	void editor_widget_material_editor_t::begin_material_edit()

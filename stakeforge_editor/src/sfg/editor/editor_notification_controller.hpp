@@ -75,6 +75,7 @@ namespace sfg
 		editor_notification_handle_t push_log_notification(const editor_notification_log_desc_t& desc, f32 duration_seconds = DEFAULT_LOG_DURATION_SECONDS);
 		editor_notification_handle_t push_work_notification(const editor_notification_work_desc_t& desc);
 		bool						 update_work_notification_title(editor_notification_handle_t handle, const char* title);
+		bool						 update_work_notification_progress(editor_notification_handle_t handle, f32 progress, const char* subtitle = nullptr);
 		void						 dismiss_notification(editor_notification_handle_t handle);
 		void						 clear_all();
 

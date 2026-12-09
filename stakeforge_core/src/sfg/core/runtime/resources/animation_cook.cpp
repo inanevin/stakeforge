@@ -36,6 +36,73 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 #define ANIMATION_DEF_BLOB_MAGIC make_resource_wire_magic('A', 'D', 'E', 'F')
+#define ANIMATION_RAW_BLOB_MAGIC make_resource_wire_magic('S', 'A', 'N', 'M')
+
+	animation_cook_config_reflection_t g_reflect_animation_cook_config = {};
+
+	namespace
+	{
+		template <typename channel_t, typename kf_t, typename spline_kf_t> void write_raw_channels(const vector_t<channel_t>& channels, ostream_t& stream)
+		{
+			const u32 channel_count = static_cast<u32>(channels.size());
+			stream << channel_count;
+
+			for (const channel_t& channel : channels)
+			{
+				const u32 kf_count		  = static_cast<u32>(channel.keyframes.size());
+				const u32 spline_kf_count = static_cast<u32>(channel.keyframes_spline.size());
+
+				stream << channel.node_index << static_cast<u8>(channel.interpolation) << kf_count << spline_kf_count;
+
+				if (kf_count != 0)
+					stream.write_raw(reinterpret_cast<const u8*>(channel.keyframes.data()), channel.keyframes.size() * sizeof(kf_t));
+
+				if (spline_kf_count != 0)
+					stream.write_raw(reinterpret_cast<const u8*>(channel.keyframes_spline.data()), channel.keyframes_spline.size() * sizeof(spline_kf_t));
+			}
+		}
+
+		template <typename channel_t, typename kf_t, typename spline_kf_t> bool read_raw_channels(istream_t& stream, vector_t<channel_t>& out_channels)
+		{
+			if (stream.get_size() - stream.tellg() < sizeof(u32))
+				return false;
+
+			u32 channel_count = 0;
+			stream >> channel_count;
+			out_channels.resize(channel_count);
+
+			for (u32 i = 0; i < channel_count; ++i)
+			{
+				if (stream.get_size() - stream.tellg() < sizeof(i32) + sizeof(u8) + sizeof(u32) * 2)
+					return false;
+
+				channel_t& channel		   = out_channels[i];
+				u8		   interp_raw	   = 0;
+				u32		   kf_count		   = 0;
+				u32		   spline_kf_count = 0;
+
+				stream >> channel.node_index >> interp_raw >> kf_count >> spline_kf_count;
+				channel.interpolation = static_cast<animation_interpolation_e>(interp_raw);
+
+				const size_t kf_bytes		 = static_cast<size_t>(kf_count) * sizeof(kf_t);
+				const size_t spline_kf_bytes = static_cast<size_t>(spline_kf_count) * sizeof(spline_kf_t);
+
+				if (stream.get_size() - stream.tellg() < kf_bytes + spline_kf_bytes)
+					return false;
+
+				channel.keyframes.resize(kf_count);
+				channel.keyframes_spline.resize(spline_kf_count);
+
+				if (kf_bytes != 0)
+					stream.read_to_raw(reinterpret_cast<u8*>(channel.keyframes.data()), kf_bytes);
+
+				if (spline_kf_bytes != 0)
+					stream.read_to_raw(reinterpret_cast<u8*>(channel.keyframes_spline.data()), spline_kf_bytes);
+			}
+
+			return true;
+		}
+	}
 
 	bool animation_cooker::serialize_def_blob(const animation_def_t& def, ostream_t& stream)
 	{
@@ -62,6 +129,72 @@ namespace sfg
 		SFG_ASSERT(version == BLOB_WIRE_VERSION);
 
 		return reflection_registry_t::get().type_from_stream(type_id_t<animation_def_t>::value, &out, nullptr, stream);
+	}
+
+	bool animation_cooker::serialize_raw_blob(const animation_def_t& def, ostream_t& stream)
+	{
+		stream << static_cast<u32>(ANIMATION_RAW_BLOB_MAGIC);
+		stream << static_cast<u32>(RAW_BLOB_WIRE_VERSION);
+		stream << def.duration;
+
+		write_raw_channels<animation_channel_v3_def_t, animation_keyframe_v3_t, animation_keyframe_v3_spline_t>(def.position_channels, stream);
+		write_raw_channels<animation_channel_q_def_t, animation_keyframe_q_t, animation_keyframe_q_spline_t>(def.rotation_channels, stream);
+		write_raw_channels<animation_channel_v3_def_t, animation_keyframe_v3_t, animation_keyframe_v3_spline_t>(def.scale_channels, stream);
+
+		return true;
+	}
+
+	bool animation_cooker::deserialize_raw_blob(istream_t& stream, animation_def_t& out)
+	{
+		if (stream.get_size() - stream.tellg() < sizeof(u32) * 2 + sizeof(f32))
+			return false;
+
+		u32 magic	= 0;
+		u32 version = 0;
+
+		stream >> magic >> version >> out.duration;
+
+		if (magic != ANIMATION_RAW_BLOB_MAGIC || version != RAW_BLOB_WIRE_VERSION)
+		{
+			SFG_ERR("invalid animation raw blob header (magic={0}, version={1})", magic, version);
+			return false;
+		}
+
+		if (!read_raw_channels<animation_channel_v3_def_t, animation_keyframe_v3_t, animation_keyframe_v3_spline_t>(stream, out.position_channels))
+			return false;
+
+		if (!read_raw_channels<animation_channel_q_def_t, animation_keyframe_q_t, animation_keyframe_q_spline_t>(stream, out.rotation_channels))
+			return false;
+
+		if (!read_raw_channels<animation_channel_v3_def_t, animation_keyframe_v3_t, animation_keyframe_v3_spline_t>(stream, out.scale_channels))
+			return false;
+
+		return true;
+	}
+
+	animation_cook_config_reflection_t::animation_cook_config_reflection_t()
+	{
+		reflection_registry_t& registry = reflection_registry_t::get();
+
+		registry.register_type({
+			.name			 = "animation_cook_config_t",
+			.display_name	 = "Animation Cook Config",
+			.default_init_fn = [](void* ptr) { std::construct_at(static_cast<animation_cook_config_t*>(ptr), animation_cook_config_t{}); },
+			.fields =
+				{
+					{
+						.name		  = "optimize_keyframes",
+						.display_name = "Optimize Keyframes",
+						.tooltip	  = "Optimize animation keyframe tracks when cooking.",
+						.offset		  = offsetof(animation_cook_config_t, optimize_keyframes),
+						.size		  = sizeof(bool),
+						.type		  = reflected_value_type_e::boolean,
+					},
+				},
+			.type_id   = type_id_t<animation_cook_config_t>::value,
+			.size	   = sizeof(animation_cook_config_t),
+			.alignment = alignof(animation_cook_config_t),
+		});
 	}
 
 	bool animation_cooker::cook_from_file(const char* full_path, resource_header_t& out_header, ostream_t& stream)
@@ -120,4 +253,5 @@ namespace sfg
 	}
 
 #undef ANIMATION_DEF_BLOB_MAGIC
+#undef ANIMATION_RAW_BLOB_MAGIC
 }

@@ -1,7 +1,13 @@
 {
-    "cook_options": "{\"schema\":\"sfg.schema.shader\",\"type\":28,\"include_dirs\":[\"assets/shaders/\"]}",
+    "cook_options": {
+        "include_dirs": [
+            "assets/shaders/"
+        ],
+        "schema": "sfg.schema.shader",
+        "type": 28
+    },
     "descriptor": 2301498994952670126,
-    "embedded_source": "",
+    "embedded_source": null,
     "guid": 1055,
     "source_guid": 1159423159454038641,
     "thumbnail_guid": 0

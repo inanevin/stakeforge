@@ -28,6 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_panel_types.hpp"
 #include "editor/world/editor_world_view_settings.hpp"
 
+#include <sfg/core/data/hash_map.hpp>
 #include <sfg/core/runtime/resources/audio_cook.hpp>
 #include <sfg/core/runtime/resources/cubemap_cook.hpp>
 #include <sfg/core/runtime/resources/sprite_cook.hpp>
@@ -76,6 +77,7 @@ namespace sfg
 		bool save();
 
 		editor_import_settings_t	   import														 = {};
+		hash_map_t<string_t, string_t> import_options												 = {};
 		editor_project_cook_options_t  project_cook													 = {};
 		string_t					   last_project_path											 = "";
 		editor_settings_configurable_t configurable													 = {};

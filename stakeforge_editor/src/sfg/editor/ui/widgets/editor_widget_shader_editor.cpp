@@ -21,8 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor_widget_shader_editor.hpp"
-#include "editor/assets/editor_asset_io.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/commands/editor_commands_shader.hpp"
 
 #include <sfg/core/common/hashing.hpp>
@@ -78,17 +77,18 @@ namespace sfg
 		_shader_ids.reserve(shaders.size);
 
 		bool all_custom = true;
+		bool any_engine = false;
 
 		for (const sid_t shader : shaders)
 		{
-			const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(shader);
-			SFG_ASSERT(asset->asset_type == editor_asset_type_e::shader);
+			const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(shader);
+			if (asset == nullptr || asset->descriptor != "shader"_hs)
+				continue;
 
 			shader_cook_config_t config	 = {};
-			nlohmann::json		 options = {};
-			const bool			 parsed	 = editor_asset_io_t::parse_cook_options_json(*asset, options);
+			const nlohmann::json options = asset->cook_options.empty() ? nlohmann::json::object() : nlohmann::json::parse(asset->cook_options, nullptr, false);
 
-			if (!parsed)
+			if (options.is_discarded() || !options.is_object())
 				continue;
 
 			try
@@ -109,6 +109,9 @@ namespace sfg
 
 			if (config.type != shader_type_e::custom_shader)
 				all_custom = false;
+
+			if (asset->runtime.is_engine_asset)
+				any_engine = true;
 
 			_configs.push_back(std::move(config));
 			_shader_ids.push_back(shader);
@@ -135,7 +138,7 @@ namespace sfg
 			.excluded_fields = {.data = name_excluded, .size = std::size(name_excluded)},
 			.objects		 = object_span,
 			.type_id		 = type_id_t<shader_cook_config_t>::value,
-			.block_edits	 = !all_custom,
+			.block_edits	 = !all_custom || any_engine,
 		});
 	}
 

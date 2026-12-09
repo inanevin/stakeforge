@@ -141,8 +141,9 @@ namespace sfg
 		});
 
 		registry.register_type({
-			.name		  = "audio_cook_config_t",
-			.display_name = "Audio Cook Config",
+			.name			 = "audio_cook_config_t",
+			.display_name	 = "Audio Cook Config",
+			.default_init_fn = [](void* ptr) { std::construct_at(static_cast<audio_cook_config_t*>(ptr), audio_cook_config_t{}); },
 			.fields =
 				{
 					{.name = "storage", .display_name = "Storage", .sub_type_id = type_id_t<audio_storage_e>::value, .offset = offsetof(audio_cook_config_t, storage), .size = sizeof(audio_storage_e), .type = reflected_value_type_e::u8},

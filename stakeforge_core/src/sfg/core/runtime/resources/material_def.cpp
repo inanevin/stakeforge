@@ -163,9 +163,17 @@ namespace sfg
 			for (u8 i = 0; i < 4; ++i)
 			{
 				if (parameter.type == shader_param_type_e::u32)
-					value.value_u32[i] = parameter.default_value_u32[i];
+				{
+					value.value_u32[i]	   = parameter.default_value_u32[i];
+					value.min_value_u32[i] = parameter.min_value_u32[i];
+					value.max_value_u32[i] = parameter.max_value_u32[i];
+				}
 				else
-					value.value[i] = parameter.default_value[i];
+				{
+					value.value[i]	   = parameter.default_value[i];
+					value.min_value[i] = parameter.min_value[i];
+					value.max_value[i] = parameter.max_value[i];
+				}
 			}
 		}
 
@@ -220,9 +228,17 @@ namespace sfg
 		j["type"] = shader_param_type_to_string(value.type);
 		j["hint"] = shader_param_hint_to_string(value.hint);
 		if (value.type == shader_param_type_e::u32)
-			j["value"] = {value.value_u32[0], value.value_u32[1], value.value_u32[2], value.value_u32[3]};
+		{
+			j["value"]	   = {value.value_u32[0], value.value_u32[1], value.value_u32[2], value.value_u32[3]};
+			j["min_value"] = {value.min_value_u32[0], value.min_value_u32[1], value.min_value_u32[2], value.min_value_u32[3]};
+			j["max_value"] = {value.max_value_u32[0], value.max_value_u32[1], value.max_value_u32[2], value.max_value_u32[3]};
+		}
 		else
-			j["value"] = {value.value[0], value.value[1], value.value[2], value.value[3]};
+		{
+			j["value"]	   = {value.value[0], value.value[1], value.value[2], value.value[3]};
+			j["min_value"] = {value.min_value[0], value.min_value[1], value.min_value[2], value.min_value[3]};
+			j["max_value"] = {value.max_value[0], value.max_value[1], value.max_value[2], value.max_value[3]};
+		}
 	}
 
 	void from_json(const nlohmann::json& j, material_param_value_t& value)
@@ -233,18 +249,24 @@ namespace sfg
 		value.type		= shader_param_type_from_string(j.value<string_t>("type", "invalid"));
 		value.hint		= shader_param_hint_from_string(j.value<string_t>("hint", "none"));
 
-		const nlohmann::json values = j.value("value", nlohmann::json::array());
-		if (values.is_array())
-		{
+		const auto read_array = [&](const char* key, f32* dst_f32, u32* dst_u32) {
+			const nlohmann::json values = j.value(key, nlohmann::json::array());
+			if (!values.is_array())
+				return;
+
 			const size_t count = values.size() < 4 ? values.size() : 4;
 			for (size_t i = 0; i < count; ++i)
 			{
 				if (value.type == shader_param_type_e::u32)
-					value.value_u32[i] = values[i].get<u32>();
+					dst_u32[i] = values[i].get<u32>();
 				else
-					value.value[i] = values[i].get<f32>();
+					dst_f32[i] = values[i].get<f32>();
 			}
-		}
+		};
+
+		read_array("value", value.value, value.value_u32);
+		read_array("min_value", value.min_value, value.min_value_u32);
+		read_array("max_value", value.max_value, value.max_value_u32);
 	}
 
 	void to_json(nlohmann::json& j, const material_def_t& value)

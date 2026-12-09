@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/assets/editor_asset_type.hpp"
 
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
@@ -187,5 +188,50 @@ namespace sfg
 			return editor_asset_type_e::invalid;
 
 		return editor_asset_type_from_resource_type(resource_type_from_reflection_sub_type_id(sub_type_id));
+	}
+
+	sid_t editor_asset_descriptor_from_type(editor_asset_type_e type)
+	{
+		switch (type)
+		{
+		case editor_asset_type_e::audio:
+			return "audio"_hs;
+		case editor_asset_type_e::font:
+			return "font"_hs;
+		case editor_asset_type_e::mesh:
+			return "mesh"_hs;
+		case editor_asset_type_e::skeleton:
+			return "skeleton"_hs;
+		case editor_asset_type_e::animation:
+			return "animation"_hs;
+		case editor_asset_type_e::material:
+			return "material"_hs;
+		case editor_asset_type_e::shader:
+			return "shader"_hs;
+		case editor_asset_type_e::texture:
+			return "texture"_hs;
+		case editor_asset_type_e::texture_sampler:
+			return "texture_sampler"_hs;
+		case editor_asset_type_e::physical_material:
+			return "physical_material"_hs;
+		case editor_asset_type_e::prefab:
+			return "prefab"_hs;
+		case editor_asset_type_e::cubemap:
+			return "cubemap"_hs;
+		case editor_asset_type_e::physics_collision_mesh:
+			return "physics_collision_mesh"_hs;
+		case editor_asset_type_e::sprite:
+			return "sprite"_hs;
+		case editor_asset_type_e::curve:
+			return "curve"_hs;
+		case editor_asset_type_e::ragdoll:
+			return "ragdoll"_hs;
+		case editor_asset_type_e::animation_library:
+			return "animation_library"_hs;
+		case editor_asset_type_e::world:
+			return "world"_hs;
+		default:
+			return NULL_SID;
+		}
 	}
 }

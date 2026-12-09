@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 
 #include "editor/ui/widgets/editor_widget_button.hpp"
+#include "editor/ui/widgets/editor_widget_progress_bar.hpp"
 #include "editor/ui/widgets/editor_widget_spinner.hpp"
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/math/vec4f.hpp>
@@ -119,8 +120,11 @@ namespace sfg
 	struct editor_notification_work_desc_t
 	{
 		const char* title			  = nullptr;
+		const char* subtitle		  = nullptr;
 		vec4f_t		spinner_outer	  = {};
 		vec4f_t		spinner_inner	  = {};
+		f32			progress		  = 0.0f;
+		bool		show_progress_bar = false;
 		bool		show_close_button = false;
 	};
 
@@ -136,21 +140,28 @@ namespace sfg
 		ui::widget_id_t get_root() const override;
 
 		void set_title(const char* title);
+		void set_subtitle(const char* subtitle);
+		void set_progress(f32 progress);
 
 	private:
 		static void on_close_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 
 	private:
-		string_t					 _title				  = {};
-		editor_widget_spinner_t		 _spinner			  = {};
-		vec4f_t						 _spinner_outer		  = {};
-		vec4f_t						 _spinner_inner		  = {};
-		ui::ui_context*				 _ui				  = nullptr;
-		editor_notification_handle_t _handle			  = {};
-		ui::widget_id_t				 _root				  = NULL_WIDGET;
-		ui::widget_id_t				 _label				  = NULL_WIDGET;
-		ui::widget_id_t				 _close_button		  = NULL_WIDGET;
-		bool						 _spinner_initialized = false;
-		bool						 _show_close_button	  = false;
+		string_t					 _title					   = {};
+		string_t					 _subtitle				   = {};
+		editor_widget_spinner_t		 _spinner				   = {};
+		editor_widget_progress_bar_t _progress_bar			   = {};
+		vec4f_t						 _spinner_outer			   = {};
+		vec4f_t						 _spinner_inner			   = {};
+		ui::ui_context*				 _ui					   = nullptr;
+		editor_notification_handle_t _handle				   = {};
+		ui::widget_id_t				 _root					   = NULL_WIDGET;
+		ui::widget_id_t				 _label					   = NULL_WIDGET;
+		ui::widget_id_t				 _close_button			   = NULL_WIDGET;
+		f32							 _progress				   = 0.0f;
+		bool						 _spinner_initialized	   = false;
+		bool						 _progress_bar_initialized = false;
+		bool						 _show_progress_bar		   = false;
+		bool						 _show_close_button		   = false;
 	};
 }

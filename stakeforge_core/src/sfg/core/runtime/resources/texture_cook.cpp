@@ -297,8 +297,9 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name		  = "texture_cook_config_t",
-			.display_name = "Texture Cook Config",
+			.name			 = "texture_cook_config_t",
+			.display_name	 = "Texture Cook Config",
+			.default_init_fn = [](void* ptr) { std::construct_at(static_cast<texture_cook_config_t*>(ptr), texture_cook_config_t{}); },
 			.fields =
 				{
 					{.name = "size", .display_name = "Size", .sub_type_id = type_id_t<vec2u16_t>::value, .offset = offsetof(texture_cook_config_t, size), .size = sizeof(vec2u16_t), .flags = reflected_field_flag_no_ui, .type = reflected_value_type_e::object},

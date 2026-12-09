@@ -157,8 +157,18 @@ namespace sfg
 
 	void to_json(nlohmann::json& j, const editor_settings_t& settings)
 	{
-		j["wire_version"]		= editor_settings_t::WIRE_VERSION;
-		j["import"]				= settings.import;
+		j["wire_version"]	= editor_settings_t::WIRE_VERSION;
+		j["import"]			= settings.import;
+		j["import_options"] = nlohmann::json::object();
+
+		for (const auto& pair : settings.import_options)
+		{
+			const nlohmann::json parsed = nlohmann::json::parse(pair.second, nullptr, false);
+
+			if (!parsed.is_discarded() && parsed.is_object())
+				j["import_options"][pair.first] = parsed;
+		}
+
 		j["project_cook"]		= reflected_to_json(settings.project_cook);
 		j["configurable"]		= reflected_to_json(settings.configurable);
 		j["project_path"]		= settings.last_project_path;
@@ -171,6 +181,17 @@ namespace sfg
 	void from_json(const nlohmann::json& j, editor_settings_t& settings)
 	{
 		settings.import = j.value("import", editor_import_settings_t{});
+		settings.import_options.clear();
+
+		if (j.contains("import_options") && j["import_options"].is_object())
+		{
+			for (const auto& item : j["import_options"].items())
+			{
+				if (item.value().is_object())
+					settings.import_options[item.key()] = item.value().dump();
+			}
+		}
+
 		reflected_from_json(j.value("project_cook", nlohmann::json::object()), settings.project_cook);
 		settings.configurable = {};
 		reflected_from_json(j.value("configurable", nlohmann::json::object()), settings.configurable);

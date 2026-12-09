@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include "editor/assets_v2/editor_asset_operations.hpp"
 #include "editor/ui/panels/editor_panel.hpp"
 #include "editor/ui/widgets/editor_split_border.hpp"
 #include "editor/ui/widgets/editor_widget_reflection.hpp"
@@ -45,10 +46,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	class editor_asset_manager_t;
+	class editor_asset_manager_v2_t;
 	class editor_command_animation_events_edit_t;
 	struct animation_def_t;
-	struct editor_asset_deletion_listener_tag_t;
 
 	namespace ui
 	{
@@ -95,7 +95,27 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		void set_animation(sid_t animation_guid, const char* asset_name);
-		void apply_events(vector_t<animation_event_def_t>&& events, u32 selected_event);
+		void apply_events(vector_t<animation_event_def_t>&& events, u32 selected_event, resource_handle_t preview_mesh, resource_handle_t preview_skeleton);
+
+		inline sid_t get_animation_guid() const
+		{
+			return _animation_guid;
+		}
+
+		inline animation_def_t& get_animation_def()
+		{
+			return _animation;
+		}
+
+		inline const animation_def_t& get_animation_def() const
+		{
+			return _animation;
+		}
+
+		inline const vector_t<animation_event_def_t>& get_events() const
+		{
+			return _events;
+		}
 
 		friend class editor_command_animation_events_edit_t;
 
@@ -153,7 +173,7 @@ namespace sfg
 		void refresh_data_reflection();
 		void apply_pane_splits();
 
-		static void on_asset_deletion(editor_asset_manager_t& asset_manager, span_t<const sid_t> asset_ids, void* user_data);
+		static void on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data);
 		static void on_data_edit_submitted(void* user_data);
 		static void on_pane_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 		static void on_left_pane_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
@@ -172,7 +192,6 @@ namespace sfg
 		static void on_event_edit_submitted(void* user_data);
 		static void on_event_menu_action(u16 action, void* user_data);
 		static void on_timeline_key(ui::input_router_t& router, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data);
-		static void on_save_changes_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
 		static void on_timeline_press(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_timeline_drag(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 		static void on_timeline_wheel(ui::input_router_t& router, ui::widget_id_t id, f32 delta, void* user_data);
@@ -181,71 +200,70 @@ namespace sfg
 		static void draw_timeline_cursor_body(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
 	private:
-		editor_widget_button_t									 _add_event_button				 = {};
-		editor_widget_button_t									 _clear_events_button			 = {};
-		editor_scrollbar_t										 _event_scrollbar				 = {};
-		vector_t<event_item_t*>									 _event_items					 = {};
-		vector_t<u8>											 _event_expanded				 = {};
-		editor_widget_world_view_t								 _world_view					 = {};
-		editor_widget_reflection_t								 _data_reflection				 = {};
-		editor_split_border_t									 _pane_split_border				 = {};
-		editor_split_border_t									 _left_pane_split_border		 = {};
-		editor_split_border_t									 _left_pane_bottom_split_border	 = {};
-		editor_scrollbar_t										 _left_pane_bottom_scrollbar	 = {};
-		editor_icon_button_t									 _play_button					 = {};
-		editor_widget_button_t									 _save_changes_button			 = {};
-		editor_icon_button_t									 _reset_button					 = {};
-		animation_def_t											 _animation						 = {};
-		skeleton_def_t											 _preview_skeleton				 = {};
-		vector_t<joint_row_t>									 _joint_rows					 = {};
-		vector_t<timeline_label_t>								 _timeline_labels				 = {};
-		vector_t<u32>											 _timeline_keyframes			 = {};
-		vector_t<animation_event_def_t>							 _events						 = {};
-		vector_t<u8>											 _joint_expanded				 = {};
-		chunk_handle32_t										 _edit_previous_stream			 = {};
-		string_t												 _asset_name					 = {};
-		panel_animation_data_t									 _data							 = {};
-		editor_world_handle_t									 _world							 = {};
-		pool_handle_t<u32, editor_asset_deletion_listener_tag_t> _asset_deletion_listener		 = {};
-		sid_t													 _animation_guid				 = NULL_SID;
-		entity_id_t												 _display_entity				 = NULL_ENTITY_ID;
-		ui::widget_id_t											 _left_pane						 = NULL_WIDGET;
-		ui::widget_id_t											 _left_pane_top					 = NULL_WIDGET;
-		ui::widget_id_t											 _left_pane_bottom				 = NULL_WIDGET;
-		ui::widget_id_t											 _left_pane_bottom_left			 = NULL_WIDGET;
-		ui::widget_id_t											 _left_pane_bottom_left_toolbar	 = NULL_WIDGET;
-		ui::widget_id_t											 _left_pane_bottom_left_divider	 = NULL_WIDGET;
-		ui::widget_id_t											 _left_pane_bottom_left_body	 = NULL_WIDGET;
-		ui::widget_id_t											 _left_pane_bottom_right		 = NULL_WIDGET;
-		ui::widget_id_t											 _left_pane_bottom_right_toolbar = NULL_WIDGET;
-		ui::widget_id_t											 _timeline_toolbar_content		 = NULL_WIDGET;
-		ui::widget_id_t											 _left_pane_bottom_right_divider = NULL_WIDGET;
-		ui::widget_id_t											 _left_pane_bottom_right_body	 = NULL_WIDGET;
-		ui::widget_id_t											 _timeline_body_content			 = NULL_WIDGET;
-		ui::widget_id_t											 _timeline_cursor_body			 = NULL_WIDGET;
-		ui::widget_id_t											 _right_pane					 = NULL_WIDGET;
-		ui::widget_id_t											 _event_list					 = NULL_WIDGET;
-		entity_id_t												 _environment_entity			 = NULL_ENTITY_ID;
-		ui::widget_id_t											 _duration_label				 = NULL_WIDGET;
-		ui::widget_id_t											 _scrub_seconds_frame			 = NULL_WIDGET;
-		ui::widget_id_t											 _scrub_seconds_label			 = NULL_WIDGET;
-		f32														 _duration						 = 0.0f;
-		f32														 _cursor_time					 = 0.0f;
-		f32														 _scrub_label_opacity			 = 0.0f;
-		u32														 _edit_previous_event			 = UINT32_MAX;
-		u32														 _selected_event				 = UINT32_MAX;
-		u32														 _selected_joint				 = SKELETON_JOINT_NO_PARENT;
-		f32														 _timeline_content_width		 = 0.0f;
-		f32														 _pane_split					 = 0.72f;
-		f32														 _left_pane_split				 = 0.7f;
-		f32														 _left_pane_bottom_split		 = 0.2f;
-		u32														 _timeline_frame_count			 = 1;
-		u32														 _timeline_cursor_frame			 = 0;
-		char													 _timeline_cursor_label[12]		 = {};
-		u8														 _timeline_cursor_label_length	 = 1;
-		bool													 _event_menu_open				 = false;
-		bool													 _refresh_event_fields			 = false;
-		bool													 _scrubbing						 = false;
-		bool													 _is_playing					 = false;
+		editor_widget_button_t					 _add_event_button				 = {};
+		editor_widget_button_t					 _clear_events_button			 = {};
+		editor_scrollbar_t						 _event_scrollbar				 = {};
+		vector_t<event_item_t*>					 _event_items					 = {};
+		vector_t<u8>							 _event_expanded				 = {};
+		editor_widget_world_view_t				 _world_view					 = {};
+		editor_widget_reflection_t				 _data_reflection				 = {};
+		editor_split_border_t					 _pane_split_border				 = {};
+		editor_split_border_t					 _left_pane_split_border		 = {};
+		editor_split_border_t					 _left_pane_bottom_split_border	 = {};
+		editor_scrollbar_t						 _left_pane_bottom_scrollbar	 = {};
+		editor_icon_button_t					 _play_button					 = {};
+		editor_icon_button_t					 _reset_button					 = {};
+		animation_def_t							 _animation						 = {};
+		skeleton_def_t							 _preview_skeleton				 = {};
+		vector_t<joint_row_t>					 _joint_rows					 = {};
+		vector_t<timeline_label_t>				 _timeline_labels				 = {};
+		vector_t<u32>							 _timeline_keyframes			 = {};
+		vector_t<animation_event_def_t>			 _events						 = {};
+		vector_t<u8>							 _joint_expanded				 = {};
+		chunk_handle32_t						 _edit_previous_stream			 = {};
+		string_t								 _asset_name					 = {};
+		panel_animation_data_t					 _data							 = {};
+		editor_world_handle_t					 _world							 = {};
+		editor_asset_action_listener_v2_handle_t _asset_action_listener			 = {};
+		sid_t									 _animation_guid				 = NULL_SID;
+		entity_id_t								 _display_entity				 = NULL_ENTITY_ID;
+		ui::widget_id_t							 _left_pane						 = NULL_WIDGET;
+		ui::widget_id_t							 _left_pane_top					 = NULL_WIDGET;
+		ui::widget_id_t							 _left_pane_bottom				 = NULL_WIDGET;
+		ui::widget_id_t							 _left_pane_bottom_left			 = NULL_WIDGET;
+		ui::widget_id_t							 _left_pane_bottom_left_toolbar	 = NULL_WIDGET;
+		ui::widget_id_t							 _left_pane_bottom_left_divider	 = NULL_WIDGET;
+		ui::widget_id_t							 _left_pane_bottom_left_body	 = NULL_WIDGET;
+		ui::widget_id_t							 _left_pane_bottom_right		 = NULL_WIDGET;
+		ui::widget_id_t							 _left_pane_bottom_right_toolbar = NULL_WIDGET;
+		ui::widget_id_t							 _timeline_toolbar_content		 = NULL_WIDGET;
+		ui::widget_id_t							 _left_pane_bottom_right_divider = NULL_WIDGET;
+		ui::widget_id_t							 _left_pane_bottom_right_body	 = NULL_WIDGET;
+		ui::widget_id_t							 _timeline_body_content			 = NULL_WIDGET;
+		ui::widget_id_t							 _timeline_cursor_body			 = NULL_WIDGET;
+		ui::widget_id_t							 _right_pane					 = NULL_WIDGET;
+		ui::widget_id_t							 _event_list					 = NULL_WIDGET;
+		entity_id_t								 _environment_entity			 = NULL_ENTITY_ID;
+		ui::widget_id_t							 _duration_label				 = NULL_WIDGET;
+		ui::widget_id_t							 _scrub_seconds_frame			 = NULL_WIDGET;
+		ui::widget_id_t							 _scrub_seconds_label			 = NULL_WIDGET;
+		f32										 _duration						 = 0.0f;
+		f32										 _cursor_time					 = 0.0f;
+		f32										 _scrub_label_opacity			 = 0.0f;
+		u32										 _edit_previous_event			 = UINT32_MAX;
+		u32										 _selected_event				 = UINT32_MAX;
+		u32										 _selected_joint				 = SKELETON_JOINT_NO_PARENT;
+		f32										 _timeline_content_width		 = 0.0f;
+		f32										 _pane_split					 = 0.72f;
+		f32										 _left_pane_split				 = 0.7f;
+		f32										 _left_pane_bottom_split		 = 0.2f;
+		u32										 _timeline_frame_count			 = 1;
+		u32										 _timeline_cursor_frame			 = 0;
+		char									 _timeline_cursor_label[12]		 = {};
+		u8										 _timeline_cursor_label_length	 = 1;
+		bool									 _event_menu_open				 = false;
+		bool									 _refresh_event_fields			 = false;
+		bool									 _scrubbing						 = false;
+		bool									 _is_playing					 = false;
 	};
 }

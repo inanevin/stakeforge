@@ -99,8 +99,13 @@ namespace sfg
 		bool									 delete_assets(span_t<const sid_t> asset_guids);
 		bool									 move_assets(span_t<const sid_t> asset_guids, sid_t target_folder_guid);
 		bool									 duplicate_assets(span_t<const sid_t> asset_guids);
+		bool									 save_embedded_source(sid_t asset_guid, const string_t& embedded_source);
+		bool									 save_embedded_sources(span_t<const sid_t> asset_guids, span_t<const string_t> embedded_sources);
+		bool									 save_cook_options(sid_t asset_guid, const string_t& cook_options);
+		bool									 save_cook_options(span_t<const sid_t> asset_guids, span_t<const string_t> cook_options);
 		editor_asset_action_listener_v2_handle_t add_action_listener(editor_asset_action_listener_v2_fn on_assets_action, void* user_data);
 		void									 remove_action_listener(editor_asset_action_listener_v2_handle_t handle);
+		void									 notify_assets_action(editor_asset_action_v2_e action, span_t<const sid_t> asset_guids);
 
 	private:
 		bool  resolve_scan_root(const string_t& assets_path, sid_t parent_folder_guid, bool recursive, string_t& out_scan_root, bool& out_recursive) const;

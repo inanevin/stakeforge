@@ -28,7 +28,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/data/span.hpp>
 #include <sfg/core/data/vector.hpp>
 #include <sfg/core/runtime/resources/material_def.hpp>
-#include <sfg/core/runtime/resources/shader_data_definition.hpp>
 #include <sfg/core/runtime/ui/ui_common.hpp>
 
 namespace sfg
@@ -70,8 +69,7 @@ namespace sfg
 		void clear_display();
 		void fit_control(ui::widget_id_t widget);
 		void append_property_row(ui::widget_id_t row);
-		bool load_shared_shader_definition();
-		void normalize_materials_to_shader_definition();
+		bool has_matching_material_layout() const;
 		void begin_material_edit();
 		void submit_material_edit();
 		void clear_material_edit();
@@ -96,7 +94,6 @@ namespace sfg
 		ui::ui_context* _ui	  = nullptr;
 		ui::widget_id_t _root = NULL_WIDGET;
 
-		shader_data_definition_t			 _shader_definition				 = {};
 		vector_t<editor_widget_reference_t*> _references					 = {};
 		vector_t<editor_checkbox_t*>		 _checkboxes					 = {};
 		vector_t<editor_color_field_t*>		 _color_fields					 = {};
@@ -113,7 +110,6 @@ namespace sfg
 		vector_t<sid_t>						 _edit_material_ids				 = {};
 		vector_t<material_def_t>			 _shader_edit_previous_materials = {};
 		vector_t<sid_t>						 _shader_edit_material_ids		 = {};
-		bool								 _has_shared_shader				 = false;
 		bool								 _edit_active					 = false;
 		bool								 _shader_edit_active			 = false;
 	};

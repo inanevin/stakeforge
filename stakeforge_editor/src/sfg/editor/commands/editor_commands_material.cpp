@@ -21,13 +21,14 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/commands/editor_commands_material.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_io.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets_v2/editor_asset_validator_v2.hpp"
 #include "editor/editor_command_system.hpp"
 
-#include <sfg/core/io/log.hpp>
+#include <sfg/core/common/hashing.hpp>
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/vector.hpp>
+#include <sfg/core/io/log.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
@@ -58,7 +59,11 @@ namespace sfg
 			const chunk_handle32_t handle = system.get_aux_data().allocate_bytes(sizeof(chunk_handle32_t) * materials.size, alignof(chunk_handle32_t));
 			chunk_handle32_t*	   dst	  = system.get_aux_data().get<chunk_handle32_t>(handle);
 			for (size_t i = 0; i < materials.size; ++i)
-				dst[i] = copy_json_text_to_aux(system, nlohmann::json(materials.data[i]));
+			{
+				nlohmann::json json = materials.data[i];
+				json["schema"]		= "sfg.schema.material";
+				dst[i]				= copy_json_text_to_aux(system, json);
+			}
 			return handle;
 		}
 
@@ -112,75 +117,11 @@ namespace sfg
 			return true;
 		}
 
-		bool load_shader_definition(resource_handle_t shader, shader_data_definition_t& out_definition)
-		{
-			out_definition = {};
-			if (shader == NULL_RESOURCE_HANDLE)
-				return true;
-
-			const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(shader);
-			if (asset == nullptr || asset->asset_type != editor_asset_type_e::shader)
-				return false;
-
-			nlohmann::json embedded_source = {};
-
-			if (!editor_asset_io_t::parse_embedded_source_json(*asset, embedded_source))
-				return false;
-
-			if (!embedded_source.is_object())
-				return true;
-
-			embedded_source.get_to(out_definition);
-			return true;
-		}
-
-		void preserve_matching_values(material_def_t& dst, const material_def_t& src)
-		{
-			for (material_texture_value_t& texture : dst.textures)
-			{
-				const auto it = std::find_if(src.textures.begin(), src.textures.end(), [&](const material_texture_value_t& value) { return value.name == texture.name; });
-				if (it != src.textures.end())
-					texture.texture = it->texture;
-			}
-
-			for (material_sampler_value_t& sampler : dst.samplers)
-			{
-				const auto it = std::find_if(src.samplers.begin(), src.samplers.end(), [&](const material_sampler_value_t& value) { return value.name == sampler.name; });
-				if (it != src.samplers.end())
-					sampler.sampler = it->sampler;
-			}
-
-			for (material_param_value_t& parameter : dst.parameters)
-			{
-				const auto it = std::find_if(src.parameters.begin(), src.parameters.end(), [&](const material_param_value_t& value) { return value.name == parameter.name && value.type == parameter.type; });
-				if (it != src.parameters.end())
-				{
-					parameter.hint = it->hint;
-					for (u8 i = 0; i < 4; ++i)
-					{
-						if (parameter.type == shader_param_type_e::u32)
-							parameter.value_u32[i] = it->value_u32[i];
-						else
-							parameter.value[i] = it->value[i];
-					}
-				}
-			}
-		}
-
 		bool refresh_material_from_shader(const material_def_t& src, resource_handle_t shader, material_def_t& out_material)
 		{
-			shader_data_definition_t definition = {};
-			if (!load_shader_definition(shader, definition))
-				return false;
-
-			out_material				   = material_def_from_shader_def(definition, shader);
-			out_material.blend_mode		   = src.blend_mode;
-			out_material.write_shadows	   = src.write_shadows;
-			out_material.write_reflections = src.write_reflections;
-			out_material.double_sided	   = src.double_sided;
-			out_material.use_alpha_cutoff  = src.use_alpha_cutoff;
-			preserve_matching_values(out_material, src);
-			return true;
+			out_material		= src;
+			out_material.shader = shader;
+			return editor_asset_validator_v2_t::validate_material_def(editor_asset_manager_v2_t::get(), out_material);
 		}
 
 		bool build_shader_post_materials(span_t<const material_def_t> previous, span_t<const resource_handle_t> post_shaders, vector_t<material_def_t>& out_post)
@@ -199,29 +140,19 @@ namespace sfg
 
 		bool apply_material_jsons(editor_command_system_t& system, const editor_command_material_edit_payload_t& payload, chunk_handle32_t jsons_handle)
 		{
-			editor_asset_manager_t& asset_manager = editor_asset_manager_t::get();
-			const sid_t*			material_ids  = system.get_aux_data().get<sid_t>(payload.material_ids);
-			const chunk_handle32_t* jsons		  = system.get_aux_data().get<chunk_handle32_t>(jsons_handle);
+			const sid_t*			material_ids = system.get_aux_data().get<sid_t>(payload.material_ids);
+			const chunk_handle32_t* jsons		 = system.get_aux_data().get<chunk_handle32_t>(jsons_handle);
 
-			frame_vector_t<nlohmann::json> embedded_sources = {};
-
+			frame_vector_t<string_t> embedded_sources = {};
 			embedded_sources.reserve(payload.count);
 
 			for (u32 i = 0; i < payload.count; ++i)
 			{
-				const char*	   json_text = system.get_aux_data().get<char>(jsons[i]);
-				nlohmann::json embedded	 = nlohmann::json::parse(json_text, json_text + jsons[i].size, nullptr, false);
-
-				if (embedded.is_discarded())
-				{
-					SFG_ERR("failed to parse material edit json for asset {0}", material_ids[i]);
-					return false;
-				}
-
-				embedded_sources.push_back(std::move(embedded));
+				const char* json_text = system.get_aux_data().get<char>(jsons[i]);
+				embedded_sources.emplace_back(json_text, jsons[i].size);
 			}
 
-			return asset_manager.save_and_cook_embedded_assets_async({.data = material_ids, .size = payload.count}, {.data = embedded_sources.data(), .size = embedded_sources.size()});
+			return editor_asset_manager_v2_t::get().get_operations().save_embedded_sources({.data = material_ids, .size = payload.count}, {.data = embedded_sources.data(), .size = embedded_sources.size()});
 		}
 
 		bool material_edit_undo(editor_command_system_t& system, editor_command_t& command)

@@ -20,13 +20,13 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/ui/panels/editor_panel_inspector.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets_v2/editor_asset_panel_v2.hpp"
 #include "editor/editor_surface_controller.hpp"
 #include "editor/editor_world_controller.hpp"
-#include "editor/ui/panels/assets/editor_panel_assets.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/world/editor_world.hpp"
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 
 namespace sfg
@@ -41,8 +41,8 @@ namespace sfg
 	void editor_panel_inspector_t::init(ui::ui_context& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
-		_command_listener		 = editor_command_system_t::get().add_listener(on_command_system_event, this);
-		_asset_deletion_listener = editor_asset_manager_t::get().add_asset_deletion_listener(on_asset_deletion, this);
+		_command_listener	   = editor_command_system_t::get().add_listener(on_command_system_event, this);
+		_asset_action_listener = editor_asset_manager_v2_t::get().get_operations().add_action_listener(on_assets_action, this);
 
 		ui::layout_in_t& root_in = ui.get_tree().in(_root);
 		root_in.flow			 = ui::flow_e::column;
@@ -90,6 +90,8 @@ namespace sfg
 		_audio_viewer.init(ui, _content);
 		_texture_viewer.init(ui, _content);
 		_sprite_viewer.init(ui, _content, editor_widget_texture_viewer_resource_e::sprite);
+		_collision_mesh_editor.init(ui, _content);
+		_cubemap_editor.init(ui, _content);
 
 		set_edit_world(editor_world_controller_t::get().get_main_world_handle());
 		refresh_from_available_selection(editor_panel_inspector_source_e::none);
@@ -102,12 +104,14 @@ namespace sfg
 		if (!_command_listener.is_null())
 			editor_command_system_t::get().remove_listener(_command_listener);
 
-		if (!_asset_deletion_listener.is_null())
-			editor_asset_manager_t::get().remove_asset_deletion_listener(_asset_deletion_listener);
+		if (!_asset_action_listener.is_null())
+			editor_asset_manager_v2_t::get().get_operations().remove_action_listener(_asset_action_listener);
 
 		if (!_selection_listener.is_null())
 			editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context().remove_selection_listener(_selection_listener);
 
+		_cubemap_editor.uninit();
+		_collision_mesh_editor.uninit();
 		_sprite_viewer.uninit();
 		_texture_viewer.uninit();
 		_audio_viewer.uninit();
@@ -127,17 +131,19 @@ namespace sfg
 		_shader_ids.resize(0);
 		_curve_ids.resize(0);
 		_physical_material_ids.resize(0);
+		_collision_mesh_ids.resize(0);
+		_cubemap_ids.resize(0);
 
-		_texture_id				 = 0;
-		_sprite_id				 = 0;
-		_audio_id				 = 0;
-		_command_listener		 = {};
-		_asset_deletion_listener = {};
-		_selection_listener		 = {};
-		_edit_world				 = {};
-		_scroll_area			 = NULL_WIDGET;
-		_content				 = NULL_WIDGET;
-		_display				 = editor_panel_inspector_display_e::none;
+		_texture_id			   = 0;
+		_sprite_id			   = 0;
+		_audio_id			   = 0;
+		_command_listener	   = {};
+		_asset_action_listener = {};
+		_selection_listener	   = {};
+		_edit_world			   = {};
+		_scroll_area		   = NULL_WIDGET;
+		_content			   = NULL_WIDGET;
+		_display			   = editor_panel_inspector_display_e::none;
 
 		editor_panel_t::uninit();
 	}
@@ -152,6 +158,8 @@ namespace sfg
 		_shader_ids.resize(0);
 		_curve_ids.resize(0);
 		_physical_material_ids.resize(0);
+		_collision_mesh_ids.resize(0);
+		_cubemap_ids.resize(0);
 		_texture_id = 0;
 		_sprite_id	= 0;
 		_audio_id	= 0;
@@ -165,6 +173,8 @@ namespace sfg
 		_texture_viewer.clear_texture();
 		_sprite_viewer.clear_resource();
 		_audio_viewer.clear_audio();
+		_collision_mesh_editor.set_collision_meshes({});
+		_cubemap_editor.set_cubemaps({});
 
 		_display = editor_panel_inspector_display_e::none;
 		apply_display_visibility();
@@ -301,6 +311,10 @@ namespace sfg
 			_texture_viewer.set_texture(_texture_id);
 		else if (_display == editor_panel_inspector_display_e::sprite)
 			_sprite_viewer.set_resource(_sprite_id);
+		else if (_display == editor_panel_inspector_display_e::collision_mesh)
+			_collision_mesh_editor.set_collision_meshes({.data = _collision_mesh_ids.data(), .size = _collision_mesh_ids.size()});
+		else if (_display == editor_panel_inspector_display_e::cubemap)
+			_cubemap_editor.set_cubemaps({.data = _cubemap_ids.data(), .size = _cubemap_ids.size()});
 	}
 
 	void editor_panel_inspector_t::refresh_from_selection()
@@ -468,6 +482,7 @@ namespace sfg
 
 		_display_entities.resize(0);
 		_texture_viewer.clear_texture();
+		_audio_viewer.clear_audio();
 
 		_sprite_id = sprite;
 		_sprite_viewer.set_resource(sprite);
@@ -478,39 +493,72 @@ namespace sfg
 		reset_scroll_state();
 	}
 
+	void editor_panel_inspector_t::set_display_collision_mesh(span_t<const sid_t> collision_meshes)
+	{
+		save_entity_scroll_state();
+
+		_display_entities.resize(0);
+		_texture_viewer.clear_texture();
+		_sprite_viewer.clear_resource();
+		_audio_viewer.clear_audio();
+
+		_collision_mesh_ids.assign(collision_meshes.data, collision_meshes.data + collision_meshes.size);
+		_collision_mesh_editor.set_collision_meshes({.data = _collision_mesh_ids.data(), .size = _collision_mesh_ids.size()});
+		_display	 = editor_panel_inspector_display_e::collision_mesh;
+		_last_source = editor_panel_inspector_source_e::asset;
+
+		apply_display_visibility();
+		reset_scroll_state();
+	}
+
+	void editor_panel_inspector_t::set_display_cubemap(span_t<const sid_t> cubemaps)
+	{
+		save_entity_scroll_state();
+
+		_display_entities.resize(0);
+		_texture_viewer.clear_texture();
+		_sprite_viewer.clear_resource();
+		_audio_viewer.clear_audio();
+
+		_cubemap_ids.assign(cubemaps.data, cubemaps.data + cubemaps.size);
+		_cubemap_editor.set_cubemaps({.data = _cubemap_ids.data(), .size = _cubemap_ids.size()});
+		_display	 = editor_panel_inspector_display_e::cubemap;
+		_last_source = editor_panel_inspector_source_e::asset;
+
+		apply_display_visibility();
+		reset_scroll_state();
+	}
+
 	void editor_panel_inspector_t::refresh_from_available_selection(editor_panel_inspector_source_e preferred_source)
 	{
 		const editor_world_edit_context_t* edit_context		   = !_edit_world.is_null() ? &editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context() : nullptr;
 		const span_t<const entity_id_t>	   selected_entities   = edit_context != nullptr ? edit_context->get_selected_entities() : span_t<const entity_id_t>{};
-		const editor_panel_t*			   assets_panel		   = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
-		const bool						   has_asset_selection = assets_panel != nullptr && !static_cast<const editor_panel_assets_t*>(assets_panel)->is_asset_selection_empty();
+		const editor_panel_t*			   assets_panel		   = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets_v2);
+		const bool						   has_asset_selection = assets_panel != nullptr && !static_cast<const editor_asset_panel_v2_t*>(assets_panel)->is_asset_selection_empty();
 
-		frame_vector_t<sid_t> selected_shaders = {};
-		const bool			  has_shaders	   = collect_selected_shaders(selected_shaders);
-
+		frame_vector_t<sid_t> selected_shaders			  = {};
 		frame_vector_t<sid_t> selected_materials		  = {};
 		frame_vector_t<sid_t> selected_samplers			  = {};
 		frame_vector_t<sid_t> selected_curves			  = {};
 		frame_vector_t<sid_t> selected_physical_materials = {};
+		frame_vector_t<sid_t> selected_collision_meshes	  = {};
+		frame_vector_t<sid_t> selected_cubemaps			  = {};
 		sid_t				  selected_texture			  = 0;
 		sid_t				  selected_sprite			  = 0;
 		sid_t				  selected_audio			  = 0;
-		const bool			  has_materials				  = collect_selected_materials(selected_materials);
-		const bool			  has_samplers				  = collect_selected_texture_samplers(selected_samplers);
-		const bool			  has_curves				  = collect_selected_curves(selected_curves);
-		const bool			  has_physical_materials	  = collect_selected_physical_materials(selected_physical_materials);
-		const bool			  has_texture				  = collect_selected_texture(selected_texture);
-		const bool			  has_sprite				  = collect_selected_sprite(selected_sprite);
-		const bool			  has_audio					  = collect_selected_audio(selected_audio);
+		const bool			  has_shaders				  = collect_selected_assets_by_descriptor("shader"_hs, selected_shaders);
+		const bool			  has_materials				  = collect_selected_assets_by_descriptor("material"_hs, selected_materials);
+		const bool			  has_samplers				  = collect_selected_assets_by_descriptor("texture_sampler"_hs, selected_samplers);
+		const bool			  has_curves				  = collect_selected_assets_by_descriptor("curve"_hs, selected_curves);
+		const bool			  has_physical_materials	  = collect_selected_assets_by_descriptor("physical_material"_hs, selected_physical_materials);
+		const bool			  has_collision_meshes		  = collect_selected_assets_by_descriptor("physics_collision_mesh"_hs, selected_collision_meshes);
+		const bool			  has_cubemaps				  = collect_selected_assets_by_descriptor("cubemap"_hs, selected_cubemaps);
+		const bool			  has_texture				  = collect_selected_single_asset_by_descriptor("texture"_hs, selected_texture);
+		const bool			  has_sprite				  = collect_selected_single_asset_by_descriptor("sprite"_hs, selected_sprite);
+		const bool			  has_audio					  = collect_selected_single_asset_by_descriptor("audio"_hs, selected_audio);
 		const bool			  has_entities				  = edit_context != nullptr && !edit_context->get_world().is_null() && selected_entities.size != 0;
 
-		if (preferred_source == editor_panel_inspector_source_e::asset)
-		{
-			if (!has_asset_selection)
-				return;
-
-			_last_source = editor_panel_inspector_source_e::asset;
-
+		const auto apply_asset_selection = [&]() {
 			if (has_materials)
 				set_display_material({.data = selected_materials.data(), .size = selected_materials.size()});
 			else if (has_shaders)
@@ -521,6 +569,10 @@ namespace sfg
 				set_display_curve({.data = selected_curves.data(), .size = selected_curves.size()});
 			else if (has_physical_materials)
 				set_display_physical_material({.data = selected_physical_materials.data(), .size = selected_physical_materials.size()});
+			else if (has_collision_meshes)
+				set_display_collision_mesh({.data = selected_collision_meshes.data(), .size = selected_collision_meshes.size()});
+			else if (has_cubemaps)
+				set_display_cubemap({.data = selected_cubemaps.data(), .size = selected_cubemaps.size()});
 			else if (has_audio)
 				set_display_audio(selected_audio);
 			else if (has_texture)
@@ -529,7 +581,15 @@ namespace sfg
 				set_display_sprite(selected_sprite);
 			else
 				set_display_none();
+		};
 
+		if (preferred_source == editor_panel_inspector_source_e::asset)
+		{
+			if (!has_asset_selection)
+				return;
+
+			_last_source = editor_panel_inspector_source_e::asset;
+			apply_asset_selection();
 			return;
 		}
 
@@ -546,25 +606,7 @@ namespace sfg
 
 		if (_last_source == editor_panel_inspector_source_e::asset)
 		{
-			if (has_materials)
-				set_display_material({.data = selected_materials.data(), .size = selected_materials.size()});
-			else if (has_shaders)
-				set_display_shader({.data = selected_shaders.data(), .size = selected_shaders.size()});
-			else if (has_samplers)
-				set_display_texture_sampler({.data = selected_samplers.data(), .size = selected_samplers.size()});
-			else if (has_curves)
-				set_display_curve({.data = selected_curves.data(), .size = selected_curves.size()});
-			else if (has_physical_materials)
-				set_display_physical_material({.data = selected_physical_materials.data(), .size = selected_physical_materials.size()});
-			else if (has_audio)
-				set_display_audio(selected_audio);
-			else if (has_texture)
-				set_display_texture(selected_texture);
-			else if (has_sprite)
-				set_display_sprite(selected_sprite);
-			else
-				set_display_none();
-
+			apply_asset_selection();
 			return;
 		}
 
@@ -584,55 +626,7 @@ namespace sfg
 			return;
 		}
 
-		if (has_materials)
-		{
-			set_display_material({.data = selected_materials.data(), .size = selected_materials.size()});
-			return;
-		}
-
-		if (has_shaders)
-		{
-			set_display_shader({.data = selected_shaders.data(), .size = selected_shaders.size()});
-			return;
-		}
-
-		if (has_samplers)
-		{
-			set_display_texture_sampler({.data = selected_samplers.data(), .size = selected_samplers.size()});
-			return;
-		}
-
-		if (has_curves)
-		{
-			set_display_curve({.data = selected_curves.data(), .size = selected_curves.size()});
-			return;
-		}
-
-		if (has_physical_materials)
-		{
-			set_display_physical_material({.data = selected_physical_materials.data(), .size = selected_physical_materials.size()});
-			return;
-		}
-
-		if (has_texture)
-		{
-			set_display_texture(selected_texture);
-			return;
-		}
-
-		if (has_audio)
-		{
-			set_display_audio(selected_audio);
-			return;
-		}
-
-		if (has_sprite)
-		{
-			set_display_sprite(selected_sprite);
-			return;
-		}
-
-		set_display_none();
+		apply_asset_selection();
 	}
 
 	void editor_panel_inspector_t::apply_display_visibility()
@@ -648,6 +642,8 @@ namespace sfg
 		tree.set_visible(_audio_viewer.get_root(), _display == editor_panel_inspector_display_e::audio, false);
 		tree.set_visible(_texture_viewer.get_root(), _display == editor_panel_inspector_display_e::texture, false);
 		tree.set_visible(_sprite_viewer.get_root(), _display == editor_panel_inspector_display_e::sprite, false);
+		tree.set_visible(_collision_mesh_editor.get_root(), _display == editor_panel_inspector_display_e::collision_mesh, false);
+		tree.set_visible(_cubemap_editor.get_root(), _display == editor_panel_inspector_display_e::cubemap, false);
 	}
 
 	void editor_panel_inspector_t::save_entity_scroll_state()
@@ -681,29 +677,29 @@ namespace sfg
 		_scrollbar.set_scroll_y_immediate(0.0f);
 	}
 
-	bool editor_panel_inspector_t::collect_selected_materials(frame_vector_t<sid_t>& out_materials) const
+	bool editor_panel_inspector_t::collect_selected_assets_by_descriptor(sid_t descriptor, frame_vector_t<sid_t>& out_assets) const
 	{
-		out_materials.resize(0);
+		out_assets.resize(0);
 
-		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
+		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets_v2);
 
 		if (panel == nullptr)
 			return false;
 
-		static_cast<editor_panel_assets_t*>(panel)->collect_selected_asset_guids(out_materials);
+		static_cast<editor_asset_panel_v2_t*>(panel)->collect_selected_asset_guids(out_assets);
 
-		if (out_materials.empty())
+		if (out_assets.empty())
 			return false;
 
-		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
+		const editor_asset_manager_v2_t& assets = editor_asset_manager_v2_t::get();
 
-		for (sid_t guid : out_materials)
+		for (sid_t guid : out_assets)
 		{
-			const editor_asset_t* asset = assets.find_asset(guid);
+			const editor_asset_v2_t* asset = assets.find_asset(guid);
 
-			if (asset == nullptr || asset->asset_type != editor_asset_type_e::material)
+			if (asset == nullptr || asset->descriptor != descriptor)
 			{
-				out_materials.resize(0);
+				out_assets.resize(0);
 				return false;
 			}
 		}
@@ -711,191 +707,26 @@ namespace sfg
 		return true;
 	}
 
-	bool editor_panel_inspector_t::collect_selected_texture_samplers(frame_vector_t<sid_t>& out_samplers) const
+	bool editor_panel_inspector_t::collect_selected_single_asset_by_descriptor(sid_t descriptor, sid_t& out_asset) const
 	{
-		out_samplers.resize(0);
+		out_asset = 0;
 
-		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
+		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets_v2);
 
 		if (panel == nullptr)
 			return false;
 
-		static_cast<editor_panel_assets_t*>(panel)->collect_selected_asset_guids(out_samplers);
+		const sid_t selected = static_cast<editor_asset_panel_v2_t*>(panel)->get_single_selected_asset_guid();
 
-		if (out_samplers.empty())
+		if (selected == NULL_SID)
 			return false;
 
-		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
+		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(selected);
 
-		for (sid_t guid : out_samplers)
-		{
-			const editor_asset_t* asset = assets.find_asset(guid);
-
-			if (asset == nullptr || asset->asset_type != editor_asset_type_e::texture_sampler)
-			{
-				out_samplers.resize(0);
-				return false;
-			}
-		}
-
-		return true;
-	}
-
-	bool editor_panel_inspector_t::collect_selected_shaders(frame_vector_t<sid_t>& out_shaders) const
-	{
-		out_shaders.resize(0);
-
-		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
-
-		if (panel == nullptr)
+		if (asset == nullptr || asset->descriptor != descriptor)
 			return false;
 
-		static_cast<editor_panel_assets_t*>(panel)->collect_selected_asset_guids(out_shaders);
-
-		if (out_shaders.empty())
-			return false;
-
-		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
-
-		for (sid_t guid : out_shaders)
-		{
-			const editor_asset_t* asset = assets.find_asset(guid);
-
-			if (asset == nullptr || asset->asset_type != editor_asset_type_e::shader)
-			{
-				out_shaders.resize(0);
-				return false;
-			}
-		}
-
-		return true;
-	}
-
-	bool editor_panel_inspector_t::collect_selected_physical_materials(frame_vector_t<sid_t>& out_physical_materials) const
-	{
-		out_physical_materials.resize(0);
-
-		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
-
-		if (panel == nullptr)
-			return false;
-
-		static_cast<editor_panel_assets_t*>(panel)->collect_selected_asset_guids(out_physical_materials);
-
-		if (out_physical_materials.empty())
-			return false;
-
-		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
-
-		for (sid_t guid : out_physical_materials)
-		{
-			const editor_asset_t* asset = assets.find_asset(guid);
-
-			if (asset == nullptr || asset->asset_type != editor_asset_type_e::physical_material)
-			{
-				out_physical_materials.resize(0);
-				return false;
-			}
-		}
-
-		return true;
-	}
-
-	bool editor_panel_inspector_t::collect_selected_curves(frame_vector_t<sid_t>& out_curves) const
-	{
-		out_curves.resize(0);
-		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
-
-		if (panel == nullptr)
-			return false;
-
-		static_cast<editor_panel_assets_t*>(panel)->collect_selected_asset_guids(out_curves);
-
-		if (out_curves.empty())
-			return false;
-
-		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
-
-		for (sid_t guid : out_curves)
-		{
-			const editor_asset_t* asset = assets.find_asset(guid);
-
-			if (asset == nullptr || asset->asset_type != editor_asset_type_e::curve)
-			{
-				out_curves.resize(0);
-				return false;
-			}
-		}
-
-		return true;
-	}
-
-	bool editor_panel_inspector_t::collect_selected_texture(sid_t& out_texture) const
-	{
-		out_texture = 0;
-
-		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
-
-		if (panel == nullptr)
-			return false;
-
-		const sid_t selected_texture = static_cast<editor_panel_assets_t*>(panel)->get_single_selected_asset_guid();
-
-		if (selected_texture == NULL_SID)
-			return false;
-
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(selected_texture);
-
-		if (asset == nullptr || asset->asset_type != editor_asset_type_e::texture)
-			return false;
-
-		out_texture = selected_texture;
-		return true;
-	}
-
-	bool editor_panel_inspector_t::collect_selected_audio(sid_t& out_audio) const
-	{
-		out_audio = 0;
-
-		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
-
-		if (panel == nullptr)
-			return false;
-
-		const sid_t selected_audio = static_cast<editor_panel_assets_t*>(panel)->get_single_selected_asset_guid();
-
-		if (selected_audio == NULL_SID)
-			return false;
-
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(selected_audio);
-
-		if (asset == nullptr || asset->asset_type != editor_asset_type_e::audio)
-			return false;
-
-		out_audio = selected_audio;
-		return true;
-	}
-
-	bool editor_panel_inspector_t::collect_selected_sprite(sid_t& out_sprite) const
-	{
-		out_sprite = 0;
-
-		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
-
-		if (panel == nullptr)
-			return false;
-
-		const sid_t selected_sprite = static_cast<editor_panel_assets_t*>(panel)->get_single_selected_asset_guid();
-
-		if (selected_sprite == NULL_SID)
-			return false;
-
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(selected_sprite);
-
-		if (asset == nullptr || asset->asset_type != editor_asset_type_e::sprite)
-			return false;
-
-		out_sprite = selected_sprite;
+		out_asset = selected;
 		return true;
 	}
 
@@ -919,8 +750,11 @@ namespace sfg
 		panel.refresh_from_available_selection(editor_panel_inspector_source_e::entity);
 	}
 
-	void editor_panel_inspector_t::on_asset_deletion(editor_asset_manager_t& asset_manager, span_t<const sid_t> asset_ids, void* user_data)
+	void editor_panel_inspector_t::on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data)
 	{
+		if (action != editor_asset_action_v2_e::deleted)
+			return;
+
 		editor_panel_inspector_t& panel				 = *static_cast<editor_panel_inspector_t*>(user_data);
 		bool					  asset_is_displayed = false;
 
@@ -953,6 +787,12 @@ namespace sfg
 				break;
 			case editor_panel_inspector_display_e::sprite:
 				asset_is_displayed = panel._sprite_id == asset_id;
+				break;
+			case editor_panel_inspector_display_e::collision_mesh:
+				asset_is_displayed = std::find(panel._collision_mesh_ids.begin(), panel._collision_mesh_ids.end(), asset_id) != panel._collision_mesh_ids.end();
+				break;
+			case editor_panel_inspector_display_e::cubemap:
+				asset_is_displayed = std::find(panel._cubemap_ids.begin(), panel._cubemap_ids.end(), asset_id) != panel._cubemap_ids.end();
 				break;
 			default:
 				break;
@@ -991,6 +831,11 @@ namespace sfg
 			break;
 		case editor_command_type_e::audio_edit:
 			if (panel._display == editor_panel_inspector_display_e::audio)
+				panel.refresh_display();
+			break;
+		case editor_command_type_e::asset_cook_options_edit:
+			if (panel._display == editor_panel_inspector_display_e::texture || panel._display == editor_panel_inspector_display_e::sprite || panel._display == editor_panel_inspector_display_e::collision_mesh ||
+				panel._display == editor_panel_inspector_display_e::cubemap)
 				panel.refresh_display();
 			break;
 		case editor_command_type_e::curve_edit:

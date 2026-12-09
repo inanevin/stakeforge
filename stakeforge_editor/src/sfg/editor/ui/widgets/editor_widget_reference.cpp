@@ -23,23 +23,24 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widget_reference.hpp"
 #include "editor/ui/widgets/popups/editor_popup_resource.hpp"
 #include "editor/ui/widgets/popups/editor_popup_entity.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_util.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets_v2/editor_asset_panel_v2.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
 #include "editor/ui/editor_popup_controller.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
-#include "editor/ui/panels/assets/editor_panel_assets.hpp"
 #include "editor/ui/panels/editor_panel_entities.hpp"
 #include "editor/editor_surface_controller.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widget_thumbnail.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/input/input_mappings.hpp>
 #include <sfg/core/io/assert.hpp>
+#include <sfg/core/io/file_system.hpp>
 #include <sfg/core/math/rectf.hpp>
+#include <sfg/core/runtime/resources/common_resources.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <sfg/core/runtime/world/world.hpp>
 
@@ -227,29 +228,27 @@ namespace sfg
 
 	sid_t editor_widget_reference_t::get_payload_asset_guid(const editor_payload_t& payload) const
 	{
-		if (payload.type != editor_payload_type_e::asset)
+		if (payload.type != editor_payload_type_e::asset || payload.user_ptr == nullptr)
 			return NULL_SID;
 
-		const editor_asset_node_handle_t payload_node = *static_cast<editor_asset_node_handle_t*>(payload.user_ptr);
-		const editor_asset_tree_t&		 tree		  = editor_asset_manager_t::get().get_asset_tree();
-		if (payload_node.is_null() || !tree.is_valid(payload_node))
-			return NULL_SID;
+		const sid_t				 payload_guid = *static_cast<const sid_t*>(payload.user_ptr);
+		const editor_asset_v2_t* asset		  = editor_asset_manager_v2_t::get().find_asset(payload_guid);
 
-		const editor_asset_node_t& node = tree.value(payload_node);
-		if (node.type != editor_asset_node_type_e::asset)
-			return NULL_SID;
-
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(node.asset_id);
 		if (asset == nullptr)
 			return NULL_SID;
 
 		if (_config.allow_any_resource_type)
 		{
-			if (asset->asset_type == editor_asset_type_e::invalid || asset->asset_type == editor_asset_type_e::world)
+			if (asset->descriptor == NULL_SID || asset->descriptor == "world"_hs)
 				return NULL_SID;
 		}
-		else if (asset->asset_type != _config.asset_type)
-			return NULL_SID;
+		else
+		{
+			const sid_t expected_descriptor = editor_asset_descriptor_from_type(_config.asset_type);
+
+			if (expected_descriptor == NULL_SID || asset->descriptor != expected_descriptor)
+				return NULL_SID;
+		}
 
 		return asset->guid;
 	}
@@ -312,6 +311,7 @@ namespace sfg
 	{
 		const editor_theme_t& theme		 = editor_theme_t::get();
 		const char*			  label		 = "None";
+		string_t			  asset_name = {};
 		vec4f_t				  text_color = theme.color_text0;
 
 		if (_mixed)
@@ -324,9 +324,17 @@ namespace sfg
 			const sid_t selected = get_selected_value();
 			if (selected != NULL_SID && selected != 0)
 			{
-				label = editor_asset_util_t::find_asset_display_name(selected);
-				if (label == nullptr && _config.asset_type == editor_asset_type_e::mesh)
+				label						   = nullptr;
+				const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(selected);
+
+				if (asset != nullptr)
+				{
+					asset_name = file_system_t::get_filename_from_path(asset->runtime.relative_path);
+					label	   = asset_name.c_str();
+				}
+				else if (_config.asset_type == editor_asset_type_e::mesh)
 					label = find_builtin_mesh_display_name(selected);
+
 				if (label == nullptr)
 				{
 					label	   = "Missing";
@@ -485,9 +493,9 @@ namespace sfg
 			if (guid == NULL_SID)
 				return;
 
-			editor_panel_t* panel = editor_surface_controller_t::get().show_panel(editor_panel_type_e::assets);
+			editor_panel_t* panel = editor_surface_controller_t::get().show_panel(editor_panel_type_e::assets_v2);
 			if (panel != nullptr)
-				static_cast<editor_panel_assets_t*>(panel)->show_asset(guid);
+				static_cast<editor_asset_panel_v2_t*>(panel)->show_asset(guid);
 			return;
 		}
 
@@ -513,7 +521,7 @@ namespace sfg
 		if (selected == NULL_SID || selected == 0)
 			return NULL_SID;
 
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(selected);
+		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(selected);
 		return asset != nullptr ? asset->thumbnail_guid : NULL_SID;
 	}
 

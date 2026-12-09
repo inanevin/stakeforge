@@ -23,10 +23,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/animation_library/editor_panel_animation_library.hpp"
 #include "editor/ui/panels/animation_library/editor_widget_animation_library_states.hpp"
 
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_io.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
-#include "editor/assets/editor_asset_util.hpp"
+#include "editor/assets/editor_asset_builtin_types.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/commands/editor_command_animation_library.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_surface_controller.hpp"
@@ -110,7 +108,7 @@ namespace sfg
 		_layer_controls = new layer_controls_t[MAX_ANIMATION_LIBRARY_LAYERS]{};
 		_states_widget	= new editor_widget_animation_library_states_t{};
 
-		_asset_deletion_listener = editor_asset_manager_t::get().add_asset_deletion_listener(on_asset_deletion, this);
+		_asset_action_listener = editor_asset_manager_v2_t::get().get_operations().add_action_listener(on_assets_action, this);
 
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		const editor_theme_t& theme = editor_theme_t::get();
@@ -225,11 +223,7 @@ namespace sfg
 		in_place_in.pos_value.y = 0.5f;
 		in_place_in.anchor_y	= ui::anchor_e::center;
 
-		editor_misc_widgets_t::add_spacer(ui, left_content, {0.0f, theme.item_spacing});
-		_save_changes_button.init(ui, left_content, {.text = "Save Changes"});
-		tree.in(_save_changes_button.get_root()).flags |= ui::wf_disabled;
 		tree.in(_skeleton_reference.get_root()).flags |= ui::wf_disabled;
-		ui.get_input().set_listener(_save_changes_button.get_root(), {.on_click = on_save_changes_pressed, .user_data = this});
 
 		editor_misc_widgets_t::make_section_label(ui, left_content, "Layers");
 
@@ -353,11 +347,10 @@ namespace sfg
 		_left_scrollbar.uninit();
 
 		editor_command_system_t::get().clear_user_data(this);
-		editor_asset_manager_t::get().remove_asset_deletion_listener(_asset_deletion_listener);
+		editor_asset_manager_v2_t::get().get_operations().remove_action_listener(_asset_action_listener);
 
 		_skeleton_reference.uninit();
 		_in_place_checkbox.uninit();
-		_save_changes_button.uninit();
 		_right_scrollbar.uninit();
 		_world_view.uninit();
 		_left_split_border.uninit();
@@ -372,13 +365,13 @@ namespace sfg
 		_preview_skeleton	= NULL_RESOURCE_HANDLE;
 		_environment_entity = NULL_ENTITY_ID;
 
-		_world					 = {};
-		_library				 = {};
-		_asset_deletion_listener = {};
-		_has_skeleton			 = false;
-		_refresh_layers			 = false;
-		_refresh_states			 = false;
-		_refresh_skeleton		 = false;
+		_world				   = {};
+		_library			   = {};
+		_asset_action_listener = {};
+		_has_skeleton		   = false;
+		_refresh_layers		   = false;
+		_refresh_states		   = false;
+		_refresh_skeleton	   = false;
 		std::fill_n(_layer_expanded, MAX_ANIMATION_LIBRARY_LAYERS, false);
 
 		editor_panel_t::uninit();
@@ -386,18 +379,18 @@ namespace sfg
 
 	void editor_panel_animation_library_t::set_library(sid_t library_guid, const char* asset_name)
 	{
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(library_guid);
+		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(library_guid);
 
-		if (asset == nullptr || asset->asset_type != editor_asset_type_e::animation_library)
+		if (asset == nullptr || asset->descriptor != "animation_library"_hs)
 		{
 			SFG_ERR("animation library asset is missing: {0}", library_guid);
 			return;
 		}
 
 		animation_library_def_t definition = {};
-		nlohmann::json			source	   = {};
+		const nlohmann::json	source	   = asset->embedded_source.empty() ? nlohmann::json::object() : nlohmann::json::parse(asset->embedded_source, nullptr, false);
 
-		if (!editor_asset_io_t::parse_embedded_source_json(*asset, source) || !reflection_registry_t::get().type_from_json(type_id_t<animation_library_def_t>::value, &definition, nullptr, source))
+		if (source.is_discarded() || !source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<animation_library_def_t>::value, &definition, nullptr, source))
 		{
 			SFG_ERR("failed to deserialize animation library asset: {0}", library_guid);
 			return;
@@ -434,7 +427,6 @@ namespace sfg
 
 		set_sub_item_id(_library_guid);
 		refresh_title(_asset_name.c_str(), "AL: ");
-		_ui->get_tree().in(_save_changes_button.get_root()).flags &= ~ui::wf_disabled;
 		_ui->get_tree().in(_skeleton_reference.get_root()).flags &= ~ui::wf_disabled;
 		apply_edits(definition, selected_layer);
 	}
@@ -517,11 +509,18 @@ namespace sfg
 			return;
 		}
 
-		const editor_asset_t& skeleton_asset  = *editor_asset_manager_t::get().find_asset(_library.skeleton);
-		nlohmann::json		  skeleton_source = {};
-		skeleton_def_t		  skeleton		  = {};
+		const editor_asset_v2_t* skeleton_asset = editor_asset_manager_v2_t::get().find_asset(_library.skeleton);
 
-		if (!editor_asset_io_t::parse_embedded_source_json(skeleton_asset, skeleton_source) || !reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &skeleton, nullptr, skeleton_source))
+		if (skeleton_asset == nullptr || skeleton_asset->descriptor != "skeleton"_hs || skeleton_asset->embedded_source.empty())
+		{
+			clear_preview_scene();
+			return;
+		}
+
+		const nlohmann::json skeleton_source = nlohmann::json::parse(skeleton_asset->embedded_source, nullptr, false);
+		skeleton_def_t		 skeleton		 = {};
+
+		if (skeleton_source.is_discarded() || !skeleton_source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &skeleton, nullptr, skeleton_source))
 		{
 			SFG_ERR("failed to read preview skeleton: {0}", _library.skeleton);
 			clear_preview_scene();
@@ -550,7 +549,7 @@ namespace sfg
 
 				if (_preview_library == NULL_RESOURCE_HANDLE)
 				{
-					const resource_handle_t preview_library = editor_asset_util_t::generate_unique_asset_guid();
+					const resource_handle_t preview_library = hashing_t::generate_guid64();
 
 					preview_ready = resources.load_resource_runtime(preview_library, resource_type_e::animation_library, stream) != resource_state_e::failed;
 
@@ -571,14 +570,13 @@ namespace sfg
 		{
 			_display_entity = world.create_entity("animation_library_preview");
 
-			component_skinned_mesh_renderer_t& renderer	  = world.get_component_table<component_skinned_mesh_renderer_t>().add_or_get_as<component_skinned_mesh_renderer_t>(_display_entity);
-			const editor_asset_t*			   mesh_asset = editor_asset_manager_t::get().find_asset(skeleton.preview_mesh);
-			mesh_def_t						   mesh		  = {};
+			component_skinned_mesh_renderer_t& renderer = world.get_component_table<component_skinned_mesh_renderer_t>().add_or_get_as<component_skinned_mesh_renderer_t>(_display_entity);
+			mesh_def_t						   mesh		= {};
 
 			renderer.mesh	  = skeleton.preview_mesh;
 			renderer.skeleton = _library.skeleton;
 
-			if (mesh_asset != nullptr && editor_asset_util_t::load_mesh_def(*mesh_asset, mesh) && !mesh.preview_materials.empty())
+			if (editor_asset_manager_v2_t::get().load_mesh_def(skeleton.preview_mesh, mesh) && !mesh.preview_materials.empty())
 			{
 				for (resource_handle_t material : mesh.preview_materials)
 					renderer.materials.push_back(material);
@@ -644,7 +642,7 @@ namespace sfg
 
 		tree.set_visible(_missing_skeleton_frame, !_has_skeleton);
 
-		for (const ui::widget_id_t widget : {_layer_list, _right_content, _save_changes_button.get_root()})
+		for (const ui::widget_id_t widget : {_layer_list, _right_content})
 		{
 			if (_has_skeleton)
 				tree.in(widget).flags &= ~ui::wf_disabled;
@@ -673,14 +671,14 @@ namespace sfg
 		_mask_items.push_back({.text = "None", .value = NULL_SID});
 		_has_skeleton = false;
 
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(_library.skeleton);
+		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(_library.skeleton);
 
-		if (asset != nullptr && asset->asset_type == editor_asset_type_e::skeleton)
+		if (asset != nullptr && asset->descriptor == "skeleton"_hs && !asset->embedded_source.empty())
 		{
-			skeleton_def_t skeleton = {};
-			nlohmann::json source	= {};
+			skeleton_def_t		 skeleton = {};
+			const nlohmann::json source	  = nlohmann::json::parse(asset->embedded_source, nullptr, false);
 
-			if (editor_asset_io_t::parse_embedded_source_json(*asset, source) && reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &skeleton, nullptr, source))
+			if (!source.is_discarded() && source.is_object() && reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &skeleton, nullptr, source))
 			{
 				_has_skeleton = true;
 				_mask_names.reserve(skeleton.masks.size());
@@ -1078,29 +1076,6 @@ namespace sfg
 		panel._refresh_states = true;
 	}
 
-	void editor_panel_animation_library_t::on_save_changes_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data)
-	{
-		if (button != ui::mouse_button_e::left)
-			return;
-
-		editor_panel_animation_library_t& panel	 = *static_cast<editor_panel_animation_library_t*>(user_data);
-		nlohmann::json					  source = nlohmann::json::object();
-
-		router.set_focus(panel._root, false);
-		panel.finish_edit();
-
-		if (!reflection_registry_t::get().type_to_json(type_id_t<animation_library_def_t>::value, &panel._library, nullptr, source))
-		{
-			SFG_ERR("failed to serialize animation library asset: {0}", panel._library_guid);
-			return;
-		}
-
-		source["schema"] = "sfg.schema.animation_library";
-
-		if (!editor_asset_manager_t::get().save_and_cook_embedded_asset_async(panel._library_guid, source))
-			SFG_ERR("failed to save and queue cooking for animation library asset: {0}", panel._library_guid);
-	}
-
 	void editor_panel_animation_library_t::on_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data)
 	{
 		editor_panel_animation_library_t& panel = *static_cast<editor_panel_animation_library_t*>(user_data);
@@ -1115,21 +1090,23 @@ namespace sfg
 		panel.apply_pane_splits();
 	}
 
-	void editor_panel_animation_library_t::on_asset_deletion(editor_asset_manager_t& manager, span_t<const sid_t> asset_ids, void* user_data)
+	void editor_panel_animation_library_t::on_assets_action(editor_asset_manager_v2_t& manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data)
 	{
+		if (action != editor_asset_action_v2_e::deleted)
+			return;
+
 		editor_panel_animation_library_t& panel = *static_cast<editor_panel_animation_library_t*>(user_data);
 
 		if (std::find(asset_ids.begin(), asset_ids.end(), panel._library_guid) != asset_ids.end())
 		{
 			panel._ui->get_input().set_focus(panel._root, false);
-			panel.finish_edit();
+			editor_command_animation_library_edit_t::cancel(panel);
 			editor_command_system_t::get().clear_user_data(&panel);
 			panel._library_guid = NULL_SID;
 			panel._asset_name.resize(0);
 
 			panel.set_sub_item_id(NULL_SID);
 			panel.refresh_title();
-			panel._ui->get_tree().in(panel._save_changes_button.get_root()).flags |= ui::wf_disabled;
 			panel._ui->get_tree().in(panel._skeleton_reference.get_root()).flags |= ui::wf_disabled;
 			panel.apply_edits({}, UINT32_MAX);
 		}

@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/commands/editor_command_skeleton.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/ui/panels/editor_panel_skeleton_viewer.hpp"
 
@@ -64,6 +65,8 @@ namespace sfg
 			}
 
 			stream << skeleton.motion_joint_index;
+			stream << skeleton.preview_mesh;
+			stream << skeleton.preview_animation;
 
 			const chunk_handle32_t handle = system.get_aux_data().allocate_bytes(stream.get_size(), alignof(u8));
 
@@ -105,10 +108,38 @@ namespace sfg
 				}
 			}
 
-			u32 motion_joint = SKELETON_JOINT_NO_PARENT;
+			u32				  motion_joint		= SKELETON_JOINT_NO_PARENT;
+			resource_handle_t preview_mesh		= NULL_RESOURCE_HANDLE;
+			resource_handle_t preview_animation = NULL_RESOURCE_HANDLE;
 
 			stream >> motion_joint;
-			viewer.apply_edits(std::move(slots), std::move(masks), selected_joint, selected_slot, motion_joint);
+			stream >> preview_mesh;
+			stream >> preview_animation;
+			viewer.apply_edits(std::move(slots), std::move(masks), selected_joint, selected_slot, motion_joint, preview_mesh, preview_animation);
+
+			return true;
+		}
+
+		bool save_skeleton_asset(editor_panel_skeleton_viewer_t& viewer)
+		{
+			if (viewer.get_skeleton_guid() == NULL_SID)
+				return false;
+
+			nlohmann::json embedded_source = nlohmann::json::object();
+
+			if (!reflection_registry_t::get().type_to_json(type_id_t<skeleton_def_t>::value, &viewer.get_skeleton_def(), nullptr, embedded_source))
+			{
+				SFG_ERR("failed to serialize skeleton definition for asset {0}", viewer.get_skeleton_guid());
+				return false;
+			}
+
+			embedded_source["schema"] = "sfg.schema.skeleton";
+
+			if (!editor_asset_manager_v2_t::get().get_operations().save_embedded_source(viewer.get_skeleton_guid(), embedded_source.dump()))
+			{
+				SFG_ERR("failed to save skeleton asset {0}", viewer.get_skeleton_guid());
+				return false;
+			}
 
 			return true;
 		}
@@ -121,8 +152,7 @@ namespace sfg
 			if (!edits_from_aux(system, viewer, payload.previous_stream, payload.previous_joint, payload.previous_slot))
 				return false;
 
-			// save_and_cook_skeleton_async(viewer);
-
+			save_skeleton_asset(viewer);
 			return true;
 		}
 
@@ -134,8 +164,7 @@ namespace sfg
 			if (!edits_from_aux(system, viewer, payload.post_stream, payload.post_joint, payload.post_slot))
 				return false;
 
-			// save_and_cook_skeleton_async(viewer);
-
+			save_skeleton_asset(viewer);
 			return true;
 		}
 
@@ -228,7 +257,7 @@ namespace sfg
 		}
 
 		viewer._edit_previous_stream = {};
-		// save_and_cook_skeleton_async(viewer);
+		save_skeleton_asset(viewer);
 
 		return true;
 	}

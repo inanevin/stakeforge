@@ -37,6 +37,9 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 #define MESH_DEF_BLOB_MAGIC make_resource_wire_magic('M', 'D', 'E', 'F')
+#define MESH_RAW_BLOB_MAGIC make_resource_wire_magic('S', 'M', 'S', 'H')
+
+	mesh_cook_config_reflection_t g_reflect_mesh_cook_config = {};
 
 	namespace
 	{
@@ -175,6 +178,171 @@ namespace sfg
 		return true;
 	}
 
+	bool mesh_cooker::serialize_raw_blob(const mesh_def_t& def, ostream_t& stream)
+	{
+		if (def.static_primitives.empty() == def.skinned_primitives.empty())
+		{
+			SFG_ERR("mesh raw blob must contain either static or skinned primitives");
+			return false;
+		}
+
+		const u8  is_skinned	  = def.static_primitives.empty() ? 1 : 0;
+		const u32 primitive_count = static_cast<u32>(is_skinned ? def.skinned_primitives.size() : def.static_primitives.size());
+
+		stream << static_cast<u32>(MESH_RAW_BLOB_MAGIC);
+		stream << static_cast<u32>(RAW_BLOB_WIRE_VERSION);
+		stream << def.local_bounds;
+		stream << is_skinned;
+		stream << primitive_count;
+
+		if (is_skinned)
+		{
+			for (const primitive_skinned_def_t& primitive : def.skinned_primitives)
+			{
+				const u32 vertex_count = static_cast<u32>(primitive.vertices.size());
+				const u32 index_count  = static_cast<u32>(primitive.indices.size());
+
+				stream << primitive.material_index << vertex_count << index_count;
+
+				if (vertex_count != 0)
+					stream.write_raw(reinterpret_cast<const u8*>(primitive.vertices.data()), primitive.vertices.size() * sizeof(vertex_skinned_t));
+
+				if (index_count != 0)
+					stream.write_raw(reinterpret_cast<const u8*>(primitive.indices.data()), primitive.indices.size() * sizeof(primitive_index));
+			}
+		}
+		else
+		{
+			for (const primitive_static_def_t& primitive : def.static_primitives)
+			{
+				const u32 vertex_count = static_cast<u32>(primitive.vertices.size());
+				const u32 index_count  = static_cast<u32>(primitive.indices.size());
+
+				stream << primitive.material_index << vertex_count << index_count;
+
+				if (vertex_count != 0)
+					stream.write_raw(reinterpret_cast<const u8*>(primitive.vertices.data()), primitive.vertices.size() * sizeof(vertex_static_t));
+
+				if (index_count != 0)
+					stream.write_raw(reinterpret_cast<const u8*>(primitive.indices.data()), primitive.indices.size() * sizeof(primitive_index));
+			}
+		}
+
+		return true;
+	}
+
+	bool mesh_cooker::deserialize_raw_blob(istream_t& stream, mesh_def_t& out)
+	{
+		if (stream.get_size() - stream.tellg() < sizeof(u32) * 2 + sizeof(aabb_t) + sizeof(u8) + sizeof(u32))
+			return false;
+
+		u32 magic			= 0;
+		u32 version			= 0;
+		u8	is_skinned		= 0;
+		u32 primitive_count = 0;
+
+		stream >> magic >> version >> out.local_bounds >> is_skinned >> primitive_count;
+
+		if (magic != MESH_RAW_BLOB_MAGIC || version != RAW_BLOB_WIRE_VERSION)
+		{
+			SFG_ERR("invalid mesh raw blob header (magic={0}, version={1})", magic, version);
+			return false;
+		}
+
+		out.static_primitives.clear();
+		out.skinned_primitives.clear();
+
+		if (is_skinned != 0)
+		{
+			out.skinned_primitives.resize(primitive_count);
+
+			for (u32 i = 0; i < primitive_count; ++i)
+			{
+				if (stream.get_size() - stream.tellg() < sizeof(u32) * 3)
+					return false;
+
+				primitive_skinned_def_t& primitive	  = out.skinned_primitives[i];
+				u32						 vertex_count = 0;
+				u32						 index_count  = 0;
+
+				stream >> primitive.material_index >> vertex_count >> index_count;
+
+				const size_t vertex_bytes = static_cast<size_t>(vertex_count) * sizeof(vertex_skinned_t);
+				const size_t index_bytes  = static_cast<size_t>(index_count) * sizeof(primitive_index);
+
+				if (stream.get_size() - stream.tellg() < vertex_bytes + index_bytes)
+					return false;
+
+				primitive.vertices.resize(vertex_count);
+				primitive.indices.resize(index_count);
+
+				if (vertex_bytes != 0)
+					stream.read_to_raw(reinterpret_cast<u8*>(primitive.vertices.data()), vertex_bytes);
+
+				if (index_bytes != 0)
+					stream.read_to_raw(reinterpret_cast<u8*>(primitive.indices.data()), index_bytes);
+			}
+		}
+		else
+		{
+			out.static_primitives.resize(primitive_count);
+
+			for (u32 i = 0; i < primitive_count; ++i)
+			{
+				if (stream.get_size() - stream.tellg() < sizeof(u32) * 3)
+					return false;
+
+				primitive_static_def_t& primitive	 = out.static_primitives[i];
+				u32						vertex_count = 0;
+				u32						index_count	 = 0;
+
+				stream >> primitive.material_index >> vertex_count >> index_count;
+
+				const size_t vertex_bytes = static_cast<size_t>(vertex_count) * sizeof(vertex_static_t);
+				const size_t index_bytes  = static_cast<size_t>(index_count) * sizeof(primitive_index);
+
+				if (stream.get_size() - stream.tellg() < vertex_bytes + index_bytes)
+					return false;
+
+				primitive.vertices.resize(vertex_count);
+				primitive.indices.resize(index_count);
+
+				if (vertex_bytes != 0)
+					stream.read_to_raw(reinterpret_cast<u8*>(primitive.vertices.data()), vertex_bytes);
+
+				if (index_bytes != 0)
+					stream.read_to_raw(reinterpret_cast<u8*>(primitive.indices.data()), index_bytes);
+			}
+		}
+
+		return true;
+	}
+
+	mesh_cook_config_reflection_t::mesh_cook_config_reflection_t()
+	{
+		reflection_registry_t& registry = reflection_registry_t::get();
+
+		registry.register_type({
+			.name			 = "mesh_cook_config_t",
+			.display_name	 = "Mesh Cook Config",
+			.default_init_fn = [](void* ptr) { std::construct_at(static_cast<mesh_cook_config_t*>(ptr), mesh_cook_config_t{}); },
+			.fields =
+				{
+					{
+						.name		  = "optimize_mesh",
+						.display_name = "Optimize Mesh",
+						.tooltip	  = "Run meshoptimizer vertex cache, overdraw, and fetch optimization when cooking.",
+						.offset		  = offsetof(mesh_cook_config_t, optimize_mesh),
+						.size		  = sizeof(bool),
+						.type		  = reflected_value_type_e::boolean,
+					},
+				},
+			.type_id   = type_id_t<mesh_cook_config_t>::value,
+			.size	   = sizeof(mesh_cook_config_t),
+			.alignment = alignof(mesh_cook_config_t),
+		});
+	}
+
 	bool mesh_cooker::cook_from_file(const char* full_path, resource_header_t& out_header, ostream_t& stream)
 	{
 		istream_t mesh_def_stream = serializer_t::load_from_file_compressed(full_path);
@@ -253,4 +421,5 @@ namespace sfg
 	}
 
 #undef MESH_DEF_BLOB_MAGIC
+#undef MESH_RAW_BLOB_MAGIC
 }

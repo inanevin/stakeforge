@@ -1,7 +1,13 @@
 {
-    "cook_options": "{\"row_count\":0,\"column_count\":0,\"padding_x\":0,\"padding_y\":0,\"compression\":1}",
+    "cook_options": {
+        "column_count": 0,
+        "compression": 1,
+        "padding_x": 0,
+        "padding_y": 0,
+        "row_count": 0
+    },
     "descriptor": 13524603849001377114,
-    "embedded_source": "",
+    "embedded_source": null,
     "guid": 1049,
     "source_guid": 17473232089269851005,
     "thumbnail_guid": 0

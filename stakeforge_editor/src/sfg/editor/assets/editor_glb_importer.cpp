@@ -2637,7 +2637,8 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name = "glb_cook_config_t",
+			.name			 = "glb_cook_config_t",
+			.default_init_fn = [](void* ptr) { std::construct_at(static_cast<glb_cook_config_t*>(ptr), glb_cook_config_t{}); },
 			.fields =
 				{
 					{.name = "source_up_axis", .display_name = "Source Up Axis", .sub_type_id = type_id_t<glb_axis_e>::value, .offset = offsetof(glb_cook_config_t, source_up_axis), .size = sizeof(glb_axis_e), .type = reflected_value_type_e::u8},

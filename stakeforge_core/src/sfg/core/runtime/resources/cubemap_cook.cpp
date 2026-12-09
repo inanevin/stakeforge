@@ -350,8 +350,9 @@ namespace sfg
 		});
 
 		reflection_registry_t::get().register_type({
-			.name		  = "cubemap_cook_config_t",
-			.display_name = "Cubemap Cook Config",
+			.name			 = "cubemap_cook_config_t",
+			.display_name	 = "Cubemap Cook Config",
+			.default_init_fn = [](void* ptr) { std::construct_at(static_cast<cubemap_cook_config_t*>(ptr), cubemap_cook_config_t{}); },
 			.fields =
 				{
 					{

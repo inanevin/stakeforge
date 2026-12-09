@@ -20,8 +20,9 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/commands/editor_commands_curve.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/editor_command_system.hpp"
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
@@ -82,29 +83,19 @@ namespace sfg
 
 		bool apply_curve_jsons(editor_command_system_t& system, const editor_command_curve_edit_payload_t& payload, chunk_handle32_t jsons_handle)
 		{
-			editor_asset_manager_t& assets	  = editor_asset_manager_t::get();
 			const sid_t*			curve_ids = system.get_aux_data().get<sid_t>(payload.curve_ids);
 			const chunk_handle32_t* jsons	  = system.get_aux_data().get<chunk_handle32_t>(jsons_handle);
 
-			frame_vector_t<nlohmann::json> embedded_sources = {};
-
+			frame_vector_t<string_t> embedded_sources = {};
 			embedded_sources.reserve(payload.count);
 
 			for (u32 index = 0; index < payload.count; ++index)
 			{
-				const char*	   text		= system.get_aux_data().get<char>(jsons[index]);
-				nlohmann::json embedded = nlohmann::json::parse(text, text + jsons[index].size, nullptr, false);
-
-				if (embedded.is_discarded())
-				{
-					SFG_ERR("failed to parse curve edit json for asset {0}", curve_ids[index]);
-					return false;
-				}
-
-				embedded_sources.push_back(std::move(embedded));
+				const char* text = system.get_aux_data().get<char>(jsons[index]);
+				embedded_sources.emplace_back(text, jsons[index].size);
 			}
 
-			return assets.save_and_cook_embedded_assets_async({.data = curve_ids, .size = payload.count}, {.data = embedded_sources.data(), .size = embedded_sources.size()});
+			return editor_asset_manager_v2_t::get().get_operations().save_embedded_sources({.data = curve_ids, .size = payload.count}, {.data = embedded_sources.data(), .size = embedded_sources.size()});
 		}
 
 		bool curve_edit_undo(editor_command_system_t& system, editor_command_t& command)

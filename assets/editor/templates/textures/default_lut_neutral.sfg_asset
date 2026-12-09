@@ -1,7 +1,12 @@
 {
-    "cook_options": "{\"generate_mipmaps\":false,\"is_linear\":false,\"use_streaming\":false,\"compression\":1}",
+    "cook_options": {
+        "compression": 1,
+        "generate_mipmaps": false,
+        "is_linear": false,
+        "use_streaming": false
+    },
     "descriptor": 9561498756173284434,
-    "embedded_source": "",
+    "embedded_source": null,
     "guid": 1100,
     "source_guid": 1258107436340025802,
     "thumbnail_guid": 0

@@ -1,7 +1,83 @@
 {
-    "cook_options": "",
+    "cook_options": {},
     "descriptor": 16236617666659617082,
-    "embedded_source": "{\"schema\":\"sfg.schema.material\",\"write_shadows\":false,\"write_reflections\":false,\"blend_mode\":\"opaque\",\"shader\":1025,\"textures\":[{\"name\":\"cubemap\",\"texture\":1012,\"type\":\"texture_cube\"}],\"samplers\":[{\"name\":\"cubemap\",\"sampler\":1009}],\"parameters\":[{\"name\":\"tint\",\"type\":\"vec4\",\"hint\":\"color\",\"value\":[1.0,1.0,1.0,1.0]},{\"name\":\"exposure\",\"type\":\"f32\",\"value\":[0.0]},{\"name\":\"saturation\",\"type\":\"f32\",\"value\":[1.0]},{\"name\":\"blur\",\"type\":\"f32\",\"value\":[0.0]},{\"name\":\"rotation_x\",\"type\":\"f32\",\"value\":[0.0]},{\"name\":\"rotation_y\",\"type\":\"f32\",\"value\":[0.0]},{\"name\":\"rotation_z\",\"type\":\"f32\",\"value\":[0.0]}],\"double_sided\":false,\"use_alpha_cutoff\":false}",
+    "embedded_source": {
+        "blend_mode": "opaque",
+        "double_sided": false,
+        "parameters": [
+            {
+                "hint": "color",
+                "name": "tint",
+                "type": "vec4",
+                "value": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            {
+                "name": "exposure",
+                "type": "f32",
+                "value": [
+                    0.0
+                ]
+            },
+            {
+                "name": "saturation",
+                "type": "f32",
+                "value": [
+                    1.0
+                ]
+            },
+            {
+                "name": "blur",
+                "type": "f32",
+                "value": [
+                    0.0
+                ]
+            },
+            {
+                "name": "rotation_x",
+                "type": "f32",
+                "value": [
+                    0.0
+                ]
+            },
+            {
+                "name": "rotation_y",
+                "type": "f32",
+                "value": [
+                    0.0
+                ]
+            },
+            {
+                "name": "rotation_z",
+                "type": "f32",
+                "value": [
+                    0.0
+                ]
+            }
+        ],
+        "samplers": [
+            {
+                "name": "cubemap",
+                "sampler": 1009
+            }
+        ],
+        "schema": "sfg.schema.material",
+        "shader": 1025,
+        "textures": [
+            {
+                "name": "cubemap",
+                "texture": 1012,
+                "type": "texture_cube"
+            }
+        ],
+        "use_alpha_cutoff": false,
+        "write_reflections": false,
+        "write_shadows": false
+    },
     "guid": 1027,
     "source_guid": 0,
     "thumbnail_guid": 0

@@ -72,6 +72,14 @@ namespace sfg
 			f32 value[4] = {};
 			u32 value_u32[4];
 		};
+		union {
+			f32 min_value[4] = {};
+			u32 min_value_u32[4];
+		};
+		union {
+			f32 max_value[4] = {};
+			u32 max_value_u32[4];
+		};
 		shader_param_type_e type = shader_param_type_e::invalid;
 		shader_param_hint_e hint = shader_param_hint_e::none;
 	};

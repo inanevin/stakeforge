@@ -21,13 +21,12 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_texture_sampler_editor.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_io.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/commands/editor_commands_texture_sampler.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
@@ -81,18 +80,18 @@ namespace sfg
 		_samplers.reserve(samplers.size);
 		_sampler_ids.reserve(samplers.size);
 
-		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
+		const editor_asset_manager_v2_t& assets = editor_asset_manager_v2_t::get();
 		for (size_t i = 0; i < samplers.size; ++i)
 		{
-			const sid_t			  sampler_id = samplers.data[i];
-			const editor_asset_t* asset		 = assets.find_asset(sampler_id);
-			if (asset == nullptr || asset->asset_type != editor_asset_type_e::texture_sampler)
+			const sid_t				 sampler_id = samplers.data[i];
+			const editor_asset_v2_t* asset		= assets.find_asset(sampler_id);
+			if (asset == nullptr || asset->descriptor != "texture_sampler"_hs || asset->embedded_source.empty())
 				continue;
 
-			sampler_desc_t sampler		   = {};
-			nlohmann::json embedded_source = {};
+			sampler_desc_t		 sampler		 = {};
+			const nlohmann::json embedded_source = nlohmann::json::parse(asset->embedded_source, nullptr, false);
 
-			if (!editor_asset_io_t::parse_embedded_source_json(*asset, embedded_source) || !reflection_registry_t::get().type_from_json(type_id_t<sampler_desc_t>::value, &sampler, nullptr, embedded_source))
+			if (embedded_source.is_discarded() || !embedded_source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<sampler_desc_t>::value, &sampler, nullptr, embedded_source))
 				continue;
 
 			_sampler_ids.push_back(sampler_id);

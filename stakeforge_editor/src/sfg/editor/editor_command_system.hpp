@@ -63,6 +63,7 @@ namespace sfg
 		shader_options_edit,
 		texture_sampler_edit,
 		audio_edit,
+		asset_cook_options_edit,
 		curve_edit,
 		physical_material_edit,
 		animation_library_edit,

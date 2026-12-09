@@ -166,6 +166,27 @@ namespace sfg
 		return true;
 	}
 
+	bool editor_notification_controller_t::update_work_notification_progress(editor_notification_handle_t handle, f32 progress, const char* subtitle)
+	{
+		SFG_ASSERT(SFG_IS_MAIN_THREAD());
+
+		if (!_entries.is_valid(handle))
+			return false;
+
+		entry_t& entry = _entries.get(handle);
+
+		if (entry.pending_dismiss || !entry.is_work_widget || entry.widget == nullptr)
+			return false;
+
+		editor_notification_work_widget_t* const widget = static_cast<editor_notification_work_widget_t*>(entry.widget);
+		widget->set_progress(progress);
+
+		if (subtitle != nullptr)
+			widget->set_subtitle(subtitle);
+
+		return true;
+	}
+
 	void editor_notification_controller_t::dismiss_notification(editor_notification_handle_t handle)
 	{
 		SFG_ASSERT(SFG_IS_MAIN_THREAD());

@@ -21,14 +21,13 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_audio_viewer.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_io.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/commands/editor_commands_audio.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
@@ -149,28 +148,28 @@ namespace sfg
 	{
 		clear_audio();
 
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(audio_id);
+		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(audio_id);
 
-		if (asset == nullptr || asset->asset_type != editor_asset_type_e::audio)
+		if (asset == nullptr || asset->descriptor != "audio"_hs)
 			return;
-
-		nlohmann::json cook_options = {};
-
-		if (!editor_asset_io_t::parse_cook_options_json(*asset, cook_options))
-			return;
-
-		if (!cook_options.is_object())
-		{
-			SFG_ERR("invalid audio cook options JSON for asset {0}", audio_id);
-			return;
-		}
 
 		audio_cook_config_t config = {};
 
-		if (!reflection_registry_t::get().type_from_json(type_id_t<audio_cook_config_t>::value, &config, nullptr, cook_options))
+		if (!asset->cook_options.empty())
 		{
-			SFG_ERR("failed to deserialize audio cook options for asset {0}", audio_id);
-			return;
+			const nlohmann::json cook_options = nlohmann::json::parse(asset->cook_options, nullptr, false);
+
+			if (cook_options.is_discarded() || !cook_options.is_object())
+			{
+				SFG_ERR("invalid audio cook options JSON for asset {0}", audio_id);
+				return;
+			}
+
+			if (!reflection_registry_t::get().type_from_json(type_id_t<audio_cook_config_t>::value, &config, nullptr, cook_options))
+			{
+				SFG_ERR("failed to deserialize audio cook options for asset {0}", audio_id);
+				return;
+			}
 		}
 
 		_config	  = config;
@@ -187,9 +186,10 @@ namespace sfg
 		callbacks.user_data		 = this;
 
 		_reflection.set_reflection({
-			.callbacks = callbacks,
-			.objects   = {.data = config_objects, .size = std::size(config_objects)},
-			.type_id   = type_id_t<audio_cook_config_t>::value,
+			.callbacks	 = callbacks,
+			.objects	 = {.data = config_objects, .size = std::size(config_objects)},
+			.type_id	 = type_id_t<audio_cook_config_t>::value,
+			.block_edits = asset->runtime.is_engine_asset,
 		});
 
 		_resource_loaded			   = resource_manager_t::get().load_resource(audio_id, resource_type_e::audio) != resource_state_e::failed;

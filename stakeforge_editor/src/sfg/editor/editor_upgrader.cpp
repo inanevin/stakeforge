@@ -320,6 +320,24 @@ namespace sfg
 			{
 			}
 
+			const u32 mesh_raw_blob_wire_version = json.value<u32>("mesh_raw_blob_wire_version", 0);
+
+			if (mesh_cooker::RAW_BLOB_WIRE_VERSION != mesh_raw_blob_wire_version)
+			{
+			}
+
+			const u32 animation_raw_blob_wire_version = json.value<u32>("animation_raw_blob_wire_version", 0);
+
+			if (animation_cooker::RAW_BLOB_WIRE_VERSION != animation_raw_blob_wire_version)
+			{
+			}
+
+			const u32 physics_collision_mesh_raw_blob_wire_version = json.value<u32>("physics_collision_mesh_raw_blob_wire_version", 0);
+
+			if (physics_collision_mesh_cooker::RAW_BLOB_WIRE_VERSION != physics_collision_mesh_raw_blob_wire_version)
+			{
+			}
+
 			const u32 project_package_wire_version = json.value<u32>("project_package_wire_version", 0);
 
 			if (project_package_meta_t::WIRE_VERSION != project_package_wire_version)
@@ -343,31 +361,34 @@ namespace sfg
 
 	void editor_upgrader_t::write_project_wire_versions(nlohmann::json& json)
 	{
-		json["wire_version"]							 = editor_project_t::WIRE_VERSION;
-		json["asset_wire_version"]						 = editor_asset_t::WIRE_VERSION;
-		json["audio_wire_version"]						 = audio_loader_t::WIRE_VERSION;
-		json["font_wire_version"]						 = font_loader_t::WIRE_VERSION;
-		json["mesh_wire_version"]						 = mesh_loader_t::WIRE_VERSION;
-		json["skeleton_wire_version"]					 = skeleton_loader_t::WIRE_VERSION;
-		json["animation_wire_version"]					 = animation_loader_t::WIRE_VERSION;
-		json["material_wire_version"]					 = material_loader_t::WIRE_VERSION;
-		json["shader_wire_version"]						 = shader_loader_t::WIRE_VERSION;
-		json["texture_wire_version"]					 = texture_loader_t::WIRE_VERSION;
-		json["texture_sampler_wire_version"]			 = texture_sampler_loader_t::WIRE_VERSION;
-		json["physical_material_wire_version"]			 = physical_material_loader_t::WIRE_VERSION;
-		json["prefab_wire_version"]						 = prefab_loader_t::WIRE_VERSION;
-		json["cubemap_wire_version"]					 = cubemap_loader_t::WIRE_VERSION;
-		json["physics_collision_mesh_wire_version"]		 = physics_collision_mesh_loader_t::WIRE_VERSION;
-		json["sprite_wire_version"]						 = sprite_loader_t::WIRE_VERSION;
-		json["curve_wire_version"]						 = curve_loader_t::WIRE_VERSION;
-		json["ragdoll_wire_version"]					 = ragdoll_loader_t::WIRE_VERSION;
-		json["animation_library_wire_version"]			 = animation_library_loader_t::WIRE_VERSION;
-		json["world_wire_version"]						 = world_cooker_t::WIRE_VERSION;
-		json["texture_blob_wire_version"]				 = texture_cooker::BLOB_WIRE_VERSION;
-		json["mesh_blob_wire_version"]					 = mesh_cooker::BLOB_WIRE_VERSION;
-		json["animation_blob_wire_version"]				 = animation_cooker::BLOB_WIRE_VERSION;
-		json["physics_collision_mesh_blob_wire_version"] = physics_collision_mesh_cooker::BLOB_WIRE_VERSION;
-		json["project_package_wire_version"]			 = project_package_meta_t::WIRE_VERSION;
-		json["resource_stream_wire_version"]			 = project_package_meta_t::RESOURCE_STREAM_WIRE_VERSION;
+		json["wire_version"]								 = editor_project_t::WIRE_VERSION;
+		json["asset_wire_version"]							 = editor_asset_t::WIRE_VERSION;
+		json["audio_wire_version"]							 = audio_loader_t::WIRE_VERSION;
+		json["font_wire_version"]							 = font_loader_t::WIRE_VERSION;
+		json["mesh_wire_version"]							 = mesh_loader_t::WIRE_VERSION;
+		json["skeleton_wire_version"]						 = skeleton_loader_t::WIRE_VERSION;
+		json["animation_wire_version"]						 = animation_loader_t::WIRE_VERSION;
+		json["material_wire_version"]						 = material_loader_t::WIRE_VERSION;
+		json["shader_wire_version"]							 = shader_loader_t::WIRE_VERSION;
+		json["texture_wire_version"]						 = texture_loader_t::WIRE_VERSION;
+		json["texture_sampler_wire_version"]				 = texture_sampler_loader_t::WIRE_VERSION;
+		json["physical_material_wire_version"]				 = physical_material_loader_t::WIRE_VERSION;
+		json["prefab_wire_version"]							 = prefab_loader_t::WIRE_VERSION;
+		json["cubemap_wire_version"]						 = cubemap_loader_t::WIRE_VERSION;
+		json["physics_collision_mesh_wire_version"]			 = physics_collision_mesh_loader_t::WIRE_VERSION;
+		json["sprite_wire_version"]							 = sprite_loader_t::WIRE_VERSION;
+		json["curve_wire_version"]							 = curve_loader_t::WIRE_VERSION;
+		json["ragdoll_wire_version"]						 = ragdoll_loader_t::WIRE_VERSION;
+		json["animation_library_wire_version"]				 = animation_library_loader_t::WIRE_VERSION;
+		json["world_wire_version"]							 = world_cooker_t::WIRE_VERSION;
+		json["texture_blob_wire_version"]					 = texture_cooker::BLOB_WIRE_VERSION;
+		json["mesh_blob_wire_version"]						 = mesh_cooker::BLOB_WIRE_VERSION;
+		json["animation_blob_wire_version"]					 = animation_cooker::BLOB_WIRE_VERSION;
+		json["physics_collision_mesh_blob_wire_version"]	 = physics_collision_mesh_cooker::BLOB_WIRE_VERSION;
+		json["mesh_raw_blob_wire_version"]					 = mesh_cooker::RAW_BLOB_WIRE_VERSION;
+		json["animation_raw_blob_wire_version"]				 = animation_cooker::RAW_BLOB_WIRE_VERSION;
+		json["physics_collision_mesh_raw_blob_wire_version"] = physics_collision_mesh_cooker::RAW_BLOB_WIRE_VERSION;
+		json["project_package_wire_version"]				 = project_package_meta_t::WIRE_VERSION;
+		json["resource_stream_wire_version"]				 = project_package_meta_t::RESOURCE_STREAM_WIRE_VERSION;
 	}
 }

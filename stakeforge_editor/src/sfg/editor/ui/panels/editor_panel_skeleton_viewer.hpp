@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include "editor/assets_v2/editor_asset_operations.hpp"
 #include "editor/ui/panels/editor_panel.hpp"
 #include "editor/ui/widgets/editor_split_border.hpp"
 #include "editor/ui/widgets/editor_widgets_scrollbar.hpp"
@@ -45,10 +46,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	class editor_asset_manager_t;
+	class editor_asset_manager_v2_t;
 	class editor_command_skeleton_edit_t;
 	class world_t;
-	struct editor_asset_deletion_listener_tag_t;
 	struct editor_gizmo_target_t;
 
 	class SFG_EDITOR_API editor_panel_skeleton_viewer_t final : public editor_panel_t
@@ -73,7 +73,7 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		void set_skeleton(sid_t skeleton_guid, const char* asset_name);
-		void apply_edits(vector_t<skeleton_slot_def_t>&& slots, vector_t<skeleton_mask_def_t>&& masks, u32 selected_joint, u32 selected_slot, u32 motion_joint);
+		void apply_edits(vector_t<skeleton_slot_def_t>&& slots, vector_t<skeleton_mask_def_t>&& masks, u32 selected_joint, u32 selected_slot, u32 motion_joint, resource_handle_t preview_mesh, resource_handle_t preview_animation);
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -166,7 +166,6 @@ namespace sfg
 		static void on_preview_animation_edited(void* user_data);
 		static void on_animation_play_pressed(bool toggled, void* user_data);
 		static void on_animation_reset_pressed(bool toggled, void* user_data);
-		static void on_save_changes_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
 		static void on_mask_pressed(void* user_data);
 		static void on_mask_fold_changed(bool folded, void* user_data);
 		static void on_mask_apply_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
@@ -184,7 +183,7 @@ namespace sfg
 		static void on_slot_fields_edit_begin(void* user_data);
 		static void on_joint_row_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
 		static void on_joint_row_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
-		static void on_asset_deletion(editor_asset_manager_t& asset_manager, span_t<const sid_t> asset_ids, void* user_data);
+		static void on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data);
 		static void on_preview_mesh_edited(void* user_data);
 		static void on_world_tick(world_t& world, f32 delta_time, void* user_data);
 		static void on_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
@@ -196,7 +195,6 @@ namespace sfg
 		editor_widget_reference_t  _preview_animation_reference = {};
 		editor_icon_button_t	   _animation_play_button		= {};
 		editor_icon_button_t	   _animation_reset_button		= {};
-		editor_widget_button_t	   _save_changes_button			= {};
 		editor_widget_button_t	   _make_mask_button			= {};
 		editor_widget_button_t	   _clear_masks_button			= {};
 		vector_t<mask_item_t*>	   _mask_items					= {};
@@ -219,39 +217,39 @@ namespace sfg
 		vec3f_t					   _slot_initial_position		= vec3f_t::zero;
 		vec3f_t					   _slot_initial_preview_scale	= vec3f_t::one;
 
-		string_t												 _asset_name			  = {};
-		string_t												 _joint_count_text		  = {};
-		string_t												 _root_joint_text		  = {};
-		editor_world_handle_t									 _world					  = {};
-		pool_handle_t<u32, editor_asset_deletion_listener_tag_t> _asset_deletion_listener = {};
-		chunk_handle32_t										 _edit_previous_stream	  = {};
-		resource_handle_t										 _preview_mesh			  = NULL_RESOURCE_HANDLE;
-		resource_handle_t										 _preview_animation		  = NULL_RESOURCE_HANDLE;
-		resource_handle_t										 _slot_preview_mesh		  = NULL_RESOURCE_HANDLE;
-		sid_t													 _skeleton_guid			  = 0;
-		entity_id_t												 _display_entity		  = NULL_ENTITY_ID;
-		entity_id_t												 _environment_entity	  = NULL_ENTITY_ID;
-		u32														 _root_joint_index		  = UINT32_MAX;
-		u32														 _rename_slot_index		  = UINT32_MAX;
-		u32														 _selected_slot_index	  = UINT32_MAX;
-		u32														 _slot_generation		  = 0;
-		u32														 _edit_previous_joint	  = SKELETON_JOINT_NO_PARENT;
-		u32														 _edit_previous_slot	  = UINT32_MAX;
-		u32														 _selected_joint_index	  = SKELETON_JOINT_NO_PARENT;
-		ui::widget_id_t											 _joint_list_area		  = NULL_WIDGET;
-		ui::widget_id_t											 _left_pane				  = NULL_WIDGET;
-		ui::widget_id_t											 _right_pane			  = NULL_WIDGET;
-		ui::widget_id_t											 _right_content			  = NULL_WIDGET;
-		ui::widget_id_t											 _mask_list				  = NULL_WIDGET;
-		u32														 _selected_mask			  = UINT32_MAX;
-		bool													 _mask_name_edit_active	  = false;
-		ui::widget_id_t											 _joint_count_value		  = NULL_WIDGET;
-		ui::widget_id_t											 _root_joint_value		  = NULL_WIDGET;
-		f32														 _pane_split			  = 0.72f;
-		bool													 _in_place				  = true;
-		bool													 _is_animation_playing	  = false;
-		bool													 _slot_fields_edit_active = false;
-		bool													 _slot_gizmo_active		  = false;
-		bool													 _row_menu_open			  = false;
+		string_t								 _asset_name			  = {};
+		string_t								 _joint_count_text		  = {};
+		string_t								 _root_joint_text		  = {};
+		editor_world_handle_t					 _world					  = {};
+		editor_asset_action_listener_v2_handle_t _asset_action_listener	  = {};
+		chunk_handle32_t						 _edit_previous_stream	  = {};
+		resource_handle_t						 _preview_mesh			  = NULL_RESOURCE_HANDLE;
+		resource_handle_t						 _preview_animation		  = NULL_RESOURCE_HANDLE;
+		resource_handle_t						 _slot_preview_mesh		  = NULL_RESOURCE_HANDLE;
+		sid_t									 _skeleton_guid			  = 0;
+		entity_id_t								 _display_entity		  = NULL_ENTITY_ID;
+		entity_id_t								 _environment_entity	  = NULL_ENTITY_ID;
+		u32										 _root_joint_index		  = UINT32_MAX;
+		u32										 _rename_slot_index		  = UINT32_MAX;
+		u32										 _selected_slot_index	  = UINT32_MAX;
+		u32										 _slot_generation		  = 0;
+		u32										 _edit_previous_joint	  = SKELETON_JOINT_NO_PARENT;
+		u32										 _edit_previous_slot	  = UINT32_MAX;
+		u32										 _selected_joint_index	  = SKELETON_JOINT_NO_PARENT;
+		ui::widget_id_t							 _joint_list_area		  = NULL_WIDGET;
+		ui::widget_id_t							 _left_pane				  = NULL_WIDGET;
+		ui::widget_id_t							 _right_pane			  = NULL_WIDGET;
+		ui::widget_id_t							 _right_content			  = NULL_WIDGET;
+		ui::widget_id_t							 _mask_list				  = NULL_WIDGET;
+		u32										 _selected_mask			  = UINT32_MAX;
+		bool									 _mask_name_edit_active	  = false;
+		ui::widget_id_t							 _joint_count_value		  = NULL_WIDGET;
+		ui::widget_id_t							 _root_joint_value		  = NULL_WIDGET;
+		f32										 _pane_split			  = 0.72f;
+		bool									 _in_place				  = true;
+		bool									 _is_animation_playing	  = false;
+		bool									 _slot_fields_edit_active = false;
+		bool									 _slot_gizmo_active		  = false;
+		bool									 _row_menu_open			  = false;
 	};
 }

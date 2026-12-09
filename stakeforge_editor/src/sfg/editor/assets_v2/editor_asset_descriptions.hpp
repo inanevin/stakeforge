@@ -32,7 +32,37 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	struct editor_asset_import_callbacks_v2_t;
+
 	using editor_asset_create_menu_v2_fn = bool (*)(sid_t descriptor, sid_t item_id, sid_t parent_folder_guid, const char* name, void* user_data);
+
+	struct SFG_EDITOR_API editor_asset_import_context_v2_t
+	{
+		const string_t*							  assets_path					 = nullptr;
+		const char*								  target_directory				 = nullptr;
+		const char*								  source_full_path				 = nullptr;
+		const char*								  default_lit_shader_source_path = nullptr;
+		const string_t*							  options_json					 = nullptr;
+		const editor_asset_import_callbacks_v2_t* callbacks						 = nullptr;
+		void*									  user_data						 = nullptr;
+	};
+
+	using editor_asset_import_validate_v2_fn	   = bool (*)(const void* options, string_t& out_error_title, string_t& out_error_message, void* user_data);
+	using editor_asset_import_build_embedded_v2_fn = bool (*)(const char* staged_source_full_path, const string_t& options_json, string_t& out_embedded_source, void* user_data);
+	using editor_asset_import_custom_v2_fn		   = bool (*)(const editor_asset_import_context_v2_t& context);
+
+	struct SFG_EDITOR_API editor_asset_import_descriptor_v2_t
+	{
+		editor_asset_import_validate_v2_fn		 validate_options	   = nullptr;
+		editor_asset_import_build_embedded_v2_fn build_embedded_source = nullptr;
+		editor_asset_import_custom_v2_fn		 custom_import		   = nullptr;
+		void*									 user_data			   = nullptr;
+		sid_t									 id					   = NULL_SID;
+		sid_t									 target_asset_type	   = NULL_SID;
+		sid_t									 options_type_id	   = 0;
+		char									 display_name[64]	   = {};
+		char									 extensions[64]		   = {}; // semicolon-separated without "."
+	};
 
 	struct SFG_EDITOR_API editor_asset_create_menu_item_v2_t
 	{

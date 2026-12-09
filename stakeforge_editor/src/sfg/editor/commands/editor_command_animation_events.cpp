@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/commands/editor_command_animation_events.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/ui/panels/editor_panel_animation.hpp"
 
@@ -29,16 +30,21 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/data/ostream.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/log.hpp>
+#include <sfg/core/math/math.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
+#include <sfg/core/vendor/nhlohmann/json.hpp>
+
+#include <algorithm>
 
 namespace sfg
 {
 	namespace
 	{
-		chunk_handle32_t events_to_aux(editor_command_system_t& system, const vector_t<animation_event_def_t>& events)
+		chunk_handle32_t events_to_aux(editor_command_system_t& system, const editor_panel_animation_t& viewer)
 		{
-			ostream_t stream = {};
+			ostream_t							   stream = {};
+			const vector_t<animation_event_def_t>& events = viewer.get_events();
 
 			stream << static_cast<u32>(events.size());
 
@@ -50,6 +56,11 @@ namespace sfg
 					return {};
 				}
 			}
+
+			const animation_def_t& animation = viewer.get_animation_def();
+
+			stream << animation.preview_mesh;
+			stream << animation.preview_skeleton;
 
 			const chunk_handle32_t handle = system.get_aux_data().allocate_bytes(stream.get_size(), alignof(u8));
 
@@ -77,7 +88,52 @@ namespace sfg
 				}
 			}
 
-			viewer.apply_events(std::move(events), selected_event);
+			resource_handle_t preview_mesh	   = NULL_RESOURCE_HANDLE;
+			resource_handle_t preview_skeleton = NULL_RESOURCE_HANDLE;
+
+			stream >> preview_mesh;
+			stream >> preview_skeleton;
+			viewer.apply_events(std::move(events), selected_event, preview_mesh, preview_skeleton);
+
+			return true;
+		}
+
+		bool save_animation_asset(editor_panel_animation_t& viewer)
+		{
+			const sid_t animation_guid = viewer.get_animation_guid();
+
+			if (animation_guid == NULL_SID)
+				return false;
+
+			animation_def_t&					   animation = viewer.get_animation_def();
+			const vector_t<animation_event_def_t>& events	 = viewer.get_events();
+
+			animation.event_count = math::min<size_t>(events.size(), MAX_CLIP_EVENTS);
+			std::copy_n(events.begin(), animation.event_count, animation.events);
+
+			nlohmann::json embedded_source		= nlohmann::json::object();
+			embedded_source["preview_mesh"]		= animation.preview_mesh;
+			embedded_source["preview_skeleton"] = animation.preview_skeleton;
+			embedded_source["events"]			= nlohmann::json::array();
+
+			for (size_t i = 0; i < animation.event_count; ++i)
+			{
+				nlohmann::json ev_json = nlohmann::json::object();
+
+				if (!reflection_registry_t::get().type_to_json(type_id_t<animation_event_def_t>::value, &animation.events[i], nullptr, ev_json))
+				{
+					SFG_ERR("failed to serialize animation event for asset {0}", animation_guid);
+					return false;
+				}
+
+				embedded_source["events"].push_back(std::move(ev_json));
+			}
+
+			if (!editor_asset_manager_v2_t::get().get_operations().save_embedded_source(animation_guid, embedded_source.dump()))
+			{
+				SFG_ERR("failed to save animation asset {0}", animation_guid);
+				return false;
+			}
 
 			return true;
 		}
@@ -90,6 +146,7 @@ namespace sfg
 			if (!events_from_aux(system, viewer, payload.previous_stream, payload.previous_event))
 				return false;
 
+			save_animation_asset(viewer);
 			return true;
 		}
 
@@ -101,6 +158,7 @@ namespace sfg
 			if (!events_from_aux(system, viewer, payload.post_stream, payload.post_event))
 				return false;
 
+			save_animation_asset(viewer);
 			return true;
 		}
 
@@ -120,7 +178,7 @@ namespace sfg
 		SFG_ASSERT(!viewer._edit_previous_stream);
 
 		editor_command_system_t& command_system = editor_command_system_t::get();
-		const chunk_handle32_t	 stream			= events_to_aux(command_system, viewer._events);
+		const chunk_handle32_t	 stream			= events_to_aux(command_system, viewer);
 
 		if (!stream)
 			return false;
@@ -136,7 +194,7 @@ namespace sfg
 		SFG_ASSERT(viewer._edit_previous_stream);
 
 		editor_command_system_t& command_system = editor_command_system_t::get();
-		const chunk_handle32_t	 post_stream	= events_to_aux(command_system, viewer._events);
+		const chunk_handle32_t	 post_stream	= events_to_aux(command_system, viewer);
 
 		if (!post_stream)
 		{
@@ -190,6 +248,7 @@ namespace sfg
 		}
 
 		viewer._edit_previous_stream = {};
+		save_animation_asset(viewer);
 
 		return true;
 	}

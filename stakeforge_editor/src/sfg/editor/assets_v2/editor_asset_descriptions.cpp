@@ -28,8 +28,14 @@ namespace sfg
 {
 	void to_json(nlohmann::json& j, const editor_asset_v2_t& asset)
 	{
-		j["embedded_source"] = asset.embedded_source;
-		j["cook_options"]	 = asset.cook_options;
+		nlohmann::json embedded_source = asset.embedded_source.empty() ? nlohmann::json(nullptr) : nlohmann::json::parse(asset.embedded_source, nullptr, false);
+		nlohmann::json cook_options	   = asset.cook_options.empty() ? nlohmann::json::object() : nlohmann::json::parse(asset.cook_options, nullptr, false);
+
+		if (embedded_source.is_discarded() || cook_options.is_discarded())
+			throw nlohmann::json::type_error::create(302, "invalid v2 asset embedded_source or cook_options JSON", &j);
+
+		j["embedded_source"] = std::move(embedded_source);
+		j["cook_options"]	 = std::move(cook_options);
 		j["guid"]			 = asset.guid;
 		j["thumbnail_guid"]	 = asset.thumbnail_guid;
 		j["source_guid"]	 = asset.source_guid;
@@ -38,8 +44,11 @@ namespace sfg
 
 	void from_json(const nlohmann::json& j, editor_asset_v2_t& asset)
 	{
-		asset.embedded_source = j.value<string_t>("embedded_source", {});
-		asset.cook_options	  = j.value<string_t>("cook_options", {});
+		const nlohmann::json embedded_source = j.value<nlohmann::json>("embedded_source", nlohmann::json(nullptr));
+		const nlohmann::json cook_options	 = j.value<nlohmann::json>("cook_options", nlohmann::json::object());
+
+		asset.embedded_source = embedded_source.is_null() ? string_t{} : string_t(embedded_source.dump());
+		asset.cook_options	  = cook_options.is_null() ? string_t{} : string_t(cook_options.dump());
 		asset.guid			  = j.value<sid_t>("guid", NULL_SID);
 		asset.thumbnail_guid  = j.value<sid_t>("thumbnail_guid", NULL_SID);
 		asset.source_guid	  = j.value<sid_t>("source_guid", NULL_SID);

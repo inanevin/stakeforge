@@ -25,12 +25,15 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 
 #include "editor/assets_v2/editor_asset_descriptions.hpp"
+#include "editor/assets_v2/editor_asset_importer_v2.hpp"
 #include "editor/assets_v2/editor_asset_operations.hpp"
 #include <sfg/core/data/hash_map.hpp>
 
 namespace sfg
 {
 	class editor_work_context_t;
+	struct animation_def_t;
+	struct mesh_def_t;
 
 	class SFG_EDITOR_API editor_asset_manager_v2_t final
 	{
@@ -48,6 +51,7 @@ namespace sfg
 
 		void init();
 		void uninit();
+		void tick();
 
 		// -----------------------------------------------------------------------------
 		// impl
@@ -55,6 +59,9 @@ namespace sfg
 
 		void register_descriptor(editor_asset_descriptor_v2_t descriptor);
 		void unregister_descriptor(sid_t asset_type);
+		void register_import_descriptor(editor_asset_import_descriptor_v2_t descriptor);
+		void unregister_import_descriptor(sid_t id);
+		void upsert_source(sid_t source_guid, const string_t& relative_path, sid_t parent_folder_guid, bool is_engine_asset);
 		bool insert_asset(editor_asset_v2_t asset);
 		bool remove_asset(sid_t asset_guid);
 		void ensure_default_assets_exist();
@@ -74,9 +81,24 @@ namespace sfg
 			return _operations;
 		}
 
+		inline editor_asset_importer_v2_t& get_importer()
+		{
+			return _importer;
+		}
+
+		inline const editor_asset_importer_v2_t& get_importer() const
+		{
+			return _importer;
+		}
+
 		inline const hash_map_t<sid_t, editor_asset_descriptor_v2_t>& get_descriptors() const
 		{
 			return _table_descriptors;
+		}
+
+		inline const hash_map_t<sid_t, editor_asset_import_descriptor_v2_t>& get_import_descriptors() const
+		{
+			return _table_import_descriptors;
 		}
 
 		inline const hash_map_t<sid_t, editor_asset_folder_v2_t>& get_folders() const
@@ -94,10 +116,16 @@ namespace sfg
 			return _table_assets;
 		}
 
-		const editor_asset_descriptor_v2_t* find_descriptor(sid_t asset_type) const;
-		const editor_asset_v2_t*			find_asset(sid_t guid) const;
-		const editor_asset_folder_v2_t*		find_folder(sid_t guid) const;
-		const editor_asset_source_v2_t*		find_source(sid_t guid) const;
+		const editor_asset_descriptor_v2_t*		   find_descriptor(sid_t asset_type) const;
+		const editor_asset_import_descriptor_v2_t* find_import_descriptor(sid_t id) const;
+		const editor_asset_import_descriptor_v2_t* find_import_descriptor_by_extension(string_view_t extension) const;
+		void									   build_import_extensions_filter(string_t& out_filter) const;
+		const editor_asset_v2_t*				   find_asset(sid_t guid) const;
+		const editor_asset_folder_v2_t*			   find_folder(sid_t guid) const;
+		const editor_asset_source_v2_t*			   find_source(sid_t guid) const;
+		bool									   resolve_source_full_path(sid_t source_guid, string_t& out_full_path) const;
+		bool									   load_mesh_def(sid_t mesh_guid, mesh_def_t& out_def) const;
+		bool									   load_animation_def(sid_t animation_guid, animation_def_t& out_def) const;
 
 	private:
 		friend class editor_asset_operations_t;
@@ -107,10 +135,12 @@ namespace sfg
 		void decrement_source_ref(sid_t source_guid);
 
 	private:
-		editor_asset_operations_t						_operations;
-		hash_map_t<sid_t, editor_asset_descriptor_v2_t> _table_descriptors;
-		hash_map_t<sid_t, editor_asset_folder_v2_t>		_table_folders;
-		hash_map_t<sid_t, editor_asset_source_v2_t>		_table_sources;
-		hash_map_t<sid_t, editor_asset_v2_t>			_table_assets;
+		editor_asset_operations_t							   _operations;
+		editor_asset_importer_v2_t							   _importer;
+		hash_map_t<sid_t, editor_asset_descriptor_v2_t>		   _table_descriptors;
+		hash_map_t<sid_t, editor_asset_import_descriptor_v2_t> _table_import_descriptors;
+		hash_map_t<sid_t, editor_asset_folder_v2_t>			   _table_folders;
+		hash_map_t<sid_t, editor_asset_source_v2_t>			   _table_sources;
+		hash_map_t<sid_t, editor_asset_v2_t>				   _table_assets;
 	};
 }

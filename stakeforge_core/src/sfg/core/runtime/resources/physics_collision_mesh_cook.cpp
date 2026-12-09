@@ -36,6 +36,9 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 #define PHYSICS_COLLISION_MESH_DEF_BLOB_MAGIC make_resource_wire_magic('C', 'D', 'E', 'F')
+#define PHYSICS_COLLISION_MESH_RAW_BLOB_MAGIC make_resource_wire_magic('S', 'C', 'O', 'L')
+
+	physics_collision_mesh_cook_config_reflection_t g_reflect_physics_collision_mesh_cook_config = {};
 
 	bool physics_collision_mesh_cooker::serialize_def_blob(const physics_collision_mesh_def_t& def, ostream_t& stream)
 	{
@@ -61,6 +64,87 @@ namespace sfg
 		SFG_ASSERT(version == BLOB_WIRE_VERSION);
 
 		return reflection_registry_t::get().type_from_stream(type_id_t<physics_collision_mesh_def_t>::value, &out, nullptr, stream);
+	}
+
+	bool physics_collision_mesh_cooker::serialize_raw_blob(const physics_collision_mesh_def_t& def, ostream_t& stream)
+	{
+		if (def.vertices.empty() || def.indices.empty() || def.indices.size() % 3 != 0)
+		{
+			SFG_ERR("physics collision mesh raw blob has invalid geometry");
+			return false;
+		}
+
+		const u32 vertex_count = static_cast<u32>(def.vertices.size());
+		const u32 index_count  = static_cast<u32>(def.indices.size());
+
+		stream << static_cast<u32>(PHYSICS_COLLISION_MESH_RAW_BLOB_MAGIC);
+		stream << static_cast<u32>(RAW_BLOB_WIRE_VERSION);
+		stream << vertex_count << index_count;
+		stream.write_raw(reinterpret_cast<const u8*>(def.vertices.data()), def.vertices.size() * sizeof(vec3f_t));
+		stream.write_raw(reinterpret_cast<const u8*>(def.indices.data()), def.indices.size() * sizeof(primitive_index));
+
+		return true;
+	}
+
+	bool physics_collision_mesh_cooker::deserialize_raw_blob(istream_t& stream, physics_collision_mesh_def_t& out)
+	{
+		if (stream.get_size() - stream.tellg() < sizeof(u32) * 4)
+			return false;
+
+		u32 magic		 = 0;
+		u32 version		 = 0;
+		u32 vertex_count = 0;
+		u32 index_count	 = 0;
+
+		stream >> magic >> version >> vertex_count >> index_count;
+
+		if (magic != PHYSICS_COLLISION_MESH_RAW_BLOB_MAGIC || version != RAW_BLOB_WIRE_VERSION)
+		{
+			SFG_ERR("invalid physics collision mesh raw blob header (magic={0}, version={1})", magic, version);
+			return false;
+		}
+
+		const size_t vertex_bytes = static_cast<size_t>(vertex_count) * sizeof(vec3f_t);
+		const size_t index_bytes  = static_cast<size_t>(index_count) * sizeof(primitive_index);
+
+		if (stream.get_size() - stream.tellg() < vertex_bytes + index_bytes)
+			return false;
+
+		out.vertices.resize(vertex_count);
+		out.indices.resize(index_count);
+
+		if (vertex_bytes != 0)
+			stream.read_to_raw(reinterpret_cast<u8*>(out.vertices.data()), vertex_bytes);
+
+		if (index_bytes != 0)
+			stream.read_to_raw(reinterpret_cast<u8*>(out.indices.data()), index_bytes);
+
+		return true;
+	}
+
+	physics_collision_mesh_cook_config_reflection_t::physics_collision_mesh_cook_config_reflection_t()
+	{
+		reflection_registry_t& registry = reflection_registry_t::get();
+
+		registry.register_type({
+			.name			 = "physics_collision_mesh_cook_config_t",
+			.display_name	 = "Collision Mesh Cook Config",
+			.default_init_fn = [](void* ptr) { std::construct_at(static_cast<physics_collision_mesh_cook_config_t*>(ptr), physics_collision_mesh_cook_config_t{}); },
+			.fields =
+				{
+					{
+						.name		  = "optimize_mesh",
+						.display_name = "Optimize Mesh",
+						.tooltip	  = "Optimize collision mesh geometry when cooking.",
+						.offset		  = offsetof(physics_collision_mesh_cook_config_t, optimize_mesh),
+						.size		  = sizeof(bool),
+						.type		  = reflected_value_type_e::boolean,
+					},
+				},
+			.type_id   = type_id_t<physics_collision_mesh_cook_config_t>::value,
+			.size	   = sizeof(physics_collision_mesh_cook_config_t),
+			.alignment = alignof(physics_collision_mesh_cook_config_t),
+		});
 	}
 
 	bool physics_collision_mesh_cooker::cook_from_file(const char* full_path, resource_header_t& out_header, ostream_t& stream)
@@ -129,4 +213,7 @@ namespace sfg
 
 		return true;
 	}
+
+#undef PHYSICS_COLLISION_MESH_DEF_BLOB_MAGIC
+#undef PHYSICS_COLLISION_MESH_RAW_BLOB_MAGIC
 }

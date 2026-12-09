@@ -32,14 +32,17 @@ namespace sfg
 {
 	void editor_dropdown_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_dropdown_config_t& config)
 	{
-		SFG_ASSERT(config.items != nullptr);
+		SFG_ASSERT(config.items != nullptr || config.on_open != nullptr);
 
 		_ui		= &ui;
 		_config = config;
-		_items.reserve(config.item_count);
-		for (u16 i = 0; i < config.item_count; ++i)
-			_items.push_back(config.items[i]);
-		_config.items = _items.data();
+		if (config.items != nullptr && config.item_count > 0)
+		{
+			_items.reserve(config.item_count);
+			for (u16 i = 0; i < config.item_count; ++i)
+				_items.push_back(config.items[i]);
+		}
+		_config.items = _items.empty() ? nullptr : _items.data();
 
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -329,7 +332,7 @@ namespace sfg
 			return _config.title;
 
 		const u64 selected = get_selected();
-		if (_config.is_bitmask && _config.build_title != nullptr)
+		if (_config.build_title != nullptr)
 			return _config.build_title(selected, _config.title_user_data);
 
 		for (u32 i = 0; i < _config.item_count; ++i)
@@ -372,6 +375,12 @@ namespace sfg
 
 	void editor_dropdown_t::open_popup()
 	{
+		if (_config.on_open != nullptr)
+			_config.on_open(*this, _config.user_data);
+
+		if (_config.item_count == 0)
+			return;
+
 		editor_popup_controller_t* popup = editor_popup_controller_t::find(*_ui);
 
 		editor_popup_item_desc_t items[editor_popup_controller_t::MAX_ITEMS] = {};

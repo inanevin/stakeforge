@@ -22,12 +22,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/ui/panels/editor_panel_ragdoll_viewer.hpp"
 
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_util.hpp"
+#include "editor/assets/editor_asset_builtin_types.hpp"
 #include "editor/assets/editor_ragdoll_util.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
-#include "editor/assets/editor_asset_io.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_command_ragdoll.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_surface_controller.hpp"
@@ -50,6 +48,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/system_components.hpp>
 #include <sfg/core/runtime/physics/physics_world.hpp>
+#include <sfg/core/runtime/resources/common_resources.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/resources/mesh_def.hpp>
 #include <sfg/core/runtime/resources/physical_material.hpp>
@@ -90,7 +89,7 @@ namespace sfg
 	void editor_panel_ragdoll_viewer_t::init(ui::ui_context& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
-		_asset_deletion_listener = editor_asset_manager_t::get().add_asset_deletion_listener(on_asset_deletion, this);
+		_asset_action_listener = editor_asset_manager_v2_t::get().get_operations().add_action_listener(on_assets_action, this);
 
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -192,7 +191,6 @@ namespace sfg
 		_right_scrollbar.init(ui, {.target = _right_pane, .axes = editor_scrollbar_axis_y});
 
 		editor_misc_widgets_t::make_section_label(ui, _right_content, "Ragdoll");
-		_save_button.init(ui, _right_content, {.text = "Save Changes"});
 		_status.init(ui, _right_content, {.text = "Reference Pose"});
 		tree.in(_status.get_root()).flags &= ~ui::wf_input;
 		_reflection.init(ui, _right_content, {});
@@ -201,7 +199,7 @@ namespace sfg
 		_add_button.init(ui, _right_content, {.text = "Add Part"});
 		_remove_button.init(ui, _right_content, {.text = "Remove Selected Part"});
 
-		for (editor_widget_button_t* button : {&_save_button, &_generate_button, &_add_button, &_remove_button, &_status})
+		for (editor_widget_button_t* button : {&_generate_button, &_add_button, &_remove_button, &_status})
 		{
 			tree.in(button->get_root()).size_mode_x	 = ui::axis_mode_e::parent_relative;
 			tree.in(button->get_root()).size_value.x = 1.0f;
@@ -242,9 +240,9 @@ namespace sfg
 		editor_command_system_t::get().clear_user_data(this);
 		_edit_active = false;
 
-		editor_asset_manager_t::get().remove_asset_deletion_listener(_asset_deletion_listener);
+		editor_asset_manager_v2_t::get().get_operations().remove_action_listener(_asset_action_listener);
 
-		_asset_deletion_listener = {};
+		_asset_action_listener = {};
 		_parts_scrollbar.uninit();
 		_part_reflection.uninit();
 
@@ -253,7 +251,7 @@ namespace sfg
 
 		_part_button_count = 0;
 
-		for (editor_widget_button_t* button : {&_save_button, &_simulate_button, &_reset_button, &_generate_button, &_add_button, &_remove_button, &_mesh_button, &_skeleton_button, &_capsules_button, &_limits_button, &_status})
+		for (editor_widget_button_t* button : {&_simulate_button, &_reset_button, &_generate_button, &_add_button, &_remove_button, &_mesh_button, &_skeleton_button, &_capsules_button, &_limits_button, &_status})
 			button->uninit();
 
 		_reflection.uninit();
@@ -293,20 +291,19 @@ namespace sfg
 		_asset_name = asset_name;
 		_ragdoll	= {};
 
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(ragdoll_guid);
+		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(ragdoll_guid);
 
-		if (asset != nullptr && asset->asset_type == editor_asset_type_e::ragdoll && !asset->embedded_source.empty())
+		if (asset != nullptr && asset->descriptor == "ragdoll"_hs && !asset->embedded_source.empty())
 		{
-			nlohmann::json embedded_source = {};
+			const nlohmann::json embedded_source = nlohmann::json::parse(asset->embedded_source, nullptr, false);
 
-			if (!editor_asset_io_t::parse_embedded_source_json(*asset, embedded_source) || !reflection_registry_t::get().type_from_json(type_id_t<ragdoll_def_t>::value, &_ragdoll, nullptr, embedded_source))
+			if (embedded_source.is_discarded() || !embedded_source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<ragdoll_def_t>::value, &_ragdoll, nullptr, embedded_source))
 				_ragdoll = {};
 		}
 
 		reload_skeleton();
 		rebuild_preview();
 		refresh_scene();
-		_dirty		   = false;
 		_selected_part = _ragdoll.parts.empty() ? UINT32_MAX : 0;
 		refresh_reflection();
 		refresh_title(_asset_name.c_str(), "R: ");
@@ -318,12 +315,10 @@ namespace sfg
 		_part_reflection.set_reflection({});
 		_ragdoll = std::move(ragdoll);
 
-		// reload_skeleton();
-		// rebuild_preview();
 		reload_skeleton();
 		rebuild_preview();
 		refresh_scene();
-		mark_dirty();
+		refresh_actions();
 		_refresh_pending = true;
 	}
 	void editor_panel_ragdoll_viewer_t::create_preview_world()
@@ -394,10 +389,9 @@ namespace sfg
 
 		if (_show_mesh)
 		{
-			const editor_asset_t* mesh_asset = editor_asset_manager_t::get().find_asset(_skeleton.preview_mesh);
-			mesh_def_t			  mesh		 = {};
+			mesh_def_t mesh = {};
 
-			if (mesh_asset != nullptr && editor_asset_util_t::load_mesh_def(*mesh_asset, mesh) && !mesh.preview_materials.empty())
+			if (editor_asset_manager_v2_t::get().load_mesh_def(_skeleton.preview_mesh, mesh) && !mesh.preview_materials.empty())
 			{
 				for (resource_handle_t material : mesh.preview_materials)
 					renderer.materials.push_back(material);
@@ -447,7 +441,7 @@ namespace sfg
 		if (!_simulating)
 			world.get_component_table<component_ragdoll_t>().remove(_display_entity);
 
-		_status.set_text(_simulating ? "Simulating unsaved preview" : "Simulation failed; see log");
+		_status.set_text(_simulating ? "Simulating preview" : "Simulation failed; see log");
 		refresh_actions();
 
 		return _simulating;
@@ -541,11 +535,8 @@ namespace sfg
 		const editor_theme_t& theme		   = editor_theme_t::get();
 		const bool			  has_skeleton = !_skeleton.joints.empty();
 
-		for (editor_widget_button_t* button : {&_save_button, &_simulate_button, &_reset_button, &_generate_button, &_add_button, &_remove_button})
+		for (editor_widget_button_t* button : {&_simulate_button, &_reset_button, &_generate_button, &_add_button, &_remove_button})
 			tree.in(button->get_root()).flags &= ~ui::wf_disabled;
-
-		if (!_dirty || _ragdoll_guid == NULL_SID)
-			tree.in(_save_button.get_root()).flags |= ui::wf_disabled;
 
 		if (!has_skeleton || _ragdoll.parts.empty() || _simulating)
 			tree.in(_simulate_button.get_root()).flags |= ui::wf_disabled;
@@ -566,13 +557,7 @@ namespace sfg
 		_skeleton_button.set_text("Skeleton", _show_skeleton ? theme.color_accent1 : theme.color_text1);
 		_capsules_button.set_text("Capsules", _show_capsules ? theme.color_accent1 : theme.color_text1);
 		_limits_button.set_text("Limits", _show_limits ? theme.color_accent1 : theme.color_text1);
-		refresh_title(_asset_name.c_str(), "R: ", _dirty);
-	}
-
-	void editor_panel_ragdoll_viewer_t::mark_dirty()
-	{
-		_dirty = true;
-		refresh_actions();
+		refresh_title(_asset_name.c_str(), "R: ");
 	}
 
 	void editor_panel_ragdoll_viewer_t::finish_edit()
@@ -611,33 +596,6 @@ namespace sfg
 		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
 		router.set_focus(panel._root, false);
 		panel.finish_edit();
-
-		if (id == panel._save_button.get_root())
-		{
-			if (!panel._ragdoll.is_valid(static_cast<u32>(panel._skeleton.joints.size())))
-			{
-				panel._status.set_text("Invalid parts or limits; see log", editor_theme_t::get().color_accent_err);
-				return;
-			}
-
-			nlohmann::json source = nlohmann::json::object();
-
-			if (!reflection_registry_t::get().type_to_json(type_id_t<ragdoll_def_t>::value, &panel._ragdoll, nullptr, source))
-				return;
-
-			source["schema"] = "sfg.schema.ragdoll";
-
-			if (editor_asset_manager_t::get().save_and_cook_embedded_asset_async(panel._ragdoll_guid, source))
-			{
-				panel._dirty = false;
-				panel._status.set_text("Saved; cooking queued");
-				panel.refresh_actions();
-			}
-			else
-				panel._status.set_text("Save failed; see log", editor_theme_t::get().color_accent_err);
-
-			return;
-		}
 
 		if (id == panel._reset_button.get_root())
 		{
@@ -719,7 +677,7 @@ namespace sfg
 			panel._selected_part = panel._ragdoll.parts.empty() ? UINT32_MAX : math::min(removed, static_cast<u32>(panel._ragdoll.parts.size() - 1));
 		}
 
-		panel.mark_dirty();
+		panel.refresh_actions();
 		panel.finish_edit();
 	}
 
@@ -740,14 +698,14 @@ namespace sfg
 		if (_ragdoll.target_skeleton == NULL_RESOURCE_HANDLE)
 			return;
 
-		const editor_asset_t* skeleton_asset = editor_asset_manager_t::get().find_asset(_ragdoll.target_skeleton);
+		const editor_asset_v2_t* skeleton_asset = editor_asset_manager_v2_t::get().find_asset(_ragdoll.target_skeleton);
 
-		if (skeleton_asset == nullptr || skeleton_asset->asset_type != editor_asset_type_e::skeleton || skeleton_asset->embedded_source.empty())
+		if (skeleton_asset == nullptr || skeleton_asset->descriptor != "skeleton"_hs || skeleton_asset->embedded_source.empty())
 			return;
 
-		nlohmann::json embedded_source = {};
+		const nlohmann::json embedded_source = nlohmann::json::parse(skeleton_asset->embedded_source, nullptr, false);
 
-		if (!editor_asset_io_t::parse_embedded_source_json(*skeleton_asset, embedded_source) || !reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &_skeleton, nullptr, embedded_source))
+		if (embedded_source.is_discarded() || !embedded_source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &_skeleton, nullptr, embedded_source))
 			_skeleton = {};
 	}
 
@@ -995,8 +953,11 @@ namespace sfg
 		return {};
 	}
 
-	void editor_panel_ragdoll_viewer_t::on_asset_deletion(editor_asset_manager_t& asset_manager, span_t<const sid_t> asset_ids, void* user_data)
+	void editor_panel_ragdoll_viewer_t::on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data)
 	{
+		if (action != editor_asset_action_v2_e::deleted)
+			return;
+
 		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
 
 		for (size_t i = 0; i < asset_ids.size; ++i)
@@ -1036,7 +997,7 @@ namespace sfg
 			panel.refresh_scene();
 		}
 
-		panel.mark_dirty();
+		panel.refresh_actions();
 	}
 	void editor_panel_ragdoll_viewer_t::on_edit_begin(void* user_data)
 	{

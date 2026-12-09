@@ -24,14 +24,17 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include "editor/assets_v2/editor_asset_importer_v2.hpp"
 #include "editor/assets_v2/editor_asset_operations.hpp"
 #include "editor/ui/editor_action_menu_common.hpp"
+#include "editor/ui/editor_modal_cook_options.hpp"
 #include "editor/ui/panels/editor_panel.hpp"
 #include "editor/ui/widgets/editor_split_border.hpp"
 #include "editor/ui/widgets/editor_widget_input_field.hpp"
 #include "editor/ui/widgets/editor_widgets_dropdown.hpp"
 #include "editor/ui/widgets/editor_widgets_icon_button.hpp"
 #include "editor/ui/widgets/editor_widgets_scrollbar.hpp"
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/data/vector.hpp>
 
@@ -58,6 +61,15 @@ namespace sfg
 
 		void init(ui::ui_context& ui, ui::widget_id_t parent) override;
 		void uninit() override;
+
+		// -----------------------------------------------------------------------------
+		// queries & navigation
+		// -----------------------------------------------------------------------------
+
+		bool  is_asset_selection_empty() const;
+		void  collect_selected_asset_guids(frame_vector_t<sid_t>& out_guids) const;
+		sid_t get_single_selected_asset_guid() const;
+		bool  show_asset(sid_t asset_guid);
 
 	private:
 		enum class item_style_e : u8
@@ -103,6 +115,13 @@ namespace sfg
 			char  title[64]		  = {};
 		};
 
+		struct pending_import_option_t
+		{
+			void* buffer			   = nullptr;
+			sid_t import_descriptor_id = NULL_SID;
+			sid_t options_type_id	   = 0;
+		};
+
 		void				refresh_folder_rows();
 		bool				append_folder_rows(sid_t folder_guid, const char* display_name, u16 depth);
 		folder_row_t&		get_or_create_folder_row(size_t index);
@@ -130,6 +149,7 @@ namespace sfg
 		const asset_grid_item_t* find_grid_item_by_widget(ui::widget_id_t id) const;
 		void					 select_grid_item(sid_t guid, grid_item_kind_e kind, bool extend_range, bool toggle);
 		void					 clear_item_selection();
+		void					 notify_asset_selection_changed();
 
 		void apply_pane_split();
 		void open_folder_context_menu(const vec2f_t& pos, bool allow_folder_actions);
@@ -144,34 +164,49 @@ namespace sfg
 		void delete_selected_assets();
 		void duplicate_selected_assets();
 		void create_ragdoll_from_selected();
+		void open_asset(sid_t asset_guid);
 		void open_selected_asset_in_os();
 
-		static void on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_guids, void* user_data);
-		static void on_body_pane_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt, void* user_data);
-		static void on_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
-		static void on_search_changed(void* user_data);
-		static void on_asset_search_changed(void* user_data);
-		static void on_show_file_assets_pressed(bool toggled, void* user_data);
-		static u16	get_selected_asset_type(void* user_data);
-		static void on_asset_type_pressed(u16 value, void* user_data);
-		static u16	get_selected_item_style(void* user_data);
-		static void on_item_style_pressed(u16 value, void* user_data);
-		static void on_left_pane_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
-		static void on_body_pane_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
-		static void on_pane_wheel(ui::input_router_t& router, ui::widget_id_t id, f32 delta, void* user_data);
-		static void on_pane_key(ui::input_router_t& router, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data);
-		static void on_folder_row_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
-		static void on_folder_row_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
-		static void on_folder_icon_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
-		static void on_grid_item_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
-		static void on_focus_gain(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
-		static void on_focus_lose(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
-		static void on_folder_menu_command(u16 command, void* user_data);
-		static void on_asset_menu_command(u16 command, void* user_data);
-		static void on_action_menu_closed(void* user_data);
-		static void on_create_popup_submitted(const char* value, void* user_data);
-		static void on_create_popup_cancelled(void* user_data);
-		static void on_create_folder_popup_submitted(const char* value, void* user_data);
+		void request_import_files();
+		void request_import_assets(const vector_t<string_t>& paths);
+		void collect_pending_import_options(const vector_t<string_t>& paths);
+		void show_pending_import_options();
+		void submit_pending_import();
+		void clear_pending_import();
+
+		static void		   on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_guids, void* user_data);
+		static void		   on_body_pane_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt, void* user_data);
+		static void		   on_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
+		static void		   on_search_changed(void* user_data);
+		static void		   on_import_button_pressed(bool toggled, void* user_data);
+		static void		   on_asset_search_changed(void* user_data);
+		static void		   on_show_file_assets_pressed(bool toggled, void* user_data);
+		static void		   on_asset_type_dropdown_open(editor_dropdown_t& dropdown, void* user_data);
+		static const char* build_asset_type_title(u64 value, void* user_data);
+		static u16		   get_selected_asset_type(void* user_data);
+		static void		   on_asset_type_pressed(u16 value, void* user_data);
+		static u16		   get_selected_item_style(void* user_data);
+		static void		   on_item_style_pressed(u16 value, void* user_data);
+		static void		   on_left_pane_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void		   on_body_pane_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void		   on_pane_wheel(ui::input_router_t& router, ui::widget_id_t id, f32 delta, void* user_data);
+		static void		   on_pane_key(ui::input_router_t& router, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data);
+		static void		   on_folder_row_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void		   on_folder_row_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void		   on_folder_icon_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void		   on_grid_item_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void		   on_grid_item_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void		   on_focus_gain(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
+		static void		   on_focus_lose(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
+		static void		   on_folder_menu_command(u16 command, void* user_data);
+		static void		   on_asset_menu_command(u16 command, void* user_data);
+		static void		   on_action_menu_closed(void* user_data);
+		static void		   on_create_popup_submitted(const char* value, void* user_data);
+		static void		   on_create_popup_cancelled(void* user_data);
+		static void		   on_create_folder_popup_submitted(const char* value, void* user_data);
+		static void		   on_import_options_submitted(void* user_data);
+		static void		   on_import_options_cancelled(void* user_data);
+		static void		   on_import_options_error_ack(void* user_data);
 
 	private:
 		editor_icon_button_t							  _filter_button				= {};
@@ -185,7 +220,9 @@ namespace sfg
 		editor_split_border_t							  _split_border					= {};
 		editor_scrollbar_t								  _left_scrollbar				= {};
 		editor_scrollbar_t								  _right_scrollbar				= {};
-		vector_t<editor_dropdown_item_t>				  _asset_type_dropdown_items	= {};
+		editor_modal_cook_options_t						  _cook_options_modal			= {};
+		vector_t<string_t>								  _pending_import_paths			= {};
+		vector_t<pending_import_option_t>				  _pending_import_options		= {};
 		vector_t<sid_t>									  _asset_type_filter_ids		= {};
 		vector_t<folder_row_t>							  _folder_rows					= {};
 		vector_t<sid_t>									  _expanded_folder_guids		= {};
@@ -208,6 +245,7 @@ namespace sfg
 		sid_t											  _selected_folder_guid			= NULL_SID;
 		sid_t											  _folder_selection_anchor		= NULL_SID;
 		sid_t											  _item_selection_anchor_guid	= NULL_SID;
+		sid_t											  _asset_type_filter			= NULL_SID;
 		size_t											  _visible_folder_row_count		= 0;
 		ui::widget_id_t									  _left_pane					= NULL_WIDGET;
 		ui::widget_id_t									  _left_pane_top_row			= NULL_WIDGET;
@@ -222,8 +260,8 @@ namespace sfg
 		ui::widget_id_t									  _body_pane_path				= NULL_WIDGET;
 		ui::widget_id_t									  _body_pane_controls			= NULL_WIDGET;
 		i32												  _pending_create_entry			= -1;
+		u16												  _pending_import_command		= 0;
 		f32												  _pane_split					= 0.3f;
-		u16												  _asset_type_filter_index		= 0;
 		item_style_e									  _item_style					= item_style_e::grid;
 		grid_item_kind_e								  _item_selection_anchor_kind	= grid_item_kind_e::asset;
 		bool											  _pending_create_folder		= false;

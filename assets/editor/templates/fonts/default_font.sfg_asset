@@ -1,7 +1,9 @@
 {
-    "cook_options": "{\"schema\":\"sfg.schema.font\"}",
+    "cook_options": {
+        "schema": "sfg.schema.font"
+    },
     "descriptor": 3219146652336501034,
-    "embedded_source": "",
+    "embedded_source": null,
     "guid": 1054,
     "source_guid": 18053728324906025465,
     "thumbnail_guid": 0

@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include "editor/assets_v2/editor_asset_operations.hpp"
 #include "editor/ui/panels/editor_panel.hpp"
 #include "editor/ui/widgets/editor_split_border.hpp"
 #include "editor/ui/widgets/editor_widget_button.hpp"
@@ -43,10 +44,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	class editor_asset_manager_t;
+	class editor_asset_manager_v2_t;
 	class editor_command_ragdoll_edit_t;
 	class world_t;
-	struct editor_asset_deletion_listener_tag_t;
 
 	class SFG_EDITOR_API editor_panel_ragdoll_viewer_t final : public editor_panel_t
 	{
@@ -91,7 +91,6 @@ namespace sfg
 		void reset_simulation();
 		void refresh_actions();
 		void finish_edit();
-		void mark_dirty();
 		void destroy_preview_world();
 		void reload_skeleton();
 		void rebuild_preview();
@@ -106,7 +105,7 @@ namespace sfg
 		static void on_preview_drag_end(void* user_data);
 
 		static span_t<const editor_widget_reflection_dropdown_item_t> resolve_dropdown_items(sid_t field_id, sid_t owner_field_id, u32 element_index, void* user_data);
-		static void													  on_asset_deletion(editor_asset_manager_t& asset_manager, span_t<const sid_t> asset_ids, void* user_data);
+		static void													  on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data);
 		static void													  on_edit_begin(void* user_data);
 		static void													  on_edited(void* user_data);
 		static void													  on_edit_submitted(void* user_data);
@@ -114,54 +113,52 @@ namespace sfg
 		static void													  on_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 
 	private:
-		editor_widget_button_t									 _save_button					 = {};
-		editor_widget_button_t									 _simulate_button				 = {};
-		editor_widget_button_t									 _reset_button					 = {};
-		editor_widget_button_t									 _generate_button				 = {};
-		editor_widget_button_t									 _add_button					 = {};
-		editor_widget_button_t									 _remove_button					 = {};
-		editor_widget_button_t									 _mesh_button					 = {};
-		editor_widget_button_t									 _skeleton_button				 = {};
-		editor_widget_button_t									 _capsules_button				 = {};
-		editor_widget_button_t									 _limits_button					 = {};
-		editor_widget_button_t									 _status						 = {};
-		editor_widget_button_t									 _part_buttons[RAGDOLL_PART_MAX] = {};
-		editor_widget_reflection_t								 _part_reflection				 = {};
-		editor_scrollbar_t										 _parts_scrollbar				 = {};
-		editor_widget_world_view_t								 _world_view					 = {};
-		editor_widget_reflection_t								 _reflection					 = {};
-		editor_split_border_t									 _split_border					 = {};
-		editor_scrollbar_t										 _right_scrollbar				 = {};
-		ragdoll_def_t											 _ragdoll						 = {};
-		skeleton_def_t											 _skeleton						 = {};
-		vector_t<mat4x3_t>										 _joint_globals					 = {};
-		vector_t<editor_widget_reflection_dropdown_item_t>		 _joint_dropdown_items			 = {};
-		vector_t<editor_widget_reflection_dropdown_item_t>		 _part_dropdown_items			 = {};
-		vector_t<string_t>										 _part_dropdown_names			 = {};
-		vector_t<editor_widget_reflection_fold_state_t>			 _fold_states					 = {};
-		string_t												 _asset_name					 = {};
-		editor_world_handle_t									 _world							 = {};
-		pool_handle_t<u32, editor_asset_deletion_listener_tag_t> _asset_deletion_listener		 = {};
-		chunk_handle32_t										 _edit_previous_stream			 = {};
-		resource_handle_t										 _preview_skeleton				 = NULL_RESOURCE_HANDLE;
-		sid_t													 _ragdoll_guid					 = NULL_SID;
-		ui::widget_id_t											 _left_pane						 = NULL_WIDGET;
-		ui::widget_id_t											 _right_pane					 = NULL_WIDGET;
-		ui::widget_id_t											 _right_content					 = NULL_WIDGET;
-		vec3f_t													 _drag_plane_point				 = vec3f_t::zero;
-		vec3f_t													 _drag_plane_normal				 = vec3f_t::zero;
-		entity_id_t												 _display_entity				 = NULL_ENTITY_ID;
-		ui::widget_id_t											 _part_list						 = NULL_WIDGET;
-		u32														 _selected_part					 = UINT32_MAX;
-		u32														 _part_button_count				 = 0;
-		f32														 _pane_split					 = 0.68f;
-		bool													 _dirty							 = false;
-		bool													 _refresh_pending				 = false;
-		bool													 _simulating					 = false;
-		bool													 _show_mesh						 = true;
-		bool													 _show_skeleton					 = false;
-		bool													 _show_capsules					 = true;
-		bool													 _show_limits					 = true;
+		editor_widget_button_t							   _simulate_button				   = {};
+		editor_widget_button_t							   _reset_button				   = {};
+		editor_widget_button_t							   _generate_button				   = {};
+		editor_widget_button_t							   _add_button					   = {};
+		editor_widget_button_t							   _remove_button				   = {};
+		editor_widget_button_t							   _mesh_button					   = {};
+		editor_widget_button_t							   _skeleton_button				   = {};
+		editor_widget_button_t							   _capsules_button				   = {};
+		editor_widget_button_t							   _limits_button				   = {};
+		editor_widget_button_t							   _status						   = {};
+		editor_widget_button_t							   _part_buttons[RAGDOLL_PART_MAX] = {};
+		editor_widget_reflection_t						   _part_reflection				   = {};
+		editor_scrollbar_t								   _parts_scrollbar				   = {};
+		editor_widget_world_view_t						   _world_view					   = {};
+		editor_widget_reflection_t						   _reflection					   = {};
+		editor_split_border_t							   _split_border				   = {};
+		editor_scrollbar_t								   _right_scrollbar				   = {};
+		ragdoll_def_t									   _ragdoll						   = {};
+		skeleton_def_t									   _skeleton					   = {};
+		vector_t<mat4x3_t>								   _joint_globals				   = {};
+		vector_t<editor_widget_reflection_dropdown_item_t> _joint_dropdown_items		   = {};
+		vector_t<editor_widget_reflection_dropdown_item_t> _part_dropdown_items			   = {};
+		vector_t<string_t>								   _part_dropdown_names			   = {};
+		vector_t<editor_widget_reflection_fold_state_t>	   _fold_states					   = {};
+		string_t										   _asset_name					   = {};
+		editor_world_handle_t							   _world						   = {};
+		editor_asset_action_listener_v2_handle_t		   _asset_action_listener		   = {};
+		chunk_handle32_t								   _edit_previous_stream		   = {};
+		resource_handle_t								   _preview_skeleton			   = NULL_RESOURCE_HANDLE;
+		sid_t											   _ragdoll_guid				   = NULL_SID;
+		ui::widget_id_t									   _left_pane					   = NULL_WIDGET;
+		ui::widget_id_t									   _right_pane					   = NULL_WIDGET;
+		ui::widget_id_t									   _right_content				   = NULL_WIDGET;
+		vec3f_t											   _drag_plane_point			   = vec3f_t::zero;
+		vec3f_t											   _drag_plane_normal			   = vec3f_t::zero;
+		entity_id_t										   _display_entity				   = NULL_ENTITY_ID;
+		ui::widget_id_t									   _part_list					   = NULL_WIDGET;
+		u32												   _selected_part				   = UINT32_MAX;
+		u32												   _part_button_count			   = 0;
+		f32												   _pane_split					   = 0.68f;
+		bool											   _refresh_pending				   = false;
+		bool											   _simulating					   = false;
+		bool											   _show_mesh					   = true;
+		bool											   _show_skeleton				   = false;
+		bool											   _show_capsules				   = true;
+		bool											   _show_limits					   = true;
 
 		bool _edit_active = false;
 	};

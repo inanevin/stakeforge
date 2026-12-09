@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/common/sfg_exports.hpp"
 #include "core/common/size_definitions.hpp"
+#include "core/common/type_id.hpp"
 
 namespace sfg
 {
@@ -32,15 +33,30 @@ namespace sfg
 	struct physics_collision_mesh_def_t;
 	struct resource_header_t;
 
+	struct SFG_API physics_collision_mesh_cook_config_t
+	{
+		bool optimize_mesh = true;
+	};
+
+	SFG_DEFINE_TYPE_ID(physics_collision_mesh_cook_config_t);
+
+	struct physics_collision_mesh_cook_config_reflection_t
+	{
+		physics_collision_mesh_cook_config_reflection_t();
+	};
+
 	class SFG_API physics_collision_mesh_cooker final
 	{
 	public:
-		static constexpr u32 BLOB_WIRE_VERSION = 0;
+		static constexpr u32 BLOB_WIRE_VERSION	   = 0;
+		static constexpr u32 RAW_BLOB_WIRE_VERSION = 1;
 
 		physics_collision_mesh_cooker() = delete;
 
 		static bool serialize_def_blob(const physics_collision_mesh_def_t& def, ostream_t& stream);
 		static bool deserialize_def_blob(istream_t& stream, physics_collision_mesh_def_t& out);
+		static bool serialize_raw_blob(const physics_collision_mesh_def_t& def, ostream_t& stream);
+		static bool deserialize_raw_blob(istream_t& stream, physics_collision_mesh_def_t& out);
 		static bool cook_from_file(const char* full_path, resource_header_t& out_header, ostream_t& stream);
 		static bool cook_from_def(const physics_collision_mesh_def_t& def, resource_header_t& out_header, ostream_t& stream, bool compress = true);
 	};

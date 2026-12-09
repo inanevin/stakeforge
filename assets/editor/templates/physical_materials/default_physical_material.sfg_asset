@@ -1,7 +1,13 @@
 {
-    "cook_options": "",
+    "cook_options": {},
     "descriptor": 11329774475628636642,
-    "embedded_source": "{\"schema\":\"sfg.schema.physical_material\",\"restitution\":0.0,\"friction\":0.2,\"angular_damping\":0.05,\"linear_damping\":0.05}",
+    "embedded_source": {
+        "angular_damping": 0.05,
+        "friction": 0.2,
+        "linear_damping": 0.05,
+        "restitution": 0.0,
+        "schema": "sfg.schema.physical_material"
+    },
     "guid": 1008,
     "source_guid": 0,
     "thumbnail_guid": 0

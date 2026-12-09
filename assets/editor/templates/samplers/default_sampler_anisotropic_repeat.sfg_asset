@@ -1,7 +1,22 @@
 {
-    "cook_options": "",
+    "cook_options": {},
     "descriptor": 14935628311878820469,
-    "embedded_source": "{\"schema\":\"sfg.schema.texture_sampler\",\"anisotropy\":6,\"min_lod\":0.0,\"max_lod\":16.0,\"lod_bias\":0.0,\"min_filter\":0,\"mag_filter\":0,\"mip_filter\":2,\"address_u\":0,\"address_v\":0,\"address_w\":0,\"border\":0,\"compare\":1,\"use_compare\":false}",
+    "embedded_source": {
+        "address_u": 0,
+        "address_v": 0,
+        "address_w": 0,
+        "anisotropy": 6,
+        "border": 0,
+        "compare": 1,
+        "lod_bias": 0.0,
+        "mag_filter": 0,
+        "max_lod": 16.0,
+        "min_filter": 0,
+        "min_lod": 0.0,
+        "mip_filter": 2,
+        "schema": "sfg.schema.texture_sampler",
+        "use_compare": false
+    },
     "guid": 1019,
     "source_guid": 0,
     "thumbnail_guid": 0

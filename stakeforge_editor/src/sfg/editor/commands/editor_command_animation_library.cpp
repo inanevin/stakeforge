@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/commands/editor_command_animation_library.hpp"
 
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/ui/panels/animation_library/editor_panel_animation_library.hpp"
 
@@ -30,6 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
+#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -65,12 +67,42 @@ namespace sfg
 			return true;
 		}
 
+		bool save_animation_library_asset(editor_panel_animation_library_t& panel)
+		{
+			const sid_t library_guid = panel.get_library_guid();
+
+			if (library_guid == NULL_SID)
+				return false;
+
+			nlohmann::json source = nlohmann::json::object();
+
+			if (!reflection_registry_t::get().type_to_json(type_id_t<animation_library_def_t>::value, &panel.get_library_def(), nullptr, source))
+			{
+				SFG_ERR("failed to serialize animation library asset: {0}", library_guid);
+				return false;
+			}
+
+			source["schema"] = "sfg.schema.animation_library";
+
+			if (!editor_asset_manager_v2_t::get().get_operations().save_embedded_source(library_guid, source.dump()))
+			{
+				SFG_ERR("failed to save animation library asset: {0}", library_guid);
+				return false;
+			}
+
+			return true;
+		}
+
 		bool animation_library_edit_undo(editor_command_system_t& system, editor_command_t& command)
 		{
 			const animation_library_edit_payload_t& payload = system.get_payload_as<animation_library_edit_payload_t>(command);
 			editor_panel_animation_library_t&		panel	= *static_cast<editor_panel_animation_library_t*>(command.user_data);
 
-			return apply_library_stream(system, panel, payload.previous_stream, payload.previous_layer, payload.previous_layer_expanded, payload.previous_state, payload.previous_clip);
+			if (!apply_library_stream(system, panel, payload.previous_stream, payload.previous_layer, payload.previous_layer_expanded, payload.previous_state, payload.previous_clip))
+				return false;
+
+			save_animation_library_asset(panel);
+			return true;
 		}
 
 		bool animation_library_edit_redo(editor_command_system_t& system, editor_command_t& command)
@@ -78,7 +110,11 @@ namespace sfg
 			const animation_library_edit_payload_t& payload = system.get_payload_as<animation_library_edit_payload_t>(command);
 			editor_panel_animation_library_t&		panel	= *static_cast<editor_panel_animation_library_t*>(command.user_data);
 
-			return apply_library_stream(system, panel, payload.post_stream, payload.post_layer, payload.post_layer_expanded, payload.post_state, payload.post_clip);
+			if (!apply_library_stream(system, panel, payload.post_stream, payload.post_layer, payload.post_layer_expanded, payload.post_state, payload.post_clip))
+				return false;
+
+			save_animation_library_asset(panel);
+			return true;
 		}
 
 		bool animation_library_edit_cleanup(editor_command_system_t& system, editor_command_t& command)
@@ -180,9 +216,19 @@ namespace sfg
 		}
 
 		panel._edit_previous_stream = {};
+		save_animation_library_asset(panel);
 		panel.refresh_scene();
 
 		return true;
+	}
+
+	void editor_command_animation_library_edit_t::cancel(editor_panel_animation_library_t& panel)
+	{
+		if (panel._edit_previous_stream.size == 0)
+			return;
+
+		editor_command_system_t::get().get_aux_data().free(panel._edit_previous_stream);
+		panel._edit_previous_stream = {};
 	}
 
 	bool editor_command_animation_library_edit_t::select(editor_panel_animation_library_t& panel, u32 selected_layer, u32 selected_state, u32 selected_clip)

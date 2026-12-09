@@ -21,10 +21,11 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/commands/editor_commands_physical_material.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/editor_command_system.hpp"
 
 #include <sfg/core/common/type_id.hpp>
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
@@ -121,29 +122,19 @@ namespace sfg
 
 		bool apply_physical_material_jsons(editor_command_system_t& system, const editor_command_physical_material_edit_payload_t& payload, chunk_handle32_t jsons_handle)
 		{
-			editor_asset_manager_t& asset_manager		  = editor_asset_manager_t::get();
 			const sid_t*			physical_material_ids = system.get_aux_data().get<sid_t>(payload.physical_material_ids);
 			const chunk_handle32_t* jsons				  = system.get_aux_data().get<chunk_handle32_t>(jsons_handle);
 
-			frame_vector_t<nlohmann::json> embedded_sources = {};
-
+			frame_vector_t<string_t> embedded_sources = {};
 			embedded_sources.reserve(payload.count);
 
 			for (u32 i = 0; i < payload.count; ++i)
 			{
-				const char*	   json_text = system.get_aux_data().get<char>(jsons[i]);
-				nlohmann::json embedded	 = nlohmann::json::parse(json_text, json_text + jsons[i].size, nullptr, false);
-
-				if (embedded.is_discarded())
-				{
-					SFG_ERR("failed to parse physical material edit json for asset {0}", physical_material_ids[i]);
-					return false;
-				}
-
-				embedded_sources.push_back(std::move(embedded));
+				const char* json_text = system.get_aux_data().get<char>(jsons[i]);
+				embedded_sources.emplace_back(json_text, jsons[i].size);
 			}
 
-			return asset_manager.save_and_cook_embedded_assets_async({.data = physical_material_ids, .size = payload.count}, {.data = embedded_sources.data(), .size = embedded_sources.size()});
+			return editor_asset_manager_v2_t::get().get_operations().save_embedded_sources({.data = physical_material_ids, .size = payload.count}, {.data = embedded_sources.data(), .size = embedded_sources.size()});
 		}
 
 		bool physical_material_edit_undo(editor_command_system_t& system, editor_command_t& command)

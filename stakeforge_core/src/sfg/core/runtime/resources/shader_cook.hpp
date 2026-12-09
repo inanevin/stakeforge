@@ -25,6 +25,7 @@ namespace sfg
 	class SFG_API shader_cooker
 	{
 	public:
+		static bool parse_data_definition_from_file(const char* full_path, shader_data_definition_t& out_definition);
 		static bool cook_from_file(const shader_cook_config_t& cfg, const char* full_path, resource_header_t& out_header, ostream_t& stream, shader_data_definition_t& out_definition);
 		static u64	collect_source_tick(const shader_cook_config_t& cfg, const char* full_path);
 		static u64	collect_source_tick(const char* full_path);

@@ -457,6 +457,25 @@ namespace sfg
 		}
 	}
 
+	bool shader_cooker::parse_data_definition_from_file(const char* full_path, shader_data_definition_t& out_definition)
+	{
+		out_definition = {};
+
+		if (full_path == nullptr || full_path[0] == '\0')
+			return false;
+
+		string_t source = file_system_t::read_file_as_string(full_path);
+
+		if (source.empty())
+		{
+			SFG_ERR("failed to read shader source {0}", full_path);
+			return false;
+		}
+
+		strip_utf8_bom(source);
+		return parse_shader_data_definition(source, full_path, out_definition);
+	}
+
 	bool shader_cooker::cook_from_file(const shader_cook_config_t& cfg, const char* full_path, resource_header_t& out_header, ostream_t& stream, shader_data_definition_t& out_definition)
 	{
 		if (cfg.type == shader_type_e::invalid)
