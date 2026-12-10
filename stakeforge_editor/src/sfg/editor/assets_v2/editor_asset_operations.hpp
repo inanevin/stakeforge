@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/span.hpp>
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/memory/gen_pool.hpp>
@@ -41,6 +42,7 @@ namespace sfg
 		deleted,
 		moved,
 		duplicated,
+		cooked,
 	};
 
 	struct SFG_EDITOR_API editor_asset_create_v2_desc_t
@@ -50,6 +52,7 @@ namespace sfg
 		const char* source_extension		  = nullptr;
 		string_t	embedded_source			  = {};
 		string_t	cook_options			  = {};
+		string_t	editor_metadata			  = {};
 		sid_t		parent_folder_guid		  = NULL_SID;
 		sid_t		descriptor				  = NULL_SID;
 		sid_t		source_guid				  = NULL_SID;
@@ -89,8 +92,8 @@ namespace sfg
 		void									 purge_folders();
 		void									 rescan_sources(sid_t parent_folder_guid = NULL_SID, bool recursive = true);
 		void									 purge_sources();
-		void									 rescan_assets(sid_t parent_folder_guid = NULL_SID, bool recursive = true);
-		void									 purge_assets();
+		void									 rescan_assets(sid_t parent_folder_guid = NULL_SID, bool recursive = true, frame_vector_t<sid_t>* out_added = nullptr);
+		void									 purge_assets(frame_vector_t<sid_t>* out_removed = nullptr);
 		bool									 create_folder(sid_t parent_folder_guid, const char* name, sid_t* out_guid = nullptr);
 		bool									 create_asset(const editor_asset_create_v2_desc_t& desc, sid_t* out_guid = nullptr);
 		bool									 delete_folders(span_t<const sid_t> folder_guids);
@@ -103,6 +106,8 @@ namespace sfg
 		bool									 save_embedded_sources(span_t<const sid_t> asset_guids, span_t<const string_t> embedded_sources);
 		bool									 save_cook_options(sid_t asset_guid, const string_t& cook_options);
 		bool									 save_cook_options(span_t<const sid_t> asset_guids, span_t<const string_t> cook_options);
+		bool									 save_editor_metadata(sid_t asset_guid, const string_t& editor_metadata);
+		bool									 save_editor_metadata(span_t<const sid_t> asset_guids, span_t<const string_t> editor_metadata);
 		editor_asset_action_listener_v2_handle_t add_action_listener(editor_asset_action_listener_v2_fn on_assets_action, void* user_data);
 		void									 remove_action_listener(editor_asset_action_listener_v2_handle_t handle);
 		void									 notify_assets_action(editor_asset_action_v2_e action, span_t<const sid_t> asset_guids);
@@ -113,6 +118,7 @@ namespace sfg
 		u32	  count_source_references(sid_t source_guid) const;
 		sid_t generate_unique_guid(sid_t exclude_guid = NULL_SID) const;
 		void  on_assets_action(editor_asset_action_v2_e action, span_t<const sid_t> asset_guids);
+		void  enqueue_cook_for_cookable(span_t<const sid_t> asset_guids) const;
 
 	private:
 		gen_pool_t<editor_asset_action_listener_v2_t, u32, editor_asset_action_listener_v2_tag_t> _action_listeners;

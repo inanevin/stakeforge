@@ -537,6 +537,7 @@ namespace sfg
 			{
 				_file_watch_controller.tick();
 				_asset_manager.process_file_changes(_file_watch_controller.get_changes());
+				editor_asset_manager_v2_t::get().process_file_changes(_file_watch_controller.get_changes());
 				editor_plugin_manager_t::get().process_file_changes(_file_watch_controller.get_changes());
 
 				if (_normal_world_load_pending && editor_plugin_manager_t::get().is_loaded() && editor_plugin_manager_t::get().is_idle())

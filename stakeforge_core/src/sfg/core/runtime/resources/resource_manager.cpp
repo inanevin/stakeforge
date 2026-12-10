@@ -153,13 +153,13 @@ namespace sfg
 		const size_t	   payload_offset = sizeof(resource_header_t) + static_cast<size_t>(header.dependency_count) * sizeof(resource_dependency_t);
 		resource_context_t ctx{*this};
 		resource_entry_t   entry{
-			.hash		  = hash,
-			.source_ticks = header.source_tick,
-			.runtime	  = _memory.allocate_bytes(desc->runtime_size, desc->runtime_alignment),
-			.internals	  = _memory.allocate_bytes(desc->internals_size, desc->internals_alignment),
-			.debug_name	  = _memory.allocate_text(header.debug_name),
-			.ref_count	  = 1,
-			.type		  = type,
+			.hash		 = hash,
+			.fingerprint = header.fingerprint,
+			.runtime	 = _memory.allocate_bytes(desc->runtime_size, desc->runtime_alignment),
+			.internals	 = _memory.allocate_bytes(desc->internals_size, desc->internals_alignment),
+			.debug_name	 = _memory.allocate_text(header.debug_name),
+			.ref_count	 = 1,
+			.type		 = type,
 		};
 
 		_entries.emplace(hash, entry);

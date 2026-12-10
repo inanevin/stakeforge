@@ -90,7 +90,7 @@ namespace sfg
 			return levels;
 		}
 
-		bool cook_from_buffers(const texture_cook_config_t& cfg, texture_buffer_t* buffers, const vec2u16_t& size, u8 channels, u64 source_tick, const char* source_name, resource_header_t& out_header, ostream_t& stream)
+		bool cook_from_buffers(const texture_cook_config_t& cfg, texture_buffer_t* buffers, const vec2u16_t& size, u8 channels, const char* source_name, resource_header_t& out_header, ostream_t& stream)
 		{
 			if (cfg.compression > texture_compression_e::block)
 			{
@@ -117,10 +117,9 @@ namespace sfg
 			texture_header.average_color	= sample_average_color(buffers[0]);
 
 			out_header = {
-				.type		 = resource_type_e::texture,
-				.magic		 = texture_loader_t::WIRE_MAGIC,
-				.version	 = texture_loader_t::WIRE_VERSION,
-				.source_tick = source_tick,
+				.type	 = resource_type_e::texture,
+				.magic	 = texture_loader_t::WIRE_MAGIC,
+				.version = texture_loader_t::WIRE_VERSION,
 			};
 
 			if (cfg.compression != texture_compression_e::png)
@@ -238,10 +237,9 @@ namespace sfg
 
 	bool texture_cooker::cook_from_file(const texture_cook_config_t& cfg, const char* full_path, resource_header_t& out_header, ostream_t& stream)
 	{
-		const u64 source_tick = file_system_t::get_last_modified_ticks(full_path);
-		vec2u16_t size		  = vec2u16_t::zero;
-		u8		  channels	  = 4;
-		void*	  raw_image	  = cfg.compression != texture_compression_e::block && !cfg.force_4_channels ? image_util_t::load_from_file(full_path, size, channels) : image_util_t::load_from_file_ch(full_path, size, 4);
+		vec2u16_t size		= vec2u16_t::zero;
+		u8		  channels	= 4;
+		void*	  raw_image = cfg.compression != texture_compression_e::block && !cfg.force_4_channels ? image_util_t::load_from_file(full_path, size, channels) : image_util_t::load_from_file_ch(full_path, size, 4);
 		if (raw_image == nullptr)
 		{
 			SFG_ERR("failed to load texture source: {0}", full_path);
@@ -255,7 +253,7 @@ namespace sfg
 		buffers[0].row_pitch								 = static_cast<u32>(size.x) * channels;
 		buffers[0].data_size								 = buffers[0].row_pitch * size.y;
 
-		const bool result = cook_from_buffers(cfg, buffers, size, channels, source_tick, full_path, out_header, stream);
+		const bool result = cook_from_buffers(cfg, buffers, size, channels, full_path, out_header, stream);
 		free_texture_buffers(buffers, get_texture_cook_level_count(cfg, size), true);
 		return result;
 	}
@@ -284,7 +282,7 @@ namespace sfg
 		buffers[0].row_pitch								 = static_cast<u32>(cfg.size.x) * 4;
 		buffers[0].data_size								 = static_cast<u32>(expected_size);
 
-		const bool result = cook_from_buffers(cfg, buffers, cfg.size, 4, hashing_t::hash_u64(data.data, data.size), "raw texture data", out_header, stream);
+		const bool result = cook_from_buffers(cfg, buffers, cfg.size, 4, "raw texture data", out_header, stream);
 		free_texture_buffers(buffers, get_texture_cook_level_count(cfg, cfg.size), false);
 		return result;
 	}

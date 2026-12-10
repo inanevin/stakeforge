@@ -33,8 +33,23 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	struct editor_asset_import_callbacks_v2_t;
+	struct resource_header_t;
+	class ostream_t;
 
 	using editor_asset_create_menu_v2_fn = bool (*)(sid_t descriptor, sid_t item_id, sid_t parent_folder_guid, const char* name, void* user_data);
+
+	struct SFG_EDITOR_API editor_asset_cook_context_v2_t
+	{
+		const char*		asset_name		 = nullptr;
+		const char*		source_full_path = nullptr;
+		const string_t* embedded_source	 = nullptr;
+		const string_t* cook_options	 = nullptr;
+		void*			user_data		 = nullptr;
+		sid_t			asset_guid		 = NULL_SID;
+	};
+
+	using editor_asset_cook_v2_fn		 = bool (*)(const editor_asset_cook_context_v2_t& context, resource_header_t& out_header, ostream_t& out_payload);
+	using editor_asset_fingerprint_v2_fn = u64 (*)(const char* source_full_path, const string_t& cook_options, void* user_data);
 
 	struct SFG_EDITOR_API editor_asset_import_context_v2_t
 	{
@@ -72,15 +87,20 @@ namespace sfg
 
 	struct SFG_EDITOR_API editor_asset_descriptor_v2_t
 	{
-		vector_t<editor_asset_create_menu_item_v2_t> create_menu_items = {};
-		editor_asset_create_menu_v2_fn				 on_create_menu	   = nullptr;
-		void*										 create_user_data  = nullptr;
-		vec4f_t										 color			   = {1.0f, 1.0f, 1.0f, 1.0f};
-		sid_t										 asset_type		   = NULL_SID;
-		char										 display_name[64]  = {};
-		char										 extension[64]	   = {}; // without "."
-		u8											 sub_type		   = 0;
-		bool										 file_source	   = false;
+		vector_t<editor_asset_create_menu_item_v2_t> create_menu_items	  = {};
+		editor_asset_create_menu_v2_fn				 on_create_menu		  = nullptr;
+		void*										 create_user_data	  = nullptr;
+		editor_asset_cook_v2_fn						 cook_fn			  = nullptr;
+		editor_asset_fingerprint_v2_fn				 fingerprint_extra_fn = nullptr;
+		void*										 cook_user_data		  = nullptr;
+		vec4f_t										 color				  = {1.0f, 1.0f, 1.0f, 1.0f};
+		sid_t										 asset_type			  = NULL_SID;
+		u32											 wire_version		  = 0;
+		u32											 raw_blob_version	  = 0;
+		char										 display_name[64]	  = {};
+		char										 extension[64]		  = {}; // without "."
+		u8											 sub_type			  = 0;
+		bool										 file_source		  = false;
 	};
 
 	struct SFG_EDITOR_API editor_asset_folder_v2_t
@@ -98,19 +118,38 @@ namespace sfg
 		bool	 is_engine_asset	= false;
 	};
 
+	enum editor_asset_issue_flags_e : u8
+	{
+		editor_asset_issue_none				  = 0,
+		editor_asset_issue_missing_source	  = 1 << 0,
+		editor_asset_issue_missing_dependency = 1 << 1,
+		editor_asset_issue_invalid_data		  = 1 << 2,
+		editor_asset_issue_cook_failed		  = 1 << 3,
+	};
+
 	struct SFG_EDITOR_API editor_asset_runtime_t
 	{
-		string_t relative_path		= {};
-		u64		 fingerprint		= 0;
-		sid_t	 parent_folder_guid = NULL_SID;
-		bool	 is_engine_asset	= false;
+		string_t relative_path		 = {};
+		u64		 fingerprint		 = 0;
+		u64		 pending_fingerprint = 0;
+		sid_t	 parent_folder_guid	 = NULL_SID;
+		u8		 issue_flags		 = editor_asset_issue_none;
+		bool	 is_engine_asset	 = false;
+
+		inline bool is_broken() const
+		{
+			return issue_flags != editor_asset_issue_none;
+		}
 	};
 
 	struct SFG_EDITOR_API editor_asset_v2_t
 	{
+		static constexpr u32 WIRE_VERSION = 1;
+
 		editor_asset_runtime_t runtime		   = {};
 		string_t			   embedded_source = {};
 		string_t			   cook_options	   = {};
+		string_t			   editor_metadata = {};
 		sid_t				   guid			   = NULL_SID;
 		sid_t				   thumbnail_guid  = NULL_SID;
 		sid_t				   source_guid	   = NULL_SID;

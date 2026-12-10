@@ -40,10 +40,9 @@ namespace sfg
 		}
 
 		out_header = {
-			.type		 = resource_type_e::curve,
-			.magic		 = curve_loader_t::WIRE_MAGIC,
-			.version	 = curve_loader_t::WIRE_VERSION,
-			.source_tick = hashing_t::hash_u64(def_stream.get_raw(), def_stream.get_size()),
+			.type	 = resource_type_e::curve,
+			.magic	 = curve_loader_t::WIRE_MAGIC,
+			.version = curve_loader_t::WIRE_VERSION,
 		};
 
 		stream.write_raw(def_stream.get_raw(), def_stream.get_size());

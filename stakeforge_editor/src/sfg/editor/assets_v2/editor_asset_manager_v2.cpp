@@ -21,15 +21,18 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets_v2/editor_asset_cooker_v2.hpp"
 #include "editor/assets_v2/editor_asset_creator_v2.hpp"
 #include "editor/assets_v2/editor_asset_glb_importer_v2.hpp"
+#include "editor/assets_v2/editor_asset_validator_v2.hpp"
 #include "editor/editor_directories.hpp"
+#include "editor/editor_file_watch_controller.hpp"
 #include "editor/editor_project.hpp"
-#include "editor/editor_upgrader.hpp"
 #include "editor/editor_work_controller.hpp"
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
+#include <sfg/core/data/char_util.hpp>
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/istream.hpp>
 #include <sfg/core/data/string_util.hpp>
@@ -37,13 +40,32 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
+#include <sfg/core/runtime/resources/animation.hpp>
 #include <sfg/core/runtime/resources/animation_cook.hpp>
 #include <sfg/core/runtime/resources/animation_def.hpp>
+#include <sfg/core/runtime/resources/animation_library.hpp>
+#include <sfg/core/runtime/resources/audio.hpp>
 #include <sfg/core/runtime/resources/audio_cook.hpp>
+#include <sfg/core/runtime/resources/common_resources.hpp>
+#include <sfg/core/runtime/resources/cubemap.hpp>
 #include <sfg/core/runtime/resources/cubemap_cook.hpp>
+#include <sfg/core/runtime/resources/curve.hpp>
+#include <sfg/core/runtime/resources/font.hpp>
+#include <sfg/core/runtime/resources/material.hpp>
+#include <sfg/core/runtime/resources/mesh.hpp>
 #include <sfg/core/runtime/resources/mesh_cook.hpp>
 #include <sfg/core/runtime/resources/mesh_def.hpp>
+#include <sfg/core/runtime/resources/physical_material.hpp>
+#include <sfg/core/runtime/resources/physics_collision_mesh.hpp>
+#include <sfg/core/runtime/resources/physics_collision_mesh_cook.hpp>
+#include <sfg/core/runtime/resources/prefab.hpp>
+#include <sfg/core/runtime/resources/ragdoll.hpp>
+#include <sfg/core/runtime/resources/shader.hpp>
+#include <sfg/core/runtime/resources/skeleton.hpp>
+#include <sfg/core/runtime/resources/skeleton_def.hpp>
+#include <sfg/core/runtime/resources/texture.hpp>
 #include <sfg/core/runtime/resources/texture_cook.hpp>
+#include <sfg/core/runtime/resources/texture_sampler.hpp>
 #include <sfg/core/serialization/serialization.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
@@ -106,6 +128,72 @@ namespace sfg
 
 			return false;
 		}
+
+		u64 compute_assets_root_seed(const string_t& assets_path)
+		{
+			if (assets_path.empty())
+				return 0;
+
+			string_t normalized = file_system_t::get_absolute_path(assets_path.c_str());
+			file_system_t::fix_path_end_slash(normalized);
+			string_util::to_lower(normalized);
+			return hashing_t::hash_u64(normalized.c_str(), normalized.size());
+		}
+
+		sid_t hash_relative_path_with_seed(u64 root_seed, const string_t& relative_path)
+		{
+			char		 buf[2048] = {};
+			const size_t len	   = relative_path.size() < sizeof(buf) - 1 ? relative_path.size() : sizeof(buf) - 1;
+
+			for (size_t i = 0; i < len; ++i)
+			{
+				const char c = relative_path[i];
+				buf[i]		 = c == '\\' ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+			}
+
+			return hashing_t::hash_u64(root_seed, buf, len);
+		}
+
+		void make_cache_bin_path(const string_t& cache_path, sid_t guid, string_t& out_path)
+		{
+			char  guid_text[32] = {};
+			char* guid_cur		= guid_text;
+
+			if (!char_util::append_u64(guid_cur, guid_text + sizeof(guid_text), guid))
+				SFG_ASSERT(false);
+
+			out_path = cache_path;
+
+			if (!out_path.empty() && out_path.back() != '/' && out_path.back() != '\\')
+				out_path += '/';
+
+			out_path += guid_text;
+			out_path += ".sfg_bin";
+		}
+
+		void delete_cached_asset_files(const string_t& cache_path, sid_t asset_guid, sid_t thumbnail_guid)
+		{
+			if (cache_path.empty())
+				return;
+
+			string_t full_path = {};
+
+			if (asset_guid != NULL_SID)
+			{
+				make_cache_bin_path(cache_path, asset_guid, full_path);
+
+				if (file_system_t::exists(full_path.c_str()))
+					file_system_t::delete_file(full_path.c_str());
+			}
+
+			if (thumbnail_guid != NULL_SID && thumbnail_guid != asset_guid)
+			{
+				make_cache_bin_path(cache_path, thumbnail_guid, full_path);
+
+				if (file_system_t::exists(full_path.c_str()))
+					file_system_t::delete_file(full_path.c_str());
+			}
+		}
 	}
 
 	editor_asset_manager_v2_t& editor_asset_manager_v2_t::get()
@@ -123,12 +211,54 @@ namespace sfg
 		_table_descriptors.reserve(18);
 		_table_import_descriptors.clear();
 		_table_import_descriptors.reserve(8);
+		_assets_path_hash_seed = 0;
 
-		register_descriptor({.color = make_asset_v2_color(64.0f, 177.0f, 255.0f), .asset_type = "audio"_hs, .display_name = "Audio", .extension = "mp3", .file_source = true});
-		register_descriptor({.color = make_asset_v2_color(245.0f, 194.0f, 82.0f), .asset_type = "font"_hs, .display_name = "Font", .extension = "ttf", .file_source = true});
-		register_descriptor({.color = make_asset_v2_color(158.0f, 120.0f, 255.0f), .asset_type = "mesh"_hs, .display_name = "Mesh", .extension = "sfg_mesh", .file_source = true});
-		register_descriptor({.color = make_asset_v2_color(184.0f, 155.0f, 255.0f), .asset_type = "skeleton"_hs, .display_name = "Skeleton", .file_source = false});
-		register_descriptor({.color = make_asset_v2_color(255.0f, 129.0f, 80.0f), .asset_type = "animation"_hs, .display_name = "Animation", .extension = "sfg_anim", .file_source = true});
+		register_descriptor({
+			.cook_fn	  = editor_asset_cooker_v2_t::cook_audio,
+			.color		  = make_asset_v2_color(64.0f, 177.0f, 255.0f),
+			.asset_type	  = "audio"_hs,
+			.wire_version = audio_loader_t::WIRE_VERSION,
+			.display_name = "Audio",
+			.extension	  = "mp3",
+			.file_source  = true,
+		});
+		register_descriptor({
+			.cook_fn	  = editor_asset_cooker_v2_t::cook_font,
+			.color		  = make_asset_v2_color(245.0f, 194.0f, 82.0f),
+			.asset_type	  = "font"_hs,
+			.wire_version = font_loader_t::WIRE_VERSION,
+			.display_name = "Font",
+			.extension	  = "ttf",
+			.file_source  = true,
+		});
+		register_descriptor({
+			.cook_fn		  = editor_asset_cooker_v2_t::cook_mesh,
+			.color			  = make_asset_v2_color(158.0f, 120.0f, 255.0f),
+			.asset_type		  = "mesh"_hs,
+			.wire_version	  = mesh_loader_t::WIRE_VERSION,
+			.raw_blob_version = mesh_cooker::RAW_BLOB_WIRE_VERSION,
+			.display_name	  = "Mesh",
+			.extension		  = "sfg_mesh",
+			.file_source	  = true,
+		});
+		register_descriptor({
+			.cook_fn	  = editor_asset_cooker_v2_t::cook_skeleton,
+			.color		  = make_asset_v2_color(184.0f, 155.0f, 255.0f),
+			.asset_type	  = "skeleton"_hs,
+			.wire_version = skeleton_loader_t::WIRE_VERSION,
+			.display_name = "Skeleton",
+			.file_source  = false,
+		});
+		register_descriptor({
+			.cook_fn		  = editor_asset_cooker_v2_t::cook_animation,
+			.color			  = make_asset_v2_color(255.0f, 129.0f, 80.0f),
+			.asset_type		  = "animation"_hs,
+			.wire_version	  = animation_loader_t::WIRE_VERSION,
+			.raw_blob_version = animation_cooker::RAW_BLOB_WIRE_VERSION,
+			.display_name	  = "Animation",
+			.extension		  = "sfg_anim",
+			.file_source	  = true,
+		});
 		register_descriptor({
 			.create_menu_items =
 				{
@@ -144,8 +274,10 @@ namespace sfg
 				},
 			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
 			.create_user_data = this,
+			.cook_fn		  = editor_asset_cooker_v2_t::cook_material,
 			.color			  = make_asset_v2_color(255.0f, 102.0f, 0.0f),
 			.asset_type		  = "material"_hs,
+			.wire_version	  = material_loader_t::WIRE_VERSION,
 			.display_name	  = "Material",
 			.file_source	  = false,
 		});
@@ -164,15 +296,26 @@ namespace sfg
 					{.title = "Particle Shader", .id = "particle"_hs},
 					{.title = "Custom Shader", .id = "custom"_hs},
 				},
-			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
-			.create_user_data = this,
-			.color			  = make_asset_v2_color(90.0f, 190.0f, 255.0f),
-			.asset_type		  = "shader"_hs,
-			.display_name	  = "Shader",
-			.extension		  = "hlsl",
-			.file_source	  = true,
+			.on_create_menu		  = editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data	  = this,
+			.cook_fn			  = editor_asset_cooker_v2_t::cook_shader,
+			.fingerprint_extra_fn = editor_asset_cooker_v2_t::shader_fingerprint_extra,
+			.color				  = make_asset_v2_color(90.0f, 190.0f, 255.0f),
+			.asset_type			  = "shader"_hs,
+			.wire_version		  = shader_loader_t::WIRE_VERSION,
+			.display_name		  = "Shader",
+			.extension			  = "hlsl",
+			.file_source		  = true,
 		});
-		register_descriptor({.color = make_asset_v2_color(151.0f, 0.0f, 119.0f), .asset_type = "texture"_hs, .display_name = "Texture", .extension = "png;jpg;jpeg", .file_source = true});
+		register_descriptor({
+			.cook_fn	  = editor_asset_cooker_v2_t::cook_texture,
+			.color		  = make_asset_v2_color(151.0f, 0.0f, 119.0f),
+			.asset_type	  = "texture"_hs,
+			.wire_version = texture_loader_t::WIRE_VERSION,
+			.display_name = "Texture",
+			.extension	  = "png;jpg;jpeg",
+			.file_source  = true,
+		});
 		register_descriptor({
 			.create_menu_items =
 				{
@@ -180,8 +323,10 @@ namespace sfg
 				},
 			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
 			.create_user_data = this,
+			.cook_fn		  = editor_asset_cooker_v2_t::cook_texture_sampler,
 			.color			  = make_asset_v2_color(180.0f, 0.0f, 119.0f),
 			.asset_type		  = "texture_sampler"_hs,
+			.wire_version	  = texture_sampler_loader_t::WIRE_VERSION,
 			.display_name	  = "Texture Sampler",
 			.file_source	  = false,
 		});
@@ -192,12 +337,21 @@ namespace sfg
 				},
 			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
 			.create_user_data = this,
+			.cook_fn		  = editor_asset_cooker_v2_t::cook_physical_material,
 			.color			  = make_asset_v2_color(214.0f, 65.0f, 57.0f),
 			.asset_type		  = "physical_material"_hs,
+			.wire_version	  = physical_material_loader_t::WIRE_VERSION,
 			.display_name	  = "Physical Material",
 			.file_source	  = false,
 		});
-		register_descriptor({.color = make_asset_v2_color(107.0f, 210.0f, 132.0f), .asset_type = "prefab"_hs, .display_name = "Prefab", .file_source = false});
+		register_descriptor({
+			.cook_fn	  = editor_asset_cooker_v2_t::cook_prefab,
+			.color		  = make_asset_v2_color(107.0f, 210.0f, 132.0f),
+			.asset_type	  = "prefab"_hs,
+			.wire_version = prefab_loader_t::WIRE_VERSION,
+			.display_name = "Prefab",
+			.file_source  = false,
+		});
 		register_descriptor({
 			.create_menu_items =
 				{
@@ -205,13 +359,32 @@ namespace sfg
 				},
 			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
 			.create_user_data = this,
+			.cook_fn		  = editor_asset_cooker_v2_t::cook_animation_library,
 			.color			  = make_asset_v2_color(245.0f, 118.0f, 182.0f),
 			.asset_type		  = "animation_library"_hs,
+			.wire_version	  = animation_library_loader_t::WIRE_VERSION,
 			.display_name	  = "Animation Library",
 			.file_source	  = false,
 		});
-		register_descriptor({.color = make_asset_v2_color(87.0f, 175.0f, 142.0f), .asset_type = "cubemap"_hs, .display_name = "Cubemap", .extension = "hdr", .file_source = true});
-		register_descriptor({.color = make_asset_v2_color(214.0f, 96.0f, 57.0f), .asset_type = "physics_collision_mesh"_hs, .display_name = "Collision Mesh", .extension = "sfg_col", .file_source = true});
+		register_descriptor({
+			.cook_fn	  = editor_asset_cooker_v2_t::cook_cubemap,
+			.color		  = make_asset_v2_color(87.0f, 175.0f, 142.0f),
+			.asset_type	  = "cubemap"_hs,
+			.wire_version = cubemap_loader_t::WIRE_VERSION,
+			.display_name = "Cubemap",
+			.extension	  = "hdr",
+			.file_source  = true,
+		});
+		register_descriptor({
+			.cook_fn		  = editor_asset_cooker_v2_t::cook_physics_collision_mesh,
+			.color			  = make_asset_v2_color(214.0f, 96.0f, 57.0f),
+			.asset_type		  = "physics_collision_mesh"_hs,
+			.wire_version	  = physics_collision_mesh_loader_t::WIRE_VERSION,
+			.raw_blob_version = physics_collision_mesh_cooker::RAW_BLOB_WIRE_VERSION,
+			.display_name	  = "Collision Mesh",
+			.extension		  = "sfg_col",
+			.file_source	  = true,
+		});
 		register_descriptor({.color = make_asset_v2_color(212.0f, 85.0f, 169.0f), .asset_type = "sprite"_hs, .display_name = "Sprite", .extension = "png", .file_source = true});
 		register_descriptor({
 			.create_menu_items =
@@ -220,8 +393,10 @@ namespace sfg
 				},
 			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
 			.create_user_data = this,
+			.cook_fn		  = editor_asset_cooker_v2_t::cook_curve,
 			.color			  = make_asset_v2_color(235.0f, 89.0f, 102.0f),
 			.asset_type		  = "curve"_hs,
+			.wire_version	  = curve_loader_t::WIRE_VERSION,
 			.display_name	  = "Curve",
 			.file_source	  = false,
 		});
@@ -232,8 +407,10 @@ namespace sfg
 				},
 			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
 			.create_user_data = this,
+			.cook_fn		  = editor_asset_cooker_v2_t::cook_ragdoll,
 			.color			  = make_asset_v2_color(184.0f, 155.0f, 255.0f),
 			.asset_type		  = "ragdoll"_hs,
+			.wire_version	  = ragdoll_loader_t::WIRE_VERSION,
 			.display_name	  = "Ragdoll",
 			.file_source	  = false,
 		});
@@ -296,6 +473,7 @@ namespace sfg
 		_table_folders.clear();
 		_table_sources.clear();
 		_table_assets.clear();
+		_assets_path_hash_seed = 0;
 	}
 
 	void editor_asset_manager_v2_t::tick()
@@ -521,13 +699,13 @@ namespace sfg
 		if (stream.empty() || !mesh_cooker::deserialize_raw_blob(stream, out_def))
 			return false;
 
-		if (!asset->embedded_source.empty())
+		if (!asset->editor_metadata.empty())
 		{
-			const nlohmann::json embedded = nlohmann::json::parse(asset->embedded_source, nullptr, false);
+			const nlohmann::json metadata = nlohmann::json::parse(asset->editor_metadata, nullptr, false);
 
-			if (!embedded.is_discarded() && embedded.is_object() && embedded.contains("preview_materials") && embedded["preview_materials"].is_array())
+			if (!metadata.is_discarded() && metadata.is_object() && metadata.contains("preview_materials") && metadata["preview_materials"].is_array())
 			{
-				for (const nlohmann::json& item : embedded["preview_materials"])
+				for (const nlohmann::json& item : metadata["preview_materials"])
 				{
 					if (item.is_number_unsigned())
 						out_def.preview_materials.push_back(item.get<resource_handle_t>());
@@ -563,24 +741,60 @@ namespace sfg
 		{
 			const nlohmann::json embedded = nlohmann::json::parse(asset->embedded_source, nullptr, false);
 
-			if (!embedded.is_discarded() && embedded.is_object())
+			if (!embedded.is_discarded() && embedded.is_object() && embedded.contains("events") && embedded["events"].is_array())
 			{
-				out_def.preview_mesh	 = embedded.value<resource_handle_t>("preview_mesh", out_def.preview_mesh);
-				out_def.preview_skeleton = embedded.value<resource_handle_t>("preview_skeleton", out_def.preview_skeleton);
-
-				if (embedded.contains("events") && embedded["events"].is_array())
+				for (const nlohmann::json& item : embedded["events"])
 				{
-					for (const nlohmann::json& item : embedded["events"])
-					{
-						if (out_def.event_count >= MAX_CLIP_EVENTS)
-							break;
+					if (out_def.event_count >= MAX_CLIP_EVENTS)
+						break;
 
-						animation_event_def_t ev = {};
+					animation_event_def_t ev = {};
 
-						if (item.is_object() && reflection_registry_t::get().type_from_json(type_id_t<animation_event_def_t>::value, &ev, nullptr, item))
-							out_def.events[out_def.event_count++] = ev;
-					}
+					if (item.is_object() && reflection_registry_t::get().type_from_json(type_id_t<animation_event_def_t>::value, &ev, nullptr, item))
+						out_def.events[out_def.event_count++] = ev;
 				}
+			}
+		}
+
+		if (!asset->editor_metadata.empty())
+		{
+			const nlohmann::json metadata = nlohmann::json::parse(asset->editor_metadata, nullptr, false);
+
+			if (!metadata.is_discarded() && metadata.is_object())
+			{
+				out_def.preview_mesh	 = metadata.value<resource_handle_t>("preview_mesh", out_def.preview_mesh);
+				out_def.preview_skeleton = metadata.value<resource_handle_t>("preview_skeleton", out_def.preview_skeleton);
+			}
+		}
+
+		return true;
+	}
+
+	bool editor_asset_manager_v2_t::load_skeleton_def(sid_t skeleton_guid, skeleton_def_t& out_def) const
+	{
+		out_def = {};
+
+		const editor_asset_v2_t* asset = find_asset(skeleton_guid);
+
+		if (asset == nullptr || asset->descriptor != "skeleton"_hs || asset->embedded_source.empty())
+			return false;
+
+		const nlohmann::json embedded = nlohmann::json::parse(asset->embedded_source, nullptr, false);
+
+		if (embedded.is_discarded() || !embedded.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &out_def, nullptr, embedded))
+		{
+			out_def = {};
+			return false;
+		}
+
+		if (!asset->editor_metadata.empty())
+		{
+			const nlohmann::json metadata = nlohmann::json::parse(asset->editor_metadata, nullptr, false);
+
+			if (!metadata.is_discarded() && metadata.is_object())
+			{
+				out_def.preview_mesh	  = metadata.value<resource_handle_t>("preview_mesh", out_def.preview_mesh);
+				out_def.preview_animation = metadata.value<resource_handle_t>("preview_animation", out_def.preview_animation);
 			}
 		}
 
@@ -621,6 +835,41 @@ namespace sfg
 		_table_assets.erase(asset_it);
 
 		return true;
+	}
+
+	void editor_asset_manager_v2_t::set_asset_fingerprint(sid_t asset_guid, u64 fingerprint)
+	{
+		const auto asset_it = _table_assets.find(asset_guid);
+
+		if (asset_it != _table_assets.end())
+			asset_it->second.runtime.fingerprint = fingerprint;
+	}
+
+	void editor_asset_manager_v2_t::set_asset_pending_fingerprint(sid_t asset_guid, u64 fingerprint)
+	{
+		const auto asset_it = _table_assets.find(asset_guid);
+
+		if (asset_it != _table_assets.end())
+			asset_it->second.runtime.pending_fingerprint = fingerprint;
+	}
+
+	void editor_asset_manager_v2_t::on_asset_cook_finished(sid_t asset_guid, u64 fingerprint, bool success)
+	{
+		const auto asset_it = _table_assets.find(asset_guid);
+
+		if (asset_it == _table_assets.end())
+			return;
+
+		if (success)
+		{
+			asset_it->second.runtime.fingerprint = fingerprint;
+			asset_it->second.runtime.issue_flags &= ~editor_asset_issue_cook_failed;
+		}
+		else
+			asset_it->second.runtime.issue_flags |= editor_asset_issue_cook_failed;
+
+		if (asset_it->second.runtime.pending_fingerprint == fingerprint)
+			asset_it->second.runtime.pending_fingerprint = 0;
 	}
 
 	void editor_asset_manager_v2_t::ensure_default_assets_exist()
@@ -732,28 +981,272 @@ namespace sfg
 
 	bool editor_asset_manager_v2_t::ensure_project_assets(editor_work_context_t& work_context)
 	{
-		work_context.set_progress(0.0f, "Validating project assets");
-
-		if (!editor_upgrader_t::validate_project_assets())
-			return false;
-
-		work_context.set_progress(0.15f, "Ensuring default assets");
+		work_context.set_progress(0.0f, "Ensuring default assets");
 		ensure_default_assets_exist();
 
-		work_context.set_progress(0.35f, "Scanning project assets");
+		work_context.set_progress(0.10f, "Scanning project assets");
 		_operations.purge_folders();
 		_operations.purge_sources();
 		_operations.purge_assets();
 		_operations.rescan_folders();
 		_operations.rescan_sources();
 		_operations.rescan_assets();
+		_assets_path_hash_seed = compute_assets_root_seed(editor_project_t::get()._runtime.assets_path);
 
-		// TODO: clean stale cache binaries
-		// TODO: ensure cooked binaries (missing / stale fingerprint)
+		work_context.set_progress(0.25f, "Upgrading project assets");
+
+		if (!editor_asset_validator_v2_t::upgrade_project_assets(*this))
+			return false;
+
+		work_context.set_progress(0.35f, "Validating project assets");
+		editor_asset_validator_v2_t::validate_project_assets(*this);
+
+		work_context.set_progress(0.42f, "Cleaning orphan cache files");
+		editor_asset_validator_v2_t::prune_orphan_cache_files(*this);
+
+		work_context.set_progress(0.45f, "Checking cached assets");
+		editor_asset_validator_v2_t::cook_stale_project_assets(*this, work_context);
+
+		work_context.set_progress(0.95f, "Project assets ready");
+
 		// TODO: ensure thumbnails
-		// TODO: reimport / source change reconciliation flow
 
 		return true;
+	}
+
+	void editor_asset_manager_v2_t::process_file_changes(span_t<const editor_file_change_t> changes)
+	{
+		if (changes.size == 0)
+			return;
+
+		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
+
+		if (assets_path.empty())
+			return;
+
+		if (_assets_path_hash_seed == 0)
+			_assets_path_hash_seed = compute_assets_root_seed(assets_path);
+
+		const string_t&		  cache_path	= editor_project_t::get()._runtime.cache_path;
+		frame_vector_t<sid_t> guids_to_cook = {};
+		frame_vector_t<sid_t> deleted_guids = {};
+		bool				  needs_rescan	= false;
+		bool				  full_overflow = false;
+
+		const auto push_unique = [](frame_vector_t<sid_t>& list, sid_t guid) {
+			for (const sid_t existing : list)
+			{
+				if (existing == guid)
+					return;
+			}
+
+			list.push_back(guid);
+		};
+
+		const auto check_and_queue_if_stale = [&](const editor_asset_v2_t& asset) {
+			const editor_asset_descriptor_v2_t* descriptor = find_descriptor(asset.descriptor);
+
+			if (descriptor == nullptr || descriptor->cook_fn == nullptr)
+				return;
+
+			string_t source_full_path = {};
+
+			if (descriptor->file_source && !resolve_source_full_path(asset.source_guid, source_full_path))
+				return;
+
+			const u64 expected_fp = editor_asset_cooker_v2_t::compute_cook_fingerprint(*descriptor, source_full_path.c_str(), asset.embedded_source, asset.cook_options);
+
+			if (expected_fp != asset.runtime.fingerprint && expected_fp != asset.runtime.pending_fingerprint)
+				push_unique(guids_to_cook, asset.guid);
+		};
+
+		for (size_t i = 0; i < changes.size; ++i)
+		{
+			const editor_file_change_t& change = changes.data[i];
+
+			if (change.root != editor_file_watch_root_e::assets)
+				continue;
+
+			if (change.path_id == NULL_SID)
+			{
+				full_overflow = true;
+				needs_rescan  = true;
+				continue;
+			}
+
+			editor_asset_v2_t* matched_asset = nullptr;
+
+			for (auto& pair : _table_assets)
+			{
+				if (pair.second.runtime.is_engine_asset || pair.second.runtime.relative_path.empty())
+					continue;
+
+				if (hash_relative_path_with_seed(_assets_path_hash_seed, pair.second.runtime.relative_path) == change.path_id)
+				{
+					matched_asset = &pair.second;
+					break;
+				}
+			}
+
+			if (matched_asset != nullptr)
+			{
+				string_t full_path = assets_path;
+				full_path += matched_asset->runtime.relative_path;
+
+				if (!file_system_t::exists(full_path.c_str()))
+				{
+					const sid_t deleted_guid = matched_asset->guid;
+					const sid_t thumb_guid	 = matched_asset->thumbnail_guid;
+					remove_asset(deleted_guid);
+					delete_cached_asset_files(cache_path, deleted_guid, thumb_guid);
+					push_unique(deleted_guids, deleted_guid);
+					continue;
+				}
+
+				const string_t		 json_text = file_system_t::read_file_as_string(full_path.c_str());
+				const nlohmann::json doc	   = nlohmann::json::parse(json_text, nullptr, false);
+
+				if (doc.is_discarded())
+					continue;
+
+				editor_asset_v2_t reloaded = {};
+
+				try
+				{
+					doc.get_to(reloaded);
+				}
+				catch (const nlohmann::json::exception&)
+				{
+					continue;
+				}
+
+				if (reloaded.guid != matched_asset->guid)
+					continue;
+
+				const bool	was_file_source = is_file_source_asset(*matched_asset);
+				const sid_t old_source		= matched_asset->source_guid;
+
+				matched_asset->embedded_source = std::move(reloaded.embedded_source);
+				matched_asset->cook_options	   = std::move(reloaded.cook_options);
+				matched_asset->editor_metadata = std::move(reloaded.editor_metadata);
+				matched_asset->thumbnail_guid  = reloaded.thumbnail_guid;
+				matched_asset->source_guid	   = reloaded.source_guid;
+				matched_asset->descriptor	   = reloaded.descriptor;
+
+				const bool is_file_source_now = is_file_source_asset(*matched_asset);
+
+				if (was_file_source != is_file_source_now || old_source != matched_asset->source_guid)
+				{
+					if (was_file_source)
+						decrement_source_ref(old_source);
+
+					if (is_file_source_now)
+						increment_source_ref(matched_asset->source_guid);
+				}
+
+				check_and_queue_if_stale(*matched_asset);
+				continue;
+			}
+
+			sid_t matched_source_guid = NULL_SID;
+
+			for (const auto& pair : _table_sources)
+			{
+				if (pair.second.is_engine_asset || pair.second.relative_path.empty())
+					continue;
+
+				if (hash_relative_path_with_seed(_assets_path_hash_seed, pair.second.relative_path) == change.path_id)
+				{
+					matched_source_guid = pair.first;
+					break;
+				}
+			}
+
+			if (matched_source_guid != NULL_SID)
+			{
+				for (const auto& pair : _table_assets)
+				{
+					if (pair.second.source_guid == matched_source_guid)
+						check_and_queue_if_stale(pair.second);
+				}
+
+				continue;
+			}
+
+			const editor_asset_folder_v2_t* matched_folder = nullptr;
+
+			for (const auto& pair : _table_folders)
+			{
+				if (pair.second.is_engine_asset || pair.second.relative_path.empty())
+					continue;
+
+				if (hash_relative_path_with_seed(_assets_path_hash_seed, pair.second.relative_path) == change.path_id)
+				{
+					matched_folder = &pair.second;
+					break;
+				}
+			}
+
+			if (matched_folder != nullptr)
+			{
+				string_t folder_full = assets_path;
+				folder_full += matched_folder->relative_path;
+
+				if (!file_system_t::exists(folder_full.c_str()))
+					needs_rescan = true;
+
+				continue;
+			}
+
+			needs_rescan = true;
+		}
+
+		if (needs_rescan && !_importer.is_importing())
+		{
+			frame_vector_t<sid_t> purged_guids = {};
+			frame_vector_t<sid_t> added_guids  = {};
+
+			_operations.purge_folders();
+			_operations.purge_sources();
+			_operations.purge_assets(&purged_guids);
+			_operations.rescan_folders();
+			_operations.rescan_sources();
+			_operations.rescan_assets(NULL_SID, true, &added_guids);
+
+			for (const sid_t guid : purged_guids)
+				push_unique(deleted_guids, guid);
+
+			for (const sid_t guid : added_guids)
+			{
+				const auto it = _table_assets.find(guid);
+
+				if (it == _table_assets.end())
+					continue;
+
+				if (const editor_asset_descriptor_v2_t* desc = find_descriptor(it->second.descriptor); desc != nullptr && desc->cook_fn != nullptr)
+					it->second.runtime.fingerprint = editor_asset_validator_v2_t::read_cached_fingerprint(cache_path, guid, desc->wire_version);
+
+				check_and_queue_if_stale(it->second);
+			}
+
+			for (const auto& pair : _table_assets)
+			{
+				if (pair.second.runtime.is_engine_asset)
+					continue;
+
+				if (full_overflow || pair.second.descriptor == "shader"_hs)
+					check_and_queue_if_stale(pair.second);
+			}
+
+			if (!added_guids.empty())
+				_operations.notify_assets_action(editor_asset_action_v2_e::created, {.data = added_guids.data(), .size = added_guids.size()});
+		}
+
+		if (!deleted_guids.empty())
+			_operations.notify_assets_action(editor_asset_action_v2_e::deleted, {.data = deleted_guids.data(), .size = deleted_guids.size()});
+
+		if (!guids_to_cook.empty())
+			_importer.enqueue_cook({.data = guids_to_cook.data(), .size = guids_to_cook.size()});
 	}
 
 	bool editor_asset_manager_v2_t::is_file_source_asset(const editor_asset_v2_t& asset) const

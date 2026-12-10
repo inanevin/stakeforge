@@ -106,7 +106,7 @@ namespace sfg
 			if (header.magic != expected.magic || header.version != expected.version)
 				return false;
 
-			if (header.source_tick != expected.source_tick)
+			if (header.fingerprint != expected.fingerprint)
 				return false;
 
 			return true;
@@ -264,7 +264,7 @@ namespace sfg
 					.type		 = resource_type_e::prefab,
 					.magic		 = prefab_loader_t::WIRE_MAGIC,
 					.version	 = prefab_loader_t::WIRE_VERSION,
-					.source_tick = file_system_t::get_last_modified_ticks(full_path),
+					.fingerprint = file_system_t::get_last_modified_ticks(full_path),
 				};
 
 				stream << prefab_source;
@@ -353,7 +353,7 @@ namespace sfg
 					return false;
 				}
 
-				expected.source_tick = shader_cooker::collect_source_tick(cfg, source_path.c_str());
+				expected.fingerprint = shader_cooker::collect_source_tick(cfg, source_path.c_str());
 			}
 			else if (entry.type == resource_type_e::material)
 			{
@@ -361,7 +361,7 @@ namespace sfg
 
 				entry.config.get_to(def);
 
-				if (!material_cooker::collect_source_tick(def, expected.source_tick))
+				if (!material_cooker::collect_source_tick(def, expected.fingerprint))
 				{
 					SFG_ERR("failed to collect material source tick for {0}", entry.path.c_str());
 					return false;
@@ -385,7 +385,7 @@ namespace sfg
 					return false;
 				}
 
-				expected.source_tick = hashing_t::hash_u64(def_stream.get_raw(), def_stream.get_size());
+				expected.fingerprint = hashing_t::hash_u64(def_stream.get_raw(), def_stream.get_size());
 			}
 			else if (entry.type == resource_type_e::texture_sampler)
 			{
@@ -405,7 +405,7 @@ namespace sfg
 					return false;
 				}
 
-				expected.source_tick = hashing_t::hash_u64(desc_stream.get_raw(), desc_stream.get_size());
+				expected.fingerprint = hashing_t::hash_u64(desc_stream.get_raw(), desc_stream.get_size());
 			}
 			else if (entry.type == resource_type_e::curve)
 			{
@@ -425,10 +425,10 @@ namespace sfg
 					return false;
 				}
 
-				expected.source_tick = hashing_t::hash_u64(def_stream.get_raw(), def_stream.get_size());
+				expected.fingerprint = hashing_t::hash_u64(def_stream.get_raw(), def_stream.get_size());
 			}
 			else
-				expected.source_tick = file_system_t::get_last_modified_ticks(source_path.c_str());
+				expected.fingerprint = file_system_t::get_last_modified_ticks(source_path.c_str());
 
 			const bool cache_ok = is_cached_file_ok(params.cache_dir.c_str(), sid, expected);
 

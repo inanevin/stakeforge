@@ -30,6 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	class editor_asset_manager_v2_t;
+	class editor_work_context_t;
 	struct material_def_t;
 
 	class SFG_EDITOR_API editor_asset_validator_v2_t final
@@ -40,6 +41,11 @@ namespace sfg
 		editor_asset_validator_v2_t(const editor_asset_validator_v2_t&)			   = delete;
 		editor_asset_validator_v2_t& operator=(const editor_asset_validator_v2_t&) = delete;
 
+		static bool upgrade_project_assets(editor_asset_manager_v2_t& manager);
+		static u32	validate_project_assets(editor_asset_manager_v2_t& manager);
+		static u32	prune_orphan_cache_files(const editor_asset_manager_v2_t& manager);
+		static u32	cook_stale_project_assets(editor_asset_manager_v2_t& manager, editor_work_context_t& work_context);
+		static u64	read_cached_fingerprint(const string_t& cache_path, sid_t guid, u32 expected_wire_version);
 		static bool resolve_shader_source_full_path(const editor_asset_manager_v2_t& manager, sid_t shader_guid, string_t& out_full_path);
 		static bool validate_material_def_with_shader_path(const char* shader_source_full_path, material_def_t& in_out_material);
 		static bool validate_material_def(const editor_asset_manager_v2_t& manager, material_def_t& in_out_material);

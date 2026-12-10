@@ -139,11 +139,11 @@ namespace sfg
 			return true;
 		}
 
-		texture_stream_result_t load_texture_stream_result(sid_t hash, u64 source_ticks, resource_file_system_t& rfs, size_t resource_payload_offset)
+		texture_stream_result_t load_texture_stream_result(sid_t hash, u64 fingerprint, resource_file_system_t& rfs, size_t resource_payload_offset)
 		{
 			texture_stream_result_t result = {};
 			result.hash					   = hash;
-			result.source_ticks			   = source_ticks;
+			result.fingerprint			   = fingerprint;
 
 			ostream_t file_stream = {};
 
@@ -309,7 +309,7 @@ namespace sfg
 		const bool enqueued = _pending_requests.enqueue({
 			.payload_offset = payload_offset,
 			.hash			= entry.hash,
-			.source_ticks	= entry.source_ticks,
+			.fingerprint	= entry.fingerprint,
 		});
 
 		SFG_ASSERT(enqueued);
@@ -336,7 +336,7 @@ namespace sfg
 				if (request.type == request_type_e::stop)
 					return;
 
-				texture_stream_result_t result	 = load_result(request.hash, request.source_ticks, *_resource_file_system, request.payload_offset);
+				texture_stream_result_t result	 = load_result(request.hash, request.fingerprint, *_resource_file_system, request.payload_offset);
 				const bool				enqueued = _results.enqueue(std::move(result));
 
 				SFG_ASSERT(enqueued);
@@ -344,9 +344,9 @@ namespace sfg
 		}
 	}
 
-	texture_stream_result_t texture_streamer_t::load_result(sid_t hash, u64 source_ticks, resource_file_system_t& rfs, size_t payload_offset)
+	texture_stream_result_t texture_streamer_t::load_result(sid_t hash, u64 fingerprint, resource_file_system_t& rfs, size_t payload_offset)
 	{
-		return load_texture_stream_result(hash, source_ticks, rfs, payload_offset);
+		return load_texture_stream_result(hash, fingerprint, rfs, payload_offset);
 	}
 
 	void texture_streamer_t::release_result(texture_stream_result_t& result)
@@ -360,7 +360,7 @@ namespace sfg
 		while (_results.try_dequeue(result))
 		{
 			const resource_entry_t* entry = resource_manager.find_entry(result.hash);
-			if (entry == nullptr || entry->type != resource_type_e::texture || entry->source_ticks != result.source_ticks || entry->ref_count == 0)
+			if (entry == nullptr || entry->type != resource_type_e::texture || entry->fingerprint != result.fingerprint || entry->ref_count == 0)
 			{
 				release_stream_result(result);
 				continue;

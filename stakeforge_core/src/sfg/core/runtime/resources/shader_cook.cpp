@@ -713,10 +713,9 @@ namespace sfg
 		const u8 pso_variant_count	   = static_cast<u8>(psos.size());
 
 		out_header = {
-			.type		 = resource_type_e::shader,
-			.magic		 = shader_loader_t::WIRE_MAGIC,
-			.version	 = shader_loader_t::WIRE_VERSION,
-			.source_tick = collect_source_tick(cfg, full_path),
+			.type	 = resource_type_e::shader,
+			.magic	 = shader_loader_t::WIRE_MAGIC,
+			.version = shader_loader_t::WIRE_VERSION,
 		};
 
 		ostream_t payload = {};

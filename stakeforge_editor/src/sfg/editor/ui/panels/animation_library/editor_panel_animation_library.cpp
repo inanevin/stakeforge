@@ -509,18 +509,9 @@ namespace sfg
 			return;
 		}
 
-		const editor_asset_v2_t* skeleton_asset = editor_asset_manager_v2_t::get().find_asset(_library.skeleton);
+		skeleton_def_t skeleton = {};
 
-		if (skeleton_asset == nullptr || skeleton_asset->descriptor != "skeleton"_hs || skeleton_asset->embedded_source.empty())
-		{
-			clear_preview_scene();
-			return;
-		}
-
-		const nlohmann::json skeleton_source = nlohmann::json::parse(skeleton_asset->embedded_source, nullptr, false);
-		skeleton_def_t		 skeleton		 = {};
-
-		if (skeleton_source.is_discarded() || !skeleton_source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &skeleton, nullptr, skeleton_source))
+		if (!editor_asset_manager_v2_t::get().load_skeleton_def(_library.skeleton, skeleton))
 		{
 			SFG_ERR("failed to read preview skeleton: {0}", _library.skeleton);
 			clear_preview_scene();
@@ -671,14 +662,11 @@ namespace sfg
 		_mask_items.push_back({.text = "None", .value = NULL_SID});
 		_has_skeleton = false;
 
-		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(_library.skeleton);
-
-		if (asset != nullptr && asset->descriptor == "skeleton"_hs && !asset->embedded_source.empty())
+		if (_library.skeleton != NULL_RESOURCE_HANDLE)
 		{
-			skeleton_def_t		 skeleton = {};
-			const nlohmann::json source	  = nlohmann::json::parse(asset->embedded_source, nullptr, false);
+			skeleton_def_t skeleton = {};
 
-			if (!source.is_discarded() && source.is_object() && reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &skeleton, nullptr, source))
+			if (editor_asset_manager_v2_t::get().load_skeleton_def(_library.skeleton, skeleton))
 			{
 				_has_skeleton = true;
 				_mask_names.reserve(skeleton.masks.size());

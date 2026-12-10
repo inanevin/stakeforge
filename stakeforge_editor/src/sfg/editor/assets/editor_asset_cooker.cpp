@@ -98,11 +98,6 @@ namespace sfg
 				resolved_asset_name = display_name;
 
 			header.set_debug_name(resolved_asset_name.c_str());
-			if (asset.source_type == editor_asset_source_type_e::file || asset.source_type == editor_asset_source_type_e::file_blob)
-			{
-				const string_t source_full_path = editor_asset_path_t::get_source_full_path(editor_project_t::get()._runtime.assets_path.c_str(), asset);
-				header.file_source_ticks		= file_system_t::get_last_modified_ticks(source_full_path.c_str());
-			}
 
 			ostream_t stream = header.make_stream(payload);
 			if (!serializer_t::save_to_file_atomic(cache_path.c_str(), stream))
@@ -210,7 +205,7 @@ namespace sfg
 		if (asset.source_type == editor_asset_source_type_e::file || asset.source_type == editor_asset_source_type_e::file_blob)
 		{
 			const string_t source_full_path = editor_asset_path_t::get_source_full_path(editor_project_t::get()._runtime.assets_path.c_str(), asset);
-			return header.file_source_ticks == file_system_t::get_last_modified_ticks(source_full_path.c_str());
+			return header.fingerprint == file_system_t::get_last_modified_ticks(source_full_path.c_str());
 		}
 
 		return true;
@@ -710,7 +705,7 @@ namespace sfg
 			.type		 = resource_type_e::prefab,
 			.magic		 = prefab_loader_t::WIRE_MAGIC,
 			.version	 = prefab_loader_t::WIRE_VERSION,
-			.source_tick = hashing_t::hash_u64(reinterpret_cast<const u8*>(prefab_source.data()), prefab_source.size()),
+			.fingerprint = hashing_t::hash_u64(reinterpret_cast<const u8*>(prefab_source.data()), prefab_source.size()),
 		};
 
 		ostream_t stream = {};

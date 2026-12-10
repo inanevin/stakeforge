@@ -802,17 +802,7 @@ namespace sfg
 		_selected_joint = SKELETON_JOINT_NO_PARENT;
 
 		if (_data.target_skeleton != NULL_RESOURCE_HANDLE)
-		{
-			const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(_data.target_skeleton);
-
-			if (asset != nullptr && asset->descriptor == "skeleton"_hs && !asset->embedded_source.empty())
-			{
-				const nlohmann::json embedded_source = nlohmann::json::parse(asset->embedded_source, nullptr, false);
-
-				if (embedded_source.is_discarded() || !embedded_source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &_preview_skeleton, nullptr, embedded_source))
-					_preview_skeleton = {};
-			}
-		}
+			editor_asset_manager_v2_t::get().load_skeleton_def(_data.target_skeleton, _preview_skeleton);
 
 		refresh_joint_rows();
 	}

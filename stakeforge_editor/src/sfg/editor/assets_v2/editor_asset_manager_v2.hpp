@@ -33,7 +33,9 @@ namespace sfg
 {
 	class editor_work_context_t;
 	struct animation_def_t;
+	struct editor_file_change_t;
 	struct mesh_def_t;
+	struct skeleton_def_t;
 
 	class SFG_EDITOR_API editor_asset_manager_v2_t final
 	{
@@ -64,8 +66,12 @@ namespace sfg
 		void upsert_source(sid_t source_guid, const string_t& relative_path, sid_t parent_folder_guid, bool is_engine_asset);
 		bool insert_asset(editor_asset_v2_t asset);
 		bool remove_asset(sid_t asset_guid);
+		void set_asset_fingerprint(sid_t asset_guid, u64 fingerprint);
+		void set_asset_pending_fingerprint(sid_t asset_guid, u64 fingerprint);
+		void on_asset_cook_finished(sid_t asset_guid, u64 fingerprint, bool success);
 		void ensure_default_assets_exist();
 		bool ensure_project_assets(editor_work_context_t& work_context);
+		void process_file_changes(span_t<const editor_file_change_t> changes);
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -126,9 +132,11 @@ namespace sfg
 		bool									   resolve_source_full_path(sid_t source_guid, string_t& out_full_path) const;
 		bool									   load_mesh_def(sid_t mesh_guid, mesh_def_t& out_def) const;
 		bool									   load_animation_def(sid_t animation_guid, animation_def_t& out_def) const;
+		bool									   load_skeleton_def(sid_t skeleton_guid, skeleton_def_t& out_def) const;
 
 	private:
 		friend class editor_asset_operations_t;
+		friend class editor_asset_validator_v2_t;
 
 		bool is_file_source_asset(const editor_asset_v2_t& asset) const;
 		void increment_source_ref(sid_t source_guid);
@@ -142,5 +150,6 @@ namespace sfg
 		hash_map_t<sid_t, editor_asset_folder_v2_t>			   _table_folders;
 		hash_map_t<sid_t, editor_asset_source_v2_t>			   _table_sources;
 		hash_map_t<sid_t, editor_asset_v2_t>				   _table_assets;
+		u64													   _assets_path_hash_seed = 0;
 	};
 }

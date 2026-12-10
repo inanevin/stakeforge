@@ -38,8 +38,7 @@ namespace sfg
 		stream.write_raw(reinterpret_cast<const u8*>(debug_name), sizeof(debug_name));
 		stream << type;
 		stream << magic << version;
-		stream << source_tick;
-		stream << file_source_ticks;
+		stream << fingerprint;
 		stream << dependency_count;
 	}
 
@@ -48,8 +47,7 @@ namespace sfg
 		stream.read_to_raw(reinterpret_cast<u8*>(debug_name), sizeof(debug_name));
 		stream >> type;
 		stream >> magic >> version;
-		stream >> source_tick;
-		stream >> file_source_ticks;
+		stream >> fingerprint;
 		stream >> dependency_count;
 	}
 

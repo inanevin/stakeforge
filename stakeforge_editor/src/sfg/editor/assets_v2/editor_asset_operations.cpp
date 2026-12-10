@@ -471,7 +471,7 @@ namespace sfg
 		}
 	}
 
-	void editor_asset_operations_t::rescan_assets(sid_t parent_folder_guid, bool recursive)
+	void editor_asset_operations_t::rescan_assets(sid_t parent_folder_guid, bool recursive, frame_vector_t<sid_t>* out_added)
 	{
 		SFG_ASSERT(_manager != nullptr);
 
@@ -548,14 +548,17 @@ namespace sfg
 				return;
 			}
 
+			const sid_t inserted_guid		 = asset.guid;
 			asset.runtime.relative_path		 = std::move(relative_path);
 			asset.runtime.parent_folder_guid = parent_guid;
 			asset.runtime.is_engine_asset	 = false;
-			_manager->insert_asset(std::move(asset));
+
+			if (_manager->insert_asset(std::move(asset)) && out_added != nullptr)
+				out_added->push_back(inserted_guid);
 		});
 	}
 
-	void editor_asset_operations_t::purge_assets()
+	void editor_asset_operations_t::purge_assets(frame_vector_t<sid_t>* out_removed)
 	{
 		SFG_ASSERT(_manager != nullptr);
 
@@ -579,10 +582,15 @@ namespace sfg
 
 			if (it->second.runtime.relative_path.empty() || !file_system_t::exists(full_path.c_str()) || file_system_t::is_directory(full_path.c_str()))
 			{
+				const sid_t removed_guid = it->first;
+
 				if (_manager->is_file_source_asset(it->second))
 					_manager->decrement_source_ref(it->second.source_guid);
 
 				it = _manager->_table_assets.erase(it);
+
+				if (out_removed != nullptr)
+					out_removed->push_back(removed_guid);
 			}
 			else
 				++it;
@@ -930,6 +938,7 @@ namespace sfg
 		asset.descriptor				 = desc.descriptor;
 		asset.embedded_source			 = desc.embedded_source;
 		asset.cook_options				 = desc.cook_options;
+		asset.editor_metadata			 = desc.editor_metadata;
 		asset.runtime.relative_path		 = std::move(asset_rel);
 		asset.runtime.parent_folder_guid = desc.parent_folder_guid;
 		asset.runtime.fingerprint		 = 0;
@@ -965,6 +974,7 @@ namespace sfg
 			*out_guid = created_guid;
 
 		on_assets_action(editor_asset_action_v2_e::created, {.data = &created_guid, .size = 1});
+		enqueue_cook_for_cookable({.data = &created_guid, .size = 1});
 
 		return true;
 	}
@@ -1292,7 +1302,10 @@ namespace sfg
 		}
 
 		if (!duplicated_guids.empty())
+		{
 			on_assets_action(editor_asset_action_v2_e::duplicated, {.data = duplicated_guids.data(), .size = duplicated_guids.size()});
+			enqueue_cook_for_cookable({.data = duplicated_guids.data(), .size = duplicated_guids.size()});
+		}
 
 		return all_duplicated;
 	}
@@ -1711,7 +1724,10 @@ namespace sfg
 		}
 
 		if (!duplicated_asset_guids.empty())
+		{
 			on_assets_action(editor_asset_action_v2_e::duplicated, {.data = duplicated_asset_guids.data(), .size = duplicated_asset_guids.size()});
+			enqueue_cook_for_cookable({.data = duplicated_asset_guids.data(), .size = duplicated_asset_guids.size()});
+		}
 
 		return all_duplicated;
 	}
@@ -1733,8 +1749,10 @@ namespace sfg
 		if (assets_path.empty())
 			return false;
 
-		bool	 all_saved = true;
-		string_t full_path = {};
+		bool				  all_saved	  = true;
+		string_t			  full_path	  = {};
+		frame_vector_t<sid_t> saved_guids = {};
+		saved_guids.reserve(asset_guids.size);
 
 		for (size_t i = 0; i < asset_guids.size; ++i)
 		{
@@ -1764,6 +1782,9 @@ namespace sfg
 				continue;
 			}
 
+			if (asset.embedded_source == embedded_sources.data[i])
+				continue;
+
 			const string_t previous_embedded = asset.embedded_source;
 			asset.embedded_source			 = embedded_sources.data[i];
 
@@ -1776,7 +1797,12 @@ namespace sfg
 				all_saved			  = false;
 				continue;
 			}
+
+			saved_guids.push_back(asset_guid);
 		}
+
+		if (!saved_guids.empty())
+			enqueue_cook_for_cookable({.data = saved_guids.data(), .size = saved_guids.size()});
 
 		return all_saved;
 	}
@@ -1798,8 +1824,10 @@ namespace sfg
 		if (assets_path.empty())
 			return false;
 
-		bool	 all_saved = true;
-		string_t full_path = {};
+		bool				  all_saved	  = true;
+		string_t			  full_path	  = {};
+		frame_vector_t<sid_t> saved_guids = {};
+		saved_guids.reserve(asset_guids.size);
 
 		for (size_t i = 0; i < asset_guids.size; ++i)
 		{
@@ -1829,6 +1857,9 @@ namespace sfg
 				continue;
 			}
 
+			if (asset.cook_options == cook_options.data[i])
+				continue;
+
 			const string_t previous_options = asset.cook_options;
 			asset.cook_options				= cook_options.data[i];
 
@@ -1841,8 +1872,108 @@ namespace sfg
 				all_saved		   = false;
 				continue;
 			}
+
+			saved_guids.push_back(asset_guid);
+		}
+
+		if (!saved_guids.empty())
+			enqueue_cook_for_cookable({.data = saved_guids.data(), .size = saved_guids.size()});
+
+		return all_saved;
+	}
+
+	bool editor_asset_operations_t::save_editor_metadata(sid_t asset_guid, const string_t& editor_metadata)
+	{
+		return save_editor_metadata({.data = &asset_guid, .size = 1}, {.data = &editor_metadata, .size = 1});
+	}
+
+	bool editor_asset_operations_t::save_editor_metadata(span_t<const sid_t> asset_guids, span_t<const string_t> editor_metadata)
+	{
+		SFG_ASSERT(_manager != nullptr);
+
+		if (asset_guids.size == 0 || asset_guids.size != editor_metadata.size)
+			return false;
+
+		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
+
+		if (assets_path.empty())
+			return false;
+
+		bool	 all_saved = true;
+		string_t full_path = {};
+
+		for (size_t i = 0; i < asset_guids.size; ++i)
+		{
+			const sid_t asset_guid = asset_guids.data[i];
+			const auto	it		   = _manager->_table_assets.find(asset_guid);
+
+			if (it == _manager->_table_assets.end())
+			{
+				SFG_ERR("cannot save editor metadata for missing v2 asset {0}", asset_guid);
+				all_saved = false;
+				continue;
+			}
+
+			editor_asset_v2_t& asset = it->second;
+
+			if (asset.runtime.is_engine_asset)
+			{
+				SFG_WARN("cannot modify engine asset {0}", asset.runtime.relative_path);
+				all_saved = false;
+				continue;
+			}
+
+			if (asset.runtime.relative_path.empty())
+			{
+				SFG_ERR("cannot save editor metadata for v2 asset {0} with empty path", asset_guid);
+				all_saved = false;
+				continue;
+			}
+
+			if (asset.editor_metadata == editor_metadata.data[i])
+				continue;
+
+			const string_t previous_metadata = asset.editor_metadata;
+			asset.editor_metadata			 = editor_metadata.data[i];
+
+			full_path = assets_path;
+			full_path += asset.runtime.relative_path;
+
+			if (!write_asset_v2_file(full_path.c_str(), asset))
+			{
+				asset.editor_metadata = previous_metadata;
+				all_saved			  = false;
+				continue;
+			}
 		}
 
 		return all_saved;
+	}
+
+	void editor_asset_operations_t::enqueue_cook_for_cookable(span_t<const sid_t> asset_guids) const
+	{
+		SFG_ASSERT(_manager != nullptr);
+
+		if (asset_guids.size == 0)
+			return;
+
+		frame_vector_t<sid_t> cookable_guids = {};
+		cookable_guids.reserve(asset_guids.size);
+
+		for (size_t i = 0; i < asset_guids.size; ++i)
+		{
+			const editor_asset_v2_t* asset = _manager->find_asset(asset_guids.data[i]);
+
+			if (asset == nullptr)
+				continue;
+
+			const editor_asset_descriptor_v2_t* descriptor = _manager->find_descriptor(asset->descriptor);
+
+			if (descriptor != nullptr && descriptor->cook_fn != nullptr)
+				cookable_guids.push_back(asset->guid);
+		}
+
+		if (!cookable_guids.empty())
+			_manager->get_importer().enqueue_cook({.data = cookable_guids.data(), .size = cookable_guids.size()});
 	}
 }

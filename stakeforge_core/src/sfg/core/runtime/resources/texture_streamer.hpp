@@ -39,7 +39,7 @@ namespace sfg
 	struct texture_stream_result_t
 	{
 		sid_t			 hash							  = 0;
-		u64				 source_ticks					  = 0;
+		u64				 fingerprint					  = 0;
 		texture_buffer_t mips[texture_loader_t::MAX_MIPS] = {};
 		texture_header_t header							  = {};
 		bool			 success						  = false;
@@ -57,7 +57,7 @@ namespace sfg
 		void						   uninit();
 		void						   enqueue(resource_entry_t& entry, size_t payload_offset);
 		void						   flush_completed(resource_manager_t& resource_manager);
-		static texture_stream_result_t load_result(sid_t hash, u64 source_ticks, resource_file_system_t& rfs, size_t payload_offset);
+		static texture_stream_result_t load_result(sid_t hash, u64 fingerprint, resource_file_system_t& rfs, size_t payload_offset);
 		static void					   release_result(texture_stream_result_t& result);
 
 	private:
@@ -71,7 +71,7 @@ namespace sfg
 		{
 			size_t		   payload_offset = 0;
 			sid_t		   hash			  = 0;
-			u64			   source_ticks	  = 0;
+			u64			   fingerprint	  = 0;
 			request_type_e type			  = request_type_e::load;
 		};
 

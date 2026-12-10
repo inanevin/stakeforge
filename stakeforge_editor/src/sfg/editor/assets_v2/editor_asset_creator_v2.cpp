@@ -318,19 +318,11 @@ namespace sfg
 		if (skeleton_asset == nullptr || skeleton_asset->descriptor != "skeleton"_hs)
 			return false;
 
-		const nlohmann::json source = nlohmann::json::parse(skeleton_asset->embedded_source, nullptr, false);
-
-		if (source.is_discarded())
-		{
-			SFG_ERR("failed to parse skeleton embedded source for asset {0}", skeleton_guid);
-			return false;
-		}
-
 		skeleton_def_t skeleton = {};
 		ragdoll_def_t  ragdoll	= {};
 		ragdoll.target_skeleton = skeleton_guid;
 
-		if (!reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &skeleton, nullptr, source) || !editor_ragdoll_util_t::generate(skeleton, ragdoll))
+		if (!manager.load_skeleton_def(skeleton_guid, skeleton) || !editor_ragdoll_util_t::generate(skeleton, ragdoll))
 		{
 			SFG_ERR("failed to generate ragdoll definition from skeleton {0}", skeleton_guid);
 			return false;

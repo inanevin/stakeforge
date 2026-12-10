@@ -176,10 +176,9 @@ namespace sfg
 		};
 
 		out_header = {
-			.type		 = resource_type_e::sprite,
-			.magic		 = sprite_loader_t::WIRE_MAGIC,
-			.version	 = sprite_loader_t::WIRE_VERSION,
-			.source_tick = file_system_t::get_last_modified_ticks(full_path),
+			.type	 = resource_type_e::sprite,
+			.magic	 = sprite_loader_t::WIRE_MAGIC,
+			.version = sprite_loader_t::WIRE_VERSION,
 		};
 
 		stream << sprite_header;

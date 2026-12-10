@@ -30,12 +30,14 @@ namespace sfg
 	{
 		nlohmann::json embedded_source = asset.embedded_source.empty() ? nlohmann::json(nullptr) : nlohmann::json::parse(asset.embedded_source, nullptr, false);
 		nlohmann::json cook_options	   = asset.cook_options.empty() ? nlohmann::json::object() : nlohmann::json::parse(asset.cook_options, nullptr, false);
+		nlohmann::json editor_metadata = asset.editor_metadata.empty() ? nlohmann::json(nullptr) : nlohmann::json::parse(asset.editor_metadata, nullptr, false);
 
-		if (embedded_source.is_discarded() || cook_options.is_discarded())
-			throw nlohmann::json::type_error::create(302, "invalid v2 asset embedded_source or cook_options JSON", &j);
+		if (embedded_source.is_discarded() || cook_options.is_discarded() || editor_metadata.is_discarded())
+			throw nlohmann::json::type_error::create(302, "invalid v2 asset embedded_source, cook_options, or editor_metadata JSON", &j);
 
 		j["embedded_source"] = std::move(embedded_source);
 		j["cook_options"]	 = std::move(cook_options);
+		j["editor_metadata"] = std::move(editor_metadata);
 		j["guid"]			 = asset.guid;
 		j["thumbnail_guid"]	 = asset.thumbnail_guid;
 		j["source_guid"]	 = asset.source_guid;
@@ -46,9 +48,11 @@ namespace sfg
 	{
 		const nlohmann::json embedded_source = j.value<nlohmann::json>("embedded_source", nlohmann::json(nullptr));
 		const nlohmann::json cook_options	 = j.value<nlohmann::json>("cook_options", nlohmann::json::object());
+		const nlohmann::json editor_metadata = j.value<nlohmann::json>("editor_metadata", nlohmann::json(nullptr));
 
 		asset.embedded_source = embedded_source.is_null() ? string_t{} : string_t(embedded_source.dump());
 		asset.cook_options	  = cook_options.is_null() ? string_t{} : string_t(cook_options.dump());
+		asset.editor_metadata = editor_metadata.is_null() ? string_t{} : string_t(editor_metadata.dump());
 		asset.guid			  = j.value<sid_t>("guid", NULL_SID);
 		asset.thumbnail_guid  = j.value<sid_t>("thumbnail_guid", NULL_SID);
 		asset.source_guid	  = j.value<sid_t>("source_guid", NULL_SID);

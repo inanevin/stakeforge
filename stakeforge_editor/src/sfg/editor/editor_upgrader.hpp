@@ -42,7 +42,6 @@ namespace sfg
 
 		static bool validate_editor_settings();
 		static void validate_project_file(nlohmann::json& json);
-		static bool validate_project_assets();
 		static void write_project_wire_versions(nlohmann::json& json);
 	};
 }

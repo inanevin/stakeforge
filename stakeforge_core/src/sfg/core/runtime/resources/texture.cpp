@@ -218,7 +218,7 @@ namespace sfg
 
 		if (runtime->header.use_streaming == 0)
 		{
-			texture_stream_result_t result = texture_streamer_t::load_result(entry.hash, entry.source_ticks, rfs, payload_offset);
+			texture_stream_result_t result = texture_streamer_t::load_result(entry.hash, entry.fingerprint, rfs, payload_offset);
 
 			if (!result.success)
 			{

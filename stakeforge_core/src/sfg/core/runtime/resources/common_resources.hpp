@@ -146,8 +146,7 @@ namespace sfg
 		resource_type_e type							= resource_type_e::invalid;
 		u32				magic							= 0;
 		u32				version							= 0;
-		u64				source_tick						= 0;
-		u64				file_source_ticks				= 0;
+		u64				fingerprint						= 0;
 		u32				dependency_count				= 0;
 
 		void	  set_debug_name(const char* name);
@@ -167,7 +166,7 @@ namespace sfg
 	struct resource_entry_t
 	{
 		sid_t			 hash			  = 0;
-		u64				 source_ticks	  = 0;
+		u64				 fingerprint	  = 0;
 		chunk_handle32_t runtime		  = {};
 		chunk_handle32_t internals		  = {};
 		chunk_handle32_t debug_name		  = {};

@@ -235,9 +235,8 @@ namespace sfg
 			return false;
 		}
 
-		header.source_tick		 = 0;
-		header.file_source_ticks = 0;
-		string_t name			 = "thumb_";
+		header.fingerprint = 0;
+		string_t name	   = "thumb_";
 
 		if (display_name != nullptr && display_name[0] != '\0')
 			name += display_name;

@@ -698,15 +698,7 @@ namespace sfg
 		if (_ragdoll.target_skeleton == NULL_RESOURCE_HANDLE)
 			return;
 
-		const editor_asset_v2_t* skeleton_asset = editor_asset_manager_v2_t::get().find_asset(_ragdoll.target_skeleton);
-
-		if (skeleton_asset == nullptr || skeleton_asset->descriptor != "skeleton"_hs || skeleton_asset->embedded_source.empty())
-			return;
-
-		const nlohmann::json embedded_source = nlohmann::json::parse(skeleton_asset->embedded_source, nullptr, false);
-
-		if (embedded_source.is_discarded() || !embedded_source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &_skeleton, nullptr, embedded_source))
-			_skeleton = {};
+		editor_asset_manager_v2_t::get().load_skeleton_def(_ragdoll.target_skeleton, _skeleton);
 	}
 
 	void editor_panel_ragdoll_viewer_t::rebuild_preview()

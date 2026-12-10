@@ -47,10 +47,9 @@ namespace sfg
 		}
 
 		out_header = {
-			.type		 = resource_type_e::ragdoll,
-			.magic		 = ragdoll_loader_t::WIRE_MAGIC,
-			.version	 = ragdoll_loader_t::WIRE_VERSION,
-			.source_tick = hashing_t::hash_u64(def_stream.get_raw(), def_stream.get_size()),
+			.type	 = resource_type_e::ragdoll,
+			.magic	 = ragdoll_loader_t::WIRE_MAGIC,
+			.version = ragdoll_loader_t::WIRE_VERSION,
 		};
 
 		const resource_dependency_t skeleton_dependency{

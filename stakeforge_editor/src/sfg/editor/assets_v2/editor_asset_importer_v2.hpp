@@ -83,6 +83,9 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		bool enqueue_import(sid_t target_folder_guid, span_t<const string_t> paths, span_t<const editor_asset_import_option_entry_v2_t> options);
+		bool enqueue_cook(sid_t asset_guid);
+		bool enqueue_cook(span_t<const sid_t> asset_guids);
+		bool is_importing() const;
 		bool is_busy() const;
 
 		// -----------------------------------------------------------------------------
@@ -99,6 +102,7 @@ namespace sfg
 											sid_t									  source_parent_folder_guid,
 											const string_t&							  embedded_source,
 											const string_t&							  cook_options,
+											const string_t&							  editor_metadata,
 											bool									  allow_overwrite,
 											const editor_asset_import_callbacks_v2_t& callbacks,
 											sid_t*									  out_guid = nullptr);
@@ -142,31 +146,66 @@ namespace sfg
 			worker_event_type_e type		   = worker_event_type_e::progress;
 		};
 
+		struct cook_item_t
+		{
+			editor_asset_cook_v2_fn cook_fn			 = nullptr;
+			void*					cook_user_data	 = nullptr;
+			string_t				asset_name		 = {};
+			string_t				source_full_path = {};
+			string_t				embedded_source	 = {};
+			string_t				cook_options	 = {};
+			string_t				cache_dir		 = {};
+			string_t				cache_path		 = {};
+			sid_t					asset_guid		 = NULL_SID;
+			u64						fingerprint		 = 0;
+		};
+
+		struct cook_result_t
+		{
+			char  asset_name[128] = {};
+			sid_t asset_guid	  = NULL_SID;
+			u64	  fingerprint	  = 0;
+			bool  success		  = false;
+		};
+
 		bool resolve_target_directory(sid_t target_folder_guid, string_t& out_assets_path, string_t& out_target_directory) const;
 		void ensure_work_notification();
+		void ensure_cook_notification();
 		void worker_loop();
 		void process_request(const import_request_t& request, u32& out_imported_count, u32& out_failed_count);
+		void process_cook_item(const cook_item_t& item);
 		bool import_single_item(const import_request_t& request, const import_item_t& item, f32 progress_base, f32 progress_span);
 		void push_completed_asset(editor_asset_import_result_v2_t&& result);
 		void push_worker_event(const worker_event_t& ev);
 		void push_progress_event(f32 progress, const char* status);
+		void push_completed_cook(const cook_result_t& result);
 
 	private:
 		moodycamel::ConcurrentQueue<import_request_t>				 _pending_requests;
 		moodycamel::ConcurrentQueue<editor_asset_import_result_v2_t> _completed_assets;
 		moodycamel::ConcurrentQueue<worker_event_t>					 _worker_events;
+		moodycamel::ConcurrentQueue<cook_item_t>					 _pending_cooks;
+		moodycamel::ConcurrentQueue<cook_result_t>					 _completed_cooks;
 		editor_asset_import_result_v2_t								 _dequeue_result = {};
 		std::thread													 _worker;
-		editor_asset_manager_v2_t*									 _manager				   = nullptr;
-		editor_notification_handle_t								 _notification_handle	   = {};
-		f32															 _displayed_progress	   = -1.0f;
-		u32															 _in_flight_requests	   = 0;
-		u32															 _batch_imported		   = 0;
-		u32															 _batch_failed			   = 0;
-		atomic_t<u32>												 _pending_completed_assets = 0;
-		atomic_t<u32>												 _pending_worker_events	   = 0;
-		char														 _displayed_status[128]	   = {};
-		atomic_t<bool>												 _work_available		   = false;
-		atomic_t<bool>												 _stop					   = false;
+		editor_asset_manager_v2_t*									 _manager					 = nullptr;
+		editor_notification_handle_t								 _notification_handle		 = {};
+		editor_notification_handle_t								 _cook_notification_handle	 = {};
+		f32															 _displayed_progress		 = -1.0f;
+		f32															 _cook_displayed_progress	 = -1.0f;
+		u32															 _in_flight_requests		 = 0;
+		u32															 _batch_imported			 = 0;
+		u32															 _batch_failed				 = 0;
+		u32															 _in_flight_cooks			 = 0;
+		u32															 _cook_batch_total			 = 0;
+		u32															 _cook_batch_completed		 = 0;
+		u32															 _cook_batch_failed			 = 0;
+		atomic_t<u32>												 _pending_completed_assets	 = 0;
+		atomic_t<u32>												 _pending_worker_events		 = 0;
+		atomic_t<u32>												 _pending_completed_cooks	 = 0;
+		char														 _displayed_status[128]		 = {};
+		char														 _cook_displayed_status[128] = {};
+		atomic_t<bool>												 _work_available			 = false;
+		atomic_t<bool>												 _stop						 = false;
 	};
 }

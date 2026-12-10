@@ -25,7 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
 #include "editor/editor_settings.hpp"
-#include "editor/assets/editor_asset.hpp"
+#include "editor/assets_v2/editor_asset_descriptions.hpp"
 
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
@@ -48,7 +48,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/curve.hpp>
 #include <sfg/core/runtime/resources/ragdoll.hpp>
 #include <sfg/core/runtime/resources/animation_library.hpp>
-#include <sfg/core/runtime/resources/texture_cook.hpp>
 #include <sfg/core/runtime/resources/mesh_cook.hpp>
 #include <sfg/core/runtime/resources/animation_cook.hpp>
 #include <sfg/core/runtime/resources/physics_collision_mesh_cook.hpp>
@@ -168,201 +167,10 @@ namespace sfg
 		}
 	}
 
-	bool editor_upgrader_t::validate_project_assets()
-	{
-		const string_t& path	 = editor_project_t::get()._runtime.path;
-		const string_t	contents = file_system_t::read_file_as_string(path.c_str());
-		nlohmann::json	json	 = nlohmann::json::parse(contents, nullptr, false);
-
-		if (json.is_discarded())
-		{
-			SFG_ERR("failed to parse project versions {0}", path);
-			return false;
-		}
-
-		try
-		{
-			const u32 asset_wire_version = json.value<u32>("asset_wire_version", 0);
-
-			if (editor_asset_t::WIRE_VERSION != asset_wire_version)
-			{
-			}
-
-			const u32 audio_wire_version = json.value<u32>("audio_wire_version", 0);
-
-			if (audio_loader_t::WIRE_VERSION != audio_wire_version)
-			{
-			}
-
-			const u32 font_wire_version = json.value<u32>("font_wire_version", 0);
-
-			if (font_loader_t::WIRE_VERSION != font_wire_version)
-			{
-			}
-
-			const u32 mesh_wire_version = json.value<u32>("mesh_wire_version", 0);
-
-			if (mesh_loader_t::WIRE_VERSION != mesh_wire_version)
-			{
-			}
-
-			const u32 skeleton_wire_version = json.value<u32>("skeleton_wire_version", 0);
-
-			if (skeleton_loader_t::WIRE_VERSION != skeleton_wire_version)
-			{
-			}
-
-			const u32 animation_wire_version = json.value<u32>("animation_wire_version", 0);
-
-			if (animation_loader_t::WIRE_VERSION != animation_wire_version)
-			{
-			}
-
-			const u32 material_wire_version = json.value<u32>("material_wire_version", 0);
-
-			if (material_loader_t::WIRE_VERSION != material_wire_version)
-			{
-			}
-
-			const u32 shader_wire_version = json.value<u32>("shader_wire_version", 0);
-
-			if (shader_loader_t::WIRE_VERSION != shader_wire_version)
-			{
-			}
-
-			const u32 texture_wire_version = json.value<u32>("texture_wire_version", 0);
-
-			if (texture_loader_t::WIRE_VERSION != texture_wire_version)
-			{
-			}
-
-			const u32 texture_sampler_wire_version = json.value<u32>("texture_sampler_wire_version", 0);
-
-			if (texture_sampler_loader_t::WIRE_VERSION != texture_sampler_wire_version)
-			{
-			}
-
-			const u32 physical_material_wire_version = json.value<u32>("physical_material_wire_version", 0);
-
-			if (physical_material_loader_t::WIRE_VERSION != physical_material_wire_version)
-			{
-			}
-
-			const u32 prefab_wire_version = json.value<u32>("prefab_wire_version", 0);
-
-			if (prefab_loader_t::WIRE_VERSION != prefab_wire_version)
-			{
-			}
-
-			const u32 cubemap_wire_version = json.value<u32>("cubemap_wire_version", 0);
-
-			if (cubemap_loader_t::WIRE_VERSION != cubemap_wire_version)
-			{
-			}
-
-			const u32 physics_collision_mesh_wire_version = json.value<u32>("physics_collision_mesh_wire_version", 0);
-
-			if (physics_collision_mesh_loader_t::WIRE_VERSION != physics_collision_mesh_wire_version)
-			{
-			}
-
-			const u32 sprite_wire_version = json.value<u32>("sprite_wire_version", 0);
-
-			if (sprite_loader_t::WIRE_VERSION != sprite_wire_version)
-			{
-			}
-
-			const u32 curve_wire_version = json.value<u32>("curve_wire_version", 0);
-
-			if (curve_loader_t::WIRE_VERSION != curve_wire_version)
-			{
-			}
-
-			const u32 ragdoll_wire_version = json.value<u32>("ragdoll_wire_version", 0);
-
-			if (ragdoll_loader_t::WIRE_VERSION != ragdoll_wire_version)
-			{
-			}
-
-			const u32 animation_library_wire_version = json.value<u32>("animation_library_wire_version", 0);
-
-			if (animation_library_loader_t::WIRE_VERSION != animation_library_wire_version)
-			{
-			}
-
-			const u32 world_wire_version = json.value<u32>("world_wire_version", 0);
-
-			if (world_cooker_t::WIRE_VERSION != world_wire_version)
-			{
-			}
-
-			const u32 texture_blob_wire_version = json.value<u32>("texture_blob_wire_version", 0);
-
-			if (texture_cooker::BLOB_WIRE_VERSION != texture_blob_wire_version)
-			{
-			}
-
-			const u32 mesh_blob_wire_version = json.value<u32>("mesh_blob_wire_version", 0);
-
-			if (mesh_cooker::BLOB_WIRE_VERSION != mesh_blob_wire_version)
-			{
-			}
-
-			const u32 animation_blob_wire_version = json.value<u32>("animation_blob_wire_version", 0);
-
-			if (animation_cooker::BLOB_WIRE_VERSION != animation_blob_wire_version)
-			{
-			}
-
-			const u32 physics_collision_mesh_blob_wire_version = json.value<u32>("physics_collision_mesh_blob_wire_version", 0);
-
-			if (physics_collision_mesh_cooker::BLOB_WIRE_VERSION != physics_collision_mesh_blob_wire_version)
-			{
-			}
-
-			const u32 mesh_raw_blob_wire_version = json.value<u32>("mesh_raw_blob_wire_version", 0);
-
-			if (mesh_cooker::RAW_BLOB_WIRE_VERSION != mesh_raw_blob_wire_version)
-			{
-			}
-
-			const u32 animation_raw_blob_wire_version = json.value<u32>("animation_raw_blob_wire_version", 0);
-
-			if (animation_cooker::RAW_BLOB_WIRE_VERSION != animation_raw_blob_wire_version)
-			{
-			}
-
-			const u32 physics_collision_mesh_raw_blob_wire_version = json.value<u32>("physics_collision_mesh_raw_blob_wire_version", 0);
-
-			if (physics_collision_mesh_cooker::RAW_BLOB_WIRE_VERSION != physics_collision_mesh_raw_blob_wire_version)
-			{
-			}
-
-			const u32 project_package_wire_version = json.value<u32>("project_package_wire_version", 0);
-
-			if (project_package_meta_t::WIRE_VERSION != project_package_wire_version)
-			{
-			}
-
-			const u32 resource_stream_wire_version = json.value<u32>("resource_stream_wire_version", 0);
-
-			if (project_package_meta_t::RESOURCE_STREAM_WIRE_VERSION != resource_stream_wire_version)
-			{
-			}
-		}
-		catch (const nlohmann::json::exception& error)
-		{
-			SFG_ERR("failed to deserialize project versions {0}: {1}", path, error.what());
-			return false;
-		}
-
-		return true;
-	}
-
 	void editor_upgrader_t::write_project_wire_versions(nlohmann::json& json)
 	{
 		json["wire_version"]								 = editor_project_t::WIRE_VERSION;
-		json["asset_wire_version"]							 = editor_asset_t::WIRE_VERSION;
+		json["asset_wire_version"]							 = editor_asset_v2_t::WIRE_VERSION;
 		json["audio_wire_version"]							 = audio_loader_t::WIRE_VERSION;
 		json["font_wire_version"]							 = font_loader_t::WIRE_VERSION;
 		json["mesh_wire_version"]							 = mesh_loader_t::WIRE_VERSION;
@@ -381,10 +189,6 @@ namespace sfg
 		json["ragdoll_wire_version"]						 = ragdoll_loader_t::WIRE_VERSION;
 		json["animation_library_wire_version"]				 = animation_library_loader_t::WIRE_VERSION;
 		json["world_wire_version"]							 = world_cooker_t::WIRE_VERSION;
-		json["texture_blob_wire_version"]					 = texture_cooker::BLOB_WIRE_VERSION;
-		json["mesh_blob_wire_version"]						 = mesh_cooker::BLOB_WIRE_VERSION;
-		json["animation_blob_wire_version"]					 = animation_cooker::BLOB_WIRE_VERSION;
-		json["physics_collision_mesh_blob_wire_version"]	 = physics_collision_mesh_cooker::BLOB_WIRE_VERSION;
 		json["mesh_raw_blob_wire_version"]					 = mesh_cooker::RAW_BLOB_WIRE_VERSION;
 		json["animation_raw_blob_wire_version"]				 = animation_cooker::RAW_BLOB_WIRE_VERSION;
 		json["physics_collision_mesh_raw_blob_wire_version"] = physics_collision_mesh_cooker::RAW_BLOB_WIRE_VERSION;

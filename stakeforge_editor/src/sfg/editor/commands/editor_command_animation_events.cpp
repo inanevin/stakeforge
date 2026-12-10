@@ -111,10 +111,8 @@ namespace sfg
 			animation.event_count = math::min<size_t>(events.size(), MAX_CLIP_EVENTS);
 			std::copy_n(events.begin(), animation.event_count, animation.events);
 
-			nlohmann::json embedded_source		= nlohmann::json::object();
-			embedded_source["preview_mesh"]		= animation.preview_mesh;
-			embedded_source["preview_skeleton"] = animation.preview_skeleton;
-			embedded_source["events"]			= nlohmann::json::array();
+			nlohmann::json embedded_source = nlohmann::json::object();
+			embedded_source["events"]	   = nlohmann::json::array();
 
 			for (size_t i = 0; i < animation.event_count; ++i)
 			{
@@ -129,7 +127,13 @@ namespace sfg
 				embedded_source["events"].push_back(std::move(ev_json));
 			}
 
-			if (!editor_asset_manager_v2_t::get().get_operations().save_embedded_source(animation_guid, embedded_source.dump()))
+			nlohmann::json editor_metadata		= nlohmann::json::object();
+			editor_metadata["preview_mesh"]		= animation.preview_mesh;
+			editor_metadata["preview_skeleton"] = animation.preview_skeleton;
+
+			editor_asset_operations_t& operations = editor_asset_manager_v2_t::get().get_operations();
+
+			if (!operations.save_embedded_source(animation_guid, embedded_source.dump()) || !operations.save_editor_metadata(animation_guid, editor_metadata.dump()))
 			{
 				SFG_ERR("failed to save animation asset {0}", animation_guid);
 				return false;

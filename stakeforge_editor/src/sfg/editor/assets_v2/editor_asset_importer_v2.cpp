@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/assets_v2/editor_asset_importer_v2.hpp"
 #include "editor/assets/editor_asset_builtin_types.hpp"
+#include "editor/assets_v2/editor_asset_cooker_v2.hpp"
 #include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/assets_v2/editor_asset_validator_v2.hpp"
 #include "editor/editor_directories.hpp"
@@ -29,7 +30,9 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_project.hpp"
 
 #include <sfg/core/common/hashing.hpp>
+#include <sfg/core/data/char_util.hpp>
 #include <sfg/core/data/frame_vector.hpp>
+#include <sfg/core/data/ostream.hpp>
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/data/string_view.hpp>
 #include <sfg/core/io/assert.hpp>
@@ -141,11 +144,14 @@ namespace sfg
 		void reset_import_result(editor_asset_import_result_v2_t& result)
 		{
 			result.asset.runtime.relative_path.resize(0);
-			result.asset.runtime.fingerprint		= 0;
-			result.asset.runtime.parent_folder_guid = NULL_SID;
-			result.asset.runtime.is_engine_asset	= false;
+			result.asset.runtime.fingerprint		 = 0;
+			result.asset.runtime.pending_fingerprint = 0;
+			result.asset.runtime.parent_folder_guid	 = NULL_SID;
+			result.asset.runtime.issue_flags		 = editor_asset_issue_none;
+			result.asset.runtime.is_engine_asset	 = false;
 			result.asset.embedded_source.resize(0);
 			result.asset.cook_options.resize(0);
+			result.asset.editor_metadata.resize(0);
 			result.asset.guid			= NULL_SID;
 			result.asset.thumbnail_guid = NULL_SID;
 			result.asset.source_guid	= NULL_SID;
@@ -180,15 +186,23 @@ namespace sfg
 		SFG_ASSERT(SFG_IS_MAIN_THREAD());
 		SFG_ASSERT(_manager == nullptr);
 
-		_manager			 = &manager;
-		_notification_handle = {};
-		_displayed_status[0] = '\0';
-		_displayed_progress	 = -1.0f;
-		_in_flight_requests	 = 0;
-		_batch_imported		 = 0;
-		_batch_failed		 = 0;
+		_manager				  = &manager;
+		_notification_handle	  = {};
+		_cook_notification_handle = {};
+		_displayed_status[0]	  = '\0';
+		_cook_displayed_status[0] = '\0';
+		_displayed_progress		  = -1.0f;
+		_cook_displayed_progress  = -1.0f;
+		_in_flight_requests		  = 0;
+		_batch_imported			  = 0;
+		_batch_failed			  = 0;
+		_in_flight_cooks		  = 0;
+		_cook_batch_total		  = 0;
+		_cook_batch_completed	  = 0;
+		_cook_batch_failed		  = 0;
 		_pending_completed_assets.store(0, std::memory_order_relaxed);
 		_pending_worker_events.store(0, std::memory_order_relaxed);
+		_pending_completed_cooks.store(0, std::memory_order_relaxed);
 		_work_available.store(false, std::memory_order_relaxed);
 		_stop.store(false, std::memory_order_relaxed);
 		reset_import_result(_dequeue_result);
@@ -213,8 +227,10 @@ namespace sfg
 		if (_worker.joinable())
 			_worker.join();
 
-		import_request_t dropped_request = {};
-		worker_event_t	 dropped_event	 = {};
+		import_request_t dropped_request	 = {};
+		worker_event_t	 dropped_event		 = {};
+		cook_item_t		 dropped_cook		 = {};
+		cook_result_t	 dropped_cook_result = {};
 
 		while (_pending_requests.try_dequeue(dropped_request))
 		{
@@ -228,6 +244,14 @@ namespace sfg
 		{
 		}
 
+		while (_pending_cooks.try_dequeue(dropped_cook))
+		{
+		}
+
+		while (_completed_cooks.try_dequeue(dropped_cook_result))
+		{
+		}
+
 		reset_import_result(_dequeue_result);
 
 		if (!_notification_handle.is_null())
@@ -236,13 +260,26 @@ namespace sfg
 			_notification_handle = {};
 		}
 
-		_displayed_status[0] = '\0';
-		_displayed_progress	 = -1.0f;
-		_in_flight_requests	 = 0;
-		_batch_imported		 = 0;
-		_batch_failed		 = 0;
+		if (!_cook_notification_handle.is_null())
+		{
+			editor_notification_controller_t::get().dismiss_notification(_cook_notification_handle);
+			_cook_notification_handle = {};
+		}
+
+		_displayed_status[0]	  = '\0';
+		_cook_displayed_status[0] = '\0';
+		_displayed_progress		  = -1.0f;
+		_cook_displayed_progress  = -1.0f;
+		_in_flight_requests		  = 0;
+		_batch_imported			  = 0;
+		_batch_failed			  = 0;
+		_in_flight_cooks		  = 0;
+		_cook_batch_total		  = 0;
+		_cook_batch_completed	  = 0;
+		_cook_batch_failed		  = 0;
 		_pending_completed_assets.store(0, std::memory_order_relaxed);
 		_pending_worker_events.store(0, std::memory_order_relaxed);
+		_pending_completed_cooks.store(0, std::memory_order_relaxed);
 		_work_available.store(false, std::memory_order_relaxed);
 		_stop.store(false, std::memory_order_relaxed);
 		_manager = nullptr;
@@ -257,8 +294,10 @@ namespace sfg
 
 		const bool has_completed = _pending_completed_assets.load(std::memory_order_acquire) != 0;
 		const bool has_events	 = _pending_worker_events.load(std::memory_order_acquire) != 0;
+		const bool has_cooked	 = _pending_completed_cooks.load(std::memory_order_acquire) != 0;
 
-		if (!has_completed && !has_events && _in_flight_requests == 0 && _notification_handle.is_null() && _batch_imported == 0 && _batch_failed == 0)
+		if (!has_completed && !has_events && !has_cooked && _in_flight_requests == 0 && _notification_handle.is_null() && _batch_imported == 0 && _batch_failed == 0 && _in_flight_cooks == 0 && _cook_notification_handle.is_null() && _cook_batch_total == 0 &&
+			_cook_batch_failed == 0)
 			return;
 
 		// 1. Dequeue completed assets lock-free from moodycamel queue and insert into runtime tables.
@@ -285,7 +324,24 @@ namespace sfg
 			}
 
 			if (!inserted_guids.empty())
+			{
 				_manager->get_operations().notify_assets_action(editor_asset_action_v2_e::created, {.data = inserted_guids.data(), .size = inserted_guids.size()});
+
+				frame_vector_t<sid_t> cookable_guids = {};
+				cookable_guids.reserve(inserted_guids.size());
+
+				for (const sid_t guid : inserted_guids)
+				{
+					const editor_asset_v2_t*			asset	   = _manager->find_asset(guid);
+					const editor_asset_descriptor_v2_t* descriptor = asset != nullptr ? _manager->find_descriptor(asset->descriptor) : nullptr;
+
+					if (descriptor != nullptr && descriptor->cook_fn != nullptr)
+						cookable_guids.push_back(guid);
+				}
+
+				if (!cookable_guids.empty())
+					enqueue_cook({.data = cookable_guids.data(), .size = cookable_guids.size()});
+			}
 		}
 
 		// 2. Dequeue progress & completion events lock-free and update notification card.
@@ -381,6 +437,81 @@ namespace sfg
 				_batch_failed	= 0;
 			}
 		}
+
+		// 3. Dequeue completed cooks lock-free, update fingerprints, report failures, and notify listeners.
+		if (has_cooked)
+		{
+			frame_vector_t<sid_t> cooked_guids = {};
+			cook_result_t		  cook_result  = {};
+
+			while (_completed_cooks.try_dequeue(cook_result))
+			{
+				_pending_completed_cooks.fetch_sub(1, std::memory_order_acq_rel);
+
+				if (_in_flight_cooks > 0)
+					--_in_flight_cooks;
+
+				++_cook_batch_completed;
+
+				if (cook_result.success)
+				{
+					_manager->on_asset_cook_finished(cook_result.asset_guid, cook_result.fingerprint, true);
+					cooked_guids.push_back(cook_result.asset_guid);
+				}
+				else
+				{
+					_manager->on_asset_cook_finished(cook_result.asset_guid, cook_result.fingerprint, false);
+					++_cook_batch_failed;
+
+					char err_msg[192] = {};
+					std::snprintf(err_msg, sizeof(err_msg), "Failed to cook %s.", cook_result.asset_name[0] != '\0' ? cook_result.asset_name : "asset");
+					notifications.push_log_notification({
+						.message  = err_msg,
+						.severity = editor_notification_severity_e::error,
+					});
+				}
+			}
+
+			if (!cooked_guids.empty())
+				_manager->get_operations().notify_assets_action(editor_asset_action_v2_e::cooked, {.data = cooked_guids.data(), .size = cooked_guids.size()});
+		}
+
+		// 4. Maintain single active cooking notification card while cooks are in flight.
+		if (_in_flight_cooks > 0)
+		{
+			ensure_cook_notification();
+
+			if (!_cook_notification_handle.is_null())
+			{
+				const f32 progress	  = _cook_batch_total != 0 ? math::clamp(static_cast<f32>(_cook_batch_completed) / static_cast<f32>(_cook_batch_total), 0.0f, 1.0f) : 0.0f;
+				char	  status[128] = {};
+				std::snprintf(status, sizeof(status), "Cooked %u / %u", _cook_batch_completed, _cook_batch_total);
+
+				const bool progress_changed = math::abs(progress - _cook_displayed_progress) > 0.001f;
+				const bool status_changed	= std::strcmp(_cook_displayed_status, status) != 0;
+
+				if (progress_changed || status_changed)
+				{
+					_cook_displayed_progress = progress;
+					copy_status_text(_cook_displayed_status, status);
+					notifications.update_work_notification_progress(_cook_notification_handle, progress, status);
+				}
+			}
+		}
+		else if (!_cook_notification_handle.is_null() || _cook_batch_total > 0 || _cook_batch_failed > 0)
+		{
+			if (!_cook_notification_handle.is_null())
+			{
+				notifications.dismiss_notification(_cook_notification_handle);
+				_cook_notification_handle = {};
+			}
+
+			_cook_displayed_status[0] = '\0';
+			_cook_displayed_progress  = -1.0f;
+			_cook_batch_total		  = 0;
+			_cook_batch_completed	  = 0;
+			_cook_batch_failed		  = 0;
+		}
 	}
 
 	bool editor_asset_importer_v2_t::resolve_target_directory(sid_t target_folder_guid, string_t& out_assets_path, string_t& out_target_directory) const
@@ -424,6 +555,24 @@ namespace sfg
 		_displayed_status[0] = '\0';
 		_notification_handle = notifications.push_work_notification({
 			.title			   = "Importing Assets",
+			.subtitle		   = "Preparing...",
+			.progress		   = 0.0f,
+			.show_progress_bar = true,
+			.show_close_button = false,
+		});
+	}
+
+	void editor_asset_importer_v2_t::ensure_cook_notification()
+	{
+		editor_notification_controller_t& notifications = editor_notification_controller_t::get();
+
+		if (!_cook_notification_handle.is_null() && notifications.is_active(_cook_notification_handle))
+			return;
+
+		_cook_displayed_progress  = -1.0f;
+		_cook_displayed_status[0] = '\0';
+		_cook_notification_handle = notifications.push_work_notification({
+			.title			   = "Cooking Assets",
 			.subtitle		   = "Preparing...",
 			.progress		   = 0.0f,
 			.show_progress_bar = true,
@@ -487,10 +636,142 @@ namespace sfg
 		return true;
 	}
 
-	bool editor_asset_importer_v2_t::is_busy() const
+	bool editor_asset_importer_v2_t::enqueue_cook(sid_t asset_guid)
+	{
+		return enqueue_cook({.data = &asset_guid, .size = 1});
+	}
+
+	bool editor_asset_importer_v2_t::enqueue_cook(span_t<const sid_t> asset_guids)
+	{
+		SFG_ASSERT(SFG_IS_MAIN_THREAD());
+
+		if (_manager == nullptr || asset_guids.size == 0)
+			return false;
+
+		editor_notification_controller_t& notifications = editor_notification_controller_t::get();
+		const string_t&					  raw_cache_dir = editor_project_t::get()._runtime.cache_path;
+
+		if (raw_cache_dir.empty())
+		{
+			SFG_ERR("cannot cook v2 assets: project cache path is empty");
+			notifications.push_log_notification({
+				.message  = "Cannot cook assets: project cache path is unavailable.",
+				.severity = editor_notification_severity_e::error,
+			});
+			return false;
+		}
+
+		const string_t cache_dir	= normalize_directory(raw_cache_dir.c_str());
+		u32			   queued_count = 0;
+
+		for (size_t i = 0; i < asset_guids.size; ++i)
+		{
+			const sid_t				 asset_guid = asset_guids.data[i];
+			const editor_asset_v2_t* asset		= _manager->find_asset(asset_guid);
+
+			if (asset == nullptr)
+			{
+				SFG_ERR("cannot cook missing v2 asset {0}", asset_guid);
+				notifications.push_log_notification({
+					.message  = "Cannot cook missing asset.",
+					.severity = editor_notification_severity_e::error,
+				});
+				continue;
+			}
+
+			const string_t						asset_name = !asset->runtime.relative_path.empty() ? file_system_t::get_filename_from_path(asset->runtime.relative_path) : string_t("asset");
+			const editor_asset_descriptor_v2_t* descriptor = _manager->find_descriptor(asset->descriptor);
+
+			if (descriptor == nullptr || descriptor->cook_fn == nullptr)
+			{
+				SFG_ERR("cannot cook v2 asset {0}: no cooker registered for descriptor {1}", asset_guid, asset->descriptor);
+				char err_msg[192] = {};
+				std::snprintf(err_msg, sizeof(err_msg), "Cannot cook %s: no cooker registered.", asset_name.c_str());
+				notifications.push_log_notification({
+					.message  = err_msg,
+					.severity = editor_notification_severity_e::error,
+				});
+				continue;
+			}
+
+			string_t source_full_path = {};
+
+			if (descriptor->file_source && !_manager->resolve_source_full_path(asset->source_guid, source_full_path))
+			{
+				SFG_ERR("cannot cook v2 asset {0}: source file missing", asset_guid);
+				char err_msg[192] = {};
+				std::snprintf(err_msg, sizeof(err_msg), "Cannot cook %s: source file missing.", asset_name.c_str());
+				notifications.push_log_notification({
+					.message  = err_msg,
+					.severity = editor_notification_severity_e::error,
+				});
+				continue;
+			}
+
+			char  guid_text[32] = {};
+			char* guid_cur		= guid_text;
+
+			if (!char_util::append_u64(guid_cur, guid_text + sizeof(guid_text), asset->guid))
+				SFG_ASSERT(false);
+
+			string_t cache_path = cache_dir;
+			cache_path += guid_text;
+			cache_path += ".sfg_bin";
+
+			const u64 expected_fingerprint = editor_asset_cooker_v2_t::compute_cook_fingerprint(*descriptor, source_full_path.c_str(), asset->embedded_source, asset->cook_options);
+			_manager->set_asset_pending_fingerprint(asset->guid, expected_fingerprint);
+
+			cook_item_t item	  = {};
+			item.cook_fn		  = descriptor->cook_fn;
+			item.cook_user_data	  = descriptor->cook_user_data;
+			item.asset_name		  = asset_name;
+			item.source_full_path = std::move(source_full_path);
+			item.embedded_source  = asset->embedded_source;
+			item.cook_options	  = asset->cook_options;
+			item.cache_dir		  = cache_dir;
+			item.cache_path		  = std::move(cache_path);
+			item.asset_guid		  = asset->guid;
+			item.fingerprint	  = expected_fingerprint;
+
+			const bool enqueued = _pending_cooks.enqueue(std::move(item));
+			SFG_ASSERT(enqueued);
+
+			++queued_count;
+			++_in_flight_cooks;
+			++_cook_batch_total;
+		}
+
+		if (queued_count == 0)
+			return false;
+
+		ensure_cook_notification();
+
+		if (!_cook_notification_handle.is_null())
+		{
+			const f32 progress	  = _cook_batch_total != 0 ? math::clamp(static_cast<f32>(_cook_batch_completed) / static_cast<f32>(_cook_batch_total), 0.0f, 1.0f) : 0.0f;
+			char	  status[128] = {};
+			std::snprintf(status, sizeof(status), "Cooked %u / %u", _cook_batch_completed, _cook_batch_total);
+
+			_cook_displayed_progress = progress;
+			copy_status_text(_cook_displayed_status, status);
+			notifications.update_work_notification_progress(_cook_notification_handle, progress, status);
+		}
+
+		_work_available.store(true, std::memory_order_release);
+		_work_available.notify_one();
+		return true;
+	}
+
+	bool editor_asset_importer_v2_t::is_importing() const
 	{
 		SFG_ASSERT(SFG_IS_MAIN_THREAD());
 		return _in_flight_requests > 0;
+	}
+
+	bool editor_asset_importer_v2_t::is_busy() const
+	{
+		SFG_ASSERT(SFG_IS_MAIN_THREAD());
+		return _in_flight_requests > 0 || _in_flight_cooks > 0;
 	}
 
 	bool editor_asset_importer_v2_t::stage_source_file(const string_t& assets_path, const char* target_directory, const char* asset_name, const char* source_full_path, string_t& out_source_relative, sid_t& out_source_guid, sid_t& out_source_parent_folder_guid)
@@ -547,6 +828,7 @@ namespace sfg
 															 sid_t									   source_parent_folder_guid,
 															 const string_t&						   embedded_source,
 															 const string_t&						   cook_options,
+															 const string_t&						   editor_metadata,
 															 bool									   allow_overwrite,
 															 const editor_asset_import_callbacks_v2_t& callbacks,
 															 sid_t*									   out_guid)
@@ -614,6 +896,7 @@ namespace sfg
 		asset.descriptor				 = descriptor;
 		asset.embedded_source			 = embedded_source;
 		asset.cook_options				 = cook_options;
+		asset.editor_metadata			 = editor_metadata;
 		asset.runtime.relative_path		 = asset_rel;
 		asset.runtime.parent_folder_guid = compute_parent_folder_guid(asset_rel);
 		asset.runtime.fingerprint		 = 0;
@@ -662,33 +945,87 @@ namespace sfg
 			_work_available.wait(false, std::memory_order_acquire);
 			_work_available.store(false, std::memory_order_release);
 
-			import_request_t request = {};
-
-			while (_pending_requests.try_dequeue(request))
+			if (_stop.load(std::memory_order_acquire))
 			{
-				if (request.type == request_type_e::stop || _stop.load(std::memory_order_acquire))
+				frame_allocator_tls_t::uninit();
+				return;
+			}
+
+			bool processed_any = false;
+
+			do
+			{
+				processed_any = false;
+
+				import_request_t request = {};
+
+				while (_pending_requests.try_dequeue(request))
 				{
-					frame_allocator_tls_t::uninit();
-					return;
+					processed_any = true;
+
+					if (request.type == request_type_e::stop || _stop.load(std::memory_order_acquire))
+					{
+						frame_allocator_tls_t::uninit();
+						return;
+					}
+
+					u32 imported_count = 0;
+					u32 failed_count   = 0;
+
+					process_request(request, imported_count, failed_count);
+					frame_allocator_tls_t::reset();
+
+					worker_event_t done_ev = {};
+					done_ev.type		   = worker_event_type_e::request_finished;
+					done_ev.progress	   = 1.0f;
+					done_ev.imported_count = imported_count;
+					done_ev.failed_count   = failed_count;
+
+					push_worker_event(done_ev);
+
+					request = {};
 				}
 
-				u32 imported_count = 0;
-				u32 failed_count   = 0;
+				cook_item_t cook_item = {};
 
-				process_request(request, imported_count, failed_count);
-				frame_allocator_tls_t::reset();
+				while (_pending_cooks.try_dequeue(cook_item))
+				{
+					processed_any = true;
 
-				worker_event_t done_ev = {};
-				done_ev.type		   = worker_event_type_e::request_finished;
-				done_ev.progress	   = 1.0f;
-				done_ev.imported_count = imported_count;
-				done_ev.failed_count   = failed_count;
+					if (_stop.load(std::memory_order_acquire))
+					{
+						frame_allocator_tls_t::uninit();
+						return;
+					}
 
-				push_worker_event(done_ev);
+					process_cook_item(cook_item);
+					frame_allocator_tls_t::reset();
 
-				request = {};
-			}
+					cook_item = {};
+				}
+			} while (processed_any);
 		}
+	}
+
+	void editor_asset_importer_v2_t::process_cook_item(const cook_item_t& item)
+	{
+		cook_result_t result = {};
+		result.asset_guid	 = item.asset_guid;
+		result.fingerprint	 = item.fingerprint;
+		copy_status_text(result.asset_name, item.asset_name.c_str());
+
+		const editor_asset_cook_context_v2_t ctx = {
+			.asset_name		  = item.asset_name.c_str(),
+			.source_full_path = item.source_full_path.c_str(),
+			.embedded_source  = &item.embedded_source,
+			.cook_options	  = &item.cook_options,
+			.user_data		  = item.cook_user_data,
+			.asset_guid		  = item.asset_guid,
+		};
+
+		result.success = editor_asset_cooker_v2_t::cook_to_cache(item.cook_fn, ctx, item.fingerprint, item.cache_dir.c_str(), item.cache_path.c_str());
+
+		push_completed_cook(result);
 	}
 
 	void editor_asset_importer_v2_t::process_request(const import_request_t& request, u32& out_imported_count, u32& out_failed_count)
@@ -802,7 +1139,7 @@ namespace sfg
 			}
 		}
 
-		if (!write_v2_asset_and_emit(request.assets_path, request.target_directory.c_str(), asset_name.c_str(), item.descriptor.target_asset_type, source_guid, source_rel, source_parent_guid, embedded_source, item.options_json, false, callbacks))
+		if (!write_v2_asset_and_emit(request.assets_path, request.target_directory.c_str(), asset_name.c_str(), item.descriptor.target_asset_type, source_guid, source_rel, source_parent_guid, embedded_source, item.options_json, {}, false, callbacks))
 			return false;
 
 		callbacks.report_progress(1.0f, status.c_str());
@@ -831,5 +1168,12 @@ namespace sfg
 		copy_status_text(ev.status, status);
 
 		push_worker_event(ev);
+	}
+
+	void editor_asset_importer_v2_t::push_completed_cook(const cook_result_t& result)
+	{
+		const bool enqueued = _completed_cooks.enqueue(result);
+		SFG_ASSERT(enqueued);
+		_pending_completed_cooks.fetch_add(1, std::memory_order_release);
 	}
 }
