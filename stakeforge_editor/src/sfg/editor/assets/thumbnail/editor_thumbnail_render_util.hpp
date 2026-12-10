@@ -24,8 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
-#include "editor/assets/editor_asset_type.hpp"
-
+#include <sfg/core/common/size_definitions.hpp>
 #include <sfg/core/data/vector.hpp>
 #include <sfg/core/math/vec3f.hpp>
 #include <sfg/core/runtime/resources/resource_handle.hpp>
@@ -58,7 +57,7 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		static void setup_world_for_asset(editor_thumbnail_world_t& thumbnail_world, editor_asset_type_e asset_type, resource_handle_t asset_guid);
+		static void setup_world_for_asset(editor_thumbnail_world_t& thumbnail_world, sid_t descriptor, resource_handle_t asset_guid);
 		static void collect_texture_resources(editor_thumbnail_world_t& thumbnail_world);
 		static void write_collision_mesh_debug_draw(const editor_thumbnail_world_t& thumbnail_world);
 		static bool is_ready_to_render(const editor_thumbnail_world_t& thumbnail_world);
@@ -70,7 +69,6 @@ namespace sfg
 		static void setup_world_for_prefab(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid);
 		static void setup_world_for_material(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid);
 		static void setup_world_for_mesh(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid);
-		static void setup_world_for_animation(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid);
 		static void setup_world_for_collision_mesh(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid);
 	};
 }

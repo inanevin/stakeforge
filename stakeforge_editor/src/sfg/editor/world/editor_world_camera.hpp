@@ -85,13 +85,13 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		virtual void pass_input(world_t& world, const editor_world_camera_input_t& input)				  = 0;
-		virtual void set_transform(world_t& world, const vec3f_t& position, const quat_t& rotation)		  = 0;
-		virtual void tick(world_t& world, f32 dt_seconds)												  = 0;
-		virtual void serialize(const world_t& world, nlohmann::json& out_json) const					  = 0;
-		virtual void deserialize(world_t& world, const nlohmann::json& in_json)							  = 0;
-		virtual void focus_on(world_t& world, const vec3f_t& point, const quat_t& rotation, f32 distance) = 0;
-		virtual void fit_to_bounds(world_t& world, const aabb_t& bounds)
+		virtual void pass_input(world_t& world, const editor_world_camera_input_t& input)										  = 0;
+		virtual void set_transform(world_t& world, const vec3f_t& position, const quat_t& rotation)								  = 0;
+		virtual void tick(world_t& world, f32 dt_seconds)																		  = 0;
+		virtual void serialize(const world_t& world, nlohmann::json& out_json) const											  = 0;
+		virtual void deserialize(world_t& world, const nlohmann::json& in_json)													  = 0;
+		virtual void focus_on(world_t& world, const vec3f_t& point, const quat_t& rotation, f32 distance, bool immediate = false) = 0;
+		virtual void fit_to_bounds(world_t& world, const aabb_t& bounds, f32 aspect, bool immediate = false)
 		{
 		}
 
@@ -107,7 +107,8 @@ namespace sfg
 		}
 
 	protected:
-		static void	   calculate_focus_target(const vec3f_t& camera_position, const quat_t& camera_rotation, const aabb_t& bounds, vec3f_t& target_position, quat_t& target_rotation);
+		static f32	   calculate_fit_distance(const world_t& world, entity_id_t camera_entity, const quat_t& target_rotation, const aabb_t& bounds, f32 aspect);
+		static void	   calculate_focus_target(const world_t& world, entity_id_t camera_entity, const aabb_t& bounds, f32 aspect, vec3f_t& target_position, quat_t& target_rotation);
 		static vec2f_t get_camera_angles(const quat_t& rotation);
 		static vec3f_t get_camera_euler_angles(const quat_t& rotation);
 		void		   begin_focus(world_t& world, const vec3f_t& target_position, const quat_t& target_rotation);

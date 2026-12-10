@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
+#include "editor/assets/thumbnail/editor_asset_thumbnailer.hpp"
 #include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/assets_v2/editor_asset_cooker_v2.hpp"
 #include "editor/assets_v2/editor_asset_creator_v2.hpp"
@@ -214,22 +215,26 @@ namespace sfg
 		_assets_path_hash_seed = 0;
 
 		register_descriptor({
-			.cook_fn	  = editor_asset_cooker_v2_t::cook_audio,
-			.color		  = make_asset_v2_color(64.0f, 177.0f, 255.0f),
-			.asset_type	  = "audio"_hs,
-			.wire_version = audio_loader_t::WIRE_VERSION,
-			.display_name = "Audio",
-			.extension	  = "mp3",
-			.file_source  = true,
+			.cook_fn				= editor_asset_cooker_v2_t::cook_audio,
+			.color					= make_asset_v2_color(64.0f, 177.0f, 255.0f),
+			.asset_type				= "audio"_hs,
+			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/audio.png"_hs,
+			.wire_version			= audio_loader_t::WIRE_VERSION,
+			.display_name			= "Audio",
+			.extension				= "mp3",
+			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
+			.file_source			= true,
 		});
 		register_descriptor({
-			.cook_fn	  = editor_asset_cooker_v2_t::cook_font,
-			.color		  = make_asset_v2_color(245.0f, 194.0f, 82.0f),
-			.asset_type	  = "font"_hs,
-			.wire_version = font_loader_t::WIRE_VERSION,
-			.display_name = "Font",
-			.extension	  = "ttf",
-			.file_source  = true,
+			.cook_fn		= editor_asset_cooker_v2_t::cook_font,
+			.thumbnail_fn	= editor_asset_thumbnailer_t::generate_font_thumbnail,
+			.color			= make_asset_v2_color(245.0f, 194.0f, 82.0f),
+			.asset_type		= "font"_hs,
+			.wire_version	= font_loader_t::WIRE_VERSION,
+			.display_name	= "Font",
+			.extension		= "ttf",
+			.thumbnail_mode = editor_asset_thumbnail_mode_e::cpu_generated,
+			.file_source	= true,
 		});
 		register_descriptor({
 			.cook_fn		  = editor_asset_cooker_v2_t::cook_mesh,
@@ -239,25 +244,30 @@ namespace sfg
 			.raw_blob_version = mesh_cooker::RAW_BLOB_WIRE_VERSION,
 			.display_name	  = "Mesh",
 			.extension		  = "sfg_mesh",
+			.thumbnail_mode	  = editor_asset_thumbnail_mode_e::gpu_rendered,
 			.file_source	  = true,
 		});
 		register_descriptor({
-			.cook_fn	  = editor_asset_cooker_v2_t::cook_skeleton,
-			.color		  = make_asset_v2_color(184.0f, 155.0f, 255.0f),
-			.asset_type	  = "skeleton"_hs,
-			.wire_version = skeleton_loader_t::WIRE_VERSION,
-			.display_name = "Skeleton",
-			.file_source  = false,
+			.cook_fn				= editor_asset_cooker_v2_t::cook_skeleton,
+			.color					= make_asset_v2_color(184.0f, 155.0f, 255.0f),
+			.asset_type				= "skeleton"_hs,
+			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/skeleton.png"_hs,
+			.wire_version			= skeleton_loader_t::WIRE_VERSION,
+			.display_name			= "Skeleton",
+			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
+			.file_source			= false,
 		});
 		register_descriptor({
-			.cook_fn		  = editor_asset_cooker_v2_t::cook_animation,
-			.color			  = make_asset_v2_color(255.0f, 129.0f, 80.0f),
-			.asset_type		  = "animation"_hs,
-			.wire_version	  = animation_loader_t::WIRE_VERSION,
-			.raw_blob_version = animation_cooker::RAW_BLOB_WIRE_VERSION,
-			.display_name	  = "Animation",
-			.extension		  = "sfg_anim",
-			.file_source	  = true,
+			.cook_fn				= editor_asset_cooker_v2_t::cook_animation,
+			.color					= make_asset_v2_color(255.0f, 129.0f, 80.0f),
+			.asset_type				= "animation"_hs,
+			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/animation_clip.png"_hs,
+			.wire_version			= animation_loader_t::WIRE_VERSION,
+			.raw_blob_version		= animation_cooker::RAW_BLOB_WIRE_VERSION,
+			.display_name			= "Animation",
+			.extension				= "sfg_anim",
+			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
+			.file_source			= true,
 		});
 		register_descriptor({
 			.create_menu_items =
@@ -279,6 +289,7 @@ namespace sfg
 			.asset_type		  = "material"_hs,
 			.wire_version	  = material_loader_t::WIRE_VERSION,
 			.display_name	  = "Material",
+			.thumbnail_mode	  = editor_asset_thumbnail_mode_e::gpu_rendered,
 			.file_source	  = false,
 		});
 		register_descriptor({
@@ -296,84 +307,97 @@ namespace sfg
 					{.title = "Particle Shader", .id = "particle"_hs},
 					{.title = "Custom Shader", .id = "custom"_hs},
 				},
-			.on_create_menu		  = editor_asset_creator_v2_t::on_create_menu,
-			.create_user_data	  = this,
-			.cook_fn			  = editor_asset_cooker_v2_t::cook_shader,
-			.fingerprint_extra_fn = editor_asset_cooker_v2_t::shader_fingerprint_extra,
-			.color				  = make_asset_v2_color(90.0f, 190.0f, 255.0f),
-			.asset_type			  = "shader"_hs,
-			.wire_version		  = shader_loader_t::WIRE_VERSION,
-			.display_name		  = "Shader",
-			.extension			  = "hlsl",
-			.file_source		  = true,
+			.on_create_menu			= editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data		= this,
+			.cook_fn				= editor_asset_cooker_v2_t::cook_shader,
+			.fingerprint_extra_fn	= editor_asset_cooker_v2_t::shader_fingerprint_extra,
+			.color					= make_asset_v2_color(90.0f, 190.0f, 255.0f),
+			.asset_type				= "shader"_hs,
+			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/shader.png"_hs,
+			.wire_version			= shader_loader_t::WIRE_VERSION,
+			.display_name			= "Shader",
+			.extension				= "hlsl",
+			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
+			.file_source			= true,
 		});
 		register_descriptor({
-			.cook_fn	  = editor_asset_cooker_v2_t::cook_texture,
-			.color		  = make_asset_v2_color(151.0f, 0.0f, 119.0f),
-			.asset_type	  = "texture"_hs,
-			.wire_version = texture_loader_t::WIRE_VERSION,
-			.display_name = "Texture",
-			.extension	  = "png;jpg;jpeg",
-			.file_source  = true,
+			.cook_fn		= editor_asset_cooker_v2_t::cook_texture,
+			.thumbnail_fn	= editor_asset_thumbnailer_t::generate_texture_thumbnail,
+			.color			= make_asset_v2_color(151.0f, 0.0f, 119.0f),
+			.asset_type		= "texture"_hs,
+			.wire_version	= texture_loader_t::WIRE_VERSION,
+			.display_name	= "Texture",
+			.extension		= "png;jpg;jpeg",
+			.thumbnail_mode = editor_asset_thumbnail_mode_e::cpu_generated,
+			.file_source	= true,
 		});
 		register_descriptor({
 			.create_menu_items =
 				{
 					{.title = "Texture Sampler", .id = "texture_sampler"_hs},
 				},
-			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
-			.create_user_data = this,
-			.cook_fn		  = editor_asset_cooker_v2_t::cook_texture_sampler,
-			.color			  = make_asset_v2_color(180.0f, 0.0f, 119.0f),
-			.asset_type		  = "texture_sampler"_hs,
-			.wire_version	  = texture_sampler_loader_t::WIRE_VERSION,
-			.display_name	  = "Texture Sampler",
-			.file_source	  = false,
+			.on_create_menu			= editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data		= this,
+			.cook_fn				= editor_asset_cooker_v2_t::cook_texture_sampler,
+			.color					= make_asset_v2_color(180.0f, 0.0f, 119.0f),
+			.asset_type				= "texture_sampler"_hs,
+			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/texture_sampler.png"_hs,
+			.wire_version			= texture_sampler_loader_t::WIRE_VERSION,
+			.display_name			= "Texture Sampler",
+			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
+			.file_source			= false,
 		});
 		register_descriptor({
 			.create_menu_items =
 				{
 					{.title = "Physical Material", .id = "physical_material"_hs},
 				},
-			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
-			.create_user_data = this,
-			.cook_fn		  = editor_asset_cooker_v2_t::cook_physical_material,
-			.color			  = make_asset_v2_color(214.0f, 65.0f, 57.0f),
-			.asset_type		  = "physical_material"_hs,
-			.wire_version	  = physical_material_loader_t::WIRE_VERSION,
-			.display_name	  = "Physical Material",
-			.file_source	  = false,
+			.on_create_menu			= editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data		= this,
+			.cook_fn				= editor_asset_cooker_v2_t::cook_physical_material,
+			.color					= make_asset_v2_color(214.0f, 65.0f, 57.0f),
+			.asset_type				= "physical_material"_hs,
+			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/physical_material.png"_hs,
+			.wire_version			= physical_material_loader_t::WIRE_VERSION,
+			.display_name			= "Physical Material",
+			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
+			.file_source			= false,
 		});
 		register_descriptor({
-			.cook_fn	  = editor_asset_cooker_v2_t::cook_prefab,
-			.color		  = make_asset_v2_color(107.0f, 210.0f, 132.0f),
-			.asset_type	  = "prefab"_hs,
-			.wire_version = prefab_loader_t::WIRE_VERSION,
-			.display_name = "Prefab",
-			.file_source  = false,
+			.cook_fn		= editor_asset_cooker_v2_t::cook_prefab,
+			.color			= make_asset_v2_color(107.0f, 210.0f, 132.0f),
+			.asset_type		= "prefab"_hs,
+			.wire_version	= prefab_loader_t::WIRE_VERSION,
+			.display_name	= "Prefab",
+			.thumbnail_mode = editor_asset_thumbnail_mode_e::gpu_rendered,
+			.file_source	= false,
 		});
 		register_descriptor({
 			.create_menu_items =
 				{
 					{.title = "Animation Library", .id = "animation_library"_hs},
 				},
-			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
-			.create_user_data = this,
-			.cook_fn		  = editor_asset_cooker_v2_t::cook_animation_library,
-			.color			  = make_asset_v2_color(245.0f, 118.0f, 182.0f),
-			.asset_type		  = "animation_library"_hs,
-			.wire_version	  = animation_library_loader_t::WIRE_VERSION,
-			.display_name	  = "Animation Library",
-			.file_source	  = false,
+			.on_create_menu			= editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data		= this,
+			.cook_fn				= editor_asset_cooker_v2_t::cook_animation_library,
+			.color					= make_asset_v2_color(245.0f, 118.0f, 182.0f),
+			.asset_type				= "animation_library"_hs,
+			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/animation_library.png"_hs,
+			.wire_version			= animation_library_loader_t::WIRE_VERSION,
+			.display_name			= "Animation Library",
+			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
+			.file_source			= false,
 		});
 		register_descriptor({
-			.cook_fn	  = editor_asset_cooker_v2_t::cook_cubemap,
-			.color		  = make_asset_v2_color(87.0f, 175.0f, 142.0f),
-			.asset_type	  = "cubemap"_hs,
-			.wire_version = cubemap_loader_t::WIRE_VERSION,
-			.display_name = "Cubemap",
-			.extension	  = "hdr",
-			.file_source  = true,
+			.cook_fn				= editor_asset_cooker_v2_t::cook_cubemap,
+			.color					= make_asset_v2_color(87.0f, 175.0f, 142.0f),
+			.asset_type				= "cubemap"_hs,
+			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/world.png"_hs,
+			.wire_version			= cubemap_loader_t::WIRE_VERSION,
+			.display_name			= "Cubemap",
+			.extension				= "hdr",
+			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
+			.file_source			= true,
 		});
 		register_descriptor({
 			.cook_fn		  = editor_asset_cooker_v2_t::cook_physics_collision_mesh,
@@ -383,48 +407,63 @@ namespace sfg
 			.raw_blob_version = physics_collision_mesh_cooker::RAW_BLOB_WIRE_VERSION,
 			.display_name	  = "Collision Mesh",
 			.extension		  = "sfg_col",
+			.thumbnail_mode	  = editor_asset_thumbnail_mode_e::gpu_rendered,
 			.file_source	  = true,
 		});
-		register_descriptor({.color = make_asset_v2_color(212.0f, 85.0f, 169.0f), .asset_type = "sprite"_hs, .display_name = "Sprite", .extension = "png", .file_source = true});
+		register_descriptor({
+			.thumbnail_fn	= editor_asset_thumbnailer_t::generate_texture_thumbnail,
+			.color			= make_asset_v2_color(212.0f, 85.0f, 169.0f),
+			.asset_type		= "sprite"_hs,
+			.display_name	= "Sprite",
+			.extension		= "png",
+			.thumbnail_mode = editor_asset_thumbnail_mode_e::cpu_generated,
+			.file_source	= true,
+		});
 		register_descriptor({
 			.create_menu_items =
 				{
 					{.title = "Curve", .id = "curve"_hs},
 				},
-			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
-			.create_user_data = this,
-			.cook_fn		  = editor_asset_cooker_v2_t::cook_curve,
-			.color			  = make_asset_v2_color(235.0f, 89.0f, 102.0f),
-			.asset_type		  = "curve"_hs,
-			.wire_version	  = curve_loader_t::WIRE_VERSION,
-			.display_name	  = "Curve",
-			.file_source	  = false,
+			.on_create_menu			= editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data		= this,
+			.cook_fn				= editor_asset_cooker_v2_t::cook_curve,
+			.color					= make_asset_v2_color(235.0f, 89.0f, 102.0f),
+			.asset_type				= "curve"_hs,
+			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/world.png"_hs,
+			.wire_version			= curve_loader_t::WIRE_VERSION,
+			.display_name			= "Curve",
+			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
+			.file_source			= false,
 		});
 		register_descriptor({
 			.create_menu_items =
 				{
 					{.title = "Ragdoll", .id = "ragdoll"_hs},
 				},
-			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
-			.create_user_data = this,
-			.cook_fn		  = editor_asset_cooker_v2_t::cook_ragdoll,
-			.color			  = make_asset_v2_color(184.0f, 155.0f, 255.0f),
-			.asset_type		  = "ragdoll"_hs,
-			.wire_version	  = ragdoll_loader_t::WIRE_VERSION,
-			.display_name	  = "Ragdoll",
-			.file_source	  = false,
+			.on_create_menu			= editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data		= this,
+			.cook_fn				= editor_asset_cooker_v2_t::cook_ragdoll,
+			.color					= make_asset_v2_color(184.0f, 155.0f, 255.0f),
+			.asset_type				= "ragdoll"_hs,
+			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/skeleton.png"_hs,
+			.wire_version			= ragdoll_loader_t::WIRE_VERSION,
+			.display_name			= "Ragdoll",
+			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
+			.file_source			= false,
 		});
 		register_descriptor({
 			.create_menu_items =
 				{
 					{.title = "World", .id = "world"_hs},
 				},
-			.on_create_menu	  = editor_asset_creator_v2_t::on_create_menu,
-			.create_user_data = this,
-			.color			  = make_asset_v2_color(98.0f, 212.0f, 205.0f),
-			.asset_type		  = "world"_hs,
-			.display_name	  = "World",
-			.file_source	  = false,
+			.on_create_menu			= editor_asset_creator_v2_t::on_create_menu,
+			.create_user_data		= this,
+			.color					= make_asset_v2_color(98.0f, 212.0f, 205.0f),
+			.asset_type				= "world"_hs,
+			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/world.png"_hs,
+			.display_name			= "World",
+			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
+			.file_source			= false,
 		});
 
 		register_import_descriptor({
@@ -651,6 +690,33 @@ namespace sfg
 		const auto it = _table_sources.find(guid);
 
 		return it != _table_sources.end() ? &it->second : nullptr;
+	}
+
+	sid_t editor_asset_manager_v2_t::resolve_thumbnail_guid(const editor_asset_v2_t& asset) const
+	{
+		const editor_asset_descriptor_v2_t* descriptor = find_descriptor(asset.descriptor);
+
+		if (descriptor == nullptr)
+			return NULL_SID;
+
+		if (descriptor->thumbnail_mode == editor_asset_thumbnail_mode_e::builtin)
+			return descriptor->builtin_thumbnail_guid;
+
+		return asset.thumbnail_guid;
+	}
+
+	bool editor_asset_manager_v2_t::is_builtin_thumbnail(sid_t thumbnail_guid) const
+	{
+		if (thumbnail_guid == NULL_SID)
+			return false;
+
+		for (const auto& pair : _table_descriptors)
+		{
+			if (pair.second.thumbnail_mode == editor_asset_thumbnail_mode_e::builtin && pair.second.builtin_thumbnail_guid == thumbnail_guid)
+				return true;
+		}
+
+		return false;
 	}
 
 	bool editor_asset_manager_v2_t::resolve_source_full_path(sid_t source_guid, string_t& out_full_path) const
@@ -1008,8 +1074,6 @@ namespace sfg
 		editor_asset_validator_v2_t::cook_stale_project_assets(*this, work_context);
 
 		work_context.set_progress(0.95f, "Project assets ready");
-
-		// TODO: ensure thumbnails
 
 		return true;
 	}

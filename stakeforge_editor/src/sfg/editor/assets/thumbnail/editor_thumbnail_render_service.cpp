@@ -21,8 +21,11 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/thumbnail/editor_thumbnail_render_service.hpp"
-#include "editor/assets/editor_asset.hpp"
+#include "editor/assets/thumbnail/editor_asset_thumbnail_manager.hpp"
 #include "editor/assets/thumbnail/editor_asset_thumbnailer.hpp"
+#include "editor/editor_project.hpp"
+
+#include <cstdio>
 
 #include <sfg/core/gfx/backend/backend.hpp>
 #include <sfg/core/gfx/common/barrier_description.hpp>
@@ -237,30 +240,43 @@ namespace sfg
 		_mapped_readback = nullptr;
 	}
 
-	void editor_thumbnail_render_service_t::request_thumbnail(const editor_asset_t& asset)
+	void editor_thumbnail_render_service_t::request_thumbnail(sid_t asset_guid, sid_t thumbnail_guid, sid_t descriptor, u64 fingerprint, const char* display_name)
 	{
-		auto pending_it = std::find_if(_pending_renders.begin(), _pending_renders.end(), [&](const pending_render_t& pending_render) { return pending_render.request.thumbnail_guid == asset.thumbnail_guid; });
+		if (asset_guid == NULL_SID || thumbnail_guid == NULL_SID || descriptor == NULL_SID)
+			return;
+
+		const auto pending_it =
+			std::find_if(_pending_renders.begin(), _pending_renders.end(), [&](const pending_render_t& pending_render) { return pending_render.request.thumbnail_guid == thumbnail_guid && pending_render.request.fingerprint == fingerprint; });
 
 		if (pending_it != _pending_renders.end())
 			return;
 
-		auto it = std::find_if(_requests.begin(), _requests.end(), [&](const thumbnail_request_t& request) { return request.thumbnail_guid == asset.thumbnail_guid; });
+		thumbnail_request_t request = {};
+		request.asset_guid			= asset_guid;
+		request.thumbnail_guid		= thumbnail_guid;
+		request.descriptor			= descriptor;
+		request.fingerprint			= fingerprint;
+
+		if (display_name != nullptr && display_name[0] != '\0')
+			std::snprintf(request.display_name, sizeof(request.display_name), "%s", display_name);
+
+		auto it = std::find_if(_requests.begin(), _requests.end(), [&](const thumbnail_request_t& existing) { return existing.thumbnail_guid == thumbnail_guid; });
 
 		if (it != _requests.end())
 		{
-			*it = {.asset_guid = asset.guid, .thumbnail_guid = asset.thumbnail_guid, .asset_type = asset.asset_type};
+			*it = request;
 			return;
 		}
 
-		it = std::find_if(_requests.begin(), _requests.end(), [&](const thumbnail_request_t& request) { return request.asset_guid == asset.guid; });
+		it = std::find_if(_requests.begin(), _requests.end(), [&](const thumbnail_request_t& existing) { return existing.asset_guid == asset_guid; });
 
 		if (it != _requests.end())
 		{
-			*it = {.asset_guid = asset.guid, .thumbnail_guid = asset.thumbnail_guid, .asset_type = asset.asset_type};
+			*it = request;
 			return;
 		}
 
-		_requests.push_back({.asset_guid = asset.guid, .thumbnail_guid = asset.thumbnail_guid, .asset_type = asset.asset_type});
+		_requests.push_back(request);
 	}
 
 	void editor_thumbnail_render_service_t::cancel_asset(sid_t asset_guid)
@@ -384,7 +400,7 @@ namespace sfg
 	{
 		const u32				  world_index	  = acquire_world();
 		editor_thumbnail_world_t& thumbnail_world = _worlds[world_index];
-		editor_thumbnail_render_util_t::setup_world_for_asset(thumbnail_world, request.asset_type, request.asset_guid);
+		editor_thumbnail_render_util_t::setup_world_for_asset(thumbnail_world, request.descriptor, request.asset_guid);
 		thumbnail_world.world->load_all_used_resources();
 
 		pending_render_t& pending_render = _pending_renders.emplace_back();
@@ -519,11 +535,13 @@ namespace sfg
 
 	bool editor_thumbnail_render_service_t::save_rendered_thumbnail(const thumbnail_request_t& request)
 	{
-		editor_asset_t asset = {};
-		asset.guid			 = request.asset_guid;
-		asset.thumbnail_guid = request.thumbnail_guid;
-		asset.asset_type	 = request.asset_type;
-		return editor_asset_thumbnailer_t::save_thumbnail(asset, {.data = _readback_pixels.data(), .size = _readback_pixels.size()}, nullptr);
+		const bool saved =
+			editor_asset_thumbnailer_t::save_thumbnail_v2(request.thumbnail_guid, request.fingerprint, {.data = _readback_pixels.data(), .size = _readback_pixels.size()}, request.display_name, editor_project_t::get()._runtime.cache_path.c_str());
+
+		if (saved)
+			editor_asset_thumbnail_manager_t::get().on_thumbnail_regenerated(request.thumbnail_guid);
+
+		return saved;
 	}
 
 }

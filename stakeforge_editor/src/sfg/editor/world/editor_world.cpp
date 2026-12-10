@@ -292,10 +292,13 @@ namespace sfg
 		_camera->set_transform(_world, _world.get_entity_pos_last_abs(anchor), _world.get_entity_rot_last_abs(anchor));
 	}
 
-	void editor_world_t::fit_camera_to_bounds(const aabb_t& bounds)
+	void editor_world_t::fit_camera_to_bounds(const aabb_t& bounds, bool immediate)
 	{
 		if (is_editor_control_enabled())
-			_camera->fit_to_bounds(_world, bounds);
+		{
+			const f32 aspect = _render_resolution.y != 0 ? static_cast<f32>(_render_resolution.x) / static_cast<f32>(_render_resolution.y) : 1.0f;
+			_camera->fit_to_bounds(_world, bounds, aspect, immediate);
+		}
 	}
 
 	void editor_world_t::set_gizmo_callbacks(const editor_gizmo_callbacks_t& callbacks)

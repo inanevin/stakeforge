@@ -49,6 +49,7 @@ namespace sfg
 		static aabb_t	   get_focus_bounds(const world_t& world, span_t<const entity_id_t> selected);
 		static entity_id_t install_default_scene_light(world_t& world);
 		static entity_id_t install_default_scene_dark(world_t& world, f32 spotlight_y = 5.0f);
+		static entity_id_t install_default_scene_dark_ambient(world_t& world);
 		static void		   collect_component_icons(world_t& world, entity_id_t editor_camera_entity, editor_world_snapshot_data_t& snapshot);
 		static void		   draw_selection_gizmos(world_t& world, span_t<const entity_id_t> selected_entities, const vec2u16_t& render_resolution);
 		static void		   draw_bounding_boxes(world_t& world, entity_id_t editor_camera_entity);

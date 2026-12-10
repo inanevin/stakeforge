@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_util.hpp"
 #include "editor/editor_project.hpp"
 
+#include <sfg/core/data/char_util.hpp>
 #include <sfg/core/data/ostream.hpp>
 #include <sfg/core/data/vector.hpp>
 #include <sfg/core/gfx/util/image_util.hpp>
@@ -40,6 +41,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/texture_compression.hpp>
 #include <sfg/core/serialization/serialization.hpp>
 
+#include <cstdio>
+
 #include <ft2build.h>
 #include FT_FREETYPE_H
 
@@ -50,18 +53,13 @@ namespace sfg
 
 	namespace
 	{
-		bool fill_texture_thumbnail(const editor_asset_t& asset, vector_t<u8>& pixels)
+		bool fill_texture_thumbnail_from_path(const char* source_full_path, vector_t<u8>& pixels)
 		{
-			if (asset.source_relative.empty())
-				return false;
-
-			string_t source_full_path = file_system_t::get_absolute_path(editor_project_t::get()._runtime.assets_path.c_str());
-			source_full_path += asset.source_relative;
-			if (!file_system_t::exists(source_full_path.c_str()))
+			if (source_full_path == nullptr || source_full_path[0] == '\0' || !file_system_t::exists(source_full_path))
 				return false;
 
 			vec2u16_t source_size = {};
-			u8*		  source	  = static_cast<u8*>(image_util_t::load_from_file_ch(source_full_path.c_str(), source_size, 4));
+			u8*		  source	  = static_cast<u8*>(image_util_t::load_from_file_ch(source_full_path, source_size, 4));
 			if (source == nullptr)
 				return false;
 
@@ -72,14 +70,9 @@ namespace sfg
 			return resized;
 		}
 
-		bool fill_font_thumbnail(const editor_asset_t& asset, vector_t<u8>& pixels)
+		bool fill_font_thumbnail_from_path(const char* source_full_path, vector_t<u8>& pixels)
 		{
-			if (asset.source_relative.empty())
-				return false;
-
-			string_t source_full_path = file_system_t::get_absolute_path(editor_project_t::get()._runtime.assets_path.c_str());
-			source_full_path += asset.source_relative;
-			if (!file_system_t::exists(source_full_path.c_str()))
+			if (source_full_path == nullptr || source_full_path[0] == '\0' || !file_system_t::exists(source_full_path))
 				return false;
 
 			FT_Library library = nullptr;
@@ -87,7 +80,7 @@ namespace sfg
 				return false;
 
 			FT_Face face = nullptr;
-			if (FT_New_Face(library, source_full_path.c_str(), 0, &face) != 0)
+			if (FT_New_Face(library, source_full_path, 0, &face) != 0)
 			{
 				FT_Done_FreeType(library);
 				return false;
@@ -184,6 +177,25 @@ namespace sfg
 			return true;
 		}
 
+		bool fill_texture_thumbnail(const editor_asset_t& asset, vector_t<u8>& pixels)
+		{
+			if (asset.source_relative.empty())
+				return false;
+
+			string_t source_full_path = file_system_t::get_absolute_path(editor_project_t::get()._runtime.assets_path.c_str());
+			source_full_path += asset.source_relative;
+			return fill_texture_thumbnail_from_path(source_full_path.c_str(), pixels);
+		}
+
+		bool fill_font_thumbnail(const editor_asset_t& asset, vector_t<u8>& pixels)
+		{
+			if (asset.source_relative.empty())
+				return false;
+
+			string_t source_full_path = file_system_t::get_absolute_path(editor_project_t::get()._runtime.assets_path.c_str());
+			source_full_path += asset.source_relative;
+			return fill_font_thumbnail_from_path(source_full_path.c_str(), pixels);
+		}
 	}
 
 	void editor_asset_thumbnailer_t::generate_thumbnail(const editor_asset_t& asset, const char* display_name)
@@ -214,7 +226,36 @@ namespace sfg
 
 	bool editor_asset_thumbnailer_t::save_thumbnail(const editor_asset_t& asset, span_t<u8> pixels, const char* display_name)
 	{
-		if (asset.thumbnail_guid == NULL_SID || pixels.size == 0)
+		return save_thumbnail_v2(asset.thumbnail_guid, 0, pixels, display_name, editor_project_t::get()._runtime.cache_path.c_str());
+	}
+
+	bool editor_asset_thumbnailer_t::generate_texture_thumbnail(const editor_asset_cook_context_v2_t& context, vector_t<u8>& out_rgba256)
+	{
+		return fill_texture_thumbnail_from_path(context.source_full_path, out_rgba256);
+	}
+
+	bool editor_asset_thumbnailer_t::generate_font_thumbnail(const editor_asset_cook_context_v2_t& context, vector_t<u8>& out_rgba256)
+	{
+		return fill_font_thumbnail_from_path(context.source_full_path, out_rgba256);
+	}
+
+	bool editor_asset_thumbnailer_t::generate_and_save_cpu_thumbnail(editor_asset_thumbnail_v2_fn thumbnail_fn, const editor_asset_cook_context_v2_t& context, sid_t thumbnail_guid, u64 fingerprint, const char* cache_dir)
+	{
+		if (thumbnail_fn == nullptr || thumbnail_guid == NULL_SID || cache_dir == nullptr || cache_dir[0] == '\0')
+			return false;
+
+		vector_t<u8> pixels = {};
+		pixels.reserve(static_cast<size_t>(EDITOR_THUMBNAIL_SIZE) * static_cast<size_t>(EDITOR_THUMBNAIL_SIZE) * 4);
+
+		if (!thumbnail_fn(context, pixels) || pixels.empty())
+			return false;
+
+		return save_thumbnail_v2(thumbnail_guid, fingerprint, {.data = pixels.data(), .size = pixels.size()}, context.asset_name, cache_dir);
+	}
+
+	bool editor_asset_thumbnailer_t::save_thumbnail_v2(sid_t thumbnail_guid, u64 fingerprint, span_t<u8> pixels, const char* display_name, const char* cache_dir)
+	{
+		if (thumbnail_guid == NULL_SID || pixels.size == 0 || cache_dir == nullptr || cache_dir[0] == '\0')
 			return false;
 
 		const texture_cook_config_t config = {
@@ -231,26 +272,38 @@ namespace sfg
 
 		if (!texture_cooker::cook_from_data(config, pixels, header, payload))
 		{
-			SFG_ERR("failed to cook thumbnail for asset {0}", asset.guid);
+			SFG_ERR("failed to cook thumbnail {0}", thumbnail_guid);
 			return false;
 		}
 
-		header.fingerprint = 0;
-		string_t name	   = "thumb_";
+		header.fingerprint = fingerprint;
 
-		if (display_name != nullptr && display_name[0] != '\0')
-			name += display_name;
-		header.set_debug_name(name.c_str());
+		char debug_name[128] = {};
+		std::snprintf(debug_name, sizeof(debug_name), "thumb_%s", display_name != nullptr ? display_name : "");
+		header.set_debug_name(debug_name);
 
-		const string_t cache_dir  = editor_project_t::get()._runtime.cache_path;
-		const string_t cache_path = editor_asset_path_t::get_cache_path_for_guid(asset.thumbnail_guid);
-		if (!file_system_t::ensure_directory(cache_dir.c_str()))
+		if (!file_system_t::ensure_directory(cache_dir))
 		{
-			SFG_ERR("failed to create asset cache directory {0}", cache_dir.c_str());
+			SFG_ERR("failed to create asset cache directory {0}", cache_dir);
 			return false;
 		}
+
+		char  guid_text[32] = {};
+		char* guid_cur		= guid_text;
+
+		if (!char_util::append_u64(guid_cur, guid_text + sizeof(guid_text), thumbnail_guid))
+			SFG_ASSERT(false);
+
+		string_t cache_path = cache_dir;
+
+		if (!cache_path.empty() && cache_path.back() != '/' && cache_path.back() != '\\')
+			cache_path += '/';
+
+		cache_path += guid_text;
+		cache_path += ".sfg_bin";
 
 		ostream_t stream = header.make_stream(payload);
+
 		if (!serializer_t::save_to_file_atomic(cache_path.c_str(), stream))
 		{
 			SFG_ERR("failed to save thumbnail {0}", cache_path.c_str());

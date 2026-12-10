@@ -24,6 +24,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/aabb.hpp>
 #include <sfg/core/math/easing.hpp>
 #include <sfg/core/math/math.hpp>
+#include <sfg/core/runtime/world/ecs.hpp>
+#include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/world.hpp>
 
 namespace sfg
@@ -31,14 +33,30 @@ namespace sfg
 #define EDITOR_WORLD_CAMERA_FOCUS_MIN_DURATION		0.18f
 #define EDITOR_WORLD_CAMERA_FOCUS_MAX_DURATION		0.65f
 #define EDITOR_WORLD_CAMERA_FOCUS_DURATION_PER_UNIT 0.015f
-#define EDITOR_WORLD_CAMERA_FOCUS_DISTANCE_SCALE	0.7f
+#define EDITOR_WORLD_CAMERA_FOCUS_PADDING			1.25f
 
-	void editor_world_camera_t::calculate_focus_target(const vec3f_t& camera_position, const quat_t& camera_rotation, const aabb_t& bounds, vec3f_t& target_position, quat_t& target_rotation)
+	f32 editor_world_camera_t::calculate_fit_distance(const world_t& world, entity_id_t camera_entity, const quat_t& target_rotation, const aabb_t& bounds, f32 aspect)
 	{
-		const vec3f_t center  = (bounds.bounds_min + bounds.bounds_max) * 0.5f;
-		const vec3f_t size	  = bounds.bounds_max - bounds.bounds_min;
-		vec3f_t		  forward = center - camera_position;
-		vec2f_t		  angles  = get_camera_angles(camera_rotation);
+		const component_camera_t& camera	  = world.get_component_table<component_camera_t>().get_as_const<component_camera_t>(camera_entity);
+		const vec3f_t			  extent	  = vec3f_t::max((bounds.bounds_max - bounds.bounds_min) * 0.5f, vec3f_t::zero);
+		const f32				  half_width  = vec3f_t::dot(vec3f_t::abs(target_rotation.get_right()), extent);
+		const f32				  half_height = vec3f_t::dot(vec3f_t::abs(target_rotation.get_up()), extent);
+		const f32				  half_depth  = vec3f_t::dot(vec3f_t::abs(target_rotation.get_forward()), extent);
+		const f32				  tangent	  = math::tan(camera.fov_degrees * DEG_2_RAD * 0.5f);
+		const f32				  safe_aspect = aspect > MATH_EPS ? aspect : 1.0f;
+		const f32				  fit_extent  = tangent > MATH_EPS ? math::max(half_height / tangent, half_width / (tangent * safe_aspect)) : 0.0f;
+		const f32				  distance	  = half_depth + fit_extent * EDITOR_WORLD_CAMERA_FOCUS_PADDING;
+
+		return math::max(distance, half_depth + camera.near_plane + 0.25f);
+	}
+
+	void editor_world_camera_t::calculate_focus_target(const world_t& world, entity_id_t camera_entity, const aabb_t& bounds, f32 aspect, vec3f_t& target_position, quat_t& target_rotation)
+	{
+		const vec3f_t camera_position = world.get_entity_pos_local(camera_entity);
+		const quat_t  camera_rotation = world.get_entity_rot_local(camera_entity);
+		const vec3f_t center		  = (bounds.bounds_min + bounds.bounds_max) * 0.5f;
+		vec3f_t		  forward		  = center - camera_position;
+		vec2f_t		  angles		  = get_camera_angles(camera_rotation);
 
 		if (forward.is_zero())
 			forward = camera_rotation.get_forward();
@@ -50,22 +68,9 @@ namespace sfg
 		if (forward.x * forward.x + forward.z * forward.z > MATH_EPS * MATH_EPS)
 			angles.y = math::radians_to_degrees(std::atan2(-forward.x, -forward.z));
 
-		target_rotation = quat_t::from_euler(angles.x, angles.y, 0.0f);
-
-		const vec3f_t alignment	   = vec3f_t::abs(forward);
-		const f32	  alignments[] = {alignment.x, alignment.y, alignment.z};
-		const f32	  lengths[]	   = {size.x, size.y, size.z};
-		u32			  axis		   = 0;
-
-		for (u32 i = 1; i < 3; ++i)
-		{
-			if (alignments[i] < alignments[axis] || (alignments[i] == alignments[axis] && lengths[i] > lengths[axis]))
-				axis = i;
-		}
-
-		const f32 distance = lengths[axis] * EDITOR_WORLD_CAMERA_FOCUS_DISTANCE_SCALE;
-
-		target_position = center - target_rotation.get_forward() * distance;
+		target_rotation	   = quat_t::from_euler(angles.x, angles.y, 0.0f);
+		const f32 distance = calculate_fit_distance(world, camera_entity, target_rotation, bounds, aspect);
+		target_position	   = center - target_rotation.get_forward() * distance;
 	}
 
 	vec2f_t editor_world_camera_t::get_camera_angles(const quat_t& rotation)

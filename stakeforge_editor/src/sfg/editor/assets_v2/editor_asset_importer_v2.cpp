@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
+#include "editor/assets/thumbnail/editor_asset_thumbnailer.hpp"
 #include "editor/assets_v2/editor_asset_importer_v2.hpp"
 #include "editor/assets/editor_asset_builtin_types.hpp"
 #include "editor/assets_v2/editor_asset_cooker_v2.hpp"
@@ -723,6 +724,7 @@ namespace sfg
 
 			cook_item_t item	  = {};
 			item.cook_fn		  = descriptor->cook_fn;
+			item.thumbnail_fn	  = descriptor->thumbnail_fn;
 			item.cook_user_data	  = descriptor->cook_user_data;
 			item.asset_name		  = asset_name;
 			item.source_full_path = std::move(source_full_path);
@@ -731,7 +733,9 @@ namespace sfg
 			item.cache_dir		  = cache_dir;
 			item.cache_path		  = std::move(cache_path);
 			item.asset_guid		  = asset->guid;
+			item.thumbnail_guid	  = asset->thumbnail_guid;
 			item.fingerprint	  = expected_fingerprint;
+			item.thumbnail_mode	  = descriptor->thumbnail_mode;
 
 			const bool enqueued = _pending_cooks.enqueue(std::move(item));
 			SFG_ASSERT(enqueued);
@@ -1024,6 +1028,9 @@ namespace sfg
 		};
 
 		result.success = editor_asset_cooker_v2_t::cook_to_cache(item.cook_fn, ctx, item.fingerprint, item.cache_dir.c_str(), item.cache_path.c_str());
+
+		if (result.success && item.thumbnail_mode == editor_asset_thumbnail_mode_e::cpu_generated && item.thumbnail_fn != nullptr && item.thumbnail_guid != NULL_SID)
+			editor_asset_thumbnailer_t::generate_and_save_cpu_thumbnail(item.thumbnail_fn, ctx, item.thumbnail_guid, item.fingerprint, item.cache_dir.c_str());
 
 		push_completed_cook(result);
 	}

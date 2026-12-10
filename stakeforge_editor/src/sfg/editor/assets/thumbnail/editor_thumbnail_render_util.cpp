@@ -21,10 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/thumbnail/editor_thumbnail_render_util.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_builtin_types.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
-#include "editor/assets/editor_asset_util.hpp"
+#include "editor/assets_v2/editor_asset_manager_v2.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/world/editor_world_util.hpp"
 
@@ -32,20 +29,54 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/aabb.hpp>
 #include <sfg/core/math/color.hpp>
 #include <sfg/core/math/math.hpp>
-#include <sfg/core/runtime/world/world_debug_draw.hpp>
+#include <sfg/core/runtime/resources/common_resources.hpp>
 #include <sfg/core/runtime/resources/mesh.hpp>
 #include <sfg/core/runtime/resources/physics_collision_mesh.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/resources/resource_type.hpp>
+#include <sfg/core/runtime/resources/shader.hpp>
 #include <sfg/core/runtime/resources/texture.hpp>
 #include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/runtime/world/ecs.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/system_components.hpp>
+#include <sfg/core/runtime/world/world_debug_draw.hpp>
+#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
 #define EDITOR_THUMBNAIL_CAMERA_FOV 50
+
+	namespace
+	{
+		shader_type_e resolve_material_shader_type(const editor_asset_v2_t& material_asset)
+		{
+			if (material_asset.embedded_source.empty())
+				return shader_type_e::object_shader;
+
+			const nlohmann::json material_json = nlohmann::json::parse(material_asset.embedded_source, nullptr, false);
+
+			if (material_json.is_discarded() || !material_json.is_object())
+				return shader_type_e::object_shader;
+
+			const sid_t shader_guid = material_json.value<sid_t>("shader", NULL_SID);
+
+			if (shader_guid == NULL_SID)
+				return shader_type_e::object_shader;
+
+			const editor_asset_v2_t* shader_asset = editor_asset_manager_v2_t::get().find_asset(shader_guid);
+
+			if (shader_asset == nullptr || shader_asset->cook_options.empty())
+				return shader_type_e::object_shader;
+
+			const nlohmann::json shader_opts = nlohmann::json::parse(shader_asset->cook_options, nullptr, false);
+
+			if (shader_opts.is_discarded() || !shader_opts.is_object())
+				return shader_type_e::object_shader;
+
+			return static_cast<shader_type_e>(shader_opts.value<u8>("type", static_cast<u8>(shader_type_e::object_shader)));
+		}
+	}
 
 	void editor_thumbnail_render_util_t::place_camera_for_aabb(world_t& world, entity_id_t camera_entity, const aabb_t& aabb)
 	{
@@ -82,31 +113,20 @@ namespace sfg
 		world.set_entity_rot_local(thumbnail_world.camera_entity, quat_t::identity);
 	}
 
-	void editor_thumbnail_render_util_t::setup_world_for_asset(editor_thumbnail_world_t& thumbnail_world, editor_asset_type_e asset_type, resource_handle_t asset_guid)
+	void editor_thumbnail_render_util_t::setup_world_for_asset(editor_thumbnail_world_t& thumbnail_world, sid_t descriptor, resource_handle_t asset_guid)
 	{
 		setup_base_world(thumbnail_world);
 
-		switch (asset_type)
-		{
-		case editor_asset_type_e::prefab:
+		if (descriptor == "prefab"_hs)
 			setup_world_for_prefab(thumbnail_world, asset_guid);
-			break;
-		case editor_asset_type_e::material:
+		else if (descriptor == "material"_hs)
 			setup_world_for_material(thumbnail_world, asset_guid);
-			break;
-		case editor_asset_type_e::mesh:
+		else if (descriptor == "mesh"_hs)
 			setup_world_for_mesh(thumbnail_world, asset_guid);
-			break;
-		case editor_asset_type_e::animation:
-			setup_world_for_animation(thumbnail_world, asset_guid);
-			break;
-		case editor_asset_type_e::physics_collision_mesh:
+		else if (descriptor == "physics_collision_mesh"_hs)
 			setup_world_for_collision_mesh(thumbnail_world, asset_guid);
-			break;
-		default:
+		else
 			SFG_ASSERT(false);
-			break;
-		}
 
 		world_t&						world				 = *thumbnail_world.world;
 		const ecs_component_table_ref_t environment_tables[] = {world.get_component_table<component_environment_t>().ref()};
@@ -127,6 +147,9 @@ namespace sfg
 	{
 		world_t& world				   = *thumbnail_world.world;
 		thumbnail_world.display_entity = world_cooker_t::spawn_prefab(world, asset_guid, {});
+
+		if (thumbnail_world.display_entity == NULL_ENTITY_ID)
+			return;
 
 		world.update_world_transforms();
 
@@ -154,7 +177,11 @@ namespace sfg
 			if (mesh == NULL_RESOURCE_HANDLE)
 				return;
 
-			const mesh_internals_t*				runtime	   = resource_manager_t::get().find_internals<mesh_internals_t>(mesh);
+			const mesh_internals_t* runtime = resource_manager_t::get().find_internals<mesh_internals_t>(mesh);
+
+			if (runtime == nullptr)
+				return;
+
 			const component_system_transform_t& transform  = transform_table.get_as_const<component_system_transform_t>(entity);
 			const vec3f_t&						bounds_min = runtime->local_bounds.bounds_min;
 			const vec3f_t&						bounds_max = runtime->local_bounds.bounds_max;
@@ -202,11 +229,15 @@ namespace sfg
 
 	void editor_thumbnail_render_util_t::setup_world_for_material(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid)
 	{
-		world_t&			  world = *thumbnail_world.world;
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(asset_guid);
-		SFG_ASSERT(asset != nullptr);
+		world_t&				 world = *thumbnail_world.world;
+		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(asset_guid);
 
-		if (asset->sub_type == static_cast<u8>(editor_material_type_e::skybox))
+		if (asset == nullptr)
+			return;
+
+		const shader_type_e shader_type = resolve_material_shader_type(*asset);
+
+		if (shader_type == shader_type_e::skybox_shader)
 		{
 			component_environment_t& environment = world.get_component_table(type_id_t<component_environment_t>::value).get_as<component_environment_t>(thumbnail_world.environment_entity);
 			environment.skybox_material			 = asset_guid;
@@ -216,7 +247,7 @@ namespace sfg
 			return;
 		}
 
-		if (asset->sub_type == static_cast<u8>(editor_material_type_e::line))
+		if (shader_type == shader_type_e::line_shader)
 		{
 			thumbnail_world.display_entity	= world.create_entity("thumbnail_line");
 			component_line_renderer_t& line = world.get_component_table<component_line_renderer_t>().add_or_get_as<component_line_renderer_t>(thumbnail_world.display_entity);
@@ -245,17 +276,26 @@ namespace sfg
 		component_mesh_renderer_t& mesh_renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(thumbnail_world.display_entity);
 		mesh_renderer.mesh						 = asset_guid;
 
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(asset_guid);
-		SFG_ASSERT(asset != nullptr);
+		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(asset_guid);
 
-		mesh_def_t mesh_def = {};
-
-		if (editor_asset_util_t::load_mesh_def(*asset, mesh_def) && !mesh_def.preview_materials.empty())
+		if (asset != nullptr && !asset->editor_metadata.empty())
 		{
-			for (resource_handle_t material : mesh_def.preview_materials)
-				mesh_renderer.materials.push_back(material);
+			const nlohmann::json metadata = nlohmann::json::parse(asset->editor_metadata, nullptr, false);
+
+			if (!metadata.is_discarded() && metadata.is_object() && metadata.contains("preview_materials") && metadata["preview_materials"].is_array())
+			{
+				for (const nlohmann::json& item : metadata["preview_materials"])
+				{
+					if (mesh_renderer.materials.size() >= decltype(mesh_renderer.materials)::capacity)
+						break;
+
+					if (item.is_number_unsigned())
+						mesh_renderer.materials.push_back(item.get<resource_handle_t>());
+				}
+			}
 		}
-		else
+
+		if (mesh_renderer.materials.empty())
 		{
 			for (size_t i = 0; i < decltype(mesh_renderer.materials)::capacity; ++i)
 				mesh_renderer.materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
@@ -264,15 +304,15 @@ namespace sfg
 		world.scan_for_resources(thumbnail_world.display_entity, true);
 
 		const mesh_internals_t* runtime = resource_manager_t::get().find_internals<mesh_internals_t>(asset_guid);
-		const vec3f_t			display_position{0.0f, -runtime->local_bounds.bounds_min.y, 0.0f};
-		const aabb_t			display_bounds(runtime->local_bounds.bounds_min + display_position, runtime->local_bounds.bounds_max + display_position);
+
+		if (runtime == nullptr)
+			return;
+
+		const vec3f_t display_position{0.0f, -runtime->local_bounds.bounds_min.y, 0.0f};
+		const aabb_t  display_bounds(runtime->local_bounds.bounds_min + display_position, runtime->local_bounds.bounds_max + display_position);
 
 		world.set_entity_pos_local(thumbnail_world.display_entity, display_position);
 		place_camera_for_aabb(world, thumbnail_world.camera_entity, display_bounds);
-	}
-
-	void editor_thumbnail_render_util_t::setup_world_for_animation(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid)
-	{
 	}
 
 	void editor_thumbnail_render_util_t::setup_world_for_collision_mesh(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid)
@@ -284,9 +324,13 @@ namespace sfg
 		world.load_all_used_resources();
 
 		const physics_collision_mesh_runtime_t* collision_mesh = resource_manager_t::get().find_runtime<physics_collision_mesh_runtime_t>(asset_guid);
-		const vec3f_t*							vertices	   = resource_manager_t::get().get_memory().get<vec3f_t>(collision_mesh->vertices);
-		vec3f_t									bounds_min	   = vertices[0];
-		vec3f_t									bounds_max	   = vertices[0];
+
+		if (collision_mesh == nullptr || collision_mesh->vertex_count == 0)
+			return;
+
+		const vec3f_t* vertices	  = resource_manager_t::get().get_memory().get<vec3f_t>(collision_mesh->vertices);
+		vec3f_t		   bounds_min = vertices[0];
+		vec3f_t		   bounds_max = vertices[0];
 
 		for (u32 i = 1; i < collision_mesh->vertex_count; ++i)
 		{
@@ -351,7 +395,11 @@ namespace sfg
 			return;
 
 		const physics_collision_mesh_runtime_t* collision_mesh = resource_manager_t::get().find_runtime<physics_collision_mesh_runtime_t>(thumbnail_world.collision_mesh);
-		const chunk_allocator_t&				aux			   = resource_manager_t::get().get_memory();
+
+		if (collision_mesh == nullptr || collision_mesh->index_count < 3)
+			return;
+
+		const chunk_allocator_t& aux = resource_manager_t::get().get_memory();
 
 		const vec3f_t*		   vertices	   = aux.get<vec3f_t>(collision_mesh->vertices);
 		const primitive_index* indices	   = aux.get<primitive_index>(collision_mesh->indices);
@@ -373,7 +421,13 @@ namespace sfg
 
 		for (resource_handle_t texture : thumbnail_world.texture_resources)
 		{
+			const resource_entry_t* entry = resource_manager.find_entry(texture);
+
+			if (entry == nullptr || entry->state == resource_state_e::failed)
+				continue;
+
 			const texture_runtime_t* runtime = resource_manager.find_runtime<texture_runtime_t>(texture);
+
 			if (runtime == nullptr || runtime->residency != texture_residency_e::resident)
 				return false;
 		}

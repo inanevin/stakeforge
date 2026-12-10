@@ -64,7 +64,7 @@ namespace sfg
 		_target				  = vec3f_t::zero;
 		_mouse_delta		  = vec2f_t::zero;
 		_camera_yaw_degrees	  = 0.0f;
-		_camera_pitch_degrees = 25.0f;
+		_camera_pitch_degrees = -20.0f;
 		_distance			  = 8.0f;
 		_distance_target	  = 8.0f;
 		_distance_velocity	  = 0.0f;
@@ -118,18 +118,16 @@ namespace sfg
 			_distance_target = math::clamp(_distance_target - input.wheel_delta * _distance_target * EDITOR_WORLD_CAMERA_ORBIT_WHEEL_STEP, EDITOR_WORLD_CAMERA_ORBIT_MIN_DISTANCE, EDITOR_WORLD_CAMERA_ORBIT_MAX_DISTANCE);
 	}
 
-	void editor_world_camera_orbit_t::fit_to_bounds(world_t& world, const aabb_t& bounds)
+	void editor_world_camera_orbit_t::fit_to_bounds(world_t& world, const aabb_t& bounds, f32 aspect, bool immediate)
 	{
-		vec3f_t target_position = vec3f_t::zero;
-		quat_t	target_rotation = quat_t::identity;
+		const quat_t  target_rotation = world.get_entity_rot_local(_camera_entity);
+		const vec3f_t center		  = (bounds.bounds_min + bounds.bounds_max) * 0.5f;
+		const f32	  distance		  = math::clamp(calculate_fit_distance(world, _camera_entity, target_rotation, bounds, aspect), EDITOR_WORLD_CAMERA_ORBIT_MIN_DISTANCE, EDITOR_WORLD_CAMERA_ORBIT_MAX_DISTANCE);
 
-		calculate_focus_target(world.get_entity_pos_local(_camera_entity), world.get_entity_rot_local(_camera_entity), bounds, target_position, target_rotation);
-
-		const vec3f_t center = (bounds.bounds_min + bounds.bounds_max) * 0.5f;
-		focus_on(world, center, target_rotation, vec3f_t::distance(center, target_position));
+		focus_on(world, center, target_rotation, distance, immediate);
 	}
 
-	void editor_world_camera_orbit_t::focus_on(world_t& world, const vec3f_t& point, const quat_t& rotation, f32 distance)
+	void editor_world_camera_orbit_t::focus_on(world_t& world, const vec3f_t& point, const quat_t& rotation, f32 distance, bool immediate)
 	{
 		const vec2f_t angles = get_camera_angles(rotation);
 
@@ -141,6 +139,14 @@ namespace sfg
 		_distance_target	  = _distance;
 		_distance_velocity	  = 0.0f;
 		_mouse_delta		  = vec2f_t::zero;
+
+		if (immediate)
+		{
+			cancel_focus();
+			apply_transform(world);
+			world.mark_entity_teleported(_camera_entity);
+			return;
+		}
 
 		begin_focus(world, point - rotation.get_forward() * distance, rotation);
 	}

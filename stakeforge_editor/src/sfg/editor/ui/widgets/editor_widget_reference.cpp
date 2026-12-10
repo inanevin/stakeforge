@@ -521,8 +521,9 @@ namespace sfg
 		if (selected == NULL_SID || selected == 0)
 			return NULL_SID;
 
-		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(selected);
-		return asset != nullptr ? asset->thumbnail_guid : NULL_SID;
+		const editor_asset_manager_v2_t& asset_manager = editor_asset_manager_v2_t::get();
+		const editor_asset_v2_t*		 asset		   = asset_manager.find_asset(selected);
+		return asset != nullptr ? asset_manager.resolve_thumbnail_guid(*asset) : NULL_SID;
 	}
 
 	void editor_widget_reference_t::on_root_click(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, ui::mouse_button_e btn, void* user_data)

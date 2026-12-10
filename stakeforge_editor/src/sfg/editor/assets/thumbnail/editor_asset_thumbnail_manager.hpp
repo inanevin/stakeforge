@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include "editor/assets_v2/editor_asset_operations.hpp"
 #include <sfg/core/common/size_definitions.hpp>
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/data/vector.hpp>
@@ -65,14 +66,19 @@ namespace sfg
 		static inline constexpr u64 REQUEST_INTERVAL_TICKS = 30;
 
 		void tick();
+		void enqueue_stale_render_thumbnails();
 		void request_thumbnail(sid_t thumbnail_guid);
 		void on_thumbnail_regenerated(sid_t thumbnail_guid);
 		void request_render(sid_t asset_guid);
 		void remove_asset(sid_t asset_guid, sid_t thumbnail_guid);
 
 	private:
-		thumbnail_lru_t _thumbnails[384] = {};
-		vector_t<sid_t> _render_requests;
-		string_t		_cache_path;
+		static void on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_guids, void* user_data);
+
+	private:
+		thumbnail_lru_t							 _thumbnails[384] = {};
+		vector_t<sid_t>							 _render_requests;
+		string_t								 _cache_path;
+		editor_asset_action_listener_v2_handle_t _action_listener = {};
 	};
 }

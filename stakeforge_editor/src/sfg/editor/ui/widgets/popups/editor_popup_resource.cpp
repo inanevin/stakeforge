@@ -181,7 +181,7 @@ namespace sfg
 				continue;
 
 			const string_t name = file_system_t::get_filename_from_path(asset.runtime.relative_path);
-			_items.push_back({.name = name, .guid = asset.guid, .thumbnail = asset.thumbnail_guid});
+			_items.push_back({.name = name, .guid = asset.guid, .thumbnail = asset_manager.resolve_thumbnail_guid(asset)});
 		}
 
 		if (_items.size() > 2)

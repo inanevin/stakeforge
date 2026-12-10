@@ -38,6 +38,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_panel_ragdoll_viewer.hpp"
 #include "editor/ui/panels/editor_panel_skeleton_viewer.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
+#include "editor/ui/widgets/editor_widget_thumbnail.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 
@@ -1008,12 +1009,13 @@ namespace sfg
 
 		struct visible_item_t
 		{
-			sid_t			 guid	   = NULL_SID;
-			string_t		 name	   = {};
-			const char*		 type_text = nullptr;
-			vec4f_t			 color	   = {};
-			grid_item_kind_e kind	   = grid_item_kind_e::asset;
-			bool			 is_engine = false;
+			sid_t			 guid			= NULL_SID;
+			sid_t			 thumbnail_guid = NULL_SID;
+			string_t		 name			= {};
+			const char*		 type_text		= nullptr;
+			vec4f_t			 color			= {};
+			grid_item_kind_e kind			= grid_item_kind_e::asset;
+			bool			 is_engine		= false;
 		};
 
 		frame_vector_t<visible_item_t> items = {};
@@ -1036,12 +1038,13 @@ namespace sfg
 			const editor_asset_descriptor_v2_t* desc = manager.find_descriptor(asset.descriptor);
 
 			items.push_back({
-				.guid	   = asset.guid,
-				.name	   = std::move(display_name),
-				.type_text = desc != nullptr && desc->display_name[0] != '\0' ? desc->display_name : "Asset",
-				.color	   = desc != nullptr ? desc->color : theme.color_outline_light,
-				.kind	   = grid_item_kind_e::asset,
-				.is_engine = asset.runtime.is_engine_asset,
+				.guid			= asset.guid,
+				.thumbnail_guid = manager.resolve_thumbnail_guid(asset),
+				.name			= std::move(display_name),
+				.type_text		= desc != nullptr && desc->display_name[0] != '\0' ? desc->display_name : "Asset",
+				.color			= desc != nullptr ? desc->color : theme.color_outline_light,
+				.kind			= grid_item_kind_e::asset,
+				.is_engine		= asset.runtime.is_engine_asset,
 			});
 		}
 
@@ -1060,12 +1063,13 @@ namespace sfg
 					continue;
 
 				items.push_back({
-					.guid	   = pair.first,
-					.name	   = std::move(display_name),
-					.type_text = "Source",
-					.color	   = theme.color_outline_light,
-					.kind	   = grid_item_kind_e::source,
-					.is_engine = source.is_engine_asset,
+					.guid			= pair.first,
+					.thumbnail_guid = NULL_SID,
+					.name			= std::move(display_name),
+					.type_text		= "Source",
+					.color			= theme.color_outline_light,
+					.kind			= grid_item_kind_e::source,
+					.is_engine		= source.is_engine_asset,
 				});
 			}
 		}
@@ -1091,7 +1095,7 @@ namespace sfg
 		{
 			if (_item_style == item_style_e::list)
 			{
-				append_asset_list_item(entry.guid, entry.kind, entry.name.c_str(), entry.type_text, entry.color, entry.is_engine);
+				append_asset_list_item(entry.guid, entry.thumbnail_guid, entry.kind, entry.name.c_str(), entry.type_text, entry.color, entry.is_engine);
 				continue;
 			}
 
@@ -1112,7 +1116,7 @@ namespace sfg
 				_asset_grid_rows.push_back(row);
 			}
 
-			append_asset_grid_item(row, entry.guid, entry.kind, entry.name.c_str(), entry.type_text, entry.color, entry.is_engine, item_size);
+			append_asset_grid_item(row, entry.guid, entry.thumbnail_guid, entry.kind, entry.name.c_str(), entry.type_text, entry.color, entry.is_engine, item_size);
 			column_index = (column_index + 1) % column_count;
 		}
 
@@ -1145,10 +1149,17 @@ namespace sfg
 	{
 		editor_tooltip_controller_t* tooltip_controller = editor_tooltip_controller_t::find(*_ui);
 
-		if (tooltip_controller != nullptr)
+		for (asset_grid_item_t& item : _asset_grid_items)
 		{
-			for (const asset_grid_item_t& item : _asset_grid_items)
+			if (tooltip_controller != nullptr)
 				tooltip_controller->clear_tooltip(item.root);
+
+			if (item.thumbnail != nullptr)
+			{
+				item.thumbnail->uninit();
+				delete item.thumbnail;
+				item.thumbnail = nullptr;
+			}
 		}
 
 		if (_item_style == item_style_e::list && _asset_grid_rows.empty())
@@ -1169,7 +1180,7 @@ namespace sfg
 			_right_scrollbar.set_scroll_y_immediate(0.0f);
 	}
 
-	void editor_asset_panel_v2_t::append_asset_grid_item(ui::widget_id_t row, sid_t guid, grid_item_kind_e kind, const char* name, const char* type_text, const vec4f_t& color, bool is_engine, const vec2f_t& item_size)
+	void editor_asset_panel_v2_t::append_asset_grid_item(ui::widget_id_t row, sid_t guid, sid_t thumbnail_guid, grid_item_kind_e kind, const char* name, const char* type_text, const vec4f_t& color, bool is_engine, const vec2f_t& item_size)
 	{
 		ui::ui_context&		  ui	= *_ui;
 		ui::layout_tree_t&	  tree	= ui.get_tree();
@@ -1226,7 +1237,7 @@ namespace sfg
 				tooltip.name						= name;
 				tooltip.guid						= guid_text;
 				tooltip.type						= type_text;
-				tooltip.thumbnail					= NULL_SID;
+				tooltip.thumbnail					= thumbnail_guid;
 				tooltip_controller->set_asset_tooltip(item.root, tooltip);
 			}
 			else
@@ -1260,6 +1271,9 @@ namespace sfg
 			}},
 		};
 		paint.set_rect(item.thumbnail_frame, thumbnail_rect, checker_state);
+
+		item.thumbnail = new editor_widget_thumbnail_t();
+		item.thumbnail->init(ui, item.thumbnail_frame, {.thumbnail = thumbnail_guid});
 
 		item.info_frame = ui.allocate_widget();
 		ui.set_widget_debug_name(item.info_frame, "assets_v2_grid_item_info");
@@ -1323,7 +1337,7 @@ namespace sfg
 		_asset_grid_items.push_back(item);
 	}
 
-	void editor_asset_panel_v2_t::append_asset_list_item(sid_t guid, grid_item_kind_e kind, const char* name, const char* type_text, const vec4f_t& color, bool is_engine)
+	void editor_asset_panel_v2_t::append_asset_list_item(sid_t guid, sid_t thumbnail_guid, grid_item_kind_e kind, const char* name, const char* type_text, const vec4f_t& color, bool is_engine)
 	{
 		ui::ui_context&		  ui	= *_ui;
 		ui::layout_tree_t&	  tree	= ui.get_tree();
@@ -1372,7 +1386,7 @@ namespace sfg
 				tooltip.name						= name;
 				tooltip.guid						= guid_text;
 				tooltip.type						= type_text;
-				tooltip.thumbnail					= NULL_SID;
+				tooltip.thumbnail					= thumbnail_guid;
 				tooltip_controller->set_asset_tooltip(item.root, tooltip);
 			}
 			else
@@ -1425,6 +1439,9 @@ namespace sfg
 			}},
 		};
 		paint.set_rect(item.thumbnail_frame, thumbnail_rect, checker_state);
+
+		item.thumbnail = new editor_widget_thumbnail_t();
+		item.thumbnail->init(ui, item.thumbnail_frame, {.thumbnail = thumbnail_guid});
 
 		item.label = ui.allocate_widget();
 		ui.set_widget_debug_name(item.label, "assets_v2_list_item_label");
@@ -2369,8 +2386,11 @@ namespace sfg
 	// callbacks
 	// -----------------------------------------------------------------------------
 
-	void editor_asset_panel_v2_t::on_assets_action(editor_asset_manager_v2_t&, editor_asset_action_v2_e, span_t<const sid_t>, void* user_data)
+	void editor_asset_panel_v2_t::on_assets_action(editor_asset_manager_v2_t&, editor_asset_action_v2_e action, span_t<const sid_t>, void* user_data)
 	{
+		if (action == editor_asset_action_v2_e::cooked)
+			return;
+
 		editor_asset_panel_v2_t& panel = *static_cast<editor_asset_panel_v2_t*>(user_data);
 		panel._folders_dirty		   = true;
 		panel._grid_dirty			   = true;

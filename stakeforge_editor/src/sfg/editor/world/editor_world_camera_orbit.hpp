@@ -53,8 +53,8 @@ namespace sfg
 		void set_transform(world_t& world, const vec3f_t& position, const quat_t& rotation) override;
 		void serialize(const world_t& world, nlohmann::json& out_json) const override;
 		void deserialize(world_t& world, const nlohmann::json& in_json) override;
-		void focus_on(world_t& world, const vec3f_t& point, const quat_t& rotation, f32 distance) override;
-		void fit_to_bounds(world_t& world, const aabb_t& bounds) override;
+		void focus_on(world_t& world, const vec3f_t& point, const quat_t& rotation, f32 distance, bool immediate = false) override;
+		void fit_to_bounds(world_t& world, const aabb_t& bounds, f32 aspect, bool immediate = false) override;
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -73,7 +73,7 @@ namespace sfg
 		vec2f_t		_mouse_delta		  = vec2f_t::zero;
 		entity_id_t _camera_entity		  = NULL_ENTITY_ID;
 		f32			_camera_yaw_degrees	  = 0.0f;
-		f32			_camera_pitch_degrees = 25.0f;
+		f32			_camera_pitch_degrees = -20.0f;
 		f32			_camera_roll_degrees  = 0.0f;
 		f32			_distance			  = 8.0f;
 		f32			_distance_target	  = 8.0f;

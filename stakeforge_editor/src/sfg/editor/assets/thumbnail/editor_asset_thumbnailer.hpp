@@ -25,9 +25,11 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 
 #include "editor/assets/editor_asset_type.hpp"
+#include "editor/assets_v2/editor_asset_descriptions.hpp"
 
 #include <sfg/core/common/size_definitions.hpp>
 #include <sfg/core/data/span.hpp>
+#include <sfg/core/data/vector.hpp>
 
 namespace sfg
 {
@@ -49,6 +51,10 @@ namespace sfg
 
 		static void	 generate_thumbnail(const editor_asset_t& asset, const char* display_name = nullptr);
 		static bool	 save_thumbnail(const editor_asset_t& asset, span_t<u8> pixels, const char* display_name);
+		static bool	 generate_texture_thumbnail(const editor_asset_cook_context_v2_t& context, vector_t<u8>& out_rgba256);
+		static bool	 generate_font_thumbnail(const editor_asset_cook_context_v2_t& context, vector_t<u8>& out_rgba256);
+		static bool	 generate_and_save_cpu_thumbnail(editor_asset_thumbnail_v2_fn thumbnail_fn, const editor_asset_cook_context_v2_t& context, sid_t thumbnail_guid, u64 fingerprint, const char* cache_dir);
+		static bool	 save_thumbnail_v2(sid_t thumbnail_guid, u64 fingerprint, span_t<u8> pixels, const char* display_name, const char* cache_dir);
 		static bool	 is_builtin_thumbnail(sid_t thumbnail_guid);
 		static bool	 is_renderable_thumbnail(editor_asset_type_e asset_type);
 		static sid_t make_thumbnail_guid(editor_asset_type_e asset_type, span_t<const sid_t> pending_guids = {});

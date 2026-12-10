@@ -129,6 +129,8 @@ namespace sfg
 		const editor_asset_v2_t*				   find_asset(sid_t guid) const;
 		const editor_asset_folder_v2_t*			   find_folder(sid_t guid) const;
 		const editor_asset_source_v2_t*			   find_source(sid_t guid) const;
+		sid_t									   resolve_thumbnail_guid(const editor_asset_v2_t& asset) const;
+		bool									   is_builtin_thumbnail(sid_t thumbnail_guid) const;
 		bool									   resolve_source_full_path(sid_t source_guid, string_t& out_full_path) const;
 		bool									   load_mesh_def(sid_t mesh_guid, mesh_def_t& out_def) const;
 		bool									   load_animation_def(sid_t animation_guid, animation_def_t& out_def) const;

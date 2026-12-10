@@ -148,16 +148,19 @@ namespace sfg
 
 		struct cook_item_t
 		{
-			editor_asset_cook_v2_fn cook_fn			 = nullptr;
-			void*					cook_user_data	 = nullptr;
-			string_t				asset_name		 = {};
-			string_t				source_full_path = {};
-			string_t				embedded_source	 = {};
-			string_t				cook_options	 = {};
-			string_t				cache_dir		 = {};
-			string_t				cache_path		 = {};
-			sid_t					asset_guid		 = NULL_SID;
-			u64						fingerprint		 = 0;
+			editor_asset_cook_v2_fn		  cook_fn		   = nullptr;
+			editor_asset_thumbnail_v2_fn  thumbnail_fn	   = nullptr;
+			void*						  cook_user_data   = nullptr;
+			string_t					  asset_name	   = {};
+			string_t					  source_full_path = {};
+			string_t					  embedded_source  = {};
+			string_t					  cook_options	   = {};
+			string_t					  cache_dir		   = {};
+			string_t					  cache_path	   = {};
+			sid_t						  asset_guid	   = NULL_SID;
+			sid_t						  thumbnail_guid   = NULL_SID;
+			u64							  fingerprint	   = 0;
+			editor_asset_thumbnail_mode_e thumbnail_mode   = editor_asset_thumbnail_mode_e::builtin;
 		};
 
 		struct cook_result_t

@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
+#include "editor/assets/thumbnail/editor_asset_thumbnailer.hpp"
 #include "editor/assets_v2/editor_asset_validator_v2.hpp"
 #include "editor/assets_v2/editor_asset_cooker_v2.hpp"
 #include "editor/assets_v2/editor_asset_manager_v2.hpp"
@@ -556,6 +557,9 @@ namespace sfg
 				++broken_count;
 				asset.runtime.fingerprint = 0;
 				delete_cached_bin_if_exists(cache_path, asset.guid);
+
+				if (descriptor != nullptr && descriptor->thumbnail_mode != editor_asset_thumbnail_mode_e::builtin)
+					delete_cached_bin_if_exists(cache_path, asset.thumbnail_guid);
 			}
 		}
 
@@ -582,7 +586,9 @@ namespace sfg
 			if (asset.guid != NULL_SID)
 				valid_guids.emplace(asset.guid, 1);
 
-			if (asset.thumbnail_guid != NULL_SID)
+			const editor_asset_descriptor_v2_t* descriptor = manager.find_descriptor(asset.descriptor);
+
+			if (asset.thumbnail_guid != NULL_SID && descriptor != nullptr && descriptor->thumbnail_mode != editor_asset_thumbnail_mode_e::builtin)
 				valid_guids.emplace(asset.thumbnail_guid, 1);
 		}
 
@@ -673,9 +679,11 @@ namespace sfg
 
 		struct startup_cook_entry_t
 		{
-			string_t source_full_path = {};
-			sid_t	 asset_guid		  = NULL_SID;
-			u64		 fingerprint	  = 0;
+			string_t source_full_path	 = {};
+			sid_t	 asset_guid			 = NULL_SID;
+			u64		 fingerprint		 = 0;
+			bool	 needs_cook			 = false;
+			bool	 needs_cpu_thumbnail = false;
 		};
 
 		vector_t<startup_cook_entry_t> stale_assets = {};
@@ -701,14 +709,26 @@ namespace sfg
 				continue;
 			}
 
-			const u64 expected_fp = editor_asset_cooker_v2_t::compute_cook_fingerprint(*descriptor, source_full_path.c_str(), asset.embedded_source, asset.cook_options);
+			const u64  expected_fp = editor_asset_cooker_v2_t::compute_cook_fingerprint(*descriptor, source_full_path.c_str(), asset.embedded_source, asset.cook_options);
+			const bool needs_cook  = asset.runtime.fingerprint != expected_fp;
+			bool	   needs_thumb = false;
 
-			if (asset.runtime.fingerprint != expected_fp)
+			if (descriptor->thumbnail_mode == editor_asset_thumbnail_mode_e::cpu_generated && descriptor->thumbnail_fn != nullptr && asset.thumbnail_guid != NULL_SID)
+			{
+				if (needs_cook)
+					needs_thumb = true;
+				else
+					needs_thumb = read_cached_fingerprint(cache_path, asset.thumbnail_guid, texture_loader_t::WIRE_VERSION) != expected_fp;
+			}
+
+			if (needs_cook || needs_thumb)
 			{
 				stale_assets.push_back({
-					.source_full_path = std::move(source_full_path),
-					.asset_guid		  = asset.guid,
-					.fingerprint	  = expected_fp,
+					.source_full_path	 = std::move(source_full_path),
+					.asset_guid			 = asset.guid,
+					.fingerprint		 = expected_fp,
+					.needs_cook			 = needs_cook,
+					.needs_cpu_thumbnail = needs_thumb,
 				});
 			}
 		}
@@ -736,12 +756,10 @@ namespace sfg
 
 			const string_t asset_name  = !asset.runtime.relative_path.empty() ? file_system_t::get_filename_from_path(asset.runtime.relative_path) : string_t("asset");
 			char		   status[128] = {};
-			std::snprintf(status, sizeof(status), "Cooking %s (%u / %u)", asset_name.c_str(), i + 1, total_to_cook);
+			std::snprintf(status, sizeof(status), "%s %s (%u / %u)", entry.needs_cook ? "Cooking" : "Generating thumbnail", asset_name.c_str(), i + 1, total_to_cook);
 
 			const f32 progress = 0.50f + 0.45f * (static_cast<f32>(i) / static_cast<f32>(total_to_cook));
 			work_context.set_progress(progress, status);
-
-			make_cache_bin_path(cache_path, asset.guid, asset_cache);
 
 			const editor_asset_cook_context_v2_t ctx = {
 				.asset_name		  = asset_name.c_str(),
@@ -752,19 +770,34 @@ namespace sfg
 				.asset_guid		  = asset.guid,
 			};
 
-			if (editor_asset_cooker_v2_t::cook_to_cache(descriptor->cook_fn, ctx, entry.fingerprint, cache_path.c_str(), asset_cache.c_str()))
+			bool cook_ok = true;
+
+			if (entry.needs_cook)
 			{
-				asset.runtime.fingerprint = entry.fingerprint;
-				asset.runtime.issue_flags &= ~editor_asset_issue_cook_failed;
-				++cooked_count;
+				make_cache_bin_path(cache_path, asset.guid, asset_cache);
+
+				if (editor_asset_cooker_v2_t::cook_to_cache(descriptor->cook_fn, ctx, entry.fingerprint, cache_path.c_str(), asset_cache.c_str()))
+				{
+					asset.runtime.fingerprint = entry.fingerprint;
+					asset.runtime.issue_flags &= ~editor_asset_issue_cook_failed;
+					++cooked_count;
+				}
+				else
+				{
+					cook_ok					  = false;
+					asset.runtime.fingerprint = 0;
+					asset.runtime.issue_flags |= editor_asset_issue_cook_failed;
+					delete_cached_bin_if_exists(cache_path, asset.guid);
+
+					if (descriptor->thumbnail_mode != editor_asset_thumbnail_mode_e::builtin)
+						delete_cached_bin_if_exists(cache_path, asset.thumbnail_guid);
+
+					SFG_ERR("failed to cook asset during startup: {0}", asset.runtime.relative_path.c_str());
+				}
 			}
-			else
-			{
-				asset.runtime.fingerprint = 0;
-				asset.runtime.issue_flags |= editor_asset_issue_cook_failed;
-				delete_cached_bin_if_exists(cache_path, asset.guid);
-				SFG_ERR("failed to cook asset during startup: {0}", asset.runtime.relative_path.c_str());
-			}
+
+			if (cook_ok && entry.needs_cpu_thumbnail && descriptor->thumbnail_fn != nullptr && asset.thumbnail_guid != NULL_SID)
+				editor_asset_thumbnailer_t::generate_and_save_cpu_thumbnail(descriptor->thumbnail_fn, ctx, asset.thumbnail_guid, entry.fingerprint, cache_path.c_str());
 
 			frame_allocator_tls_t::reset();
 		}

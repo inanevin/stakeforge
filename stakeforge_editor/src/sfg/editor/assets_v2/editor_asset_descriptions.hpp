@@ -50,6 +50,14 @@ namespace sfg
 
 	using editor_asset_cook_v2_fn		 = bool (*)(const editor_asset_cook_context_v2_t& context, resource_header_t& out_header, ostream_t& out_payload);
 	using editor_asset_fingerprint_v2_fn = u64 (*)(const char* source_full_path, const string_t& cook_options, void* user_data);
+	using editor_asset_thumbnail_v2_fn	 = bool (*)(const editor_asset_cook_context_v2_t& context, vector_t<u8>& out_rgba256);
+
+	enum class editor_asset_thumbnail_mode_e : u8
+	{
+		builtin,
+		cpu_generated,
+		gpu_rendered,
+	};
 
 	struct SFG_EDITOR_API editor_asset_import_context_v2_t
 	{
@@ -87,20 +95,23 @@ namespace sfg
 
 	struct SFG_EDITOR_API editor_asset_descriptor_v2_t
 	{
-		vector_t<editor_asset_create_menu_item_v2_t> create_menu_items	  = {};
-		editor_asset_create_menu_v2_fn				 on_create_menu		  = nullptr;
-		void*										 create_user_data	  = nullptr;
-		editor_asset_cook_v2_fn						 cook_fn			  = nullptr;
-		editor_asset_fingerprint_v2_fn				 fingerprint_extra_fn = nullptr;
-		void*										 cook_user_data		  = nullptr;
-		vec4f_t										 color				  = {1.0f, 1.0f, 1.0f, 1.0f};
-		sid_t										 asset_type			  = NULL_SID;
-		u32											 wire_version		  = 0;
-		u32											 raw_blob_version	  = 0;
-		char										 display_name[64]	  = {};
-		char										 extension[64]		  = {}; // without "."
-		u8											 sub_type			  = 0;
-		bool										 file_source		  = false;
+		vector_t<editor_asset_create_menu_item_v2_t> create_menu_items		= {};
+		editor_asset_create_menu_v2_fn				 on_create_menu			= nullptr;
+		void*										 create_user_data		= nullptr;
+		editor_asset_cook_v2_fn						 cook_fn				= nullptr;
+		editor_asset_fingerprint_v2_fn				 fingerprint_extra_fn	= nullptr;
+		editor_asset_thumbnail_v2_fn				 thumbnail_fn			= nullptr;
+		void*										 cook_user_data			= nullptr;
+		vec4f_t										 color					= {1.0f, 1.0f, 1.0f, 1.0f};
+		sid_t										 asset_type				= NULL_SID;
+		sid_t										 builtin_thumbnail_guid = NULL_SID;
+		u32											 wire_version			= 0;
+		u32											 raw_blob_version		= 0;
+		char										 display_name[64]		= {};
+		char										 extension[64]			= {}; // without "."
+		editor_asset_thumbnail_mode_e				 thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin;
+		u8											 sub_type				= 0;
+		bool										 file_source			= false;
 	};
 
 	struct SFG_EDITOR_API editor_asset_folder_v2_t

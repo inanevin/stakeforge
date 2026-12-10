@@ -199,19 +199,27 @@ namespace sfg
 		world.mark_entity_teleported(_camera_entity);
 	}
 
-	void editor_world_camera_fly_t::fit_to_bounds(world_t& world, const aabb_t& bounds)
+	void editor_world_camera_fly_t::fit_to_bounds(world_t& world, const aabb_t& bounds, f32 aspect, bool immediate)
 	{
 		vec3f_t target_position = vec3f_t::zero;
 		quat_t	target_rotation = quat_t::identity;
 
-		calculate_focus_target(world.get_entity_pos_local(_camera_entity), world.get_entity_rot_local(_camera_entity), bounds, target_position, target_rotation);
+		calculate_focus_target(world, _camera_entity, bounds, aspect, target_position, target_rotation);
 
 		const vec3f_t center = (bounds.bounds_min + bounds.bounds_max) * 0.5f;
-		focus_on(world, center, target_rotation, vec3f_t::distance(center, target_position));
+		focus_on(world, center, target_rotation, vec3f_t::distance(center, target_position), immediate);
 	}
 
-	void editor_world_camera_fly_t::focus_on(world_t& world, const vec3f_t& point, const quat_t& rotation, f32 distance)
+	void editor_world_camera_fly_t::focus_on(world_t& world, const vec3f_t& point, const quat_t& rotation, f32 distance, bool immediate)
 	{
+		const vec3f_t target_position = point - rotation.get_forward() * distance;
+
+		if (immediate)
+		{
+			set_transform(world, target_position, rotation);
+			return;
+		}
+
 		const vec2f_t angles = get_camera_angles(rotation);
 
 		_camera_pitch_degrees = angles.x;
@@ -221,9 +229,8 @@ namespace sfg
 		_mouse_delta		  = vec2f_t::zero;
 		_pan_delta			  = vec2f_t::zero;
 		_wheel_delta		  = 0.0f;
-		// world.set_entity_pos_local(_camera_entity, center - rotation.get_forward() * distance);
 
-		begin_focus(world, point - rotation.get_forward() * distance, rotation);
+		begin_focus(world, target_position, rotation);
 	}
 
 	void editor_world_camera_fly_t::set_transform(world_t& world, const vec3f_t& position, const quat_t& rotation)

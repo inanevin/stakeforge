@@ -47,6 +47,8 @@ namespace sfg::ui
 
 namespace sfg
 {
+	class editor_widget_thumbnail_t;
+
 	class SFG_EDITOR_API editor_asset_panel_v2_t final : public editor_panel_t
 	{
 	public:
@@ -97,15 +99,16 @@ namespace sfg
 
 		struct asset_grid_item_t
 		{
-			ui::widget_id_t	 root			 = NULL_WIDGET;
-			ui::widget_id_t	 thumbnail_frame = NULL_WIDGET;
-			ui::widget_id_t	 info_frame		 = NULL_WIDGET;
-			ui::widget_id_t	 color_frame	 = NULL_WIDGET;
-			ui::widget_id_t	 label			 = NULL_WIDGET;
-			ui::widget_id_t	 type_label		 = NULL_WIDGET;
-			sid_t			 guid			 = NULL_SID;
-			grid_item_kind_e kind			 = grid_item_kind_e::asset;
-			bool			 is_engine		 = false;
+			editor_widget_thumbnail_t* thumbnail	   = nullptr;
+			sid_t					   guid			   = NULL_SID;
+			ui::widget_id_t			   root			   = NULL_WIDGET;
+			ui::widget_id_t			   thumbnail_frame = NULL_WIDGET;
+			ui::widget_id_t			   info_frame	   = NULL_WIDGET;
+			ui::widget_id_t			   color_frame	   = NULL_WIDGET;
+			ui::widget_id_t			   label		   = NULL_WIDGET;
+			ui::widget_id_t			   type_label	   = NULL_WIDGET;
+			grid_item_kind_e		   kind			   = grid_item_kind_e::asset;
+			bool					   is_engine	   = false;
 		};
 
 		struct create_menu_entry_t
@@ -140,8 +143,8 @@ namespace sfg
 
 		void					 refresh_asset_grid(bool preserve_scroll);
 		void					 clear_asset_grid(bool reset_scroll);
-		void					 append_asset_grid_item(ui::widget_id_t row, sid_t guid, grid_item_kind_e kind, const char* name, const char* type_text, const vec4f_t& color, bool is_engine, const vec2f_t& item_size);
-		void					 append_asset_list_item(sid_t guid, grid_item_kind_e kind, const char* name, const char* type_text, const vec4f_t& color, bool is_engine);
+		void					 append_asset_grid_item(ui::widget_id_t row, sid_t guid, sid_t thumbnail_guid, grid_item_kind_e kind, const char* name, const char* type_text, const vec4f_t& color, bool is_engine, const vec2f_t& item_size);
+		void					 append_asset_list_item(sid_t guid, sid_t thumbnail_guid, grid_item_kind_e kind, const char* name, const char* type_text, const vec4f_t& color, bool is_engine);
 		void					 update_asset_item_background(const asset_grid_item_t& item);
 		void					 update_all_selection_backgrounds();
 		bool					 is_item_selected(sid_t guid, grid_item_kind_e kind) const;

@@ -118,7 +118,7 @@ namespace sfg
 		void pass_camera_input(const editor_world_camera_input_t& input);
 		void reset_camera_input();
 		void tick_camera(f32 dt_seconds);
-		void fit_camera_to_bounds(const aabb_t& bounds);
+		void fit_camera_to_bounds(const aabb_t& bounds, bool immediate = true);
 		void align_camera_to_selection();
 		void request_camera_axis(editor_world_camera_axis_e axis)
 		{

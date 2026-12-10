@@ -607,7 +607,7 @@ namespace sfg
 	void editor_world_input_controller_t::focus_selection()
 	{
 		const aabb_t bounds = editor_world_util_t::get_focus_bounds(_world->get_world(), _world->get_edit_context().get_selected_entities());
-		_world->fit_camera_to_bounds(bounds);
+		_world->fit_camera_to_bounds(bounds, false);
 	}
 
 	void editor_world_input_controller_t::hide(span_t<const entity_id_t> entities)

@@ -24,7 +24,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
-#include "editor/assets/editor_asset_type.hpp"
 #include "editor/assets/thumbnail/editor_thumbnail_render_util.hpp"
 
 #include <sfg/core/common/size_definitions.hpp>
@@ -38,8 +37,6 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	class world_renderer_t;
-
-	struct editor_asset_t;
 
 	struct SFG_EDITOR_API editor_thumbnail_render_service_config_t
 	{
@@ -82,7 +79,7 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		void request_thumbnail(const editor_asset_t& asset);
+		void request_thumbnail(sid_t asset_guid, sid_t thumbnail_guid, sid_t descriptor, u64 fingerprint, const char* display_name = nullptr);
 		void cancel_asset(sid_t asset_guid);
 		void tick();
 		bool has_pending_work() const;
@@ -90,9 +87,11 @@ namespace sfg
 	private:
 		struct thumbnail_request_t
 		{
-			sid_t				asset_guid	   = NULL_SID;
-			sid_t				thumbnail_guid = NULL_SID;
-			editor_asset_type_e asset_type	   = editor_asset_type_e::invalid;
+			char  display_name[128] = {};
+			sid_t asset_guid		= NULL_SID;
+			sid_t thumbnail_guid	= NULL_SID;
+			sid_t descriptor		= NULL_SID;
+			u64	  fingerprint		= 0;
 		};
 
 		struct pending_render_t
