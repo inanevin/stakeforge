@@ -24,27 +24,13 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
-#include "editor/assets/editor_asset_builtin_types.hpp"
-#include "editor/assets/editor_asset_node.hpp"
-#include "editor/assets/editor_asset_type.hpp"
+#include <sfg/core/common/size_definitions.hpp>
+#include <sfg/core/runtime/world/ecs_defs.hpp>
 
 namespace sfg
 {
-	enum class shader_type_e : u8;
-	struct editor_asset_t;
-
-	struct editor_asset_create_desc_t
-	{
-		editor_asset_node_handle_t		parent_node			   = {};
-		const char*						name				   = nullptr;
-		const char*						source_name			   = nullptr;
-		const char*						embedded_data		   = nullptr;
-		sid_t							guid				   = NULL_SID;
-		editor_asset_type_e				asset_type			   = editor_asset_type_e::invalid;
-		editor_object_shader_template_e object_shader_template = editor_object_shader_template_e::lit;
-		u8								sub_type			   = 0;
-		bool							allow_overwrite		   = false;
-	};
+	class editor_world_t;
+	class world_t;
 
 	class SFG_EDITOR_API editor_asset_creator_t final
 	{
@@ -54,6 +40,9 @@ namespace sfg
 		editor_asset_creator_t(const editor_asset_creator_t&)			 = delete;
 		editor_asset_creator_t& operator=(const editor_asset_creator_t&) = delete;
 
-		static bool create_asset(const editor_asset_create_desc_t& desc, editor_asset_t* out_asset = nullptr);
+		static bool on_create_menu(sid_t descriptor, sid_t item_id, sid_t parent_folder_guid, const char* name, void* user_data);
+		static bool create_prefab_from_entity(world_t& world, entity_id_t entity, sid_t parent_folder_guid, const char* name = nullptr, bool allow_overwrite = false, sid_t* out_guid = nullptr);
+		static bool create_world_asset(editor_world_t& editor_world, sid_t parent_folder_guid, const char* name, sid_t existing_guid = NULL_SID, bool allow_overwrite = true, sid_t* out_guid = nullptr);
+		static bool create_ragdoll_from_skeleton(sid_t skeleton_guid, sid_t* out_guid = nullptr);
 	};
 }

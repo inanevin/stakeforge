@@ -23,7 +23,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
-#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/assets/editor_resource_preloader.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_file_watch_controller.hpp"
@@ -124,7 +123,6 @@ namespace sfg
 
 	private:
 		editor_app_config_t			   _config = {};
-		editor_asset_manager_t		   _asset_manager;
 		editor_renderer_t			   _renderer;
 		editor_command_system_t		   _command_system;
 		editor_world_controller_t	   _world_controller;

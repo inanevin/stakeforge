@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/commands/editor_command_skeleton.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/ui/panels/editor_panel_skeleton_viewer.hpp"
 
@@ -142,7 +142,7 @@ namespace sfg
 			editor_metadata["preview_mesh"]		 = skeleton.preview_mesh;
 			editor_metadata["preview_animation"] = skeleton.preview_animation;
 
-			editor_asset_operations_t& operations = editor_asset_manager_v2_t::get().get_operations();
+			editor_asset_operations_t& operations = editor_asset_manager_t::get().get_operations();
 
 			if (!operations.save_embedded_source(viewer.get_skeleton_guid(), embedded_source.dump()) || !operations.save_editor_metadata(viewer.get_skeleton_guid(), editor_metadata.dump()))
 			{

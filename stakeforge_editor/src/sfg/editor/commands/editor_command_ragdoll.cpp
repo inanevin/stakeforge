@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/commands/editor_command_ragdoll.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/ui/panels/editor_panel_ragdoll_viewer.hpp"
 
@@ -85,7 +85,7 @@ namespace sfg
 
 			source["schema"] = "sfg.schema.ragdoll";
 
-			if (!editor_asset_manager_v2_t::get().get_operations().save_embedded_source(viewer.get_ragdoll_guid(), source.dump()))
+			if (!editor_asset_manager_t::get().get_operations().save_embedded_source(viewer.get_ragdoll_guid(), source.dump()))
 			{
 				SFG_ERR("failed to save ragdoll asset {0}", viewer.get_ragdoll_guid());
 				return false;

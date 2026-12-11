@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 #include "editor/ui/panels/editor_panel_animation.hpp"
 #include "editor/assets/editor_asset_builtin_types.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_command_animation_events.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_surface_controller.hpp"
@@ -133,7 +133,7 @@ namespace sfg
 	{
 		editor_panel_t::init(ui, parent);
 
-		_asset_action_listener = editor_asset_manager_v2_t::get().get_operations().add_action_listener(on_assets_action, this);
+		_asset_action_listener = editor_asset_manager_t::get().get_operations().add_action_listener(on_assets_action, this);
 
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -589,7 +589,7 @@ namespace sfg
 
 	void editor_panel_animation_t::uninit()
 	{
-		editor_asset_manager_v2_t::get().get_operations().remove_action_listener(_asset_action_listener);
+		editor_asset_manager_t::get().get_operations().remove_action_listener(_asset_action_listener);
 		_asset_action_listener = {};
 
 		if (_event_menu_open)
@@ -712,7 +712,7 @@ namespace sfg
 		world.add_resource(resource_type_e::animation, _animation_guid);
 		world.load_all_used_resources();
 
-		if (editor_asset_manager_v2_t::get().load_animation_def(_animation_guid, _animation))
+		if (editor_asset_manager_t::get().load_animation_def(_animation_guid, _animation))
 		{
 			_events.resize(_animation.event_count);
 
@@ -763,7 +763,7 @@ namespace sfg
 
 		mesh_def_t mesh_def = {};
 
-		if (editor_asset_manager_v2_t::get().load_mesh_def(_data.target_mesh, mesh_def) && !mesh_def.preview_materials.empty())
+		if (editor_asset_manager_t::get().load_mesh_def(_data.target_mesh, mesh_def) && !mesh_def.preview_materials.empty())
 		{
 			for (const resource_handle_t material : mesh_def.preview_materials)
 				skinned_renderer.materials.push_back(material);
@@ -802,7 +802,7 @@ namespace sfg
 		_selected_joint = SKELETON_JOINT_NO_PARENT;
 
 		if (_data.target_skeleton != NULL_RESOURCE_HANDLE)
-			editor_asset_manager_v2_t::get().load_skeleton_def(_data.target_skeleton, _preview_skeleton);
+			editor_asset_manager_t::get().load_skeleton_def(_data.target_skeleton, _preview_skeleton);
 
 		refresh_joint_rows();
 	}
@@ -1433,9 +1433,9 @@ namespace sfg
 		canvas.add_line({x, out.pos.y}, {x, out.pos.y + out.size.y}, line_paint, state, tree.draw_order_const(id));
 	}
 
-	void editor_panel_animation_t::on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data)
+	void editor_panel_animation_t::on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data)
 	{
-		if (action != editor_asset_action_v2_e::deleted)
+		if (action != editor_asset_action_e::deleted)
 			return;
 
 		editor_panel_animation_t& panel				= *static_cast<editor_panel_animation_t*>(user_data);

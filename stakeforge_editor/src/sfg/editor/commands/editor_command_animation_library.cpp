@@ -22,7 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/commands/editor_command_animation_library.hpp"
 
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/ui/panels/animation_library/editor_panel_animation_library.hpp"
 
@@ -84,7 +84,7 @@ namespace sfg
 
 			source["schema"] = "sfg.schema.animation_library";
 
-			if (!editor_asset_manager_v2_t::get().get_operations().save_embedded_source(library_guid, source.dump()))
+			if (!editor_asset_manager_t::get().get_operations().save_embedded_source(library_guid, source.dump()))
 			{
 				SFG_ERR("failed to save animation library asset: {0}", library_guid);
 				return false;

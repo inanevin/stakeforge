@@ -44,8 +44,9 @@ namespace sfg
 	class editor_world_t;
 	class world_t;
 	struct world_config_t;
+	enum class editor_asset_action_e : u8;
 	enum class editor_world_camera_type_e : u8;
-	struct editor_asset_deletion_listener_tag_t;
+	struct editor_asset_action_listener_tag_t;
 	struct editor_command_listener_tag_t;
 	struct editor_command_t;
 	class plugin_type_schema_t;
@@ -154,7 +155,7 @@ namespace sfg
 		static void on_save_dirty_world_modal(void* user_data);
 		static void on_dont_save_dirty_world_modal(void* user_data);
 		static void on_cancel_dirty_world_modal(void* user_data);
-		static void on_asset_deletion(editor_asset_manager_t& asset_manager, span_t<const sid_t> asset_ids, void* user_data);
+		static void on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_guids, void* user_data);
 		static void on_command_system_event(editor_command_system_t& system, const editor_command_t& command, void* user_data);
 
 	private:
@@ -166,7 +167,7 @@ namespace sfg
 		i64																	_previous_time_us			   = 0;
 		i64																	_accumulator_us				   = 0;
 		editor_world_handle_t												_main_world					   = {};
-		pool_handle_t<u32, editor_asset_deletion_listener_tag_t>			_asset_deletion_listener	   = {};
+		pool_handle_t<u32, editor_asset_action_listener_tag_t>				_asset_action_listener		   = {};
 		pool_handle_t<u32, editor_command_listener_tag_t>					_command_listener			   = {};
 		bool																_main_world_dirty			   = false;
 

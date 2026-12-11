@@ -21,13 +21,13 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/thumbnail/editor_asset_thumbnail_manager.hpp"
-#include "editor/assets/editor_asset_path.hpp"
 #include "editor/assets/thumbnail/editor_thumbnail_render_service.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
-#include "editor/assets_v2/editor_asset_validator_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets/editor_asset_validator.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_project.hpp"
 
+#include <sfg/core/data/char_util.hpp>
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/resources/texture.hpp>
@@ -38,7 +38,7 @@ namespace sfg
 {
 	void editor_asset_thumbnail_manager_t::init()
 	{
-		editor_asset_manager_v2_t& asset_manager = editor_asset_manager_v2_t::get();
+		editor_asset_manager_t& asset_manager = editor_asset_manager_t::get();
 		_render_requests.reserve(asset_manager.get_assets().size());
 
 		if (_action_listener.is_null())
@@ -51,7 +51,7 @@ namespace sfg
 	{
 		if (!_action_listener.is_null())
 		{
-			editor_asset_manager_v2_t::get().get_operations().remove_action_listener(_action_listener);
+			editor_asset_manager_t::get().get_operations().remove_action_listener(_action_listener);
 			_action_listener = {};
 		}
 
@@ -73,21 +73,21 @@ namespace sfg
 		if (cache_path.empty())
 			return;
 
-		const editor_asset_manager_v2_t& asset_manager = editor_asset_manager_v2_t::get();
+		const editor_asset_manager_t& asset_manager = editor_asset_manager_t::get();
 
 		for (const auto& pair : asset_manager.get_assets())
 		{
-			const editor_asset_v2_t& asset = pair.second;
+			const editor_asset_t& asset = pair.second;
 
 			if (asset.runtime.is_broken() || asset.thumbnail_guid == NULL_SID || asset.runtime.fingerprint == 0)
 				continue;
 
-			const editor_asset_descriptor_v2_t* descriptor = asset_manager.find_descriptor(asset.descriptor);
+			const editor_asset_descriptor_t* descriptor = asset_manager.find_descriptor(asset.descriptor);
 
 			if (descriptor == nullptr || descriptor->thumbnail_mode != editor_asset_thumbnail_mode_e::gpu_rendered)
 				continue;
 
-			const u64 thumb_fingerprint = editor_asset_validator_v2_t::read_cached_fingerprint(cache_path, asset.thumbnail_guid, texture_loader_t::WIRE_VERSION);
+			const u64 thumb_fingerprint = editor_asset_validator_t::read_cached_fingerprint(cache_path, asset.thumbnail_guid, texture_loader_t::WIRE_VERSION);
 
 			if (thumb_fingerprint != asset.runtime.fingerprint)
 				request_render(asset.guid);
@@ -100,16 +100,16 @@ namespace sfg
 
 		if (!_render_requests.empty())
 		{
-			const editor_asset_manager_v2_t& asset_manager = editor_asset_manager_v2_t::get();
+			const editor_asset_manager_t& asset_manager = editor_asset_manager_t::get();
 
 			for (const sid_t asset_guid : _render_requests)
 			{
-				const editor_asset_v2_t* asset = asset_manager.find_asset(asset_guid);
+				const editor_asset_t* asset = asset_manager.find_asset(asset_guid);
 
 				if (asset == nullptr || asset->runtime.is_broken() || asset->thumbnail_guid == NULL_SID)
 					continue;
 
-				const editor_asset_descriptor_v2_t* descriptor = asset_manager.find_descriptor(asset->descriptor);
+				const editor_asset_descriptor_t* descriptor = asset_manager.find_descriptor(asset->descriptor);
 
 				if (descriptor == nullptr || descriptor->thumbnail_mode != editor_asset_thumbnail_mode_e::gpu_rendered)
 					continue;
@@ -129,7 +129,7 @@ namespace sfg
 
 	void editor_asset_thumbnail_manager_t::request_thumbnail(sid_t thumbnail_guid)
 	{
-		if (thumbnail_guid == NULL_SID || editor_asset_manager_v2_t::get().is_builtin_thumbnail(thumbnail_guid))
+		if (thumbnail_guid == NULL_SID || editor_asset_manager_t::get().is_builtin_thumbnail(thumbnail_guid))
 			return;
 
 		const u64		 tick		= editor_app_t::get().get_tick_count();
@@ -164,7 +164,13 @@ namespace sfg
 		if (candidate == nullptr)
 			return;
 
-		editor_asset_path_t::get_cache_path_for_guid(thumbnail_guid, _cache_path);
+		char  guid_text[32] = {};
+		char* guid_cur		= guid_text;
+		char_util::append_u64(guid_cur, guid_text + sizeof(guid_text), thumbnail_guid);
+
+		_cache_path = editor_project_t::get()._runtime.cache_path;
+		_cache_path += guid_text;
+		_cache_path += ".sfg_bin";
 
 		if (!file_system_t::exists(_cache_path.c_str()))
 			return;
@@ -221,11 +227,11 @@ namespace sfg
 		}
 	}
 
-	void editor_asset_thumbnail_manager_t::on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_guids, void* user_data)
+	void editor_asset_thumbnail_manager_t::on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_guids, void* user_data)
 	{
 		editor_asset_thumbnail_manager_t& thumbnail_manager = *static_cast<editor_asset_thumbnail_manager_t*>(user_data);
 
-		if (action == editor_asset_action_v2_e::cooked)
+		if (action == editor_asset_action_e::cooked)
 		{
 			resource_manager_t& resource_manager = resource_manager_t::get();
 
@@ -236,12 +242,12 @@ namespace sfg
 				if (resource_manager.find_entry(asset_guid) != nullptr)
 					resource_manager.reload_resource(asset_guid);
 
-				const editor_asset_v2_t* asset = asset_manager.find_asset(asset_guid);
+				const editor_asset_t* asset = asset_manager.find_asset(asset_guid);
 
 				if (asset == nullptr || asset->runtime.is_broken())
 					continue;
 
-				const editor_asset_descriptor_v2_t* descriptor = asset_manager.find_descriptor(asset->descriptor);
+				const editor_asset_descriptor_t* descriptor = asset_manager.find_descriptor(asset->descriptor);
 
 				if (descriptor == nullptr)
 					continue;
@@ -255,17 +261,17 @@ namespace sfg
 			return;
 		}
 
-		if (action == editor_asset_action_v2_e::deleted)
+		if (action == editor_asset_action_e::deleted)
 		{
 			for (size_t i = 0; i < asset_guids.size; ++i)
 			{
-				const sid_t				 asset_guid = asset_guids.data[i];
-				const editor_asset_v2_t* asset		= asset_manager.find_asset(asset_guid);
-				sid_t					 thumb_guid = NULL_SID;
+				const sid_t			  asset_guid = asset_guids.data[i];
+				const editor_asset_t* asset		 = asset_manager.find_asset(asset_guid);
+				sid_t				  thumb_guid = NULL_SID;
 
 				if (asset != nullptr)
 				{
-					const editor_asset_descriptor_v2_t* descriptor = asset_manager.find_descriptor(asset->descriptor);
+					const editor_asset_descriptor_t* descriptor = asset_manager.find_descriptor(asset->descriptor);
 
 					if (descriptor != nullptr && descriptor->thumbnail_mode != editor_asset_thumbnail_mode_e::builtin)
 						thumb_guid = asset->thumbnail_guid;

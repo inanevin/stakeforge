@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/ui/panels/editor_panel_skeleton_viewer.hpp"
 #include "editor/assets/editor_asset_builtin_types.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_command_skeleton.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_surface_controller.hpp"
@@ -112,7 +112,7 @@ namespace sfg
 	{
 		editor_panel_t::init(ui, parent);
 
-		_asset_action_listener = editor_asset_manager_v2_t::get().get_operations().add_action_listener(on_assets_action, this);
+		_asset_action_listener = editor_asset_manager_t::get().get_operations().add_action_listener(on_assets_action, this);
 
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -228,7 +228,7 @@ namespace sfg
 												 .user_data = this,
 											 },
 										 .fields	 = {.data = &preview_mesh_field, .size = 1},
-										 .asset_type = editor_asset_type_e::mesh,
+										 .asset_type = "mesh"_hs,
 									 });
 
 		ui::layout_in_t& preview_mesh_in = tree.in(_preview_mesh_reference.get_root());
@@ -247,7 +247,7 @@ namespace sfg
 										  {
 											  .callbacks  = {.edited = on_preview_animation_edited, .user_data = this},
 											  .fields	  = {.data = &preview_animation_field, .size = 1},
-											  .asset_type = editor_asset_type_e::animation,
+											  .asset_type = "animation"_hs,
 										  });
 
 		ui::layout_in_t& preview_animation_in = tree.in(_preview_animation_reference.get_root());
@@ -341,7 +341,7 @@ namespace sfg
 		_slot_preview_scale_field.uninit();
 		_slot_rotation_field.uninit();
 
-		editor_asset_manager_v2_t::get().get_operations().remove_action_listener(_asset_action_listener);
+		editor_asset_manager_t::get().get_operations().remove_action_listener(_asset_action_listener);
 
 		_asset_action_listener = {};
 		_right_scrollbar.uninit();
@@ -408,7 +408,7 @@ namespace sfg
 		_root_joint_index = UINT32_MAX;
 
 		if (skeleton_guid != NULL_SID)
-			editor_asset_manager_v2_t::get().load_skeleton_def(skeleton_guid, _skeleton);
+			editor_asset_manager_t::get().load_skeleton_def(skeleton_guid, _skeleton);
 
 		_selected_joints.reserve(_skeleton.joints.size());
 
@@ -571,7 +571,7 @@ namespace sfg
 
 		mesh_def_t mesh_def = {};
 
-		if (editor_asset_manager_v2_t::get().load_mesh_def(_preview_mesh, mesh_def) && !mesh_def.preview_materials.empty())
+		if (editor_asset_manager_t::get().load_mesh_def(_preview_mesh, mesh_def) && !mesh_def.preview_materials.empty())
 		{
 			for (const resource_handle_t material : mesh_def.preview_materials)
 				skinned_renderer.materials.push_back(material);
@@ -807,7 +807,7 @@ namespace sfg
 		_preview_animation_reference.set_reference({
 			.callbacks	= {.edited = on_preview_animation_edited, .user_data = this},
 			.fields		= {.data = &field, .size = 1},
-			.asset_type = editor_asset_type_e::animation,
+			.asset_type = "animation"_hs,
 		});
 	}
 
@@ -870,7 +870,7 @@ namespace sfg
 					.user_data = this,
 				},
 			.fields		= {.data = &preview_mesh_field, .size = 1},
-			.asset_type = editor_asset_type_e::mesh,
+			.asset_type = "mesh"_hs,
 		});
 	}
 
@@ -947,7 +947,7 @@ namespace sfg
 
 			renderer.mesh = slot.preview_mesh;
 
-			if (editor_asset_manager_v2_t::get().load_mesh_def(slot.preview_mesh, mesh_def) && !mesh_def.preview_materials.empty())
+			if (editor_asset_manager_t::get().load_mesh_def(slot.preview_mesh, mesh_def) && !mesh_def.preview_materials.empty())
 			{
 				for (const resource_handle_t material : mesh_def.preview_materials)
 					renderer.materials.push_back(material);
@@ -1037,7 +1037,7 @@ namespace sfg
 										  {
 											  .callbacks  = {.edit_begin = on_slot_fields_edit_begin, .edited = on_slot_preview_mesh_edited, .edit_submitted = on_slot_fields_edit_submitted, .user_data = this},
 											  .fields	  = {.data = &mesh_field, .size = 1},
-											  .asset_type = editor_asset_type_e::mesh,
+											  .asset_type = "mesh"_hs,
 										  });
 
 		editor_dividers_t::add_divider_hor(*_ui, _right_content, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
@@ -1092,7 +1092,7 @@ namespace sfg
 			_slot_preview_mesh_reference.set_reference({
 				.callbacks	= {.edit_begin = on_slot_fields_edit_begin, .edited = on_slot_preview_mesh_edited, .edit_submitted = on_slot_fields_edit_submitted, .user_data = this},
 				.fields		= {.data = &mesh_field, .size = 1},
-				.asset_type = editor_asset_type_e::mesh,
+				.asset_type = "mesh"_hs,
 			});
 		}
 
@@ -2126,9 +2126,9 @@ namespace sfg
 			_ui->get_tree().in(_left_pane).size_value.x = _pane_split;
 	}
 
-	void editor_panel_skeleton_viewer_t::on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data)
+	void editor_panel_skeleton_viewer_t::on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data)
 	{
-		if (action != editor_asset_action_v2_e::deleted)
+		if (action != editor_asset_action_e::deleted)
 			return;
 
 		editor_panel_skeleton_viewer_t& panel			 = *static_cast<editor_panel_skeleton_viewer_t*>(user_data);

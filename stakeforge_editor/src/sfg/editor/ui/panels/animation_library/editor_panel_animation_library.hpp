@@ -24,7 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
-#include "editor/assets_v2/editor_asset_operations.hpp"
+#include "editor/assets/editor_asset_operations.hpp"
 #include "editor/ui/panels/editor_panel.hpp"
 #include "editor/ui/widgets/editor_split_border.hpp"
 #include "editor/ui/widgets/editor_widget_button.hpp"
@@ -38,7 +38,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	class editor_asset_manager_v2_t;
+	class editor_asset_manager_t;
 	class editor_command_animation_library_edit_t;
 	class editor_widget_animation_library_states_t;
 	struct editor_dropdown_item_t;
@@ -122,7 +122,7 @@ namespace sfg
 		static void on_layer_remove_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
 		static void on_refresh_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void on_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
-		static void on_assets_action(editor_asset_manager_v2_t& manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data);
+		static void on_assets_action(editor_asset_manager_t& manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data);
 
 	private:
 		editor_checkbox_t						  _in_place_checkbox										  = {};
@@ -147,7 +147,7 @@ namespace sfg
 		resource_handle_t						  _preview_library											  = NULL_RESOURCE_HANDLE;
 		resource_handle_t						  _preview_skeleton											  = NULL_RESOURCE_HANDLE;
 		editor_world_handle_t					  _world													  = {};
-		editor_asset_action_listener_v2_handle_t  _asset_action_listener									  = {};
+		editor_asset_action_listener_handle_t	  _asset_action_listener									  = {};
 		chunk_handle32_t						  _edit_previous_stream										  = {};
 		entity_id_t								  _display_entity											  = NULL_ENTITY_ID;
 		entity_id_t								  _environment_entity										  = NULL_ENTITY_ID;

@@ -21,8 +21,8 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/commands/editor_commands_material.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
-#include "editor/assets_v2/editor_asset_validator_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets/editor_asset_validator.hpp"
 #include "editor/editor_command_system.hpp"
 
 #include <sfg/core/common/hashing.hpp>
@@ -121,7 +121,7 @@ namespace sfg
 		{
 			out_material		= src;
 			out_material.shader = shader;
-			return editor_asset_validator_v2_t::validate_material_def(editor_asset_manager_v2_t::get(), out_material);
+			return editor_asset_validator_t::validate_material_def(editor_asset_manager_t::get(), out_material);
 		}
 
 		bool build_shader_post_materials(span_t<const material_def_t> previous, span_t<const resource_handle_t> post_shaders, vector_t<material_def_t>& out_post)
@@ -152,7 +152,7 @@ namespace sfg
 				embedded_sources.emplace_back(json_text, jsons[i].size);
 			}
 
-			return editor_asset_manager_v2_t::get().get_operations().save_embedded_sources({.data = material_ids, .size = payload.count}, {.data = embedded_sources.data(), .size = embedded_sources.size()});
+			return editor_asset_manager_t::get().get_operations().save_embedded_sources({.data = material_ids, .size = payload.count}, {.data = embedded_sources.data(), .size = embedded_sources.size()});
 		}
 
 		bool material_edit_undo(editor_command_system_t& system, editor_command_t& command)

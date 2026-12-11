@@ -25,7 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
 #include "editor/editor_settings.hpp"
-#include "editor/assets_v2/editor_asset_descriptions.hpp"
+#include "editor/assets/editor_asset_descriptions.hpp"
 
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
@@ -170,7 +170,7 @@ namespace sfg
 	void editor_upgrader_t::write_project_wire_versions(nlohmann::json& json)
 	{
 		json["wire_version"]								 = editor_project_t::WIRE_VERSION;
-		json["asset_wire_version"]							 = editor_asset_v2_t::WIRE_VERSION;
+		json["asset_wire_version"]							 = editor_asset_t::WIRE_VERSION;
 		json["audio_wire_version"]							 = audio_loader_t::WIRE_VERSION;
 		json["font_wire_version"]							 = font_loader_t::WIRE_VERSION;
 		json["mesh_wire_version"]							 = mesh_loader_t::WIRE_VERSION;

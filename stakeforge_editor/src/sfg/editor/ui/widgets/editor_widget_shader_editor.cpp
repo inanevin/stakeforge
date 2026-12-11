@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor_widget_shader_editor.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_shader.hpp"
 
 #include <sfg/core/common/hashing.hpp>
@@ -81,7 +81,7 @@ namespace sfg
 
 		for (const sid_t shader : shaders)
 		{
-			const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(shader);
+			const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(shader);
 			if (asset == nullptr || asset->descriptor != "shader"_hs)
 				continue;
 

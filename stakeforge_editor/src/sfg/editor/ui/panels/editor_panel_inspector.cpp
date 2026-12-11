@@ -20,8 +20,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/ui/panels/editor_panel_inspector.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
-#include "editor/assets_v2/editor_asset_panel_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
+#include "editor/ui/panels/editor_panel_assets.hpp"
 #include "editor/editor_surface_controller.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
@@ -42,7 +42,7 @@ namespace sfg
 	{
 		editor_panel_t::init(ui, parent);
 		_command_listener	   = editor_command_system_t::get().add_listener(on_command_system_event, this);
-		_asset_action_listener = editor_asset_manager_v2_t::get().get_operations().add_action_listener(on_assets_action, this);
+		_asset_action_listener = editor_asset_manager_t::get().get_operations().add_action_listener(on_assets_action, this);
 
 		ui::layout_in_t& root_in = ui.get_tree().in(_root);
 		root_in.flow			 = ui::flow_e::column;
@@ -106,7 +106,7 @@ namespace sfg
 			editor_command_system_t::get().remove_listener(_command_listener);
 
 		if (!_asset_action_listener.is_null())
-			editor_asset_manager_v2_t::get().get_operations().remove_action_listener(_asset_action_listener);
+			editor_asset_manager_t::get().get_operations().remove_action_listener(_asset_action_listener);
 
 		if (!_selection_listener.is_null())
 			editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context().remove_selection_listener(_selection_listener);
@@ -548,8 +548,8 @@ namespace sfg
 	{
 		const editor_world_edit_context_t* edit_context		   = !_edit_world.is_null() ? &editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context() : nullptr;
 		const span_t<const entity_id_t>	   selected_entities   = edit_context != nullptr ? edit_context->get_selected_entities() : span_t<const entity_id_t>{};
-		const editor_panel_t*			   assets_panel		   = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets_v2);
-		const bool						   has_asset_selection = assets_panel != nullptr && !static_cast<const editor_asset_panel_v2_t*>(assets_panel)->is_asset_selection_empty();
+		const editor_panel_t*			   assets_panel		   = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
+		const bool						   has_asset_selection = assets_panel != nullptr && !static_cast<const editor_panel_assets_t*>(assets_panel)->is_asset_selection_empty();
 
 		frame_vector_t<sid_t> selected_shaders			  = {};
 		frame_vector_t<sid_t> selected_materials		  = {};
@@ -701,21 +701,21 @@ namespace sfg
 	{
 		out_assets.resize(0);
 
-		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets_v2);
+		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
 
 		if (panel == nullptr)
 			return false;
 
-		static_cast<editor_asset_panel_v2_t*>(panel)->collect_selected_asset_guids(out_assets);
+		static_cast<editor_panel_assets_t*>(panel)->collect_selected_asset_guids(out_assets);
 
 		if (out_assets.empty())
 			return false;
 
-		const editor_asset_manager_v2_t& assets = editor_asset_manager_v2_t::get();
+		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
 
 		for (sid_t guid : out_assets)
 		{
-			const editor_asset_v2_t* asset = assets.find_asset(guid);
+			const editor_asset_t* asset = assets.find_asset(guid);
 
 			if (asset == nullptr || asset->descriptor != descriptor)
 			{
@@ -731,17 +731,17 @@ namespace sfg
 	{
 		out_asset = 0;
 
-		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets_v2);
+		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
 
 		if (panel == nullptr)
 			return false;
 
-		const sid_t selected = static_cast<editor_asset_panel_v2_t*>(panel)->get_single_selected_asset_guid();
+		const sid_t selected = static_cast<editor_panel_assets_t*>(panel)->get_single_selected_asset_guid();
 
 		if (selected == NULL_SID)
 			return false;
 
-		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(selected);
+		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(selected);
 
 		if (asset == nullptr || asset->descriptor != descriptor)
 			return false;
@@ -770,11 +770,11 @@ namespace sfg
 		panel.refresh_from_available_selection(editor_panel_inspector_source_e::entity);
 	}
 
-	void editor_panel_inspector_t::on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data)
+	void editor_panel_inspector_t::on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data)
 	{
 		editor_panel_inspector_t& panel = *static_cast<editor_panel_inspector_t*>(user_data);
 
-		if (action == editor_asset_action_v2_e::cooked)
+		if (action == editor_asset_action_e::cooked)
 		{
 			if (panel._display == editor_panel_inspector_display_e::mesh)
 			{
@@ -802,7 +802,7 @@ namespace sfg
 			return;
 		}
 
-		if (action != editor_asset_action_v2_e::deleted)
+		if (action != editor_asset_action_e::deleted)
 			return;
 
 		bool asset_is_displayed = false;

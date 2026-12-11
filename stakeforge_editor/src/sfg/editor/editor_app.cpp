@@ -20,8 +20,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/editor_app.hpp"
-#include "editor/assets/editor_asset_manager_util.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_mesh_generator.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/assets/thumbnail/editor_asset_thumbnail_manager.hpp"
 #include "editor/assets/thumbnail/editor_thumbnail_render_service.hpp"
 #include "editor/editor_directories.hpp"
@@ -99,8 +99,7 @@ namespace sfg
 			return false;
 		}
 
-		_asset_manager.init();
-		editor_asset_manager_v2_t::get().init();
+		editor_asset_manager_t::get().init();
 
 		/* resources & renderers init */
 
@@ -201,8 +200,7 @@ namespace sfg
 
 		SFG_ASSERT(_splash_work.is_null());
 
-		editor_asset_manager_v2_t::get().uninit();
-		_asset_manager.uninit();
+		editor_asset_manager_t::get().uninit();
 		surfaces.uninit();
 		runtime.uninit();
 		runtime.uninit_globals();
@@ -232,7 +230,7 @@ namespace sfg
 		if (!_file_watch_controller.init(proj._runtime.assets_path.c_str(), proj._runtime.cache_path.c_str(), proj._runtime.library_path.c_str()))
 			return false;
 
-		editor_asset_manager_util_t::ensure_default_meshes();
+		editor_mesh_generator_t::ensure_default_meshes();
 
 		const surface_handle_t payload_surface = surfaces.create_surface({0, 0}, {160, 24}, editor_surface_type_e::payload);
 
@@ -250,9 +248,6 @@ namespace sfg
 
 		editor_asset_thumbnail_manager_t::get().init();
 		editor_thumbnail_render_service_t::get().init();
-
-		_asset_manager.initialize_cooked_resource_tracking();
-		_asset_manager.initialize_source_file_tracking();
 
 		const auto cleanup = [this]() {
 			editor_surface_controller_t::get().destroy_all_surfaces();
@@ -346,7 +341,7 @@ namespace sfg
 		editor_plugin_manager_t::get().begin_shutdown();
 		_file_watch_controller.uninit();
 
-		_asset_manager.flush_asset_cook_jobs();
+		editor_asset_manager_t::get().get_importer().flush();
 		_work_controller.wait_for_all();
 
 		editor_project_cooker_t::get().uninit();
@@ -428,7 +423,7 @@ namespace sfg
 						[](editor_work_context_t& context, void* user_data) {
 							(void)user_data;
 
-							if (!editor_asset_manager_v2_t::get().ensure_project_assets(context))
+							if (!editor_asset_manager_t::get().ensure_project_assets(context))
 								return false;
 
 							editor_plugin_manager_t::get().prepare_startup(context);
@@ -536,8 +531,7 @@ namespace sfg
 			if (_mode == editor_app_mode_e::normal)
 			{
 				_file_watch_controller.tick();
-				_asset_manager.process_file_changes(_file_watch_controller.get_changes());
-				editor_asset_manager_v2_t::get().process_file_changes(_file_watch_controller.get_changes());
+				editor_asset_manager_t::get().process_file_changes(_file_watch_controller.get_changes());
 				editor_plugin_manager_t::get().process_file_changes(_file_watch_controller.get_changes());
 
 				if (_normal_world_load_pending && editor_plugin_manager_t::get().is_loaded() && editor_plugin_manager_t::get().is_idle())
@@ -548,10 +542,9 @@ namespace sfg
 						_world_controller.load_main_world(NULL_SID);
 				}
 
-				_asset_manager.tick();
-				editor_asset_manager_v2_t::get().tick();
+				editor_asset_manager_t::get().tick();
 
-				if (!editor_asset_manager_v2_t::get().get_importer().is_busy())
+				if (!editor_asset_manager_t::get().get_importer().is_busy())
 					editor_asset_thumbnail_manager_t::get().tick();
 			}
 

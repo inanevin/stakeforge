@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/commands/editor_commands_asset_cook_options.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_command_system.hpp"
 
 #include <sfg/core/data/frame_vector.hpp>
@@ -113,7 +113,7 @@ namespace sfg
 					cook_options.emplace_back();
 			}
 
-			return editor_asset_manager_v2_t::get().get_operations().save_cook_options({.data = asset_ids, .size = payload.count}, {.data = cook_options.data(), .size = cook_options.size()});
+			return editor_asset_manager_t::get().get_operations().save_cook_options({.data = asset_ids, .size = payload.count}, {.data = cook_options.data(), .size = cook_options.size()});
 		}
 
 		bool asset_cook_options_edit_undo(editor_command_system_t& system, editor_command_t& command)

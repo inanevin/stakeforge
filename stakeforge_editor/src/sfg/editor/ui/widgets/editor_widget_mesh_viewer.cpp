@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_mesh_viewer.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_asset_cook_options.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
@@ -157,12 +157,12 @@ namespace sfg
 		_configs.reserve(meshes.size);
 		_mesh_ids.reserve(meshes.size);
 
-		const editor_asset_manager_v2_t& assets = editor_asset_manager_v2_t::get();
+		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
 
 		for (size_t i = 0; i < meshes.size; ++i)
 		{
-			const sid_t				 asset_id = meshes.data[i];
-			const editor_asset_v2_t* asset	  = assets.find_asset(asset_id);
+			const sid_t			  asset_id = meshes.data[i];
+			const editor_asset_t* asset	   = assets.find_asset(asset_id);
 
 			if (asset == nullptr || asset->descriptor != "mesh"_hs)
 				continue;
@@ -301,7 +301,7 @@ namespace sfg
 		component_mesh_renderer_t& mesh_renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(_display_entity);
 		mesh_renderer.mesh						 = _preview_mesh_guid;
 
-		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(_preview_mesh_guid);
+		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(_preview_mesh_guid);
 
 		if (asset != nullptr && !asset->editor_metadata.empty())
 		{

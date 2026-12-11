@@ -33,6 +33,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/io/assert.hpp>
+#include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/runtime/engine/engine_threads.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
@@ -114,9 +115,10 @@ namespace sfg
 
 		editor_world_t& editor_world = *worlds.get_editor_world(_world);
 
-		const editor_asset_node_t* asset_node = editor_asset_manager_t::get().find_asset_node(worlds._main_world_asset_guid);
+		const editor_asset_t* asset		 = editor_asset_manager_t::get().find_asset(worlds._main_world_asset_guid);
+		const string_t		  world_name = asset != nullptr && !asset->runtime.relative_path.empty() ? file_system_t::get_filename_from_path(asset->runtime.relative_path) : "";
 
-		editor_world.get_world().set_world_name(asset_node == nullptr ? NULL_SID : TO_SID(asset_node->name));
+		editor_world.get_world().set_world_name(world_name.empty() ? NULL_SID : TO_SID(world_name));
 		editor_world.reset_input();
 
 		if (!capture_snapshot(editor_world))
@@ -420,14 +422,12 @@ namespace sfg
 
 		for (const auto& [candidate_guid, asset] : asset_manager.get_assets())
 		{
-			if (asset.asset_type != editor_asset_type_e::world)
+			if (asset.descriptor != "world"_hs)
 				continue;
 
-			const editor_asset_node_t* node = asset_manager.find_asset_node(candidate_guid);
+			const string_t world_name = file_system_t::get_filename_from_path(asset.runtime.relative_path);
 
-			SFG_ASSERT(node != nullptr);
-
-			if (TO_SID(node->name) != name_hash)
+			if (TO_SID(world_name) != name_hash)
 				continue;
 
 			if (asset_guid != NULL_SID)

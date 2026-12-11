@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_collision_mesh_editor.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_asset_cook_options.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
@@ -156,12 +156,12 @@ namespace sfg
 		_configs.reserve(collision_meshes.size);
 		_collision_mesh_ids.reserve(collision_meshes.size);
 
-		const editor_asset_manager_v2_t& assets = editor_asset_manager_v2_t::get();
+		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
 
 		for (size_t i = 0; i < collision_meshes.size; ++i)
 		{
-			const sid_t				 asset_id = collision_meshes.data[i];
-			const editor_asset_v2_t* asset	  = assets.find_asset(asset_id);
+			const sid_t			  asset_id = collision_meshes.data[i];
+			const editor_asset_t* asset	   = assets.find_asset(asset_id);
 
 			if (asset == nullptr || asset->descriptor != "physics_collision_mesh"_hs)
 				continue;

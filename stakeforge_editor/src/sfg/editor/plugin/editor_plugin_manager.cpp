@@ -20,7 +20,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/plugin/editor_plugin_manager.hpp"
-#include "editor/assets/editor_asset_path.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_file_watch_controller.hpp"
@@ -32,6 +31,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_secondary_base.hpp"
 #include "editor/ui/editor_action_menu_controller.hpp"
 
+#include <sfg/core/common/hashing.hpp>
+#include <sfg/core/data/string_util.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
@@ -46,6 +47,16 @@ namespace sfg
 #define PLUGIN_RETRY_INTERVAL_US 250000
 #define PLUGIN_RETRY_TIMEOUT_US	 5000000
 
+	namespace
+	{
+		u64 hash_plugin_path(const char* path)
+		{
+			string_t normalized = file_system_t::get_absolute_path(path);
+			string_util::to_lower(normalized);
+			return hashing_t::hash_u64(normalized.c_str(), normalized.size());
+		}
+	}
+
 	void editor_plugin_manager_t::init(const editor_project_runtime_t& project)
 	{
 		SFG_ASSERT(!game_plugin_runtime_t::get().is_loaded() && _work.is_null());
@@ -53,7 +64,7 @@ namespace sfg
 		_build_directory   = project.plugin_intermediate_path;
 		_output_game_dll   = file_system_t::get_absolute_path((project.plugin_library_path + SFG_CONFIGURATION + "/" + project.name + ".dll").c_str());
 		_shadow_directory  = project.plugin_intermediate_path + "Loaded/";
-		_output_path_id	   = editor_asset_path_t::hash_path(_output_game_dll.c_str());
+		_output_path_id	   = hash_plugin_path(_output_game_dll.c_str());
 		_observed_stamp	   = {};
 		_compile_result	   = {};
 		_stage_result	   = {};
@@ -125,7 +136,7 @@ namespace sfg
 	{
 		SFG_ASSERT(_work.is_null());
 
-		editor_asset_manager_t::get().flush_asset_cook_jobs();
+		editor_asset_manager_t::get().get_importer().flush();
 
 		game_plugin_runtime_t& plugin = game_plugin_runtime_t::get();
 
@@ -476,7 +487,7 @@ namespace sfg
 	{
 		game_plugin_runtime_t& plugin = game_plugin_runtime_t::get();
 
-		editor_asset_manager_t::get().flush_asset_cook_jobs();
+		editor_asset_manager_t::get().get_importer().flush();
 		editor_app_t::get().stop_render();
 
 		vector_t<editor_panel_inspector_t*> inspectors = {};

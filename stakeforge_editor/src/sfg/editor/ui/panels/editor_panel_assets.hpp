@@ -24,8 +24,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
-#include "editor/assets_v2/editor_asset_importer_v2.hpp"
-#include "editor/assets_v2/editor_asset_operations.hpp"
+#include "editor/assets/editor_asset_importer.hpp"
+#include "editor/assets/editor_asset_operations.hpp"
 #include "editor/ui/editor_action_menu_common.hpp"
 #include "editor/ui/editor_modal_cook_options.hpp"
 #include "editor/ui/panels/editor_panel.hpp"
@@ -48,14 +48,17 @@ namespace sfg::ui
 namespace sfg
 {
 	class editor_widget_thumbnail_t;
+	struct editor_entity_payload_t;
+	struct editor_payload_t;
+	struct vec2i16_t;
 
-	class SFG_EDITOR_API editor_asset_panel_v2_t final : public editor_panel_t
+	class SFG_EDITOR_API editor_panel_assets_t final : public editor_panel_t
 	{
 	public:
-		editor_asset_panel_v2_t();
-		~editor_asset_panel_v2_t() override								   = default;
-		editor_asset_panel_v2_t(const editor_asset_panel_v2_t&)			   = delete;
-		editor_asset_panel_v2_t& operator=(const editor_asset_panel_v2_t&) = delete;
+		editor_panel_assets_t();
+		~editor_panel_assets_t() override							   = default;
+		editor_panel_assets_t(const editor_panel_assets_t&)			   = delete;
+		editor_panel_assets_t& operator=(const editor_panel_assets_t&) = delete;
 
 		// -----------------------------------------------------------------------------
 		// lifetime
@@ -137,7 +140,9 @@ namespace sfg
 		size_t				find_visible_folder_index(sid_t folder_guid) const;
 		const folder_row_t* find_folder_row_by_widget(ui::widget_id_t id) const;
 		const folder_row_t* find_folder_row_by_icon(ui::widget_id_t id) const;
+		const folder_row_t* find_folder_row_by_pos(const vec2f_t& pos) const;
 		void				select_folder(sid_t folder_guid, bool extend_range, bool toggle);
+		void				select_all_visible_folders();
 		void				clear_folder_selection();
 		void				update_current_directory_label();
 
@@ -151,8 +156,17 @@ namespace sfg
 		size_t					 find_grid_item_index(sid_t guid, grid_item_kind_e kind) const;
 		const asset_grid_item_t* find_grid_item_by_widget(ui::widget_id_t id) const;
 		void					 select_grid_item(sid_t guid, grid_item_kind_e kind, bool extend_range, bool toggle);
+		void					 select_all_visible_items();
 		void					 clear_item_selection();
 		void					 notify_asset_selection_changed();
+		bool					 is_focus_in_folder_pane() const;
+		bool					 is_focus_in_asset_items() const;
+		void					 scroll_widget_into_view(ui::widget_id_t container, ui::widget_id_t widget, editor_scrollbar_t& scrollbar);
+
+		void start_folder_payload(sid_t folder_guid);
+		void start_asset_payload(sid_t asset_guid);
+		void update_drop_target_highlight(sid_t target_folder_guid, bool root_highlight);
+		bool create_prefabs_from_entity_payloads(span_t<const editor_entity_payload_t> entities, sid_t target_folder_guid);
 
 		void apply_pane_split();
 		void open_folder_context_menu(const vec2f_t& pos, bool allow_folder_actions);
@@ -161,6 +175,8 @@ namespace sfg
 		void build_asset_context_menu();
 		void open_create_asset_popup();
 		void open_create_folder_popup();
+		void open_rename_folder_popup();
+		void open_rename_asset_popup();
 		void delete_selected_folders();
 		void duplicate_selected_folders();
 		void open_selected_folder_in_os();
@@ -168,6 +184,7 @@ namespace sfg
 		void duplicate_selected_assets();
 		void create_ragdoll_from_selected();
 		void open_asset(sid_t asset_guid);
+		void open_grid_item(sid_t guid, grid_item_kind_e kind);
 		void open_selected_asset_in_os();
 
 		void request_import_files();
@@ -177,7 +194,7 @@ namespace sfg
 		void submit_pending_import();
 		void clear_pending_import();
 
-		static void		   on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_guids, void* user_data);
+		static void		   on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_guids, void* user_data);
 		static void		   on_body_pane_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt, void* user_data);
 		static void		   on_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 		static void		   on_search_changed(void* user_data);
@@ -196,17 +213,26 @@ namespace sfg
 		static void		   on_pane_key(ui::input_router_t& router, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data);
 		static void		   on_folder_row_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void		   on_folder_row_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void		   on_folder_row_drag_begin(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 		static void		   on_folder_icon_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void		   on_grid_item_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void		   on_grid_item_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void		   on_grid_item_drag_begin(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 		static void		   on_focus_gain(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
+		static void		   on_folder_row_focus_gain(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
+		static void		   on_grid_item_focus_gain(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
 		static void		   on_focus_lose(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
+		static bool		   on_payload_drop(const editor_payload_t& payload, void* user_data);
+		static void		   on_payload_tick(const editor_payload_t& payload, const vec2i16_t& abs_mouse_pos, void* user_data);
+		static void		   on_payload_end(const editor_payload_t& payload, void* user_data);
 		static void		   on_folder_menu_command(u16 command, void* user_data);
 		static void		   on_asset_menu_command(u16 command, void* user_data);
 		static void		   on_action_menu_closed(void* user_data);
 		static void		   on_create_popup_submitted(const char* value, void* user_data);
 		static void		   on_create_popup_cancelled(void* user_data);
 		static void		   on_create_folder_popup_submitted(const char* value, void* user_data);
+		static void		   on_rename_folder_popup_submitted(const char* value, void* user_data);
+		static void		   on_rename_asset_popup_submitted(const char* value, void* user_data);
 		static void		   on_import_options_submitted(void* user_data);
 		static void		   on_import_options_cancelled(void* user_data);
 		static void		   on_import_options_error_ack(void* user_data);
@@ -234,6 +260,8 @@ namespace sfg
 		vector_t<asset_grid_item_t>						  _asset_grid_items				= {};
 		vector_t<sid_t>									  _selected_asset_guids			= {};
 		vector_t<sid_t>									  _selected_source_guids		= {};
+		vector_t<sid_t>									  _payload_asset_guids			= {};
+		vector_t<sid_t>									  _payload_folder_guids			= {};
 		vector_t<editor_action_menu_row_desc_t>			  _action_menu_rows				= {};
 		vector_t<editor_action_menu_row_desc_t>			  _create_menu_rows				= {};
 		vector_t<vector_t<editor_action_menu_row_desc_t>> _create_menu_subrows			= {};
@@ -244,11 +272,15 @@ namespace sfg
 		string_t										  _asset_search_str_lower		= {};
 		vec2f_t											  _context_menu_pos				= {};
 		vec2f_t											  _body_pane_size				= {};
-		editor_asset_action_listener_v2_handle_t		  _action_listener				= {};
+		editor_asset_action_listener_handle_t			  _action_listener				= {};
 		sid_t											  _selected_folder_guid			= NULL_SID;
 		sid_t											  _folder_selection_anchor		= NULL_SID;
 		sid_t											  _item_selection_anchor_guid	= NULL_SID;
 		sid_t											  _asset_type_filter			= NULL_SID;
+		sid_t											  _payload_asset_guid			= NULL_SID;
+		sid_t											  _payload_folder_guid			= NULL_SID;
+		sid_t											  _drop_target_folder_guid		= NULL_SID;
+		sid_t											  _rename_target_guid			= NULL_SID;
 		size_t											  _visible_folder_row_count		= 0;
 		ui::widget_id_t									  _left_pane					= NULL_WIDGET;
 		ui::widget_id_t									  _left_pane_top_row			= NULL_WIDGET;
@@ -268,6 +300,9 @@ namespace sfg
 		item_style_e									  _item_style					= item_style_e::grid;
 		grid_item_kind_e								  _item_selection_anchor_kind	= grid_item_kind_e::asset;
 		bool											  _pending_create_folder		= false;
+		bool											  _pending_rename_folder		= false;
+		bool											  _pending_rename_asset			= false;
+		bool											  _drop_target_root				= false;
 		bool											  _show_file_assets				= false;
 		bool											  _folders_dirty				= true;
 		bool											  _grid_dirty					= true;

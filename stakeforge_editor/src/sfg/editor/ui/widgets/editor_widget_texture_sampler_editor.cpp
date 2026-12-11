@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_texture_sampler_editor.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_texture_sampler.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
@@ -80,11 +80,11 @@ namespace sfg
 		_samplers.reserve(samplers.size);
 		_sampler_ids.reserve(samplers.size);
 
-		const editor_asset_manager_v2_t& assets = editor_asset_manager_v2_t::get();
+		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
 		for (size_t i = 0; i < samplers.size; ++i)
 		{
-			const sid_t				 sampler_id = samplers.data[i];
-			const editor_asset_v2_t* asset		= assets.find_asset(sampler_id);
+			const sid_t			  sampler_id = samplers.data[i];
+			const editor_asset_t* asset		 = assets.find_asset(sampler_id);
 			if (asset == nullptr || asset->descriptor != "texture_sampler"_hs || asset->embedded_source.empty())
 				continue;
 

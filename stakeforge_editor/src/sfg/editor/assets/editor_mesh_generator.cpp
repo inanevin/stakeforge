@@ -22,12 +22,15 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/assets/editor_mesh_generator.hpp"
 
+#include <sfg/core/data/istream.hpp>
 #include <sfg/core/data/ostream.hpp>
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/runtime/resources/common_resources.hpp>
 #include <sfg/core/runtime/resources/mesh_cook.hpp>
 #include <sfg/core/runtime/resources/mesh_def.hpp>
 #include <sfg/core/runtime/resources/mesh_util.hpp>
+#include <sfg/core/runtime/resources/resource_manager.hpp>
+#include <sfg/core/runtime/resources/resource_type.hpp>
 #include <utility>
 
 namespace sfg
@@ -482,5 +485,114 @@ namespace sfg
 		def.name		 = "rotation_gizmo";
 		def.local_bounds = aabb_t({-radius, -half_depth, -radius}, {radius, half_depth, radius});
 		return write_mesh_def(def, primitive, out);
+	}
+
+	void editor_mesh_generator_t::ensure_default_meshes()
+	{
+		resource_manager_t& resource_manager = resource_manager_t::get();
+
+		if (resource_manager.find_entry(DEFAULT_MESH_CUBE_GUID) == nullptr)
+		{
+			ostream_t stream = {};
+
+			if (generate_cube({.size = vec3f_t::one}, stream))
+			{
+				istream_t istream = {};
+
+				istream.open(stream.get_raw(), stream.get_size());
+				resource_manager.load_resource_runtime(DEFAULT_MESH_CUBE_GUID, resource_type_e::mesh, istream);
+			}
+		}
+
+		if (resource_manager.find_entry(DEFAULT_MESH_PLANE_GUID) == nullptr)
+		{
+			ostream_t stream = {};
+
+			if (generate_plane({.size = vec2f_t::one}, stream))
+			{
+				istream_t istream = {};
+
+				istream.open(stream.get_raw(), stream.get_size());
+				resource_manager.load_resource_runtime(DEFAULT_MESH_PLANE_GUID, resource_type_e::mesh, istream);
+			}
+		}
+
+		if (resource_manager.find_entry(DEFAULT_MESH_SPHERE_GUID) == nullptr)
+		{
+			ostream_t stream = {};
+
+			if (generate_sphere({}, stream))
+			{
+				istream_t istream = {};
+
+				istream.open(stream.get_raw(), stream.get_size());
+				resource_manager.load_resource_runtime(DEFAULT_MESH_SPHERE_GUID, resource_type_e::mesh, istream);
+			}
+		}
+
+		if (resource_manager.find_entry(DEFAULT_MESH_CYLINDER_GUID) == nullptr)
+		{
+			ostream_t stream = {};
+
+			if (generate_cylinder({}, stream))
+			{
+				istream_t istream = {};
+
+				istream.open(stream.get_raw(), stream.get_size());
+				resource_manager.load_resource_runtime(DEFAULT_MESH_CYLINDER_GUID, resource_type_e::mesh, istream);
+			}
+		}
+
+		if (resource_manager.find_entry(DEFAULT_MESH_CAPSULE_GUID) == nullptr)
+		{
+			ostream_t stream = {};
+
+			if (generate_capsule({}, stream))
+			{
+				istream_t istream = {};
+
+				istream.open(stream.get_raw(), stream.get_size());
+				resource_manager.load_resource_runtime(DEFAULT_MESH_CAPSULE_GUID, resource_type_e::mesh, istream);
+			}
+		}
+
+		if (resource_manager.find_entry(GIZMO_MESH_TRANSLATION) == nullptr)
+		{
+			ostream_t stream = {};
+
+			if (generate_translation_gizmo({}, stream))
+			{
+				istream_t istream = {};
+
+				istream.open(stream.get_raw(), stream.get_size());
+				resource_manager.load_resource_runtime(GIZMO_MESH_TRANSLATION, resource_type_e::mesh, istream);
+			}
+		}
+
+		if (resource_manager.find_entry(GIZMO_MESH_ROTATION) == nullptr)
+		{
+			ostream_t stream = {};
+
+			if (generate_rotation_gizmo({}, stream))
+			{
+				istream_t istream = {};
+
+				istream.open(stream.get_raw(), stream.get_size());
+				resource_manager.load_resource_runtime(GIZMO_MESH_ROTATION, resource_type_e::mesh, istream);
+			}
+		}
+
+		if (resource_manager.find_entry(GIZMO_MESH_SCALE) == nullptr)
+		{
+			ostream_t stream = {};
+
+			if (generate_scale_gizmo({}, stream))
+			{
+				istream_t istream = {};
+
+				istream.open(stream.get_raw(), stream.get_size());
+				resource_manager.load_resource_runtime(GIZMO_MESH_SCALE, resource_type_e::mesh, istream);
+			}
+		}
 	}
 }

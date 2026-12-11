@@ -24,7 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
-#include "editor/assets_v2/editor_asset_operations.hpp"
+#include "editor/assets/editor_asset_operations.hpp"
 #include "editor/ui/panels/editor_panel.hpp"
 #include "editor/ui/widgets/editor_split_border.hpp"
 #include "editor/ui/widgets/editor_widget_button.hpp"
@@ -44,7 +44,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	class editor_asset_manager_v2_t;
+	class editor_asset_manager_t;
 	class editor_command_ragdoll_edit_t;
 	class world_t;
 
@@ -105,7 +105,7 @@ namespace sfg
 		static void on_preview_drag_end(void* user_data);
 
 		static span_t<const editor_widget_reflection_dropdown_item_t> resolve_dropdown_items(sid_t field_id, sid_t owner_field_id, u32 element_index, void* user_data);
-		static void													  on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data);
+		static void													  on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data);
 		static void													  on_edit_begin(void* user_data);
 		static void													  on_edited(void* user_data);
 		static void													  on_edit_submitted(void* user_data);
@@ -139,7 +139,7 @@ namespace sfg
 		vector_t<editor_widget_reflection_fold_state_t>	   _fold_states					   = {};
 		string_t										   _asset_name					   = {};
 		editor_world_handle_t							   _world						   = {};
-		editor_asset_action_listener_v2_handle_t		   _asset_action_listener		   = {};
+		editor_asset_action_listener_handle_t			   _asset_action_listener		   = {};
 		chunk_handle32_t								   _edit_previous_stream		   = {};
 		resource_handle_t								   _preview_skeleton			   = NULL_RESOURCE_HANDLE;
 		sid_t											   _ragdoll_guid				   = NULL_SID;

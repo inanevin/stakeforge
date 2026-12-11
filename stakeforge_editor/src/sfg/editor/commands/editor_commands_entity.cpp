@@ -25,7 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/editor_command_system.hpp"
-#include "editor/assets/editor_asset.hpp"
+#include <sfg/core/runtime/resources/common_resources.hpp>
 #include <sfg/core/data/istream.hpp>
 #include <sfg/core/data/ostream.hpp>
 #include <sfg/core/io/assert.hpp>

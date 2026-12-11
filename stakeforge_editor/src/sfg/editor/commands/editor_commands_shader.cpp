@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor_commands_shader.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_command_system.hpp"
 
 #include <sfg/core/data/frame_vector.hpp>
@@ -54,7 +54,7 @@ namespace sfg
 			asset_ids.reserve(count);
 			cook_options.reserve(count);
 
-			editor_asset_manager_v2_t& assets = editor_asset_manager_v2_t::get();
+			editor_asset_manager_t& assets = editor_asset_manager_t::get();
 
 			for (u32 i = 0; i < count; ++i)
 			{
@@ -62,7 +62,7 @@ namespace sfg
 				string_t type_name = {};
 				stream >> id >> type_name;
 
-				const editor_asset_v2_t* asset = assets.find_asset(id);
+				const editor_asset_t* asset = assets.find_asset(id);
 
 				if (asset == nullptr)
 					return false;

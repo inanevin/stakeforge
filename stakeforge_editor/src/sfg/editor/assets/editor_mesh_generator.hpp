@@ -106,5 +106,6 @@ namespace sfg
 		static bool generate_translation_gizmo(const editor_mesh_generator_translation_gizmo_params_t& params, ostream_t& out);
 		static bool generate_scale_gizmo(const editor_mesh_generator_scale_gizmo_params_t& params, ostream_t& out);
 		static bool generate_rotation_gizmo(const editor_mesh_generator_rotation_gizmo_params_t& params, ostream_t& out);
+		static void ensure_default_meshes();
 	};
 }

@@ -25,7 +25,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 #include "editor/ui/widgets/editor_widget_input_field.hpp"
 #include "editor/ui/widgets/editor_widgets_scrollbar.hpp"
-#include "editor/assets/editor_asset_type.hpp"
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/data/vector.hpp>
 
@@ -36,10 +35,10 @@ namespace sfg
 	struct editor_popup_resource_config_t
 	{
 		void (*pressed)(sid_t guid, void* user_data) = nullptr;
-		void*				user_data				 = nullptr;
-		sid_t				selected				 = NULL_SID;
-		editor_asset_type_e asset_type				 = editor_asset_type_e::invalid;
-		bool				allow_any_resource_type	 = false;
+		void* user_data								 = nullptr;
+		sid_t selected								 = NULL_SID;
+		sid_t asset_type							 = NULL_SID;
+		bool  allow_any_resource_type				 = false;
 	};
 
 	class SFG_EDITOR_API editor_popup_resource_t final

@@ -30,18 +30,16 @@ namespace sfg
 	enum class editor_panel_type_e : u8
 	{
 		entities,
-		assets,
 		log,
 		world,
 		inspector,
 		animation,
 		resources,
 		project_settings,
-		mesh_viewer,
 		skeleton_viewer,
 		ragdoll_viewer,
 		animation_library,
-		assets_v2,
+		assets,
 		max,
 	};
 

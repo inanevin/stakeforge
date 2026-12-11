@@ -24,42 +24,36 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
-#include "editor/assets/editor_asset_type.hpp"
+#include "editor/assets/editor_asset_descriptions.hpp"
 
 namespace sfg
 {
-	struct editor_asset_t;
-	struct shader_data_definition_t;
-
 	class SFG_EDITOR_API editor_asset_cooker_t final
 	{
 	public:
-		editor_asset_cooker_t()										   = delete;
-		~editor_asset_cooker_t()									   = delete;
-		editor_asset_cooker_t(const editor_asset_cooker_t&)			   = delete;
-		editor_asset_cooker_t& operator=(const editor_asset_cooker_t&) = delete;
+		editor_asset_cooker_t() = delete;
 
-		static bool cook_asset(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool is_cookable(editor_asset_type_e asset_type);
-		static bool is_asset_cooked(const editor_asset_t& asset);
-		static bool is_custom_shader_cook_pending(const editor_asset_t& asset);
+		static u64 compute_cook_fingerprint(
+			u32 wire_version, u32 raw_blob_version, bool file_source, editor_asset_fingerprint_fn fingerprint_extra_fn, void* cook_user_data, const char* source_full_path, const string_t& embedded_source, const string_t& cook_options);
+		static u64	compute_cook_fingerprint(const editor_asset_descriptor_t& descriptor, const char* source_full_path, const string_t& embedded_source, const string_t& cook_options);
+		static u64	shader_fingerprint_extra(const char* source_full_path, const string_t& cook_options, void* user_data);
+		static bool cook_to_cache(editor_asset_cook_fn cook_fn, const editor_asset_cook_context_t& context, u64 fingerprint, const char* cache_dir, const char* cache_path);
 
-		static bool cook_audio(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_shader(const editor_asset_t& asset, const char* asset_name = nullptr, shader_data_definition_t* out_definition = nullptr);
-		static bool cook_material(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_texture_sampler(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_physical_material(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_animation_library(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_texture(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_sprite(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_curve(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_ragdoll(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_font(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_skeleton(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_animation(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_mesh(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_physics_collision_mesh(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_cubemap(const editor_asset_t& asset, const char* asset_name = nullptr);
-		static bool cook_prefab(const editor_asset_t& asset, const char* asset_name = nullptr);
+		static bool cook_audio(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_font(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_mesh(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_skeleton(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_animation(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_material(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_shader(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_texture(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_texture_sampler(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_physical_material(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_prefab(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_animation_library(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_cubemap(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_physics_collision_mesh(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_curve(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_ragdoll(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
 	};
 }

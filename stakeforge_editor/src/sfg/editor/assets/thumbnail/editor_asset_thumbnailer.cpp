@@ -21,10 +21,6 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/thumbnail/editor_asset_thumbnailer.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_path.hpp"
-#include "editor/assets/editor_asset_util.hpp"
-#include "editor/editor_project.hpp"
 
 #include <sfg/core/data/char_util.hpp>
 #include <sfg/core/data/ostream.hpp>
@@ -176,70 +172,19 @@ namespace sfg
 			FT_Done_FreeType(library);
 			return true;
 		}
-
-		bool fill_texture_thumbnail(const editor_asset_t& asset, vector_t<u8>& pixels)
-		{
-			if (asset.source_relative.empty())
-				return false;
-
-			string_t source_full_path = file_system_t::get_absolute_path(editor_project_t::get()._runtime.assets_path.c_str());
-			source_full_path += asset.source_relative;
-			return fill_texture_thumbnail_from_path(source_full_path.c_str(), pixels);
-		}
-
-		bool fill_font_thumbnail(const editor_asset_t& asset, vector_t<u8>& pixels)
-		{
-			if (asset.source_relative.empty())
-				return false;
-
-			string_t source_full_path = file_system_t::get_absolute_path(editor_project_t::get()._runtime.assets_path.c_str());
-			source_full_path += asset.source_relative;
-			return fill_font_thumbnail_from_path(source_full_path.c_str(), pixels);
-		}
 	}
 
-	void editor_asset_thumbnailer_t::generate_thumbnail(const editor_asset_t& asset, const char* display_name)
-	{
-		if (asset.thumbnail_guid == NULL_SID)
-			return;
-
-		if (get_builtin_thumbnail_guid(asset.asset_type) != NULL_SID)
-			return;
-
-		if (is_renderable_thumbnail(asset.asset_type))
-			return;
-
-		vector_t<u8> pixels = {};
-
-		pixels.reserve(256 * 256 * 4);
-
-		bool filled = false;
-
-		if (asset.asset_type == editor_asset_type_e::texture || asset.asset_type == editor_asset_type_e::sprite)
-			filled = fill_texture_thumbnail(asset, pixels);
-		else if (asset.asset_type == editor_asset_type_e::font)
-			filled = fill_font_thumbnail(asset, pixels);
-
-		if (filled)
-			save_thumbnail(asset, {.data = pixels.data(), .size = pixels.size()}, display_name);
-	}
-
-	bool editor_asset_thumbnailer_t::save_thumbnail(const editor_asset_t& asset, span_t<u8> pixels, const char* display_name)
-	{
-		return save_thumbnail_v2(asset.thumbnail_guid, 0, pixels, display_name, editor_project_t::get()._runtime.cache_path.c_str());
-	}
-
-	bool editor_asset_thumbnailer_t::generate_texture_thumbnail(const editor_asset_cook_context_v2_t& context, vector_t<u8>& out_rgba256)
+	bool editor_asset_thumbnailer_t::generate_texture_thumbnail(const editor_asset_cook_context_t& context, vector_t<u8>& out_rgba256)
 	{
 		return fill_texture_thumbnail_from_path(context.source_full_path, out_rgba256);
 	}
 
-	bool editor_asset_thumbnailer_t::generate_font_thumbnail(const editor_asset_cook_context_v2_t& context, vector_t<u8>& out_rgba256)
+	bool editor_asset_thumbnailer_t::generate_font_thumbnail(const editor_asset_cook_context_t& context, vector_t<u8>& out_rgba256)
 	{
 		return fill_font_thumbnail_from_path(context.source_full_path, out_rgba256);
 	}
 
-	bool editor_asset_thumbnailer_t::generate_and_save_cpu_thumbnail(editor_asset_thumbnail_v2_fn thumbnail_fn, const editor_asset_cook_context_v2_t& context, sid_t thumbnail_guid, u64 fingerprint, const char* cache_dir)
+	bool editor_asset_thumbnailer_t::generate_and_save_cpu_thumbnail(editor_asset_thumbnail_fn thumbnail_fn, const editor_asset_cook_context_t& context, sid_t thumbnail_guid, u64 fingerprint, const char* cache_dir)
 	{
 		if (thumbnail_fn == nullptr || thumbnail_guid == NULL_SID || cache_dir == nullptr || cache_dir[0] == '\0')
 			return false;
@@ -250,10 +195,10 @@ namespace sfg
 		if (!thumbnail_fn(context, pixels) || pixels.empty())
 			return false;
 
-		return save_thumbnail_v2(thumbnail_guid, fingerprint, {.data = pixels.data(), .size = pixels.size()}, context.asset_name, cache_dir);
+		return save_thumbnail(thumbnail_guid, fingerprint, {.data = pixels.data(), .size = pixels.size()}, context.asset_name, cache_dir);
 	}
 
-	bool editor_asset_thumbnailer_t::save_thumbnail_v2(sid_t thumbnail_guid, u64 fingerprint, span_t<u8> pixels, const char* display_name, const char* cache_dir)
+	bool editor_asset_thumbnailer_t::save_thumbnail(sid_t thumbnail_guid, u64 fingerprint, span_t<u8> pixels, const char* display_name, const char* cache_dir)
 	{
 		if (thumbnail_guid == NULL_SID || pixels.size == 0 || cache_dir == nullptr || cache_dir[0] == '\0')
 			return false;
@@ -311,73 +256,6 @@ namespace sfg
 		}
 
 		return true;
-	}
-
-	bool editor_asset_thumbnailer_t::is_renderable_thumbnail(editor_asset_type_e asset_type)
-	{
-		switch (asset_type)
-		{
-		case editor_asset_type_e::animation:
-		case editor_asset_type_e::material:
-		case editor_asset_type_e::mesh:
-		case editor_asset_type_e::prefab:
-		case editor_asset_type_e::physics_collision_mesh:
-			return true;
-		default:
-			return false;
-		}
-	}
-
-	sid_t editor_asset_thumbnailer_t::make_thumbnail_guid(editor_asset_type_e asset_type, span_t<const sid_t> pending_guids)
-	{
-		const sid_t builtin_guid = get_builtin_thumbnail_guid(asset_type);
-		return builtin_guid != NULL_SID ? builtin_guid : editor_asset_util_t::generate_unique_asset_guid(pending_guids);
-	}
-
-	bool editor_asset_thumbnailer_t::is_builtin_thumbnail(sid_t thumbnail_guid)
-	{
-		if (thumbnail_guid == NULL_SID)
-			return false;
-
-		for (u8 type = 0; type < static_cast<u8>(editor_asset_type_e::count); ++type)
-		{
-			if (get_builtin_thumbnail_guid(static_cast<editor_asset_type_e>(type)) == thumbnail_guid)
-				return true;
-		}
-
-		return false;
-	}
-
-	sid_t editor_asset_thumbnailer_t::get_builtin_thumbnail_guid(editor_asset_type_e asset_type)
-	{
-		switch (asset_type)
-		{
-		case editor_asset_type_e::audio:
-			return "editor/resources/textures/thumbnails/audio.png"_hs;
-		case editor_asset_type_e::shader:
-			return "editor/resources/textures/thumbnails/shader.png"_hs;
-		case editor_asset_type_e::texture_sampler:
-			return "editor/resources/textures/thumbnails/texture_sampler.png"_hs;
-		case editor_asset_type_e::physical_material:
-			return "editor/resources/textures/thumbnails/physical_material.png"_hs;
-		case editor_asset_type_e::world:
-			return "editor/resources/textures/thumbnails/world.png"_hs;
-		case editor_asset_type_e::curve:
-			return "editor/resources/textures/thumbnails/world.png"_hs;
-		case editor_asset_type_e::cubemap:
-			return "editor/resources/textures/thumbnails/world.png"_hs;
-		case editor_asset_type_e::animation:
-			return "editor/resources/textures/thumbnails/animation_clip.png"_hs;
-		case editor_asset_type_e::animation_library:
-			return "editor/resources/textures/thumbnails/animation_library.png"_hs;
-		case editor_asset_type_e::skeleton:
-			return "editor/resources/textures/thumbnails/skeleton.png"_hs;
-		case editor_asset_type_e::ragdoll:
-			return "editor/resources/textures/thumbnails/skeleton.png"_hs;
-
-		default:
-			return NULL_SID;
-		}
 	}
 
 #undef EDITOR_THUMBNAIL_SIZE

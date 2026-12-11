@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/thumbnail/editor_thumbnail_render_util.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/world/editor_world_util.hpp"
 
@@ -49,7 +49,7 @@ namespace sfg
 
 	namespace
 	{
-		shader_type_e resolve_material_shader_type(const editor_asset_v2_t& material_asset)
+		shader_type_e resolve_material_shader_type(const editor_asset_t& material_asset)
 		{
 			if (material_asset.embedded_source.empty())
 				return shader_type_e::object_shader;
@@ -64,7 +64,7 @@ namespace sfg
 			if (shader_guid == NULL_SID)
 				return shader_type_e::object_shader;
 
-			const editor_asset_v2_t* shader_asset = editor_asset_manager_v2_t::get().find_asset(shader_guid);
+			const editor_asset_t* shader_asset = editor_asset_manager_t::get().find_asset(shader_guid);
 
 			if (shader_asset == nullptr || shader_asset->cook_options.empty())
 				return shader_type_e::object_shader;
@@ -229,8 +229,8 @@ namespace sfg
 
 	void editor_thumbnail_render_util_t::setup_world_for_material(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid)
 	{
-		world_t&				 world = *thumbnail_world.world;
-		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(asset_guid);
+		world_t&			  world = *thumbnail_world.world;
+		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(asset_guid);
 
 		if (asset == nullptr)
 			return;
@@ -276,7 +276,7 @@ namespace sfg
 		component_mesh_renderer_t& mesh_renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(thumbnail_world.display_entity);
 		mesh_renderer.mesh						 = asset_guid;
 
-		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(asset_guid);
+		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(asset_guid);
 
 		if (asset != nullptr && !asset->editor_metadata.empty())
 		{

@@ -527,7 +527,7 @@ namespace sfg
 							{
 								.callbacks	= {.edited = on_clip_animation_edited, .user_data = &clip},
 								.fields		= {.data = &animation, .size = 1},
-								.asset_type = editor_asset_type_e::animation,
+								.asset_type = "animation"_hs,
 							});
 		tree.in(animation_row.label).flags &= ~ui::wf_input;
 		tree.in(clip.animation.get_root()).size_mode_x = ui::axis_mode_e::fill;

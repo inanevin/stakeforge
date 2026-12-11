@@ -21,8 +21,6 @@ in GAME-LINKING-EXCEPTION.md.
 */
 #include "editor/ui/panels/editor_panel_resources.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
-#include "editor/assets/editor_asset_path.hpp"
-#include "editor/assets/editor_asset_util.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
@@ -271,28 +269,20 @@ namespace sfg
 		row_rect.fill_color_b		 = theme.color_frame;
 		paint.set_rect(row.root, row_rect);
 
-		const editor_asset_t* asset		   = editor_asset_manager_t::get().find_asset(hash);
-		const char*			  display_name = editor_asset_util_t::find_asset_display_name(hash);
-		const char*			  debug_name   = resource_manager_t::get().get_memory().get_text(entry.debug_name);
-		const string_t		  hash_text	   = std::to_string(hash);
-		const char*			  name		   = display_name != nullptr ? display_name : (debug_name != nullptr && debug_name[0] != '\0' ? debug_name : hash_text.c_str());
+		const editor_asset_manager_t& asset_manager = editor_asset_manager_t::get();
+		const editor_asset_t*		  asset			= asset_manager.find_asset(hash);
+		const string_t				  display_name	= asset != nullptr && !asset->runtime.relative_path.empty() ? file_system_t::get_filename_from_path(asset->runtime.relative_path) : "";
+		const char*					  debug_name	= resource_manager_t::get().get_memory().get_text(entry.debug_name);
+		const string_t				  hash_text		= std::to_string(hash);
+		const char*					  name			= !display_name.empty() ? display_name.c_str() : (debug_name != nullptr && debug_name[0] != '\0' ? debug_name : hash_text.c_str());
 
-		const editor_asset_descriptor_t* descriptor = nullptr;
-
-		if (asset != nullptr)
-		{
-			const auto desc_it = editor_asset_manager_t::get().get_asset_descriptors().find(asset->asset_type);
-
-			if (desc_it != editor_asset_manager_t::get().get_asset_descriptors().end())
-				descriptor = &desc_it->second;
-		}
-
-		string_t cache_path = editor_asset_path_t::get_cache_path_for_guid(hash);
+		const editor_asset_descriptor_t* descriptor = asset != nullptr ? asset_manager.find_descriptor(asset->descriptor) : nullptr;
+		string_t						 cache_path = (asset != nullptr && asset->runtime.is_engine_asset ? editor_directories_t::get_editor_resource_cache() : editor_project_t::get()._runtime.cache_path) + hash_text + ".sfg_bin";
 
 		if (asset == nullptr && !file_system_t::exists(cache_path.c_str()))
 			cache_path = editor_directories_t::get_editor_resource_cache() + hash_text + ".sfg_bin";
 
-		const char*	   type_name  = descriptor != nullptr ? descriptor->display_name.c_str() : resource_type_to_string(entry.type);
+		const char*	   type_name  = descriptor != nullptr && descriptor->display_name[0] != '\0' ? descriptor->display_name : resource_type_to_string(entry.type);
 		const u64	   cache_size = file_system_t::exists(cache_path.c_str()) ? file_system_t::get_file_size(cache_path.c_str()) : 0;
 		const string_t ref_text	  = std::to_string(entry.ref_count);
 

@@ -20,13 +20,11 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/ui/panels/editor_panel_factory.hpp"
-#include "editor/assets_v2/editor_asset_panel_v2.hpp"
+#include "editor/ui/panels/editor_panel_assets.hpp"
 #include "editor/ui/panels/editor_panel_animation.hpp"
-#include "editor/ui/panels/assets/editor_panel_assets.hpp"
 #include "editor/ui/panels/editor_panel_entities.hpp"
 #include "editor/ui/panels/editor_panel_inspector.hpp"
 #include "editor/ui/panels/log/editor_panel_log.hpp"
-#include "editor/ui/panels/editor_panel_mesh_viewer.hpp"
 #include "editor/ui/panels/editor_panel_skeleton_viewer.hpp"
 #include "editor/ui/panels/animation_library/editor_panel_animation_library.hpp"
 #include "editor/ui/panels/editor_panel_ragdoll_viewer.hpp"
@@ -41,21 +39,19 @@ namespace sfg
 	{
 		const editor_panel_type_desc_t PANEL_DESCS[] = {
 			{.type = editor_panel_type_e::entities},
-			{.type = editor_panel_type_e::assets},
 			{.type = editor_panel_type_e::log},
 			{.type = editor_panel_type_e::world},
 			{.type = editor_panel_type_e::inspector},
 			{.type = editor_panel_type_e::animation, .allows_multiple_instances = true},
 			{.type = editor_panel_type_e::resources},
 			{.type = editor_panel_type_e::project_settings},
-			{.type = editor_panel_type_e::mesh_viewer, .allows_multiple_instances = true},
 			{.type = editor_panel_type_e::skeleton_viewer, .allows_multiple_instances = true},
 			{.type = editor_panel_type_e::ragdoll_viewer, .allows_multiple_instances = true},
 			{
 				.type					   = editor_panel_type_e::animation_library,
 				.allows_multiple_instances = true,
 			},
-			{.type = editor_panel_type_e::assets_v2},
+			{.type = editor_panel_type_e::assets},
 		};
 
 		static_assert(static_cast<u8>(editor_panel_type_e::max) == static_cast<u8>(sizeof(PANEL_DESCS) / sizeof(PANEL_DESCS[0])));
@@ -67,8 +63,6 @@ namespace sfg
 		{
 		case editor_panel_type_e::entities:
 			return new editor_panel_entities_t();
-		case editor_panel_type_e::assets:
-			return new editor_panel_assets_t();
 		case editor_panel_type_e::log:
 			return new editor_panel_log_t();
 		case editor_panel_type_e::world:
@@ -81,16 +75,14 @@ namespace sfg
 			return new editor_panel_resources_t();
 		case editor_panel_type_e::project_settings:
 			return new editor_panel_project_settings_t();
-		case editor_panel_type_e::mesh_viewer:
-			return new editor_panel_mesh_viewer_t();
 		case editor_panel_type_e::animation_library:
 			return new editor_panel_animation_library_t();
 		case editor_panel_type_e::skeleton_viewer:
 			return new editor_panel_skeleton_viewer_t();
 		case editor_panel_type_e::ragdoll_viewer:
 			return new editor_panel_ragdoll_viewer_t();
-		case editor_panel_type_e::assets_v2:
-			return new editor_asset_panel_v2_t();
+		case editor_panel_type_e::assets:
+			return new editor_panel_assets_t();
 		default:
 			return nullptr;
 		}

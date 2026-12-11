@@ -33,6 +33,10 @@ namespace sfg
 			return "asset";
 		case editor_payload_type_e::asset_multi:
 			return "asset_multi";
+		case editor_payload_type_e::asset_folder:
+			return "asset_folder";
+		case editor_payload_type_e::asset_folder_multi:
+			return "asset_folder_multi";
 		case editor_payload_type_e::folder:
 			return "folder";
 		case editor_payload_type_e::folder_multi:

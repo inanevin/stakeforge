@@ -535,8 +535,7 @@ namespace sfg
 
 	bool editor_thumbnail_render_service_t::save_rendered_thumbnail(const thumbnail_request_t& request)
 	{
-		const bool saved =
-			editor_asset_thumbnailer_t::save_thumbnail_v2(request.thumbnail_guid, request.fingerprint, {.data = _readback_pixels.data(), .size = _readback_pixels.size()}, request.display_name, editor_project_t::get()._runtime.cache_path.c_str());
+		const bool saved = editor_asset_thumbnailer_t::save_thumbnail(request.thumbnail_guid, request.fingerprint, {.data = _readback_pixels.data(), .size = _readback_pixels.size()}, request.display_name, editor_project_t::get()._runtime.cache_path.c_str());
 
 		if (saved)
 			editor_asset_thumbnail_manager_t::get().on_thumbnail_regenerated(request.thumbnail_guid);

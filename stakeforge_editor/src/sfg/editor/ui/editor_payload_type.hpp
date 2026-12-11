@@ -32,6 +32,8 @@ namespace sfg
 		panel,
 		asset,
 		asset_multi,
+		asset_folder,
+		asset_folder_multi,
 		folder,
 		folder_multi,
 		entity,

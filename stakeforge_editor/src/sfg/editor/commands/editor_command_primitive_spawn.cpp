@@ -22,7 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/commands/editor_command_primitive_spawn.hpp"
 #include "editor_command_entity_util.hpp"
-#include "editor/assets/editor_asset.hpp"
+#include <sfg/core/runtime/resources/common_resources.hpp>
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"

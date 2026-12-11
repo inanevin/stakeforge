@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_texture_viewer.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_asset_cook_options.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
@@ -421,8 +421,8 @@ namespace sfg
 		if (_texture_guid == 0)
 			return;
 
-		const sid_t				 expected_descriptor = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? "sprite"_hs : "texture"_hs;
-		const editor_asset_v2_t* asset				 = editor_asset_manager_v2_t::get().find_asset(_texture_guid);
+		const sid_t			  expected_descriptor = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? "sprite"_hs : "texture"_hs;
+		const editor_asset_t* asset				  = editor_asset_manager_t::get().find_asset(_texture_guid);
 
 		if (asset == nullptr || asset->descriptor != expected_descriptor)
 			return;

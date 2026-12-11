@@ -21,9 +21,9 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/thumbnail/editor_asset_thumbnailer.hpp"
-#include "editor/assets_v2/editor_asset_validator_v2.hpp"
-#include "editor/assets_v2/editor_asset_cooker_v2.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_validator.hpp"
+#include "editor/assets/editor_asset_cooker.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
 #include "editor/editor_upgrader.hpp"
@@ -129,12 +129,12 @@ namespace sfg
 			in_out_material = std::move(normalized);
 		}
 
-		bool has_asset_of_type(const editor_asset_manager_v2_t& manager, sid_t guid, sid_t expected_descriptor)
+		bool has_asset_of_type(const editor_asset_manager_t& manager, sid_t guid, sid_t expected_descriptor)
 		{
 			if (guid == NULL_SID)
 				return false;
 
-			const editor_asset_v2_t* asset = manager.find_asset(guid);
+			const editor_asset_t* asset = manager.find_asset(guid);
 			return asset != nullptr && asset->descriptor == expected_descriptor;
 		}
 
@@ -167,7 +167,7 @@ namespace sfg
 				file_system_t::delete_file(full_path.c_str());
 		}
 
-		bool write_asset_v2_json_to_disk(const string_t& assets_path, const editor_asset_v2_t& asset)
+		bool write_asset_json_to_disk(const string_t& assets_path, const editor_asset_t& asset)
 		{
 			if (assets_path.empty() || asset.runtime.relative_path.empty() || asset.runtime.is_engine_asset)
 				return false;
@@ -183,12 +183,12 @@ namespace sfg
 			}
 			catch (const nlohmann::json::exception& error)
 			{
-				SFG_ERR("failed to serialize validated v2 asset {0}: {1}", full_path, error.what());
+				SFG_ERR("failed to serialize validated asset {0}: {1}", full_path, error.what());
 				return false;
 			}
 		}
 
-		const cached_shader_def_t& get_or_parse_shader_def(const editor_asset_manager_v2_t& manager, sid_t shader_guid, hash_map_t<sid_t, cached_shader_def_t>& cache)
+		const cached_shader_def_t& get_or_parse_shader_def(const editor_asset_manager_t& manager, sid_t shader_guid, hash_map_t<sid_t, cached_shader_def_t>& cache)
 		{
 			const auto it = cache.find(shader_guid);
 
@@ -198,7 +198,7 @@ namespace sfg
 			cached_shader_def_t& entry			  = cache.try_emplace(shader_guid).first->second;
 			string_t			 shader_full_path = {};
 
-			if (!editor_asset_validator_v2_t::resolve_shader_source_full_path(manager, shader_guid, shader_full_path))
+			if (!editor_asset_validator_t::resolve_shader_source_full_path(manager, shader_guid, shader_full_path))
 			{
 				entry.issue_flags = editor_asset_issue_missing_dependency;
 				return entry;
@@ -216,7 +216,7 @@ namespace sfg
 		}
 	}
 
-	bool editor_asset_validator_v2_t::upgrade_project_assets(editor_asset_manager_v2_t& manager)
+	bool editor_asset_validator_t::upgrade_project_assets(editor_asset_manager_t& manager)
 	{
 		const string_t& path = editor_project_t::get()._runtime.path;
 
@@ -254,7 +254,7 @@ namespace sfg
 		{
 			u32 project_version = 0;
 
-			if (check_version("asset_wire_version", editor_asset_v2_t::WIRE_VERSION, project_version))
+			if (check_version("asset_wire_version", editor_asset_t::WIRE_VERSION, project_version))
 			{
 			}
 
@@ -371,7 +371,7 @@ namespace sfg
 		return true;
 	}
 
-	u32 editor_asset_validator_v2_t::validate_project_assets(editor_asset_manager_v2_t& manager)
+	u32 editor_asset_validator_t::validate_project_assets(editor_asset_manager_t& manager)
 	{
 		const string_t&						   assets_path	= editor_project_t::get()._runtime.assets_path;
 		const string_t&						   cache_path	= editor_project_t::get()._runtime.cache_path;
@@ -380,8 +380,8 @@ namespace sfg
 
 		for (auto& pair : manager._table_assets)
 		{
-			editor_asset_v2_t&					asset	   = pair.second;
-			const editor_asset_descriptor_v2_t* descriptor = manager.find_descriptor(asset.descriptor);
+			editor_asset_t&					 asset		= pair.second;
+			const editor_asset_descriptor_t* descriptor = manager.find_descriptor(asset.descriptor);
 
 			asset.runtime.issue_flags = editor_asset_issue_none;
 
@@ -450,7 +450,7 @@ namespace sfg
 									const string_t previous_embedded = asset.embedded_source;
 									asset.embedded_source			 = normalized_dump;
 
-									if (!write_asset_v2_json_to_disk(assets_path, asset))
+									if (!write_asset_json_to_disk(assets_path, asset))
 										asset.embedded_source = previous_embedded;
 								}
 							}
@@ -569,7 +569,7 @@ namespace sfg
 		return broken_count;
 	}
 
-	u32 editor_asset_validator_v2_t::prune_orphan_cache_files(const editor_asset_manager_v2_t& manager)
+	u32 editor_asset_validator_t::prune_orphan_cache_files(const editor_asset_manager_t& manager)
 	{
 		const string_t& cache_path = editor_project_t::get()._runtime.cache_path;
 
@@ -581,12 +581,12 @@ namespace sfg
 
 		for (const auto& pair : manager._table_assets)
 		{
-			const editor_asset_v2_t& asset = pair.second;
+			const editor_asset_t& asset = pair.second;
 
 			if (asset.guid != NULL_SID)
 				valid_guids.emplace(asset.guid, 1);
 
-			const editor_asset_descriptor_v2_t* descriptor = manager.find_descriptor(asset.descriptor);
+			const editor_asset_descriptor_t* descriptor = manager.find_descriptor(asset.descriptor);
 
 			if (asset.thumbnail_guid != NULL_SID && descriptor != nullptr && descriptor->thumbnail_mode != editor_asset_thumbnail_mode_e::builtin)
 				valid_guids.emplace(asset.thumbnail_guid, 1);
@@ -648,7 +648,7 @@ namespace sfg
 		return pruned_count;
 	}
 
-	u64 editor_asset_validator_v2_t::read_cached_fingerprint(const string_t& cache_path, sid_t guid, u32 expected_wire_version)
+	u64 editor_asset_validator_t::read_cached_fingerprint(const string_t& cache_path, sid_t guid, u32 expected_wire_version)
 	{
 		if (cache_path.empty() || guid == NULL_SID)
 			return 0;
@@ -673,7 +673,7 @@ namespace sfg
 		return header.fingerprint;
 	}
 
-	u32 editor_asset_validator_v2_t::cook_stale_project_assets(editor_asset_manager_v2_t& manager, editor_work_context_t& work_context)
+	u32 editor_asset_validator_t::cook_stale_project_assets(editor_asset_manager_t& manager, editor_work_context_t& work_context)
 	{
 		const string_t& cache_path = editor_project_t::get()._runtime.cache_path;
 
@@ -690,8 +690,8 @@ namespace sfg
 
 		for (auto& pair : manager._table_assets)
 		{
-			editor_asset_v2_t&					asset	   = pair.second;
-			const editor_asset_descriptor_v2_t* descriptor = manager.find_descriptor(asset.descriptor);
+			editor_asset_t&					 asset		= pair.second;
+			const editor_asset_descriptor_t* descriptor = manager.find_descriptor(asset.descriptor);
 
 			asset.runtime.pending_fingerprint = 0;
 
@@ -709,7 +709,7 @@ namespace sfg
 				continue;
 			}
 
-			const u64  expected_fp = editor_asset_cooker_v2_t::compute_cook_fingerprint(*descriptor, source_full_path.c_str(), asset.embedded_source, asset.cook_options);
+			const u64  expected_fp = editor_asset_cooker_t::compute_cook_fingerprint(*descriptor, source_full_path.c_str(), asset.embedded_source, asset.cook_options);
 			const bool needs_cook  = asset.runtime.fingerprint != expected_fp;
 			bool	   needs_thumb = false;
 
@@ -748,8 +748,8 @@ namespace sfg
 			if (asset_it == manager._table_assets.end())
 				continue;
 
-			editor_asset_v2_t&					asset	   = asset_it->second;
-			const editor_asset_descriptor_v2_t* descriptor = manager.find_descriptor(asset.descriptor);
+			editor_asset_t&					 asset		= asset_it->second;
+			const editor_asset_descriptor_t* descriptor = manager.find_descriptor(asset.descriptor);
 
 			if (descriptor == nullptr || descriptor->cook_fn == nullptr)
 				continue;
@@ -761,7 +761,7 @@ namespace sfg
 			const f32 progress = 0.50f + 0.45f * (static_cast<f32>(i) / static_cast<f32>(total_to_cook));
 			work_context.set_progress(progress, status);
 
-			const editor_asset_cook_context_v2_t ctx = {
+			const editor_asset_cook_context_t ctx = {
 				.asset_name		  = asset_name.c_str(),
 				.source_full_path = entry.source_full_path.c_str(),
 				.embedded_source  = &asset.embedded_source,
@@ -776,7 +776,7 @@ namespace sfg
 			{
 				make_cache_bin_path(cache_path, asset.guid, asset_cache);
 
-				if (editor_asset_cooker_v2_t::cook_to_cache(descriptor->cook_fn, ctx, entry.fingerprint, cache_path.c_str(), asset_cache.c_str()))
+				if (editor_asset_cooker_t::cook_to_cache(descriptor->cook_fn, ctx, entry.fingerprint, cache_path.c_str(), asset_cache.c_str()))
 				{
 					asset.runtime.fingerprint = entry.fingerprint;
 					asset.runtime.issue_flags &= ~editor_asset_issue_cook_failed;
@@ -805,14 +805,14 @@ namespace sfg
 		return cooked_count;
 	}
 
-	bool editor_asset_validator_v2_t::resolve_shader_source_full_path(const editor_asset_manager_v2_t& manager, sid_t shader_guid, string_t& out_full_path)
+	bool editor_asset_validator_t::resolve_shader_source_full_path(const editor_asset_manager_t& manager, sid_t shader_guid, string_t& out_full_path)
 	{
 		out_full_path.resize(0);
 
 		if (shader_guid == NULL_SID)
 			return false;
 
-		const editor_asset_v2_t* shader_asset = manager.find_asset(shader_guid);
+		const editor_asset_t* shader_asset = manager.find_asset(shader_guid);
 
 		if (shader_asset == nullptr || shader_asset->descriptor != "shader"_hs)
 		{
@@ -820,7 +820,7 @@ namespace sfg
 			return false;
 		}
 
-		const editor_asset_source_v2_t* shader_source = manager.find_source(shader_asset->source_guid);
+		const editor_asset_source_t* shader_source = manager.find_source(shader_asset->source_guid);
 
 		if (shader_source == nullptr || shader_source->relative_path.empty())
 		{
@@ -847,7 +847,7 @@ namespace sfg
 		return true;
 	}
 
-	bool editor_asset_validator_v2_t::validate_material_def_with_shader_path(const char* shader_source_full_path, material_def_t& in_out_material)
+	bool editor_asset_validator_t::validate_material_def_with_shader_path(const char* shader_source_full_path, material_def_t& in_out_material)
 	{
 		if (in_out_material.shader == NULL_RESOURCE_HANDLE || shader_source_full_path == nullptr || shader_source_full_path[0] == '\0')
 			return false;
@@ -864,7 +864,7 @@ namespace sfg
 		return true;
 	}
 
-	bool editor_asset_validator_v2_t::validate_material_def(const editor_asset_manager_v2_t& manager, material_def_t& in_out_material)
+	bool editor_asset_validator_t::validate_material_def(const editor_asset_manager_t& manager, material_def_t& in_out_material)
 	{
 		string_t shader_source_full_path = {};
 
@@ -874,7 +874,7 @@ namespace sfg
 		return validate_material_def_with_shader_path(shader_source_full_path.c_str(), in_out_material);
 	}
 
-	bool editor_asset_validator_v2_t::validate_material_embedded_source(const editor_asset_manager_v2_t& manager, string_t& in_out_embedded_source)
+	bool editor_asset_validator_t::validate_material_embedded_source(const editor_asset_manager_t& manager, string_t& in_out_embedded_source)
 	{
 		if (in_out_embedded_source.empty())
 			return false;

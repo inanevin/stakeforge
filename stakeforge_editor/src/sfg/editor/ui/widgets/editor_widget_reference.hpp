@@ -24,7 +24,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
-#include "editor/assets/editor_asset_type.hpp"
 #include "editor/ui/widgets/editor_widgets_common.hpp"
 #include "editor/world/editor_world_handle.hpp"
 #include <sfg/core/data/span.hpp>
@@ -60,8 +59,8 @@ namespace sfg
 		sid_t						   selected_asset		   = NULL_SID;
 		entity_guid_t				   selected_entity		   = NULL_ENTITY_GUID;
 		sid_t						   filter_type_id		   = 0;
+		sid_t						   asset_type			   = NULL_SID;
 		editor_world_handle_t		   world				   = {};
-		editor_asset_type_e			   asset_type			   = editor_asset_type_e::invalid;
 		editor_widget_reference_type_e type					   = editor_widget_reference_type_e::asset;
 		bool						   allow_any_resource_type = false;
 	};

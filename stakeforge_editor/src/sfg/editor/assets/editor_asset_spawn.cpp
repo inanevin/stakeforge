@@ -21,15 +21,15 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/editor_asset_spawn.hpp"
-#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
-#include "editor/assets/editor_asset_util.hpp"
 #include "editor/commands/editor_command_entity_util.hpp"
 #include "editor/commands/editor_command_prefab_spawn.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
 #include "editor/world/editor_world.hpp"
+#include <sfg/core/common/hashing.hpp>
+#include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
@@ -51,6 +51,7 @@ namespace sfg
 			resource_handle_t	  mesh																  = NULL_RESOURCE_HANDLE;
 			resource_handle_t	  skeleton															  = NULL_RESOURCE_HANDLE;
 			resource_handle_t	  asset																  = NULL_RESOURCE_HANDLE;
+			sid_t				  descriptor														  = NULL_SID;
 			entity_guid_t		  guid																  = NULL_ENTITY_GUID;
 			vec3f_t				  position															  = vec3f_t::zero;
 			chunk_handle32_t	  name																  = {};
@@ -59,7 +60,6 @@ namespace sfg
 			entity_guid_t		  parent_guid														  = NULL_ENTITY_GUID;
 			entity_guid_t		  previous_anchor_guid												  = NULL_ENTITY_GUID;
 			u32					  material_count													  = 0;
-			editor_asset_type_e	  type																  = editor_asset_type_e::invalid;
 			bool				  skinned															  = false;
 			bool				  place																  = false;
 		};
@@ -67,19 +67,35 @@ namespace sfg
 		static_assert(std::is_trivially_copyable_v<asset_spawn_payload_t>);
 		static_assert(decltype(component_mesh_renderer_t::materials)::capacity == decltype(component_skinned_mesh_renderer_t::materials)::capacity);
 
-		const editor_asset_t* get_asset_from_node(editor_asset_node_handle_t handle)
+		resource_handle_t find_skeleton_for_mesh(resource_handle_t mesh_guid)
 		{
-			const editor_asset_tree_t& tree = editor_asset_manager_t::get().get_asset_tree();
+			if (mesh_guid == NULL_RESOURCE_HANDLE)
+				return NULL_RESOURCE_HANDLE;
 
-			if (handle.is_null() || !tree.is_valid(handle))
-				return nullptr;
+			resource_handle_t matched = NULL_RESOURCE_HANDLE;
 
-			const editor_asset_node_t& node = tree.value(handle);
+			for (const auto& pair : editor_asset_manager_t::get().get_assets())
+			{
+				const editor_asset_t& asset = pair.second;
 
-			if (node.type != editor_asset_node_type_e::asset)
-				return nullptr;
+				if (asset.descriptor != "skeleton"_hs || asset.editor_metadata.empty())
+					continue;
 
-			return editor_asset_manager_t::get().find_asset(node.asset_id);
+				const nlohmann::json metadata = nlohmann::json::parse(asset.editor_metadata, nullptr, false);
+
+				if (metadata.is_discarded() || !metadata.is_object())
+					continue;
+
+				if (metadata.value<resource_handle_t>("preview_mesh", NULL_RESOURCE_HANDLE) != mesh_guid)
+					continue;
+
+				if (matched != NULL_RESOURCE_HANDLE)
+					return NULL_RESOURCE_HANDLE;
+
+				matched = asset.guid;
+			}
+
+			return matched;
 		}
 
 		bool asset_spawn_undo(editor_command_system_t& system, editor_command_t& command)
@@ -141,20 +157,12 @@ namespace sfg
 					renderer.materials.push_back(payload.materials[i]);
 			}
 
-			switch (payload.type)
-			{
-			case editor_asset_type_e::animation_library:
+			if (payload.descriptor == "animation_library"_hs)
 				world.get_component_table<component_animation_library_t>().add_or_get_as<component_animation_library_t>(entity).animation_library = payload.asset;
-				break;
-			case editor_asset_type_e::animation:
+			else if (payload.descriptor == "animation"_hs)
 				world.get_component_table<component_animation_player_t>().add_or_get_as<component_animation_player_t>(entity).animation = payload.asset;
-				break;
-			case editor_asset_type_e::ragdoll:
+			else if (payload.descriptor == "ragdoll"_hs)
 				world.get_component_table<component_ragdoll_t>().add_or_get_as<component_ragdoll_t>(entity).ragdoll = payload.asset;
-				break;
-			default:
-				break;
-			}
 
 			world.scan_for_resources(entity, true);
 			payload.guid = world.get_entity_guid(entity);
@@ -176,79 +184,73 @@ namespace sfg
 
 		bool spawn_asset(const editor_asset_spawn_desc_t& desc, const editor_asset_t& asset)
 		{
-			const world_t&		  world = editor_world_controller_t::get().get_editor_world(desc.world)->get_world();
-			asset_spawn_payload_t payload{.asset = asset.guid, .world = desc.world, .parent_guid = world.get_entity_guid(desc.parent), .type = asset.asset_type};
+			const editor_asset_manager_t& assets = editor_asset_manager_t::get();
+			const world_t&				  world	 = editor_world_controller_t::get().get_editor_world(desc.world)->get_world();
+			asset_spawn_payload_t		  payload{.asset = asset.guid, .descriptor = asset.descriptor, .world = desc.world, .parent_guid = world.get_entity_guid(desc.parent)};
 
-			switch (asset.asset_type)
-			{
-			case editor_asset_type_e::prefab:
+			if (asset.descriptor == "prefab"_hs)
 				return editor_command_prefab_spawn_t::spawn(desc.world, asset.guid, desc.parent, desc.world_position) != NULL_ENTITY_ID;
-			case editor_asset_type_e::material:
+
+			if (asset.descriptor == "material"_hs)
+			{
 				payload.mesh		   = DEFAULT_MESH_SPHERE_GUID;
 				payload.materials[0]   = asset.guid;
 				payload.material_count = 1;
-				break;
-			case editor_asset_type_e::mesh:
+			}
+			else if (asset.descriptor == "mesh"_hs)
+			{
 				payload.mesh = asset.guid;
-				break;
-			case editor_asset_type_e::animation: {
+			}
+			else if (asset.descriptor == "animation"_hs)
+			{
 				animation_def_t animation = {};
 
-				if (!editor_asset_util_t::load_animation_def(asset, animation))
+				if (!assets.load_animation_def(asset.guid, animation))
 					return false;
 
 				payload.mesh	 = animation.preview_mesh;
 				payload.skeleton = animation.preview_skeleton;
-				break;
 			}
-
-			case editor_asset_type_e::animation_library: {
+			else if (asset.descriptor == "animation_library"_hs)
+			{
 				animation_library_def_t library = {};
-				nlohmann::json			source	= {};
+				const nlohmann::json	source	= asset.embedded_source.empty() ? nlohmann::json{} : nlohmann::json::parse(asset.embedded_source, nullptr, false);
 
-				if (!editor_asset_io_t::parse_embedded_source_json(asset, source) || !reflection_registry_t::get().type_from_json(type_id_t<animation_library_def_t>::value, &library, nullptr, source))
+				if (source.is_discarded() || !source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<animation_library_def_t>::value, &library, nullptr, source))
 				{
 					SFG_ERR("failed to read animation library {0} for spawning", asset.guid);
-
 					return false;
 				}
 
 				payload.skeleton = library.skeleton;
-				break;
 			}
+			else if (asset.descriptor == "ragdoll"_hs)
+			{
+				ragdoll_def_t		 ragdoll = {};
+				const nlohmann::json source	 = asset.embedded_source.empty() ? nlohmann::json{} : nlohmann::json::parse(asset.embedded_source, nullptr, false);
 
-			case editor_asset_type_e::ragdoll: {
-				ragdoll_def_t  ragdoll = {};
-				nlohmann::json source  = {};
-
-				if (!editor_asset_io_t::parse_embedded_source_json(asset, source) || !reflection_registry_t::get().type_from_json(type_id_t<ragdoll_def_t>::value, &ragdoll, nullptr, source))
+				if (source.is_discarded() || !source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<ragdoll_def_t>::value, &ragdoll, nullptr, source))
 				{
 					SFG_ERR("failed to read ragdoll {0} for spawning", asset.guid);
-
 					return false;
 				}
 
 				payload.skeleton = ragdoll.target_skeleton;
-				break;
 			}
-
-			default:
+			else
+			{
 				return false;
 			}
 
-			if (asset.asset_type != editor_asset_type_e::material)
+			if (asset.descriptor != "material"_hs)
 			{
-				editor_asset_manager_t& assets = editor_asset_manager_t::get();
-
-				if (asset.asset_type != editor_asset_type_e::mesh)
+				if (asset.descriptor != "mesh"_hs)
 				{
-					const editor_asset_t* skeleton_asset = assets.find_asset(payload.skeleton);
-					skeleton_def_t		  skeleton		 = {};
+					skeleton_def_t skeleton = {};
 
-					if (skeleton_asset == nullptr || skeleton_asset->asset_type != editor_asset_type_e::skeleton || !editor_asset_util_t::load_skeleton_def(*skeleton_asset, skeleton))
+					if (!assets.load_skeleton_def(payload.skeleton, skeleton))
 					{
 						SFG_WARN("asset {0} needs a valid skeleton before it can be spawned", asset.guid);
-
 						return false;
 					}
 
@@ -256,35 +258,28 @@ namespace sfg
 						payload.mesh = skeleton.preview_mesh;
 				}
 
-				const editor_asset_t* mesh_asset = assets.find_asset(payload.mesh);
-				mesh_def_t			  mesh		 = {};
+				mesh_def_t mesh = {};
 
-				if (mesh_asset == nullptr || mesh_asset->asset_type != editor_asset_type_e::mesh)
+				if (!assets.load_mesh_def(payload.mesh, mesh))
 				{
 					SFG_WARN("asset {0} needs a valid preview mesh before it can be spawned", asset.guid);
-
 					return false;
 				}
-
-				if (!editor_asset_util_t::load_mesh_def(*mesh_asset, mesh))
-					return false;
 
 				payload.skinned = !mesh.skinned_primitives.empty();
 
 				if (payload.skinned && payload.skeleton == NULL_RESOURCE_HANDLE)
-					payload.skeleton = editor_asset_util_t::find_skeleton_for_mesh(payload.mesh);
+					payload.skeleton = find_skeleton_for_mesh(payload.mesh);
 
 				if (payload.skinned && payload.skeleton == NULL_RESOURCE_HANDLE)
 				{
 					SFG_WARN("skinned mesh {0} needs a unique skeleton preview-mesh association before it can be spawned", payload.mesh);
-
 					return false;
 				}
 
-				if (asset.asset_type == editor_asset_type_e::ragdoll && !payload.skinned)
+				if (asset.descriptor == "ragdoll"_hs && !payload.skinned)
 				{
 					SFG_WARN("ragdoll {0} needs a skinned preview mesh", asset.guid);
-
 					return false;
 				}
 
@@ -305,7 +300,6 @@ namespace sfg
 				if (payload.material_count > std::size(payload.materials))
 				{
 					SFG_WARN("mesh {0} uses more material slots than a renderer supports", payload.mesh);
-
 					return false;
 				}
 
@@ -322,8 +316,8 @@ namespace sfg
 			editor_world_edit_context_t&	context	  = editor_world_controller_t::get().get_editor_world(desc.world)->get_edit_context();
 			editor_command_system_t&		system	  = editor_command_system_t::get();
 			const span_t<const entity_id_t> selection = context.get_selected_entities();
-			const char*						name	  = editor_asset_util_t::find_asset_display_name(asset.guid);
-			payload.name							  = system.get_aux_data().allocate_text(name != nullptr ? name : "Asset");
+			const string_t					name	  = !asset.runtime.relative_path.empty() ? file_system_t::get_filename_from_path(asset.runtime.relative_path) : "Asset";
+			payload.name							  = system.get_aux_data().allocate_text(!name.empty() ? name.c_str() : "Asset");
 			payload.previous_anchor_guid			  = world.get_entity_guid(context.get_entity_anchor());
 
 			payload.previous_selection = editor_command_entity_util_t::capture_entities(world, system.get_aux_data(), selection);
@@ -346,6 +340,9 @@ namespace sfg
 
 	bool editor_asset_spawn_t::spawn_from_payload(const editor_asset_spawn_desc_t& desc)
 	{
+		if (desc.payload == nullptr || desc.payload->user_ptr == nullptr)
+			return false;
+
 		editor_world_controller_t& controller = editor_world_controller_t::get();
 
 		if (desc.world.is_null() || desc.world != controller.get_main_world_handle())
@@ -359,10 +356,12 @@ namespace sfg
 		if (desc.parent != NULL_ENTITY_ID && !world.get_edit_context().is_entity_child_insertion_allowed(world.get_world(), desc.parent))
 			return false;
 
+		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
+
 		if (desc.payload->type == editor_payload_type_e::asset)
 		{
-			const editor_asset_node_handle_t node  = *static_cast<const editor_asset_node_handle_t*>(desc.payload->user_ptr);
-			const editor_asset_t*			 asset = get_asset_from_node(node);
+			const sid_t			  asset_guid = *static_cast<const sid_t*>(desc.payload->user_ptr);
+			const editor_asset_t* asset		 = assets.find_asset(asset_guid);
 
 			return asset != nullptr && spawn_asset(desc, *asset);
 		}
@@ -371,11 +370,11 @@ namespace sfg
 
 		if (desc.payload->type == editor_payload_type_e::asset_multi)
 		{
-			const vector_t<editor_asset_node_handle_t>& nodes = *static_cast<const vector_t<editor_asset_node_handle_t>*>(desc.payload->user_ptr);
+			const vector_t<sid_t>& guids = *static_cast<const vector_t<sid_t>*>(desc.payload->user_ptr);
 
-			for (const editor_asset_node_handle_t node : nodes)
+			for (const sid_t guid : guids)
 			{
-				const editor_asset_t* asset = get_asset_from_node(node);
+				const editor_asset_t* asset = assets.find_asset(guid);
 
 				if (asset != nullptr)
 					spawned = spawn_asset(desc, *asset) || spawned;

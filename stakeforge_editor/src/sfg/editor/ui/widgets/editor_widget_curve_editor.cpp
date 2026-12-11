@@ -20,7 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_curve_editor.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_curve.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
@@ -78,12 +78,12 @@ namespace sfg
 		_curves.reserve(curves.size);
 		_curve_ids.reserve(curves.size);
 
-		const editor_asset_manager_v2_t& assets = editor_asset_manager_v2_t::get();
+		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
 
 		for (size_t index = 0; index < curves.size; ++index)
 		{
-			const sid_t				 curve_id = curves.data[index];
-			const editor_asset_v2_t* asset	  = assets.find_asset(curve_id);
+			const sid_t			  curve_id = curves.data[index];
+			const editor_asset_t* asset	   = assets.find_asset(curve_id);
 
 			if (asset == nullptr || asset->descriptor != "curve"_hs || asset->embedded_source.empty())
 				continue;

@@ -20,7 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/world/editor_world_render_context.hpp"
-#include "editor/assets/editor_asset.hpp"
+#include <sfg/core/runtime/resources/common_resources.hpp>
 #include <sfg/core/gfx/backend/backend.hpp>
 #include <sfg/core/gfx/common/descriptions.hpp>
 #include <sfg/core/io/assert.hpp>

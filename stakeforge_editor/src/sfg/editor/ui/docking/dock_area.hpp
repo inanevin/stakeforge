@@ -61,9 +61,9 @@ namespace sfg
 		none,
 	};
 
-	SFG_EDITOR_API const char*			   dock_node_type_to_string(dock_node_type_e type);
-	SFG_EDITOR_API dock_node_type_e	   dock_node_type_from_string(const char* value);
-	SFG_EDITOR_API const char*			   dock_split_direction_to_string(dock_split_direction_e direction);
+	SFG_EDITOR_API const char*			  dock_node_type_to_string(dock_node_type_e type);
+	SFG_EDITOR_API dock_node_type_e		  dock_node_type_from_string(const char* value);
+	SFG_EDITOR_API const char*			  dock_split_direction_to_string(dock_split_direction_e direction);
 	SFG_EDITOR_API dock_split_direction_e dock_split_direction_from_string(const char* value);
 
 	struct dock_border_t

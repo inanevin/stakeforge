@@ -24,7 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/animation_library/editor_widget_animation_library_states.hpp"
 
 #include "editor/assets/editor_asset_builtin_types.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_command_animation_library.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_surface_controller.hpp"
@@ -108,7 +108,7 @@ namespace sfg
 		_layer_controls = new layer_controls_t[MAX_ANIMATION_LIBRARY_LAYERS]{};
 		_states_widget	= new editor_widget_animation_library_states_t{};
 
-		_asset_action_listener = editor_asset_manager_v2_t::get().get_operations().add_action_listener(on_assets_action, this);
+		_asset_action_listener = editor_asset_manager_t::get().get_operations().add_action_listener(on_assets_action, this);
 
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		const editor_theme_t& theme = editor_theme_t::get();
@@ -195,7 +195,7 @@ namespace sfg
 								 {
 									 .callbacks	 = {.edited = on_skeleton_edited, .user_data = this},
 									 .fields	 = {.data = &skeleton_field, .size = 1},
-									 .asset_type = editor_asset_type_e::skeleton,
+									 .asset_type = "skeleton"_hs,
 								 });
 
 		ui::layout_in_t& reference_in = tree.in(_skeleton_reference.get_root());
@@ -347,7 +347,7 @@ namespace sfg
 		_left_scrollbar.uninit();
 
 		editor_command_system_t::get().clear_user_data(this);
-		editor_asset_manager_v2_t::get().get_operations().remove_action_listener(_asset_action_listener);
+		editor_asset_manager_t::get().get_operations().remove_action_listener(_asset_action_listener);
 
 		_skeleton_reference.uninit();
 		_in_place_checkbox.uninit();
@@ -379,7 +379,7 @@ namespace sfg
 
 	void editor_panel_animation_library_t::set_library(sid_t library_guid, const char* asset_name)
 	{
-		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(library_guid);
+		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(library_guid);
 
 		if (asset == nullptr || asset->descriptor != "animation_library"_hs)
 		{
@@ -511,7 +511,7 @@ namespace sfg
 
 		skeleton_def_t skeleton = {};
 
-		if (!editor_asset_manager_v2_t::get().load_skeleton_def(_library.skeleton, skeleton))
+		if (!editor_asset_manager_t::get().load_skeleton_def(_library.skeleton, skeleton))
 		{
 			SFG_ERR("failed to read preview skeleton: {0}", _library.skeleton);
 			clear_preview_scene();
@@ -567,7 +567,7 @@ namespace sfg
 			renderer.mesh	  = skeleton.preview_mesh;
 			renderer.skeleton = _library.skeleton;
 
-			if (editor_asset_manager_v2_t::get().load_mesh_def(skeleton.preview_mesh, mesh) && !mesh.preview_materials.empty())
+			if (editor_asset_manager_t::get().load_mesh_def(skeleton.preview_mesh, mesh) && !mesh.preview_materials.empty())
 			{
 				for (resource_handle_t material : mesh.preview_materials)
 					renderer.materials.push_back(material);
@@ -623,7 +623,7 @@ namespace sfg
 		_skeleton_reference.set_reference({
 			.callbacks	= {.edited = on_skeleton_edited, .user_data = this},
 			.fields		= {.data = &skeleton_field, .size = 1},
-			.asset_type = editor_asset_type_e::skeleton,
+			.asset_type = "skeleton"_hs,
 		});
 	}
 
@@ -666,7 +666,7 @@ namespace sfg
 		{
 			skeleton_def_t skeleton = {};
 
-			if (editor_asset_manager_v2_t::get().load_skeleton_def(_library.skeleton, skeleton))
+			if (editor_asset_manager_t::get().load_skeleton_def(_library.skeleton, skeleton))
 			{
 				_has_skeleton = true;
 				_mask_names.reserve(skeleton.masks.size());
@@ -1078,9 +1078,9 @@ namespace sfg
 		panel.apply_pane_splits();
 	}
 
-	void editor_panel_animation_library_t::on_assets_action(editor_asset_manager_v2_t& manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data)
+	void editor_panel_animation_library_t::on_assets_action(editor_asset_manager_t& manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data)
 	{
-		if (action != editor_asset_action_v2_e::deleted)
+		if (action != editor_asset_action_e::deleted)
 			return;
 
 		editor_panel_animation_library_t& panel = *static_cast<editor_panel_animation_library_t*>(user_data);

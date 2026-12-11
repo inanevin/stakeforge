@@ -21,16 +21,16 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/editor_asset_creator.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_cooker.hpp"
-#include "editor/assets/editor_asset_io.hpp"
+#include "editor/assets/editor_ragdoll_util.hpp"
+#include "editor/assets/editor_asset_descriptions.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
-#include "editor/assets/editor_asset_path.hpp"
-#include "editor/assets/editor_asset_writer.hpp"
+#include "editor/assets/editor_asset_validator.hpp"
 #include "editor/editor_directories.hpp"
+#include "editor/editor_project.hpp"
+#include "editor/world/editor_world.hpp"
 
 #include <sfg/core/common/hashing.hpp>
-#include <sfg/core/data/string_util.hpp>
+#include <sfg/core/data/char_util.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
@@ -38,383 +38,355 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/animation_library_def.hpp>
 #include <sfg/core/runtime/resources/curve_def.hpp>
 #include <sfg/core/runtime/resources/ragdoll_def.hpp>
-#include <sfg/core/runtime/resources/shader_cook.hpp>
 #include <sfg/core/runtime/resources/shader_types.hpp>
-#include <sfg/core/serialization/serialization.hpp>
+#include <sfg/core/runtime/resources/skeleton_def.hpp>
+#include <sfg/core/runtime/resources/world_cook.hpp>
+#include <sfg/core/runtime/world/world.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
-#define COMMON_SHADERS			  "shaders/"
-#define EDITOR_SHADERS			  "shaders/editor/"
-#define EDITOR_TEMPLATE_MATERIALS "editor/templates/materials/"
-#define EDITOR_TEMPLATE_SAMPLERS  "editor/templates/samplers/"
-
 	namespace
 	{
-		void build_shader_template_cook_options(shader_type_e shader_type, nlohmann::json& out)
+		struct shader_template_entry_t
 		{
-			out["schema"]		= "sfg.schema.shader";
-			out["include_dirs"] = {"assets/shaders/"};
-			out["type"]			= static_cast<u8>(shader_type);
+			const char*	  template_rel = nullptr;
+			shader_type_e shader_type  = shader_type_e::object_shader;
+		};
 
-			if (shader_type == shader_type_e::custom_shader)
-				out["custom_type_name"] = "";
-		}
-
-		const char* get_material_template_relative(editor_material_type_e material_type)
+		const char* get_material_template_relative(sid_t item_id)
 		{
-			switch (material_type)
+			switch (item_id)
 			{
-			case editor_material_type_e::transparent:
-				return EDITOR_TEMPLATE_MATERIALS "material_transparent.sfg_asset";
-			case editor_material_type_e::opaque_unlit:
-				return EDITOR_TEMPLATE_MATERIALS "material_opaque_unlit.sfg_asset";
-			case editor_material_type_e::transparent_unlit:
-				return EDITOR_TEMPLATE_MATERIALS "material_transparent_unlit.sfg_asset";
-			case editor_material_type_e::skybox:
-				return EDITOR_TEMPLATE_MATERIALS "material_skybox.sfg_asset";
-			case editor_material_type_e::sprite_lit:
-				return EDITOR_TEMPLATE_MATERIALS "material_sprite_lit.sfg_asset";
-			case editor_material_type_e::sprite_unlit:
-				return EDITOR_TEMPLATE_MATERIALS "material_sprite_unlit.sfg_asset";
-			case editor_material_type_e::line:
-				return EDITOR_TEMPLATE_MATERIALS "material_line.sfg_asset";
-			case editor_material_type_e::particle:
-				return EDITOR_TEMPLATE_MATERIALS "material_particle.sfg_asset";
+			case "opaque"_hs:
+				return "editor/templates/materials/material_opaque.sfg_asset";
+			case "opaque_unlit"_hs:
+				return "editor/templates/materials/material_opaque_unlit.sfg_asset";
+			case "transparent"_hs:
+				return "editor/templates/materials/material_transparent.sfg_asset";
+			case "transparent_unlit"_hs:
+				return "editor/templates/materials/material_transparent_unlit.sfg_asset";
+			case "skybox"_hs:
+				return "editor/templates/materials/material_skybox.sfg_asset";
+			case "sprite_lit"_hs:
+				return "editor/templates/materials/material_sprite_lit.sfg_asset";
+			case "sprite_unlit"_hs:
+				return "editor/templates/materials/material_sprite_unlit.sfg_asset";
+			case "line"_hs:
+				return "editor/templates/materials/material_line.sfg_asset";
+			case "particle"_hs:
+				return "editor/templates/materials/material_particle.sfg_asset";
 			default:
-				return EDITOR_TEMPLATE_MATERIALS "material_opaque.sfg_asset";
+				return nullptr;
 			}
 		}
 
-		const char* get_shader_template_relative(shader_type_e shader_type, editor_object_shader_template_e object_shader_template)
+		bool get_shader_template_entry(sid_t item_id, shader_template_entry_t& out_entry)
 		{
-			switch (shader_type)
+			switch (item_id)
 			{
-			case shader_type_e::object_shader:
-				return object_shader_template == editor_object_shader_template_e::unlit ? COMMON_SHADERS "stock_renderer/object/object_unlit.hlsl" : COMMON_SHADERS "stock_renderer/object/object_lit.hlsl";
-			case shader_type_e::canvas_ui:
-				return COMMON_SHADERS "canvas/canvas_ui.hlsl";
-			case shader_type_e::canvas_ui_text:
-				return COMMON_SHADERS "canvas/canvas_ui_text.hlsl";
-			case shader_type_e::canvas_ui_texture:
-				return COMMON_SHADERS "canvas/canvas_ui_texture.hlsl";
-			case shader_type_e::skybox_shader:
-				return COMMON_SHADERS "stock_renderer/sky/skybox_cube.hlsl";
-			case shader_type_e::sprite_lit_shader:
-				return COMMON_SHADERS "stock_renderer/sprite/sprite_lit.hlsl";
-			case shader_type_e::sprite_unlit_shader:
-				return COMMON_SHADERS "stock_renderer/sprite/sprite_unlit.hlsl";
-			case shader_type_e::line_shader:
-				return COMMON_SHADERS "stock_renderer/line/line.hlsl";
-			case shader_type_e::particle_shader:
-				return COMMON_SHADERS "stock_renderer/sprite/particle.hlsl";
-			case shader_type_e::custom_shader:
-				return COMMON_SHADERS "custom/custom.hlsl";
+			case "lit"_hs:
+				out_entry = {.template_rel = "shaders/stock_renderer/object/object_lit.hlsl", .shader_type = shader_type_e::object_shader};
+				return true;
+			case "unlit"_hs:
+				out_entry = {.template_rel = "shaders/stock_renderer/object/object_unlit.hlsl", .shader_type = shader_type_e::object_shader};
+				return true;
+			case "ui"_hs:
+				out_entry = {.template_rel = "shaders/canvas/canvas_ui.hlsl", .shader_type = shader_type_e::canvas_ui};
+				return true;
+			case "ui_text"_hs:
+				out_entry = {.template_rel = "shaders/canvas/canvas_ui_text.hlsl", .shader_type = shader_type_e::canvas_ui_text};
+				return true;
+			case "ui_texture"_hs:
+				out_entry = {.template_rel = "shaders/canvas/canvas_ui_texture.hlsl", .shader_type = shader_type_e::canvas_ui_texture};
+				return true;
+			case "skybox"_hs:
+				out_entry = {.template_rel = "shaders/stock_renderer/sky/skybox_cube.hlsl", .shader_type = shader_type_e::skybox_shader};
+				return true;
+			case "sprite_lit"_hs:
+				out_entry = {.template_rel = "shaders/stock_renderer/sprite/sprite_lit.hlsl", .shader_type = shader_type_e::sprite_lit_shader};
+				return true;
+			case "sprite_unlit"_hs:
+				out_entry = {.template_rel = "shaders/stock_renderer/sprite/sprite_unlit.hlsl", .shader_type = shader_type_e::sprite_unlit_shader};
+				return true;
+			case "line"_hs:
+				out_entry = {.template_rel = "shaders/stock_renderer/line/line.hlsl", .shader_type = shader_type_e::line_shader};
+				return true;
+			case "particle"_hs:
+				out_entry = {.template_rel = "shaders/stock_renderer/sprite/particle.hlsl", .shader_type = shader_type_e::particle_shader};
+				return true;
+			case "custom"_hs:
+				out_entry = {.template_rel = "shaders/custom/custom.hlsl", .shader_type = shader_type_e::custom_shader};
+				return true;
 			default:
-				return COMMON_SHADERS "stock_renderer/object/object_lit.hlsl";
+				return false;
 			}
 		}
 
-		bool create_shader_asset(const editor_asset_create_desc_t& desc, const char* parent_path, editor_asset_t* out_asset, string_t* out_asset_path)
+		bool create_from_template(editor_asset_manager_t& manager, sid_t descriptor, const char* template_rel, sid_t parent_folder_guid, const char* name)
 		{
-			const shader_type_e shader_type	 = static_cast<shader_type_e>(desc.sub_type);
-			nlohmann::json		cook_options = {};
-			build_shader_template_cook_options(shader_type, cook_options);
-			const editor_asset_write_file_desc_t write_desc{
-				.cook_options			  = &cook_options,
-				.parent_path			  = parent_path,
-				.name					  = desc.name,
-				.source_name			  = desc.source_name,
-				.source_extension		  = "hlsl",
-				.source_template_relative = get_shader_template_relative(shader_type, desc.object_shader_template),
-				.guid					  = desc.guid,
-				.asset_type				  = editor_asset_type_e::shader,
-				.sub_type				  = desc.sub_type,
-				.allow_overwrite		  = desc.allow_overwrite,
-			};
-			return editor_asset_writer_t::write_file_asset(write_desc, out_asset, out_asset_path);
-		}
+			if (template_rel == nullptr || template_rel[0] == '\0')
+				return false;
 
-		bool create_material_asset(const editor_asset_create_desc_t& desc, const char* parent_path, editor_asset_t* out_asset, string_t* out_asset_path)
-		{
-			const editor_material_type_e material_type	 = static_cast<editor_material_type_e>(desc.sub_type);
-			nlohmann::json				 embedded_source = {};
-			if (!editor_asset_writer_t::read_embedded_source(get_material_template_relative(material_type), embedded_source))
+			string_t full_template_path = editor_directories_t::get_editor_assets();
+			full_template_path += template_rel;
+
+			if (!file_system_t::exists(full_template_path.c_str()))
 			{
-				SFG_ERR("failed to read material asset template {0}", get_material_template_relative(material_type));
+				SFG_ERR("asset template not found: {0}", full_template_path);
 				return false;
 			}
 
-			const editor_asset_write_embedded_desc_t write_desc{
-				.embedded_source = &embedded_source,
-				.parent_path	 = parent_path,
-				.name			 = desc.name,
-				.guid			 = desc.guid,
-				.asset_type		 = editor_asset_type_e::material,
-				.sub_type		 = desc.sub_type,
-				.allow_overwrite = desc.allow_overwrite,
-			};
-			return editor_asset_writer_t::write_embedded_asset(write_desc, out_asset, out_asset_path);
-		}
+			const string_t		 template_text = file_system_t::read_file_as_string(full_template_path.c_str());
+			const nlohmann::json template_doc  = nlohmann::json::parse(template_text, nullptr, false);
 
-		bool create_texture_sampler_asset(const editor_asset_create_desc_t& desc, const char* parent_path, editor_asset_t* out_asset, string_t* out_asset_path)
-		{
-			const char*	   template_relative = EDITOR_TEMPLATE_SAMPLERS "sampler_linear_repeat.sfg_asset";
-			nlohmann::json embedded_source	 = {};
-			if (!editor_asset_writer_t::read_embedded_source(template_relative, embedded_source))
+			if (template_doc.is_discarded())
 			{
-				SFG_ERR("failed to read texture sampler asset template {0}", template_relative);
+				SFG_ERR("failed to parse asset template: {0}", full_template_path);
 				return false;
 			}
 
-			const u8								 sub_type = static_cast<u8>(editor_texture_sampler_type_e::linear_repeat);
-			const editor_asset_write_embedded_desc_t write_desc{
-				.embedded_source = &embedded_source,
-				.parent_path	 = parent_path,
-				.name			 = desc.name,
-				.guid			 = desc.guid,
-				.asset_type		 = editor_asset_type_e::texture_sampler,
-				.sub_type		 = sub_type,
-				.allow_overwrite = desc.allow_overwrite,
-			};
-			return editor_asset_writer_t::write_embedded_asset(write_desc, out_asset, out_asset_path);
-		}
+			editor_asset_t template_asset = {};
 
-		bool create_physical_material_asset(const editor_asset_create_desc_t& desc, const char* parent_path, editor_asset_t* out_asset, string_t* out_asset_path)
-		{
-			const char*	   template_relative = "editor/templates/physical_materials/physical_material.sfg_asset";
-			nlohmann::json embedded_source	 = {};
-
-			if (!editor_asset_writer_t::read_embedded_source(template_relative, embedded_source))
+			try
 			{
-				SFG_ERR("failed to read physical material asset template {0}", template_relative);
+				template_doc.get_to(template_asset);
+			}
+			catch (const nlohmann::json::exception& error)
+			{
+				SFG_ERR("failed to deserialize asset template {0}: {1}", full_template_path, error.what());
 				return false;
 			}
 
-			const editor_asset_write_embedded_desc_t write_desc{
-				.embedded_source = &embedded_source,
-				.parent_path	 = parent_path,
-				.name			 = desc.name,
-				.guid			 = desc.guid,
-				.asset_type		 = editor_asset_type_e::physical_material,
-				.sub_type		 = desc.sub_type,
-				.allow_overwrite = desc.allow_overwrite,
-			};
-			return editor_asset_writer_t::write_embedded_asset(write_desc, out_asset, out_asset_path);
+			editor_asset_create_desc_t desc = {};
+			desc.name						= name;
+			desc.embedded_source			= std::move(template_asset.embedded_source);
+			desc.cook_options				= std::move(template_asset.cook_options);
+			desc.parent_folder_guid			= parent_folder_guid;
+			desc.descriptor					= descriptor;
+
+			if (descriptor == "material"_hs && !editor_asset_validator_t::validate_material_embedded_source(manager, desc.embedded_source))
+				return false;
+
+			return manager.get_operations().create_asset(desc);
 		}
 
-		bool create_curve_asset(const editor_asset_create_desc_t& desc, const char* parent_path, editor_asset_t* out_asset, string_t* out_asset_path)
+		template <typename def_t> bool create_from_reflected_def(editor_asset_operations_t& operations, sid_t descriptor, const char* schema, sid_t parent_folder_guid, const char* name)
 		{
-			curve_def_t	   definition	   = {};
+			def_t		   definition	   = {};
 			nlohmann::json embedded_source = nlohmann::json::object();
 
-			if (!reflection_registry_t::get().type_to_json(type_id_t<curve_def_t>::value, &definition, nullptr, embedded_source))
+			if (!reflection_registry_t::get().type_to_json(type_id_t<def_t>::value, &definition, nullptr, embedded_source))
 			{
-				SFG_ERR("failed to serialize initial curve definition");
+				SFG_ERR("failed to serialize initial definition for schema {0}", schema);
 				return false;
 			}
 
-			embedded_source["schema"] = "sfg.schema.curve";
+			embedded_source["schema"] = schema;
 
-			const editor_asset_write_embedded_desc_t write_desc{
-				.embedded_source = &embedded_source,
-				.parent_path	 = parent_path,
-				.name			 = desc.name,
-				.guid			 = desc.guid,
-				.asset_type		 = editor_asset_type_e::curve,
-				.sub_type		 = desc.sub_type,
-				.allow_overwrite = desc.allow_overwrite,
-			};
+			editor_asset_create_desc_t desc = {};
+			desc.name						= name;
+			desc.embedded_source			= embedded_source.dump();
+			desc.parent_folder_guid			= parent_folder_guid;
+			desc.descriptor					= descriptor;
 
-			return editor_asset_writer_t::write_embedded_asset(write_desc, out_asset, out_asset_path);
+			return operations.create_asset(desc);
 		}
 
-		bool create_animation_library_asset(const editor_asset_create_desc_t& desc, const char* parent_path, editor_asset_t* out_asset, string_t* out_asset_path)
+		bool create_shader(editor_asset_operations_t& operations, sid_t item_id, sid_t parent_folder_guid, const char* name)
 		{
-			animation_library_def_t definition		= {};
-			nlohmann::json			embedded_source = nlohmann::json::object();
+			shader_template_entry_t entry = {};
 
-			if (!reflection_registry_t::get().type_to_json(type_id_t<animation_library_def_t>::value, &definition, nullptr, embedded_source))
+			if (!get_shader_template_entry(item_id, entry))
 			{
-				SFG_ERR("failed to serialize initial animation library definition");
+				SFG_ERR("unknown shader create menu item id: {0}", item_id);
 				return false;
 			}
 
-			embedded_source["schema"] = "sfg.schema.animation_library";
+			nlohmann::json cook_options	 = nlohmann::json::object();
+			cook_options["schema"]		 = "sfg.schema.shader";
+			cook_options["include_dirs"] = {"assets/shaders/"};
+			cook_options["type"]		 = static_cast<u8>(entry.shader_type);
 
-			const editor_asset_write_embedded_desc_t write_desc{
-				.embedded_source = &embedded_source,
-				.parent_path	 = parent_path,
-				.name			 = desc.name,
-				.guid			 = desc.guid,
-				.asset_type		 = editor_asset_type_e::animation_library,
-				.sub_type		 = desc.sub_type,
-				.allow_overwrite = desc.allow_overwrite,
-			};
+			if (entry.shader_type == shader_type_e::custom_shader)
+				cook_options["custom_type_name"] = "";
 
-			return editor_asset_writer_t::write_embedded_asset(write_desc, out_asset, out_asset_path);
-		}
+			string_t source_template_full = editor_directories_t::get_editor_assets();
+			source_template_full += entry.template_rel;
 
-		bool create_ragdoll_asset(const editor_asset_create_desc_t& desc, const char* parent_path, editor_asset_t* out_asset, string_t* out_asset_path)
-		{
-			ragdoll_def_t  definition	   = {};
-			nlohmann::json embedded_source = nlohmann::json::object();
+			editor_asset_create_desc_t desc = {};
+			desc.name						= name;
+			desc.source_template_full_path	= source_template_full.c_str();
+			desc.source_extension			= "hlsl";
+			desc.cook_options				= cook_options.dump();
+			desc.parent_folder_guid			= parent_folder_guid;
+			desc.descriptor					= "shader"_hs;
 
-			if (!reflection_registry_t::get().type_to_json(type_id_t<ragdoll_def_t>::value, &definition, nullptr, embedded_source))
-			{
-				SFG_ERR("failed to serialize initial ragdoll definition");
-				return false;
-			}
-
-			embedded_source["schema"] = "sfg.schema.ragdoll";
-
-			const editor_asset_write_embedded_desc_t write_desc{
-				.embedded_source = &embedded_source,
-				.parent_path	 = parent_path,
-				.name			 = desc.name,
-				.guid			 = desc.guid,
-				.asset_type		 = editor_asset_type_e::ragdoll,
-				.sub_type		 = desc.sub_type,
-				.allow_overwrite = desc.allow_overwrite,
-			};
-
-			return editor_asset_writer_t::write_embedded_asset(write_desc, out_asset, out_asset_path);
-		}
-
-		bool create_prefab_asset(const editor_asset_create_desc_t& desc, const char* parent_path, editor_asset_t* out_asset, string_t* out_asset_path)
-		{
-			const nlohmann::json embedded_source = nlohmann::json::parse(desc.embedded_data, nullptr, false);
-			if (embedded_source.is_discarded())
-			{
-				SFG_ERR("failed to parse prefab embedded data");
-				return false;
-			}
-
-			const editor_asset_write_embedded_desc_t write_desc{
-				.embedded_source = &embedded_source,
-				.parent_path	 = parent_path,
-				.name			 = desc.name,
-				.guid			 = desc.guid,
-				.asset_type		 = editor_asset_type_e::prefab,
-				.sub_type		 = desc.sub_type,
-				.allow_overwrite = desc.allow_overwrite,
-			};
-			return editor_asset_writer_t::write_embedded_asset(write_desc, out_asset, out_asset_path);
-		}
-
-		bool create_world_asset(const editor_asset_create_desc_t& desc, const char* parent_path, editor_asset_t* out_asset, string_t* out_asset_path)
-		{
-			const char*	   template_relative = "editor/templates/worlds/world.sfg_asset";
-			nlohmann::json embedded_source	 = {};
-
-			if (!editor_asset_writer_t::read_embedded_source(template_relative, embedded_source))
-			{
-				SFG_ERR("failed to read world asset template {0}", template_relative);
-				return false;
-			}
-
-			const editor_asset_write_embedded_desc_t write_desc{
-				.embedded_source = &embedded_source,
-				.parent_path	 = parent_path,
-				.name			 = desc.name,
-				.guid			 = desc.guid,
-				.asset_type		 = editor_asset_type_e::world,
-				.sub_type		 = desc.sub_type,
-				.allow_overwrite = desc.allow_overwrite,
-			};
-
-			return editor_asset_writer_t::write_embedded_asset(write_desc, out_asset, out_asset_path);
+			return operations.create_asset(desc);
 		}
 	}
 
-	bool editor_asset_creator_t::create_asset(const editor_asset_create_desc_t& desc, editor_asset_t* out_asset)
+	bool editor_asset_creator_t::on_create_menu(sid_t descriptor, sid_t item_id, sid_t parent_folder_guid, const char* name, void* user_data)
 	{
-		editor_asset_t asset	  = {};
-		string_t	   asset_path = {};
-		bool		   result	  = false;
+		editor_asset_manager_t&	   manager	  = user_data != nullptr ? *static_cast<editor_asset_manager_t*>(user_data) : editor_asset_manager_t::get();
+		editor_asset_operations_t& operations = manager.get_operations();
 
-		const editor_asset_tree_t& tree		   = editor_asset_manager_t::get().get_asset_tree();
-		const editor_asset_node_t& parent_node = tree.value(desc.parent_node);
-		const char* const		   parent_path = parent_node.full_path.c_str();
-
-		switch (desc.asset_type)
+		switch (descriptor)
 		{
-		case editor_asset_type_e::shader:
-			result = create_shader_asset(desc, parent_path, &asset, &asset_path);
-
-			if (result)
-			{
-				shader_data_definition_t definition = {};
-
-				result = editor_asset_cooker_t::cook_shader(asset, desc.name, &definition);
-
-				if (result)
-				{
-					editor_asset_io_t::set_embedded_source_json(asset, definition);
-					result = editor_asset_io_t::write_asset(asset_path.c_str(), asset);
-				}
-			}
-
-			break;
-		case editor_asset_type_e::material:
-			result = create_material_asset(desc, parent_path, &asset, &asset_path);
-
-			if (result)
-				result = editor_asset_cooker_t::cook_material(asset, desc.name);
-
-			break;
-		case editor_asset_type_e::texture_sampler:
-			result = create_texture_sampler_asset(desc, parent_path, &asset, &asset_path);
-
-			if (result)
-				result = editor_asset_cooker_t::cook_texture_sampler(asset, desc.name);
-
-			break;
-		case editor_asset_type_e::physical_material:
-			result = create_physical_material_asset(desc, parent_path, &asset, &asset_path);
-
-			if (result)
-				result = editor_asset_cooker_t::cook_physical_material(asset, desc.name);
-
-			break;
-		case editor_asset_type_e::curve:
-			result = create_curve_asset(desc, parent_path, &asset, &asset_path);
-
-			if (result)
-				result = editor_asset_cooker_t::cook_curve(asset, desc.name);
-
-			break;
-		case editor_asset_type_e::animation_library:
-			result = create_animation_library_asset(desc, parent_path, &asset, &asset_path);
-
-			if (result)
-				result = editor_asset_cooker_t::cook_animation_library(asset, desc.name);
-
-			break;
-		case editor_asset_type_e::ragdoll:
-			result = create_ragdoll_asset(desc, parent_path, &asset, &asset_path);
-
-			break;
-		case editor_asset_type_e::prefab:
-			result = create_prefab_asset(desc, parent_path, &asset, &asset_path);
-
-			if (result)
-				result = editor_asset_cooker_t::cook_prefab(asset, desc.name);
-
-			break;
-		case editor_asset_type_e::world:
-			result = create_world_asset(desc, parent_path, &asset, &asset_path);
-
-			break;
+		case "material"_hs:
+			return create_from_template(manager, descriptor, get_material_template_relative(item_id), parent_folder_guid, name);
+		case "shader"_hs:
+			return create_shader(operations, item_id, parent_folder_guid, name);
+		case "texture_sampler"_hs:
+			return create_from_template(manager, descriptor, "editor/templates/samplers/sampler_linear_repeat.sfg_asset", parent_folder_guid, name);
+		case "physical_material"_hs:
+			return create_from_template(manager, descriptor, "editor/templates/physical_materials/physical_material.sfg_asset", parent_folder_guid, name);
+		case "world"_hs:
+			return create_from_template(manager, descriptor, "editor/templates/worlds/world.sfg_asset", parent_folder_guid, name);
+		case "curve"_hs:
+			return create_from_reflected_def<curve_def_t>(operations, descriptor, "sfg.schema.curve", parent_folder_guid, name);
+		case "animation_library"_hs:
+			return create_from_reflected_def<animation_library_def_t>(operations, descriptor, "sfg.schema.animation_library", parent_folder_guid, name);
+		case "ragdoll"_hs:
+			return create_from_reflected_def<ragdoll_def_t>(operations, descriptor, "sfg.schema.ragdoll", parent_folder_guid, name);
 		default:
-			SFG_ASSERT(false);
+			SFG_ERR("unhandled asset create menu descriptor: {0}", descriptor);
+			return false;
+		}
+	}
+
+	bool editor_asset_creator_t::create_prefab_from_entity(world_t& world, entity_id_t entity, sid_t parent_folder_guid, const char* name, bool allow_overwrite, sid_t* out_guid)
+	{
+		if (entity == NULL_ENTITY_ID || !world.is_alive(entity))
+			return false;
+
+		nlohmann::json prefab_json = {};
+
+		if (!world_cooker_t::entity_to_prefab_json(world, entity, prefab_json))
+		{
+			SFG_ERR("failed to serialize entity {0} to prefab json", entity);
 			return false;
 		}
 
-		if (result && out_asset != nullptr)
-			*out_asset = asset;
+		const char* resolved_name = name;
 
-		return result;
+		if (resolved_name == nullptr || resolved_name[0] == '\0')
+		{
+			const char* const entity_name = world.get_entity_name(entity);
+			resolved_name				  = entity_name != nullptr && editor_directories_t::is_valid_asset_name(entity_name) ? entity_name : "prefab";
+		}
+
+		editor_asset_create_desc_t desc = {};
+		desc.name						= resolved_name;
+		desc.embedded_source			= prefab_json.dump();
+		desc.parent_folder_guid			= parent_folder_guid;
+		desc.descriptor					= "prefab"_hs;
+		desc.allow_overwrite			= allow_overwrite;
+
+		return editor_asset_manager_t::get().get_operations().create_asset(desc, out_guid);
+	}
+
+	bool editor_asset_creator_t::create_world_asset(editor_world_t& editor_world, sid_t parent_folder_guid, const char* name, sid_t existing_guid, bool allow_overwrite, sid_t* out_guid)
+	{
+		nlohmann::json world_json = nlohmann::json::object();
+
+		if (!world_cooker_t::world_to_json(editor_world.get_world(), world_json))
+		{
+			SFG_ERR("failed to serialize world to json");
+			return false;
+		}
+
+		editor_world.get_edit_context().write_folders_to_json(world_json["folders"]);
+		editor_world.serialize_camera(world_json["editor_camera"]);
+
+		editor_asset_create_desc_t desc = {};
+		desc.name						= name;
+		desc.embedded_source			= world_json.dump();
+		desc.parent_folder_guid			= parent_folder_guid;
+		desc.descriptor					= "world"_hs;
+		desc.guid						= existing_guid;
+		desc.allow_overwrite			= allow_overwrite;
+
+		return editor_asset_manager_t::get().get_operations().create_asset(desc, out_guid);
+	}
+
+	bool editor_asset_creator_t::create_ragdoll_from_skeleton(sid_t skeleton_guid, sid_t* out_guid)
+	{
+		editor_asset_manager_t& manager		   = editor_asset_manager_t::get();
+		const editor_asset_t*	skeleton_asset = manager.find_asset(skeleton_guid);
+
+		if (skeleton_asset == nullptr || skeleton_asset->descriptor != "skeleton"_hs)
+			return false;
+
+		skeleton_def_t skeleton = {};
+		ragdoll_def_t  ragdoll	= {};
+		ragdoll.target_skeleton = skeleton_guid;
+
+		if (!manager.load_skeleton_def(skeleton_guid, skeleton) || !editor_ragdoll_util_t::generate(skeleton, ragdoll))
+		{
+			SFG_ERR("failed to generate ragdoll definition from skeleton {0}", skeleton_guid);
+			return false;
+		}
+
+		nlohmann::json definition = nlohmann::json::object();
+
+		if (!reflection_registry_t::get().type_to_json(type_id_t<ragdoll_def_t>::value, &ragdoll, nullptr, definition))
+		{
+			SFG_ERR("failed to serialize generated ragdoll definition for skeleton {0}", skeleton_guid);
+			return false;
+		}
+
+		definition["schema"] = "sfg.schema.ragdoll";
+
+		const sid_t target_folder_guid = skeleton_asset->runtime.is_engine_asset ? NULL_SID : skeleton_asset->runtime.parent_folder_guid;
+		string_t	target_folder_full = editor_project_t::get()._runtime.assets_path;
+
+		if (target_folder_full.empty())
+			return false;
+
+		if (target_folder_guid != NULL_SID)
+		{
+			const editor_asset_folder_t* folder = manager.find_folder(target_folder_guid);
+
+			if (folder == nullptr || folder->is_engine_asset)
+				return false;
+
+			target_folder_full += folder->relative_path;
+			target_folder_full += '/';
+		}
+
+		const string_t skeleton_stem = !skeleton_asset->runtime.relative_path.empty() ? file_system_t::get_filename_from_path(skeleton_asset->runtime.relative_path) : string_t("skeleton");
+		const string_t base_name	 = skeleton_stem + "_ragdoll";
+		string_t	   name			 = base_name;
+		string_t	   full_path	 = {};
+		u64			   suffix		 = 1;
+
+		while (true)
+		{
+			full_path = target_folder_full;
+			full_path += name;
+			full_path += ".sfg_asset";
+
+			if (!file_system_t::exists(full_path.c_str()))
+				break;
+
+			char  suffix_text[32] = {};
+			char* suffix_cur	  = suffix_text;
+
+			if (!char_util::append_u64(suffix_cur, suffix_text + sizeof(suffix_text), suffix++))
+				SFG_ASSERT(false);
+
+			name = base_name;
+			name += '_';
+			name += suffix_text;
+		}
+
+		editor_asset_create_desc_t desc = {};
+		desc.name						= name.c_str();
+		desc.embedded_source			= definition.dump();
+		desc.parent_folder_guid			= target_folder_guid;
+		desc.descriptor					= "ragdoll"_hs;
+
+		return manager.get_operations().create_asset(desc, out_guid);
 	}
 }

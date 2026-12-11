@@ -48,11 +48,11 @@ namespace sfg
 						   {"split_value", 0.68f},
 						   {"negative", nlohmann::json{{"type", "leaf"}, {"panels", nlohmann::json::array({nlohmann::json{{"type", "World"}, {"data", nlohmann::json::object()}}})}}},
 						   {"positive",
-							nlohmann::json{{"type", "leaf"},
-										   {"panels",
-											nlohmann::json::array({nlohmann::json{{"type", "Assets V2"}, {"data", nlohmann::json::object()}},
-																   nlohmann::json{{"type", "Log"}, {"data", nlohmann::json::object()}},
-																   nlohmann::json{{"type", "Resources"}, {"data", nlohmann::json::object()}}})}}},
+							nlohmann::json{
+								{"type", "leaf"},
+								{"panels",
+								 nlohmann::json::array(
+									 {nlohmann::json{{"type", "Assets"}, {"data", nlohmann::json::object()}}, nlohmann::json{{"type", "Log"}, {"data", nlohmann::json::object()}}, nlohmann::json{{"type", "Resources"}, {"data", nlohmann::json::object()}}})}}},
 					   }},
 					  {"positive", nlohmann::json{{"type", "leaf"}, {"panels", nlohmann::json::array({nlohmann::json{{"type", "Inspector"}, {"data", nlohmann::json::object()}}})}}},
 				  }},

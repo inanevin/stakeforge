@@ -21,11 +21,9 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/editor_project_cooker.hpp"
-#include "editor/assets/editor_asset.hpp"
 #include "editor/assets/editor_asset_dependencies.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
-#include "editor/assets/editor_asset_path.hpp"
 #include "editor/assets/editor_mesh_generator.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
@@ -37,6 +35,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/editor_modal_progress_bar.hpp"
 #include "editor/ui/editor_modal_project_cooker.hpp"
 
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/hash_map.hpp>
 #include <sfg/core/data/istream.hpp>
 #include <sfg/core/data/ostream.hpp>
@@ -52,6 +51,49 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 #define PROJECT_COOK_PRIMITIVE_COUNT 5
+
+	namespace
+	{
+		resource_type_e resource_type_from_descriptor(sid_t descriptor)
+		{
+			if (descriptor == "audio"_hs)
+				return resource_type_e::audio;
+			if (descriptor == "font"_hs)
+				return resource_type_e::font;
+			if (descriptor == "mesh"_hs)
+				return resource_type_e::mesh;
+			if (descriptor == "skeleton"_hs)
+				return resource_type_e::skeleton;
+			if (descriptor == "animation"_hs)
+				return resource_type_e::animation;
+			if (descriptor == "material"_hs)
+				return resource_type_e::material;
+			if (descriptor == "shader"_hs)
+				return resource_type_e::shader;
+			if (descriptor == "texture"_hs)
+				return resource_type_e::texture;
+			if (descriptor == "texture_sampler"_hs)
+				return resource_type_e::texture_sampler;
+			if (descriptor == "physical_material"_hs)
+				return resource_type_e::physical_material;
+			if (descriptor == "prefab"_hs)
+				return resource_type_e::prefab;
+			if (descriptor == "cubemap"_hs)
+				return resource_type_e::cubemap;
+			if (descriptor == "physics_collision_mesh"_hs)
+				return resource_type_e::physics_collision_mesh;
+			if (descriptor == "sprite"_hs)
+				return resource_type_e::sprite;
+			if (descriptor == "curve"_hs)
+				return resource_type_e::curve;
+			if (descriptor == "ragdoll"_hs)
+				return resource_type_e::ragdoll;
+			if (descriptor == "animation_library"_hs)
+				return resource_type_e::animation_library;
+
+			return resource_type_e::invalid;
+		}
+	}
 
 	editor_project_cooker_t::editor_project_cooker_t()	= default;
 	editor_project_cooker_t::~editor_project_cooker_t() = default;
@@ -198,10 +240,12 @@ namespace sfg
 		_package_meta->is_fullscreen	 = _cook_options->is_fullscreen;
 		_package_meta->worlds.reserve(_cook_options->worlds.size());
 
+		const editor_asset_manager_t& asset_manager = editor_asset_manager_t::get();
+
 		// make sure every selected world exists and record its name hash
 		for (sid_t world : _cook_options->worlds)
 		{
-			const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(world);
+			const editor_asset_t* asset = asset_manager.find_asset(world);
 
 			if (asset == nullptr)
 			{
@@ -209,18 +253,17 @@ namespace sfg
 				return false;
 			}
 
-			if (asset->asset_type != editor_asset_type_e::world)
+			if (asset->descriptor != "world"_hs)
 			{
 				_cook_failure_reason = string_t("Selected project world is not a world asset: ") + std::to_string(world);
 				return false;
 			}
 
-			const editor_asset_node_t* node = editor_asset_manager_t::get().find_asset_node(world);
-			SFG_ASSERT(node != nullptr);
+			const string_t world_name = file_system_t::get_filename_from_path(asset->runtime.relative_path);
 
 			const world_meta_t world_meta{
 				.sid	   = world,
-				.name_hash = TO_SID(node->name),
+				.name_hash = TO_SID(world_name),
 			};
 
 			for (const world_meta_t& existing_world : _package_meta->worlds)
@@ -228,7 +271,7 @@ namespace sfg
 				if (existing_world.name_hash != world_meta.name_hash)
 					continue;
 
-				_cook_failure_reason = string_t("World asset names must be unique: ") + node->name;
+				_cook_failure_reason = string_t("World asset names must be unique: ") + world_name;
 				return false;
 			}
 
@@ -311,7 +354,7 @@ namespace sfg
 		// track unique resources and their expected types
 		vector_t<editor_asset_dependency_t> project_resources = {};
 		hash_map_t<sid_t, resource_type_e>	resource_types	  = {};
-		resource_types.reserve(editor_asset_manager_t::get().get_assets().size() + assets_manifest.resources.size() + _package_meta->worlds.size() + _cook_options->extra_resources.size() + PROJECT_COOK_PRIMITIVE_COUNT);
+		resource_types.reserve(asset_manager.get_assets().size() + assets_manifest.resources.size() + _package_meta->worlds.size() + _cook_options->extra_resources.size() + PROJECT_COOK_PRIMITIVE_COUNT);
 		resource_types.emplace(DEFAULT_MESH_CUBE_GUID, resource_type_e::mesh);
 		resource_types.emplace(DEFAULT_MESH_SPHERE_GUID, resource_type_e::mesh);
 		resource_types.emplace(DEFAULT_MESH_CYLINDER_GUID, resource_type_e::mesh);
@@ -381,7 +424,7 @@ namespace sfg
 
 		for (const world_meta_t& world : _package_meta->worlds)
 		{
-			const editor_asset_t&	  asset		 = *editor_asset_manager_t::get().find_asset(world.sid);
+			const editor_asset_t&	  asset		 = *asset_manager.find_asset(world.sid);
 			const string_t&			  world_json = asset.embedded_source;
 			const resource_map_info_t resource_info{
 				.offset = resource_stream.get_size(),
@@ -395,11 +438,10 @@ namespace sfg
 				return false;
 			}
 
-			const editor_asset_node_t* node = editor_asset_manager_t::get().find_asset_node(world.sid);
-			SFG_ASSERT(node != nullptr);
+			const string_t world_name = file_system_t::get_filename_from_path(asset.runtime.relative_path);
 
 			resource_stream.write_raw(reinterpret_cast<const u8*>(world_json.data()), world_json.size());
-			SFG_TRACE("writing cooked resource \"{0}\" ({1}, {2} bytes).", node->name, world.sid, world_json.size());
+			SFG_TRACE("writing cooked resource \"{0}\" ({1}, {2} bytes).", world_name, world.sid, world_json.size());
 
 			dependencies.resize(0);
 
@@ -419,7 +461,7 @@ namespace sfg
 		// add resources selected explicitly by the user
 		for (resource_handle_t extra_resource : _cook_options->extra_resources)
 		{
-			const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(extra_resource);
+			const editor_asset_t* asset = asset_manager.find_asset(extra_resource);
 
 			if (asset == nullptr)
 			{
@@ -429,7 +471,7 @@ namespace sfg
 
 			const editor_asset_dependency_t dependency{
 				.sid  = extra_resource,
-				.type = static_cast<resource_type_e>(asset->asset_type),
+				.type = resource_type_from_descriptor(asset->descriptor),
 			};
 
 			if (!add_project_resource(dependency))
@@ -440,7 +482,7 @@ namespace sfg
 		for (size_t resource_index = 0; resource_index < project_resources.size(); ++resource_index)
 		{
 			const editor_asset_dependency_t resource = project_resources[resource_index];
-			const editor_asset_t*			asset	 = editor_asset_manager_t::get().find_asset(resource.sid);
+			const editor_asset_t*			asset	 = asset_manager.find_asset(resource.sid);
 
 			if (asset == nullptr)
 			{
@@ -448,7 +490,7 @@ namespace sfg
 				return false;
 			}
 
-			if (static_cast<resource_type_e>(asset->asset_type) != resource.type)
+			if (resource_type_from_descriptor(asset->descriptor) != resource.type)
 			{
 				_cook_failure_reason = string_t("Referenced resource asset has the wrong type: ") + std::to_string(resource.sid);
 				return false;
@@ -470,12 +512,14 @@ namespace sfg
 		}
 
 		// write project resources and record their locations
+		const string_t& project_cache_path = editor_project_t::get()._runtime.cache_path;
 		resource_stream << static_cast<u32>(project_resources.size());
 
 		for (const editor_asset_dependency_t& resource : project_resources)
 		{
-			const string_t cache_path  = editor_asset_path_t::get_cache_path_for_guid(resource.sid);
-			istream_t	   cached_file = serializer_t::load_from_file(cache_path.c_str());
+			const editor_asset_t* asset		  = asset_manager.find_asset(resource.sid);
+			const string_t		  cache_path  = (asset != nullptr && asset->runtime.is_engine_asset ? editor_directories_t::get_editor_resource_cache() : project_cache_path) + std::to_string(resource.sid) + ".sfg_bin";
+			istream_t			  cached_file = serializer_t::load_from_file(cache_path.c_str());
 
 			if (cached_file.empty())
 			{
@@ -495,11 +539,10 @@ namespace sfg
 				return false;
 			}
 
-			const editor_asset_node_t* node = editor_asset_manager_t::get().find_asset_node(resource.sid);
-			SFG_ASSERT(node != nullptr);
+			const string_t asset_name = asset != nullptr ? file_system_t::get_filename_from_path(asset->runtime.relative_path) : std::to_string(resource.sid);
 
 			resource_stream.write_raw(cached_file.get_raw(), cached_file.get_size());
-			SFG_TRACE("writing cooked resource \"{0}\" ({1}, {2} bytes).", node->name, resource.sid, cached_file.get_size());
+			SFG_TRACE("writing cooked resource \"{0}\" ({1}, {2} bytes).", asset_name, resource.sid, cached_file.get_size());
 		}
 
 		// serialize the finished package metadata
@@ -604,21 +647,20 @@ namespace sfg
 
 		if (_cook_options->icon_texture != NULL_RESOURCE_HANDLE)
 		{
-			const editor_asset_t* icon_asset = editor_asset_manager_t::get().find_asset(_cook_options->icon_texture);
+			const editor_asset_manager_t& asset_manager = editor_asset_manager_t::get();
+			const editor_asset_t*		  icon_asset	= asset_manager.find_asset(_cook_options->icon_texture);
 
-			if (icon_asset == nullptr || icon_asset->asset_type != editor_asset_type_e::texture)
+			if (icon_asset == nullptr || icon_asset->descriptor != "texture"_hs)
 			{
 				_cook_failure_reason = "The selected executable icon texture is missing or is not a texture.";
 				return false;
 			}
 
-			if (icon_asset->source_relative.empty())
+			if (!asset_manager.resolve_source_full_path(icon_asset->source_guid, icon_source_path) || icon_source_path.empty())
 			{
 				_cook_failure_reason = "The selected executable icon texture has no source image.";
 				return false;
 			}
-
-			icon_source_path = editor_asset_path_t::get_source_full_path(project_runtime.assets_path.c_str(), *icon_asset);
 		}
 
 		struct file_copy_t

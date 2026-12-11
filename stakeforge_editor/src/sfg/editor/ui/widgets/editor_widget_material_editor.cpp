@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_material_editor.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_material.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widget_checkbox.hpp"
@@ -91,11 +91,11 @@ namespace sfg
 		_materials.reserve(materials.size);
 		_material_ids.reserve(materials.size);
 
-		const editor_asset_manager_v2_t& assets = editor_asset_manager_v2_t::get();
+		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
 		for (size_t i = 0; i < materials.size; ++i)
 		{
-			const sid_t				 material_id = materials.data[i];
-			const editor_asset_v2_t* asset		 = assets.find_asset(material_id);
+			const sid_t			  material_id = materials.data[i];
+			const editor_asset_t* asset		  = assets.find_asset(material_id);
 			if (asset == nullptr || asset->descriptor != "material"_hs || asset->embedded_source.empty())
 				continue;
 
@@ -152,7 +152,7 @@ namespace sfg
 						 {
 							 .callbacks	 = shader_callbacks,
 							 .fields	 = {.data = shader_fields.data(), .size = shader_fields.size()},
-							 .asset_type = editor_asset_type_e::shader,
+							 .asset_type = "shader"_hs,
 							 .type		 = editor_widget_reference_type_e::asset,
 						 });
 		fit_control(shader_ref->get_root());
@@ -176,8 +176,8 @@ namespace sfg
 			append_property_row(row.row);
 		};
 
-		const editor_asset_v2_t* shader_asset = _materials.empty() ? nullptr : editor_asset_manager_v2_t::get().find_asset(_materials.front().shader);
-		shader_type_e			 shader_type  = shader_type_e::invalid;
+		const editor_asset_t* shader_asset = _materials.empty() ? nullptr : editor_asset_manager_t::get().find_asset(_materials.front().shader);
+		shader_type_e		  shader_type  = shader_type_e::invalid;
 
 		if (shader_asset != nullptr && shader_asset->descriptor == "shader"_hs && !shader_asset->cook_options.empty())
 		{
@@ -279,15 +279,15 @@ namespace sfg
 
 			const material_texture_value_t& texture_slot = layout.textures[texture_index];
 			const char*						label		 = !texture_slot.name.empty() ? texture_slot.name.c_str() : "Texture";
-			editor_asset_type_e				asset_type	 = editor_asset_type_e::texture;
+			sid_t							asset_type	 = "texture"_hs;
 
 			switch (texture_slot.type)
 			{
 			case shader_texture_type_e::texture_cube:
-				asset_type = editor_asset_type_e::cubemap;
+				asset_type = "cubemap"_hs;
 				break;
 			case shader_texture_type_e::sprite:
-				asset_type = editor_asset_type_e::sprite;
+				asset_type = "sprite"_hs;
 				break;
 			default:
 				break;
@@ -327,7 +327,7 @@ namespace sfg
 						  {
 							  .callbacks  = callbacks,
 							  .fields	  = {.data = fields.data(), .size = fields.size()},
-							  .asset_type = editor_asset_type_e::texture_sampler,
+							  .asset_type = "texture_sampler"_hs,
 							  .type		  = editor_widget_reference_type_e::asset,
 						  });
 			fit_control(control->get_root());

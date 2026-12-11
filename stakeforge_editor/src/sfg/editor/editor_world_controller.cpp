@@ -21,15 +21,9 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/editor_world_controller.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_surface_controller.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_io.hpp"
-#include "editor/assets/editor_asset_manager.hpp"
-#include "editor/assets/editor_asset_manager_util.hpp"
-#include "editor/assets/editor_asset_path.hpp"
-#include "editor/assets/editor_asset_util.hpp"
-#include "editor/assets/editor_asset_writer.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_project.hpp"
 #include "editor/ui/editor_modal_controller.hpp"
@@ -73,8 +67,8 @@ namespace sfg
 
 		_worlds.reserve(8);
 
-		_asset_deletion_listener = editor_asset_manager_t::get().add_asset_deletion_listener(on_asset_deletion, this);
-		_command_listener		 = editor_command_system_t::get().add_listener(on_command_system_event, this);
+		_asset_action_listener = editor_asset_manager_t::get().get_operations().add_action_listener(on_assets_action, this);
+		_command_listener	   = editor_command_system_t::get().add_listener(on_command_system_event, this);
 
 		_previous_time_us = time_t::get_cpu_microseconds();
 		_accumulator_us	  = 0;
@@ -82,10 +76,10 @@ namespace sfg
 
 	void editor_world_controller_t::uninit()
 	{
-		if (!_asset_deletion_listener.is_null())
+		if (!_asset_action_listener.is_null())
 		{
-			editor_asset_manager_t::get().remove_asset_deletion_listener(_asset_deletion_listener);
-			_asset_deletion_listener = {};
+			editor_asset_manager_t::get().get_operations().remove_action_listener(_asset_action_listener);
+			_asset_action_listener = {};
 		}
 
 		if (!_command_listener.is_null())
@@ -414,7 +408,7 @@ namespace sfg
 
 		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(asset_guid);
 
-		if (asset == nullptr || asset->asset_type != editor_asset_type_e::world)
+		if (asset == nullptr || asset->descriptor != "world"_hs)
 		{
 			SFG_ERR("failed to find world asset {0}", asset_guid);
 			return false;
@@ -436,9 +430,9 @@ namespace sfg
 		{
 			editor_world_t* const editor_world	  = _worlds.get(handle);
 			world_t&			  world			  = editor_world->get_world();
-			nlohmann::json		  embedded_source = {};
+			const nlohmann::json  embedded_source = nlohmann::json::parse(asset->embedded_source, nullptr, false);
 
-			if (!editor_asset_io_t::parse_embedded_source_json(*asset, embedded_source) || !world_cooker_t::world_from_json(world, embedded_source))
+			if (embedded_source.is_discarded() || !embedded_source.is_object() || !world_cooker_t::world_from_json(world, embedded_source))
 			{
 				SFG_ERR("failed to deserialize world asset {0}", asset_guid);
 				destroy_world(handle);
@@ -458,9 +452,9 @@ namespace sfg
 
 		destroy_main_world_internal();
 
-		const char* asset_name = editor_asset_util_t::find_asset_display_name(asset_guid);
+		const string_t asset_name = !asset->runtime.relative_path.empty() ? file_system_t::get_filename_from_path(asset->runtime.relative_path) : "unnamed";
 
-		set_main_world(handle, asset_guid, asset_name != nullptr ? asset_name : "unnamed");
+		set_main_world(handle, asset_guid, !asset_name.empty() ? asset_name.c_str() : "unnamed");
 
 		if (editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::entities))
 			static_cast<editor_panel_entities_t*>(panel)->refresh_entities();
@@ -492,21 +486,27 @@ namespace sfg
 			editor_world->get_edit_context().write_folders_to_json(world_json["folders"]);
 			editor_world->serialize_camera(world_json["editor_camera"]);
 
-			editor_asset_t		  asset			 = {};
-			string_t			  asset_path	 = {};
-			const editor_asset_t* existing_asset = _main_world_asset_guid != NULL_SID ? editor_asset_manager_t::get().find_asset(_main_world_asset_guid) : nullptr;
+			const string_t			   serialized_world = world_json.dump();
+			editor_asset_manager_t&	   asset_manager	= editor_asset_manager_t::get();
+			editor_asset_operations_t& operations		= asset_manager.get_operations();
+			const editor_asset_t*	   existing_asset	= _main_world_asset_guid != NULL_SID ? asset_manager.find_asset(_main_world_asset_guid) : nullptr;
+			string_t				   asset_name		= {};
+			sid_t					   saved_guid		= NULL_SID;
 
-			if (existing_asset != nullptr && existing_asset->asset_type == editor_asset_type_e::world)
+			if (existing_asset != nullptr && existing_asset->descriptor == "world"_hs && !existing_asset->runtime.is_engine_asset)
 			{
-				asset_path = editor_asset_util_t::find_asset_path(_main_world_asset_guid);
+				if (!operations.save_embedded_source(_main_world_asset_guid, serialized_world))
+				{
+					SFG_ERR("failed to save world asset {0}", _main_world_asset_guid);
+					return false;
+				}
 
-				if (!asset_path.empty() && file_system_t::exists(asset_path.c_str()))
-					asset = *existing_asset;
+				asset_name = file_system_t::get_filename_from_path(existing_asset->runtime.relative_path);
+				saved_guid = _main_world_asset_guid;
 			}
-
-			if (asset_path.empty() || !file_system_t::exists(asset_path.c_str()))
+			else
 			{
-				asset_path = process::save_file("Save World", "sfg_asset");
+				string_t asset_path = process::save_file("Save World", "sfg_asset");
 
 				if (asset_path.empty())
 				{
@@ -519,51 +519,58 @@ namespace sfg
 				if (file_system_t::get_file_extension(asset_path) != "sfg_asset")
 					asset_path += ".sfg_asset";
 
-				if (!editor_asset_path_t::is_source_inside_assets(editor_project_t::get()._runtime.assets_path.c_str(), asset_path.c_str()))
+				const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
+
+				if (assets_path.empty() || asset_path.size() <= assets_path.size() || asset_path.compare(0, assets_path.size(), assets_path) != 0)
 				{
 					SFG_ERR("world save path is outside project assets directory {0}", asset_path.c_str());
 					return false;
 				}
-			}
 
-			const string_t							 parent_path = file_system_t::get_directory_of_file(asset_path.c_str());
-			const string_t							 asset_name	 = file_system_t::remove_extensions_from_path(file_system_t::get_filename_and_extension_from_path(asset_path));
-			const editor_asset_write_embedded_desc_t write_desc{
-				.embedded_source = &world_json,
-				.parent_path	 = parent_path.c_str(),
-				.name			 = asset_name.c_str(),
-				.guid			 = asset.guid != NULL_SID ? asset.guid : _main_world_asset_guid,
-				.asset_type		 = editor_asset_type_e::world,
-				.allow_overwrite = true,
-			};
+				string_t parent_dir = file_system_t::get_directory_of_file(asset_path.c_str());
+				file_system_t::fix_path(parent_dir);
 
-			if (!editor_asset_writer_t::write_embedded_asset(write_desc, &asset, &asset_path))
-			{
-				SFG_ERR("failed to save world asset {0}", asset_path.c_str());
-				return false;
+				string_t parent_rel = {};
+
+				if (parent_dir.size() > assets_path.size())
+				{
+					parent_rel = parent_dir.substr(assets_path.size());
+
+					while (!parent_rel.empty() && parent_rel.back() == '/')
+						parent_rel.pop_back();
+				}
+
+				const sid_t parent_folder_guid = parent_rel.empty() ? NULL_SID : TO_SID(parent_rel);
+
+				if (parent_folder_guid != NULL_SID && asset_manager.find_folder(parent_folder_guid) == nullptr)
+					operations.rescan_folders();
+
+				asset_name = file_system_t::remove_extensions_from_path(file_system_t::get_filename_and_extension_from_path(asset_path));
+
+				const editor_asset_create_desc_t create_desc{
+					.name				= asset_name.c_str(),
+					.embedded_source	= serialized_world,
+					.parent_folder_guid = parent_folder_guid,
+					.descriptor			= "world"_hs,
+					.guid				= _main_world_asset_guid,
+					.allow_overwrite	= true,
+				};
+
+				if (!operations.create_asset(create_desc, &saved_guid) || saved_guid == NULL_SID)
+				{
+					SFG_ERR("failed to save world asset {0}", asset_path.c_str());
+					return false;
+				}
 			}
 
 			editor_world->get_world().set_world_name(TO_SID(asset_name));
 			_main_world_name	   = asset_name;
-			_main_world_asset_guid = asset.guid;
+			_main_world_asset_guid = saved_guid;
 			set_main_world_dirty(false);
 
 			editor_project_t& project		 = editor_project_t::get();
-			project.settings.last_world_guid = asset.guid;
+			project.settings.last_world_guid = saved_guid;
 			project.save(project._runtime.path.c_str());
-
-			editor_asset_manager_t&			 asset_manager = editor_asset_manager_t::get();
-			const editor_asset_node_handle_t existing_node = asset_manager.find_asset_node_handle(asset.guid);
-
-			if (!existing_node.is_null())
-				asset_manager.reload_asset_node(existing_node);
-			else
-			{
-				const editor_asset_node_handle_t parent_node = asset_manager.find_node_by_path(parent_path.c_str());
-
-				if (!parent_node.is_null())
-					asset_manager.add_path_node(parent_node, asset_path.c_str());
-			}
 
 			return true;
 		}
@@ -638,14 +645,17 @@ namespace sfg
 		static_cast<editor_world_controller_t*>(user_data)->_pending_main_world_asset_guid = NULL_SID;
 	}
 
-	void editor_world_controller_t::on_asset_deletion(editor_asset_manager_t&, span_t<const sid_t> asset_ids, void* user_data)
+	void editor_world_controller_t::on_assets_action(editor_asset_manager_t&, editor_asset_action_e action, span_t<const sid_t> asset_guids, void* user_data)
 	{
+		if (action != editor_asset_action_e::deleted)
+			return;
+
 		editor_world_controller_t& controller		  = *static_cast<editor_world_controller_t*>(user_data);
 		bool					   main_world_deleted = false;
 
-		for (size_t i = 0; i < asset_ids.size; ++i)
+		for (size_t i = 0; i < asset_guids.size; ++i)
 		{
-			if (asset_ids.data[i] == controller._main_world_asset_guid)
+			if (asset_guids.data[i] == controller._main_world_asset_guid)
 			{
 				main_world_deleted = true;
 				break;

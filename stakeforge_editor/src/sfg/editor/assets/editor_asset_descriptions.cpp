@@ -20,20 +20,67 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#include "editor/assets_v2/editor_asset_descriptions.hpp"
+#include "editor/assets/editor_asset_descriptions.hpp"
 
+#include <sfg/core/common/hashing.hpp>
+#include <sfg/core/runtime/resources/resource_type.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
-	void to_json(nlohmann::json& j, const editor_asset_v2_t& asset)
+	sid_t editor_asset_descriptor_from_reflection_sub_type_id(sid_t sub_type_id)
+	{
+		if (sub_type_id == SFG_EDITOR_REFLECTION_ASSET_SUB_TYPE_ID_WORLD)
+			return "world"_hs;
+
+		switch (resource_type_from_reflection_sub_type_id(sub_type_id))
+		{
+		case resource_type_e::audio:
+			return "audio"_hs;
+		case resource_type_e::font:
+			return "font"_hs;
+		case resource_type_e::mesh:
+			return "mesh"_hs;
+		case resource_type_e::skeleton:
+			return "skeleton"_hs;
+		case resource_type_e::animation:
+			return "animation"_hs;
+		case resource_type_e::material:
+			return "material"_hs;
+		case resource_type_e::shader:
+			return "shader"_hs;
+		case resource_type_e::texture:
+			return "texture"_hs;
+		case resource_type_e::texture_sampler:
+			return "texture_sampler"_hs;
+		case resource_type_e::physical_material:
+			return "physical_material"_hs;
+		case resource_type_e::prefab:
+			return "prefab"_hs;
+		case resource_type_e::cubemap:
+			return "cubemap"_hs;
+		case resource_type_e::physics_collision_mesh:
+			return "physics_collision_mesh"_hs;
+		case resource_type_e::sprite:
+			return "sprite"_hs;
+		case resource_type_e::curve:
+			return "curve"_hs;
+		case resource_type_e::ragdoll:
+			return "ragdoll"_hs;
+		case resource_type_e::animation_library:
+			return "animation_library"_hs;
+		default:
+			return NULL_SID;
+		}
+	}
+	void to_json(nlohmann::json& j, const editor_asset_t& asset)
 	{
 		nlohmann::json embedded_source = asset.embedded_source.empty() ? nlohmann::json(nullptr) : nlohmann::json::parse(asset.embedded_source, nullptr, false);
 		nlohmann::json cook_options	   = asset.cook_options.empty() ? nlohmann::json::object() : nlohmann::json::parse(asset.cook_options, nullptr, false);
 		nlohmann::json editor_metadata = asset.editor_metadata.empty() ? nlohmann::json(nullptr) : nlohmann::json::parse(asset.editor_metadata, nullptr, false);
 
 		if (embedded_source.is_discarded() || cook_options.is_discarded() || editor_metadata.is_discarded())
-			throw nlohmann::json::type_error::create(302, "invalid v2 asset embedded_source, cook_options, or editor_metadata JSON", &j);
+			throw nlohmann::json::type_error::create(302, "invalid asset embedded_source, cook_options, or editor_metadata JSON", &j);
 
 		j["embedded_source"] = std::move(embedded_source);
 		j["cook_options"]	 = std::move(cook_options);
@@ -44,7 +91,7 @@ namespace sfg
 		j["descriptor"]		 = asset.descriptor;
 	}
 
-	void from_json(const nlohmann::json& j, editor_asset_v2_t& asset)
+	void from_json(const nlohmann::json& j, editor_asset_t& asset)
 	{
 		const nlohmann::json embedded_source = j.value<nlohmann::json>("embedded_source", nlohmann::json(nullptr));
 		const nlohmann::json cook_options	 = j.value<nlohmann::json>("cook_options", nlohmann::json::object());

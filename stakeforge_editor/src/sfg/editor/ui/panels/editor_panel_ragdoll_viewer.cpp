@@ -24,7 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/assets/editor_asset_builtin_types.hpp"
 #include "editor/assets/editor_ragdoll_util.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/commands/editor_command_ragdoll.hpp"
 #include "editor/editor_command_system.hpp"
@@ -89,7 +89,7 @@ namespace sfg
 	void editor_panel_ragdoll_viewer_t::init(ui::ui_context& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
-		_asset_action_listener = editor_asset_manager_v2_t::get().get_operations().add_action_listener(on_assets_action, this);
+		_asset_action_listener = editor_asset_manager_t::get().get_operations().add_action_listener(on_assets_action, this);
 
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -240,7 +240,7 @@ namespace sfg
 		editor_command_system_t::get().clear_user_data(this);
 		_edit_active = false;
 
-		editor_asset_manager_v2_t::get().get_operations().remove_action_listener(_asset_action_listener);
+		editor_asset_manager_t::get().get_operations().remove_action_listener(_asset_action_listener);
 
 		_asset_action_listener = {};
 		_parts_scrollbar.uninit();
@@ -291,7 +291,7 @@ namespace sfg
 		_asset_name = asset_name;
 		_ragdoll	= {};
 
-		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(ragdoll_guid);
+		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(ragdoll_guid);
 
 		if (asset != nullptr && asset->descriptor == "ragdoll"_hs && !asset->embedded_source.empty())
 		{
@@ -391,7 +391,7 @@ namespace sfg
 		{
 			mesh_def_t mesh = {};
 
-			if (editor_asset_manager_v2_t::get().load_mesh_def(_skeleton.preview_mesh, mesh) && !mesh.preview_materials.empty())
+			if (editor_asset_manager_t::get().load_mesh_def(_skeleton.preview_mesh, mesh) && !mesh.preview_materials.empty())
 			{
 				for (resource_handle_t material : mesh.preview_materials)
 					renderer.materials.push_back(material);
@@ -698,7 +698,7 @@ namespace sfg
 		if (_ragdoll.target_skeleton == NULL_RESOURCE_HANDLE)
 			return;
 
-		editor_asset_manager_v2_t::get().load_skeleton_def(_ragdoll.target_skeleton, _skeleton);
+		editor_asset_manager_t::get().load_skeleton_def(_ragdoll.target_skeleton, _skeleton);
 	}
 
 	void editor_panel_ragdoll_viewer_t::rebuild_preview()
@@ -945,9 +945,9 @@ namespace sfg
 		return {};
 	}
 
-	void editor_panel_ragdoll_viewer_t::on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_ids, void* user_data)
+	void editor_panel_ragdoll_viewer_t::on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data)
 	{
-		if (action != editor_asset_action_v2_e::deleted)
+		if (action != editor_asset_action_e::deleted)
 			return;
 
 		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);

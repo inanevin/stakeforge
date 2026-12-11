@@ -23,7 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
-#include "editor/assets_v2/editor_asset_operations.hpp"
+#include "editor/assets/editor_asset_operations.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/ui/panels/editor_panel.hpp"
 #include "editor/ui/widgets/editor_widget_collision_mesh_editor.hpp"
@@ -43,7 +43,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	class editor_asset_manager_v2_t;
+	class editor_asset_manager_t;
 
 	enum class editor_panel_inspector_display_e : u8
 	{
@@ -136,7 +136,7 @@ namespace sfg
 		entity_scroll_state_t* find_entity_scroll_state(entity_id_t entity);
 
 		static void on_entity_selection_changed(editor_world_edit_context_t& context, void* user_data);
-		static void on_assets_action(editor_asset_manager_v2_t& asset_manager, editor_asset_action_v2_e action, span_t<const sid_t> asset_guids, void* user_data);
+		static void on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_guids, void* user_data);
 		static void on_command_system_event(editor_command_system_t& system, const editor_command_t& command, void* user_data);
 
 	private:
@@ -167,7 +167,7 @@ namespace sfg
 		sid_t									 _sprite_id				   = 0;
 		sid_t									 _audio_id				   = 0;
 		editor_command_listener_handle_t		 _command_listener		   = {};
-		editor_asset_action_listener_v2_handle_t _asset_action_listener	   = {};
+		editor_asset_action_listener_handle_t	 _asset_action_listener	   = {};
 		editor_selection_listener_handle_t		 _selection_listener	   = {};
 		editor_world_handle_t					 _edit_world			   = {};
 		ui::widget_id_t							 _scroll_area			   = NULL_WIDGET;

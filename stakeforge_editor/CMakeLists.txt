@@ -32,7 +32,6 @@ file(GLOB SOURCES
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets/*/*.cpp
-${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets_v2/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/commands/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/plugin/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/world/*.cpp
@@ -49,7 +48,6 @@ file(GLOB HEADERS
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets/*/*.hpp
-${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets_v2/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/commands/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/plugin/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/world/*.hpp

@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_audio_viewer.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_audio.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
@@ -148,7 +148,7 @@ namespace sfg
 	{
 		clear_audio();
 
-		const editor_asset_v2_t* asset = editor_asset_manager_v2_t::get().find_asset(audio_id);
+		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(audio_id);
 
 		if (asset == nullptr || asset->descriptor != "audio"_hs)
 			return;

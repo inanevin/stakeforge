@@ -20,7 +20,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/ui/widgets/inspector/editor_widget_inspector.hpp"
-#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/world/editor_world_edit_context.hpp"
 #include "editor/editor_surface_controller.hpp"
@@ -315,20 +314,10 @@ namespace sfg
 		for (size_t entity_index = 0; entity_index < panel._display_entities.size(); ++entity_index)
 		{
 			const component_skinned_mesh_renderer_t* renderer = table.find_as_const<component_skinned_mesh_renderer_t>(panel._display_entities[entity_index]);
-			const editor_asset_t*					 asset	  = renderer == nullptr ? nullptr : editor_asset_manager_t::get().find_asset(renderer->skeleton);
+			skeleton_def_t							 skeleton = {};
 
-			if (asset == nullptr || asset->asset_type != editor_asset_type_e::skeleton || asset->embedded_source.empty())
+			if (renderer == nullptr || !editor_asset_manager_t::get().load_skeleton_def(renderer->skeleton, skeleton))
 			{
-				panel._mask_dropdown_names.resize(0);
-				break;
-			}
-
-			skeleton_def_t skeleton = {};
-			nlohmann::json source	= {};
-
-			if (!editor_asset_io_t::parse_embedded_source_json(*asset, source) || !reflection_registry_t::get().type_from_json(type_id_t<skeleton_def_t>::value, &skeleton, nullptr, source))
-			{
-				SFG_ERR("failed to read skeleton masks for inspector");
 				panel._mask_dropdown_names.resize(0);
 				break;
 			}

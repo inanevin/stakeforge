@@ -26,12 +26,11 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include <sfg/core/common/type_id.hpp>
 #include <sfg/core/data/string.hpp>
-#include <sfg/core/data/vector.hpp>
 #include <sfg/core/runtime/resources/texture_compression.hpp>
 
 namespace sfg
 {
-	struct editor_asset_t;
+	struct editor_asset_import_callbacks_t;
 	struct editor_asset_import_context_t;
 
 	enum class glb_axis_e : u8
@@ -70,7 +69,9 @@ namespace sfg
 		editor_glb_importer_t(const editor_glb_importer_t&)			   = delete;
 		editor_glb_importer_t& operator=(const editor_glb_importer_t&) = delete;
 
-		static bool import_glb(const char* target_directory, const char* source_full_path, const glb_cook_config_t& cook_config, const editor_asset_import_context_t& context, vector_t<editor_asset_t>& out_assets, vector_t<string_t>& out_asset_paths);
+		static bool validate_import_options(const void* options, string_t& out_error_title, string_t& out_error_message, void* user_data);
+		static bool custom_import(const editor_asset_import_context_t& context);
+		static bool import_glb(const string_t& assets_path, const char* target_directory, const char* source_full_path, const char* default_lit_shader_source_path, const glb_cook_config_t& cook_config, const editor_asset_import_callbacks_t& callbacks);
 	};
 
 	SFG_DEFINE_TYPE_ID(glb_axis_e);
@@ -85,5 +86,4 @@ namespace sfg
 	{
 		glb_cook_config_reflection_t();
 	};
-
 }

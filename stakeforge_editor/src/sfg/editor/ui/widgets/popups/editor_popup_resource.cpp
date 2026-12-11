@@ -26,7 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/ui/widgets/editor_widget_thumbnail.hpp"
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/frame_string.hpp>
@@ -162,15 +162,15 @@ namespace sfg
 	{
 		_items.resize(0);
 
-		const editor_asset_manager_v2_t& asset_manager		 = editor_asset_manager_v2_t::get();
-		const sid_t						 expected_descriptor = editor_asset_descriptor_from_type(_config.asset_type);
+		const editor_asset_manager_t& asset_manager		  = editor_asset_manager_t::get();
+		const sid_t					  expected_descriptor = _config.asset_type;
 
 		_items.reserve(asset_manager.get_assets().size() + 1);
 		_items.push_back({.name = "None", .guid = NULL_SID});
 
 		for (const auto& pair : asset_manager.get_assets())
 		{
-			const editor_asset_v2_t& asset = pair.second;
+			const editor_asset_t& asset = pair.second;
 
 			if (_config.allow_any_resource_type)
 			{

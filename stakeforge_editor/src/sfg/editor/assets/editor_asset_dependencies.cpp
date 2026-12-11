@@ -21,9 +21,9 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/editor_asset_dependencies.hpp"
-#include "editor/assets/editor_asset.hpp"
-#include "editor/assets/editor_asset_io.hpp"
+#include "editor/assets/editor_asset_descriptions.hpp"
 
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/animation_library_def.hpp>
@@ -145,91 +145,109 @@ namespace sfg
 
 			fetch_component_dependencies(entity_group_json.value<nlohmann::json>("components", nlohmann::json::array()), out_dependencies);
 		}
+
+		bool fetch_dependencies_by_descriptor(sid_t descriptor, const nlohmann::json& embedded_source, vector_t<editor_asset_dependency_t>& out_dependencies)
+		{
+			if (descriptor == "material"_hs)
+			{
+				if (!embedded_source.is_object())
+					return false;
+
+				material_def_t material = {};
+				embedded_source.get_to(material);
+
+				out_dependencies.reserve(out_dependencies.size() + material.textures.size() + material.samplers.size() + 1);
+				append_dependency(material.shader, resource_type_e::shader, out_dependencies);
+
+				for (const material_texture_value_t& texture : material.textures)
+					append_dependency(texture.texture, shader_texture_type_to_resource_type(texture.type), out_dependencies);
+
+				for (const material_sampler_value_t& sampler : material.samplers)
+					append_dependency(sampler.sampler, resource_type_e::texture_sampler, out_dependencies);
+
+				return true;
+			}
+
+			if (descriptor == "animation_library"_hs)
+			{
+				animation_library_def_t library = {};
+
+				if (!reflection_registry_t::get().type_from_json(type_id_t<animation_library_def_t>::value, &library, nullptr, embedded_source))
+					return false;
+
+				append_dependency(library.skeleton, resource_type_e::skeleton, out_dependencies);
+
+				for (size_t layer_index = 0; layer_index < library.layer_count; ++layer_index)
+				{
+					const animation_library_layer_def_t& layer = library.layers[layer_index];
+
+					for (const animation_library_state_def_t& state : layer.states)
+					{
+						for (size_t clip_index = 0; clip_index < state.clip_count; ++clip_index)
+							append_dependency(state.clips[clip_index].animation_clip, resource_type_e::animation, out_dependencies);
+					}
+				}
+
+				return true;
+			}
+
+			if (descriptor == "ragdoll"_hs)
+			{
+				if (!embedded_source.is_object())
+					return false;
+
+				ragdoll_def_t ragdoll = {};
+
+				if (!reflection_registry_t::get().type_from_json(type_id_t<ragdoll_def_t>::value, &ragdoll, nullptr, embedded_source))
+					return false;
+
+				append_dependency(ragdoll.target_skeleton, resource_type_e::skeleton, out_dependencies);
+				append_dependency(ragdoll.physical_material, resource_type_e::physical_material, out_dependencies);
+				return true;
+			}
+
+			if (descriptor == "prefab"_hs)
+			{
+				if (!embedded_source.is_object())
+					return false;
+
+				fetch_entity_group_dependencies(embedded_source, out_dependencies);
+				return true;
+			}
+
+			if (descriptor == "world"_hs)
+			{
+				if (!embedded_source.is_object())
+					return false;
+
+				const nlohmann::json root_entities_json = embedded_source.value<nlohmann::json>("root_entities", nlohmann::json::array());
+
+				if (!root_entities_json.is_array())
+					return false;
+
+				for (const nlohmann::json& root_entity_json : root_entities_json)
+					fetch_entity_group_dependencies(root_entity_json, out_dependencies);
+
+				return true;
+			}
+
+			return true;
+		}
 	}
 
 	bool editor_asset_dependencies_t::fetch_dependencies(const editor_asset_t& asset, vector_t<editor_asset_dependency_t>& out_dependencies)
 	{
-		nlohmann::json embedded_source = {};
+		if (asset.descriptor != "material"_hs && asset.descriptor != "animation_library"_hs && asset.descriptor != "ragdoll"_hs && asset.descriptor != "prefab"_hs && asset.descriptor != "world"_hs)
+			return true;
 
-		if (!editor_asset_io_t::parse_embedded_source_json(asset, embedded_source))
+		if (asset.embedded_source.empty())
 			return false;
 
-		switch (asset.asset_type)
-		{
-		case editor_asset_type_e::material: {
-			if (!embedded_source.is_object())
-				return false;
+		const nlohmann::json embedded_source = nlohmann::json::parse(asset.embedded_source, nullptr, false);
 
-			material_def_t material = {};
-			embedded_source.get_to(material);
+		if (embedded_source.is_discarded())
+			return false;
 
-			out_dependencies.reserve(out_dependencies.size() + material.textures.size() + material.samplers.size() + 1);
-			append_dependency(material.shader, resource_type_e::shader, out_dependencies);
-
-			for (const material_texture_value_t& texture : material.textures)
-				append_dependency(texture.texture, shader_texture_type_to_resource_type(texture.type), out_dependencies);
-
-			for (const material_sampler_value_t& sampler : material.samplers)
-				append_dependency(sampler.sampler, resource_type_e::texture_sampler, out_dependencies);
-
-			break;
-		}
-		case editor_asset_type_e::animation_library: {
-			animation_library_def_t library = {};
-
-			if (!reflection_registry_t::get().type_from_json(type_id_t<animation_library_def_t>::value, &library, nullptr, embedded_source))
-				return false;
-
-			append_dependency(library.skeleton, resource_type_e::skeleton, out_dependencies);
-
-			for (size_t layer_index = 0; layer_index < library.layer_count; ++layer_index)
-			{
-				const animation_library_layer_def_t& layer = library.layers[layer_index];
-
-				for (const animation_library_state_def_t& state : layer.states)
-					for (size_t clip_index = 0; clip_index < state.clip_count; ++clip_index)
-						append_dependency(state.clips[clip_index].animation_clip, resource_type_e::animation, out_dependencies);
-			}
-
-			break;
-		}
-		case editor_asset_type_e::ragdoll: {
-			if (!embedded_source.is_object())
-				return false;
-
-			ragdoll_def_t ragdoll = {};
-
-			if (!reflection_registry_t::get().type_from_json(type_id_t<ragdoll_def_t>::value, &ragdoll, nullptr, embedded_source))
-				return false;
-
-			append_dependency(ragdoll.target_skeleton, resource_type_e::skeleton, out_dependencies);
-			append_dependency(ragdoll.physical_material, resource_type_e::physical_material, out_dependencies);
-			break;
-		}
-		case editor_asset_type_e::prefab:
-			if (!embedded_source.is_object())
-				return false;
-
-			fetch_entity_group_dependencies(embedded_source, out_dependencies);
-			break;
-		case editor_asset_type_e::world: {
-			if (!embedded_source.is_object())
-				return false;
-
-			const nlohmann::json root_entities_json = embedded_source.value<nlohmann::json>("root_entities", nlohmann::json::array());
-
-			if (!root_entities_json.is_array())
-				return false;
-
-			for (const nlohmann::json& root_entity_json : root_entities_json)
-				fetch_entity_group_dependencies(root_entity_json, out_dependencies);
-
-			break;
-		}
-		default:
-			break;
-		}
-
-		return true;
+		return fetch_dependencies_by_descriptor(asset.descriptor, embedded_source, out_dependencies);
 	}
 }

@@ -30,8 +30,6 @@ namespace sfg
 		{
 		case editor_panel_type_e::entities:
 			return "Entities";
-		case editor_panel_type_e::assets:
-			return "Assets";
 		case editor_panel_type_e::log:
 			return "Log";
 		case editor_panel_type_e::world:
@@ -44,16 +42,14 @@ namespace sfg
 			return "Resources";
 		case editor_panel_type_e::project_settings:
 			return "Project Settings";
-		case editor_panel_type_e::mesh_viewer:
-			return "Mesh Viewer";
 		case editor_panel_type_e::skeleton_viewer:
 			return "Skeleton Viewer";
 		case editor_panel_type_e::ragdoll_viewer:
 			return "Ragdoll Viewer";
 		case editor_panel_type_e::animation_library:
 			return "Animation Library";
-		case editor_panel_type_e::assets_v2:
-			return "Assets V2";
+		case editor_panel_type_e::assets:
+			return "Assets";
 		default:
 			return "";
 		}

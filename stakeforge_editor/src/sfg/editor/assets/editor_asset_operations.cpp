@@ -20,8 +20,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#include "editor/assets_v2/editor_asset_operations.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_operations.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
 
@@ -42,7 +42,7 @@ namespace sfg
 {
 	namespace
 	{
-		constexpr u32 ASSET_V2_ACTION_LISTENER_MAX = 64;
+		constexpr u32 ASSET_ACTION_LISTENER_MAX = 64;
 
 		string_t make_relative_entry_path(const string_t& assets_path, const std::filesystem::path& entry_path)
 		{
@@ -129,7 +129,7 @@ namespace sfg
 			out_path += ".sfg_bin";
 		}
 
-		bool write_asset_v2_file(const char* full_path, const editor_asset_v2_t& asset)
+		bool write_asset_file(const char* full_path, const editor_asset_t& asset)
 		{
 			try
 			{
@@ -140,13 +140,12 @@ namespace sfg
 			}
 			catch (const nlohmann::json::exception& error)
 			{
-				SFG_ERR("failed to serialize v2 asset {0}: {1}", full_path, error.what());
+				SFG_ERR("failed to serialize asset {0}: {1}", full_path, error.what());
 				return false;
 			}
 		}
 
-		void collect_unique_root_folder_paths(
-			const hash_map_t<sid_t, editor_asset_folder_v2_t>& table_folders, span_t<const sid_t> folder_guids, sid_t skip_parent_guid, bool use_skip_parent, frame_vector_t<string_t>& out_root_paths, bool& out_had_engine_folder)
+		void collect_unique_root_folder_paths(const hash_map_t<sid_t, editor_asset_folder_t>& table_folders, span_t<const sid_t> folder_guids, sid_t skip_parent_guid, bool use_skip_parent, frame_vector_t<string_t>& out_root_paths, bool& out_had_engine_folder)
 		{
 			out_had_engine_folder = false;
 
@@ -238,10 +237,10 @@ namespace sfg
 		}
 	}
 
-	void editor_asset_operations_t::init(editor_asset_manager_v2_t& manager)
+	void editor_asset_operations_t::init(editor_asset_manager_t& manager)
 	{
 		_manager = &manager;
-		_action_listeners.init(ASSET_V2_ACTION_LISTENER_MAX);
+		_action_listeners.init(ASSET_ACTION_LISTENER_MAX);
 	}
 
 	void editor_asset_operations_t::uninit()
@@ -367,7 +366,7 @@ namespace sfg
 
 		for (const auto& pair : _manager->_table_descriptors)
 		{
-			const editor_asset_descriptor_v2_t& descriptor = pair.second;
+			const editor_asset_descriptor_t& descriptor = pair.second;
 
 			if (!descriptor.file_source || descriptor.extension[0] == '\0')
 				continue;
@@ -509,11 +508,11 @@ namespace sfg
 
 			if (doc.is_discarded())
 			{
-				SFG_ERR("failed to parse v2 asset {0}", full_path);
+				SFG_ERR("failed to parse asset {0}", full_path);
 				return;
 			}
 
-			editor_asset_v2_t asset = {};
+			editor_asset_t asset = {};
 
 			try
 			{
@@ -521,13 +520,13 @@ namespace sfg
 			}
 			catch (const nlohmann::json::exception& error)
 			{
-				SFG_ERR("failed to deserialize v2 asset {0}: {1}", full_path, error.what());
+				SFG_ERR("failed to deserialize asset {0}: {1}", full_path, error.what());
 				return;
 			}
 
 			if (asset.guid == NULL_SID)
 			{
-				SFG_ERR("v2 asset {0} has an invalid guid", full_path);
+				SFG_ERR("asset {0} has an invalid guid", full_path);
 				return;
 			}
 
@@ -597,7 +596,7 @@ namespace sfg
 		}
 	}
 
-	bool editor_asset_operations_t::is_source_protected(const editor_asset_source_v2_t& source) const
+	bool editor_asset_operations_t::is_source_protected(const editor_asset_source_t& source) const
 	{
 		SFG_ASSERT(_manager != nullptr);
 
@@ -666,39 +665,39 @@ namespace sfg
 		return guid;
 	}
 
-	void editor_asset_operations_t::on_assets_action(editor_asset_action_v2_e action, span_t<const sid_t> asset_guids)
+	void editor_asset_operations_t::on_assets_action(editor_asset_action_e action, span_t<const sid_t> asset_guids)
 	{
 		SFG_ASSERT(_manager != nullptr);
 
 		for (auto it = _action_listeners.begin_handle(); it != _action_listeners.end_handle(); ++it)
 		{
-			const editor_asset_action_listener_v2_handle_t handle	= *it;
-			const editor_asset_action_listener_v2_t&	   listener = _action_listeners.get(handle);
+			const editor_asset_action_listener_handle_t handle	 = *it;
+			const editor_asset_action_listener_t&		listener = _action_listeners.get(handle);
 
 			if (listener.on_assets_action != nullptr)
 				listener.on_assets_action(*_manager, action, asset_guids, listener.user_data);
 		}
 	}
 
-	editor_asset_action_listener_v2_handle_t editor_asset_operations_t::add_action_listener(editor_asset_action_listener_v2_fn on_assets_action, void* user_data)
+	editor_asset_action_listener_handle_t editor_asset_operations_t::add_action_listener(editor_asset_action_listener_fn on_assets_action, void* user_data)
 	{
 		SFG_ASSERT(on_assets_action != nullptr);
 
-		const editor_asset_action_listener_v2_handle_t handle	= _action_listeners.emplace();
-		editor_asset_action_listener_v2_t&			   listener = _action_listeners.get(handle);
-		listener.on_assets_action								= on_assets_action;
-		listener.user_data										= user_data;
+		const editor_asset_action_listener_handle_t handle	 = _action_listeners.emplace();
+		editor_asset_action_listener_t&				listener = _action_listeners.get(handle);
+		listener.on_assets_action							 = on_assets_action;
+		listener.user_data									 = user_data;
 
 		return handle;
 	}
 
-	void editor_asset_operations_t::remove_action_listener(editor_asset_action_listener_v2_handle_t handle)
+	void editor_asset_operations_t::remove_action_listener(editor_asset_action_listener_handle_t handle)
 	{
 		if (_action_listeners.is_valid(handle))
 			_action_listeners.remove(handle);
 	}
 
-	void editor_asset_operations_t::notify_assets_action(editor_asset_action_v2_e action, span_t<const sid_t> asset_guids)
+	void editor_asset_operations_t::notify_assets_action(editor_asset_action_e action, span_t<const sid_t> asset_guids)
 	{
 		on_assets_action(action, asset_guids);
 	}
@@ -739,18 +738,18 @@ namespace sfg
 
 		if (file_system_t::exists(folder_full.c_str()))
 		{
-			SFG_ERR("cannot create v2 folder, path already exists: {0}", folder_full);
+			SFG_ERR("cannot create folder, path already exists: {0}", folder_full);
 			return false;
 		}
 
 		if (!file_system_t::ensure_directory(folder_full.c_str()))
 		{
-			SFG_ERR("failed to create v2 folder: {0}", folder_full);
+			SFG_ERR("failed to create folder: {0}", folder_full);
 			return false;
 		}
 
 		const sid_t folder_guid = TO_SID(folder_rel);
-		_manager->_table_folders.emplace(folder_guid, editor_asset_folder_v2_t{.relative_path = std::move(folder_rel), .parent_folder_guid = parent_folder_guid, .is_engine_asset = false});
+		_manager->_table_folders.emplace(folder_guid, editor_asset_folder_t{.relative_path = std::move(folder_rel), .parent_folder_guid = parent_folder_guid, .is_engine_asset = false});
 
 		if (out_guid != nullptr)
 			*out_guid = folder_guid;
@@ -758,7 +757,7 @@ namespace sfg
 		return true;
 	}
 
-	bool editor_asset_operations_t::create_asset(const editor_asset_create_v2_desc_t& desc, sid_t* out_guid)
+	bool editor_asset_operations_t::create_asset(const editor_asset_create_desc_t& desc, sid_t* out_guid)
 	{
 		SFG_ASSERT(_manager != nullptr);
 
@@ -803,7 +802,7 @@ namespace sfg
 
 		if (!desc.allow_overwrite && file_exists)
 		{
-			SFG_ERR("cannot create v2 asset, file already exists: {0}", asset_full);
+			SFG_ERR("cannot create asset, file already exists: {0}", asset_full);
 			return false;
 		}
 
@@ -829,7 +828,7 @@ namespace sfg
 
 				if (!existing_doc.is_discarded())
 				{
-					editor_asset_v2_t existing_asset = {};
+					editor_asset_t existing_asset = {};
 
 					try
 					{
@@ -869,7 +868,7 @@ namespace sfg
 		{
 			if (desc.source_extension == nullptr || desc.source_extension[0] == '\0' || !file_system_t::exists(desc.source_template_full_path))
 			{
-				SFG_ERR("cannot create v2 asset, source template missing: {0}", desc.source_template_full_path);
+				SFG_ERR("cannot create asset, source template missing: {0}", desc.source_template_full_path);
 				return false;
 			}
 
@@ -911,7 +910,7 @@ namespace sfg
 
 			if (!file_system_t::copy_file(desc.source_template_full_path, copied_source_full.c_str()))
 			{
-				SFG_ERR("failed to copy v2 asset source template {0} to {1}", desc.source_template_full_path, copied_source_full);
+				SFG_ERR("failed to copy asset source template {0} to {1}", desc.source_template_full_path, copied_source_full);
 				return false;
 			}
 
@@ -931,7 +930,7 @@ namespace sfg
 		const sid_t resolved_guid			= desc.guid != NULL_SID ? desc.guid : (existing_guid != NULL_SID ? existing_guid : generate_unique_guid());
 		const sid_t resolved_thumbnail_guid = (existing_thumbnail_guid != NULL_SID && existing_thumbnail_guid != resolved_guid) ? existing_thumbnail_guid : generate_unique_guid(resolved_guid);
 
-		editor_asset_v2_t asset			 = {};
+		editor_asset_t asset			 = {};
 		asset.guid						 = resolved_guid;
 		asset.thumbnail_guid			 = resolved_thumbnail_guid;
 		asset.source_guid				 = source_guid;
@@ -944,7 +943,7 @@ namespace sfg
 		asset.runtime.fingerprint		 = 0;
 		asset.runtime.is_engine_asset	 = false;
 
-		if (!write_asset_v2_file(asset_full.c_str(), asset))
+		if (!write_asset_file(asset_full.c_str(), asset))
 		{
 			if (copied_source)
 			{
@@ -973,7 +972,7 @@ namespace sfg
 		if (out_guid != nullptr)
 			*out_guid = created_guid;
 
-		on_assets_action(editor_asset_action_v2_e::created, {.data = &created_guid, .size = 1});
+		on_assets_action(editor_asset_action_e::created, {.data = &created_guid, .size = 1});
 		enqueue_cook_for_cookable({.data = &created_guid, .size = 1});
 
 		return true;
@@ -1015,7 +1014,7 @@ namespace sfg
 			if (asset_it == _manager->_table_assets.end())
 				continue;
 
-			const editor_asset_v2_t& asset = asset_it->second;
+			const editor_asset_t& asset = asset_it->second;
 
 			if (asset.runtime.is_engine_asset)
 			{
@@ -1031,7 +1030,7 @@ namespace sfg
 
 				if (file_system_t::exists(full_path.c_str()) && file_system_t::delete_file(full_path.c_str()))
 				{
-					SFG_ERR("failed to delete v2 asset file {0}", full_path);
+					SFG_ERR("failed to delete asset file {0}", full_path);
 					all_deleted = false;
 					continue;
 				}
@@ -1043,7 +1042,7 @@ namespace sfg
 		if (deleted_guids.empty())
 			return all_deleted;
 
-		on_assets_action(editor_asset_action_v2_e::deleted, {.data = deleted_guids.data(), .size = deleted_guids.size()});
+		on_assets_action(editor_asset_action_e::deleted, {.data = deleted_guids.data(), .size = deleted_guids.size()});
 
 		frame_vector_t<sid_t> candidate_sources = {};
 		candidate_sources.reserve(deleted_guids.size());
@@ -1055,7 +1054,7 @@ namespace sfg
 			if (asset_it == _manager->_table_assets.end())
 				continue;
 
-			const editor_asset_v2_t& asset = asset_it->second;
+			const editor_asset_t& asset = asset_it->second;
 
 			if (!cache_path.empty())
 			{
@@ -1063,7 +1062,7 @@ namespace sfg
 
 				if (file_system_t::exists(full_path.c_str()) && file_system_t::delete_file(full_path.c_str()))
 				{
-					SFG_ERR("failed to delete v2 asset cache {0}", full_path);
+					SFG_ERR("failed to delete asset cache {0}", full_path);
 					all_deleted = false;
 				}
 
@@ -1073,7 +1072,7 @@ namespace sfg
 
 					if (file_system_t::exists(full_path.c_str()) && file_system_t::delete_file(full_path.c_str()))
 					{
-						SFG_ERR("failed to delete v2 asset thumbnail cache {0}", full_path);
+						SFG_ERR("failed to delete asset thumbnail cache {0}", full_path);
 						all_deleted = false;
 					}
 				}
@@ -1103,7 +1102,7 @@ namespace sfg
 
 			if (file_system_t::exists(full_path.c_str()) && file_system_t::delete_file(full_path.c_str()))
 			{
-				SFG_ERR("failed to delete v2 source file {0}", full_path);
+				SFG_ERR("failed to delete source file {0}", full_path);
 				all_deleted = false;
 				continue;
 			}
@@ -1168,7 +1167,7 @@ namespace sfg
 			if (asset_it == _manager->_table_assets.end())
 				continue;
 
-			editor_asset_v2_t& asset = asset_it->second;
+			editor_asset_t& asset = asset_it->second;
 
 			if (asset.runtime.is_engine_asset)
 			{
@@ -1196,7 +1195,7 @@ namespace sfg
 
 			if (file_system_t::exists(new_full_path.c_str()))
 			{
-				SFG_ERR("cannot move v2 asset {0}, destination already exists: {1}", old_full_path, new_full_path);
+				SFG_ERR("cannot move asset {0}, destination already exists: {1}", old_full_path, new_full_path);
 				all_moved = false;
 				continue;
 			}
@@ -1206,7 +1205,7 @@ namespace sfg
 
 			if (ec)
 			{
-				SFG_ERR("failed to move v2 asset {0} to {1}: {2}", old_full_path, new_full_path, ec.message());
+				SFG_ERR("failed to move asset {0} to {1}: {2}", old_full_path, new_full_path, ec.message());
 				all_moved = false;
 				continue;
 			}
@@ -1217,9 +1216,73 @@ namespace sfg
 		}
 
 		if (!moved_guids.empty())
-			on_assets_action(editor_asset_action_v2_e::moved, {.data = moved_guids.data(), .size = moved_guids.size()});
+			on_assets_action(editor_asset_action_e::moved, {.data = moved_guids.data(), .size = moved_guids.size()});
 
 		return all_moved;
+	}
+
+	bool editor_asset_operations_t::rename_asset(sid_t asset_guid, const char* new_name)
+	{
+		SFG_ASSERT(_manager != nullptr);
+
+		if (asset_guid == NULL_SID || !editor_directories_t::is_valid_asset_name(new_name))
+			return false;
+
+		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
+
+		if (assets_path.empty())
+			return false;
+
+		const auto asset_it = _manager->_table_assets.find(asset_guid);
+
+		if (asset_it == _manager->_table_assets.end())
+			return false;
+
+		editor_asset_t& asset = asset_it->second;
+
+		if (asset.runtime.is_engine_asset || asset.runtime.relative_path.empty())
+		{
+			SFG_WARN("cannot rename read-only engine asset {0}", asset_guid);
+			return false;
+		}
+
+		string_t	 new_rel = {};
+		const size_t slash	 = asset.runtime.relative_path.rfind('/');
+
+		if (slash != string_t::npos)
+			new_rel.assign(asset.runtime.relative_path.data(), slash + 1);
+
+		new_rel += new_name;
+		new_rel += ".sfg_asset";
+
+		if (new_rel == asset.runtime.relative_path)
+			return true;
+
+		string_t old_full_path = assets_path;
+		old_full_path += asset.runtime.relative_path;
+
+		string_t new_full_path = assets_path;
+		new_full_path += new_rel;
+
+		if (file_system_t::exists(new_full_path.c_str()))
+		{
+			SFG_ERR("cannot rename asset {0}, destination already exists: {1}", old_full_path, new_full_path);
+			return false;
+		}
+
+		std::error_code ec = {};
+		std::filesystem::rename(old_full_path.c_str(), new_full_path.c_str(), ec);
+
+		if (ec)
+		{
+			SFG_ERR("failed to rename asset {0} to {1}: {2}", old_full_path, new_full_path, ec.message());
+			return false;
+		}
+
+		asset.runtime.relative_path = std::move(new_rel);
+		on_assets_action(editor_asset_action_e::moved, {.data = &asset_guid, .size = 1});
+
+		return true;
 	}
 
 	bool editor_asset_operations_t::duplicate_assets(span_t<const sid_t> asset_guids)
@@ -1271,7 +1334,7 @@ namespace sfg
 
 			if (duplicated_full_path.empty())
 			{
-				SFG_ERR("failed to duplicate v2 asset file {0}", old_full_path);
+				SFG_ERR("failed to duplicate asset file {0}", old_full_path);
 				all_duplicated = false;
 				continue;
 			}
@@ -1279,7 +1342,7 @@ namespace sfg
 			file_system_t::fix_path(duplicated_full_path);
 			string_t duplicated_rel = make_relative_entry_path(assets_path, duplicated_full_path);
 
-			editor_asset_v2_t duplicated_asset			= asset_it->second;
+			editor_asset_t duplicated_asset				= asset_it->second;
 			duplicated_asset.guid						= generate_unique_guid();
 			duplicated_asset.thumbnail_guid				= generate_unique_guid(duplicated_asset.guid);
 			duplicated_asset.runtime.relative_path		= std::move(duplicated_rel);
@@ -1287,7 +1350,7 @@ namespace sfg
 			duplicated_asset.runtime.fingerprint		= 0;
 			duplicated_asset.runtime.is_engine_asset	= false;
 
-			if (!write_asset_v2_file(duplicated_full_path.c_str(), duplicated_asset))
+			if (!write_asset_file(duplicated_full_path.c_str(), duplicated_asset))
 			{
 				if (file_system_t::exists(duplicated_full_path.c_str()))
 					file_system_t::delete_file(duplicated_full_path.c_str());
@@ -1303,7 +1366,7 @@ namespace sfg
 
 		if (!duplicated_guids.empty())
 		{
-			on_assets_action(editor_asset_action_v2_e::duplicated, {.data = duplicated_guids.data(), .size = duplicated_guids.size()});
+			on_assets_action(editor_asset_action_e::duplicated, {.data = duplicated_guids.data(), .size = duplicated_guids.size()});
 			enqueue_cook_for_cookable({.data = duplicated_guids.data(), .size = duplicated_guids.size()});
 		}
 
@@ -1362,7 +1425,7 @@ namespace sfg
 
 			if (file_system_t::exists(full_path.c_str()) && !file_system_t::delete_directory(full_path.c_str()))
 			{
-				SFG_ERR("failed to delete v2 folder {0}", full_path);
+				SFG_ERR("failed to delete folder {0}", full_path);
 				all_deleted = false;
 				continue;
 			}
@@ -1450,7 +1513,7 @@ namespace sfg
 		{
 			if (!target_folder_rel.empty() && is_same_or_descendant_path(target_folder_rel, old_prefix))
 			{
-				SFG_ERR("cannot move v2 folder {0} into itself or a descendant {1}", old_prefix, target_folder_rel);
+				SFG_ERR("cannot move folder {0} into itself or a descendant {1}", old_prefix, target_folder_rel);
 				all_moved = false;
 				continue;
 			}
@@ -1471,7 +1534,7 @@ namespace sfg
 
 			if (file_system_t::exists(new_full_path.c_str()))
 			{
-				SFG_ERR("cannot move v2 folder {0}, destination already exists: {1}", old_full_path, new_full_path);
+				SFG_ERR("cannot move folder {0}, destination already exists: {1}", old_full_path, new_full_path);
 				all_moved = false;
 				continue;
 			}
@@ -1481,7 +1544,7 @@ namespace sfg
 
 			if (ec)
 			{
-				SFG_ERR("failed to move v2 folder {0} to {1}: {2}", old_full_path, new_full_path, ec.message());
+				SFG_ERR("failed to move folder {0} to {1}: {2}", old_full_path, new_full_path, ec.message());
 				all_moved = false;
 				continue;
 			}
@@ -1505,7 +1568,7 @@ namespace sfg
 			}
 
 			for (moved_folder_entry_t& entry : updated_folders)
-				_manager->_table_folders.emplace(entry.guid, editor_asset_folder_v2_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .is_engine_asset = false});
+				_manager->_table_folders.emplace(entry.guid, editor_asset_folder_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .is_engine_asset = false});
 
 			frame_vector_t<moved_source_entry_t> updated_sources = {};
 
@@ -1526,11 +1589,11 @@ namespace sfg
 			}
 
 			for (moved_source_entry_t& entry : updated_sources)
-				_manager->_table_sources.emplace(entry.new_guid, editor_asset_source_v2_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .ref_count = entry.ref_count, .is_engine_asset = false});
+				_manager->_table_sources.emplace(entry.new_guid, editor_asset_source_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .ref_count = entry.ref_count, .is_engine_asset = false});
 
 			for (auto& pair : _manager->_table_assets)
 			{
-				editor_asset_v2_t& asset = pair.second;
+				editor_asset_t& asset = pair.second;
 
 				if (asset.runtime.is_engine_asset)
 					continue;
@@ -1567,16 +1630,185 @@ namespace sfg
 					new_full_path = assets_path;
 					new_full_path += asset.runtime.relative_path;
 
-					if (!write_asset_v2_file(new_full_path.c_str(), asset))
+					if (!write_asset_file(new_full_path.c_str(), asset))
 						all_moved = false;
 				}
 			}
 		}
 
 		if (!moved_asset_guids.empty())
-			on_assets_action(editor_asset_action_v2_e::moved, {.data = moved_asset_guids.data(), .size = moved_asset_guids.size()});
+			on_assets_action(editor_asset_action_e::moved, {.data = moved_asset_guids.data(), .size = moved_asset_guids.size()});
 
 		return all_moved;
+	}
+
+	bool editor_asset_operations_t::rename_folder(sid_t folder_guid, const char* new_name, sid_t* out_new_folder_guid)
+	{
+		SFG_ASSERT(_manager != nullptr);
+
+		if (folder_guid == NULL_SID || !editor_directories_t::is_valid_asset_name(new_name))
+			return false;
+
+		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
+
+		if (assets_path.empty())
+			return false;
+
+		const auto folder_it = _manager->_table_folders.find(folder_guid);
+
+		if (folder_it == _manager->_table_folders.end() || folder_it->second.is_engine_asset || folder_it->second.relative_path.empty())
+			return false;
+
+		const string_t old_prefix = folder_it->second.relative_path;
+		string_t	   new_prefix = {};
+		const size_t   slash	  = old_prefix.rfind('/');
+
+		if (slash != string_t::npos)
+			new_prefix.assign(old_prefix.data(), slash + 1);
+
+		new_prefix += new_name;
+
+		if (new_prefix == old_prefix)
+		{
+			if (out_new_folder_guid != nullptr)
+				*out_new_folder_guid = folder_guid;
+
+			return true;
+		}
+
+		string_t old_full_path = assets_path;
+		old_full_path += old_prefix;
+
+		string_t new_full_path = assets_path;
+		new_full_path += new_prefix;
+
+		if (file_system_t::exists(new_full_path.c_str()))
+		{
+			SFG_ERR("cannot rename folder {0}, destination already exists: {1}", old_full_path, new_full_path);
+			return false;
+		}
+
+		std::error_code ec = {};
+		std::filesystem::rename(old_full_path.c_str(), new_full_path.c_str(), ec);
+
+		if (ec)
+		{
+			SFG_ERR("failed to rename folder {0} to {1}: {2}", old_full_path, new_full_path, ec.message());
+			return false;
+		}
+
+		struct renamed_folder_entry_t
+		{
+			string_t relative_path = {};
+			sid_t	 guid		   = NULL_SID;
+			sid_t	 parent_guid   = NULL_SID;
+		};
+
+		struct renamed_source_entry_t
+		{
+			string_t relative_path = {};
+			sid_t	 old_guid	   = NULL_SID;
+			sid_t	 new_guid	   = NULL_SID;
+			sid_t	 parent_guid   = NULL_SID;
+			u32		 ref_count	   = 0;
+		};
+
+		frame_vector_t<renamed_folder_entry_t> updated_folders = {};
+
+		for (auto it = _manager->_table_folders.begin(); it != _manager->_table_folders.end();)
+		{
+			if (!it->second.is_engine_asset && is_same_or_descendant_path(it->second.relative_path, old_prefix))
+			{
+				string_t updated_rel = new_prefix;
+				updated_rel += it->second.relative_path.substr(old_prefix.size());
+
+				const sid_t new_guid	= TO_SID(updated_rel);
+				const sid_t parent_guid = compute_parent_folder_guid(updated_rel);
+				updated_folders.push_back({.relative_path = std::move(updated_rel), .guid = new_guid, .parent_guid = parent_guid});
+				it = _manager->_table_folders.erase(it);
+			}
+			else
+				++it;
+		}
+
+		for (renamed_folder_entry_t& entry : updated_folders)
+			_manager->_table_folders.emplace(entry.guid, editor_asset_folder_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .is_engine_asset = false});
+
+		frame_vector_t<renamed_source_entry_t> updated_sources = {};
+
+		for (auto it = _manager->_table_sources.begin(); it != _manager->_table_sources.end();)
+		{
+			if (!it->second.is_engine_asset && is_strict_descendant_path(it->second.relative_path, old_prefix))
+			{
+				string_t updated_rel = new_prefix;
+				updated_rel += it->second.relative_path.substr(old_prefix.size());
+
+				const sid_t new_guid	= TO_SID(updated_rel);
+				const sid_t parent_guid = compute_parent_folder_guid(updated_rel);
+				updated_sources.push_back({.relative_path = std::move(updated_rel), .old_guid = it->first, .new_guid = new_guid, .parent_guid = parent_guid, .ref_count = it->second.ref_count});
+				it = _manager->_table_sources.erase(it);
+			}
+			else
+				++it;
+		}
+
+		for (renamed_source_entry_t& entry : updated_sources)
+			_manager->_table_sources.emplace(entry.new_guid, editor_asset_source_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .ref_count = entry.ref_count, .is_engine_asset = false});
+
+		frame_vector_t<sid_t> moved_asset_guids = {};
+		bool				  all_updated		= true;
+
+		for (auto& pair : _manager->_table_assets)
+		{
+			editor_asset_t& asset = pair.second;
+
+			if (asset.runtime.is_engine_asset)
+				continue;
+
+			bool file_modified = false;
+
+			if (is_strict_descendant_path(asset.runtime.relative_path, old_prefix))
+			{
+				string_t updated_rel = new_prefix;
+				updated_rel += asset.runtime.relative_path.substr(old_prefix.size());
+
+				asset.runtime.relative_path		 = std::move(updated_rel);
+				asset.runtime.parent_folder_guid = compute_parent_folder_guid(asset.runtime.relative_path);
+
+				if (!contains_sid(moved_asset_guids, asset.guid))
+					moved_asset_guids.push_back(asset.guid);
+			}
+
+			if (asset.source_guid != NULL_SID)
+			{
+				for (const renamed_source_entry_t& renamed_source : updated_sources)
+				{
+					if (renamed_source.old_guid == asset.source_guid)
+					{
+						asset.source_guid = renamed_source.new_guid;
+						file_modified	  = true;
+						break;
+					}
+				}
+			}
+
+			if (file_modified)
+			{
+				new_full_path = assets_path;
+				new_full_path += asset.runtime.relative_path;
+
+				if (!write_asset_file(new_full_path.c_str(), asset))
+					all_updated = false;
+			}
+		}
+
+		if (out_new_folder_guid != nullptr)
+			*out_new_folder_guid = TO_SID(new_prefix);
+
+		if (!moved_asset_guids.empty())
+			on_assets_action(editor_asset_action_e::moved, {.data = moved_asset_guids.data(), .size = moved_asset_guids.size()});
+
+		return all_updated;
 	}
 
 	bool editor_asset_operations_t::duplicate_folders(span_t<const sid_t> folder_guids)
@@ -1628,7 +1860,7 @@ namespace sfg
 
 			if (duplicated_folder_full.empty())
 			{
-				SFG_ERR("failed to duplicate v2 folder {0}", old_full_path);
+				SFG_ERR("failed to duplicate folder {0}", old_full_path);
 				all_duplicated = false;
 				continue;
 			}
@@ -1652,7 +1884,7 @@ namespace sfg
 			}
 
 			for (duplicated_folder_entry_t& entry : duplicated_folders)
-				_manager->_table_folders.emplace(entry.guid, editor_asset_folder_v2_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .is_engine_asset = false});
+				_manager->_table_folders.emplace(entry.guid, editor_asset_folder_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .is_engine_asset = false});
 
 			frame_vector_t<duplicated_source_entry_t> duplicated_sources = {};
 
@@ -1670,9 +1902,9 @@ namespace sfg
 			}
 
 			for (duplicated_source_entry_t& entry : duplicated_sources)
-				_manager->_table_sources.emplace(entry.new_guid, editor_asset_source_v2_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .ref_count = 0, .is_engine_asset = false});
+				_manager->_table_sources.emplace(entry.new_guid, editor_asset_source_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .ref_count = 0, .is_engine_asset = false});
 
-			frame_vector_t<editor_asset_v2_t> source_assets = {};
+			frame_vector_t<editor_asset_t> source_assets = {};
 
 			for (const auto& pair : _manager->_table_assets)
 			{
@@ -1680,12 +1912,12 @@ namespace sfg
 					source_assets.push_back(pair.second);
 			}
 
-			for (const editor_asset_v2_t& source_asset : source_assets)
+			for (const editor_asset_t& source_asset : source_assets)
 			{
 				string_t duplicated_rel = new_prefix;
 				duplicated_rel += source_asset.runtime.relative_path.substr(old_prefix.size());
 
-				editor_asset_v2_t duplicated_asset			= source_asset;
+				editor_asset_t duplicated_asset				= source_asset;
 				duplicated_asset.guid						= generate_unique_guid();
 				duplicated_asset.thumbnail_guid				= generate_unique_guid(duplicated_asset.guid);
 				duplicated_asset.runtime.relative_path		= std::move(duplicated_rel);
@@ -1708,7 +1940,7 @@ namespace sfg
 				new_full_path = assets_path;
 				new_full_path += duplicated_asset.runtime.relative_path;
 
-				if (!write_asset_v2_file(new_full_path.c_str(), duplicated_asset))
+				if (!write_asset_file(new_full_path.c_str(), duplicated_asset))
 				{
 					if (file_system_t::exists(new_full_path.c_str()))
 						file_system_t::delete_file(new_full_path.c_str());
@@ -1725,7 +1957,7 @@ namespace sfg
 
 		if (!duplicated_asset_guids.empty())
 		{
-			on_assets_action(editor_asset_action_v2_e::duplicated, {.data = duplicated_asset_guids.data(), .size = duplicated_asset_guids.size()});
+			on_assets_action(editor_asset_action_e::duplicated, {.data = duplicated_asset_guids.data(), .size = duplicated_asset_guids.size()});
 			enqueue_cook_for_cookable({.data = duplicated_asset_guids.data(), .size = duplicated_asset_guids.size()});
 		}
 
@@ -1761,12 +1993,12 @@ namespace sfg
 
 			if (it == _manager->_table_assets.end())
 			{
-				SFG_ERR("cannot save embedded source for missing v2 asset {0}", asset_guid);
+				SFG_ERR("cannot save embedded source for missing asset {0}", asset_guid);
 				all_saved = false;
 				continue;
 			}
 
-			editor_asset_v2_t& asset = it->second;
+			editor_asset_t& asset = it->second;
 
 			if (asset.runtime.is_engine_asset)
 			{
@@ -1777,7 +2009,7 @@ namespace sfg
 
 			if (asset.runtime.relative_path.empty())
 			{
-				SFG_ERR("cannot save embedded source for v2 asset {0} with empty path", asset_guid);
+				SFG_ERR("cannot save embedded source for asset {0} with empty path", asset_guid);
 				all_saved = false;
 				continue;
 			}
@@ -1791,7 +2023,7 @@ namespace sfg
 			full_path = assets_path;
 			full_path += asset.runtime.relative_path;
 
-			if (!write_asset_v2_file(full_path.c_str(), asset))
+			if (!write_asset_file(full_path.c_str(), asset))
 			{
 				asset.embedded_source = previous_embedded;
 				all_saved			  = false;
@@ -1836,12 +2068,12 @@ namespace sfg
 
 			if (it == _manager->_table_assets.end())
 			{
-				SFG_ERR("cannot save cook options for missing v2 asset {0}", asset_guid);
+				SFG_ERR("cannot save cook options for missing asset {0}", asset_guid);
 				all_saved = false;
 				continue;
 			}
 
-			editor_asset_v2_t& asset = it->second;
+			editor_asset_t& asset = it->second;
 
 			if (asset.runtime.is_engine_asset)
 			{
@@ -1852,7 +2084,7 @@ namespace sfg
 
 			if (asset.runtime.relative_path.empty())
 			{
-				SFG_ERR("cannot save cook options for v2 asset {0} with empty path", asset_guid);
+				SFG_ERR("cannot save cook options for asset {0} with empty path", asset_guid);
 				all_saved = false;
 				continue;
 			}
@@ -1866,7 +2098,7 @@ namespace sfg
 			full_path = assets_path;
 			full_path += asset.runtime.relative_path;
 
-			if (!write_asset_v2_file(full_path.c_str(), asset))
+			if (!write_asset_file(full_path.c_str(), asset))
 			{
 				asset.cook_options = previous_options;
 				all_saved		   = false;
@@ -1909,12 +2141,12 @@ namespace sfg
 
 			if (it == _manager->_table_assets.end())
 			{
-				SFG_ERR("cannot save editor metadata for missing v2 asset {0}", asset_guid);
+				SFG_ERR("cannot save editor metadata for missing asset {0}", asset_guid);
 				all_saved = false;
 				continue;
 			}
 
-			editor_asset_v2_t& asset = it->second;
+			editor_asset_t& asset = it->second;
 
 			if (asset.runtime.is_engine_asset)
 			{
@@ -1925,7 +2157,7 @@ namespace sfg
 
 			if (asset.runtime.relative_path.empty())
 			{
-				SFG_ERR("cannot save editor metadata for v2 asset {0} with empty path", asset_guid);
+				SFG_ERR("cannot save editor metadata for asset {0} with empty path", asset_guid);
 				all_saved = false;
 				continue;
 			}
@@ -1939,7 +2171,7 @@ namespace sfg
 			full_path = assets_path;
 			full_path += asset.runtime.relative_path;
 
-			if (!write_asset_v2_file(full_path.c_str(), asset))
+			if (!write_asset_file(full_path.c_str(), asset))
 			{
 				asset.editor_metadata = previous_metadata;
 				all_saved			  = false;
@@ -1962,12 +2194,12 @@ namespace sfg
 
 		for (size_t i = 0; i < asset_guids.size; ++i)
 		{
-			const editor_asset_v2_t* asset = _manager->find_asset(asset_guids.data[i]);
+			const editor_asset_t* asset = _manager->find_asset(asset_guids.data[i]);
 
 			if (asset == nullptr)
 				continue;
 
-			const editor_asset_descriptor_v2_t* descriptor = _manager->find_descriptor(asset->descriptor);
+			const editor_asset_descriptor_t* descriptor = _manager->find_descriptor(asset->descriptor);
 
 			if (descriptor != nullptr && descriptor->cook_fn != nullptr)
 				cookable_guids.push_back(asset->guid);

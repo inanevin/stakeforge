@@ -21,7 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/world/editor_world_util.hpp"
 #include "editor/world/editor_world.hpp"
-#include "editor/assets/editor_asset.hpp"
+#include <sfg/core/runtime/resources/common_resources.hpp>
 #include "editor/ui/panels/editor_theme.hpp"
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/char_util.hpp>

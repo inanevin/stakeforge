@@ -21,10 +21,11 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/editor_project_cook_options.hpp"
-#include "editor/assets/editor_asset_type.hpp"
+#include "editor/assets/editor_asset_descriptions.hpp"
 
 #include <sfg/core/reflection/reflection_container_ops.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
+#include <sfg/core/runtime/resources/resource_type.hpp>
 
 namespace sfg
 {

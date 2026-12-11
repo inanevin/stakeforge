@@ -20,7 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/commands/editor_commands_curve.hpp"
-#include "editor/assets_v2/editor_asset_manager_v2.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_command_system.hpp"
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/io/log.hpp>
@@ -95,7 +95,7 @@ namespace sfg
 				embedded_sources.emplace_back(text, jsons[index].size);
 			}
 
-			return editor_asset_manager_v2_t::get().get_operations().save_embedded_sources({.data = curve_ids, .size = payload.count}, {.data = embedded_sources.data(), .size = embedded_sources.size()});
+			return editor_asset_manager_t::get().get_operations().save_embedded_sources({.data = curve_ids, .size = payload.count}, {.data = embedded_sources.data(), .size = embedded_sources.size()});
 		}
 
 		bool curve_edit_undo(editor_command_system_t& system, editor_command_t& command)
