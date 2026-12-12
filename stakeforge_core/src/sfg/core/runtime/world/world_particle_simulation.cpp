@@ -31,7 +31,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/math/math.hpp"
 #include "core/math/random.hpp"
 #include "core/runtime/resources/curve.hpp"
-#include "core/runtime/resources/material.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
 #include "core/runtime/resources/texture.hpp"
 
@@ -497,16 +496,14 @@ namespace sfg
 			return;
 		}
 
-		f32						  aspect   = 1.0f;
-		const material_runtime_t* material = resource_manager_t::get().find_runtime<material_runtime_t>(emitter.material);
-		if (material != nullptr && material->texture_count != 0)
+		f32						 aspect	 = 1.0f;
+		const texture_runtime_t* texture = resource_manager_t::get().find_runtime<texture_runtime_t>(emitter.texture);
+
+		if (texture != nullptr)
 		{
-			if (material->texture_types[0] == shader_texture_type_e::texture2d)
-			{
-				const texture_runtime_t* texture = resource_manager_t::get().find_runtime<texture_runtime_t>(material->texture_guids[0]);
-				if (texture != nullptr && texture->header.size.y != 0)
-					aspect = static_cast<f32>(texture->header.size.x) / static_cast<f32>(texture->header.size.y);
-			}
+			const f32 frame_width  = math::abs(emitter.uv_rect.z) * static_cast<f32>(texture->header.size.x);
+			const f32 frame_height = math::abs(emitter.uv_rect.w) * static_cast<f32>(texture->header.size.y);
+			aspect				   = frame_height > 0.0f ? (frame_width / frame_height) : 1.0f;
 		}
 
 		const f32				velocity_stretch	  = emitter.alignment == particle_alignment_e::velocity ? math::max(emitter.velocity_stretch, 0.0f) : 0.0f;

@@ -30,6 +30,14 @@ struct sfg_particle_input
 	float2 uv;
 	float3 world_pos;
 	float4 color;
+	uint texture_index;
+	uint is_linear_sample;
 };
+
+float4 sfg_sample_particle_texture(sfg_particle_input IN)
+{
+	Texture2D tex = sfg_get_texture_non_uniform<Texture2D>(IN.texture_index);
+	return IN.is_linear_sample != 0 ? tex.Sample(sfg_smp_linear, IN.uv) : tex.Sample(sfg_smp_nearest, IN.uv);
+}
 
 #endif

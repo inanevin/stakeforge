@@ -733,10 +733,11 @@ namespace sfg
 			{
 				const component_system_transform_t& transform		 = row.get<component_system_transform_t>(1);
 				const component_particle_emitter_t& emitter			 = row.get<component_particle_emitter_t>(2);
+				const bool							missing_texture	 = resource_manager.find_entry(emitter.texture) == nullptr;
 				const bool							missing_material = resource_manager.find_entry(emitter.material) == nullptr;
 
-				if (missing_material)
-					draw_missing_resource_texts(transform.abs_pos, false, false, true, false);
+				if (missing_texture || missing_material)
+					draw_missing_resource_texts(transform.abs_pos, false, missing_texture, missing_material, false);
 			}
 		}
 

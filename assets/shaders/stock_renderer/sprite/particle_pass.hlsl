@@ -33,6 +33,8 @@ struct sfg_particle_vs_output
 	float4 color : COLOR0;
 	nointerpolation uint material_index : TEXCOORD2;
 	nointerpolation uint entity_id : TEXCOORD3;
+	nointerpolation uint texture_index : TEXCOORD4;
+	nointerpolation uint is_linear_sample : TEXCOORD5;
 };
 
 float2 sfg_rotate_particle_position(float2 position, float angle)
@@ -123,6 +125,8 @@ sfg_particle_vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : S
 	OUT.color = instance.color;
 	OUT.material_index = emitter.material_index;
 	OUT.entity_id = emitter.entity_id;
+	OUT.texture_index = emitter.texture_index;
+	OUT.is_linear_sample = emitter.is_linear_sample;
 	return OUT;
 }
 
@@ -137,6 +141,8 @@ float4 sfg_eval_particle_pixel(sfg_particle_vs_output IN, out sfg_gpu_scene scen
 	particle_in.uv = IN.uv;
 	particle_in.world_pos = IN.world_pos;
 	particle_in.color = IN.color;
+	particle_in.texture_index = IN.texture_index;
+	particle_in.is_linear_sample = IN.is_linear_sample;
 
 	float4 color = sfg_eval_particle(particle_in, mat, mat_data);
 	clip(color.a - 0.001);

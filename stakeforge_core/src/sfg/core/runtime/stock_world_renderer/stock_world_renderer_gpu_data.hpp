@@ -224,16 +224,16 @@ namespace sfg
 
 	struct stock_world_renderer_gpu_particle_emitter_t
 	{
-		vec2f_t uv_start		 = vec2f_t::zero;
-		vec2f_t uv_size			 = vec2f_t::zero;
-		f32		aspect			 = 1.0f;
-		f32		velocity_stretch = 0.0f;
-		u32		particle_offset	 = 0;
-		u32		alignment		 = 0;
-		u32		entity_id		 = UINT32_MAX;
-		u32		material_index	 = UINT32_MAX;
-		u32		pad0			 = 0;
-		u32		pad1			 = 0;
+		vec2f_t		uv_start		 = vec2f_t::zero;
+		vec2f_t		uv_size			 = vec2f_t::zero;
+		f32			aspect			 = 1.0f;
+		f32			velocity_stretch = 0.0f;
+		u32			particle_offset	 = 0;
+		u32			alignment		 = 0;
+		u32			entity_id		 = UINT32_MAX;
+		u32			material_index	 = UINT32_MAX;
+		gpu_index_t texture_index	 = NULL_GPU_INDEX;
+		u32			is_linear_sample = 0;
 	};
 
 	static_assert(sizeof(stock_world_renderer_gpu_particle_emitter_t) == 48);

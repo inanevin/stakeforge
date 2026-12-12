@@ -337,19 +337,21 @@ namespace sfg
 
 	struct stock_world_renderer_particle_draw_t
 	{
-		aabb_t	aabb			 = {};
-		vec2f_t uv_start		 = vec2f_t::zero;
-		vec2f_t uv_size			 = vec2f_t::zero;
-		u32		entity_index	 = UINT32_MAX;
-		u32		material_index	 = UINT32_MAX;
-		u32		shader_index	 = UINT32_MAX;
-		u32		particle_start	 = 0;
-		u32		particle_count	 = 0;
-		f32		aspect			 = 1.0f;
-		f32		velocity_stretch = 0.0f;
-		u8		pass_mask		 = stock_world_renderer_pass_flag_none;
-		u8		flags			 = stock_world_renderer_renderable_flag_none;
-		u8		alignment		 = 0;
+		aabb_t					 aabb			  = {};
+		render_resource_handle_t texture		  = {};
+		vec2f_t					 uv_start		  = vec2f_t::zero;
+		vec2f_t					 uv_size		  = vec2f_t::zero;
+		u32						 entity_index	  = UINT32_MAX;
+		u32						 material_index	  = UINT32_MAX;
+		u32						 shader_index	  = UINT32_MAX;
+		u32						 particle_start	  = 0;
+		u32						 particle_count	  = 0;
+		f32						 aspect			  = 1.0f;
+		f32						 velocity_stretch = 0.0f;
+		u8						 pass_mask		  = stock_world_renderer_pass_flag_none;
+		u8						 flags			  = stock_world_renderer_renderable_flag_none;
+		u8						 alignment		  = 0;
+		u8						 is_linear_sample = 0;
 	};
 
 	struct SFG_API stock_world_renderer_snapshot_t

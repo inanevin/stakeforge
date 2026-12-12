@@ -97,6 +97,9 @@ namespace sfg
 			for (const stock_world_renderer_sprite_draw_t& draw : snapshot.sprite_draws)
 				(resources.*texture_op)(draw.texture);
 
+			for (const stock_world_renderer_particle_draw_t& draw : snapshot.particle_draws)
+				(resources.*texture_op)(draw.texture);
+
 			for (const stock_world_renderer_light_t& light : snapshot.lights)
 			{
 				if (!light.cookie_texture.is_null())
@@ -1032,7 +1035,7 @@ namespace sfg
 
 				const material_runtime_t* material_runtime = rm.find_runtime<material_runtime_t>(emitter.material);
 
-				if (material_runtime == nullptr || material_runtime->texture_count == 0 || material_runtime->texture_types[0] != shader_texture_type_e::texture2d)
+				if (material_runtime == nullptr)
 					continue;
 
 				const shader_runtime_t* shader_runtime = rm.find_runtime<shader_runtime_t>(material_runtime->shader_guid);
@@ -1040,12 +1043,14 @@ namespace sfg
 				if (shader_runtime == nullptr || shader_runtime->type != shader_type_e::particle_shader)
 					continue;
 
-				const texture_runtime_t* texture_runtime = rm.find_runtime<texture_runtime_t>(material_runtime->texture_guids[0]);
+				const resource_entry_t* texture_entry = rm.find_entry(emitter.texture);
 
-				if (texture_runtime == nullptr)
+				if (texture_entry == nullptr || texture_entry->type != resource_type_e::texture || texture_entry->state != resource_state_e::ready)
 					continue;
 
-				const u32 material_index = push_material(shader_guid_to_index, material_guid_to_index, snapshot, emitter.material);
+				const texture_runtime_t*   texture_runtime	 = rm.find_runtime<texture_runtime_t>(emitter.texture);
+				const texture_internals_t* texture_internals = rm.find_internals<texture_internals_t>(emitter.texture);
+				const u32				   material_index	 = push_material(shader_guid_to_index, material_guid_to_index, snapshot, emitter.material);
 
 				if (material_index == UINT32_MAX)
 					continue;
@@ -1091,8 +1096,8 @@ namespace sfg
 					});
 				}
 
-				const f32							   frame_width	= static_cast<f32>(texture_runtime->header.size.x);
-				const f32							   frame_height = static_cast<f32>(texture_runtime->header.size.y);
+				const f32							   frame_width	= math::abs(emitter.uv_rect.z) * static_cast<f32>(texture_runtime->header.size.x);
+				const f32							   frame_height = math::abs(emitter.uv_rect.w) * static_cast<f32>(texture_runtime->header.size.y);
 				const stock_world_renderer_material_t& mat			= snapshot.materials[material_index];
 				u8									   pass_mask	= stock_world_renderer_pass_flag_forward | stock_world_renderer_pass_flag_id;
 
@@ -1101,8 +1106,9 @@ namespace sfg
 
 				snapshot.particle_draws.push_back({
 					.aabb			  = aabb_table.get_as_const<component_system_aabb_t>(row.id).bounds,
-					.uv_start		  = vec2f_t::zero,
-					.uv_size		  = vec2f_t::one,
+					.texture		  = texture_internals->texture,
+					.uv_start		  = {emitter.uv_rect.x, emitter.uv_rect.y},
+					.uv_size		  = {emitter.uv_rect.z, emitter.uv_rect.w},
 					.entity_index	  = entity_index,
 					.material_index	  = material_index,
 					.shader_index	  = mat.shader_index,
@@ -1113,6 +1119,7 @@ namespace sfg
 					.pass_mask		  = pass_mask,
 					.flags			  = stock_world_renderer_renderable_flag_world_space_aabb,
 					.alignment		  = static_cast<u8>(emitter.alignment),
+					.is_linear_sample = static_cast<u8>(emitter.is_linear_sample),
 				});
 			}
 		}

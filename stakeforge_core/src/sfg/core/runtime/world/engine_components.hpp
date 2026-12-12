@@ -172,11 +172,13 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_particle_emitter";
 
+		resource_handle_t			texture					   = DEFAULT_SPRITE_CIRCLE_ASSET_GUID;
 		resource_handle_t			material				   = DEFAULT_PARTICLE_MATERIAL_ASSET_GUID;
 		resource_handle_t			acceleration_over_lifetime = NULL_RESOURCE_HANDLE;
 		resource_handle_t			color_over_lifetime		   = NULL_RESOURCE_HANDLE;
 		resource_handle_t			size_over_lifetime		   = NULL_RESOURCE_HANDLE;
 		resource_handle_t			opacity_over_lifetime	   = NULL_RESOURCE_HANDLE;
+		vec4f_t						uv_rect					   = {0.0f, 0.0f, 1.0f, 1.0f};
 		vec3f_t						velocity_min			   = {0.0f, 1.0f, 0.0f};
 		vec3f_t						velocity_max			   = {0.0f, 2.0f, 0.0f};
 		vec3f_t						acceleration_amplitude	   = vec3f_t::one;
@@ -213,6 +215,7 @@ namespace sfg
 		particle_loop_mode_e		loop_mode				   = particle_loop_mode_e::loop;
 		u8							play_on_create			   = 1;
 		u8							prewarm					   = 0;
+		bool						is_linear_sample		   = true;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_particle_emitter_t);

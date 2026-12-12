@@ -17,21 +17,10 @@
                 ]
             }
         ],
-        "samplers": [
-            {
-                "name": "texture",
-                "sampler": 1009
-            }
-        ],
+        "samplers": [],
         "schema": "sfg.schema.material",
         "shader": 1045,
-        "textures": [
-            {
-                "name": "texture",
-                "texture": 1049,
-                "type": "texture2d"
-            }
-        ],
+        "textures": [],
         "use_alpha_cutoff": false,
         "write_reflections": true,
         "write_shadows": false

@@ -216,8 +216,8 @@ struct sfg_gpu_particle_emitter
 	uint alignment;
 	uint entity_id;
 	uint material_index;
-	uint pad0;
-	uint pad1;
+	uint texture_index;
+	uint is_linear_sample;
 };
 
 struct sfg_gpu_particle_instance

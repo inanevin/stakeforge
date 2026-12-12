@@ -467,6 +467,7 @@ namespace sfg
 		}
 
 		u32 emit_particle_emitter(const stock_world_renderer_snapshot_t&		snapshot,
+								  const render_resources_t&						render_resources,
 								  u32											draw_index,
 								  const mat4x4_t&								view_matrix,
 								  f32											interpolation_alpha,
@@ -509,7 +510,8 @@ namespace sfg
 				for (u32 p = 0; p < draw.particle_count; ++p)
 				{
 					const stock_world_renderer_particle_t& src = snapshot.particles[draw.particle_start + scratch_sort[p].index];
-					gpu_particles[particle_cursor++]		   = {
+
+					gpu_particles[particle_cursor++] = {
 						.position = vec3f_t::lerp(src.previous_position, src.position, interpolation_alpha),
 						.rotation = src.rotation,
 						.velocity = src.velocity,
@@ -523,7 +525,8 @@ namespace sfg
 				for (u32 p = 0; p < draw.particle_count; ++p)
 				{
 					const stock_world_renderer_particle_t& src = snapshot.particles[draw.particle_start + p];
-					gpu_particles[particle_cursor++]		   = {
+
+					gpu_particles[particle_cursor++] = {
 						.position = vec3f_t::lerp(src.previous_position, src.position, interpolation_alpha),
 						.rotation = src.rotation,
 						.velocity = src.velocity,
@@ -533,7 +536,8 @@ namespace sfg
 				}
 			}
 
-			const u32 emitter_index		= emitter_cursor++;
+			const u32 emitter_index = emitter_cursor++;
+
 			gpu_emitters[emitter_index] = {
 				.uv_start		  = draw.uv_start,
 				.uv_size		  = draw.uv_size,
@@ -543,6 +547,8 @@ namespace sfg
 				.alignment		  = draw.alignment,
 				.entity_id		  = snapshot.entities[draw.entity_index].entity_id,
 				.material_index	  = draw.material_index,
+				.texture_index	  = render_resources.get_texture_gpu_index(draw.texture, 0),
+				.is_linear_sample = draw.is_linear_sample,
 			};
 
 			return emitter_index;
@@ -2056,6 +2062,7 @@ namespace sfg
 					if (!pipeline.is_null())
 					{
 						const u32 depth_bucket = is_alpha_cutoff ? 0u : quantize_depth_bucket(view_depth, safe_near, safe_far, near_bits);
+
 						view_model_depth_items.push_back({
 							.sort_key	   = make_depth_sort_key(is_alpha_cutoff, depth_bucket, pipeline, start_index),
 							.pipeline	   = pipeline,
@@ -2098,6 +2105,7 @@ namespace sfg
 					if (!depth_pipeline.is_null())
 					{
 						const u32 depth_bucket = is_alpha_cutoff ? 0u : quantize_depth_bucket(view_depth, safe_near, safe_far, near_bits);
+
 						depth_items.push_back({
 							.sort_key	   = make_depth_sort_key(is_alpha_cutoff, depth_bucket, depth_pipeline, start_index),
 							.pipeline	   = depth_pipeline,
@@ -2362,6 +2370,7 @@ namespace sfg
 					if (!pipeline.is_null())
 					{
 						const f32 view_depth = -(view_mat[2] * world_center.x + view_mat[6] * world_center.y + view_mat[10] * world_center.z + view_mat[14]);
+
 						forward_items.push_back({
 							.view_depth	   = view_depth,
 							.pipeline	   = pipeline,
@@ -2578,6 +2587,7 @@ namespace sfg
 						if (!pipeline.is_null())
 						{
 							const f32 view_depth = -(view_mat[2] * world_center.x + view_mat[6] * world_center.y + view_mat[10] * world_center.z + view_mat[14]);
+
 							forward_items.push_back({
 								.view_depth	   = view_depth,
 								.pipeline	   = pipeline,
@@ -2693,11 +2703,12 @@ namespace sfg
 					++_visible_renderables_count;
 
 					const u32 emitter_index =
-						emit_particle_emitter(snapshot, i, view_mat, interpolation_alpha, false, gpu_emitters, emitter_cursor, core.get_particle_emitter_max(), gpu_particles, particle_cursor, core.get_particle_instance_max(), scratch_sort);
+						emit_particle_emitter(snapshot, render_resources, i, view_mat, interpolation_alpha, false, gpu_emitters, emitter_cursor, core.get_particle_emitter_max(), gpu_particles, particle_cursor, core.get_particle_instance_max(), scratch_sort);
 
 					if (emitter_index != UINT32_MAX)
 					{
 						const f32 view_depth = -(view_mat[2] * world_center.x + view_mat[6] * world_center.y + view_mat[10] * world_center.z + view_mat[14]);
+
 						forward_items.push_back({
 							.view_depth	   = view_depth,
 							.pipeline	   = pipeline,
@@ -2729,12 +2740,14 @@ namespace sfg
 								continue;
 
 							const mat4x4_t& face_view = gpu_views[_reflection_capture.faces[face].gpu_view_index].view;
-							const u32		emitter_index =
-								emit_particle_emitter(snapshot, i, face_view, interpolation_alpha, false, gpu_emitters, emitter_cursor, core.get_particle_emitter_max(), gpu_particles, particle_cursor, core.get_particle_instance_max(), scratch_sort);
+
+							const u32 emitter_index = emit_particle_emitter(
+								snapshot, render_resources, i, face_view, interpolation_alpha, false, gpu_emitters, emitter_cursor, core.get_particle_emitter_max(), gpu_particles, particle_cursor, core.get_particle_instance_max(), scratch_sort);
 
 							if (emitter_index != UINT32_MAX)
 							{
 								const f32 face_z = -(face_view[2] * world_center.x + face_view[6] * world_center.y + face_view[10] * world_center.z + face_view[14]);
+
 								reflection_forward_items.push_back({
 									.view_depth	   = face_z,
 									.pipeline	   = pipeline,
