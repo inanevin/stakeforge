@@ -984,6 +984,7 @@ namespace sfg
 		_entity_history.reserve(config.entity_max);
 		_bone_history.reserve(config.bone_max);
 		_entity_models.reserve(config.entity_max);
+		_decal_batches.reserve(std::min(config.decal_max, 256u));
 		_depth_batches.reserve(std::min(config.mesh_draw_max, 512u));
 		_depth_sprite_batches.reserve(64u);
 		_depth_line_batches.reserve(64u);
@@ -1026,6 +1027,7 @@ namespace sfg
 
 	void stock_world_renderer_prepare_t::uninit()
 	{
+		_decal_batches					 = {};
 		_entity_history					 = {};
 		_bone_history					 = {};
 		_entity_models					 = {};
@@ -1117,6 +1119,7 @@ namespace sfg
 		prepare_materials(core, snapshot, frame_index, cmd);
 		prepare_debug_draw(core, snapshot, frame_index);
 		prepare_draws(core, snapshot, main_view, interpolation_alpha, gi_active, frame_index, cmd);
+		prepare_decals(core, snapshot, main_view, frame_index, cmd);
 		prepare_scene_cbv(core, snapshot, main_view, gi_active, frame_index);
 
 		if (!_motion_off)
@@ -2825,6 +2828,90 @@ namespace sfg
 
 		if (_line_instance_count != 0)
 			line_instances_buffer.copy_region(cmd, 0, sizeof(stock_world_renderer_gpu_line_instance_t) * _line_instance_count);
+	}
+
+	void stock_world_renderer_prepare_t::prepare_decals(stock_world_renderer_core_context_t& core, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& main_view, u8 frame_index, gfx_handle_t cmd)
+	{
+		_decal_batches.resize(0);
+
+		struct decal_item_t
+		{
+			gfx_handle_t pipeline = {};
+			u32			 index	  = 0;
+		};
+
+		frame_vector_t<decal_item_t> items = {};
+		items.reserve(snapshot.decals.size());
+
+		const render_resources_t& resources = render_resources_t::get();
+
+		for (u32 i = 0; i < snapshot.decals.size(); ++i)
+		{
+			const stock_world_renderer_decal_t& decal		 = snapshot.decals[i];
+			const mat4x3_t&						entity_model = _entity_models[decal.entity_index];
+			const vec3f_t						center		 = entity_model.get_translation();
+			const vec3f_t						axis_x		 = entity_model.get_column(0) * decal.half_extents.x;
+			const vec3f_t						axis_y		 = entity_model.get_column(1) * decal.half_extents.y;
+			const vec3f_t						axis_z		 = entity_model.get_column(2) * decal.half_extents.z;
+			const bool							collapsed	 = axis_x.magnitude_sqr() < 0.00000001f || axis_y.magnitude_sqr() < 0.00000001f || axis_z.magnitude_sqr() < 0.00000001f;
+
+			if (collapsed || decal.opacity <= 0.0f)
+				continue;
+
+			if (frustum_t::test(main_view.frustum, center, axis_x, axis_y, axis_z) == frustum_result::outside)
+				continue;
+
+			const stock_world_renderer_material_t& material = snapshot.materials[decal.material_index];
+			const render_resource_handle_t		   pso		= snapshot.shaders[material.shader_index].find_pso(0);
+
+			if (pso.is_null())
+				continue;
+
+			items.push_back({.pipeline = resources.get_shader_hw(pso), .index = i});
+		}
+
+		std::sort(items.begin(), items.end(), [&snapshot](const decal_item_t& a, const decal_item_t& b) -> bool {
+			const stock_world_renderer_decal_t& left  = snapshot.decals[a.index];
+			const stock_world_renderer_decal_t& right = snapshot.decals[b.index];
+
+			if (left.sort_order != right.sort_order)
+				return left.sort_order < right.sort_order;
+
+			return snapshot.entities[left.entity_index].guid < snapshot.entities[right.entity_index].guid;
+		});
+
+		buffer_t& buffer	 = core.get_decals_buffer(frame_index);
+		auto*	  gpu_decals = reinterpret_cast<stock_world_renderer_gpu_decal_t*>(buffer.get_mapped());
+		u32		  cursor	 = 0;
+
+		for (const decal_item_t& item : items)
+		{
+			const stock_world_renderer_decal_t& decal = snapshot.decals[item.index];
+			const mat4x3_t						model = _entity_models[decal.entity_index] * mat4x3_t::scale(decal.half_extents);
+
+			gpu_decals[cursor] = {
+				.model			= model,
+				.inverse_model	= model.inverse(),
+				.uv_rect		= decal.uv_rect,
+				.tint			= decal.tint,
+				.opacity		= decal.opacity,
+				.angle_fade_cos = decal.angle_fade_cos,
+				.material_index = decal.material_index,
+				.texture_index	= resources.get_texture_gpu_index(decal.texture, 0),
+			};
+
+			if (!_decal_batches.empty() && _decal_batches.back().pipeline == item.pipeline)
+				++_decal_batches.back().instance_count;
+			else
+				_decal_batches.push_back({.pipeline = item.pipeline, .vertex_count = 36, .draw_id = cursor, .instance_count = 1});
+
+			++cursor;
+		}
+
+		if (cursor != 0)
+			buffer.copy_region(cmd, 0, sizeof(stock_world_renderer_gpu_decal_t) * cursor);
+
+		_visible_renderables_count += cursor;
 	}
 
 	void stock_world_renderer_prepare_t::prepare_scene_cbv(stock_world_renderer_core_context_t& core, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& main_view, bool gi_active, u8 frame_index)

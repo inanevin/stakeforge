@@ -310,12 +310,14 @@ namespace sfg
 		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = line_refs, .size = std::size(line_refs)}))
 		{
 			const component_line_renderer_t& line = row.get<component_line_renderer_t>(2);
+
 			if (line.positions.empty())
 				continue;
 
 			const component_system_transform_t& transform = row.get<component_system_transform_t>(3);
 			vec3f_t								minimum	  = line.world_space ? line.positions[0] : transform.abs_mat * line.positions[0];
 			vec3f_t								maximum	  = minimum;
+
 			for (const vec3f_t& point : line.positions)
 			{
 				const vec3f_t position = line.world_space ? point : transform.abs_mat * point;
@@ -327,6 +329,26 @@ namespace sfg
 			const f32	  radius						= std::max(std::max(line.start_width, line.end_width), 0.0f) * 0.5f * component_line_renderer_t::MITER_LIMIT;
 			const vec3f_t extent						= {radius, radius, radius};
 			row.get_mutable<component_system_aabb_t>(1) = {.bounds = {minimum - extent, maximum + extent}, .is_world_space = true};
+		}
+
+		const ecs_component_table_t& decal_table = world.get_component_table<component_decal_renderer_t>();
+
+		const ecs_component_table_ref_t decal_refs[] = {
+			alive_table.ref(),
+			aabb_table.ref(),
+			decal_table.ref(),
+			!disabled_table.ref(),
+			!line_table.ref(),
+			!mesh_table.ref(),
+			!skinned_mesh_table.ref(),
+			!sprite_table.ref(),
+			!particle_table.ref(),
+		};
+
+		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = decal_refs, .size = std::size(decal_refs)}))
+		{
+			const component_decal_renderer_t& decal			   = row.get<component_decal_renderer_t>(2);
+			row.get_mutable<component_system_aabb_t>(1).bounds = aabb_t(-decal.half_extents, decal.half_extents);
 		}
 
 		const ecs_component_table_ref_t particle_refs[] = {

@@ -247,6 +247,24 @@ namespace sfg
 			return;
 		}
 
+		if (shader_type == shader_type_e::decal_shader)
+		{
+			thumbnail_world.display_entity	= world.create_entity("thumbnail_decal_receiver");
+			component_mesh_renderer_t& mesh = world.get_component_table<component_mesh_renderer_t>().add_or_get_as<component_mesh_renderer_t>(thumbnail_world.display_entity);
+			mesh.mesh						= DEFAULT_MESH_CUBE_GUID;
+			mesh.materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
+			world.set_entity_scale_local(thumbnail_world.display_entity, {1.0f, 1.0f, 0.1f});
+			world.scan_for_resources(thumbnail_world.display_entity, true);
+
+			const entity_id_t			projector = world.create_entity("thumbnail_decal");
+			component_decal_renderer_t& decal	  = world.get_component_table<component_decal_renderer_t>().add_or_get_as<component_decal_renderer_t>(projector);
+			decal.material						  = asset_guid;
+			decal.half_extents					  = {0.5f, 0.5f, 0.2f};
+			world.scan_for_resources(projector, true);
+			world.set_entity_pos_local(thumbnail_world.camera_entity, {0.0f, 0.0f, 1.5f});
+			return;
+		}
+
 		if (shader_type == shader_type_e::line_shader)
 		{
 			thumbnail_world.display_entity	= world.create_entity("thumbnail_line");

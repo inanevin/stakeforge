@@ -1,0 +1,14 @@
+{
+    "cook_options": {
+        "include_dirs": [
+            "assets/shaders/"
+        ],
+        "schema": "sfg.schema.shader",
+        "type": 40
+    },
+    "descriptor": 2301498994952670126,
+    "embedded_source": null,
+    "guid": 1060,
+    "source_guid": 10943128744750885834,
+    "thumbnail_guid": 0
+}

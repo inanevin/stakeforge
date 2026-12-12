@@ -295,6 +295,16 @@ namespace sfg
 			return _pfd[frame_index].sprite_instances;
 		}
 
+		inline buffer_t& get_decals_buffer(u8 frame_index)
+		{
+			return _pfd[frame_index].decals;
+		}
+
+		inline const buffer_t& get_decals_buffer(u8 frame_index) const
+		{
+			return _pfd[frame_index].decals;
+		}
+
 		inline buffer_t& get_lines_buffer(u8 frame_index)
 		{
 			return _pfd[frame_index].lines;
@@ -603,6 +613,7 @@ namespace sfg
 			buffer_t	 materials			= {};
 			buffer_t	 mesh_instances		= {};
 			buffer_t	 sprite_instances	= {};
+			buffer_t	 decals				= {};
 			buffer_t	 lines				= {};
 			buffer_t	 line_instances		= {};
 			buffer_t	 particle_emitters	= {};

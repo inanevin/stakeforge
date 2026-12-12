@@ -42,6 +42,7 @@ namespace sfg
 			area_light,
 			ground,
 			character,
+			decal,
 			cube,
 			sphere,
 			cylinder,
@@ -121,12 +122,16 @@ namespace sfg
 				.command = static_cast<u16>(create_command_e::character),
 			},
 			{
+				.text	 = "Decal",
+				.command = static_cast<u16>(create_command_e::decal),
+			},
+			{
 				.text	 = "Folder",
 				.command = static_cast<u16>(create_command_e::folder),
 			},
 		};
 
-		return {.data = rows, .size = allow_folder ? 7u : 6u};
+		return {.data = rows, .size = allow_folder ? 8u : 7u};
 	}
 
 	bool editor_entity_create_menu_t::execute(u16 command, editor_world_handle_t handle, entity_id_t parent, editor_world_folder_handle_t folder)

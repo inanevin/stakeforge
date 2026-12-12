@@ -94,7 +94,7 @@ ps_output PSMain(vs_output input)
 	const float3 emissive = tex_gbuffer_emissive.Load(int3(pixel, 0)).xyz;
 	if (orm.a >= 0.5)
 	{
-		float3 unlit_color = emissive;
+		float3 unlit_color = tex_gbuffer_color.Load(int3(pixel, 0)).rgb + emissive;
 
 		if ((view_data.flags & SFG_VIEW_FLAG_SAMPLE_FOG) != 0)
 			unlit_color = sfg_apply_fog(unlit_color, world_pos, view_data.camera_pos.xyz, scene.fog);

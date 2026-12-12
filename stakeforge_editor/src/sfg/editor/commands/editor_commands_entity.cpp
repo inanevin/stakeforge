@@ -146,6 +146,10 @@ namespace sfg
 
 			switch (payload.preset)
 			{
+			case editor_entity_preset_e::decal:
+				world.get_component_table<component_decal_renderer_t>().add_or_get_as<component_decal_renderer_t>(entity);
+				world.scan_for_resources(entity, true);
+				break;
 			case editor_entity_preset_e::camera:
 				world.get_component_table<component_camera_t>().add_or_get_as<component_camera_t>(entity);
 				world.get_component_table<component_post_process_t>().add_or_get_as<component_post_process_t>(entity);
@@ -550,6 +554,9 @@ namespace sfg
 
 		switch (preset)
 		{
+		case editor_entity_preset_e::decal:
+			entity_name = "Decal";
+			break;
 		case editor_entity_preset_e::camera:
 			entity_name = "Camera";
 			break;

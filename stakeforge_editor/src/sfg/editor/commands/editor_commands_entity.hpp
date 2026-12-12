@@ -43,6 +43,7 @@ namespace sfg
 		area_light,
 		ground,
 		character,
+		decal,
 	};
 
 	struct editor_command_create_entity_payload_t

@@ -48,7 +48,7 @@ ps_output PSMain(sfg_sprite_vs_output IN)
 	OUT.rt0 = float4(surface.color.rgb, 1.0);
 	OUT.rt1 = float4(oct_encode(IN.world_normal), 0.0, 0.0);
 	OUT.rt2 = float4(1.0, 1.0, 0.0, 1.0);
-	OUT.rt3 = float4(surface.color.rgb, 1.0);
+	OUT.rt3 = float4(0.0, 0.0, 0.0, 1.0);
 #ifdef SFG_GI_FEEDBACK
 	OUT.motion = sfg_get_motion_vector(IN.current_clip, IN.previous_clip);
 #endif

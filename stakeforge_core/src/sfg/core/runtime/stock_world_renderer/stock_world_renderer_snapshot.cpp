@@ -100,6 +100,9 @@ namespace sfg
 			for (const stock_world_renderer_particle_draw_t& draw : snapshot.particle_draws)
 				(resources.*texture_op)(draw.texture);
 
+			for (const stock_world_renderer_decal_t& decal : snapshot.decals)
+				(resources.*texture_op)(decal.texture);
+
 			for (const stock_world_renderer_light_t& light : snapshot.lights)
 			{
 				if (!light.cookie_texture.is_null())
@@ -294,6 +297,7 @@ namespace sfg
 		sprite_draws.init(sprite_count);
 		line_draws.init(line_count);
 		lines.init(line_count);
+		decals.init(std::min(config.decal_max, config.entity_max));
 		particle_draws.init(particle_draw_count);
 		particles.init(config.particle_max);
 
@@ -316,6 +320,7 @@ namespace sfg
 		sprite_draws.uninit();
 		line_draws.uninit();
 		lines.uninit();
+		decals.uninit();
 		particle_draws.uninit();
 		particles.uninit();
 
@@ -364,6 +369,7 @@ namespace sfg
 		snapshot.sprite_draws.resize(0);
 		snapshot.line_draws.resize(0);
 		snapshot.lines.resize(0);
+		snapshot.decals.resize(0);
 		snapshot.particle_draws.resize(0);
 		snapshot.particles.resize(0);
 		snapshot.environment  = {};
@@ -917,6 +923,56 @@ namespace sfg
 					.pass_mask		  = pass_mask,
 					.flags			  = system_aabb.is_world_space ? static_cast<u8>(stock_world_renderer_renderable_flag_world_space_aabb) : static_cast<u8>(stock_world_renderer_renderable_flag_none),
 					.is_linear_sample = static_cast<u8>(sprite.is_linear_sample),
+				});
+			}
+		}
+
+		{
+			const ecs_component_table_t&	decal_table	 = world.get_component_table<component_decal_renderer_t>();
+			const ecs_component_table_ref_t table_refs[] = {transform_table.ref(), alive_table.ref(), decal_table.ref(), !disabled_table.ref()};
+
+			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+			{
+				if (snapshot.decals.full())
+					break;
+
+				const component_decal_renderer_t& decal	   = row.get<component_decal_renderer_t>(2);
+				const material_runtime_t*		  material = rm.find_runtime<material_runtime_t>(decal.material);
+
+				if (material == nullptr)
+					continue;
+
+				const shader_runtime_t* shader = rm.find_runtime<shader_runtime_t>(material->shader_guid);
+
+				if (shader == nullptr || shader->type != shader_type_e::decal_shader)
+					continue;
+
+				const resource_entry_t* texture_entry = rm.find_entry(decal.texture);
+
+				if (texture_entry == nullptr || texture_entry->type != resource_type_e::texture || texture_entry->state != resource_state_e::ready)
+					continue;
+
+				const texture_internals_t* texture		  = rm.find_internals<texture_internals_t>(decal.texture);
+				const u32				   material_index = push_material(shader_guid_to_index, material_guid_to_index, snapshot, decal.material);
+
+				if (material_index == UINT32_MAX)
+					continue;
+
+				const u32 entity_index = push_entity(entity_to_index, snapshot, row.id, transform_table, world);
+
+				if (entity_index == UINT32_MAX)
+					continue;
+
+				snapshot.decals.push_back({
+					.tint			= decal.tint.to_vector(),
+					.uv_rect		= decal.uv_rect,
+					.half_extents	= decal.half_extents,
+					.texture		= texture->texture,
+					.opacity		= decal.opacity,
+					.angle_fade_cos = math::cos(math::degrees_to_radians(decal.angle_fade_degrees)),
+					.sort_order		= decal.sort_order,
+					.entity_index	= entity_index,
+					.material_index = material_index,
 				});
 			}
 		}

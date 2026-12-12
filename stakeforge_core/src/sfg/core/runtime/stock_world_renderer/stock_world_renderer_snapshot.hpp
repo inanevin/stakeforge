@@ -312,6 +312,19 @@ namespace sfg
 		u8						 is_linear_sample = 0;
 	};
 
+	struct stock_world_renderer_decal_t
+	{
+		vec4f_t					 tint			= vec4f_t::one;
+		vec4f_t					 uv_rect		= {0.0f, 0.0f, 1.0f, 1.0f};
+		vec3f_t					 half_extents	= {0.5f, 0.5f, 0.1f};
+		render_resource_handle_t texture		= {};
+		f32						 opacity		= 1.0f;
+		f32						 angle_fade_cos = 0.5f;
+		i32						 sort_order		= 0;
+		u32						 entity_index	= UINT32_MAX;
+		u32						 material_index = UINT32_MAX;
+	};
+
 	struct stock_world_renderer_line_draw_t
 	{
 		static inline constexpr f32 MITER_LIMIT = 2.0f;
@@ -377,6 +390,8 @@ namespace sfg
 		fixed_vector_t<stock_world_renderer_gpu_line_t>			lines			  = {};
 		fixed_vector_t<stock_world_renderer_particle_draw_t>	particle_draws	  = {};
 		fixed_vector_t<stock_world_renderer_particle_t>			particles		  = {};
+
+		fixed_vector_t<stock_world_renderer_decal_t> decals = {};
 
 		bool resources_retained = false;
 

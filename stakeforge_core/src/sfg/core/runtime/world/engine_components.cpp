@@ -536,6 +536,103 @@ namespace sfg
 			});
 		}
 
+		void register_component_decal_renderer_reflection(reflection_registry_t& registry)
+		{
+			registry.register_type({
+				.name			 = "component_decal_renderer",
+				.display_name	 = "Decal Renderer",
+				.category		 = "Graphics",
+				.tooltip		 = "Projects a decal material along local -Z onto opaque surfaces inside a box.",
+				.icon			 = ICON_COMPONENT_SPRITE_RENDERER,
+				.default_init_fn = [](void* ptr) { std::construct_at(static_cast<component_decal_renderer_t*>(ptr), component_decal_renderer_t{}); },
+				.fields =
+					{
+						{
+							.name		  = "texture",
+							.display_name = "Texture",
+							.tooltip	  = "Decal image. RGB supplies color; alpha supplies opacity.",
+							.sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_TEXTURE,
+							.offset		  = offsetof(component_decal_renderer_t, texture),
+							.size		  = sizeof(resource_handle_t),
+							.type		  = reflected_value_type_e::u64,
+						},
+						{
+							.name		  = "material",
+							.display_name = "Material",
+							.sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_MATERIAL,
+							.offset		  = offsetof(component_decal_renderer_t, material),
+							.size		  = sizeof(resource_handle_t),
+							.type		  = reflected_value_type_e::u64,
+						},
+						{
+							.name			   = "half_extents",
+							.display_name	   = "Half Extents",
+							.tooltip		   = "Local projection box half size. XY sets the image size; Z sets projection depth.",
+							.sub_type_id	   = type_id_t<vec3f_t>::value,
+							.offset			   = offsetof(component_decal_renderer_t, half_extents),
+							.size			   = sizeof(vec3f_t),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.001f,
+							.max_clamp		   = 10000.0f,
+							.clamp_granularity = 0.01f,
+							.type			   = reflected_value_type_e::object,
+						},
+						{
+							.name		  = "uv_rect",
+							.display_name = "UV Rect",
+							.tooltip	  = "UV origin XY and size ZW.",
+							.sub_type_id  = type_id_t<vec4f_t>::value,
+							.offset		  = offsetof(component_decal_renderer_t, uv_rect),
+							.size		  = sizeof(vec4f_t),
+							.type		  = reflected_value_type_e::object,
+						},
+						{
+							.name		  = "tint",
+							.display_name = "Tint",
+							.sub_type_id  = type_id_t<color_t>::value,
+							.offset		  = offsetof(component_decal_renderer_t, tint),
+							.size		  = sizeof(color_t),
+							.type		  = reflected_value_type_e::object,
+						},
+						{
+							.name			   = "opacity",
+							.display_name	   = "Opacity",
+							.offset			   = offsetof(component_decal_renderer_t, opacity),
+							.size			   = sizeof(f32),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.0f,
+							.max_clamp		   = 1.0f,
+							.clamp_granularity = 0.01f,
+							.type			   = reflected_value_type_e::f32,
+						},
+						{
+							.name			   = "angle_fade_degrees",
+							.display_name	   = "Angle Fade",
+							.tooltip		   = "Maximum angle between the receiving normal and local +Z. Projection travels along local -Z.",
+							.offset			   = offsetof(component_decal_renderer_t, angle_fade_degrees),
+							.size			   = sizeof(f32),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.1f,
+							.max_clamp		   = 89.9f,
+							.clamp_granularity = 0.01f,
+							.type			   = reflected_value_type_e::f32,
+						},
+						{
+							.name		  = "sort_order",
+							.display_name = "Sort Order",
+							.tooltip	  = "Higher values draw over lower values. Equal values use a stable entity order.",
+							.offset		  = offsetof(component_decal_renderer_t, sort_order),
+							.size		  = sizeof(i32),
+							.type		  = reflected_value_type_e::i32,
+						},
+					},
+				.type_id   = type_id_t<component_decal_renderer_t>::value,
+				.size	   = sizeof(component_decal_renderer_t),
+				.alignment = alignof(component_decal_renderer_t),
+				.flags	   = reflected_type_flag_component | reflected_type_flag_renderable,
+			});
+		}
+
 		void register_component_line_renderer_reflection(reflection_registry_t& registry)
 		{
 			registry.register_type({
@@ -4851,6 +4948,7 @@ namespace sfg
 		register_component_mesh_renderer_reflection(registry);
 		register_component_sprite_renderer_reflection(registry);
 		register_component_line_renderer_reflection(registry);
+		register_component_decal_renderer_reflection(registry);
 		register_particle_reflection(registry);
 		register_component_skinned_mesh_renderer_reflection(registry);
 		register_component_view_model_reflection(registry);

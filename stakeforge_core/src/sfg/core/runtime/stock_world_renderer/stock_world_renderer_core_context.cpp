@@ -188,6 +188,7 @@ namespace sfg
 			create_staged_structured_buffer(frame.materials, static_cast<u32>(sizeof(stock_world_renderer_gpu_material_t)), _material_max, srv_gpu_flags, "world_materials_staging", "world_materials");
 			create_staged_structured_buffer(frame.mesh_instances, static_cast<u32>(sizeof(stock_world_renderer_gpu_mesh_instance_t)), _mesh_instance_max, srv_gpu_flags, "world_mesh_instances_staging", "world_mesh_instances");
 			create_staged_structured_buffer(frame.sprite_instances, static_cast<u32>(sizeof(stock_world_renderer_gpu_sprite_instance_t)), _sprite_instance_max, srv_gpu_flags, "world_sprite_instances_staging", "world_sprite_instances");
+			create_staged_structured_buffer(frame.decals, static_cast<u32>(sizeof(stock_world_renderer_gpu_decal_t)), std::max(std::min(config.decal_max, config.entity_max), 1u), srv_gpu_flags, "world_decals_staging", "world_decals");
 			create_staged_structured_buffer(frame.lines, static_cast<u32>(sizeof(stock_world_renderer_gpu_line_t)), _line_max, srv_gpu_flags, "world_lines_staging", "world_lines");
 			create_staged_structured_buffer(frame.line_instances, static_cast<u32>(sizeof(stock_world_renderer_gpu_line_instance_t)), _line_instance_max, srv_gpu_flags, "world_line_instances_staging", "world_line_instances");
 			create_staged_structured_buffer(frame.particle_emitters, static_cast<u32>(sizeof(stock_world_renderer_gpu_particle_emitter_t)), _particle_emitter_max, srv_gpu_flags, "world_particle_emitters_staging", "world_particle_emitters");
@@ -347,6 +348,7 @@ namespace sfg
 			frame.mesh_instances.destroy();
 			frame.sprite_instances.destroy();
 			frame.lines.destroy();
+			frame.decals.destroy();
 			frame.line_instances.destroy();
 			frame.particle_emitters.destroy();
 			frame.particle_instances.destroy();

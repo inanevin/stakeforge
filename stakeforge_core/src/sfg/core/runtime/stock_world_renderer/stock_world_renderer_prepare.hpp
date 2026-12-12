@@ -299,6 +299,11 @@ namespace sfg
 			return _particle_instance_count;
 		}
 
+		inline span_t<const stock_world_renderer_primitive_batch_t> get_decal_batches() const
+		{
+			return {.data = _decal_batches.data(), .size = _decal_batches.size()};
+		}
+
 		inline u32 get_visible_renderables_count() const
 		{
 			return _visible_renderables_count;
@@ -341,8 +346,10 @@ namespace sfg
 		void prepare_materials(stock_world_renderer_core_context_t& core, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gfx_handle_t cmd);
 		void prepare_debug_draw(stock_world_renderer_core_context_t& core, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index);
 		void prepare_draws(stock_world_renderer_core_context_t& core, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& main_view, f32 interpolation_alpha, bool gi_active, u8 frame_index, gfx_handle_t cmd);
+		void prepare_decals(stock_world_renderer_core_context_t& core, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& main_view, u8 frame_index, gfx_handle_t cmd);
 		void prepare_scene_cbv(stock_world_renderer_core_context_t& core, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& main_view, bool gi_active, u8 frame_index);
 
+		vector_t<stock_world_renderer_primitive_batch_t>   _decal_batches					= {};
 		vector_t<entity_history_t>						   _entity_history					= {};
 		vector_t<stock_world_renderer_gpu_bone_previous_t> _bone_history					= {};
 		vector_t<mat4x3_t>								   _entity_models					= {};

@@ -345,7 +345,7 @@ namespace sfg
 
 		const u32 shader_read = resource_state_non_ps_resource | resource_state_ps_resource;
 
-		inplace_vector_t<barrier_t, 16> barriers = {};
+		inplace_vector_t<barrier_t, 17> barriers = {};
 		barriers.push_back({
 			.from_states = resource_state_copy_dest,
 			.to_states	 = shader_read,
@@ -479,6 +479,16 @@ namespace sfg
 				.from_states = resource_state_copy_dest,
 				.to_states	 = resource_state_non_ps_resource,
 				.resource_t	 = core.get_particle_emitters_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags::baf_is_resource,
+			});
+		}
+
+		if (prepare.get_decal_batches().size != 0)
+		{
+			barriers.push_back({
+				.from_states = resource_state_copy_dest,
+				.to_states	 = shader_read,
+				.resource_t	 = core.get_decals_buffer(frame_index).get_gpu(),
 				.flags		 = barrier_flags::baf_is_resource,
 			});
 		}
@@ -866,9 +876,14 @@ namespace sfg
 		backend.cmd_end_render_pass(cmd, {});
 		END_DEBUG_EVENT((&backend), cmd);
 
+		draw_count += record_decals(cmd, core, prepare, frame_index);
+
 		const barrier_t end_barriers[4] = {
 			{.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = gbuffer_albedo, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_render_target, .to_states = resource_state_non_ps_resource | resource_state_ps_resource, .texture = gbuffer_normal, .flags = barrier_flags::baf_is_texture},
+			{.from_states = prepare.get_decal_batches().size != 0 ? resource_state_ps_resource : resource_state_render_target,
+			 .to_states	  = resource_state_non_ps_resource | resource_state_ps_resource,
+			 .texture	  = gbuffer_normal,
+			 .flags		  = barrier_flags::baf_is_texture},
 			{.from_states = resource_state_render_target, .to_states = gi_active ? resource_state_non_ps_resource : resource_state_ps_resource, .texture = gbuffer_orm, .flags = barrier_flags::baf_is_texture},
 			{.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = gbuffer_emissive, .flags = barrier_flags::baf_is_texture},
 		};
@@ -889,6 +904,36 @@ namespace sfg
 		}
 
 		backend.close_command_buffer(cmd);
+		return draw_count;
+	}
+
+	u32 stock_world_renderer_passes_t::record_decals(gfx_handle_t cmd, const stock_world_renderer_core_context_t& core, const stock_world_renderer_prepare_t& prepare, u8 frame_index)
+	{
+		const span_t<const stock_world_renderer_primitive_batch_t> batches = prepare.get_decal_batches();
+
+		if (batches.size == 0)
+			return 0;
+
+		gfx_backend&	   backend = gfx_backend::get();
+		const gfx_handle_t normal  = core.get_gbuffer_normal(frame_index);
+		const barrier_t	   normal_read{.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = normal, .flags = barrier_flags::baf_is_texture};
+		backend.cmd_barrier(cmd, {.barriers = &normal_read, .barrier_count = 1});
+
+		const render_pass_color_attachment_t attachments[] = {
+			{.texture = core.get_gbuffer_albedo(frame_index), .load_op = load_op::load, .store_op = store_op::store, .view_index = 0},
+			{.texture = core.get_gbuffer_orm(frame_index), .load_op = load_op::load, .store_op = store_op::store, .view_index = 0},
+			{.texture = core.get_gbuffer_emissive(frame_index), .load_op = load_op::load, .store_op = store_op::store, .view_index = 0},
+		};
+
+		BEGIN_DEBUG_EVENT((&backend), cmd, "world_decals");
+		backend.cmd_begin_render_pass(cmd, {.color_attachments = attachments, .color_attachment_count = static_cast<u8>(std::size(attachments))});
+
+		const gpu_index_t decal_index = core.get_decals_buffer(frame_index).get_index();
+		backend.cmd_bind_constants(cmd, {.data = &decal_index, .offset = stock_world_renderer_constant_pass0, .count = 1, .param_index = 0});
+		const u32 draw_count = execute_primitive_batches(cmd, core, batches, frame_index, 0u);
+		backend.cmd_end_render_pass(cmd, {});
+		END_DEBUG_EVENT((&backend), cmd);
+
 		return draw_count;
 	}
 

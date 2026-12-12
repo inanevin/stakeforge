@@ -209,6 +209,20 @@
             "name": "default_lut_warm",
             "template": "editor/templates/textures/default_lut_warm.sfg_asset",
             "source": "editor/templates/textures/default_lut_warm.png"
+        },
+        {
+            "name": "default_shader_decal",
+            "template": "editor/templates/shaders/default_shader_decal.sfg_asset",
+            "source": "shaders/stock_renderer/decal/decal.hlsl"
+        },
+        {
+            "name": "default_decal",
+            "template": "editor/templates/textures/default_decal.sfg_asset",
+            "source": "editor/templates/textures/default_decal.png"
+        },
+        {
+            "name": "default_decal_material",
+            "template": "editor/templates/materials/default_decal_material.sfg_asset"
         }
     ]
 }

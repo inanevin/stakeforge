@@ -1,0 +1,53 @@
+{
+    "cook_options": {},
+    "descriptor": 16236617666659617082,
+    "embedded_source": {
+        "blend_mode": "alpha",
+        "double_sided": false,
+        "parameters": [
+            {
+                "name": "tint",
+                "type": "vec4",
+                "hint": "color_hdr",
+                "value": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            {
+                "name": "orm",
+                "type": "vec4",
+                "hint": "none",
+                "value": [
+                    1.0,
+                    0.8,
+                    0.0,
+                    0.0
+                ]
+            },
+            {
+                "name": "emissive",
+                "type": "vec4",
+                "hint": "color_hdr",
+                "value": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            }
+        ],
+        "samplers": [],
+        "schema": "sfg.schema.material",
+        "shader": 1060,
+        "textures": [],
+        "use_alpha_cutoff": false,
+        "write_reflections": false,
+        "write_shadows": false
+    },
+    "guid": 0,
+    "source_guid": 0,
+    "thumbnail_guid": 0
+}

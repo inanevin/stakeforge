@@ -384,6 +384,7 @@ namespace sfg
 		const ecs_component_table_t& camera_table			= world.get_component_table(type_id_t<component_camera_t>::value);
 		const ecs_component_table_t& light_table			= world.get_component_table(type_id_t<component_light_t>::value);
 		const ecs_component_table_t& reflection_probe_table = world.get_component_table(type_id_t<component_reflection_probe_t>::value);
+		const ecs_component_table_t& decal_table			= world.get_component_table<component_decal_renderer_t>();
 		const ecs_component_table_t& fixed_table			= world.get_component_table(type_id_t<component_fixed_constraint_t>::value);
 		const ecs_component_table_t& distance_table			= world.get_component_table(type_id_t<component_distance_constraint_t>::value);
 		const ecs_component_table_t& point_table			= world.get_component_table(type_id_t<component_point_constraint_t>::value);
@@ -418,7 +419,7 @@ namespace sfg
 				continue;
 
 			const component_system_transform_t& transform  = row.get<component_system_transform_t>(1);
-			resource_handle_t					icons[5]   = {};
+			resource_handle_t					icons[6]   = {};
 			u32									icon_count = 0;
 
 			if (audio_source_table.has(row.id) || audio_listener_table.has(row.id))
@@ -445,6 +446,9 @@ namespace sfg
 				icons[icon_count++] = EDITOR_WORLD_ICON_CONSTRAINT;
 
 			if (reflection_probe_table.has(row.id))
+				icons[icon_count++] = EDITOR_WORLD_ICON_PROBE;
+
+			if (decal_table.has(row.id))
 				icons[icon_count++] = EDITOR_WORLD_ICON_PROBE;
 
 			if (icon_count == 0)
@@ -490,6 +494,7 @@ namespace sfg
 		const ecs_component_table_t& audio_source_table		= world.get_component_table(type_id_t<component_audio_source_t>::value);
 		const ecs_component_table_t& light_table			= world.get_component_table(type_id_t<component_light_t>::value);
 		const ecs_component_table_t& reflection_probe_table = world.get_component_table(type_id_t<component_reflection_probe_t>::value);
+		const ecs_component_table_t& decal_table			= world.get_component_table<component_decal_renderer_t>();
 		const ecs_component_table_t& physical_table			= world.get_component_table(type_id_t<component_physical_t>::value);
 		const ecs_component_table_t& character_mover_table	= world.get_component_table(type_id_t<component_character_mover_t>::value);
 		const ecs_component_table_t& compound_shape_table	= world.get_component_table(type_id_t<component_compound_shape_t>::value);
@@ -595,6 +600,17 @@ namespace sfg
 										 24);
 					break;
 				}
+			}
+
+			const component_decal_renderer_t* decal = decal_table.find_as_const<component_decal_renderer_t>(entity);
+
+			if (decal != nullptr)
+			{
+				debug_draw.draw_box(transform.abs_mat, decal->half_extents, debug_color, 2.0f, debug_draw_depth_e::always_visible);
+
+				const vec3f_t from = transform.abs_mat * vec3f_t{0.0f, 0.0f, decal->half_extents.z};
+				const vec3f_t to   = transform.abs_mat * vec3f_t{0.0f, 0.0f, -decal->half_extents.z};
+				debug_draw.draw_arrow(from, to, debug_color, 0.08f, 0.04f, 2.0f, debug_draw_depth_e::always_visible);
 			}
 
 			const component_reflection_probe_t* reflection_probe = reflection_probe_table.find_as_const<component_reflection_probe_t>(entity);

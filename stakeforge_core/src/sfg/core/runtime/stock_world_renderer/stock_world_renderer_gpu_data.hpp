@@ -196,6 +196,24 @@ namespace sfg
 
 	static_assert(sizeof(stock_world_renderer_gpu_sprite_instance_t) == 48);
 
+	struct stock_world_renderer_gpu_decal_t
+	{
+		mat4x3_t	model		   = mat4x3_t::identity;
+		mat4x3_t	inverse_model  = mat4x3_t::identity;
+		vec4f_t		uv_rect		   = {0.0f, 0.0f, 1.0f, 1.0f};
+		vec4f_t		tint		   = vec4f_t::one;
+		f32			opacity		   = 1.0f;
+		f32			angle_fade_cos = 0.5f;
+		u32			material_index = UINT32_MAX;
+		gpu_index_t texture_index  = NULL_GPU_INDEX;
+	};
+
+	static_assert(sizeof(stock_world_renderer_gpu_decal_t) == 144);
+	static_assert(offsetof(stock_world_renderer_gpu_decal_t, inverse_model) == 48);
+	static_assert(offsetof(stock_world_renderer_gpu_decal_t, uv_rect) == 96);
+	static_assert(offsetof(stock_world_renderer_gpu_decal_t, material_index) == 136);
+	static_assert(offsetof(stock_world_renderer_gpu_decal_t, texture_index) == 140);
+
 	struct stock_world_renderer_gpu_line_t
 	{
 		vec4f_t points[16] = {

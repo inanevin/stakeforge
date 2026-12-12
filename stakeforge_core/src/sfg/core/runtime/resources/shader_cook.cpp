@@ -563,6 +563,11 @@ namespace sfg
 				return false;
 			}
 			break;
+		case shader_type_e::decal_shader:
+			if (!shader_cook_variants_t::cook_decal_shader(compile_source, include_paths, compiles, psos))
+				return false;
+
+			break;
 		case shader_type_e::line_shader:
 			if (!shader_cook_variants_t::cook_line_shader(compile_source, include_paths, compiles, psos))
 				return false;

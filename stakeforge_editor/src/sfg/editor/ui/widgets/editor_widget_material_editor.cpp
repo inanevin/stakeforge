@@ -192,6 +192,9 @@ namespace sfg
 			}
 		}
 
+		if (shader_type == shader_type_e::decal_shader)
+			return;
+
 		const bool is_particle_shader = shader_type == shader_type_e::particle_shader;
 		const bool is_line_shader	  = shader_type == shader_type_e::line_shader;
 

@@ -44,6 +44,7 @@ namespace sfg
 		static void record_ssao(const stock_world_renderer_core_context_t& core, const stock_world_renderer_shaders_t& shaders, u8 frame_index, gpu_index_t global_cbv_index);
 		static u32	record_shadows(const stock_world_renderer_core_context_t& core, const stock_world_renderer_prepare_t& prepare, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout);
 		static u32	record_depth_prepass(const stock_world_renderer_core_context_t& core, const stock_world_renderer_prepare_t& prepare, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout);
+		static u32	record_decals(gfx_handle_t cmd, const stock_world_renderer_core_context_t& core, const stock_world_renderer_prepare_t& prepare, u8 frame_index);
 		static u32	record_gbuffer(const stock_world_renderer_core_context_t& core, const stock_world_renderer_prepare_t& prepare, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout);
 		static u32	record_reflection_capture(
 			const stock_world_renderer_core_context_t& core, const stock_world_renderer_prepare_t& prepare, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout);

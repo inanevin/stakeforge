@@ -112,6 +112,22 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_sprite_renderer_t);
 
+	struct component_decal_renderer_t
+	{
+		static inline constexpr const char* DEBUG_NAME = "component_decal_renderer";
+
+		resource_handle_t texture			 = DEFAULT_DECAL_TEXTURE_ASSET_GUID;
+		resource_handle_t material			 = DEFAULT_DECAL_MATERIAL_ASSET_GUID;
+		color_t			  tint				 = color_t::white;
+		vec4f_t			  uv_rect			 = {0.0f, 0.0f, 1.0f, 1.0f};
+		vec3f_t			  half_extents		 = {0.5f, 0.5f, 0.1f};
+		f32				  opacity			 = 1.0f;
+		f32				  angle_fade_degrees = 60.0f;
+		i32				  sort_order		 = 0;
+	};
+
+	SFG_DEFINE_TYPE_ID(component_decal_renderer_t);
+
 	struct component_line_renderer_t
 	{
 		static inline constexpr const char* DEBUG_NAME	= "component_line_renderer";

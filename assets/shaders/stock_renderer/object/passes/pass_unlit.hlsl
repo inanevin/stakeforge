@@ -29,17 +29,27 @@ struct vs_output
 	float2 uv : TEXCOORD0;
 	float3 world_pos : TEXCOORD1;
 	nointerpolation uint material_index : TEXCOORD2;
+#ifdef USE_GBUFFER
+	float3 world_normal : TEXCOORD3;
+#endif
 };
 
 vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
 {
+#ifdef USE_GBUFFER
+	sfg_mesh_vertex_result v = sfg_transform_mesh_vertex(vertex_id, instance_id, true);
+#else
 	sfg_mesh_vertex_result v = sfg_transform_mesh_vertex(vertex_id, instance_id, false);
+#endif
 
 	vs_output OUT;
 	OUT.pos = v.clip_pos;
 	OUT.uv = v.uv;
 	OUT.world_pos = v.world_pos;
 	OUT.material_index = v.material_index;
+#ifdef USE_GBUFFER
+	OUT.world_normal = v.world_normal;
+#endif
 	return OUT;
 }
 
@@ -77,9 +87,9 @@ ps_output PSMain(vs_output IN, bool is_front_face : SV_IsFrontFace)
 
 	ps_output OUT;
 	OUT.rt0 = float4(surface.albedo.rgb, 1.0);
-	OUT.rt1 = float4(oct_encode(float3(0.0, 1.0, 0.0)), 0.0, 0.0);
+	OUT.rt1 = float4(oct_encode(normalize(IN.world_normal) * (is_front_face ? 1.0 : -1.0)), 0.0, 0.0);
 	OUT.rt2 = float4(1.0, 1.0, 0.0, 1.0);
-	OUT.rt3 = float4(surface.albedo.rgb + surface.emissive, 1.0);
+	OUT.rt3 = float4(surface.emissive, 1.0);
 	return OUT;
 }
 

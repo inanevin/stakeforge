@@ -72,6 +72,8 @@ namespace sfg
 				return "editor/templates/materials/material_sprite_lit.sfg_asset";
 			case "sprite_unlit"_hs:
 				return "editor/templates/materials/material_sprite_unlit.sfg_asset";
+			case "decal"_hs:
+				return "editor/templates/materials/material_decal.sfg_asset";
 			case "line"_hs:
 				return "editor/templates/materials/material_line.sfg_asset";
 			case "particle"_hs:
@@ -108,6 +110,9 @@ namespace sfg
 				return true;
 			case "sprite_unlit"_hs:
 				out_entry = {.template_rel = "shaders/stock_renderer/sprite/sprite_unlit.hlsl", .shader_type = shader_type_e::sprite_unlit_shader};
+				return true;
+			case "decal"_hs:
+				out_entry = {.template_rel = "shaders/stock_renderer/decal/decal.hlsl", .shader_type = shader_type_e::decal_shader};
 				return true;
 			case "line"_hs:
 				out_entry = {.template_rel = "shaders/stock_renderer/line/line.hlsl", .shader_type = shader_type_e::line_shader};
