@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include "core/common/hashing.hpp"
 #include "core/data/ostream.hpp"
+#include "core/data/string_util.hpp"
 #include "core/gfx/common/shader_description.hpp"
 #include "core/io/file_system.hpp"
 #include "core/io/log.hpp"
@@ -784,38 +785,92 @@ namespace sfg
 		vector_t<string_t> include_paths = {};
 		build_include_paths(cfg, full_path, include_paths);
 
+		vector_t<string_t> source_paths = {};
+		source_paths.reserve(32);
+		string_t root_path = file_system_t::get_absolute_path(full_path);
+
+#ifdef SFG_PLATFORM_WINDOWS
+		string_util::to_lower(root_path);
+#endif
+
+		source_paths.push_back(std::move(root_path));
+
 		vector_t<string_t> include_lines = {};
-		file_system_t::find_lines_with_keyword(full_path, "#include", include_lines);
+		include_lines.reserve(16);
 
-		for (const string_t& line : include_lines)
+		for (size_t source_index = 0; source_index < source_paths.size(); ++source_index)
 		{
-			const size_t open_quote = line.find('"');
+			const string_t directory = file_system_t::get_directory_of_file(source_paths[source_index].c_str());
 
-			if (open_quote == string_t::npos)
-				continue;
+			if (source_index != 0)
+				source_tick = hashing_t::hash_u64_combine(source_tick, file_system_t::get_last_modified_ticks(source_paths[source_index].c_str()));
 
-			const size_t close_quote = line.find('"', open_quote + 1);
+			include_lines.resize(0);
+			file_system_t::find_lines_with_keyword(source_paths[source_index].c_str(), "#", include_lines);
 
-			if (close_quote == string_t::npos)
-				continue;
-
-			const string_t rel_path = line.substr(open_quote + 1, close_quote - open_quote - 1);
-
-			if (file_system_t::is_absolute_path(rel_path.c_str()))
+			for (const string_t& line : include_lines)
 			{
-				source_tick = hashing_t::hash_u64_combine(source_tick, file_system_t::get_last_modified_ticks(rel_path.c_str()));
-				continue;
-			}
+				size_t offset = line.find_first_not_of(" \t");
 
-			for (const string_t& include_path : include_paths)
-			{
-				const string_t resolved = include_path + rel_path;
+				if (offset == string_t::npos || line[offset] != '#')
+					continue;
 
-				if (file_system_t::exists(resolved.c_str()))
+				offset = line.find_first_not_of(" \t", offset + 1);
+
+				if (offset == string_t::npos || line.compare(offset, 7, "include") != 0)
+					continue;
+
+				offset = line.find_first_not_of(" \t", offset + 7);
+
+				if (offset == string_t::npos || (line[offset] != '"' && line[offset] != '<'))
+					continue;
+
+				const bool	 quoted = line[offset] == '"';
+				const size_t end	= line.find(quoted ? '"' : '>', offset + 1);
+
+				if (end == string_t::npos)
+					continue;
+
+				const string_t include_name = line.substr(offset + 1, end - offset - 1);
+				string_t	   resolved		= {};
+
+				if (file_system_t::is_absolute_path(include_name.c_str()))
+					resolved = include_name;
+				else
 				{
-					source_tick = hashing_t::hash_u64_combine(source_tick, file_system_t::get_last_modified_ticks(resolved.c_str()));
-					break;
+					if (quoted)
+					{
+						resolved = directory + include_name;
+
+						if (!file_system_t::exists(resolved.c_str()))
+							resolved.resize(0);
+					}
+
+					if (resolved.empty())
+					{
+						for (const string_t& include_path : include_paths)
+						{
+							resolved = include_path + include_name;
+
+							if (file_system_t::exists(resolved.c_str()))
+								break;
+
+							resolved.resize(0);
+						}
+					}
 				}
+
+				if (resolved.empty())
+					continue;
+
+				resolved = file_system_t::get_absolute_path(resolved.c_str());
+
+#ifdef SFG_PLATFORM_WINDOWS
+				string_util::to_lower(resolved);
+#endif
+
+				if (std::find(source_paths.begin(), source_paths.end(), resolved) == source_paths.end())
+					source_paths.push_back(std::move(resolved));
 			}
 		}
 

@@ -21,6 +21,9 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/editor_resource_preloader.hpp"
+#include "editor/assets/editor_asset_cooker.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
+
 #include <sfg/core/runtime/resources/animation_cook.hpp>
 #include <sfg/core/runtime/resources/animation_def.hpp>
 #include <sfg/core/runtime/resources/audio_cook.hpp>
@@ -277,7 +280,7 @@ namespace sfg
 			return false;
 		}
 
-		bool cook_and_cache(const string_t& source_path, sid_t sid, const nlohmann::json& config, const string_t& cache_dir)
+		bool cook_and_cache(const string_t& source_path, sid_t sid, const nlohmann::json& config, const string_t& cache_dir, u64 fingerprint)
 		{
 			const string_t	  schema	 = config.value<string_t>("schema", "");
 			ostream_t		  payload	 = {};
@@ -290,6 +293,9 @@ namespace sfg
 			}
 
 			out_header.set_debug_name_from_path(source_path.c_str());
+
+			if (out_header.type == resource_type_e::shader)
+				out_header.fingerprint = fingerprint;
 
 			ostream_t cached_stream = out_header.make_stream(payload);
 
@@ -353,7 +359,9 @@ namespace sfg
 					return false;
 				}
 
-				expected.fingerprint = shader_cooker::collect_source_tick(cfg, source_path.c_str());
+				const editor_asset_descriptor_t& shader_descriptor = *editor_asset_manager_t::get().find_descriptor("shader"_hs);
+				const string_t					 cook_options	   = entry.config.dump();
+				expected.fingerprint							   = editor_asset_cooker_t::compute_cook_fingerprint(shader_descriptor, source_path.c_str(), {}, cook_options);
 			}
 			else if (entry.type == resource_type_e::material)
 			{
@@ -432,7 +440,7 @@ namespace sfg
 
 			const bool cache_ok = is_cached_file_ok(params.cache_dir.c_str(), sid, expected);
 
-			if (!cache_ok && !cook_and_cache(source_path, sid, entry.config, params.cache_dir))
+			if (!cache_ok && !cook_and_cache(source_path, sid, entry.config, params.cache_dir, expected.fingerprint))
 			{
 				SFG_ERR("cook & cache failed for {0}", source_path.c_str());
 				return false;
