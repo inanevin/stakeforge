@@ -29,7 +29,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_dropdown.hpp"
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/data/vector.hpp>
-#include <sfg/core/runtime/resources/sprite_cook.hpp>
 #include <sfg/core/runtime/resources/texture_cook.hpp>
 #include <sfg/core/runtime/ui/ui_common.hpp>
 
@@ -39,12 +38,6 @@ namespace sfg
 	{
 		class ui_context;
 	}
-
-	enum class editor_widget_texture_viewer_resource_e : u8
-	{
-		texture,
-		sprite,
-	};
 
 	class SFG_EDITOR_API editor_widget_texture_viewer_t final
 	{
@@ -58,7 +51,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, editor_widget_texture_viewer_resource_e resource_type = editor_widget_texture_viewer_resource_e::texture);
+		void init(ui::ui_context& ui, ui::widget_id_t parent);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -67,8 +60,6 @@ namespace sfg
 
 		void set_texture(sid_t texture_guid);
 		void clear_texture();
-		void set_resource(sid_t resource_guid);
-		void clear_resource();
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -104,46 +95,43 @@ namespace sfg
 		static void on_mip_selected(u16 value, void* user_data);
 
 	private:
-		editor_widget_reflection_t				_cook_reflection			  = {};
-		texture_cook_config_t					_texture_cook_config		  = {};
-		texture_cook_config_t					_previous_texture_cook_config = {};
-		sprite_cook_config_t					_sprite_cook_config			  = {};
-		sprite_cook_config_t					_previous_sprite_cook_config  = {};
-		editor_slider_t							_zoom_slider				  = {};
-		editor_dropdown_t						_mip_dropdown				  = {};
-		vector_t<editor_dropdown_item_t>		_mip_dropdown_items			  = {};
-		vector_t<ui::widget_id_t>				_rows						  = {};
-		vector_t<ui::widget_id_t>				_dividers					  = {};
-		vector_t<ui::widget_id_t>				_labels						  = {};
-		string_t								_texture_size_text			  = {};
-		string_t								_is_linear_text				  = {};
-		string_t								_payload_format_text		  = {};
-		string_t								_runtime_format_text		  = {};
-		string_t								_mip_count_text				  = {};
-		string_t								_mip_label_storage[16]		  = {};
-		ui::ui_context*							_ui							  = nullptr;
-		f32*									_zoom_field					  = nullptr;
-		sid_t									_texture_guid				  = 0;
-		vec2f_t									_relative_focus				  = {0.5f, 0.5f};
-		vec2f_t									_zoom_offset				  = vec2f_t::zero;
-		f32										_zoom_percent				  = 100.0f;
-		f32										_applied_zoom				  = 1.0f;
-		ui::widget_id_t							_root						  = NULL_WIDGET;
-		ui::widget_id_t							_top_pane					  = NULL_WIDGET;
-		ui::widget_id_t							_bottom_pane				  = NULL_WIDGET;
-		ui::widget_id_t							_texture_display			  = NULL_WIDGET;
-		ui::widget_id_t							_texture_size_value			  = NULL_WIDGET;
-		ui::widget_id_t							_is_linear_value			  = NULL_WIDGET;
-		ui::widget_id_t							_mip_dropdown_row			  = NULL_WIDGET;
-		ui::widget_id_t							_payload_format_value		  = NULL_WIDGET;
-		ui::widget_id_t							_runtime_format_value		  = NULL_WIDGET;
-		ui::widget_id_t							_runtime_size_value			  = NULL_WIDGET;
-		ui::widget_id_t							_mip_count_value			  = NULL_WIDGET;
-		u16										_selected_mip				  = 0;
-		u8										_loaded_mip_count			  = 0;
-		editor_widget_texture_viewer_resource_e _resource_type				  = editor_widget_texture_viewer_resource_e::texture;
-		bool									_texture_loaded				  = false;
-		bool									_texture_failed				  = false;
-		bool									_mip_dropdown_inited		  = false;
+		editor_widget_reflection_t		 _cook_reflection			   = {};
+		texture_cook_config_t			 _texture_cook_config		   = {};
+		texture_cook_config_t			 _previous_texture_cook_config = {};
+		editor_slider_t					 _zoom_slider				   = {};
+		editor_dropdown_t				 _mip_dropdown				   = {};
+		vector_t<editor_dropdown_item_t> _mip_dropdown_items		   = {};
+		vector_t<ui::widget_id_t>		 _rows						   = {};
+		vector_t<ui::widget_id_t>		 _dividers					   = {};
+		vector_t<ui::widget_id_t>		 _labels					   = {};
+		string_t						 _texture_size_text			   = {};
+		string_t						 _is_linear_text			   = {};
+		string_t						 _payload_format_text		   = {};
+		string_t						 _runtime_format_text		   = {};
+		string_t						 _mip_count_text			   = {};
+		string_t						 _mip_label_storage[16]		   = {};
+		ui::ui_context*					 _ui						   = nullptr;
+		f32*							 _zoom_field				   = nullptr;
+		sid_t							 _texture_guid				   = 0;
+		vec2f_t							 _relative_focus			   = {0.5f, 0.5f};
+		vec2f_t							 _zoom_offset				   = vec2f_t::zero;
+		f32								 _zoom_percent				   = 100.0f;
+		f32								 _applied_zoom				   = 1.0f;
+		ui::widget_id_t					 _root						   = NULL_WIDGET;
+		ui::widget_id_t					 _top_pane					   = NULL_WIDGET;
+		ui::widget_id_t					 _bottom_pane				   = NULL_WIDGET;
+		ui::widget_id_t					 _texture_display			   = NULL_WIDGET;
+		ui::widget_id_t					 _texture_size_value		   = NULL_WIDGET;
+		ui::widget_id_t					 _is_linear_value			   = NULL_WIDGET;
+		ui::widget_id_t					 _mip_dropdown_row			   = NULL_WIDGET;
+		ui::widget_id_t					 _payload_format_value		   = NULL_WIDGET;
+		ui::widget_id_t					 _runtime_format_value		   = NULL_WIDGET;
+		ui::widget_id_t					 _runtime_size_value		   = NULL_WIDGET;
+		ui::widget_id_t					 _mip_count_value			   = NULL_WIDGET;
+		u16								 _selected_mip				   = 0;
+		u8								 _loaded_mip_count			   = 0;
+		bool							 _texture_loaded			   = false;
+		bool							 _texture_failed			   = false;
+		bool							 _mip_dropdown_inited		   = false;
 	};
 }

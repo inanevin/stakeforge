@@ -33,7 +33,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
-#include <sfg/core/runtime/resources/sprite.hpp>
 #include <sfg/core/runtime/resources/texture.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
@@ -58,10 +57,9 @@ namespace sfg
 		}
 	}
 
-	void editor_widget_texture_viewer_t::init(ui::ui_context& ui, ui::widget_id_t parent, editor_widget_texture_viewer_resource_e resource_type)
+	void editor_widget_texture_viewer_t::init(ui::ui_context& ui, ui::widget_id_t parent)
 	{
-		_ui			   = &ui;
-		_resource_type = resource_type;
+		_ui = &ui;
 
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -92,20 +90,15 @@ namespace sfg
 		top_in.size_value		= {1.0f, 1.0f};
 		top_in.child_spacing	= 0.0f;
 
-		_labels.push_back(make_section_label(_resource_type == editor_widget_texture_viewer_resource_e::sprite ? "Sprite" : "Texture"));
+		_labels.push_back(make_section_label("Texture"));
 
-		_texture_size_value = append_property_value_row(_resource_type == editor_widget_texture_viewer_resource_e::sprite ? "Sprite Size" : "Texture Size");
-		_is_linear_value	= append_property_value_row("Is Linear");
-
-		if (_resource_type == editor_widget_texture_viewer_resource_e::texture)
-			_mip_dropdown_row = append_property_control_row("Mipmaps");
-
+		_texture_size_value	  = append_property_value_row("Texture Size");
+		_is_linear_value	  = append_property_value_row("Is Linear");
+		_mip_dropdown_row	  = append_property_control_row("Mipmaps");
 		_mip_count_value	  = append_property_value_row("Mip Count");
 		_payload_format_value = append_property_value_row("Payload Format");
 		_runtime_format_value = append_property_value_row("Runtime Format");
-
-		if (_resource_type == editor_widget_texture_viewer_resource_e::texture)
-			_runtime_size_value = append_property_value_row("Runtime Size (mb):");
+		_runtime_size_value	  = append_property_value_row("Runtime Size (mb):");
 
 		const ui::widget_id_t zoom_row = append_property_control_row("Zoom (%)");
 		_zoom_field					   = &_zoom_percent;
@@ -170,9 +163,7 @@ namespace sfg
 
 		ui.set_pre_layout_tick(_bottom_pane, on_texture_display_tick, this);
 
-		if (_resource_type == editor_widget_texture_viewer_resource_e::texture)
-			rebuild_mip_dropdown();
-
+		rebuild_mip_dropdown();
 		refresh_info();
 		refresh_texture_state();
 	}
@@ -193,8 +184,6 @@ namespace sfg
 
 		_texture_cook_config		  = {};
 		_previous_texture_cook_config = {};
-		_sprite_cook_config			  = {};
-		_previous_sprite_cook_config  = {};
 
 		_mip_dropdown_items.resize(0);
 		_rows.resize(0);
@@ -228,22 +217,11 @@ namespace sfg
 		_loaded_mip_count	  = 0;
 		_texture_loaded		  = false;
 		_texture_failed		  = false;
-		_resource_type		  = editor_widget_texture_viewer_resource_e::texture;
 	}
 
 	void editor_widget_texture_viewer_t::set_texture(sid_t texture_guid)
 	{
-		set_resource(texture_guid);
-	}
-
-	void editor_widget_texture_viewer_t::clear_texture()
-	{
-		clear_resource();
-	}
-
-	void editor_widget_texture_viewer_t::set_resource(sid_t resource_guid)
-	{
-		if (_texture_guid != resource_guid)
+		if (_texture_guid != texture_guid)
 		{
 			unload_texture();
 			_zoom_slider.set_value(TEXTURE_VIEWER_ZOOM_MIN);
@@ -252,20 +230,17 @@ namespace sfg
 			_zoom_offset	= vec2f_t::zero;
 		}
 
-		_texture_guid = resource_guid;
+		_texture_guid = texture_guid;
 		load_texture();
 		refresh_cook_options();
-
-		if (_resource_type == editor_widget_texture_viewer_resource_e::texture)
-			rebuild_mip_dropdown();
-
+		rebuild_mip_dropdown();
 		refresh_info();
 		refresh_texture_state();
 	}
 
-	void editor_widget_texture_viewer_t::clear_resource()
+	void editor_widget_texture_viewer_t::clear_texture()
 	{
-		set_resource(0);
+		set_texture(0);
 	}
 
 	void editor_widget_texture_viewer_t::load_texture()
@@ -273,9 +248,8 @@ namespace sfg
 		if (_texture_guid == 0 || _texture_loaded || _ui == nullptr)
 			return;
 
-		const resource_type_e resource_type = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? resource_type_e::sprite : resource_type_e::texture;
-		_texture_failed						= resource_manager_t::get().load_resource(_texture_guid, resource_type) == resource_state_e::failed;
-		_texture_loaded						= !_texture_failed;
+		_texture_failed = resource_manager_t::get().load_resource(_texture_guid, resource_type_e::texture) == resource_state_e::failed;
+		_texture_loaded = !_texture_failed;
 	}
 
 	void editor_widget_texture_viewer_t::unload_texture()
@@ -303,7 +277,7 @@ namespace sfg
 		_mip_dropdown_items.resize(0);
 		_loaded_mip_count = 1;
 
-		if (_texture_loaded && _resource_type == editor_widget_texture_viewer_resource_e::texture)
+		if (_texture_loaded)
 		{
 			if (const texture_runtime_t* runtime = resource_manager_t::get().find_runtime<texture_runtime_t>(_texture_guid))
 				_loaded_mip_count = math::max<u8>(runtime->header.mip_count, 1);
@@ -346,7 +320,7 @@ namespace sfg
 		_mip_count_text			   = "-";
 		char runtime_size_text[32] = "-";
 
-		if (_texture_loaded && _resource_type == editor_widget_texture_viewer_resource_e::texture)
+		if (_texture_loaded)
 		{
 			if (const texture_runtime_t* runtime = resource_manager_t::get().find_runtime<texture_runtime_t>(_texture_guid))
 			{
@@ -362,31 +336,13 @@ namespace sfg
 				std::snprintf(runtime_size_text, sizeof(runtime_size_text), "%.2f", static_cast<double>(runtime->runtime_size_bytes) / (1024.0 * 1024.0));
 			}
 		}
-		else if (_texture_loaded)
-		{
-			if (const sprite_runtime_t* runtime = resource_manager_t::get().find_runtime<sprite_runtime_t>(_texture_guid))
-			{
-				const sprite_header_t& header		  = runtime->header;
-				format_e			   runtime_format = header.is_linear ? format_e::r8g8b8a8_unorm : format_e::r8g8b8a8_srgb;
-
-				if (header.compression == texture_compression_e::block)
-					runtime_format = header.is_linear ? format_e::bc7_block_unorm : format_e::bc7_block_srgb;
-
-				_texture_size_text = std::to_string(header.size.x);
-				_texture_size_text += " x ";
-				_texture_size_text += std::to_string(header.size.y);
-				_is_linear_text		 = header.is_linear ? "true" : "false";
-				_payload_format_text = reflected_enum_display_name(type_id_t<texture_compression_e>::value, static_cast<u32>(header.compression));
-				_runtime_format_text = reflected_enum_display_name(type_id_t<format_e>::value, static_cast<u32>(runtime_format));
-				_mip_count_text		 = "1";
-			}
-		}
 
 		_ui->set_widget_text(_texture_size_value, _texture_size_text.c_str());
 		_ui->set_widget_text(_is_linear_value, _is_linear_text.c_str());
 		_ui->set_widget_text(_payload_format_value, _payload_format_text.c_str());
 		_ui->set_widget_text(_runtime_format_value, _runtime_format_text.c_str());
 		_ui->set_widget_text(_mip_count_value, _mip_count_text.c_str());
+		_ui->set_widget_text(_runtime_size_value, runtime_size_text);
 
 		ui::paint_layer_t&	  paint = _ui->get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
@@ -399,12 +355,7 @@ namespace sfg
 		paint.set_text(_payload_format_value, _ui->widget_text(_payload_format_value), _ui->widget_text_len(_payload_format_value), value_paint);
 		paint.set_text(_runtime_format_value, _ui->widget_text(_runtime_format_value), _ui->widget_text_len(_runtime_format_value), value_paint);
 		paint.set_text(_mip_count_value, _ui->widget_text(_mip_count_value), _ui->widget_text_len(_mip_count_value), value_paint);
-
-		if (_resource_type == editor_widget_texture_viewer_resource_e::texture)
-		{
-			_ui->set_widget_text(_runtime_size_value, runtime_size_text);
-			paint.set_text(_runtime_size_value, _ui->widget_text(_runtime_size_value), _ui->widget_text_len(_runtime_size_value), value_paint);
-		}
+		paint.set_text(_runtime_size_value, _ui->widget_text(_runtime_size_value), _ui->widget_text_len(_runtime_size_value), value_paint);
 	}
 
 	void editor_widget_texture_viewer_t::refresh_cook_options()
@@ -415,20 +366,17 @@ namespace sfg
 		_cook_reflection.set_reflection({});
 		_texture_cook_config		  = {};
 		_previous_texture_cook_config = {};
-		_sprite_cook_config			  = {};
-		_previous_sprite_cook_config  = {};
 
 		if (_texture_guid == 0)
 			return;
 
-		const sid_t			  expected_descriptor = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? "sprite"_hs : "texture"_hs;
-		const editor_asset_t* asset				  = editor_asset_manager_t::get().find_asset(_texture_guid);
+		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(_texture_guid);
 
-		if (asset == nullptr || asset->descriptor != expected_descriptor)
+		if (asset == nullptr || asset->descriptor != "texture"_hs)
 			return;
 
-		const sid_t type_id	   = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? type_id_t<sprite_cook_config_t>::value : type_id_t<texture_cook_config_t>::value;
-		void*		config_ptr = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? static_cast<void*>(&_sprite_cook_config) : static_cast<void*>(&_texture_cook_config);
+		const sid_t type_id	   = type_id_t<texture_cook_config_t>::value;
+		void*		config_ptr = &_texture_cook_config;
 
 		if (!asset->cook_options.empty())
 		{
@@ -464,10 +412,7 @@ namespace sfg
 
 	void editor_widget_texture_viewer_t::begin_cook_options_edit()
 	{
-		if (_resource_type == editor_widget_texture_viewer_resource_e::sprite)
-			_previous_sprite_cook_config = _sprite_cook_config;
-		else
-			_previous_texture_cook_config = _texture_cook_config;
+		_previous_texture_cook_config = _texture_cook_config;
 	}
 
 	void editor_widget_texture_viewer_t::submit_cook_options_edit()
@@ -475,9 +420,9 @@ namespace sfg
 		if (_texture_guid == 0)
 			return;
 
-		const sid_t type_id		 = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? type_id_t<sprite_cook_config_t>::value : type_id_t<texture_cook_config_t>::value;
-		void*		previous_ptr = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? static_cast<void*>(&_previous_sprite_cook_config) : static_cast<void*>(&_previous_texture_cook_config);
-		void*		post_ptr	 = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? static_cast<void*>(&_sprite_cook_config) : static_cast<void*>(&_texture_cook_config);
+		const sid_t type_id		 = type_id_t<texture_cook_config_t>::value;
+		void*		previous_ptr = &_previous_texture_cook_config;
+		void*		post_ptr	 = &_texture_cook_config;
 
 		nlohmann::json previous_json = nlohmann::json::object();
 		nlohmann::json post_json	 = nlohmann::json::object();
@@ -512,7 +457,7 @@ namespace sfg
 		{
 			state.pipeline					  = TEXTURE_VIEWER_TEXTURE_SHADER;
 			state.constants[0].handle		  = _texture_guid;
-			state.constants[0].type			  = _resource_type == editor_widget_texture_viewer_resource_e::sprite ? ui::ui_resource_type_e::sprite : ui::ui_resource_type_e::texture;
+			state.constants[0].type			  = ui::ui_resource_type_e::texture;
 			state.constants[1].type			  = ui::ui_resource_type_e::uint;
 			state.constants[1].gpu_indices[0] = static_cast<gpu_index_t>(_selected_mip);
 		}
@@ -614,31 +559,17 @@ namespace sfg
 		if (!viewer._texture_loaded)
 			return;
 
-		const editor_theme_t&	theme		 = editor_theme_t::get();
-		const ui::layout_out_t& out			 = viewer._ui->get_tree().out(viewer._bottom_pane);
-		const f32				scale		 = ui::get_valid_scale(viewer._ui->get_ui_scale());
-		const f32				max_width	 = math::max(1.0f, out.size.x / scale - theme.margin_horizontal * 2.0f);
-		const f32				max_height	 = math::max(1.0f, out.size.y / scale - theme.margin_vertical * 2.0f);
-		vec2u16_t				texture_size = vec2u16_t::zero;
+		const editor_theme_t&	 theme		= editor_theme_t::get();
+		const ui::layout_out_t&	 out		= viewer._ui->get_tree().out(viewer._bottom_pane);
+		const f32				 scale		= ui::get_valid_scale(viewer._ui->get_ui_scale());
+		const f32				 max_width	= math::max(1.0f, out.size.x / scale - theme.margin_horizontal * 2.0f);
+		const f32				 max_height = math::max(1.0f, out.size.y / scale - theme.margin_vertical * 2.0f);
+		const texture_runtime_t* runtime	= resource_manager_t::get().find_runtime<texture_runtime_t>(viewer._texture_guid);
 
-		if (viewer._resource_type == editor_widget_texture_viewer_resource_e::sprite)
-		{
-			const sprite_runtime_t* runtime = resource_manager_t::get().find_runtime<sprite_runtime_t>(viewer._texture_guid);
+		if (runtime == nullptr)
+			return;
 
-			if (runtime == nullptr)
-				return;
-
-			texture_size = runtime->header.size;
-		}
-		else
-		{
-			const texture_runtime_t* runtime = resource_manager_t::get().find_runtime<texture_runtime_t>(viewer._texture_guid);
-
-			if (runtime == nullptr)
-				return;
-
-			texture_size = runtime->header.mips[viewer._selected_mip].size;
-		}
+		const vec2u16_t texture_size = runtime->header.mips[viewer._selected_mip].size;
 
 		const f32 texture_width	 = math::max(1.0f, static_cast<f32>(texture_size.x));
 		const f32 texture_height = math::max(1.0f, static_cast<f32>(texture_size.y));

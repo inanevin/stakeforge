@@ -1,12 +1,10 @@
 {
     "cook_options": {
-        "column_count": 0,
         "compression": 1,
-        "padding_x": 0,
-        "padding_y": 0,
-        "row_count": 0
+        "generate_mipmaps": true,
+        "is_linear": false
     },
-    "descriptor": 13524603849001377114,
+    "descriptor": 9561498756173284434,
     "embedded_source": null,
     "guid": 1049,
     "source_guid": 17473232089269851005,

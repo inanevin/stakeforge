@@ -286,9 +286,6 @@ namespace sfg
 			case shader_texture_type_e::texture_cube:
 				asset_type = "cubemap"_hs;
 				break;
-			case shader_texture_type_e::sprite:
-				asset_type = "sprite"_hs;
-				break;
 			default:
 				break;
 			}

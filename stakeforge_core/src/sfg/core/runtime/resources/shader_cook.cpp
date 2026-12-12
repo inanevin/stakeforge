@@ -253,8 +253,6 @@ namespace sfg
 				definition.type = shader_texture_type_e::texture2d;
 			else if (args[1] == "sfg_texturecube")
 				definition.type = shader_texture_type_e::texture_cube;
-			else if (args[1] == "sfg_sprite")
-				definition.type = shader_texture_type_e::sprite;
 			else
 				return false;
 

@@ -178,7 +178,6 @@ namespace sfg::ui
 					parameters.constants[j] = ref.gpu_indices[frame_slot];
 					break;
 				case ui_resource_type_e::texture:
-				case ui_resource_type_e::sprite:
 					parameters.constants[j] = resources.get_texture_gpu_index(ref.texture, 0);
 					break;
 				case ui_resource_type_e::glyph_atlas:

@@ -836,6 +836,40 @@ namespace sfg
 		return true;
 	}
 
+	sid_t editor_asset_importer_t::resolve_or_generate_asset_guid(const char* target_directory, const char* asset_name, bool allow_overwrite)
+	{
+		if (allow_overwrite && target_directory != nullptr && asset_name != nullptr && editor_directories_t::is_valid_asset_name(asset_name))
+		{
+			string_t asset_full = normalize_directory(target_directory);
+			asset_full += asset_name;
+			asset_full += ".sfg_asset";
+
+			if (file_system_t::exists(asset_full.c_str()))
+			{
+				const string_t		 existing_text = file_system_t::read_file_as_string(asset_full.c_str());
+				const nlohmann::json existing_doc  = nlohmann::json::parse(existing_text, nullptr, false);
+
+				if (!existing_doc.is_discarded())
+				{
+					editor_asset_t existing = {};
+
+					try
+					{
+						existing_doc.get_to(existing);
+
+						if (existing.guid != NULL_SID)
+							return existing.guid;
+					}
+					catch (const nlohmann::json::exception&)
+					{
+					}
+				}
+			}
+		}
+
+		return hashing_t::generate_guid64();
+	}
+
 	bool editor_asset_importer_t::write_asset_and_emit(const string_t&						  assets_path,
 													   const char*							  target_directory,
 													   const char*							  asset_name,
@@ -848,7 +882,8 @@ namespace sfg
 													   const string_t&						  editor_metadata,
 													   bool									  allow_overwrite,
 													   const editor_asset_import_callbacks_t& callbacks,
-													   sid_t*								  out_guid)
+													   sid_t*								  out_guid,
+													   sid_t								  preset_guid)
 	{
 		if (!editor_directories_t::is_valid_asset_name(asset_name))
 		{
@@ -868,7 +903,7 @@ namespace sfg
 			return false;
 		}
 
-		sid_t guid			 = NULL_SID;
+		sid_t guid			 = preset_guid;
 		sid_t thumbnail_guid = NULL_SID;
 
 		if (allow_overwrite && file_exists)
@@ -883,7 +918,10 @@ namespace sfg
 				try
 				{
 					existing_doc.get_to(existing);
-					guid		   = existing.guid;
+
+					if (guid == NULL_SID)
+						guid = existing.guid;
+
 					thumbnail_guid = existing.thumbnail_guid;
 				}
 				catch (const nlohmann::json::exception&)

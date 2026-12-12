@@ -646,8 +646,8 @@ namespace sfg
 		const ecs_component_table_t& sprite_renderer_table		 = world.get_component_table(type_id_t<component_sprite_renderer_t>::value);
 		const ecs_component_table_t& particle_emitter_table		 = world.get_component_table(type_id_t<component_particle_emitter_t>::value);
 
-		const auto draw_missing_resource_texts = [&](const vec3f_t& position, bool missing_mesh, bool missing_sprite, bool missing_material, bool missing_skeleton) {
-			const u32 missing_count = static_cast<u32>(missing_mesh) + static_cast<u32>(missing_sprite) + static_cast<u32>(missing_material) + static_cast<u32>(missing_skeleton);
+		const auto draw_missing_resource_texts = [&](const vec3f_t& position, bool missing_mesh, bool missing_texture, bool missing_material, bool missing_skeleton) {
+			const u32 missing_count = static_cast<u32>(missing_mesh) + static_cast<u32>(missing_texture) + static_cast<u32>(missing_material) + static_cast<u32>(missing_skeleton);
 			f32		  text_y		= -(static_cast<f32>(missing_count) - 1.0f) * DEBUG_DRAW_MISSING_RESOURCE_TEXT_LINE_SPACING_PX * 0.5f;
 
 			if (missing_mesh)
@@ -656,9 +656,9 @@ namespace sfg
 				text_y += DEBUG_DRAW_MISSING_RESOURCE_TEXT_LINE_SPACING_PX;
 			}
 
-			if (missing_sprite)
+			if (missing_texture)
 			{
-				draw_text_3d(position, "MISSING SPRITE", color_t::red, DEBUG_DRAW_MISSING_RESOURCE_TEXT_SIZE_PX, debug_draw_depth_e::always_visible, debug_draw_text_alignment_e::center, {0.0f, text_y});
+				draw_text_3d(position, "MISSING TEXTURE", color_t::red, DEBUG_DRAW_MISSING_RESOURCE_TEXT_SIZE_PX, debug_draw_depth_e::always_visible, debug_draw_text_alignment_e::center, {0.0f, text_y});
 				text_y += DEBUG_DRAW_MISSING_RESOURCE_TEXT_LINE_SPACING_PX;
 			}
 
@@ -713,11 +713,11 @@ namespace sfg
 			{
 				const component_system_transform_t& transform		 = row.get<component_system_transform_t>(1);
 				const component_sprite_renderer_t&	sprite_renderer	 = row.get<component_sprite_renderer_t>(2);
-				const bool							missing_sprite	 = resource_manager.find_entry(sprite_renderer.sprite) == nullptr;
+				const bool							missing_texture	 = resource_manager.find_entry(sprite_renderer.texture) == nullptr;
 				const bool							missing_material = resource_manager.find_entry(sprite_renderer.material) == nullptr;
 
-				if (missing_sprite || missing_material)
-					draw_missing_resource_texts(transform.abs_pos, false, missing_sprite, missing_material, false);
+				if (missing_texture || missing_material)
+					draw_missing_resource_texts(transform.abs_pos, false, missing_texture, missing_material, false);
 			}
 		}
 

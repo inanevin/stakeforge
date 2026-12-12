@@ -210,7 +210,7 @@ namespace sfg
 		_operations.init(*this);
 		_importer.init(*this);
 		_table_descriptors.clear();
-		_table_descriptors.reserve(18);
+		_table_descriptors.reserve(17);
 		_table_import_descriptors.clear();
 		_table_import_descriptors.reserve(8);
 		_assets_path_hash_seed = 0;
@@ -410,15 +410,6 @@ namespace sfg
 			.extension		  = "sfg_col",
 			.thumbnail_mode	  = editor_asset_thumbnail_mode_e::gpu_rendered,
 			.file_source	  = true,
-		});
-		register_descriptor({
-			.thumbnail_fn	= editor_asset_thumbnailer_t::generate_texture_thumbnail,
-			.color			= make_asset_color(212.0f, 85.0f, 169.0f),
-			.asset_type		= "sprite"_hs,
-			.display_name	= "Sprite",
-			.extension		= "png",
-			.thumbnail_mode = editor_asset_thumbnail_mode_e::cpu_generated,
-			.file_source	= true,
 		});
 		register_descriptor({
 			.create_menu_items =
@@ -848,6 +839,57 @@ namespace sfg
 		}
 
 		return true;
+	}
+
+	sid_t editor_asset_manager_t::resolve_mesh_preview_skeleton(sid_t mesh_guid) const
+	{
+		const editor_asset_t* mesh_asset = find_asset(mesh_guid);
+
+		if (mesh_asset == nullptr || mesh_asset->descriptor != "mesh"_hs)
+			return NULL_SID;
+
+		if (!mesh_asset->editor_metadata.empty())
+		{
+			const nlohmann::json metadata = nlohmann::json::parse(mesh_asset->editor_metadata, nullptr, false);
+
+			if (!metadata.is_discarded() && metadata.is_object())
+			{
+				const sid_t preview_skeleton = metadata.value<sid_t>("preview_skeleton", NULL_SID);
+
+				if (preview_skeleton != NULL_SID)
+				{
+					const editor_asset_t* skeleton_asset = find_asset(preview_skeleton);
+
+					if (skeleton_asset != nullptr && skeleton_asset->descriptor == "skeleton"_hs)
+						return preview_skeleton;
+				}
+			}
+		}
+
+		sid_t matched = NULL_SID;
+
+		for (const auto& pair : _table_assets)
+		{
+			const editor_asset_t& asset = pair.second;
+
+			if (asset.descriptor != "skeleton"_hs || asset.editor_metadata.empty())
+				continue;
+
+			const nlohmann::json metadata = nlohmann::json::parse(asset.editor_metadata, nullptr, false);
+
+			if (metadata.is_discarded() || !metadata.is_object())
+				continue;
+
+			if (metadata.value<sid_t>("preview_mesh", NULL_SID) != mesh_guid)
+				continue;
+
+			if (matched != NULL_SID)
+				return NULL_SID;
+
+			matched = asset.guid;
+		}
+
+		return matched;
 	}
 
 	bool editor_asset_manager_t::load_animation_def(sid_t animation_guid, animation_def_t& out_def) const

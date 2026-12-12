@@ -52,7 +52,6 @@ namespace sfg::ui
 		gpu_index_fof,
 		texture,
 		uint,
-		sprite,
 		evictable_texture,
 		glyph_atlas,
 	};

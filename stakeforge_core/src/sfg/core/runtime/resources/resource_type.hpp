@@ -40,7 +40,6 @@ namespace sfg
 #define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_PREFAB				   "reflection_resource_subtype_prefab"_hs
 #define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_CUBEMAP				   "reflection_resource_subtype_cubemap"_hs
 #define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_PHYSICS_COLLISION_MESH "reflection_resource_subtype_physics_collision_mesh"_hs
-#define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_SPRITE				   "reflection_resource_subtype_sprite"_hs
 #define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_CURVE				   "reflection_resource_subtype_curve"_hs
 #define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_RAGDOLL				   "reflection_resource_subtype_ragdoll"_hs
 
@@ -62,7 +61,6 @@ namespace sfg
 		prefab,
 		cubemap,
 		physics_collision_mesh,
-		sprite,
 		curve,
 		ragdoll,
 		animation_library,
@@ -111,9 +109,6 @@ namespace sfg
 
 		if (sub_type_id == SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_PHYSICS_COLLISION_MESH)
 			return resource_type_e::physics_collision_mesh;
-
-		if (sub_type_id == SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_SPRITE)
-			return resource_type_e::sprite;
 
 		if (sub_type_id == SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_CURVE)
 			return resource_type_e::curve;

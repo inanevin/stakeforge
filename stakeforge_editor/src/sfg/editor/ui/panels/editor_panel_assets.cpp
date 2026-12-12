@@ -515,16 +515,18 @@ namespace sfg
 		_selected_source_guids.clear();
 		_payload_asset_guids.clear();
 		_payload_folder_guids.clear();
-		_payload_asset_guid		 = NULL_SID;
-		_payload_folder_guid	 = NULL_SID;
-		_drop_target_folder_guid = NULL_SID;
-		_rename_target_guid		 = NULL_SID;
-		_drop_target_root		 = false;
-		_pending_create_entry	 = -1;
-		_pending_import_command	 = 0;
-		_pending_create_folder	 = false;
-		_pending_rename_folder	 = false;
-		_pending_rename_asset	 = false;
+		_payload_asset_guid		   = NULL_SID;
+		_payload_folder_guid	   = NULL_SID;
+		_drop_target_folder_guid   = NULL_SID;
+		_rename_target_guid		   = NULL_SID;
+		_pending_focus_asset_guid  = NULL_SID;
+		_pending_scroll_asset_guid = NULL_SID;
+		_drop_target_root		   = false;
+		_pending_create_entry	   = -1;
+		_pending_import_command	   = 0;
+		_pending_create_folder	   = false;
+		_pending_rename_folder	   = false;
+		_pending_rename_asset	   = false;
 		clear_pending_import();
 
 		_search_input.uninit();
@@ -2044,7 +2046,7 @@ namespace sfg
 		const editor_asset_manager_t& manager = editor_asset_manager_t::get();
 		const editor_asset_t*		  asset	  = manager.find_asset(asset_guid);
 
-		if (asset == nullptr)
+		if (asset == nullptr || asset->runtime.is_engine_asset)
 			return false;
 
 		sid_t folder_guid = asset->runtime.parent_folder_guid;
@@ -2063,15 +2065,29 @@ namespace sfg
 			walk_guid = folder->parent_folder_guid;
 		}
 
-		_asset_search_str.resize(0);
-		_asset_search_str_lower.resize(0);
+		const bool had_filter = !_asset_search_str.empty() || _asset_type_filter != NULL_SID;
+
+		if (!_asset_search_str.empty())
+		{
+			_asset_search_str.resize(0);
+			_asset_search_str_lower.resize(0);
+			_asset_search_input.set_text("");
+		}
+
 		_asset_type_filter = NULL_SID;
 		_asset_type_dropdown.refresh_title();
 
 		refresh_folder_rows();
 
+		const sid_t prev_folder = _selected_folder_guid;
+
 		if (folder_guid != NULL_SID)
+		{
 			select_folder(folder_guid, false, false);
+
+			if (prev_folder == _selected_folder_guid && had_filter)
+				refresh_asset_grid(false);
+		}
 		else
 		{
 			clear_folder_selection();
@@ -2079,6 +2095,22 @@ namespace sfg
 		}
 
 		select_grid_item(asset_guid, grid_item_kind_e::asset, false, false);
+
+		const size_t item_index = find_grid_item_index(asset_guid, grid_item_kind_e::asset);
+
+		if (item_index != SIZE_MAX)
+		{
+			_pending_focus_asset_guid  = NULL_SID;
+			_pending_scroll_asset_guid = asset_guid;
+			_ui->get_input().set_focus(_asset_grid_items[item_index].root, false);
+		}
+		else
+		{
+			_pending_focus_asset_guid  = asset_guid;
+			_pending_scroll_asset_guid = asset_guid;
+			_ui->get_input().set_focus(_body_pane_mid, false);
+		}
+
 		return true;
 	}
 
@@ -2916,6 +2948,30 @@ namespace sfg
 			panel.refresh_folder_rows();
 		else if (panel._grid_dirty)
 			panel.refresh_asset_grid(true);
+
+		if (!panel._grid_dirty && panel._pending_focus_asset_guid != NULL_SID)
+		{
+			const size_t item_index = panel.find_grid_item_index(panel._pending_focus_asset_guid, grid_item_kind_e::asset);
+
+			if (item_index != SIZE_MAX)
+				ui.get_input().set_focus(panel._asset_grid_items[item_index].root, false);
+
+			panel._pending_focus_asset_guid = NULL_SID;
+		}
+		else if (!panel._grid_dirty && panel._pending_scroll_asset_guid != NULL_SID)
+		{
+			const size_t item_index = panel.find_grid_item_index(panel._pending_scroll_asset_guid, grid_item_kind_e::asset);
+
+			if (item_index == SIZE_MAX)
+			{
+				panel._pending_scroll_asset_guid = NULL_SID;
+			}
+			else if (ui.get_tree().out(panel._asset_grid_items[item_index].root).size.y > 0.0f)
+			{
+				panel.scroll_widget_into_view(panel._body_pane_mid, panel._asset_grid_items[item_index].root, panel._right_scrollbar);
+				panel._pending_scroll_asset_guid = NULL_SID;
+			}
+		}
 	}
 
 	void editor_panel_assets_t::on_split_border_drag(editor_split_border_t&, const vec2f_t& pos, const vec2f_t&, void* user_data)

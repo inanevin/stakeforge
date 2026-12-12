@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/ui/widgets/editor_widget_mesh_viewer.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets/thumbnail/editor_asset_thumbnail_manager.hpp"
 #include "editor/commands/editor_commands_asset_cook_options.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
@@ -92,6 +93,34 @@ namespace sfg
 		_vertex_stride_value   = append_property_value_row("Vertex Stride");
 		_is_skinned_value	   = append_property_value_row("Skinned");
 
+		const editor_property_row_t preview_skeleton_row = editor_misc_widgets_t::make_property_row_with_label(ui, _top_pane, "Preview Skeleton");
+		_preview_skeleton_row							 = preview_skeleton_row.row;
+		_preview_skeleton_divider						 = editor_dividers_t::add_divider_hor(ui, _top_pane, theme.divider_thickness * 2.0f, theme.color_frame, theme.color_frame, ui::vg_gradient_e::none);
+
+		u64* preview_skeleton_field = &_preview_skeleton;
+		_preview_skeleton_ref.init(ui,
+								   preview_skeleton_row.right,
+								   {
+									   .callbacks =
+										   {
+											   .edited	  = on_preview_skeleton_edited,
+											   .user_data = this,
+										   },
+									   .fields	   = {.data = &preview_skeleton_field, .size = 1},
+									   .asset_type = "skeleton"_hs,
+									   .type	   = editor_widget_reference_type_e::asset,
+								   });
+		{
+			ui::layout_in_t& ref_in = tree.in(_preview_skeleton_ref.get_root());
+			ref_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
+			ref_in.pos_value.y		= 0.5f;
+			ref_in.anchor_y			= ui::anchor_e::center;
+			ref_in.size_mode_x		= ui::axis_mode_e::parent_relative;
+			ref_in.size_value.x		= 1.0f;
+		}
+		tree.set_visible(_preview_skeleton_row, false, false);
+		tree.set_visible(_preview_skeleton_divider, false, false);
+
 		editor_misc_widgets_t::make_section_label(ui, _root, "Cook Options");
 		_cook_reflection.init(ui, _root, {});
 
@@ -121,6 +150,7 @@ namespace sfg
 		clear_edit();
 		destroy_preview_world();
 		_world_view.uninit();
+		_preview_skeleton_ref.uninit();
 		_cook_reflection.uninit();
 		_ui->deallocate_widget(_root);
 
@@ -134,18 +164,21 @@ namespace sfg
 		_vertex_stride_text.resize(0);
 		_is_skinned_text.resize(0);
 
-		_ui					   = nullptr;
-		_preview_mesh_guid	   = NULL_SID;
-		_root				   = NULL_WIDGET;
-		_top_pane			   = NULL_WIDGET;
-		_preview_pane		   = NULL_WIDGET;
-		_vertex_count_value	   = NULL_WIDGET;
-		_index_count_value	   = NULL_WIDGET;
-		_triangle_count_value  = NULL_WIDGET;
-		_primitive_count_value = NULL_WIDGET;
-		_vertex_stride_value   = NULL_WIDGET;
-		_is_skinned_value	   = NULL_WIDGET;
-		_block_edits		   = false;
+		_ui						  = nullptr;
+		_preview_mesh_guid		  = NULL_SID;
+		_preview_skeleton		  = NULL_SID;
+		_root					  = NULL_WIDGET;
+		_top_pane				  = NULL_WIDGET;
+		_preview_pane			  = NULL_WIDGET;
+		_preview_skeleton_row	  = NULL_WIDGET;
+		_preview_skeleton_divider = NULL_WIDGET;
+		_vertex_count_value		  = NULL_WIDGET;
+		_index_count_value		  = NULL_WIDGET;
+		_triangle_count_value	  = NULL_WIDGET;
+		_primitive_count_value	  = NULL_WIDGET;
+		_vertex_stride_value	  = NULL_WIDGET;
+		_is_skinned_value		  = NULL_WIDGET;
+		_block_edits			  = false;
 	}
 
 	void editor_widget_mesh_viewer_t::set_meshes(span_t<const sid_t> meshes)
@@ -219,6 +252,7 @@ namespace sfg
 		}
 
 		refresh_cook_options();
+		refresh_preview_skeleton_reference();
 		refresh_info();
 	}
 
@@ -232,6 +266,7 @@ namespace sfg
 		if (_preview_mesh_guid != NULL_SID && !_world.is_null())
 			create_display_entity();
 
+		refresh_preview_skeleton_reference();
 		refresh_info();
 	}
 
@@ -294,14 +329,19 @@ namespace sfg
 		clear_display_entity();
 
 		if (_preview_mesh_guid == NULL_SID || _world.is_null())
+		{
+			_preview_skeleton = NULL_SID;
 			return;
+		}
 
-		world_t& world							 = editor_world_controller_t::get().get_editor_world(_world)->get_world();
-		_display_entity							 = world.create_entity("mesh_viewer_mesh");
-		component_mesh_renderer_t& mesh_renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(_display_entity);
-		mesh_renderer.mesh						 = _preview_mesh_guid;
+		world_t& world = editor_world_controller_t::get().get_editor_world(_world)->get_world();
+		world.add_resource(resource_type_e::mesh, _preview_mesh_guid);
+		world.load_all_used_resources();
 
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(_preview_mesh_guid);
+		const mesh_internals_t*		internals  = resource_manager_t::get().find_internals<mesh_internals_t>(_preview_mesh_guid);
+		const bool					is_skinned = internals != nullptr && internals->is_skinned != 0;
+		const editor_asset_t*		asset	   = editor_asset_manager_t::get().find_asset(_preview_mesh_guid);
+		vector_t<resource_handle_t> materials  = {};
 
 		if (asset != nullptr && !asset->editor_metadata.empty())
 		{
@@ -311,24 +351,46 @@ namespace sfg
 			{
 				for (const nlohmann::json& item : metadata["preview_materials"])
 				{
-					if (mesh_renderer.materials.size() >= decltype(mesh_renderer.materials)::capacity)
+					if (materials.size() >= decltype(component_mesh_renderer_t::materials)::capacity)
 						break;
 
 					if (item.is_number_unsigned())
-						mesh_renderer.materials.push_back(item.get<resource_handle_t>());
+						materials.push_back(item.get<resource_handle_t>());
 				}
 			}
 		}
 
-		if (mesh_renderer.materials.empty())
+		if (materials.empty())
 		{
-			for (size_t i = 0; i < decltype(mesh_renderer.materials)::capacity; ++i)
-				mesh_renderer.materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
+			for (size_t i = 0; i < decltype(component_mesh_renderer_t::materials)::capacity; ++i)
+				materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
+		}
+
+		_display_entity = world.create_entity("mesh_viewer_mesh");
+
+		if (is_skinned)
+		{
+			_preview_skeleton									= editor_asset_manager_t::get().resolve_mesh_preview_skeleton(_preview_mesh_guid);
+			component_skinned_mesh_renderer_t& skinned_renderer = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value).add_or_get_as<component_skinned_mesh_renderer_t>(_display_entity);
+			skinned_renderer.mesh								= _preview_mesh_guid;
+			skinned_renderer.skeleton							= _preview_skeleton;
+
+			for (const resource_handle_t material : materials)
+				skinned_renderer.materials.push_back(material);
+		}
+		else
+		{
+			_preview_skeleton						 = NULL_SID;
+			component_mesh_renderer_t& mesh_renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(_display_entity);
+			mesh_renderer.mesh						 = _preview_mesh_guid;
+
+			for (const resource_handle_t material : materials)
+				mesh_renderer.materials.push_back(material);
 		}
 
 		world.scan_for_resources(_display_entity, true);
 
-		if (const mesh_internals_t* internals = resource_manager_t::get().find_internals<mesh_internals_t>(_preview_mesh_guid))
+		if (internals != nullptr)
 		{
 			const vec3f_t display_position{0.0f, -internals->local_bounds.bounds_min.y, 0.0f};
 			const aabb_t  display_bounds(internals->local_bounds.bounds_min + display_position, internals->local_bounds.bounds_max + display_position);
@@ -399,6 +461,66 @@ namespace sfg
 		paint.set_text(_primitive_count_value, _ui->widget_text(_primitive_count_value), _ui->widget_text_len(_primitive_count_value), value_paint);
 		paint.set_text(_vertex_stride_value, _ui->widget_text(_vertex_stride_value), _ui->widget_text_len(_vertex_stride_value), value_paint);
 		paint.set_text(_is_skinned_value, _ui->widget_text(_is_skinned_value), _ui->widget_text_len(_is_skinned_value), value_paint);
+	}
+
+	void editor_widget_mesh_viewer_t::refresh_preview_skeleton_reference()
+	{
+		if (_ui == nullptr)
+			return;
+
+		const mesh_internals_t* internals = _preview_mesh_guid != NULL_SID ? resource_manager_t::get().find_internals<mesh_internals_t>(_preview_mesh_guid) : nullptr;
+		const bool				visible	  = internals != nullptr && internals->is_skinned != 0;
+
+		ui::layout_tree_t& tree = _ui->get_tree();
+		tree.set_visible(_preview_skeleton_row, visible, false);
+		tree.set_visible(_preview_skeleton_divider, visible, false);
+
+		if (!visible)
+			return;
+
+		u64* preview_skeleton_field = &_preview_skeleton;
+		_preview_skeleton_ref.set_reference({
+			.callbacks =
+				{
+					.edited	   = on_preview_skeleton_edited,
+					.user_data = this,
+				},
+			.fields		= {.data = &preview_skeleton_field, .size = 1},
+			.asset_type = "skeleton"_hs,
+			.type		= editor_widget_reference_type_e::asset,
+		});
+	}
+
+	void editor_widget_mesh_viewer_t::save_preview_skeleton()
+	{
+		if (_preview_mesh_guid == NULL_SID || _block_edits)
+			return;
+
+		editor_asset_manager_t& manager = editor_asset_manager_t::get();
+		const editor_asset_t*	asset	= manager.find_asset(_preview_mesh_guid);
+
+		if (asset == nullptr)
+			return;
+
+		nlohmann::json metadata = nlohmann::json::object();
+
+		if (!asset->editor_metadata.empty())
+		{
+			const nlohmann::json parsed = nlohmann::json::parse(asset->editor_metadata, nullptr, false);
+
+			if (!parsed.is_discarded() && parsed.is_object())
+				metadata = parsed;
+		}
+
+		if (_preview_skeleton != NULL_SID)
+			metadata["preview_skeleton"] = _preview_skeleton;
+		else
+			metadata.erase("preview_skeleton");
+
+		manager.get_operations().save_editor_metadata(_preview_mesh_guid, metadata.dump());
+		create_display_entity();
+		refresh_preview_skeleton_reference();
+		editor_asset_thumbnail_manager_t::get().request_render(_preview_mesh_guid);
 	}
 
 	void editor_widget_mesh_viewer_t::refresh_cook_options()
@@ -518,5 +640,10 @@ namespace sfg
 	void editor_widget_mesh_viewer_t::on_edit_submitted(void* user_data)
 	{
 		static_cast<editor_widget_mesh_viewer_t*>(user_data)->submit_edit();
+	}
+
+	void editor_widget_mesh_viewer_t::on_preview_skeleton_edited(void* user_data)
+	{
+		static_cast<editor_widget_mesh_viewer_t*>(user_data)->save_preview_skeleton();
 	}
 }

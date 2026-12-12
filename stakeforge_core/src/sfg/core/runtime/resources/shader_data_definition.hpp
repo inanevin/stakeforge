@@ -40,7 +40,6 @@ namespace sfg
 		invalid,
 		texture2d,
 		texture_cube,
-		sprite,
 	};
 
 	enum class shader_param_type_e : u8

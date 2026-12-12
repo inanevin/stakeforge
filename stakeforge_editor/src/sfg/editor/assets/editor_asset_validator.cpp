@@ -63,7 +63,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/shader.hpp>
 #include <sfg/core/runtime/resources/shader_cook.hpp>
 #include <sfg/core/runtime/resources/skeleton.hpp>
-#include <sfg/core/runtime/resources/sprite.hpp>
 #include <sfg/core/runtime/resources/texture.hpp>
 #include <sfg/core/runtime/resources/texture_sampler.hpp>
 #include <sfg/core/runtime/resources/world_cook.hpp>
@@ -307,10 +306,6 @@ namespace sfg
 			}
 
 			if (check_version("physics_collision_mesh_wire_version", physics_collision_mesh_loader_t::WIRE_VERSION, project_version))
-			{
-			}
-
-			if (check_version("sprite_wire_version", sprite_loader_t::WIRE_VERSION, project_version))
 			{
 			}
 

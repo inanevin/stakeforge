@@ -31,7 +31,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/data/hash_map.hpp>
 #include <sfg/core/runtime/resources/audio_cook.hpp>
 #include <sfg/core/runtime/resources/cubemap_cook.hpp>
-#include <sfg/core/runtime/resources/sprite_cook.hpp>
 #include <sfg/core/runtime/resources/texture_cook.hpp>
 #include <sfg/core/vendor/nhlohmann/json_fwd.hpp>
 
@@ -43,7 +42,6 @@ namespace sfg
 		audio_cook_config_t	  audio	  = {};
 		cubemap_cook_config_t cubemap = {};
 		glb_cook_config_t	  glb	  = {};
-		sprite_cook_config_t  sprite  = {};
 	};
 
 	struct SFG_EDITOR_API editor_settings_configurable_t

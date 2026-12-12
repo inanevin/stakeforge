@@ -281,6 +281,8 @@ namespace sfg
 		sid_t											  _payload_folder_guid			= NULL_SID;
 		sid_t											  _drop_target_folder_guid		= NULL_SID;
 		sid_t											  _rename_target_guid			= NULL_SID;
+		sid_t											  _pending_focus_asset_guid		= NULL_SID;
+		sid_t											  _pending_scroll_asset_guid	= NULL_SID;
 		size_t											  _visible_folder_row_count		= 0;
 		ui::widget_id_t									  _left_pane					= NULL_WIDGET;
 		ui::widget_id_t									  _left_pane_top_row			= NULL_WIDGET;

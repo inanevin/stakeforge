@@ -270,13 +270,17 @@ namespace sfg
 
 	void editor_thumbnail_render_util_t::setup_world_for_mesh(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid)
 	{
-		world_t& world				   = *thumbnail_world.world;
-		thumbnail_world.display_entity = world.create_entity("thumbnail_mesh");
+		world_t& world = *thumbnail_world.world;
+		world.add_resource(resource_type_e::mesh, asset_guid);
+		world.load_all_used_resources();
 
-		component_mesh_renderer_t& mesh_renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(thumbnail_world.display_entity);
-		mesh_renderer.mesh						 = asset_guid;
+		const mesh_internals_t* runtime = resource_manager_t::get().find_internals<mesh_internals_t>(asset_guid);
 
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(asset_guid);
+		if (runtime == nullptr)
+			return;
+
+		const editor_asset_t*		asset	  = editor_asset_manager_t::get().find_asset(asset_guid);
+		vector_t<resource_handle_t> materials = {};
 
 		if (asset != nullptr && !asset->editor_metadata.empty())
 		{
@@ -286,27 +290,42 @@ namespace sfg
 			{
 				for (const nlohmann::json& item : metadata["preview_materials"])
 				{
-					if (mesh_renderer.materials.size() >= decltype(mesh_renderer.materials)::capacity)
+					if (materials.size() >= decltype(component_mesh_renderer_t::materials)::capacity)
 						break;
 
 					if (item.is_number_unsigned())
-						mesh_renderer.materials.push_back(item.get<resource_handle_t>());
+						materials.push_back(item.get<resource_handle_t>());
 				}
 			}
 		}
 
-		if (mesh_renderer.materials.empty())
+		if (materials.empty())
 		{
-			for (size_t i = 0; i < decltype(mesh_renderer.materials)::capacity; ++i)
-				mesh_renderer.materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
+			for (size_t i = 0; i < decltype(component_mesh_renderer_t::materials)::capacity; ++i)
+				materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
+		}
+
+		thumbnail_world.display_entity = world.create_entity("thumbnail_mesh");
+
+		if (runtime->is_skinned != 0)
+		{
+			component_skinned_mesh_renderer_t& skinned_renderer = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value).add_or_get_as<component_skinned_mesh_renderer_t>(thumbnail_world.display_entity);
+			skinned_renderer.mesh								= asset_guid;
+			skinned_renderer.skeleton							= editor_asset_manager_t::get().resolve_mesh_preview_skeleton(asset_guid);
+
+			for (const resource_handle_t material : materials)
+				skinned_renderer.materials.push_back(material);
+		}
+		else
+		{
+			component_mesh_renderer_t& mesh_renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(thumbnail_world.display_entity);
+			mesh_renderer.mesh						 = asset_guid;
+
+			for (const resource_handle_t material : materials)
+				mesh_renderer.materials.push_back(material);
 		}
 
 		world.scan_for_resources(thumbnail_world.display_entity, true);
-
-		const mesh_internals_t* runtime = resource_manager_t::get().find_internals<mesh_internals_t>(asset_guid);
-
-		if (runtime == nullptr)
-			return;
 
 		const vec3f_t display_position{0.0f, -runtime->local_bounds.bounds_min.y, 0.0f};
 		const aabb_t  display_bounds(runtime->local_bounds.bounds_min + display_position, runtime->local_bounds.bounds_max + display_position);

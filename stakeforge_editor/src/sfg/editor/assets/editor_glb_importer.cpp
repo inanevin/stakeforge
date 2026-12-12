@@ -981,6 +981,35 @@ namespace sfg
 			return !out.vertices.empty() && !out.indices.empty();
 		}
 
+		sid_t find_preview_skeleton_guid(const tg3_model& model, const tg3_mesh* meshes, u32 mesh_count, const hash_map_t<u32, sid_t>& skeleton_guid_map)
+		{
+			if (skeleton_guid_map.empty() || meshes == nullptr || mesh_count == 0)
+				return NULL_SID;
+
+			const u32 first_mesh_index = static_cast<u32>(meshes - model.meshes);
+			const u32 last_mesh_index  = first_mesh_index + mesh_count;
+
+			for (u32 i = 0; i < model.nodes_count; ++i)
+			{
+				const tg3_node& node = model.nodes[i];
+
+				if (node.mesh < 0 || node.skin < 0)
+					continue;
+
+				const u32 node_mesh = static_cast<u32>(node.mesh);
+
+				if (node_mesh < first_mesh_index || node_mesh >= last_mesh_index)
+					continue;
+
+				const auto skel_it = skeleton_guid_map.find(static_cast<u32>(node.skin));
+
+				if (skel_it != skeleton_guid_map.end())
+					return skel_it->second;
+			}
+
+			return skeleton_guid_map.size() == 1 ? skeleton_guid_map.begin()->second : NULL_SID;
+		}
+
 		bool import_mesh(const string_t&						assets_path,
 						 const char*							target_directory,
 						 const char*							source_full_path,
@@ -989,6 +1018,7 @@ namespace sfg
 						 const glb_basis_conversion_t&			basis,
 						 u32									mesh_count,
 						 const hash_map_t<u32, sid_t>&			material_guid_map,
+						 const hash_map_t<u32, sid_t>&			skeleton_guid_map,
 						 bool									import_skinning,
 						 bool									optimize_mesh,
 						 bool									combine_meshes,
@@ -1030,6 +1060,14 @@ namespace sfg
 
 			for (resource_handle_t mat : mesh_def.preview_materials)
 				editor_metadata["preview_materials"].push_back(mat);
+
+			if (!mesh_def.skinned_primitives.empty())
+			{
+				const sid_t preview_skeleton = find_preview_skeleton_guid(model, meshes, mesh_count, skeleton_guid_map);
+
+				if (preview_skeleton != NULL_SID)
+					editor_metadata["preview_skeleton"] = preview_skeleton;
+			}
 
 			const string_t source_rel		  = make_relative_inside_assets(assets_path, blob_path.c_str());
 			const sid_t	   source_guid		  = TO_SID(source_rel);
@@ -1136,7 +1174,8 @@ namespace sfg
 
 		bool import_skeleton(const string_t&						assets_path,
 							 const char*							target_directory,
-							 const char*							source_full_path,
+							 const string_t&						asset_name,
+							 sid_t									preset_guid,
 							 const tg3_model&						model,
 							 const tg3_skin&						skin,
 							 const glb_basis_conversion_t&			basis,
@@ -1145,21 +1184,9 @@ namespace sfg
 							 sid_t									combined_mesh_guid,
 							 mat4x3_t&								out_bind_correction,
 							 hash_map_t<u32, sid_t>&				skeleton_guid_map,
-							 glb_name_registry_t&					asset_names,
 							 const editor_asset_import_callbacks_t& callbacks)
 		{
 			out_bind_correction = mat4x3_t::identity;
-
-			string_t asset_name = get_tg3_asset_name(skin.name);
-
-			if (asset_name.empty())
-			{
-				asset_name = file_system_t::get_filename_from_path(source_full_path);
-				asset_name += "_skeleton_";
-				asset_name += std::to_string(skin_index);
-			}
-
-			asset_name = reserve_name(asset_names, asset_name);
 
 			if (skin.joints_count > MAX_SKELETON_BONES)
 			{
@@ -1294,7 +1321,7 @@ namespace sfg
 
 			sid_t guid = NULL_SID;
 
-			if (!editor_asset_importer_t::write_asset_and_emit(assets_path, target_directory, asset_name.c_str(), "skeleton"_hs, NULL_SID, {}, NULL_SID, embedded_source.dump(), {}, editor_metadata.dump(), true, callbacks, &guid))
+			if (!editor_asset_importer_t::write_asset_and_emit(assets_path, target_directory, asset_name.c_str(), "skeleton"_hs, NULL_SID, {}, NULL_SID, embedded_source.dump(), {}, editor_metadata.dump(), true, callbacks, &guid, preset_guid))
 				return false;
 
 			skeleton_guid_map[skin_index] = guid;
@@ -2064,11 +2091,33 @@ namespace sfg
 				}
 			}
 
-			// 3. Meshes & Collision Meshes (raw .sfg_mesh / .sfg_col)
+			// 3. Pre-reserve skeleton names and GUIDs so skinned meshes can reference preview_skeleton.
 			hash_map_t<u32, sid_t> skeleton_guid_map	 = {};
+			vector_t<string_t>	   skeleton_asset_names	 = {};
 			vector_t<mat4x3_t>	   skin_bind_corrections = {};
 			skin_bind_corrections.resize(model.skins_count, mat4x3_t::identity);
 
+			if (result && import_skinning)
+			{
+				skeleton_asset_names.resize(model.skins_count);
+
+				for (u32 i = 0; i < model.skins_count; ++i)
+				{
+					string_t skel_name = get_tg3_asset_name(model.skins[i].name);
+
+					if (skel_name.empty())
+					{
+						skel_name = file_system_t::get_filename_from_path(source_full_path);
+						skel_name += "_skeleton_";
+						skel_name += std::to_string(i);
+					}
+
+					skeleton_asset_names[i] = reserve_name(asset_names, skel_name);
+					skeleton_guid_map[i]	= editor_asset_importer_t::resolve_or_generate_asset_guid(target_directory, skeleton_asset_names[i].c_str(), true);
+				}
+			}
+
+			// 4. Meshes & Collision Meshes (raw .sfg_mesh / .sfg_col)
 			hash_map_t<u32, sid_t> mesh_guid_map		   = {};
 			hash_map_t<u32, sid_t> collision_guid_map	   = {};
 			sid_t				   combined_mesh_guid	   = NULL_SID;
@@ -2079,8 +2128,22 @@ namespace sfg
 				if (cook_config.combine_meshes)
 				{
 					report_step("Extracting combined mesh...");
-					result =
-						import_mesh(assets_path, target_directory, source_full_path, model, model.meshes, basis, model.meshes_count, material_guid_map, import_skinning, cook_config.optimize_mesh, true, nullptr, asset_names, callbacks, &combined_mesh_guid);
+					result = import_mesh(assets_path,
+										 target_directory,
+										 source_full_path,
+										 model,
+										 model.meshes,
+										 basis,
+										 model.meshes_count,
+										 material_guid_map,
+										 skeleton_guid_map,
+										 import_skinning,
+										 cook_config.optimize_mesh,
+										 true,
+										 nullptr,
+										 asset_names,
+										 callbacks,
+										 &combined_mesh_guid);
 					++completed_steps;
 
 					if (result && cook_config.import_collisions)
@@ -2100,7 +2163,8 @@ namespace sfg
 						msg += std::to_string(model.meshes_count);
 						report_step(msg.c_str());
 
-						result = import_mesh(assets_path, target_directory, source_full_path, model, model.meshes + i, basis, 1, material_guid_map, import_skinning, cook_config.optimize_mesh, false, &mesh_guid_map, asset_names, callbacks, nullptr);
+						result = import_mesh(
+							assets_path, target_directory, source_full_path, model, model.meshes + i, basis, 1, material_guid_map, skeleton_guid_map, import_skinning, cook_config.optimize_mesh, false, &mesh_guid_map, asset_names, callbacks, nullptr);
 						++completed_steps;
 
 						if (result && cook_config.import_collisions)
@@ -2118,7 +2182,7 @@ namespace sfg
 				}
 			}
 
-			// 4. Skeletons
+			// 5. Skeletons
 			if (result && import_skinning)
 			{
 				for (u32 i = 0; i < model.skins_count && result; ++i)
@@ -2129,7 +2193,7 @@ namespace sfg
 					msg += std::to_string(model.skins_count);
 					report_step(msg.c_str());
 
-					result = import_skeleton(assets_path, target_directory, source_full_path, model, model.skins[i], basis, i, mesh_guid_map, combined_mesh_guid, skin_bind_corrections[i], skeleton_guid_map, asset_names, callbacks);
+					result = import_skeleton(assets_path, target_directory, skeleton_asset_names[i], skeleton_guid_map[i], model, model.skins[i], basis, i, mesh_guid_map, combined_mesh_guid, skin_bind_corrections[i], skeleton_guid_map, callbacks);
 					++completed_steps;
 				}
 			}

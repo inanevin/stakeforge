@@ -19,7 +19,7 @@
         ],
         "samplers": [
             {
-                "name": "sprite",
+                "name": "texture",
                 "sampler": 1009
             }
         ],
@@ -27,9 +27,9 @@
         "shader": 1045,
         "textures": [
             {
-                "name": "sprite",
+                "name": "texture",
                 "texture": 1049,
-                "type": "sprite"
+                "type": "texture2d"
             }
         ],
         "use_alpha_cutoff": false,

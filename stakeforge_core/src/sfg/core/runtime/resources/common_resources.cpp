@@ -22,7 +22,6 @@
 #include "core/runtime/resources/prefab.hpp"
 #include "core/runtime/resources/shader.hpp"
 #include "core/runtime/resources/skeleton.hpp"
-#include "core/runtime/resources/sprite.hpp"
 #include "core/runtime/resources/cubemap.hpp"
 #include "core/runtime/resources/curve.hpp"
 #include "core/runtime/resources/ragdoll.hpp"
@@ -97,7 +96,6 @@ namespace sfg
 		&prefab_resource_desc,
 		&cubemap_resource_desc,
 		&physics_collision_mesh_resource_desc,
-		&sprite_resource_desc,
 		&curve_resource_desc,
 		&ragdoll_resource_desc,
 		&animation_library_resource_desc,
@@ -148,8 +146,6 @@ namespace sfg
 			return "Cubemap";
 		case resource_type_e::physics_collision_mesh:
 			return "Physics Collision Mesh";
-		case resource_type_e::sprite:
-			return "Sprite";
 		case resource_type_e::curve:
 			return "Curve";
 		case resource_type_e::ragdoll:
@@ -193,7 +189,6 @@ namespace sfg
 					{.name = "prefab", .display_name = "Prefab"},
 					{.name = "cubemap", .display_name = "Cubemap"},
 					{.name = "physics_collision_mesh", .display_name = "Physics Collision Mesh"},
-					{.name = "sprite", .display_name = "Sprite"},
 					{.name = "curve", .display_name = "Curve"},
 					{.name = "ragdoll", .display_name = "Ragdoll"},
 					{

@@ -292,7 +292,6 @@ namespace sfg
 
 		_runtime.assets_path			  = dir + "assets/";
 		_runtime.cache_path				  = dir + "Cache/";
-		_runtime.default_assets_path	  = _runtime.assets_path + "_sfg_assets/";
 		_runtime.game_assets_path		  = _runtime.assets_path + "_game_assets/";
 		_runtime.cook_path				  = dir + "Cooked/";
 		_runtime.intermediate_path		  = dir + "Intermediate/";
@@ -306,9 +305,6 @@ namespace sfg
 
 		if (!file_system_t::exists(_runtime.cache_path.c_str()))
 			file_system_t::create_directory(_runtime.cache_path.c_str());
-
-		if (!file_system_t::exists(_runtime.default_assets_path.c_str()))
-			file_system_t::create_directory(_runtime.default_assets_path.c_str());
 
 		if (!file_system_t::exists(_runtime.game_assets_path.c_str()))
 			file_system_t::create_directory(_runtime.game_assets_path.c_str());

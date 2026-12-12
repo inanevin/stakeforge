@@ -134,6 +134,7 @@ namespace sfg
 		bool									is_builtin_thumbnail(sid_t thumbnail_guid) const;
 		bool									resolve_source_full_path(sid_t source_guid, string_t& out_full_path) const;
 		bool									load_mesh_def(sid_t mesh_guid, mesh_def_t& out_def) const;
+		sid_t									resolve_mesh_preview_skeleton(sid_t mesh_guid) const;
 		bool									load_animation_def(sid_t animation_guid, animation_def_t& out_def) const;
 		bool									load_skeleton_def(sid_t skeleton_guid, skeleton_def_t& out_def) const;
 

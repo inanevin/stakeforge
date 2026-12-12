@@ -67,37 +67,6 @@ namespace sfg
 		static_assert(std::is_trivially_copyable_v<asset_spawn_payload_t>);
 		static_assert(decltype(component_mesh_renderer_t::materials)::capacity == decltype(component_skinned_mesh_renderer_t::materials)::capacity);
 
-		resource_handle_t find_skeleton_for_mesh(resource_handle_t mesh_guid)
-		{
-			if (mesh_guid == NULL_RESOURCE_HANDLE)
-				return NULL_RESOURCE_HANDLE;
-
-			resource_handle_t matched = NULL_RESOURCE_HANDLE;
-
-			for (const auto& pair : editor_asset_manager_t::get().get_assets())
-			{
-				const editor_asset_t& asset = pair.second;
-
-				if (asset.descriptor != "skeleton"_hs || asset.editor_metadata.empty())
-					continue;
-
-				const nlohmann::json metadata = nlohmann::json::parse(asset.editor_metadata, nullptr, false);
-
-				if (metadata.is_discarded() || !metadata.is_object())
-					continue;
-
-				if (metadata.value<resource_handle_t>("preview_mesh", NULL_RESOURCE_HANDLE) != mesh_guid)
-					continue;
-
-				if (matched != NULL_RESOURCE_HANDLE)
-					return NULL_RESOURCE_HANDLE;
-
-				matched = asset.guid;
-			}
-
-			return matched;
-		}
-
 		bool asset_spawn_undo(editor_command_system_t& system, editor_command_t& command)
 		{
 			asset_spawn_payload_t& payload		= system.get_payload_as<asset_spawn_payload_t>(command);
@@ -269,7 +238,7 @@ namespace sfg
 				payload.skinned = !mesh.skinned_primitives.empty();
 
 				if (payload.skinned && payload.skeleton == NULL_RESOURCE_HANDLE)
-					payload.skeleton = find_skeleton_for_mesh(payload.mesh);
+					payload.skeleton = assets.resolve_mesh_preview_skeleton(payload.mesh);
 
 				if (payload.skinned && payload.skeleton == NULL_RESOURCE_HANDLE)
 				{

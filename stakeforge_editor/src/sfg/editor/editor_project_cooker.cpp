@@ -82,8 +82,6 @@ namespace sfg
 				return resource_type_e::cubemap;
 			if (descriptor == "physics_collision_mesh"_hs)
 				return resource_type_e::physics_collision_mesh;
-			if (descriptor == "sprite"_hs)
-				return resource_type_e::sprite;
 			if (descriptor == "curve"_hs)
 				return resource_type_e::curve;
 			if (descriptor == "ragdoll"_hs)

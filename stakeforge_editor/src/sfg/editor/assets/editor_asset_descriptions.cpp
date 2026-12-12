@@ -61,8 +61,6 @@ namespace sfg
 			return "cubemap"_hs;
 		case resource_type_e::physics_collision_mesh:
 			return "physics_collision_mesh"_hs;
-		case resource_type_e::sprite:
-			return "sprite"_hs;
 		case resource_type_e::curve:
 			return "curve"_hs;
 		case resource_type_e::ragdoll:

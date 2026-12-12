@@ -33,7 +33,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/resources/mesh.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
 #include "core/runtime/resources/shader.hpp"
-#include "core/runtime/resources/sprite.hpp"
 #include "core/runtime/resources/texture.hpp"
 #include "core/runtime/resources/texture_sampler.hpp"
 #include "core/runtime/world/ecs.hpp"
@@ -225,11 +224,6 @@ namespace sfg
 					const resource_entry_t*	   cubemap_entry	 = rm.find_entry(mat_runtime->texture_guids[j]);
 					const cubemap_internals_t* cubemap_internals = rm_aux.get<cubemap_internals_t>(cubemap_entry->internals);
 					render_mat.material_textures[j]				 = cubemap_internals->texture;
-					break;
-				}
-				case shader_texture_type_e::sprite: {
-					const sprite_internals_t* sprite_internals = rm.find_internals<sprite_internals_t>(mat_runtime->texture_guids[j]);
-					render_mat.material_textures[j]			   = sprite_internals != nullptr ? sprite_internals->texture : render_resources.get_invalid_texture();
 					break;
 				}
 				default: {
@@ -709,7 +703,7 @@ namespace sfg
 				const mesh_runtime_t*	mesh_runtime   = rm_aux.get<mesh_runtime_t>(entry->runtime);
 				const mesh_internals_t* mesh_internals = rm_aux.get<mesh_internals_t>(entry->internals);
 
-				if (mesh_internals->mesh_handle.is_null())
+				if (mesh_internals->mesh_handle.is_null() || mesh_internals->is_skinned != 0)
 					continue;
 
 				const mesh_primitive_runtime_t* primitives	= rm_aux.get<mesh_primitive_runtime_t>(mesh_runtime->primitives);
@@ -785,7 +779,7 @@ namespace sfg
 				const mesh_runtime_t*	mesh_runtime   = rm_aux.get<mesh_runtime_t>(entry->runtime);
 				const mesh_internals_t* mesh_internals = rm_aux.get<mesh_internals_t>(entry->internals);
 
-				if (mesh_internals->mesh_handle.is_null())
+				if (mesh_internals->mesh_handle.is_null() || mesh_internals->is_skinned == 0)
 					continue;
 
 				const span_t<const mat4x3_t> bones = world.get_animation_processor().get_skinning_matrices(system_skinned_mesh_renderer.bone_alloc);
@@ -901,8 +895,8 @@ namespace sfg
 				if (entity_index == UINT32_MAX)
 					continue;
 
-				const f32							   frame_width	= system_sprite.uv_size.x * static_cast<f32>(system_sprite.texture_size.x);
-				const f32							   frame_height = system_sprite.uv_size.y * static_cast<f32>(system_sprite.texture_size.y);
+				const f32							   frame_width	= math::abs(system_sprite.uv_size.x) * static_cast<f32>(system_sprite.texture_size.x);
+				const f32							   frame_height = math::abs(system_sprite.uv_size.y) * static_cast<f32>(system_sprite.texture_size.y);
 				const f32							   aspect		= frame_height > 0.0f ? (frame_width / frame_height) : 1.0f;
 				const stock_world_renderer_material_t& mat			= snapshot.materials[material_index];
 				const u8							   pass_mask	= sprite.cast_shadows ? mat.pass_mask : static_cast<u8>(mat.pass_mask & ~stock_world_renderer_pass_flag_shadow);
@@ -1038,7 +1032,7 @@ namespace sfg
 
 				const material_runtime_t* material_runtime = rm.find_runtime<material_runtime_t>(emitter.material);
 
-				if (material_runtime == nullptr || material_runtime->texture_count == 0 || material_runtime->texture_types[0] != shader_texture_type_e::sprite)
+				if (material_runtime == nullptr || material_runtime->texture_count == 0 || material_runtime->texture_types[0] != shader_texture_type_e::texture2d)
 					continue;
 
 				const shader_runtime_t* shader_runtime = rm.find_runtime<shader_runtime_t>(material_runtime->shader_guid);
@@ -1046,9 +1040,9 @@ namespace sfg
 				if (shader_runtime == nullptr || shader_runtime->type != shader_type_e::particle_shader)
 					continue;
 
-				const sprite_runtime_t* sprite_runtime = rm.find_runtime<sprite_runtime_t>(material_runtime->texture_guids[0]);
+				const texture_runtime_t* texture_runtime = rm.find_runtime<texture_runtime_t>(material_runtime->texture_guids[0]);
 
-				if (sprite_runtime == nullptr)
+				if (texture_runtime == nullptr)
 					continue;
 
 				const u32 material_index = push_material(shader_guid_to_index, material_guid_to_index, snapshot, emitter.material);
@@ -1097,8 +1091,8 @@ namespace sfg
 					});
 				}
 
-				const f32							   frame_width	= sprite_runtime->uv_size.x * static_cast<f32>(sprite_runtime->header.size.x);
-				const f32							   frame_height = sprite_runtime->uv_size.y * static_cast<f32>(sprite_runtime->header.size.y);
+				const f32							   frame_width	= static_cast<f32>(texture_runtime->header.size.x);
+				const f32							   frame_height = static_cast<f32>(texture_runtime->header.size.y);
 				const stock_world_renderer_material_t& mat			= snapshot.materials[material_index];
 				u8									   pass_mask	= stock_world_renderer_pass_flag_forward | stock_world_renderer_pass_flag_id;
 
@@ -1108,7 +1102,7 @@ namespace sfg
 				snapshot.particle_draws.push_back({
 					.aabb			  = aabb_table.get_as_const<component_system_aabb_t>(row.id).bounds,
 					.uv_start		  = vec2f_t::zero,
-					.uv_size		  = sprite_runtime->uv_size,
+					.uv_size		  = vec2f_t::one,
 					.entity_index	  = entity_index,
 					.material_index	  = material_index,
 					.shader_index	  = mat.shader_index,

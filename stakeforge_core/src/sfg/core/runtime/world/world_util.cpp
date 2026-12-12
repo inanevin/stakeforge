@@ -27,10 +27,11 @@ in GAME-LINKING-EXCEPTION.md.
 #include "world.hpp"
 
 #include "core/data/frame_vector.hpp"
+#include "core/math/math.hpp"
 #include "core/math/random.hpp"
 #include "core/runtime/resources/mesh.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
-#include "core/runtime/resources/sprite.hpp"
+#include "core/runtime/resources/texture.hpp"
 
 #include <tracy/Tracy.hpp>
 
@@ -150,33 +151,22 @@ namespace sfg
 		{
 			const component_sprite_renderer_t&	sprite		  = row.get<component_sprite_renderer_t>(1);
 			component_system_sprite_renderer_t& system_sprite = row.get_mutable<component_system_sprite_renderer_t>(2);
-			const resource_entry_t*				sprite_entry  = resource_manager.find_entry(sprite.sprite);
+			const resource_entry_t*				texture_entry = resource_manager.find_entry(sprite.texture);
 
-			if (sprite_entry == nullptr || sprite_entry->type != resource_type_e::sprite || sprite_entry->state != resource_state_e::ready)
+			if (texture_entry == nullptr || texture_entry->type != resource_type_e::texture || texture_entry->state != resource_state_e::ready)
 			{
 				destroy_sprites.push_back(row.id);
 				continue;
 			}
 
-			const sprite_runtime_t*	  sprite_runtime   = resource_manager.find_runtime<sprite_runtime_t>(sprite.sprite);
-			const sprite_internals_t* sprite_internals = resource_manager.find_internals<sprite_internals_t>(sprite.sprite);
-
-			if (sprite.row >= sprite_runtime->header.row_count || sprite.column >= sprite_runtime->header.column_count)
-			{
-				destroy_sprites.push_back(row.id);
-				continue;
-			}
-
-			const vec2f_t uv_start{
-				static_cast<f32>(sprite.column) * sprite_runtime->uv_stride.x,
-				static_cast<f32>(sprite.row) * sprite_runtime->uv_stride.y,
-			};
+			const texture_runtime_t*   texture_runtime	 = resource_manager.find_runtime<texture_runtime_t>(sprite.texture);
+			const texture_internals_t* texture_internals = resource_manager.find_internals<texture_internals_t>(sprite.texture);
 
 			system_sprite = {
-				.texture	  = sprite_internals->texture,
-				.uv_start	  = uv_start,
-				.uv_size	  = sprite_runtime->uv_size,
-				.texture_size = sprite_runtime->header.size,
+				.texture	  = texture_internals->texture,
+				.uv_start	  = {sprite.uv_rect.x, sprite.uv_rect.y},
+				.uv_size	  = {sprite.uv_rect.z, sprite.uv_rect.w},
+				.texture_size = texture_runtime->header.size,
 			};
 		}
 
@@ -189,30 +179,22 @@ namespace sfg
 
 		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = create_refs, .size = std::size(create_refs)}))
 		{
-			const component_sprite_renderer_t& sprite		= row.get<component_sprite_renderer_t>(1);
-			const resource_entry_t*			   sprite_entry = resource_manager.find_entry(sprite.sprite);
+			const component_sprite_renderer_t& sprite		 = row.get<component_sprite_renderer_t>(1);
+			const resource_entry_t*			   texture_entry = resource_manager.find_entry(sprite.texture);
 
-			if (sprite_entry == nullptr || sprite_entry->type != resource_type_e::sprite || sprite_entry->state != resource_state_e::ready)
+			if (texture_entry == nullptr || texture_entry->type != resource_type_e::texture || texture_entry->state != resource_state_e::ready)
 				continue;
 
-			const sprite_runtime_t*	  sprite_runtime   = resource_manager.find_runtime<sprite_runtime_t>(sprite.sprite);
-			const sprite_internals_t* sprite_internals = resource_manager.find_internals<sprite_internals_t>(sprite.sprite);
-
-			if (sprite.row >= sprite_runtime->header.row_count || sprite.column >= sprite_runtime->header.column_count)
-				continue;
-
-			const vec2f_t uv_start{
-				static_cast<f32>(sprite.column) * sprite_runtime->uv_stride.x,
-				static_cast<f32>(sprite.row) * sprite_runtime->uv_stride.y,
-			};
+			const texture_runtime_t*   texture_runtime	 = resource_manager.find_runtime<texture_runtime_t>(sprite.texture);
+			const texture_internals_t* texture_internals = resource_manager.find_internals<texture_internals_t>(sprite.texture);
 
 			create_sprites.push_back({
 				.renderer =
 					{
-						.texture	  = sprite_internals->texture,
-						.uv_start	  = uv_start,
-						.uv_size	  = sprite_runtime->uv_size,
-						.texture_size = sprite_runtime->header.size,
+						.texture	  = texture_internals->texture,
+						.uv_start	  = {sprite.uv_rect.x, sprite.uv_rect.y},
+						.uv_size	  = {sprite.uv_rect.z, sprite.uv_rect.w},
+						.texture_size = texture_runtime->header.size,
 					},
 				.id = row.id,
 			});
@@ -381,9 +363,9 @@ namespace sfg
 		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = sprite_refs, .size = std::size(sprite_refs)}))
 		{
 			const component_system_sprite_renderer_t& sprite	   = row.get<component_system_sprite_renderer_t>(2);
-			const f32								  frame_width  = sprite.uv_size.x * static_cast<f32>(sprite.texture_size.x);
-			const f32								  frame_height = sprite.uv_size.y * static_cast<f32>(sprite.texture_size.y);
-			const f32								  aspect	   = frame_width / frame_height;
+			const f32								  frame_width  = math::abs(sprite.uv_size.x) * static_cast<f32>(sprite.texture_size.x);
+			const f32								  frame_height = math::abs(sprite.uv_size.y) * static_cast<f32>(sprite.texture_size.y);
+			const f32								  aspect	   = frame_height > 0.0f ? (frame_width / frame_height) : 1.0f;
 
 			row.get_mutable<component_system_aabb_t>(1).bounds = aabb_t({-aspect * 0.5f, -0.5f, -0.01f}, {aspect * 0.5f, 0.5f, 0.01f});
 		}

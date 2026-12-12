@@ -31,7 +31,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/resources/resource_manager.hpp"
 #include "core/runtime/resources/shader_types.hpp"
 #include "core/runtime/resources/shader.hpp"
-#include "core/runtime/resources/sprite.hpp"
 #include "core/runtime/resources/texture.hpp"
 
 namespace sfg::ui
@@ -55,7 +54,6 @@ namespace sfg::ui
 					switch (ref.type)
 					{
 					case ui_resource_type_e::texture:
-					case ui_resource_type_e::sprite:
 						(resources.*texture_op)(ref.texture);
 						break;
 					case ui_resource_type_e::evictable_texture:
@@ -487,16 +485,10 @@ namespace sfg::ui
 			return internals->find_pso(pipeline_variant_flags);
 		}
 
-		render_resource_handle_t resolve_texture(resource_handle_t handle, ui_resource_type_e type)
+		render_resource_handle_t resolve_texture(resource_handle_t handle)
 		{
 			if (handle == NULL_RESOURCE_HANDLE)
 				return {};
-
-			if (type == ui_resource_type_e::sprite)
-			{
-				const sprite_internals_t* internals = resource_manager_t::get().find_internals<sprite_internals_t>(handle);
-				return internals != nullptr ? internals->texture : render_resource_handle_t{};
-			}
 
 			const texture_internals_t* internals = resource_manager_t::get().find_internals<texture_internals_t>(handle);
 			return internals != nullptr ? internals->texture : render_resource_handle_t{};
@@ -529,11 +521,11 @@ namespace sfg::ui
 				}
 				else if (ref.type == ui_resource_type_e::evictable_texture)
 				{
-					dst.texture = resolve_texture(ref.handle, ref.type);
+					dst.texture = resolve_texture(ref.handle);
 				}
-				else if (ref.type == ui_resource_type_e::texture || ref.type == ui_resource_type_e::sprite)
+				else if (ref.type == ui_resource_type_e::texture)
 				{
-					dst.texture = resolve_texture(ref.handle, ref.type);
+					dst.texture = resolve_texture(ref.handle);
 					SFG_ASSERT(!dst.texture.is_null());
 				}
 				else

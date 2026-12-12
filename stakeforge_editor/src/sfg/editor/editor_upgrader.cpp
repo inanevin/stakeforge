@@ -44,7 +44,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/prefab.hpp>
 #include <sfg/core/runtime/resources/cubemap.hpp>
 #include <sfg/core/runtime/resources/physics_collision_mesh.hpp>
-#include <sfg/core/runtime/resources/sprite.hpp>
 #include <sfg/core/runtime/resources/curve.hpp>
 #include <sfg/core/runtime/resources/ragdoll.hpp>
 #include <sfg/core/runtime/resources/animation_library.hpp>
@@ -184,7 +183,6 @@ namespace sfg
 		json["prefab_wire_version"]							 = prefab_loader_t::WIRE_VERSION;
 		json["cubemap_wire_version"]						 = cubemap_loader_t::WIRE_VERSION;
 		json["physics_collision_mesh_wire_version"]			 = physics_collision_mesh_loader_t::WIRE_VERSION;
-		json["sprite_wire_version"]							 = sprite_loader_t::WIRE_VERSION;
 		json["curve_wire_version"]							 = curve_loader_t::WIRE_VERSION;
 		json["ragdoll_wire_version"]						 = ragdoll_loader_t::WIRE_VERSION;
 		json["animation_library_wire_version"]				 = animation_library_loader_t::WIRE_VERSION;

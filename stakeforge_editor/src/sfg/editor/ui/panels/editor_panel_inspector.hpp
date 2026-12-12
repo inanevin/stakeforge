@@ -56,7 +56,6 @@ namespace sfg
 		physical_material,
 		audio,
 		texture,
-		sprite,
 		mesh,
 		collision_mesh,
 		cubemap,
@@ -121,7 +120,6 @@ namespace sfg
 		void				   set_display_physical_material(span_t<const sid_t> physical_materials);
 		void				   set_display_audio(sid_t audio);
 		void				   set_display_texture(sid_t texture);
-		void				   set_display_sprite(sid_t sprite);
 		void				   set_display_mesh(span_t<const sid_t> meshes);
 		void				   set_display_collision_mesh(span_t<const sid_t> collision_meshes);
 		void				   set_display_cubemap(span_t<const sid_t> cubemaps);
@@ -148,7 +146,6 @@ namespace sfg
 		editor_widget_physical_material_editor_t _physical_material_editor = {};
 		editor_widget_audio_viewer_t			 _audio_viewer			   = {};
 		editor_widget_texture_viewer_t			 _texture_viewer		   = {};
-		editor_widget_texture_viewer_t			 _sprite_viewer			   = {};
 		editor_widget_mesh_viewer_t				 _mesh_viewer			   = {};
 		editor_widget_collision_mesh_editor_t	 _collision_mesh_editor	   = {};
 		editor_widget_cubemap_editor_t			 _cubemap_editor		   = {};
@@ -164,7 +161,6 @@ namespace sfg
 		vector_t<sid_t>							 _collision_mesh_ids	   = {};
 		vector_t<sid_t>							 _cubemap_ids			   = {};
 		sid_t									 _texture_id			   = 0;
-		sid_t									 _sprite_id				   = 0;
 		sid_t									 _audio_id				   = 0;
 		editor_command_listener_handle_t		 _command_listener		   = {};
 		editor_asset_action_listener_handle_t	 _asset_action_listener	   = {};

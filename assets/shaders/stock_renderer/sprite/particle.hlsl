@@ -22,8 +22,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "stock_renderer/sprite/particle_common.hlsl"
 
-SFG_MATERIAL_TEXTURE("sprite", sfg_sprite)
-SFG_MATERIAL_SAMPLER("sprite")
+SFG_MATERIAL_TEXTURE("texture", sfg_texture2d)
+SFG_MATERIAL_SAMPLER("texture")
 SFG_MATERIAL_PARAM_VEC4("tint", sfg_color_hdr)
 
 struct material_data

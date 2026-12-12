@@ -33,7 +33,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/resources/curve.hpp"
 #include "core/runtime/resources/material.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
-#include "core/runtime/resources/sprite.hpp"
+#include "core/runtime/resources/texture.hpp"
 
 #include <tracy/Tracy.hpp>
 
@@ -501,11 +501,11 @@ namespace sfg
 		const material_runtime_t* material = resource_manager_t::get().find_runtime<material_runtime_t>(emitter.material);
 		if (material != nullptr && material->texture_count != 0)
 		{
-			if (material->texture_types[0] == shader_texture_type_e::sprite)
+			if (material->texture_types[0] == shader_texture_type_e::texture2d)
 			{
-				const sprite_runtime_t* sprite = resource_manager_t::get().find_runtime<sprite_runtime_t>(material->texture_guids[0]);
-				if (sprite != nullptr)
-					aspect = sprite->uv_size.x * static_cast<f32>(sprite->header.size.x) / (sprite->uv_size.y * static_cast<f32>(sprite->header.size.y));
+				const texture_runtime_t* texture = resource_manager_t::get().find_runtime<texture_runtime_t>(material->texture_guids[0]);
+				if (texture != nullptr && texture->header.size.y != 0)
+					aspect = static_cast<f32>(texture->header.size.x) / static_cast<f32>(texture->header.size.y);
 			}
 		}
 

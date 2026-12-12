@@ -33,6 +33,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/math/quat.hpp"
 #include "core/math/vec2f.hpp"
 #include "core/math/vec3f.hpp"
+#include "core/math/vec4f.hpp"
 #include "core/runtime/physics/physics_types.hpp"
 #include "core/runtime/resources/common_resources.hpp"
 #include "core/runtime/world/ecs_defs.hpp"
@@ -102,10 +103,9 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_sprite_renderer";
 
-		resource_handle_t sprite		   = NULL_RESOURCE_HANDLE;
+		resource_handle_t texture		   = NULL_RESOURCE_HANDLE;
 		resource_handle_t material		   = NULL_RESOURCE_HANDLE;
-		u16				  row			   = 0;
-		u16				  column		   = 0;
+		vec4f_t			  uv_rect		   = {0.0f, 0.0f, 1.0f, 1.0f};
 		bool			  is_linear_sample = false;
 		bool			  cast_shadows	   = true;
 	};

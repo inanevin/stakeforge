@@ -93,20 +93,22 @@ namespace sfg
 		// helpers
 		// -----------------------------------------------------------------------------
 
-		static bool stage_source_file(const string_t& assets_path, const char* target_directory, const char* asset_name, const char* source_full_path, string_t& out_source_relative, sid_t& out_source_guid, sid_t& out_source_parent_folder_guid);
-		static bool write_asset_and_emit(const string_t&						assets_path,
-										 const char*							target_directory,
-										 const char*							asset_name,
-										 sid_t									descriptor,
-										 sid_t									source_guid,
-										 const string_t&						source_relative,
-										 sid_t									source_parent_folder_guid,
-										 const string_t&						embedded_source,
-										 const string_t&						cook_options,
-										 const string_t&						editor_metadata,
-										 bool									allow_overwrite,
-										 const editor_asset_import_callbacks_t& callbacks,
-										 sid_t*									out_guid = nullptr);
+		static sid_t resolve_or_generate_asset_guid(const char* target_directory, const char* asset_name, bool allow_overwrite);
+		static bool	 stage_source_file(const string_t& assets_path, const char* target_directory, const char* asset_name, const char* source_full_path, string_t& out_source_relative, sid_t& out_source_guid, sid_t& out_source_parent_folder_guid);
+		static bool	 write_asset_and_emit(const string_t&						 assets_path,
+										  const char*							 target_directory,
+										  const char*							 asset_name,
+										  sid_t									 descriptor,
+										  sid_t									 source_guid,
+										  const string_t&						 source_relative,
+										  sid_t									 source_parent_folder_guid,
+										  const string_t&						 embedded_source,
+										  const string_t&						 cook_options,
+										  const string_t&						 editor_metadata,
+										  bool									 allow_overwrite,
+										  const editor_asset_import_callbacks_t& callbacks,
+										  sid_t*								 out_guid	 = nullptr,
+										  sid_t									 preset_guid = NULL_SID);
 
 	private:
 		enum class request_type_e : u8
