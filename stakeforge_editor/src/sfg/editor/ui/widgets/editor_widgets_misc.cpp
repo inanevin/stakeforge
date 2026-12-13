@@ -32,6 +32,46 @@ namespace sfg
 {
 	namespace
 	{
+		void draw_property_row(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data, bool alternate)
+		{
+			const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
+			const editor_theme_t&	theme = editor_theme_t::get();
+			const ui::layout_out_t& out	  = ui.get_tree().out(id);
+
+			if (out.size.x <= 0.0f || out.size.y <= 0.0f)
+				return;
+
+			const u32					draw_order = ui.get_tree().draw_order_const(id);
+			const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
+
+			if (alternate)
+			{
+				const ui::vg_rect_paint_t row_rect{
+					.fill_color_a = theme.color_row_alt,
+					.fill_color_b = theme.color_row_alt,
+				};
+
+				canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, row_rect, state, draw_order);
+			}
+
+			const ui::vg_rect_paint_t border_rect{
+				.fill_color_a = theme.color_row_border,
+				.fill_color_b = theme.color_row_border,
+			};
+
+			canvas.add_rect({out.pos.x, out.pos.y + out.size.y - 1.0f}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, border_rect, state, draw_order);
+		}
+
+		void draw_property_row_even(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+		{
+			draw_property_row(paint, id, canvas, user_data, false);
+		}
+
+		void draw_property_row_odd(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+		{
+			draw_property_row(paint, id, canvas, user_data, true);
+		}
+
 		ui::widget_id_t add_window_button_frame(ui::ui_context& ui, ui::widget_id_t parent, const vec4f_t& frame_color, const vec4f_t& hover_color, const vec4f_t& press_color)
 		{
 			ui::layout_tree_t&	   tree			 = ui.get_tree();
@@ -145,10 +185,35 @@ namespace sfg
 		return label;
 	}
 
+	void editor_misc_widgets_t::apply_alternating_row_backgrounds(ui::ui_context& ui, ui::widget_id_t parent)
+	{
+		ui::layout_tree_t& tree				 = ui.get_tree();
+		ui::paint_layer_t& paint			 = ui.get_paint();
+		u32				   visible_row_index = 0;
+
+		for (ui::widget_id_t child = tree.node(parent).first_child; child != NULL_WIDGET; child = tree.node(child).next_sibling)
+		{
+			const ui::layout_in_t& in = tree.in_const(child);
+
+			if ((in.flags & ui::wf_visible) == 0)
+				continue;
+
+			if (in.flow == ui::flow_e::row && (in.flags & ui::wf_input) == 0)
+			{
+				paint.set_custom(child, (visible_row_index & 1u) != 0 ? draw_property_row_odd : draw_property_row_even, &ui);
+				++visible_row_index;
+			}
+			else if (in.flow == ui::flow_e::column && (in.flags & ui::wf_input) == 0)
+			{
+				apply_alternating_row_backgrounds(ui, child);
+				visible_row_index = 0;
+			}
+		}
+	}
+
 	editor_property_row_t editor_misc_widgets_t::make_property_row(ui::ui_context& ui, ui::widget_id_t parent, f32 indentation)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
-		ui::paint_layer_t&	  paint = ui.get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
 
 		editor_property_row_t row = {};
@@ -173,23 +238,6 @@ namespace sfg
 		left_in.size_value		 = {0.4f, 1.0f};
 		left_in.child_margins	 = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal + indentation};
 		left_in.flow			 = ui::flow_e::row;
-
-		row.divider = ui.allocate_widget();
-		ui.set_widget_debug_name(row.divider, "property_row_divider");
-		tree.attach(row.row, row.divider);
-
-		ui::layout_in_t& divider_in = tree.in(row.divider);
-		divider_in.size_mode_x		= ui::axis_mode_e::fixed;
-		divider_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
-		divider_in.size_mode_y		= ui::axis_mode_e::parent_relative;
-		divider_in.size_value		= {theme.divider_thickness * 2, 1.0f};
-		divider_in.pos_value.y		= 0.5f;
-		divider_in.anchor_y			= ui::anchor_e::center;
-
-		ui::vg_rect_paint_t divider_rect = {};
-		divider_rect.fill_color_a		 = theme.color_frame;
-		divider_rect.fill_color_b		 = theme.color_frame;
-		paint.set_rect(row.divider, divider_rect);
 
 		row.right = ui.allocate_widget();
 		ui.set_widget_debug_name(row.right, "property_row_right");
@@ -216,16 +264,10 @@ namespace sfg
 		ui::layout_in_t&	  row_layout = tree.in(row.left);
 		row_layout.child_clip_mode		 = ui::clip_mode_e::cpu_rect;
 
-		if (sub_item)
-		{
-			row_layout.child_spacing = theme.item_spacing * 0.5f;
-			editor_icon_widgets_t::add_sub_item_icon(ui, row.left);
-		}
-
 		row.label = ui.allocate_widget();
 		ui.set_widget_debug_name(row.label, "property_row_label");
 		tree.attach(row.left, row.label);
-		//	tree.draw_order(row.label) = tree.draw_order_const(row.left) + 1;
+		tree.draw_order(row.label) = tree.draw_order_const(row.left) + 1;
 
 		ui::layout_in_t& label_in = tree.in(row.label);
 		label_in.flags			  = ui::wf_visible | ui::wf_input;
@@ -234,10 +276,11 @@ namespace sfg
 		label_in.anchor_y		  = ui::anchor_e::center;
 
 		ui.set_widget_text(row.label, label != nullptr ? label : "");
+
 		paint.set_text(row.label,
 					   ui.widget_text(row.label),
 					   ui.widget_text_len(row.label),
-					   {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+					   {.font = theme.font_default, .color = theme.color_text_label, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 		if (remove_button)
 		{
@@ -264,9 +307,6 @@ namespace sfg
 		vector_row.row							   = make_property_row(ui, parent, indentation);
 		tree.in(vector_row.row.left).child_spacing = theme.item_spacing * 0.5f;
 
-		if (sub_item)
-			editor_icon_widgets_t::add_sub_item_icon(ui, vector_row.row.left);
-
 		vector_row.dropdown_button = ui.allocate_widget();
 		ui.set_widget_debug_name(vector_row.dropdown_button, "property_row_vector_dropdown");
 		tree.attach(vector_row.row.left, vector_row.dropdown_button);
@@ -283,6 +323,7 @@ namespace sfg
 		vector_row.row.label = vector_row.label;
 		ui.set_widget_debug_name(vector_row.label, "property_row_vector_label");
 		tree.attach(vector_row.row.left, vector_row.label);
+		tree.draw_order(vector_row.label) = tree.draw_order_const(vector_row.row.left) + 1;
 
 		ui::layout_in_t& label_in = tree.in(vector_row.label);
 		label_in.flags			  = ui::wf_visible | ui::wf_input;
@@ -293,10 +334,11 @@ namespace sfg
 		ui.set_widget_text(vector_row.label, label != nullptr ? label : "");
 		label_in.size_mode_x  = ui::axis_mode_e::fixed;
 		label_in.size_value.x = static_cast<f32>(ui.widget_text_len(vector_row.label)) * theme.text_default_px_size * 0.7f;
+
 		paint.set_text(vector_row.label,
 					   ui.widget_text(vector_row.label),
 					   ui.widget_text_len(vector_row.label),
-					   {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+					   {.font = theme.font_default, .color = theme.color_text_label, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 		ui::layout_in_t& right_in = tree.in(vector_row.row.right);
 		right_in.child_spacing	  = theme.item_spacing;
@@ -316,6 +358,7 @@ namespace sfg
 		vector_row.count_label = ui.allocate_widget();
 		ui.set_widget_debug_name(vector_row.count_label, "property_row_vector_count");
 		tree.attach(vector_row.row.right, vector_row.count_label);
+		tree.draw_order(vector_row.count_label) = tree.draw_order_const(vector_row.row.right) + 1;
 
 		ui::layout_in_t& count_label_in = tree.in(vector_row.count_label);
 		count_label_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;

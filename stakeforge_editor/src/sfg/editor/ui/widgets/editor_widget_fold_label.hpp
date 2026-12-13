@@ -29,7 +29,9 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
+	class paint_layer_t;
 	class ui_context;
+	class vg_canvas_t;
 	enum class mouse_button_e : u8;
 }
 
@@ -98,6 +100,7 @@ namespace sfg
 		void refresh();
 
 		static void on_header_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void draw_body(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
 	private:
 		ui::ui_context* _ui			   = nullptr;
@@ -108,6 +111,7 @@ namespace sfg
 		ui::widget_id_t _add_button	   = NULL_WIDGET;
 		ui::widget_id_t _reset_button  = NULL_WIDGET;
 		ui::widget_id_t _remove_button = NULL_WIDGET;
+		f32				_indentation   = 0.0f;
 		bool			_folded		   = false;
 	};
 }

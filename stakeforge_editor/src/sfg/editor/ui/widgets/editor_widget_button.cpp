@@ -29,31 +29,59 @@ namespace sfg
 {
 	namespace
 	{
-		void style_button(ui::paint_layer_t& paint, ui::widget_id_t id)
+		void style_button(ui::paint_layer_t& paint, ui::widget_id_t id, editor_widget_button_style_e style)
 		{
 			const editor_theme_t& theme = editor_theme_t::get();
 			ui::vg_rect_paint_t	  rect	= {};
-			rect.fill_color_a			= theme.color_panel_light1;
-			rect.fill_color_b			= theme.color_panel_light;
-			rect.outline_color			= theme.color_outline_light;
 			rect.outline_thickness		= theme.outline_thickness;
-			rect.rounding				= theme.item_rounding;
 			rect.rounding_segs			= 4;
-			paint.set_rect(id, rect);
-			paint.set_hover_color(id, theme.color_panel_light2);
-			paint.set_press_color(id, theme.color_panel);
-			paint.set_focus_color(id, theme.color_accent0);
+
+			switch (style)
+			{
+			case editor_widget_button_style_e::accent_subtle:
+				rect.fill_color_a  = theme.color_button_accent_bg;
+				rect.fill_color_b  = theme.color_button_accent_bg;
+				rect.outline_color = theme.color_button_accent_outline;
+				rect.rounding	   = 4.0f;
+				paint.set_rect(id, rect);
+				paint.set_hover_color(id, theme.color_button_accent_hover);
+				paint.set_press_color(id, theme.color_button_accent_press);
+				paint.set_focus_color(id, theme.color_accent0_light);
+				break;
+			case editor_widget_button_style_e::primary:
+				rect.fill_color_a  = theme.color_button_primary_a;
+				rect.fill_color_b  = theme.color_button_primary_b;
+				rect.outline_color = theme.color_button_primary_outline;
+				rect.gradient	   = ui::vg_gradient_e::vertical;
+				rect.rounding	   = 3.0f;
+				paint.set_rect(id, rect);
+				paint.set_hover_color(id, theme.color_button_primary_hover);
+				paint.set_press_color(id, theme.color_button_primary_press);
+				paint.set_focus_color(id, theme.color_accent1);
+				break;
+			default:
+				rect.fill_color_a  = theme.color_panel_light1;
+				rect.fill_color_b  = theme.color_panel_light;
+				rect.outline_color = theme.color_outline_light;
+				rect.rounding	   = theme.item_rounding;
+				paint.set_rect(id, rect);
+				paint.set_hover_color(id, theme.color_panel_light2);
+				paint.set_press_color(id, theme.color_panel);
+				paint.set_focus_color(id, theme.color_accent0);
+				break;
+			}
 		}
 
-		void set_label_text(ui::ui_context& ui, ui::widget_id_t id, const char* text, const vec4f_t& color)
+		void set_label_text(ui::ui_context& ui, ui::widget_id_t id, const char* text, const vec4f_t& color, editor_widget_button_style_e style)
 		{
-			const editor_theme_t& theme = editor_theme_t::get();
+			const editor_theme_t& theme		  = editor_theme_t::get();
+			const sid_t			  font		  = style == editor_widget_button_style_e::normal ? theme.font_default : theme.font_title_bold;
+			const vec4f_t&		  default_col = style == editor_widget_button_style_e::accent_subtle ? theme.color_button_accent_text : theme.color_text0;
 
 			ui.set_widget_text(id, text != nullptr ? text : "");
-			ui.get_paint().set_text(id,
-									ui.widget_text(id),
-									ui.widget_text_len(id),
-									{.font = theme.font_default, .color = color.w == 0.0f ? theme.color_text0 : color, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
+			ui.get_paint().set_text(
+				id, ui.widget_text(id), ui.widget_text_len(id), {.font = font, .color = color.w == 0.0f ? default_col : color, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 		}
 	}
 
@@ -74,15 +102,14 @@ namespace sfg
 			tree.draw_order(_root) = tree.draw_order_const(parent) + 1;
 
 		ui::layout_in_t& root_in = tree.in(_root);
-
-		root_in.flags = ui::wf_visible | ui::wf_input | ui::wf_focusable | ui::wf_key_click;
-
+		root_in.flags			 = ui::wf_visible | ui::wf_input | ui::wf_focusable | ui::wf_key_click;
 		apply_editor_widget_width(root_in, config.width);
 
-		root_in.size_mode_y	 = ui::axis_mode_e::fixed;
-		root_in.size_value.y = theme.item_height;
+		const f32 default_height = config.style == editor_widget_button_style_e::accent_subtle ? theme.action_button_height : theme.item_height;
+		root_in.size_mode_y		 = ui::axis_mode_e::fixed;
+		root_in.size_value.y	 = config.height > 0.0f ? config.height : default_height;
 
-		style_button(paint, _root);
+		style_button(paint, _root, config.style);
 		paint.set_disabled_color(_root, theme.color_frame_dark);
 
 		_label = ui.allocate_widget();
@@ -91,14 +118,13 @@ namespace sfg
 		tree.draw_order(_label) = tree.draw_order_const(_root) + 1;
 
 		ui::layout_in_t& label_in = tree.in(_label);
+		label_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
+		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+		label_in.pos_value		  = {0.5f, 0.5f};
+		label_in.anchor_x		  = ui::anchor_e::center;
+		label_in.anchor_y		  = ui::anchor_e::center;
 
-		label_in.pos_mode_x = ui::pos_mode_e::relative_in_parent;
-		label_in.pos_mode_y = ui::pos_mode_e::relative_in_parent;
-		label_in.pos_value	= {0.5f, 0.5f};
-		label_in.anchor_x	= ui::anchor_e::center;
-		label_in.anchor_y	= ui::anchor_e::center;
-
-		set_label_text(ui, _label, config.text, theme.color_text0);
+		set_label_text(ui, _label, config.text, vec4f_t::zero, config.style);
 		paint.set_disabled_color(_label, theme.color_text_disabled);
 		paint.set_state_source(_label, _root);
 	}
@@ -117,6 +143,6 @@ namespace sfg
 	{
 		_config.text = text;
 
-		set_label_text(*_ui, _label, text, color);
+		set_label_text(*_ui, _label, text, color, _config.style);
 	}
 }

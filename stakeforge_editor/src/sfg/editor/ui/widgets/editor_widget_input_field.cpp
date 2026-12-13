@@ -62,7 +62,7 @@ namespace sfg
 		root_in.size_mode_x		= ui::axis_mode_e::parent_relative;
 		root_in.size_mode_y		= ui::axis_mode_e::fixed;
 		root_in.size_value		= {1.0f, theme.item_height};
-		root_in.child_margins	= vec4f_t{0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+		root_in.child_margins	= vec4f_t{theme.outline_thickness, theme.outline_thickness, theme.outline_thickness, theme.outline_thickness};
 
 		ui::vg_rect_paint_t rect = {};
 		rect.fill_color_a		 = theme.color_frame;
@@ -93,27 +93,33 @@ namespace sfg
 		tree.attach(_root, _slider);
 		tree.draw_order(_slider) = tree.draw_order_const(_root) + 1;
 
+		const f32 left_margin = config.accent_strip_color.w > 0.0f ? theme.input_accent_width + theme.margin_horizontal * 0.75f : theme.margin_horizontal;
+
 		ui::layout_in_t& slider_in = tree.in(_slider);
+		slider_in.child_clip_mode  = ui::clip_mode_e::cpu_rect;
 		slider_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
 		slider_in.size_mode_y	   = ui::axis_mode_e::parent_relative;
 		slider_in.size_value	   = {1.0f, 1.0f};
+		slider_in.child_margins	   = vec4f_t{0.0f, theme.margin_horizontal, 0.0f, left_margin};
 		paint.set_custom(_slider, draw_slider, this);
 
 		_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_label, "input_field_label");
-		tree.attach(_root, _label);
+		tree.attach(_slider, _label);
 		tree.draw_order(_label) = tree.draw_order_const(_root) + 2;
+
+		const sid_t label_font = (config.field.type == editor_input_field_field_type_e::pod_number || config.use_monospace) ? theme.font_default_mono : theme.font_default;
 
 		ui::layout_in_t& label_in = tree.in(_label);
 		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
 		label_in.pos_value.y	  = 0.5f;
 		label_in.anchor_y		  = ui::anchor_e::center;
-		paint.set_text(_label, nullptr, 0, {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		paint.set_text(_label, nullptr, 0, {.font = label_font, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 		paint.set_disabled_color(_label, theme.color_text_disabled);
 
 		_overlay = ui.allocate_widget();
 		ui.set_widget_debug_name(_overlay, "input_field_overlay");
-		tree.attach(_root, _overlay);
+		tree.attach(_slider, _overlay);
 		tree.draw_order(_overlay) = tree.draw_order_const(_root) + 2;
 
 		ui::layout_in_t& overlay_in = tree.in(_overlay);
@@ -124,14 +130,11 @@ namespace sfg
 
 		update_field_data(config.field);
 
-		root_in.child_margins =
-			config.field.is_slider ? vec4f_t{editor_theme_t::get().outline_thickness * 2, 0.0f, editor_theme_t::get().outline_thickness * 2, 0.0f} : vec4f_t{0.0f, editor_theme_t::get().margin_horizontal, 0.0f, editor_theme_t::get().margin_horizontal};
-
 		if (_config.field.is_slider)
 		{
 			label_in.pos_mode_x	 = ui::pos_mode_e::relative_in_parent;
-			label_in.pos_value.x = 0.5f;
-			label_in.anchor_x	 = ui::anchor_e::center;
+			label_in.pos_value.x = 1.0f;
+			label_in.anchor_x	 = ui::anchor_e::end;
 		}
 		else
 		{
@@ -574,8 +577,8 @@ namespace sfg
 			return;
 
 		const editor_theme_t&	   theme	  = editor_theme_t::get();
-		const font_runtime_t*	   font		  = resource_manager_t::get().find_runtime<font_runtime_t>(theme.font_default);
 		const ui::vg_text_style_t& text_style = _ui->get_paint().def_const(_label).text;
+		const font_runtime_t*	   font		  = resource_manager_t::get().find_runtime<font_runtime_t>(text_style.font);
 
 		if (font == nullptr || font->face == nullptr)
 		{
@@ -960,7 +963,39 @@ namespace sfg
 
 	void editor_input_field_t::draw_slider(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
 	{
-		editor_input_field_t& field = *static_cast<editor_input_field_t*>(user_data);
+		editor_input_field_t& field		 = *static_cast<editor_input_field_t*>(user_data);
+		const bool			  has_accent = field._config.accent_strip_color.w > 0.0f;
+
+		if (!field._config.field.is_slider && !has_accent)
+			return;
+
+		const editor_theme_t&	theme	   = editor_theme_t::get();
+		const ui::layout_out_t& out		   = field._ui->get_tree().out(id);
+		const bool				disabled   = field._ui->get_tree().is_disabled(id);
+		const u32				draw_order = field._ui->get_tree().draw_order_const(id);
+		const f32				scale	   = ui::get_valid_scale(field._ui->get_ui_scale());
+		const f32				inner_x0   = out.pos.x;
+		const f32				inner_y0   = out.pos.y;
+		const f32				inner_w	   = out.size.x;
+		const f32				inner_y1   = out.pos.y + out.size.y;
+
+		if (inner_w <= 0.0f || inner_y1 <= inner_y0)
+			return;
+
+		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
+
+		if (has_accent)
+		{
+			const vec4f_t strip_color = disabled ? theme.color_panel_light1 : field._config.accent_strip_color;
+			const f32	  strip_w	  = math::min(inner_w, theme.input_accent_width * scale);
+
+			const ui::vg_rect_paint_t strip_rect{
+				.fill_color_a = strip_color,
+				.fill_color_b = strip_color,
+			};
+
+			canvas.add_rect({inner_x0, inner_y0}, {inner_x0 + strip_w, inner_y1}, strip_rect, state, draw_order);
+		}
 
 		if (!field._config.field.is_slider)
 			return;
@@ -970,23 +1005,29 @@ namespace sfg
 		if (range <= 0.0f)
 			return;
 
-		const editor_theme_t&	theme	 = editor_theme_t::get();
-		const ui::layout_out_t& out		 = field._ui->get_tree().out(id);
-		const f32				t		 = math::clamp((field._number_value - field._config.min_value) / range, 0.0f, 1.0f);
-		const bool				disabled = field._ui->get_tree().is_disabled(id);
+		const f32 t		 = math::clamp((field._number_value - field._config.min_value) / range, 0.0f, 1.0f);
+		const f32 fill_w = inner_w * t;
 
-		ui::vg_rect_paint_t rect = {};
-		rect.fill_color_a		 = disabled ? theme.color_panel_light1 : theme.color_accent0;
-		rect.fill_color_b		 = disabled ? theme.color_panel_light1 : theme.color_accent0_dim;
-		rect.gradient			 = ui::vg_gradient_e::horizontal;
-		rect.rounding			 = theme.item_rounding;
-		rect.rounding_segs		 = 4;
-		rect.aa_thickness		 = theme.aa_thickness;
+		if (fill_w <= 0.0f)
+			return;
 
-		ui::ui_render_state_t state = {};
-		state.pipeline				= paint.get_pipelines().default_pipeline;
+		const ui::vg_rect_paint_t fill_rect{
+			.fill_color_a = disabled ? theme.color_panel_light1 : theme.color_slider_fill_a,
+			.fill_color_b = disabled ? theme.color_panel_light1 : theme.color_slider_fill_b,
+			.gradient	  = ui::vg_gradient_e::horizontal,
+		};
 
-		canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x * t, out.pos.y + out.size.y}, rect, state, field._ui->get_tree().draw_order_const(id));
+		canvas.add_rect({inner_x0, inner_y0}, {inner_x0 + fill_w, inner_y1}, fill_rect, state, draw_order);
+
+		const f32	  edge_w	 = math::min(fill_w, theme.slider_edge_width * scale);
+		const vec4f_t edge_color = disabled ? theme.color_panel_light2 : theme.color_accent0_light;
+
+		const ui::vg_rect_paint_t edge_rect{
+			.fill_color_a = edge_color,
+			.fill_color_b = edge_color,
+		};
+
+		canvas.add_rect({inner_x0 + fill_w - edge_w, inner_y0}, {inner_x0 + fill_w, inner_y1}, edge_rect, state, draw_order);
 	}
 
 	void editor_input_field_t::draw_overlay(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)

@@ -33,10 +33,19 @@ namespace sfg::ui
 
 namespace sfg
 {
+	enum class editor_widget_button_style_e : u8
+	{
+		normal,
+		accent_subtle,
+		primary,
+	};
+
 	struct editor_widget_button_config_t
 	{
 		const char*					 text				= nullptr;
 		editor_widget_width_config_t width				= {};
+		f32							 height				= 0.0f;
+		editor_widget_button_style_e style				= editor_widget_button_style_e::normal;
 		bool						 elevate_draw_order = false;
 	};
 

@@ -47,8 +47,15 @@ namespace sfg
 			in.size_value		= {1.0f, 1.0f};
 		}
 
-		editor_input_field_config_t make_number_config(
-			const char* placeholder, span_t<u8*> fields, f32 increment, bool integer, editor_widget_callbacks_t callbacks = {}, size_t field_size = sizeof(f32), f32 integer_min = -2147483648.0f, f32 integer_max = 2147483647.0f)
+		editor_input_field_config_t make_number_config(const char*				 placeholder,
+													   span_t<u8*>				 fields,
+													   f32						 increment,
+													   bool						 integer,
+													   editor_widget_callbacks_t callbacks			= {},
+													   const vec4f_t&			 accent_strip_color = vec4f_t::zero,
+													   size_t					 field_size			= sizeof(f32),
+													   f32						 integer_min		= -2147483648.0f,
+													   f32						 integer_max		= 2147483647.0f)
 		{
 			return {
 				.field =
@@ -57,12 +64,13 @@ namespace sfg
 						.field_size = field_size,
 						.type		= editor_input_field_field_type_e::pod_number,
 					},
-				.callbacks	 = callbacks,
-				.placeholder = placeholder,
-				.increment	 = integer ? 1.0f : increment,
-				.min_value	 = integer ? integer_min : -1000000.0f,
-				.max_value	 = integer ? integer_max : 1000000.0f,
-				.is_integer	 = integer,
+				.callbacks			= callbacks,
+				.accent_strip_color = accent_strip_color,
+				.placeholder		= placeholder,
+				.increment			= integer ? 1.0f : increment,
+				.min_value			= integer ? integer_min : -1000000.0f,
+				.max_value			= integer ? integer_max : 1000000.0f,
+				.is_integer			= integer,
 			};
 		}
 	}
@@ -78,12 +86,15 @@ namespace sfg
 		tree.attach(parent, _root);
 		make_root_row(ui, _root, config.width);
 
-		const char* names[2] = {"X", "Y"};
+		const editor_theme_t& theme		   = editor_theme_t::get();
+		const char*			  names[2]	   = {"X", "Y"};
+		const vec4f_t		  axis_color[] = {theme.color_accent0, theme.color_accent_green};
+
 		for (u8 i = 0; i < 2; ++i)
 		{
 			_fields[i].reserve(config.field.fields.size > 0 ? config.field.fields.size : 1);
 			_fields[i].push_back(reinterpret_cast<u8*>(&(&_value.x)[i]));
-			_inputs[i].init(ui, _root, make_number_config(names[i], {.data = _fields[i].data(), .size = _fields[i].size()}, config.increment, config.integer, config.callbacks));
+			_inputs[i].init(ui, _root, make_number_config(names[i], {.data = _fields[i].data(), .size = _fields[i].size()}, config.increment, config.integer, config.callbacks, axis_color[i]));
 			set_input_fill(ui, _inputs[i].get_root());
 		}
 
@@ -161,13 +172,15 @@ namespace sfg
 		tree.attach(parent, _root);
 		make_root_row(ui, _root, config.width);
 
-		const char* names[2] = {"X", "Y"};
+		const editor_theme_t& theme		   = editor_theme_t::get();
+		const char*			  names[2]	   = {"X", "Y"};
+		const vec4f_t		  axis_color[] = {theme.color_accent0, theme.color_accent_green};
 
 		for (u8 i = 0; i < 2; ++i)
 		{
 			_fields[i].reserve(config.field.fields.size > 0 ? config.field.fields.size : 1);
 			_fields[i].push_back(reinterpret_cast<u8*>(&(&_value.x)[i]));
-			_inputs[i].init(ui, _root, make_number_config(names[i], {.data = _fields[i].data(), .size = _fields[i].size()}, 1.0f, true, config.callbacks, sizeof(u16), 0.0f, 65535.0f));
+			_inputs[i].init(ui, _root, make_number_config(names[i], {.data = _fields[i].data(), .size = _fields[i].size()}, 1.0f, true, config.callbacks, axis_color[i], sizeof(u16), 0.0f, 65535.0f));
 			set_input_fill(ui, _inputs[i].get_root());
 		}
 
@@ -253,12 +266,15 @@ namespace sfg
 		tree.attach(parent, _root);
 		make_root_row(ui, _root, config.width);
 
-		const char* names[3] = {"X", "Y", "Z"};
+		const editor_theme_t& theme		   = editor_theme_t::get();
+		const char*			  names[3]	   = {"X", "Y", "Z"};
+		const vec4f_t		  axis_color[] = {theme.color_accent0, theme.color_accent_green, theme.color_accent1};
+
 		for (u8 i = 0; i < 3; ++i)
 		{
 			_fields[i].reserve(config.field.fields.size > 0 ? config.field.fields.size : 1);
 			_fields[i].push_back(reinterpret_cast<u8*>(&(&_value.x)[i]));
-			_inputs[i].init(ui, _root, make_number_config(names[i], {.data = _fields[i].data(), .size = _fields[i].size()}, config.increment, config.integer, config.callbacks));
+			_inputs[i].init(ui, _root, make_number_config(names[i], {.data = _fields[i].data(), .size = _fields[i].size()}, config.increment, config.integer, config.callbacks, axis_color[i]));
 			set_input_fill(ui, _inputs[i].get_root());
 		}
 
@@ -336,12 +352,15 @@ namespace sfg
 		tree.attach(parent, _root);
 		make_root_row(ui, _root, config.width);
 
-		const char* names[4] = {"X", "Y", "Z", "W"};
+		const editor_theme_t& theme		   = editor_theme_t::get();
+		const char*			  names[4]	   = {"X", "Y", "Z", "W"};
+		const vec4f_t		  axis_color[] = {theme.color_accent0, theme.color_accent_green, theme.color_accent1, theme.color_highlight};
+
 		for (u8 i = 0; i < 4; ++i)
 		{
 			_fields[i].reserve(config.field.fields.size > 0 ? config.field.fields.size : 1);
 			_fields[i].push_back(reinterpret_cast<u8*>(&(&_value.x)[i]));
-			_inputs[i].init(ui, _root, make_number_config(names[i], {.data = _fields[i].data(), .size = _fields[i].size()}, config.increment, config.integer, config.callbacks));
+			_inputs[i].init(ui, _root, make_number_config(names[i], {.data = _fields[i].data(), .size = _fields[i].size()}, config.increment, config.integer, config.callbacks, axis_color[i]));
 			set_input_fill(ui, _inputs[i].get_root());
 		}
 
@@ -421,7 +440,9 @@ namespace sfg
 		tree.attach(parent, _root);
 		make_root_row(ui, _root, config.width);
 
-		const char* names[3] = {"X", "Y", "Z"};
+		const editor_theme_t& theme		   = editor_theme_t::get();
+		const char*			  names[3]	   = {"X", "Y", "Z"};
+		const vec4f_t		  axis_color[] = {theme.color_accent0, theme.color_accent_green, theme.color_accent1};
 
 		for (u8 i = 0; i < 3; ++i)
 		{
@@ -435,7 +456,7 @@ namespace sfg
 			callbacks.edit_submitted = on_euler_edit_submitted;
 			callbacks.user_data		 = this;
 
-			_inputs[i].init(ui, _root, make_number_config(names[i], {.data = _fields[i].data(), .size = _fields[i].size()}, config.increment, false, callbacks));
+			_inputs[i].init(ui, _root, make_number_config(names[i], {.data = _fields[i].data(), .size = _fields[i].size()}, config.increment, false, callbacks, axis_color[i]));
 			set_input_fill(ui, _inputs[i].get_root());
 		}
 

@@ -50,8 +50,31 @@ namespace sfg
 
 		vec4f_t color_text2			= color_utils_t::srgb_to_linear(color_t::from255(107.0f, 107.0f, 107.0f, 255.0f)).to_vector();
 		vec4f_t color_text1			= color_utils_t::srgb_to_linear(color_t::from255(143.0f, 143.0f, 143.0f, 255.0f)).to_vector();
+		vec4f_t color_text_label	= color_utils_t::srgb_to_linear(color_t::from255(168.0f, 168.0f, 168.0f, 255.0f)).to_vector();
 		vec4f_t color_text0			= color_utils_t::srgb_to_linear(color_t::from255(218.0f, 218.0f, 218.0f, 255.0f)).to_vector();
 		vec4f_t color_text_disabled = color_text2;
+
+		vec4f_t color_row_alt				 = color_utils_t::srgb_to_linear(color_t::from255(74.0f, 74.0f, 74.0f, 56.0f)).to_vector();
+		vec4f_t color_row_border			 = color_utils_t::srgb_to_linear(color_t::from255(92.0f, 92.0f, 92.0f, 44.0f)).to_vector();
+		vec4f_t color_slider_fill_a			 = color_utils_t::srgb_to_linear(color_t::from255(91.0f, 0.0f, 72.0f, 115.0f)).to_vector();
+		vec4f_t color_slider_fill_b			 = color_utils_t::srgb_to_linear(color_t::from255(151.0f, 0.0f, 119.0f, 138.0f)).to_vector();
+		vec4f_t color_fold_header_a			 = color_utils_t::srgb_to_linear(color_t::from255(66.0f, 22.0f, 56.0f, 255.0f)).to_vector();
+		vec4f_t color_fold_header_b			 = color_utils_t::srgb_to_linear(color_t::from255(34.0f, 34.0f, 34.0f, 255.0f)).to_vector();
+		vec4f_t color_fold_header_hover		 = color_utils_t::srgb_to_linear(color_t::from255(92.0f, 26.0f, 76.0f, 255.0f)).to_vector();
+		vec4f_t color_fold_icon				 = color_utils_t::srgb_to_linear(color_t::from255(216.0f, 136.0f, 198.0f, 255.0f)).to_vector();
+		vec4f_t color_subgroup_header		 = color_utils_t::srgb_to_linear(color_t::from255(33.0f, 33.0f, 33.0f, 255.0f)).to_vector();
+		vec4f_t color_subgroup_body			 = color_utils_t::srgb_to_linear(color_t::from255(21.0f, 21.0f, 21.0f, 255.0f)).to_vector();
+		vec4f_t color_subgroup_rail			 = color_utils_t::srgb_to_linear(color_t::from255(72.0f, 42.0f, 66.0f, 255.0f)).to_vector();
+		vec4f_t color_button_accent_bg		 = color_utils_t::srgb_to_linear(color_t::from255(151.0f, 0.0f, 119.0f, 36.0f)).to_vector();
+		vec4f_t color_button_accent_hover	 = color_utils_t::srgb_to_linear(color_t::from255(151.0f, 0.0f, 119.0f, 68.0f)).to_vector();
+		vec4f_t color_button_accent_press	 = color_utils_t::srgb_to_linear(color_t::from255(91.0f, 0.0f, 72.0f, 92.0f)).to_vector();
+		vec4f_t color_button_accent_outline	 = color_utils_t::srgb_to_linear(color_t::from255(180.0f, 0.0f, 119.0f, 145.0f)).to_vector();
+		vec4f_t color_button_accent_text	 = color_utils_t::srgb_to_linear(color_t::from255(236.0f, 206.0f, 230.0f, 255.0f)).to_vector();
+		vec4f_t color_button_primary_a		 = color_utils_t::srgb_to_linear(color_t::from255(23.0f, 144.0f, 222.0f, 255.0f)).to_vector();
+		vec4f_t color_button_primary_b		 = color_utils_t::srgb_to_linear(color_t::from255(10.0f, 112.0f, 181.0f, 255.0f)).to_vector();
+		vec4f_t color_button_primary_hover	 = color_utils_t::srgb_to_linear(color_t::from255(46.0f, 166.0f, 242.0f, 255.0f)).to_vector();
+		vec4f_t color_button_primary_press	 = color_utils_t::srgb_to_linear(color_t::from255(7.0f, 94.0f, 156.0f, 255.0f)).to_vector();
+		vec4f_t color_button_primary_outline = color_utils_t::srgb_to_linear(color_t::from255(90.0f, 190.0f, 255.0f, 255.0f)).to_vector();
 
 		vec4f_t color_divider_dark	= color_frame;
 		vec4f_t color_editor_border = color_utils_t::srgb_to_linear(color_t::from255(4, 4, 4, 255.0f)).to_vector();
@@ -89,6 +112,13 @@ namespace sfg
 		f32 text_small_title_px_size = 10.0f;
 		f32 icon_default_px_size	 = 12.0f;
 		f32 item_area_height		 = 28.0f;
+		f32 fold_header_height		 = 24.0f;
+		f32 fold_accent_width		 = 3.0f;
+		f32 subgroup_rail_width		 = 2.0f;
+		f32 input_accent_width		 = 3.0f;
+		f32 slider_edge_width		 = 2.0f;
+		f32 checkbox_size			 = 16.0f;
+		f32 action_button_height	 = 26.0f;
 		f32 item_height				 = 20.0f;
 		f32 item_width				 = item_height * 5.0f;
 		f32 item_spacing			 = 6.0f;

@@ -26,6 +26,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/popups/editor_popup_color_wheel.hpp"
 
 #include <sfg/core/io/assert.hpp>
+#include <sfg/core/math/color_utils.hpp>
+#include <sfg/core/math/math.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 
 namespace sfg
@@ -44,32 +46,33 @@ namespace sfg
 		tree.attach(parent, _root);
 
 		ui::layout_in_t& root_in = tree.in(_root);
-		root_in.flags			 = ui::wf_visible | ui::wf_input | ui::wf_focusable;
+		root_in.flags			 = ui::wf_visible;
 		apply_editor_widget_width(root_in, config.width);
 		root_in.size_mode_y	  = ui::axis_mode_e::fixed;
 		root_in.size_value.y  = theme.item_height;
-		root_in.child_margins = {theme.outline_thickness * 2.0f, 0.0f, theme.outline_thickness * 2.0f, 0.0f};
-
-		ui::listener_bundle_t listener = {};
-		listener.user_data			   = this;
-		listener.on_press			   = on_press;
-		ui.get_input().set_listener(_root, listener);
+		root_in.flow		  = ui::flow_e::row;
+		root_in.child_spacing = theme.item_spacing;
 
 		_swatch = ui.allocate_widget();
 		ui.set_widget_debug_name(_swatch, "color_field_swatch");
 		tree.attach(_root, _swatch);
 
 		ui::layout_in_t& swatch_in = tree.in(_swatch);
-		swatch_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+		swatch_in.flags			   = ui::wf_visible | ui::wf_input | ui::wf_focusable;
+		swatch_in.size_mode_x	   = ui::axis_mode_e::fill;
 		swatch_in.size_mode_y	   = ui::axis_mode_e::parent_relative;
 		swatch_in.size_value	   = {1.0f, 1.0f};
 		paint.set_focus_color(_swatch, theme.color_accent0);
-		paint.set_state_source(_swatch, _root);
+
+		ui::listener_bundle_t listener = {};
+		listener.user_data			   = this;
+		listener.on_press			   = on_press;
+		ui.get_input().set_listener(_swatch, listener);
 
 		_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_label, "color_field_label");
-		tree.attach(_root, _label);
-		tree.draw_order(_label) = tree.draw_order_const(_root) + 1;
+		tree.attach(_swatch, _label);
+		tree.draw_order(_label) = tree.draw_order_const(_swatch) + 1;
 
 		ui::layout_in_t& label_in = tree.in(_label);
 		label_in.flags			  = 0;
@@ -80,6 +83,33 @@ namespace sfg
 		label_in.anchor_y		  = ui::anchor_e::center;
 		ui.set_widget_text(_label, "Mixed");
 
+		u8* hex_field = reinterpret_cast<u8*>(_hex_value);
+
+		_hex_input.init(ui,
+						_root,
+						{
+							.field =
+								{
+									.fields		= {.data = &hex_field, .size = 1},
+									.field_size = sizeof(_hex_value),
+									.type		= editor_input_field_field_type_e::char_array,
+								},
+							.callbacks =
+								{
+									.edit_begin		= on_hex_edit_begin,
+									.edited			= on_hex_changed,
+									.edit_submitted = on_hex_submitted,
+									.user_data		= this,
+								},
+							.placeholder   = "#RRGGBB",
+							.use_monospace = true,
+						});
+
+		ui::layout_in_t& hex_in = tree.in(_hex_input.get_root());
+		hex_in.size_mode_x		= ui::axis_mode_e::fixed;
+		hex_in.size_mode_y		= ui::axis_mode_e::parent_relative;
+		hex_in.size_value		= {theme.item_height * 4.0f, 1.0f};
+
 		update_field_data(config.field);
 	}
 
@@ -88,6 +118,7 @@ namespace sfg
 		if (_color_wheel_popup != nullptr)
 			editor_popup_controller_t::find(*_ui)->close_popup(false);
 
+		_hex_input.uninit();
 		_ui->deallocate_widget(_root);
 
 		_ui		= nullptr;
@@ -96,11 +127,12 @@ namespace sfg
 		_label	= NULL_WIDGET;
 		_fields.resize(0);
 		_float4_fields.resize(0);
-		_config		 = {};
-		_color		 = {};
-		_mixed		 = false;
-		_edit_active = false;
-		_edit_dirty	 = false;
+		_config		  = {};
+		_color		  = {};
+		_hex_value[0] = '\0';
+		_mixed		  = false;
+		_edit_active  = false;
+		_edit_dirty	  = false;
 	}
 
 	void editor_color_field_t::set_color(const color_t& color)
@@ -185,7 +217,7 @@ namespace sfg
 		rect.rounding_segs			= 4;
 		rect.aa_thickness			= theme.aa_thickness;
 		paint.set_rect(_swatch, rect);
-		tree.in(_swatch).flags = ui::wf_visible;
+		tree.in(_swatch).flags = ui::wf_visible | ui::wf_input | ui::wf_focusable;
 		tree.in(_label).flags  = _mixed ? ui::wf_visible : 0;
 
 		if (_mixed)
@@ -196,9 +228,42 @@ namespace sfg
 						   {.font = theme.font_default, .color = theme.color_accent_warn, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 		}
 		else
-		{
 			paint.clear(_label);
+
+		refresh_hex();
+	}
+
+	void editor_color_field_t::refresh_hex()
+	{
+		if (_hex_input.is_editing())
+			return;
+
+		if (_mixed)
+		{
+			_hex_value[0] = '\0';
 		}
+		else
+		{
+			color_t display_linear = _color;
+
+			if (_config.hdr)
+			{
+				const f32 max_channel = math::max(display_linear.x, math::max(display_linear.y, display_linear.z));
+
+				if (max_channel > 1.0f)
+				{
+					display_linear.x /= max_channel;
+					display_linear.y /= max_channel;
+					display_linear.z /= max_channel;
+				}
+			}
+
+			color_t display_srgb = color_utils_t::linear_to_srgb(display_linear);
+			display_srgb.w		 = _color.w;
+			color_utils_t::to_hex(display_srgb, _hex_value, sizeof(_hex_value));
+		}
+
+		_hex_input.refresh_field_data();
 	}
 
 	void editor_color_field_t::modify_field()
@@ -251,7 +316,7 @@ namespace sfg
 			edit_submitted(callback_user_data);
 	}
 
-	void editor_color_field_t::on_press(ui::input_router_t&, ui::widget_id_t, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
+	void editor_color_field_t::on_press(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
 	{
 		if (btn != ui::mouse_button_e::left)
 			return;
@@ -265,6 +330,70 @@ namespace sfg
 			.user_data = &field,
 			.pos	   = editor_popup_color_wheel_t::calculate_position(*field._ui, pos, field._config.hdr),
 		});
+	}
+
+	void editor_color_field_t::on_hex_edit_begin(void* user_data)
+	{
+		static_cast<editor_color_field_t*>(user_data)->begin_edit();
+	}
+
+	void editor_color_field_t::on_hex_changed(void* user_data)
+	{
+		editor_color_field_t& field	 = *static_cast<editor_color_field_t*>(user_data);
+		const char*			  digits = field._hex_value[0] == '#' ? field._hex_value + 1 : field._hex_value;
+		size_t				  len	 = 0;
+
+		while (digits[len] != '\0')
+		{
+			const char c	 = digits[len];
+			const bool valid = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+
+			if (!valid || len >= 6)
+				return;
+
+			++len;
+		}
+
+		if (len != 6)
+			return;
+
+		char normalized[8] = {};
+		normalized[0]	   = '#';
+		SFG_MEMCPY(normalized + 1, digits, 6);
+		normalized[7] = '\0';
+
+		const color_t parsed_srgb = color_utils_t::from_hex(normalized);
+		color_t		  next_linear = color_utils_t::srgb_to_linear(parsed_srgb);
+
+		if (field._config.hdr)
+		{
+			const f32 max_channel = math::max(field._color.x, math::max(field._color.y, field._color.z));
+
+			if (max_channel > 1.0f)
+			{
+				next_linear.x *= max_channel;
+				next_linear.y *= max_channel;
+				next_linear.z *= max_channel;
+			}
+		}
+
+		next_linear.w = field._color.w;
+
+		if (!field._mixed && next_linear == field._color)
+			return;
+
+		field._color	  = next_linear;
+		field._mixed	  = false;
+		field._edit_dirty = true;
+		field.modify_field();
+		field.refresh_color();
+	}
+
+	void editor_color_field_t::on_hex_submitted(void* user_data)
+	{
+		editor_color_field_t& field = *static_cast<editor_color_field_t*>(user_data);
+		field.submit_edit();
+		field.refresh_hex();
 	}
 
 	void editor_color_field_t::on_color_wheel_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)

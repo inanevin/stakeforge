@@ -75,6 +75,7 @@ namespace sfg
 
 		const ui::widget_id_t wrapper = ui.allocate_widget();
 		tree.attach(parent, wrapper);
+		tree.draw_order(wrapper) = tree.draw_order_const(parent) + 1;
 		ui.set_widget_debug_name(wrapper, "icon_button_wrapper");
 
 		ui::layout_in_t& in = tree.in(wrapper);

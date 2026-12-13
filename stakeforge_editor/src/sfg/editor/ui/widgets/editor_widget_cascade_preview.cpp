@@ -55,7 +55,7 @@ namespace sfg
 		root_in.size_value.x	 = 1.0f;
 		root_in.flow			 = ui::flow_e::column;
 		root_in.child_spacing	 = theme.margin_vertical;
-		root_in.child_margins	 = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, indentation};
+		root_in.child_margins	 = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal + indentation};
 
 		_bar = ui.allocate_widget();
 		ui.set_widget_debug_name(_bar, "cascade_preview_bar");
@@ -102,6 +102,7 @@ namespace sfg
 		_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_label, "cascade_preview_range");
 		tree.attach(_root, _label);
+		tree.draw_order(_label)	  = tree.draw_order_const(_root) + 1;
 		ui::layout_in_t& label_in = tree.in(_label);
 		label_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
 		label_in.size_value		  = {1.0f, theme.text_small_px_size + theme.margin_vertical};

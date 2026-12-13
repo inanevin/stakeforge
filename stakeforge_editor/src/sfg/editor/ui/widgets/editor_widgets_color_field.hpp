@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include "editor/ui/widgets/editor_widget_input_field.hpp"
 #include "editor/ui/widgets/editor_widget_width.hpp"
 #include "editor/ui/widgets/editor_widgets_common.hpp"
 #include <sfg/core/data/span.hpp>
@@ -81,23 +82,29 @@ namespace sfg
 
 	private:
 		void refresh_color();
+		void refresh_hex();
 		void modify_field();
 		void begin_edit();
 		void submit_edit();
 
 		static void on_press(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void on_hex_edit_begin(void* user_data);
+		static void on_hex_changed(void* user_data);
+		static void on_hex_submitted(void* user_data);
 		static void on_color_wheel_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
 		static void on_color_wheel_popup_uninstall(ui::ui_context& ui, void* user_data);
 		static void on_color_wheel_edit_begin(void* user_data);
 		static void on_color_wheel_data_changed(void* user_data);
 
 	private:
+		editor_input_field_t		_hex_input		   = {};
 		editor_color_field_config_t _config			   = {};
 		vector_t<color_t*>			_fields			   = {};
 		vector_t<f32*>				_float4_fields	   = {};
 		ui::ui_context*				_ui				   = nullptr;
 		editor_popup_color_wheel_t* _color_wheel_popup = nullptr;
 		color_t						_color			   = {};
+		char						_hex_value[16]	   = {};
 		ui::widget_id_t				_root			   = NULL_WIDGET;
 		ui::widget_id_t				_swatch			   = NULL_WIDGET;
 		ui::widget_id_t				_label			   = NULL_WIDGET;

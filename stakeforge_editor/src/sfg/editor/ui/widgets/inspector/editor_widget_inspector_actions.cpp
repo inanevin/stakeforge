@@ -123,17 +123,21 @@ namespace sfg
 
 	void editor_widget_inspector_t::create_add_component_button()
 	{
-		const editor_theme_t& theme			 = editor_theme_t::get();
-		_add_component_button				 = new editor_widget_button_t();
-		editor_widget_button_config_t config = {};
-		config.text							 = "Add Component";
-		config.width						 = {.mode = editor_widget_width_e::fixed, .value = theme.item_width * 1.5f};
+		_add_component_button = new editor_widget_button_t();
+
+		const editor_widget_button_config_t config{
+			.text  = "Add Component",
+			.style = editor_widget_button_style_e::accent_subtle,
+		};
+
 		_add_component_button->init(*_ui, _column, config);
 
 		ui::layout_in_t& button_in = _ui->get_tree().in(_add_component_button->get_root());
 		button_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
 		button_in.pos_value.x	   = 0.5f;
 		button_in.anchor_x		   = ui::anchor_e::center;
+		button_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+		button_in.size_value.x	   = 0.94f;
 
 		ui::listener_bundle_t listener = {};
 		listener.user_data			   = this;

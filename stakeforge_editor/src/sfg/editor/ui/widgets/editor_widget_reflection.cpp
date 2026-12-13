@@ -170,9 +170,7 @@ namespace sfg
 		if (_objects.empty())
 			return;
 
-		editor_theme_t& theme = editor_theme_t::get();
-
-		create_fields(_root, {.data = _objects.data(), .size = _objects.size()}, _type_id, _world, true, false, theme.margin_horizontal, true);
+		create_fields(_root, {.data = _objects.data(), .size = _objects.size()}, _type_id, _world, true, false, 0.0f, false);
 		refresh_dependency_visibility();
 	}
 
@@ -298,6 +296,8 @@ namespace sfg
 
 			tree.set_visible(field_divider.divider, previous != NULL_WIDGET);
 		}
+
+		editor_misc_widgets_t::apply_alternating_row_backgrounds(*_ui, _root);
 	}
 
 	void editor_widget_reflection_t::create_fields(ui::widget_id_t parent, span_t<void*> objects, sid_t type_id, editor_world_handle_t world, bool track_rows, bool sub_item, f32 indentation, bool add_divider, u32 element_index)

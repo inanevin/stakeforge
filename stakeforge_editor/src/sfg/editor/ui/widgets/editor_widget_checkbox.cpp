@@ -45,19 +45,19 @@ namespace sfg
 		root_in.flags			 = ui::wf_visible | ui::wf_input | ui::wf_focusable;
 		root_in.size_mode_x		 = ui::axis_mode_e::fixed;
 		root_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		root_in.size_value		 = {theme.item_height, theme.item_height};
+		root_in.size_value		 = {theme.checkbox_size, theme.checkbox_size};
 
 		ui::vg_rect_paint_t rect = {};
 		rect.fill_color_a		 = theme.color_frame;
 		rect.fill_color_b		 = theme.color_frame;
-		rect.outline_color		 = theme.color_outline_light;
+		rect.outline_color		 = theme.color_panel_light1;
 		rect.outline_thickness	 = theme.outline_thickness;
 		rect.rounding			 = theme.item_rounding;
 		rect.rounding_segs		 = 4;
 		paint.set_rect(_root, rect);
 		paint.set_hover_color(_root, theme.color_panel);
 		paint.set_press_color(_root, theme.color_frame_light);
-		paint.set_focus_color(_root, theme.color_accent0);
+		paint.set_focus_color(_root, theme.color_accent0_light);
 
 		ui::listener_bundle_t listener = {};
 		listener.user_data			   = this;
@@ -128,11 +128,40 @@ namespace sfg
 	void editor_checkbox_t::refresh()
 	{
 		const editor_theme_t& theme = editor_theme_t::get();
+		ui::paint_layer_t&	  paint = _ui->get_paint();
+		ui::paint_def_t&	  box	= paint.def(_root);
+
+		if (_mixed)
+		{
+			box.rect.fill_color_a  = theme.color_panel_light;
+			box.rect.fill_color_b  = theme.color_panel_light;
+			box.rect.outline_color = theme.color_accent_warn;
+			paint.set_hover_color(_root, theme.color_panel_light1);
+			paint.set_press_color(_root, theme.color_panel);
+		}
+		else if (_checked)
+		{
+			box.rect.fill_color_a  = theme.color_fold_header_a;
+			box.rect.fill_color_b  = theme.color_fold_header_a;
+			box.rect.outline_color = theme.color_accent0;
+			paint.set_hover_color(_root, theme.color_fold_header_hover);
+			paint.set_press_color(_root, theme.color_accent0_dim);
+		}
+		else
+		{
+			box.rect.fill_color_a  = theme.color_frame;
+			box.rect.fill_color_b  = theme.color_frame;
+			box.rect.outline_color = theme.color_panel_light1;
+			paint.set_hover_color(_root, theme.color_panel);
+			paint.set_press_color(_root, theme.color_frame_light);
+		}
+
+		const vec4f_t check_color = _mixed ? theme.color_accent_warn : theme.color_text0;
+		const f32	  icon_px	  = theme.text_small_px_size;
 		_ui->set_widget_text(_check, _mixed ? ICON_CROSS : ICON_CHECK);
-		_ui->get_paint().set_text(_check,
-								  _ui->widget_text(_check),
-								  _ui->widget_text_len(_check),
-								  {.font = theme.font_icons, .color = _mixed ? theme.color_accent_warn : theme.color_accent0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
+		paint.set_text(_check, _ui->widget_text(_check), _ui->widget_text_len(_check), {.font = theme.font_icons, .color = check_color, .point_size = icon_px, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
 		_ui->get_tree().in(_check).flags = (_checked || _mixed) ? ui::wf_visible : 0;
 	}
 

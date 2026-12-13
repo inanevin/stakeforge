@@ -72,7 +72,6 @@ namespace sfg
 		root_in.size_mode_y		 = ui::axis_mode_e::sum_children;
 		root_in.size_value		 = {1.0f, 1.0f};
 		root_in.flow			 = ui::flow_e::column;
-		root_in.child_margins	 = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
 
 		_fields_root = ui.allocate_widget();
 		ui.set_widget_debug_name(_fields_root, "entity_info_fields");
@@ -98,12 +97,12 @@ namespace sfg
 		};
 		_name_input.init(ui, name_row.right, name_config);
 		fit_control(ui, _name_input.get_root());
-		editor_dividers_t::add_divider_hor(ui, _fields_root, theme.divider_thickness * 2.0f, theme.color_frame, theme.color_frame, ui::vg_gradient_e::none);
 
 		const editor_property_row_t guid_row = editor_misc_widgets_t::make_property_row_with_label(ui, _fields_root, "GUID");
 		_guid_label							 = ui.allocate_widget();
 		ui.set_widget_debug_name(_guid_label, "entity_info_guid_label");
 		tree.attach(guid_row.right, _guid_label);
+		tree.draw_order(_guid_label) = tree.draw_order_const(guid_row.right) + 1;
 
 		ui::layout_in_t& guid_label_in = tree.in(_guid_label);
 		guid_label_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
@@ -114,11 +113,11 @@ namespace sfg
 		guid_label_in.size_value	   = {1.0f, theme.item_height};
 
 		ui.set_widget_text(_guid_label, "");
+
 		ui.get_paint().set_text(_guid_label,
 								ui.widget_text(_guid_label),
 								ui.widget_text_len(_guid_label),
-								{.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
-		editor_dividers_t::add_divider_hor(ui, _fields_root, theme.divider_thickness * 2.0f, theme.color_frame, theme.color_frame, ui::vg_gradient_e::none);
+								{.font = theme.font_default_mono, .color = theme.color_text1, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 		const editor_property_row_t position_row	= editor_misc_widgets_t::make_property_row_with_label(ui, _fields_root, "Position");
 		editor_vec3_field_config_t	position_config = {};
@@ -128,7 +127,6 @@ namespace sfg
 		position_config.callbacks.user_data			= this;
 		_position_field.init(ui, position_row.right, position_config);
 		fit_control(ui, _position_field.get_root());
-		editor_dividers_t::add_divider_hor(ui, _fields_root, theme.divider_thickness * 2.0f, theme.color_frame, theme.color_frame, ui::vg_gradient_e::none);
 
 		const editor_property_row_t rotation_row	= editor_misc_widgets_t::make_property_row_with_label(ui, _fields_root, "Rotation");
 		editor_quat_field_config_t	rotation_config = {};
@@ -138,7 +136,6 @@ namespace sfg
 		rotation_config.callbacks.user_data			= this;
 		_rotation_field.init(ui, rotation_row.right, rotation_config);
 		fit_control(ui, _rotation_field.get_root());
-		editor_dividers_t::add_divider_hor(ui, _fields_root, theme.divider_thickness * 2.0f, theme.color_frame, theme.color_frame, ui::vg_gradient_e::none);
 
 		const editor_property_row_t scale_row	 = editor_misc_widgets_t::make_property_row_with_label(ui, _fields_root, "Scale");
 		editor_vec3_field_config_t	scale_config = {};
@@ -148,7 +145,8 @@ namespace sfg
 		scale_config.callbacks.user_data		 = this;
 		_scale_field.init(ui, scale_row.right, scale_config);
 		fit_control(ui, _scale_field.get_root());
-		editor_dividers_t::add_divider_hor(ui, _fields_root, theme.divider_thickness * 2.0f, theme.color_frame, theme.color_frame, ui::vg_gradient_e::none);
+
+		editor_misc_widgets_t::apply_alternating_row_backgrounds(ui, _fields_root);
 
 		if (config.block_edits)
 			_blocker = editor_misc_widgets_t::add_edit_blocker(ui, _fields_root);
@@ -196,12 +194,21 @@ namespace sfg
 						   {.font = theme.font_default, .color = theme.color_accent2, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 			editor_misc_widgets_t::add_spacer(ui, _root, {theme.item_spacing, theme.item_spacing});
-			_break_prefab_button.init(ui, _root, {.text = "Break Prefab", .width = {.mode = editor_widget_width_e::fixed, .value = theme.item_width}});
+
+			_break_prefab_button.init(ui,
+									  _root,
+									  {
+										  .text	 = "Break Prefab",
+										  .style = editor_widget_button_style_e::accent_subtle,
+									  });
+
 			ui::layout_in_t& button_in = tree.in(_break_prefab_button.get_root());
 			button_in.pos_mode_y	   = ui::pos_mode_e::flow;
 			button_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
 			button_in.anchor_x		   = ui::anchor_e::center;
 			button_in.pos_value.x	   = 0.5f;
+			button_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+			button_in.size_value.x	   = 0.94f;
 
 			ui::listener_bundle_t listener = {};
 			listener.user_data			   = this;
@@ -280,7 +287,7 @@ namespace sfg
 		_ui->get_paint().set_text(_guid_label,
 								  _ui->widget_text(_guid_label),
 								  _ui->widget_text_len(_guid_label),
-								  {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+								  {.font = theme.font_default_mono, .color = theme.color_text1, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 		frame_vector_t<u8*> name_values = {};
 		name_values.reserve(_entities.size());

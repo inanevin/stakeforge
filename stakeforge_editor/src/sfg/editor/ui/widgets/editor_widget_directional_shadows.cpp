@@ -269,6 +269,8 @@ namespace sfg
 
 		for (u8 i = 0; i < directional_shadow_settings_t::MAX_CASCADES - 1; ++i)
 			tree.set_visible(_rows[SHADOW_MANUAL_INPUT_START + i], manual && i + 1 < cascade_count);
+
+		editor_misc_widgets_t::apply_alternating_row_backgrounds(*_ui, _fold->get_body());
 	}
 
 	void editor_widget_directional_shadows_t::on_edit_begin(void* user_data)

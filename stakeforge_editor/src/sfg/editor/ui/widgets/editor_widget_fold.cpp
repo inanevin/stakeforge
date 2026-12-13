@@ -69,6 +69,8 @@ namespace sfg
 		if (config.background_frame || _on_pressed != nullptr)
 			tree.draw_order(_header) = tree.draw_order_const(_root) + 1;
 
+		const bool has_header_frame = !config.background_frame && config.header_frame;
+
 		ui::layout_in_t& header_in = tree.in(_header);
 		header_in.flags			   = ui::wf_visible | ui::wf_input;
 		header_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
@@ -76,23 +78,39 @@ namespace sfg
 		header_in.pos_value.x	   = 0.0f;
 		header_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
 		header_in.size_mode_y	   = ui::axis_mode_e::fixed;
-		header_in.size_value	   = {1.0f, theme.item_height};
+		header_in.size_value	   = {1.0f, theme.fold_header_height};
 		header_in.flow			   = ui::flow_e::row;
-		header_in.child_spacing	   = theme.item_spacing * 0.5f;
-		header_in.child_margins	   = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+		header_in.child_spacing	   = theme.item_spacing * 0.75f;
+		header_in.child_margins	   = {0.0f, theme.margin_horizontal, 0.0f, has_header_frame ? 0.0f : theme.margin_horizontal};
 
-		if (!config.background_frame && config.header_frame)
+		if (has_header_frame)
 		{
 			paint.set_rect(_header,
 						   {
-							   .fill_color_a	  = {theme.color_accent0_dim.x, theme.color_accent0_dim.y, theme.color_accent0_dim.z, 0.8f},
-							   .fill_color_b	  = {theme.color_accent0_dim.x, theme.color_accent0_dim.y, theme.color_accent0_dim.z, 0.5f},
+							   .fill_color_a	  = theme.color_fold_header_a,
+							   .fill_color_b	  = theme.color_fold_header_b,
 							   .outline_color	  = theme.color_outline,
 							   .outline_thickness = theme.outline_thickness,
 							   .gradient		  = ui::vg_gradient_e::horizontal,
 						   });
-			paint.set_hover_color(_header, theme.color_accent0);
+
+			paint.set_hover_color(_header, theme.color_fold_header_hover);
 			paint.set_press_color(_header, theme.color_panel);
+
+			const ui::widget_id_t accent_bar = ui.allocate_widget();
+			ui.set_widget_debug_name(accent_bar, "fold_header_accent");
+			tree.attach(_header, accent_bar);
+
+			ui::layout_in_t& accent_in = tree.in(accent_bar);
+			accent_in.size_mode_x	   = ui::axis_mode_e::fixed;
+			accent_in.size_mode_y	   = ui::axis_mode_e::parent_relative;
+			accent_in.size_value	   = {theme.fold_accent_width, 1.0f};
+
+			paint.set_rect(accent_bar,
+						   {
+							   .fill_color_a = theme.color_accent0,
+							   .fill_color_b = theme.color_accent0,
+						   });
 		}
 
 		ui::listener_bundle_t listener = {};
@@ -110,13 +128,12 @@ namespace sfg
 		icon_frame_in.size_mode_y	   = ui::axis_mode_e::parent_relative;
 		icon_frame_in.size_value	   = {theme.item_height, 1.0f};
 
-		_icon				   = editor_icon_widgets_t::add_icon(ui, icon_frame, ICON_DD_DOWN, theme.icon_default_px_size, theme.color_text0);
+		_icon				   = editor_icon_widgets_t::add_icon(ui, icon_frame, ICON_DD_DOWN, theme.icon_default_px_size, theme.color_text1);
 		tree.draw_order(_icon) = tree.draw_order_const(_icon) + 1;
 
 		if (config.icon != nullptr)
 		{
 			const ui::widget_id_t custom_icon_frame = ui.allocate_widget();
-
 			ui.set_widget_debug_name(custom_icon_frame, "fold_custom_icon_frame");
 			tree.attach(_header, custom_icon_frame);
 
@@ -125,7 +142,8 @@ namespace sfg
 			custom_icon_in.size_mode_y		= ui::axis_mode_e::parent_relative;
 			custom_icon_in.size_value		= {theme.item_height, 1.0f};
 
-			editor_icon_widgets_t::add_icon(ui, custom_icon_frame, config.icon, theme.icon_default_px_size, theme.color_text0);
+			const ui::widget_id_t custom_icon = editor_icon_widgets_t::add_icon(ui, custom_icon_frame, config.icon, theme.icon_default_px_size, theme.color_fold_icon);
+			tree.draw_order(custom_icon)	  = tree.draw_order_const(_header) + 1;
 		}
 
 		_label = ui.allocate_widget();
@@ -231,8 +249,9 @@ namespace sfg
 		_ui->set_widget_text(_icon, _folded ? ICON_DD_RIGHT : ICON_DD_DOWN);
 		ui::paint_layer_t&	  paint = _ui->get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
+
 		paint.set_text(
-			_icon, _ui->widget_text(_icon), _ui->widget_text_len(_icon), {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+			_icon, _ui->widget_text(_icon), _ui->widget_text_len(_icon), {.font = theme.font_icons, .color = theme.color_text1, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 	}
 
 	void editor_widget_fold_t::set_text(const char* text)
@@ -240,11 +259,12 @@ namespace sfg
 		const editor_theme_t& theme = editor_theme_t::get();
 
 		_ui->set_widget_text(_label, text);
+
 		_ui->get_paint().set_text(_label,
 								  _ui->widget_text(_label),
 								  _ui->widget_text_len(_label),
 								  {
-									  .font		   = theme.font_default,
+									  .font		   = theme.font_title_bold,
 									  .color	   = theme.color_text0,
 									  .point_size  = theme.text_default_px_size,
 									  .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
