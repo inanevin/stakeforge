@@ -274,6 +274,7 @@ namespace sfg
 		vector_t<sid_t>									  _favourite_folder_guids		 = {};
 		vector_t<sid_t>									  _favourite_asset_guids		 = {};
 		vector_t<sid_t>									  _selected_folder_guids		 = {};
+		vector_t<ui::widget_id_t>						  _body_pane_path_widgets		 = {};
 		vector_t<ui::widget_id_t>						  _asset_grid_rows				 = {};
 		vector_t<asset_grid_item_t>						  _asset_grid_items				 = {};
 		vector_t<sid_t>									  _selected_asset_guids			 = {};
@@ -313,6 +314,7 @@ namespace sfg
 		ui::widget_id_t									  _body_pane_bottom				 = NULL_WIDGET;
 		ui::widget_id_t									  _body_pane_bottom_divider		 = NULL_WIDGET;
 		ui::widget_id_t									  _body_pane_path				 = NULL_WIDGET;
+		ui::widget_id_t									  _body_pane_item_count			 = NULL_WIDGET;
 		ui::widget_id_t									  _body_pane_controls			 = NULL_WIDGET;
 		i32												  _pending_create_entry			 = -1;
 		u16												  _pending_import_command		 = 0;

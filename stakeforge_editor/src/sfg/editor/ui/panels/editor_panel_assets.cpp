@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_panel_assets.hpp"
 #include "editor/assets/editor_asset_creator.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets/thumbnail/editor_asset_thumbnailer.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
 #include "editor/editor_settings.hpp"
@@ -73,7 +74,7 @@ namespace sfg
 	namespace
 	{
 		constexpr f32 ASSETS_SPLIT_BORDER_THICKNESS_MULT = 2.0f;
-		constexpr f32 ASSETS_FOLDER_INDENT_MULT			 = 0.75f;
+		constexpr f32 ASSETS_FOLDER_INDENT_MULT			 = 2.0f;
 		constexpr f32 ASSETS_PANE_SPLIT_MIN				 = 0.12f;
 		constexpr f32 ASSETS_PANE_SPLIT_MAX				 = 0.7f;
 		constexpr u32 ASSETS_IMPORT_FILE_MAX			 = 256;
@@ -340,18 +341,28 @@ namespace sfg
 		tree.attach(_body_pane_top, _body_pane_path);
 
 		ui::layout_in_t& path_in = tree.in(_body_pane_path);
-		path_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
-		path_in.pos_value.y		 = 0.5f;
-		path_in.anchor_y		 = ui::anchor_e::center;
-		path_in.size_mode_x		 = ui::axis_mode_e::fixed;
-		path_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		path_in.size_value		 = {theme.item_width * 2.0f, theme.text_default_px_size};
+		path_in.size_mode_x		 = ui::axis_mode_e::fill;
+		path_in.size_mode_y		 = ui::axis_mode_e::parent_relative;
+		path_in.size_value		 = {1.0f, 1.0f};
+		path_in.flow			 = ui::flow_e::row;
+		path_in.child_spacing	 = theme.item_spacing;
+		path_in.child_clip_mode	 = ui::clip_mode_e::cpu_rect;
 
-		ui.set_widget_text(_body_pane_path, "");
-		paint.set_text(_body_pane_path,
-					   ui.widget_text(_body_pane_path),
-					   ui.widget_text_len(_body_pane_path),
-					   {.font = theme.font_default, .color = theme.color_text1, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		_body_pane_item_count = ui.allocate_widget();
+		ui.set_widget_debug_name(_body_pane_item_count, "assets_body_pane_item_count");
+		tree.attach(_body_pane_top, _body_pane_item_count);
+
+		ui::layout_in_t& count_in = tree.in(_body_pane_item_count);
+		count_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+		count_in.pos_value.y	  = 0.5f;
+		count_in.anchor_y		  = ui::anchor_e::center;
+
+		ui.set_widget_text(_body_pane_item_count, "0 items");
+
+		paint.set_text(_body_pane_item_count,
+					   ui.widget_text(_body_pane_item_count),
+					   ui.widget_text_len(_body_pane_item_count),
+					   {.font = theme.font_default_mono, .color = theme.color_text2, .point_size = theme.text_small_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 		_body_pane_top_divider = editor_dividers_t::add_divider_hor(ui, _body_pane, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
 		ui.set_widget_debug_name(_body_pane_top_divider, "assets_body_pane_top_divider");
@@ -519,6 +530,7 @@ namespace sfg
 		_create_menu_subrows.clear();
 		_create_menu_entries.clear();
 		_asset_type_filter_ids.clear();
+		_body_pane_path_widgets.clear();
 		_folder_rows.clear();
 		_expanded_folder_guids.clear();
 		_selected_folder_guids.clear();
@@ -570,6 +582,7 @@ namespace sfg
 		_body_pane_bottom		  = NULL_WIDGET;
 		_body_pane_bottom_divider = NULL_WIDGET;
 		_body_pane_path			  = NULL_WIDGET;
+		_body_pane_item_count	  = NULL_WIDGET;
 		_body_pane_controls		  = NULL_WIDGET;
 
 		editor_panel_t::uninit();
@@ -889,14 +902,7 @@ namespace sfg
 		else
 			icon_in.flags &= ~ui::wf_input;
 
-		const char* icon	  = has_children ? (is_folded ? ICON_DD_RIGHT : ICON_DD_DOWN) : ICON_FILLED_CIRCLE;
-		const f32	icon_size = has_children ? theme.icon_default_px_size : theme.icon_default_px_size * 0.42f;
-		_ui->set_widget_text(row.icon_text, icon);
-
-		paint.set_text(row.icon_text,
-					   _ui->widget_text(row.icon_text),
-					   _ui->widget_text_len(row.icon_text),
-					   {.font = theme.font_icons, .color = theme.color_text1, .point_size = icon_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		editor_misc_widgets_t::set_tree_fold_icon(*_ui, row.icon_text, has_children, !is_folded, theme.color_text1);
 
 		_ui->set_widget_text(row.label, name);
 		paint.set_text(row.label,
@@ -1249,28 +1255,100 @@ namespace sfg
 
 	void editor_panel_assets_t::update_current_directory_label()
 	{
-		const editor_asset_manager_t& manager = editor_asset_manager_t::get();
-		string_t					  label	  = {};
+		ui::ui_context&				  ui	   = *_ui;
+		ui::layout_tree_t&			  tree	   = ui.get_tree();
+		ui::paint_layer_t&			  paint	   = ui.get_paint();
+		const editor_asset_manager_t& manager  = editor_asset_manager_t::get();
+		const editor_theme_t&		  theme	   = editor_theme_t::get();
+		frame_vector_t<string_t>	  segments = {};
 
-		if (_selected_folder_guid == NULL_SID)
-			label = "/assets";
-		else
+		if (_selected_folder_guid != NULL_SID)
 		{
 			const editor_asset_folder_t* folder = manager.find_folder(_selected_folder_guid);
 
-			if (folder != nullptr)
+			if (folder != nullptr && !folder->relative_path.empty())
 			{
-				label = folder->is_engine_asset ? "/" : "/assets/";
-				label += folder->relative_path;
+				if (!folder->is_engine_asset)
+					segments.push_back("assets");
+
+				const string_t& rel = folder->relative_path;
+				size_t			pos = 0;
+
+				while (pos < rel.size())
+				{
+					const size_t slash = rel.find('/', pos);
+
+					if (slash == string_t::npos)
+					{
+						if (pos < rel.size())
+							segments.push_back(rel.substr(pos));
+
+						break;
+					}
+
+					if (slash > pos)
+						segments.push_back(rel.substr(pos, slash - pos));
+
+					pos = slash + 1;
+				}
 			}
 		}
 
-		const editor_theme_t& theme = editor_theme_t::get();
-		_ui->set_widget_text(_body_pane_path, label.c_str());
-		_ui->get_paint().set_text(_body_pane_path,
-								  _ui->widget_text(_body_pane_path),
-								  _ui->widget_text_len(_body_pane_path),
-								  {.font = theme.font_default, .color = theme.color_text1, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		if (segments.empty())
+			segments.push_back("assets");
+
+		for (const ui::widget_id_t widget : _body_pane_path_widgets)
+			ui.deallocate_widget(widget);
+
+		_body_pane_path_widgets.resize(0);
+		_body_pane_path_widgets.reserve(segments.size() * 2 - 1);
+
+		for (size_t i = 0; i < segments.size(); ++i)
+		{
+			if (i > 0)
+			{
+				const ui::widget_id_t sep = ui.allocate_widget();
+				ui.set_widget_debug_name(sep, "assets_body_pane_path_sep");
+				tree.attach(_body_pane_path, sep);
+
+				ui::layout_in_t& sep_in = tree.in(sep);
+				sep_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
+				sep_in.pos_value.y		= 0.5f;
+				sep_in.anchor_y			= ui::anchor_e::center;
+
+				ui.set_widget_text(sep, ICON_FILLED_CIRCLE);
+
+				paint.set_text(sep,
+							   ui.widget_text(sep),
+							   ui.widget_text_len(sep),
+							   {.font = theme.font_icons, .color = theme.color_text2, .point_size = theme.icon_default_px_size * 0.42f, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
+				_body_pane_path_widgets.push_back(sep);
+			}
+
+			const bool			  is_leaf = i + 1 == segments.size();
+			const ui::widget_id_t label	  = ui.allocate_widget();
+			ui.set_widget_debug_name(label, is_leaf ? "assets_body_pane_path_leaf" : "assets_body_pane_path_segment");
+			tree.attach(_body_pane_path, label);
+
+			ui::layout_in_t& label_in = tree.in(label);
+			label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+			label_in.pos_value.y	  = 0.5f;
+			label_in.anchor_y		  = ui::anchor_e::center;
+
+			ui.set_widget_text(label, segments[i].c_str());
+
+			paint.set_text(label,
+						   ui.widget_text(label),
+						   ui.widget_text_len(label),
+						   {.font		 = is_leaf ? theme.font_title_bold : theme.font_default,
+							.color		 = is_leaf ? theme.color_text0 : theme.color_text1,
+							.point_size	 = theme.text_default_px_size,
+							.spacing	 = 0,
+							.raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
+			_body_pane_path_widgets.push_back(label);
+		}
 	}
 
 	// -----------------------------------------------------------------------------
@@ -1380,10 +1458,35 @@ namespace sfg
 			return a.name < b.name;
 		});
 
-		const f32	  scale			= ui::get_valid_scale(_ui->get_ui_scale());
+		ui::layout_in_t& body_mid_in = _ui->get_tree().in(_body_pane_mid);
+		const vec4f_t&	 well_color	 = _item_style == item_style_e::grid ? theme.color_frame_light : theme.color_panel;
+		const f32		 scale		 = ui::get_valid_scale(_ui->get_ui_scale());
+		const f32		 row_pad	 = math::max(theme.border_thickness, theme.border_thickness / scale) + 1.0f;
+
+		body_mid_in.child_spacing = _item_style == item_style_e::grid ? math::max(0.0f, theme.item_spacing - row_pad * 2.0f) : theme.item_spacing * 0.5f;
+
+		body_mid_in.child_margins = _item_style == item_style_e::grid ? vec4f_t{theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal * 0.5f}
+																	  : vec4f_t{theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
+
+		_ui->get_paint().set_rect(_body_pane_mid, {.fill_color_a = well_color, .fill_color_b = well_color});
+
+		char count_text[32] = {};
+		std::snprintf(count_text, sizeof(count_text), items.size() == 1 ? "%zu item" : "%zu items", items.size());
+		_ui->set_widget_text(_body_pane_item_count, count_text);
+
+		_ui->get_paint().set_text(_body_pane_item_count,
+								  _ui->widget_text(_body_pane_item_count),
+								  _ui->widget_text_len(_body_pane_item_count),
+								  {.font = theme.font_default_mono, .color = theme.color_text2, .point_size = theme.text_small_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
 		const f32	  body_width	= body_out.size.x / scale;
-		const f32	  content_width = math::max(0.0f, body_width - theme.margin_horizontal * 2.0f);
-		const vec2f_t item_size		= {theme.item_height * 4.5f, theme.item_height * 6.5f};
+		const f32	  content_width = math::max(0.0f, body_width - theme.margin_horizontal * 1.5f - row_pad * 2.0f);
+		const f32	  card_width	= theme.item_height * 6.5f;
+		const f32	  thumb_inset	= 2.0f;
+		const f32	  inner_width	= card_width - (theme.border_thickness + thumb_inset) * 2.0f;
+		const f32	  thumb_height	= inner_width / editor_asset_thumbnailer_t::THUMBNAIL_ASPECT;
+		const f32	  footer_height = theme.item_height * 1.9f;
+		const vec2f_t item_size		= {card_width, theme.border_thickness * 2.0f + thumb_inset * 2.0f + thumb_height + theme.border_thickness + footer_height};
 		const f32	  slot_width	= item_size.x + theme.item_spacing;
 		const u32	  column_count	= math::max(1u, static_cast<u32>((content_width + theme.item_spacing) / slot_width));
 
@@ -1408,9 +1511,10 @@ namespace sfg
 				ui::layout_in_t& row_in = _ui->get_tree().in(row);
 				row_in.size_mode_x		= ui::axis_mode_e::parent_relative;
 				row_in.size_mode_y		= ui::axis_mode_e::fixed;
-				row_in.size_value		= {1.0f, item_size.y};
+				row_in.size_value		= {1.0f, item_size.y + row_pad * 2.0f};
 				row_in.flow				= ui::flow_e::row;
 				row_in.child_spacing	= theme.item_spacing;
+				row_in.child_margins	= {row_pad, row_pad, row_pad, row_pad};
 
 				_asset_grid_rows.push_back(row);
 			}
@@ -1503,12 +1607,11 @@ namespace sfg
 		root_in.size_value	  = item_size;
 		root_in.flow		  = ui::flow_e::column;
 		root_in.child_spacing = 0.0f;
+		root_in.child_margins = {theme.border_thickness, theme.border_thickness, theme.border_thickness, theme.border_thickness};
 
 		ui::vg_rect_paint_t root_rect = {};
 		root_rect.fill_color_a		  = theme.color_panel;
 		root_rect.fill_color_b		  = theme.color_panel;
-		root_rect.rounding			  = theme.item_rounding;
-		root_rect.rounding_segs		  = 4;
 		paint.set_rect(item.root, root_rect);
 		paint.set_hover_color(item.root, theme.color_panel_light);
 		paint.set_press_color(item.root, theme.color_light);
@@ -1548,13 +1651,28 @@ namespace sfg
 			}
 		}
 
+		const f32			  thumb_inset  = 2.0f;
+		const f32			  thumb_height = (item_size.x - (theme.border_thickness + thumb_inset) * 2.0f) / editor_asset_thumbnailer_t::THUMBNAIL_ASPECT;
+		const ui::widget_id_t thumb_wrap   = ui.allocate_widget();
+
+		ui.set_widget_debug_name(thumb_wrap, "assets_grid_item_thumbnail_wrap");
+		tree.attach(item.root, thumb_wrap);
+
+		ui::layout_in_t& thumb_wrap_in = tree.in(thumb_wrap);
+		thumb_wrap_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+		thumb_wrap_in.size_mode_y	   = ui::axis_mode_e::fixed;
+		thumb_wrap_in.size_value	   = {1.0f, thumb_height + thumb_inset * 2.0f};
+		thumb_wrap_in.flow			   = ui::flow_e::column;
+		thumb_wrap_in.child_margins	   = {thumb_inset, thumb_inset, thumb_inset, thumb_inset};
+
 		item.thumbnail_frame = ui.allocate_widget();
 		ui.set_widget_debug_name(item.thumbnail_frame, "assets_grid_item_thumbnail");
-		tree.attach(item.root, item.thumbnail_frame);
+		tree.attach(thumb_wrap, item.thumbnail_frame);
+		tree.draw_order(item.thumbnail_frame) = tree.draw_order_const(item.root) + 1;
 
 		ui::layout_in_t& thumbnail_in = tree.in(item.thumbnail_frame);
 		thumbnail_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
-		thumbnail_in.size_mode_y	  = ui::axis_mode_e::copy_other;
+		thumbnail_in.size_mode_y	  = ui::axis_mode_e::parent_relative;
 		thumbnail_in.size_value		  = {1.0f, 1.0f};
 
 		const ui::vg_rect_paint_t thumbnail_rect{
@@ -1578,7 +1696,7 @@ namespace sfg
 		item.star_frame = ui.allocate_widget();
 		ui.set_widget_debug_name(item.star_frame, "assets_grid_item_star");
 		tree.attach(item.thumbnail_frame, item.star_frame);
-		tree.draw_order(item.star_frame) = tree.draw_order_const(item.thumbnail_frame) + 1;
+		tree.draw_order(item.star_frame) = tree.draw_order_const(item.thumbnail->get_root()) + 1;
 
 		ui::layout_in_t& star_in = tree.in(item.star_frame);
 		star_in.flags			 = ui::wf_overlay;
@@ -1591,26 +1709,16 @@ namespace sfg
 		star_in.size_mode_y		 = ui::axis_mode_e::fixed;
 		star_in.size_value		 = {theme.item_height, theme.item_height};
 
-		const ui::widget_id_t star_icon = editor_icon_widgets_t::add_icon(ui, item.star_frame, ICON_STAR, theme.icon_default_px_size * 1.5f, theme.color_accent1);
+		const ui::widget_id_t star_icon = editor_icon_widgets_t::add_icon(ui, item.star_frame, ICON_STAR, theme.icon_default_px_size * 1.25f, theme.color_accent1);
 		tree.draw_order(star_icon)		= tree.draw_order_const(item.star_frame);
 
 		const bool is_favourite = kind == grid_item_kind_e::asset && is_asset_favourite(guid);
 		tree.set_visible(item.star_frame, is_favourite);
 
-		item.info_frame = ui.allocate_widget();
-		ui.set_widget_debug_name(item.info_frame, "assets_grid_item_info");
-		tree.attach(item.root, item.info_frame);
-
-		ui::layout_in_t& info_in = tree.in(item.info_frame);
-		info_in.child_clip_mode	 = ui::clip_mode_e::cpu_rect;
-		info_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
-		info_in.size_mode_y		 = ui::axis_mode_e::fill;
-		info_in.size_value		 = {1.0f, 0.0f};
-		info_in.child_margins	 = {theme.margin_vertical, theme.margin_horizontal * 0.5f, theme.margin_vertical, theme.margin_horizontal * 0.5f};
-
 		item.color_frame = ui.allocate_widget();
 		ui.set_widget_debug_name(item.color_frame, "assets_grid_item_color");
 		tree.attach(item.root, item.color_frame);
+		tree.draw_order(item.color_frame) = tree.draw_order_const(item.root) + 1;
 
 		ui::layout_in_t& color_in = tree.in(item.color_frame);
 		color_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
@@ -1622,6 +1730,19 @@ namespace sfg
 		color_rect.fill_color_b		   = color;
 		paint.set_rect(item.color_frame, color_rect);
 
+		item.info_frame = ui.allocate_widget();
+		ui.set_widget_debug_name(item.info_frame, "assets_grid_item_info");
+		tree.attach(item.root, item.info_frame);
+
+		ui::layout_in_t& info_in = tree.in(item.info_frame);
+		info_in.child_clip_mode	 = ui::clip_mode_e::cpu_rect;
+		info_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
+		info_in.size_mode_y		 = ui::axis_mode_e::fill;
+		info_in.size_value		 = {1.0f, 0.0f};
+		info_in.flow			 = ui::flow_e::column;
+		info_in.child_spacing	 = 2.0f;
+		info_in.child_margins	 = {theme.margin_vertical, theme.margin_horizontal * 0.75f, theme.margin_vertical, theme.margin_horizontal * 0.75f};
+
 		item.label = ui.allocate_widget();
 		ui.set_widget_debug_name(item.label, "assets_grid_item_label");
 		tree.attach(item.info_frame, item.label);
@@ -1632,6 +1753,7 @@ namespace sfg
 		label_in.pos_mode_y		  = ui::pos_mode_e::flow;
 
 		ui.set_widget_text(item.label, name);
+
 		paint.set_text(item.label,
 					   ui.widget_text(item.label),
 					   ui.widget_text_len(item.label),
@@ -1644,12 +1766,10 @@ namespace sfg
 
 		ui::layout_in_t& type_label_in = tree.in(item.type_label);
 		type_label_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
-		type_label_in.pos_mode_y	   = ui::pos_mode_e::relative_in_parent;
-		type_label_in.pos_value		   = {0.5f, 1.0f};
-		type_label_in.anchor_x		   = ui::anchor_e::center;
-		type_label_in.anchor_y		   = ui::anchor_e::end;
+		type_label_in.pos_mode_y	   = ui::pos_mode_e::flow;
 
 		ui.set_widget_text(item.type_label, type_text);
+
 		paint.set_text(item.type_label,
 					   ui.widget_text(item.type_label),
 					   ui.widget_text_len(item.type_label),
@@ -1725,6 +1845,7 @@ namespace sfg
 		item.color_frame = ui.allocate_widget();
 		ui.set_widget_debug_name(item.color_frame, "assets_list_item_color");
 		tree.attach(item.root, item.color_frame);
+		tree.draw_order(item.color_frame) = tree.draw_order_const(item.root) + 1;
 
 		ui::layout_in_t& color_in = tree.in(item.color_frame);
 		color_in.size_mode_x	  = ui::axis_mode_e::fixed;
@@ -1739,11 +1860,13 @@ namespace sfg
 		item.thumbnail_frame = ui.allocate_widget();
 		ui.set_widget_debug_name(item.thumbnail_frame, "assets_list_item_thumbnail");
 		tree.attach(item.root, item.thumbnail_frame);
+		tree.draw_order(item.thumbnail_frame) = tree.draw_order_const(item.root) + 1;
 
+		const f32		 list_thumb_h = theme.item_height * 0.85f;
 		ui::layout_in_t& thumbnail_in = tree.in(item.thumbnail_frame);
-		thumbnail_in.size_mode_x	  = ui::axis_mode_e::copy_other;
-		thumbnail_in.size_mode_y	  = ui::axis_mode_e::parent_relative;
-		thumbnail_in.size_value		  = {1.0f, 0.85f};
+		thumbnail_in.size_mode_x	  = ui::axis_mode_e::fixed;
+		thumbnail_in.size_mode_y	  = ui::axis_mode_e::fixed;
+		thumbnail_in.size_value		  = {list_thumb_h * editor_asset_thumbnailer_t::THUMBNAIL_ASPECT, list_thumb_h};
 		thumbnail_in.anchor_y		  = ui::anchor_e::center;
 		thumbnail_in.pos_value.y	  = 0.5f;
 		thumbnail_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
@@ -1845,11 +1968,27 @@ namespace sfg
 		}
 		else
 		{
-			ui::vg_rect_paint_t info_rect = {};
-			info_rect.fill_color_a		  = selected ? selected_color : theme.color_frame;
-			info_rect.fill_color_b		  = selected ? selected_color_dim : theme.color_frame;
-			info_rect.gradient			  = selected ? ui::vg_gradient_e::vertical : ui::vg_gradient_e::none;
-			_ui->get_paint().set_rect(item.info_frame, info_rect);
+			ui::vg_rect_paint_t root_rect = {};
+
+			if (selected)
+			{
+				root_rect.fill_color_a		= _focused ? theme.color_tree_selected_a : theme.color_panel_light;
+				root_rect.fill_color_b		= _focused ? theme.color_tree_selected_b : theme.color_panel;
+				root_rect.outline_color		= _focused ? theme.color_accent0_light : theme.color_panel_light2;
+				root_rect.outline_thickness = theme.border_thickness;
+				root_rect.gradient			= ui::vg_gradient_e::vertical;
+			}
+			else
+			{
+				root_rect.fill_color_a		= theme.color_panel;
+				root_rect.fill_color_b		= theme.color_panel;
+				root_rect.outline_color		= theme.color_outline_light;
+				root_rect.outline_thickness = theme.outline_thickness;
+			}
+
+			_ui->get_paint().set_rect(item.root, root_rect);
+			_ui->get_paint().set_hover_color(item.root, selected ? (_focused ? theme.color_tree_selected_hover : theme.color_panel_light1) : theme.color_panel_light);
+			_ui->get_paint().set_press_color(item.root, theme.color_light);
 		}
 	}
 

@@ -35,10 +35,20 @@ namespace sfg
 	class SFG_EDITOR_API editor_asset_thumbnailer_t final
 	{
 	public:
+		static constexpr u16 THUMBNAIL_WIDTH			= 256;
+		static constexpr u16 THUMBNAIL_HEIGHT			= 144;
+		static constexpr f32 THUMBNAIL_ASPECT			= static_cast<f32>(THUMBNAIL_WIDTH) / static_cast<f32>(THUMBNAIL_HEIGHT);
+		static constexpr u64 THUMBNAIL_FINGERPRINT_SALT = (static_cast<u64>(THUMBNAIL_WIDTH) << 32) | static_cast<u64>(THUMBNAIL_HEIGHT);
+
 		editor_asset_thumbnailer_t()											 = delete;
 		~editor_asset_thumbnailer_t()											 = delete;
 		editor_asset_thumbnailer_t(const editor_asset_thumbnailer_t&)			 = delete;
 		editor_asset_thumbnailer_t& operator=(const editor_asset_thumbnailer_t&) = delete;
+
+		static inline u64 make_thumbnail_fingerprint(u64 asset_fingerprint)
+		{
+			return asset_fingerprint ^ (THUMBNAIL_FINGERPRINT_SALT * 0x9E3779B97F4A7C15ull);
+		}
 
 		static bool generate_texture_thumbnail(const editor_asset_cook_context_t& context, vector_t<u8>& out_rgba256);
 		static bool generate_font_thumbnail(const editor_asset_cook_context_t& context, vector_t<u8>& out_rgba256);

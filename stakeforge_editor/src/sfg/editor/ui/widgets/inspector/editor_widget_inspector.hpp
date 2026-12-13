@@ -168,6 +168,7 @@ namespace sfg
 		ui::ui_context*									   _ui							= nullptr;
 		ui::widget_id_t									   _root						= NULL_WIDGET;
 		ui::widget_id_t									   _column						= NULL_WIDGET;
+		ui::widget_id_t									   _add_component_row			= NULL_WIDGET;
 		ostream_t										   _copied_component_stream		= {};
 		editor_entity_info_data_t						   _copied_entity_info			= {};
 		pool_handle_t<u32, editor_command_listener_tag_t>  _command_listener			= {};

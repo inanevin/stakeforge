@@ -29,7 +29,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
-#include "editor/ui/widgets/editor_widget_fold.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
@@ -82,12 +81,16 @@ namespace sfg
 #define ANIMATION_VIEWER_TIMELINE_FRAME_RATE		 30.0f
 #define ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME	 12.0f
 #define ANIMATION_VIEWER_TIMELINE_PADDING			 16.0f
+#define ANIMATION_VIEWER_TIMELINE_HEADER_HEIGHT		 44.0f
+#define ANIMATION_VIEWER_TIMELINE_RULER_HEIGHT		 26.0f
 #define ANIMATION_VIEWER_TIMELINE_LABEL_INTERVAL	 5
-#define ANIMATION_VIEWER_TIMELINE_TICK_HEIGHT		 5.0f
+#define ANIMATION_VIEWER_TIMELINE_MINOR_TICK_HEIGHT	 4.0f
+#define ANIMATION_VIEWER_TIMELINE_MAJOR_TICK_HEIGHT	 8.0f
 #define ANIMATION_VIEWER_TIMELINE_KEY_SIZE			 4.0f
 #define ANIMATION_VIEWER_TIMELINE_CURSOR_WIDTH		 1.0f
-#define ANIMATION_VIEWER_TIMELINE_CURSOR_HEAD_WIDTH	 22.0f
-#define ANIMATION_VIEWER_TIMELINE_CURSOR_HEAD_HEIGHT 14.0f
+#define ANIMATION_VIEWER_TIMELINE_CURSOR_HEAD_WIDTH	 24.0f
+#define ANIMATION_VIEWER_TIMELINE_CURSOR_HEAD_HEIGHT 16.0f
+#define ANIMATION_VIEWER_TIMELINE_CURSOR_TIP_HEIGHT	 5.0f
 #define ANIMATION_VIEWER_TIMELINE_CURSOR_HEAD_MARGIN 2.0f
 
 	struct editor_panel_animation_t::event_item_t
@@ -218,8 +221,8 @@ namespace sfg
 		ui::layout_in_t& left_toolbar_wrapper_in = tree.in(left_toolbar_wrapper);
 		left_toolbar_wrapper_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
 		left_toolbar_wrapper_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		left_toolbar_wrapper_in.size_value		 = {1.0f, theme.item_area_height};
-		left_toolbar_wrapper_in.child_margins	 = {theme.margin_vertical, 0.0f, 0.0f, 0.0f};
+		left_toolbar_wrapper_in.size_value		 = {1.0f, ANIMATION_VIEWER_TIMELINE_HEADER_HEIGHT};
+		left_toolbar_wrapper_in.child_margins	 = {0.0f, 0.0f, 0.0f, 0.0f};
 
 		_left_pane_bottom_left_toolbar = ui.allocate_widget();
 		ui.set_widget_debug_name(_left_pane_bottom_left_toolbar, "left_pane_bottom_left_toolbar");
@@ -230,65 +233,71 @@ namespace sfg
 		bottom_left_toolbar_in.size_mode_y		= ui::axis_mode_e::parent_relative;
 		bottom_left_toolbar_in.size_value		= {1.0f, 1.0f};
 		bottom_left_toolbar_in.flow				= ui::flow_e::row;
+		bottom_left_toolbar_in.child_spacing	= theme.item_spacing;
 		bottom_left_toolbar_in.child_margins	= {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+		paint.set_rect(_left_pane_bottom_left_toolbar, {.fill_color_a = theme.color_frame_light, .fill_color_b = theme.color_frame_light});
 
 		_play_button.init(ui,
 						  _left_pane_bottom_left_toolbar,
 						  {
-							  .frame_color		   = {},
-							  .toggled_frame_color = theme.color_accent2_dim,
-							  .hover_color		   = theme.color_panel_light1,
-							  .toggled_hover_color = theme.color_accent2_dim,
-							  .press_color		   = theme.color_frame_light,
-							  .icon_color		   = theme.color_accent2,
-							  .disabled_color	   = theme.color_text_disabled,
-							  .toggled_icon_color  = theme.color_text0,
-							  .icon				   = ICON_PLAY,
-							  .toggled_icon		   = ICON_PAUSE,
-							  .tooltip			   = "Play",
-							  .on_clicked		   = on_play_pressed,
-							  .user_data		   = this,
-							  .size				   = theme.item_area_height,
-							  .icon_size		   = theme.text_big_px_size,
-							  .rounding			   = theme.item_rounding,
-							  .toggle_enabled	   = true,
+							  .icon			  = ICON_PLAY,
+							  .toggled_icon	  = ICON_PAUSE,
+							  .tooltip		  = "Play",
+							  .on_clicked	  = on_play_pressed,
+							  .user_data	  = this,
+							  .size			  = theme.action_button_height,
+							  .icon_size	  = theme.icon_default_px_size,
+							  .style		  = editor_icon_button_style_e::toolbar_accent,
+							  .toggle_enabled = true,
 						  });
 
 		_reset_button.init(ui,
 						   _left_pane_bottom_left_toolbar,
 						   {
-							   .hover_color	   = theme.color_panel_light1,
-							   .press_color	   = theme.color_frame_light,
-							   .icon_color	   = theme.color_text0,
-							   .disabled_color = theme.color_text_disabled,
-							   .icon		   = ICON_RESET,
-							   .tooltip		   = "Reset",
-							   .on_clicked	   = on_reset_pressed,
-							   .user_data	   = this,
-							   .size		   = theme.item_area_height,
-							   .icon_size	   = theme.text_big_px_size,
-							   .rounding	   = theme.item_rounding,
+							   .icon	   = ICON_RESET,
+							   .tooltip	   = "Reset",
+							   .on_clicked = on_reset_pressed,
+							   .user_data  = this,
+							   .size	   = theme.action_button_height,
+							   .icon_size  = theme.icon_default_px_size,
+							   .style	   = editor_icon_button_style_e::toolbar,
 						   });
 
-		const ui::widget_id_t playback_buttons[] = {_play_button.get_root(), _reset_button.get_root()};
+		_timecode_frame = ui.allocate_widget();
+		ui.set_widget_debug_name(_timecode_frame, "animation_timecode_pill");
+		tree.attach(_left_pane_bottom_left_toolbar, _timecode_frame);
+		tree.draw_order(_timecode_frame) = tree.draw_order_const(_left_pane_bottom_left_toolbar) + 1;
 
-		for (const ui::widget_id_t button : playback_buttons)
-		{
-			ui::layout_in_t& button_in = tree.in(button);
-			button_in.size_mode_y	   = ui::axis_mode_e::parent_relative;
-			button_in.size_value.y	   = 1.0f;
-		}
+		ui::layout_in_t& timecode_in = tree.in(_timecode_frame);
+		timecode_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
+		timecode_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+		timecode_in.pos_value		 = {1.0f, 0.5f};
+		timecode_in.anchor_x		 = ui::anchor_e::end;
+		timecode_in.anchor_y		 = ui::anchor_e::center;
+		timecode_in.size_mode_x		 = ui::axis_mode_e::sum_children;
+		timecode_in.size_mode_y		 = ui::axis_mode_e::fixed;
+		timecode_in.size_value		 = {1.0f, theme.action_button_height};
+		timecode_in.flow			 = ui::flow_e::row;
+		timecode_in.child_margins	 = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+		paint.set_rect(_timecode_frame,
+					   {
+						   .fill_color_a	  = theme.color_frame,
+						   .fill_color_b	  = theme.color_frame,
+						   .outline_color	  = theme.color_outline_light,
+						   .rounding		  = theme.item_rounding,
+						   .outline_thickness = theme.outline_thickness,
+						   .rounding_segs	  = 4,
+					   });
 
 		_duration_label = ui.allocate_widget();
-		tree.attach(_left_pane_bottom_left_toolbar, _duration_label);
+		ui.set_widget_debug_name(_duration_label, "animation_timecode_label");
+		tree.attach(_timecode_frame, _duration_label);
+		tree.draw_order(_duration_label) = tree.draw_order_const(_timecode_frame) + 1;
 
 		ui::layout_in_t& duration_in = tree.in(_duration_label);
-
-		duration_in.pos_mode_x = ui::pos_mode_e::relative_in_parent;
-		duration_in.pos_mode_y = ui::pos_mode_e::relative_in_parent;
-		duration_in.pos_value  = {1.0f, 0.5f};
-		duration_in.anchor_x   = ui::anchor_e::end;
-		duration_in.anchor_y   = ui::anchor_e::center;
+		duration_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+		duration_in.pos_value.y		 = 0.5f;
+		duration_in.anchor_y		 = ui::anchor_e::center;
 
 		_left_pane_bottom_left_divider = editor_dividers_t::add_divider_hor(ui, _left_pane_bottom_left, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
 		ui.set_widget_debug_name(_left_pane_bottom_left_divider, "left_pane_bottom_left_divider");
@@ -339,8 +348,8 @@ namespace sfg
 		ui::layout_in_t& toolbar_wrapper_in = tree.in(toolbar_wrapper);
 		toolbar_wrapper_in.size_mode_x		= ui::axis_mode_e::parent_relative;
 		toolbar_wrapper_in.size_mode_y		= ui::axis_mode_e::fixed;
-		toolbar_wrapper_in.size_value		= {1.0f, theme.item_area_height};
-		toolbar_wrapper_in.child_margins	= {theme.margin_vertical, 0.0f, 0.0f, 0.0f};
+		toolbar_wrapper_in.size_value		= {1.0f, ANIMATION_VIEWER_TIMELINE_HEADER_HEIGHT};
+		toolbar_wrapper_in.child_margins	= {0.0f, 0.0f, 0.0f, 0.0f};
 
 		_left_pane_bottom_right_toolbar = ui.allocate_widget();
 		ui.set_widget_debug_name(_left_pane_bottom_right_toolbar, "left_pane_bottom_right_toolbar");
@@ -492,17 +501,33 @@ namespace sfg
 		tree.attach(_root, _right_pane);
 
 		ui::layout_in_t& right_in = tree.in(_right_pane);
-		right_in.flow			  = ui::flow_e::column;
-		right_in.child_margins	  = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
-		right_in.size_mode_x	  = ui::axis_mode_e::fill;
-		right_in.size_mode_y	  = ui::axis_mode_e::parent_relative;
-		right_in.size_value		  = {1.0f, 1.0f};
+		right_in.flags |= ui::wf_input | ui::wf_scroll_y;
+		right_in.child_clip_mode = ui::clip_mode_e::scissor_rect;
+		right_in.size_mode_x	 = ui::axis_mode_e::fill;
+		right_in.size_mode_y	 = ui::axis_mode_e::parent_relative;
+		right_in.size_value		 = {1.0f, 1.0f};
 
-		editor_misc_widgets_t::make_section_label(ui, _right_pane, "Animation");
+		_right_content = ui.allocate_widget();
+		ui.set_widget_debug_name(_right_content, "animation_viewer_right_content");
+		tree.attach(_right_pane, _right_content);
+		tree.draw_order(_right_content) = tree.draw_order_const(_right_pane) + 1;
+
+		ui::layout_in_t& right_content_in = tree.in(_right_content);
+		right_content_in.flow			  = ui::flow_e::column;
+		right_content_in.child_spacing	  = theme.item_spacing;
+		right_content_in.child_margins	  = {theme.margin_vertical, 0.0f, theme.margin_vertical, 0.0f};
+		right_content_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
+		right_content_in.size_mode_y	  = ui::axis_mode_e::sum_children;
+		right_content_in.size_value		  = {1.0f, 1.0f};
+
+		_event_scrollbar.init(ui, {.target = _right_pane, .axes = editor_scrollbar_axis_y});
+
+		_animation_fold.init(ui, _right_content, {.label = "Animation", .folded = false});
+		tree.in(_animation_fold.get_body()).child_spacing = 0.0f;
 
 		void* data_object = &_data;
 		_data_reflection.init(ui,
-							  _right_pane,
+							  _animation_fold.get_body(),
 							  {
 								  .callbacks =
 									  {
@@ -515,66 +540,41 @@ namespace sfg
 								  .block_edits = _animation_guid == NULL_SID,
 							  });
 
-		editor_misc_widgets_t::make_section_label(ui, _right_pane, "Events");
-
-		const ui::widget_id_t events_area = ui.allocate_widget();
-
-		tree.attach(_right_pane, events_area);
-		ui.set_widget_debug_name(events_area, "animation_events_area");
-
-		ui::layout_in_t& events_area_in = tree.in(events_area);
-
-		events_area_in.flow			= ui::flow_e::column;
-		events_area_in.size_mode_x	= ui::axis_mode_e::parent_relative;
-		events_area_in.size_mode_y	= ui::axis_mode_e::fill;
-		events_area_in.size_value.x = 1.0f;
-		events_area_in.flags |= ui::wf_scroll_y;
-		events_area_in.child_clip_mode = ui::clip_mode_e::scissor_rect;
-
-		const ui::widget_id_t events_frame = ui.allocate_widget();
-
-		tree.attach(events_area, events_frame);
-		ui.set_widget_debug_name(events_frame, "animation_events_frame");
-
-		ui::layout_in_t& events_frame_in = tree.in(events_frame);
-
-		events_frame_in.flow		  = ui::flow_e::column;
-		events_frame_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
-		events_frame_in.size_mode_y	  = ui::axis_mode_e::sum_children;
-		events_frame_in.size_value.x  = 1.0f;
-		events_frame_in.child_margins = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
+		_events_fold.init(ui, _right_content, {.label = "Events", .badge = "0", .folded = false, .badge_pill = false});
+		const ui::widget_id_t events_body	 = _events_fold.get_body();
+		ui::layout_in_t&	  events_body_in = tree.in(events_body);
+		events_body_in.child_spacing		 = theme.item_spacing;
+		events_body_in.child_margins		 = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
 
 		const ui::widget_id_t actions = ui.allocate_widget();
-
-		tree.attach(events_frame, actions);
+		ui.set_widget_debug_name(actions, "animation_events_actions");
+		tree.attach(events_body, actions);
 
 		ui::layout_in_t& actions_in = tree.in(actions);
+		actions_in.flow				= ui::flow_e::row;
+		actions_in.size_mode_x		= ui::axis_mode_e::parent_relative;
+		actions_in.size_mode_y		= ui::axis_mode_e::fixed;
+		actions_in.size_value		= {1.0f, theme.action_button_height};
+		actions_in.child_spacing	= theme.item_spacing;
 
-		actions_in.flow			 = ui::flow_e::row;
-		actions_in.size_mode_x	 = ui::axis_mode_e::parent_relative;
-		actions_in.size_mode_y	 = ui::axis_mode_e::fixed;
-		actions_in.size_value	 = {1.0f, theme.item_height};
-		actions_in.child_spacing = theme.item_spacing;
-		_add_event_button.init(ui, actions, {.text = "Add New"});
-		_clear_events_button.init(ui, actions, {.text = "Clear All"});
+		_add_event_button.init(ui, actions, {.text = "Add New", .height = theme.action_button_height, .style = editor_widget_button_style_e::accent_subtle});
+		_clear_events_button.init(ui, actions, {.text = "Clear All", .height = theme.action_button_height, .style = editor_widget_button_style_e::normal});
 		tree.in(_add_event_button.get_root()).size_mode_x	 = ui::axis_mode_e::fill;
 		tree.in(_clear_events_button.get_root()).size_mode_x = ui::axis_mode_e::fill;
 		ui.get_input().set_listener(_add_event_button.get_root(), {.on_click = on_events_pressed, .user_data = this});
 		ui.get_input().set_listener(_clear_events_button.get_root(), {.on_click = on_events_pressed, .user_data = this});
 
 		_event_list = ui.allocate_widget();
-		tree.attach(events_frame, _event_list);
+		tree.attach(events_body, _event_list);
 		ui.set_widget_debug_name(_event_list, "animation_events");
 
 		ui::layout_in_t& events_in = tree.in(_event_list);
-
-		events_in.flow			= ui::flow_e::column;
-		events_in.size_mode_x	= ui::axis_mode_e::parent_relative;
-		events_in.size_mode_y	= ui::axis_mode_e::sum_children;
-		events_in.size_value.x	= 1.0f;
-		events_in.child_spacing = theme.item_spacing;
-		events_in.child_margins = {theme.margin_vertical, 0.0f, 0.0f, 0.0f};
-		_event_scrollbar.init(ui, {.target = events_area, .axes = editor_scrollbar_axis_y});
+		events_in.flow			   = ui::flow_e::column;
+		events_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+		events_in.size_mode_y	   = ui::axis_mode_e::sum_children;
+		events_in.size_value.x	   = 1.0f;
+		events_in.child_spacing	   = theme.item_spacing;
+		events_in.child_margins	   = {0.0f, 0.0f, 0.0f, 0.0f};
 
 		ui.get_input().set_listener(_root, {.on_key = on_timeline_key, .user_data = this});
 
@@ -602,8 +602,10 @@ namespace sfg
 		_event_scrollbar.uninit();
 		_add_event_button.uninit();
 		_clear_events_button.uninit();
+		_events_fold.uninit();
 		_reset_button.uninit();
 		_data_reflection.uninit();
+		_animation_fold.uninit();
 		_world_view.uninit();
 		_ui->clear_pre_layout_tick(_left_pane_bottom);
 		_play_button.uninit();
@@ -616,6 +618,9 @@ namespace sfg
 		_ui->deallocate_widget(_left_pane_bottom);
 		_ui->deallocate_widget(_left_pane);
 		_ui->deallocate_widget(_right_pane);
+		_right_content	= NULL_WIDGET;
+		_timecode_frame = NULL_WIDGET;
+		_joints_focused = false;
 
 		if (!_world.is_null())
 			destroy_preview_world();
@@ -842,14 +847,19 @@ namespace sfg
 				pending.push_back(index - 1);
 		}
 
+		u32 visible_row_index = 0;
+
 		while (!pending.empty())
 		{
 			const u32 index = pending.back();
 
 			pending.pop_back();
-			create_joint_row(index);
 
 			joint_row_t& row = _joint_rows[index];
+			row.joint_index	 = index;
+			row.is_alt		 = (visible_row_index++ & 1u) != 0;
+
+			create_joint_row(index);
 
 			if (animation != nullptr)
 				append_joint_keyframes(*animation, index, row);
@@ -915,6 +925,8 @@ namespace sfg
 		const ui::listener_bundle_t row_listener{
 			.on_click		 = on_joint_clicked,
 			.on_double_click = on_joint_double_clicked,
+			.on_focus_gain	 = on_joint_focus_gain,
+			.on_focus_lose	 = on_joint_focus_lose,
 			.on_wheel		 = on_timeline_wheel,
 			.user_data		 = this,
 		};
@@ -938,6 +950,7 @@ namespace sfg
 		const ui::widget_id_t fold_icon_text = _ui->allocate_widget();
 		_ui->set_widget_debug_name(fold_icon_text, "skeleton_joint_fold_icon");
 		tree.attach(row.fold_icon, fold_icon_text);
+		tree.draw_order(fold_icon_text) = tree.draw_order_const(row.left_root) + 1;
 
 		ui::layout_in_t& icon_text_in = tree.in(fold_icon_text);
 
@@ -949,20 +962,12 @@ namespace sfg
 		icon_text_in.size_mode_x = ui::axis_mode_e::fixed;
 		icon_text_in.size_mode_y = ui::axis_mode_e::fixed;
 
-		_ui->set_widget_text(fold_icon_text, row.first_child == SKELETON_JOINT_NO_PARENT ? "" : _joint_expanded[joint_index] ? ICON_DD_DOWN : ICON_DD_RIGHT);
-		paint.set_text(fold_icon_text,
-					   _ui->widget_text(fold_icon_text),
-					   _ui->widget_text_len(fold_icon_text),
-					   {
-						   .font		= theme.font_icons,
-						   .color		= theme.color_text0,
-						   .point_size	= theme.icon_default_px_size,
-						   .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
-					   });
+		editor_misc_widgets_t::set_tree_fold_icon(*_ui, fold_icon_text, row.first_child != SKELETON_JOINT_NO_PARENT, _joint_expanded[joint_index], theme.color_text1);
 
 		const ui::widget_id_t label_id = _ui->allocate_widget();
 		_ui->set_widget_debug_name(label_id, "skeleton_joint_name");
 		tree.attach(row.left_root, label_id);
+		tree.draw_order(label_id) = tree.draw_order_const(row.left_root) + 1;
 
 		ui::layout_in_t& label_in = tree.in(label_id);
 
@@ -988,20 +993,45 @@ namespace sfg
 
 	void editor_panel_animation_t::update_joint_row_background(u32 joint_index)
 	{
-		const editor_theme_t&	  theme	   = editor_theme_t::get();
-		const joint_row_t&		  row	   = _joint_rows[joint_index];
-		const bool				  selected = joint_index == _selected_joint;
-		const ui::vg_rect_paint_t row_rect{
-			.fill_color_a  = selected ? theme.color_accent0 : vec4f_t::zero,
-			.fill_color_b  = selected ? theme.color_accent0_dim : vec4f_t::zero,
-			.rounding	   = theme.item_rounding,
-			.rounding_segs = 4,
-			.gradient	   = ui::vg_gradient_e::horizontal,
-		};
+		const joint_row_t& row		= _joint_rows[joint_index];
+		const bool		   selected = joint_index == _selected_joint;
 
-		_ui->get_paint().set_rect(row.left_root, row_rect);
-		_ui->get_paint().set_hover_color(row.left_root, selected ? theme.color_accent0 : theme.color_panel_light);
-		_ui->get_paint().set_press_color(row.left_root, selected ? theme.color_accent0 : theme.color_light);
+		editor_tree_row_style_e style = row.is_alt ? editor_tree_row_style_e::odd : editor_tree_row_style_e::even;
+
+		if (selected)
+			style = _joints_focused ? editor_tree_row_style_e::selected_focused : editor_tree_row_style_e::selected_unfocused;
+
+		editor_misc_widgets_t::set_tree_row_background(*_ui, row.left_root, style);
+	}
+
+	void editor_panel_animation_t::refresh_joint_backgrounds()
+	{
+		for (u32 i = 0; i < _joint_rows.size(); ++i)
+		{
+			if (_joint_rows[i].left_root != NULL_WIDGET)
+				update_joint_row_background(i);
+		}
+	}
+
+	void editor_panel_animation_t::update_timecode_label()
+	{
+		if (_ui == nullptr || _duration_label == NULL_WIDGET)
+			return;
+
+		const editor_theme_t& theme				= editor_theme_t::get();
+		char				  duration_text[32] = {};
+
+		std::snprintf(duration_text, sizeof(duration_text), "%.2fs / %.2fs", _cursor_time, _duration);
+		_ui->set_widget_text(_duration_label, duration_text);
+		_ui->get_paint().set_text(_duration_label,
+								  _ui->widget_text(_duration_label),
+								  _ui->widget_text_len(_duration_label),
+								  {
+									  .font		   = theme.font_default_mono,
+									  .color	   = theme.color_text0,
+									  .point_size  = theme.text_small_px_size,
+									  .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
+								  });
 	}
 
 	void editor_panel_animation_t::toggle_joint_fold(u32 joint_index)
@@ -1032,12 +1062,7 @@ namespace sfg
 		}
 
 		panel._selected_joint = index;
-
-		for (u32 i = 0; i < panel._joint_rows.size(); ++i)
-		{
-			if (panel._joint_rows[i].left_root != NULL_WIDGET)
-				panel.update_joint_row_background(i);
-		}
+		panel.refresh_joint_backgrounds();
 	}
 
 	void editor_panel_animation_t::on_joint_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data)
@@ -1051,27 +1076,31 @@ namespace sfg
 		panel.toggle_joint_fold(static_cast<u32>(row - panel._joint_rows.begin()));
 	}
 
+	void editor_panel_animation_t::on_joint_focus_gain(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data)
+	{
+		editor_panel_animation_t& panel = *static_cast<editor_panel_animation_t*>(user_data);
+
+		panel._joints_focused = true;
+		panel.refresh_joint_backgrounds();
+	}
+
+	void editor_panel_animation_t::on_joint_focus_lose(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data)
+	{
+		editor_panel_animation_t& panel = *static_cast<editor_panel_animation_t*>(user_data);
+
+		panel._joints_focused = false;
+		panel.refresh_joint_backgrounds();
+	}
+
 	void editor_panel_animation_t::rebuild_timeline(const animation_def_t* animation)
 	{
 		_timeline_labels.resize(0);
 		_timeline_keyframes.resize(0);
 
-		const f32			  duration			= animation == nullptr ? 0.0f : animation->duration;
-		const editor_theme_t& theme				= editor_theme_t::get();
-		char				  duration_text[32] = {};
+		const f32 duration = animation == nullptr ? 0.0f : animation->duration;
 
 		_duration = duration;
-		std::snprintf(duration_text, sizeof(duration_text), "%.2f (s)", duration);
-		_ui->set_widget_text(_duration_label, duration_text);
-		_ui->get_paint().set_text(_duration_label,
-								  _ui->widget_text(_duration_label),
-								  _ui->widget_text_len(_duration_label),
-								  {
-									  .font		   = theme.font_default,
-									  .color	   = theme.color_text0,
-									  .point_size  = theme.text_default_px_size,
-									  .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
-								  });
+		update_timecode_label();
 
 		_timeline_frame_count	= math::max(1u, static_cast<u32>(math::ceil(duration * ANIMATION_VIEWER_TIMELINE_FRAME_RATE)) + 1u);
 		_timeline_content_width = ANIMATION_VIEWER_TIMELINE_PADDING * 2.0f + static_cast<f32>(_timeline_frame_count - 1u) * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME;
@@ -1197,6 +1226,7 @@ namespace sfg
 		const int written			  = std::snprintf(_timeline_cursor_label, sizeof(_timeline_cursor_label), "%u", frame);
 		_timeline_cursor_label_length = written > 0 ? static_cast<u8>(written) : 0;
 
+		update_timecode_label();
 		update_animation_player();
 	}
 
@@ -1273,39 +1303,86 @@ namespace sfg
 
 		canvas.push_clip(out.clip, ui::clip_mode_e::scissor_rect);
 
-		const ui::vg_line_paint_t tick_paint{
+		const f32 ruler_bottom = out.pos.y + ANIMATION_VIEWER_TIMELINE_RULER_HEIGHT * scale;
+
+		// two-tier header backgrounds: top ruler strip + lower dedicated event lane
+		canvas.add_rect(out.pos, {out.pos.x + out.size.x, ruler_bottom}, {.fill_color_a = theme.color_frame_light, .fill_color_b = theme.color_frame_light}, state, draw_order);
+		canvas.add_rect({out.pos.x, ruler_bottom}, out.pos + out.size, {.fill_color_a = theme.color_frame, .fill_color_b = theme.color_frame}, state, draw_order);
+		canvas.add_rect({out.pos.x, ruler_bottom - scale}, {out.pos.x + out.size.x, ruler_bottom}, {.fill_color_a = theme.color_outline_light, .fill_color_b = theme.color_outline_light}, state, draw_order);
+
+		const u32 clip_last_frame = panel._timeline_frame_count - 1u;
+		const f32 clip_end_x	  = out.pos.x + (ANIMATION_VIEWER_TIMELINE_PADDING + static_cast<f32>(clip_last_frame) * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME + in.scroll_offset.x) * scale;
+
+		if (clip_end_x < out.pos.x + out.size.x)
+		{
+			const vec4f_t dim_color = {0.0f, 0.0f, 0.0f, 0.35f};
+
+			canvas.add_rect({clip_end_x, out.pos.y}, out.pos + out.size, {.fill_color_a = dim_color, .fill_color_b = dim_color}, state, draw_order);
+			canvas.add_line({clip_end_x, out.pos.y}, {clip_end_x, out.pos.y + out.size.y}, {.color = theme.color_outline_light, .thickness = scale}, state, draw_order);
+		}
+
+		const ui::vg_line_paint_t minor_tick_paint{
+			.color		  = theme.color_outline_light,
+			.thickness	  = scale,
+			.aa_thickness = theme.aa_thickness * scale,
+		};
+		const ui::vg_line_paint_t major_tick_paint{
 			.color		  = theme.color_text2,
 			.thickness	  = scale,
 			.aa_thickness = theme.aa_thickness * scale,
 		};
-		const f32  visible_min_frame = ((out.clip.x - out.pos.x) / scale - in.scroll_offset.x - ANIMATION_VIEWER_TIMELINE_PADDING) / ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME;
-		const f32  visible_max_frame = ((out.clip.x + out.clip.z - out.pos.x) / scale - in.scroll_offset.x - ANIMATION_VIEWER_TIMELINE_PADDING) / ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME;
-		const u32  first_frame		 = visible_min_frame > ANIMATION_VIEWER_TIMELINE_LABEL_INTERVAL ? static_cast<u32>(visible_min_frame) - ANIMATION_VIEWER_TIMELINE_LABEL_INTERVAL : 0u;
-		const u32  last_frame		 = math::min(panel._timeline_frame_count - 1u, visible_max_frame > 0.0f ? static_cast<u32>(visible_max_frame) + ANIMATION_VIEWER_TIMELINE_LABEL_INTERVAL : 0u);
-		const auto label_begin		 = std::lower_bound(panel._timeline_labels.begin(), panel._timeline_labels.end(), first_frame, [](const timeline_label_t& label, u32 frame) { return label.frame < frame; });
-		const auto label_end		 = std::upper_bound(label_begin, panel._timeline_labels.end(), last_frame, [](u32 frame, const timeline_label_t& label) { return frame < label.frame; });
+		const f32 visible_min_frame = ((out.clip.x - out.pos.x) / scale - in.scroll_offset.x - ANIMATION_VIEWER_TIMELINE_PADDING) / ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME;
+		const f32 visible_max_frame = ((out.clip.x + out.clip.z - out.pos.x) / scale - in.scroll_offset.x - ANIMATION_VIEWER_TIMELINE_PADDING) / ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME;
+		const u32 min_tick_frame	= visible_min_frame > 1.0f ? static_cast<u32>(visible_min_frame) - 1u : 0u;
+		const u32 max_tick_frame	= math::min(clip_last_frame, visible_max_frame > 0.0f ? static_cast<u32>(visible_max_frame) + 1u : 0u);
 
-		for (auto label = label_begin; label != label_end; ++label)
+		for (u32 frame = min_tick_frame; frame <= max_tick_frame; ++frame)
 		{
-			const f32 x = out.pos.x + (ANIMATION_VIEWER_TIMELINE_PADDING + static_cast<f32>(label->frame) * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME + in.scroll_offset.x) * scale;
-			canvas.add_line({x, out.pos.y + out.size.y - ANIMATION_VIEWER_TIMELINE_TICK_HEIGHT * scale}, {x, out.pos.y + out.size.y}, tick_paint, state, draw_order);
+			const f32  x		= out.pos.x + (ANIMATION_VIEWER_TIMELINE_PADDING + static_cast<f32>(frame) * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME + in.scroll_offset.x) * scale;
+			const bool is_major = (frame % ANIMATION_VIEWER_TIMELINE_LABEL_INTERVAL) == 0 || frame == clip_last_frame;
+			const f32  tick_h	= (is_major ? ANIMATION_VIEWER_TIMELINE_MAJOR_TICK_HEIGHT : ANIMATION_VIEWER_TIMELINE_MINOR_TICK_HEIGHT) * scale;
+
+			canvas.add_line({x, ruler_bottom - tick_h}, {x, ruler_bottom}, is_major ? major_tick_paint : minor_tick_paint, state, draw_order);
 		}
 
+		const u32  first_frame = visible_min_frame > ANIMATION_VIEWER_TIMELINE_LABEL_INTERVAL ? static_cast<u32>(visible_min_frame) - ANIMATION_VIEWER_TIMELINE_LABEL_INTERVAL : 0u;
+		const u32  last_frame  = math::min(clip_last_frame, visible_max_frame > 0.0f ? static_cast<u32>(visible_max_frame) + ANIMATION_VIEWER_TIMELINE_LABEL_INTERVAL : 0u);
+		const auto label_begin = std::lower_bound(panel._timeline_labels.begin(), panel._timeline_labels.end(), first_frame, [](const timeline_label_t& label, u32 frame) { return label.frame < frame; });
+		const auto label_end   = std::upper_bound(label_begin, panel._timeline_labels.end(), last_frame, [](u32 frame, const timeline_label_t& label) { return frame < label.frame; });
+
+		// shield playhead cap in upper ruler strip
 		const f32 cursor_x	  = out.pos.x + (ANIMATION_VIEWER_TIMELINE_PADDING + panel._cursor_time * ANIMATION_VIEWER_TIMELINE_FRAME_RATE * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME + in.scroll_offset.x) * scale;
 		const f32 head_half	  = ANIMATION_VIEWER_TIMELINE_CURSOR_HEAD_WIDTH * 0.5f * scale;
-		const f32 head_bottom = out.pos.y + out.size.y;
+		const f32 tip_h		  = ANIMATION_VIEWER_TIMELINE_CURSOR_TIP_HEIGHT * scale;
+		const f32 head_bottom = ruler_bottom - tip_h;
 		const f32 head_top	  = head_bottom - ANIMATION_VIEWER_TIMELINE_CURSOR_HEAD_HEIGHT * scale;
-		vec4f_t	  head_color  = theme.color_accent_green;
-		head_color.w		  = 0.5f;
 
 		const ui::vg_rect_paint_t head_paint{
-			.fill_color_a = head_color,
-			.fill_color_b = head_color,
-			.aa_thickness = theme.aa_thickness * scale,
+			.fill_color_a	   = theme.color_playhead_fill,
+			.fill_color_b	   = theme.color_playhead_fill,
+			.outline_color	   = theme.color_accent_green,
+			.rounding		   = theme.item_rounding * scale,
+			.outline_thickness = theme.outline_thickness * scale,
+			.aa_thickness	   = theme.aa_thickness * scale,
+			.rounding_segs	   = 4,
 		};
+
 		canvas.add_rect({cursor_x - head_half, head_top}, {cursor_x + head_half, head_bottom}, head_paint, state, draw_order + 1);
 
-		const f32 event_y	 = out.pos.y + out.size.y * 0.5f;
+		const vec2f_t tip_path[3] = {
+			{cursor_x - tip_h, head_bottom},
+			{cursor_x + tip_h, head_bottom},
+			{cursor_x, ruler_bottom},
+		};
+
+		canvas.add_convex({tip_path, 3}, {.fill_color_a = theme.color_accent_green, .fill_color_b = theme.color_accent_green, .aa_thickness = theme.aa_thickness * scale}, state, draw_order + 1);
+
+		const font_runtime_t* mono_font = resource_manager_t::get().find_runtime<font_runtime_t>(theme.font_default_mono);
+		const font_runtime_t* ui_font	= resource_manager_t::get().find_runtime<font_runtime_t>(theme.font_default);
+		const font_runtime_t* font		= mono_font != nullptr && mono_font->face != nullptr ? mono_font : ui_font;
+
+		// event diamonds + inline name pills in lower event strip
+		const f32 event_y	 = ruler_bottom + (out.pos.y + out.size.y - ruler_bottom) * 0.5f;
 		const f32 event_size = ANIMATION_VIEWER_EVENT_SIZE * scale;
 
 		for (u32 index = 0; index < panel._events.size(); ++index)
@@ -1315,25 +1392,69 @@ namespace sfg
 			if (x + event_size < out.clip.x || x - event_size > out.clip.x + out.clip.z)
 				continue;
 
-			const vec4f_t color	  = index == panel._selected_event ? theme.color_accent0_light : theme.color_accent0;
-			const vec2f_t path[4] = {
+			const bool	  is_selected = index == panel._selected_event;
+			const vec4f_t color		  = is_selected ? theme.color_accent0_light : theme.color_accent0;
+			const vec2f_t path[4]	  = {
 				{x, event_y - event_size},
 				{x + event_size, event_y},
 				{x, event_y + event_size},
 				{x - event_size, event_y},
 			};
 
-			canvas.add_convex({path, 4}, {.fill_color_a = color, .fill_color_b = color, .aa_thickness = theme.aa_thickness * scale}, state, draw_order + 3);
-		}
+			if (is_selected)
+			{
+				const f32	  ring_size	   = event_size + 1.5f * scale;
+				const vec2f_t ring_path[4] = {
+					{x, event_y - ring_size},
+					{x + ring_size, event_y},
+					{x, event_y + ring_size},
+					{x - ring_size, event_y},
+				};
 
-		const font_runtime_t* font = resource_manager_t::get().find_runtime<font_runtime_t>(theme.font_default);
+				canvas.add_convex({ring_path, 4}, {.fill_color_a = theme.color_text0, .fill_color_b = theme.color_text0, .aa_thickness = theme.aa_thickness * scale}, state, draw_order + 3);
+			}
+
+			canvas.add_convex({path, 4}, {.fill_color_a = color, .fill_color_b = color, .aa_thickness = theme.aa_thickness * scale}, state, draw_order + 3);
+
+			if (ui_font != nullptr && ui_font->face != nullptr && panel._events[index].name[0] != '\0')
+			{
+				const ui::glyph_raster_mode_e raster_mode = editor_text_rasterization_t::get_rasterization_type();
+				ui::ui_render_state_t		  text_state  = {};
+				text_state.pipeline						  = paint.get_pipelines().text_pipeline;
+
+				const ui::vg_text_paint_t pill_text_paint{
+					.font		 = ui_font,
+					.color		 = is_selected ? theme.color_button_accent_text : theme.color_text1,
+					.size_px	 = theme.text_small_px_size * scale,
+					.raster_px	 = ui::get_text_raster_px(theme.text_small_px_size * scale),
+					.raster_mode = raster_mode,
+				};
+				const size_t  name_len	 = std::strlen(panel._events[index].name);
+				const vec2f_t name_size	 = ui::vg_canvas_t::measure_text(panel._events[index].name, static_cast<u32>(name_len), pill_text_paint);
+				const f32	  pill_pad_x = 5.0f * scale;
+				const f32	  pill_h	 = 14.0f * scale;
+				const f32	  pill_x	 = x + event_size + 4.0f * scale;
+				const f32	  pill_y	 = event_y - pill_h * 0.5f;
+
+				const ui::vg_rect_paint_t pill_rect{
+					.fill_color_a	   = is_selected ? theme.color_accent0_dim : theme.color_frame_light,
+					.fill_color_b	   = is_selected ? theme.color_accent0_dim : theme.color_frame_light,
+					.outline_color	   = is_selected ? theme.color_accent0 : theme.color_outline_light,
+					.rounding		   = theme.item_rounding * scale,
+					.outline_thickness = theme.outline_thickness * scale,
+					.rounding_segs	   = 4,
+				};
+
+				canvas.add_rect({pill_x, pill_y}, {pill_x + name_size.x + pill_pad_x * 2.0f, pill_y + pill_h}, pill_rect, state, draw_order + 3);
+				canvas.add_text(panel._events[index].name, static_cast<u32>(name_len), {pill_x + pill_pad_x, event_y - name_size.y * 0.5f}, pill_text_paint, text_state, draw_order + 4);
+			}
+		}
 
 		if (font != nullptr && font->face != nullptr)
 		{
 			const ui::glyph_raster_mode_e raster_mode = editor_text_rasterization_t::get_rasterization_type();
 			ui::ui_render_state_t		  text_state  = {};
-
-			text_state.pipeline = paint.get_pipelines().text_pipeline;
+			text_state.pipeline						  = paint.get_pipelines().text_pipeline;
 
 			const ui::vg_text_paint_t text_paint{
 				.font		 = font,
@@ -1353,7 +1474,7 @@ namespace sfg
 
 			const ui::vg_text_paint_t cursor_text_paint{
 				.font		 = font,
-				.color		 = theme.color_text0,
+				.color		 = vec4f_t::one,
 				.size_px	 = theme.text_small_px_size * scale,
 				.raster_px	 = ui::get_text_raster_px(theme.text_small_px_size * scale),
 				.raster_mode = raster_mode,
@@ -1371,37 +1492,74 @@ namespace sfg
 
 	void editor_panel_animation_t::draw_timeline_joint_row(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
 	{
-		const joint_row_t&				row		   = *static_cast<joint_row_t*>(user_data);
-		const editor_panel_animation_t& panel	   = *row.owner;
-		const ui::layout_tree_t&		tree	   = panel._ui->get_tree();
-		const ui::layout_out_t&			out		   = tree.out(id);
-		const editor_theme_t&			theme	   = editor_theme_t::get();
-		const f32						scale	   = ui::get_valid_scale(panel._ui->get_ui_scale());
-		const u32						draw_order = tree.draw_order_const(id);
-		ui::ui_render_state_t			state	   = {};
-		state.pipeline							   = paint.get_pipelines().default_pipeline;
+		const joint_row_t&				row			= *static_cast<joint_row_t*>(user_data);
+		const editor_panel_animation_t& panel		= *row.owner;
+		const ui::layout_tree_t&		tree		= panel._ui->get_tree();
+		const ui::layout_out_t&			out			= tree.out(id);
+		const editor_theme_t&			theme		= editor_theme_t::get();
+		const f32						scale		= ui::get_valid_scale(panel._ui->get_ui_scale());
+		const u32						draw_order	= tree.draw_order_const(id);
+		const bool						is_selected = row.joint_index == panel._selected_joint;
+		ui::ui_render_state_t			state		= {};
+		state.pipeline								= paint.get_pipelines().default_pipeline;
 
 		canvas.add_rect(out.pos, out.pos + out.size, {.fill_color_a = theme.color_frame, .fill_color_b = theme.color_frame}, state, draw_order);
 
-		const f32					key_size = ANIMATION_VIEWER_TIMELINE_KEY_SIZE * scale;
-		const f32					center_y = out.pos.y + out.size.y * 0.5f;
+		if (is_selected)
+			canvas.add_rect(out.pos, out.pos + out.size, {.fill_color_a = theme.color_tree_selected_b, .fill_color_b = theme.color_tree_selected_b}, state, draw_order);
+		else if (row.is_alt)
+			canvas.add_rect(out.pos, out.pos + out.size, {.fill_color_a = theme.color_tree_row_alt, .fill_color_b = theme.color_tree_row_alt}, state, draw_order);
+
+		canvas.add_rect({out.pos.x, out.pos.y + out.size.y - 1.0f}, out.pos + out.size, {.fill_color_a = theme.color_tree_row_border, .fill_color_b = theme.color_tree_row_border}, state, draw_order);
+
+		const f32 visible_min_frame = ((out.clip.x - out.pos.x) / scale - ANIMATION_VIEWER_TIMELINE_PADDING - ANIMATION_VIEWER_TIMELINE_KEY_SIZE) / ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME;
+		const f32 visible_max_frame = ((out.clip.x + out.clip.z - out.pos.x) / scale - ANIMATION_VIEWER_TIMELINE_PADDING + ANIMATION_VIEWER_TIMELINE_KEY_SIZE) / ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME;
+		const u32 first_frame		= visible_min_frame > 0.0f ? static_cast<u32>(visible_min_frame) : 0u;
+		const u32 last_frame		= math::min(panel._timeline_frame_count - 1u, visible_max_frame > 0.0f ? static_cast<u32>(visible_max_frame) + 1u : 0u);
+
+		// subtle 5-frame vertical gridlines
+		const u32 first_grid = (first_frame / ANIMATION_VIEWER_TIMELINE_LABEL_INTERVAL) * ANIMATION_VIEWER_TIMELINE_LABEL_INTERVAL;
+
+		for (u32 frame = first_grid; frame <= last_frame; frame += ANIMATION_VIEWER_TIMELINE_LABEL_INTERVAL)
+		{
+			const f32 x = out.pos.x + (ANIMATION_VIEWER_TIMELINE_PADDING + static_cast<f32>(frame) * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME) * scale;
+			canvas.add_line({x, out.pos.y}, {x, out.pos.y + out.size.y}, {.color = theme.color_tree_row_border, .thickness = scale}, state, draw_order);
+		}
+
+		const f32  center_y		  = out.pos.y + out.size.y * 0.5f;
+		const auto keyframe_begin = panel._timeline_keyframes.begin() + row.keyframe_start;
+		const auto keyframe_end	  = keyframe_begin + row.keyframe_count;
+
+		// faint horizontal span bar linking first-to-last keyframe on this joint
+		if (row.keyframe_count > 1)
+		{
+			const f32 span_x0	 = out.pos.x + (ANIMATION_VIEWER_TIMELINE_PADDING + static_cast<f32>(*keyframe_begin) * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME) * scale;
+			const f32 span_x1	 = out.pos.x + (ANIMATION_VIEWER_TIMELINE_PADDING + static_cast<f32>(*(keyframe_end - 1)) * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME) * scale;
+			vec4f_t	  span_color = theme.color_accent1;
+			span_color.w		 = is_selected ? 0.36f : 0.18f;
+
+			canvas.add_rect({span_x0, center_y - scale}, {span_x1, center_y + scale}, {.fill_color_a = span_color, .fill_color_b = span_color}, state, draw_order);
+		}
+
+		const f32					base_key_size = (is_selected ? ANIMATION_VIEWER_TIMELINE_KEY_SIZE + 0.5f : ANIMATION_VIEWER_TIMELINE_KEY_SIZE) * scale;
 		const ui::vg_convex_paint_t key_paint{
 			.fill_color_a = theme.color_accent1,
 			.fill_color_b = theme.color_accent1,
 			.aa_thickness = theme.aa_thickness * scale,
 		};
-		const f32  visible_min_frame = ((out.clip.x - out.pos.x) / scale - ANIMATION_VIEWER_TIMELINE_PADDING - ANIMATION_VIEWER_TIMELINE_KEY_SIZE) / ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME;
-		const f32  visible_max_frame = ((out.clip.x + out.clip.z - out.pos.x) / scale - ANIMATION_VIEWER_TIMELINE_PADDING + ANIMATION_VIEWER_TIMELINE_KEY_SIZE) / ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME;
-		const u32  first_frame		 = visible_min_frame > 0.0f ? static_cast<u32>(visible_min_frame) : 0u;
-		const u32  last_frame		 = math::min(panel._timeline_frame_count - 1u, visible_max_frame > 0.0f ? static_cast<u32>(visible_max_frame) + 1u : 0u);
-		const auto keyframe_begin	 = panel._timeline_keyframes.begin() + row.keyframe_start;
-		const auto keyframe_end		 = keyframe_begin + row.keyframe_count;
-		auto	   keyframe			 = std::lower_bound(keyframe_begin, keyframe_end, first_frame);
+		const ui::vg_convex_paint_t active_key_paint{
+			.fill_color_a = theme.color_accent_green,
+			.fill_color_b = theme.color_accent_green,
+			.aa_thickness = theme.aa_thickness * scale,
+		};
+		auto keyframe = std::lower_bound(keyframe_begin, keyframe_end, first_frame);
 
 		for (; keyframe != keyframe_end && *keyframe <= last_frame; ++keyframe)
 		{
-			const u32 frame = *keyframe;
-			const f32 x		= out.pos.x + (ANIMATION_VIEWER_TIMELINE_PADDING + static_cast<f32>(frame) * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME) * scale;
+			const u32  frame	 = *keyframe;
+			const bool at_cursor = frame == panel._timeline_cursor_frame;
+			const f32  key_size	 = at_cursor ? base_key_size + 0.75f * scale : base_key_size;
+			const f32  x		 = out.pos.x + (ANIMATION_VIEWER_TIMELINE_PADDING + static_cast<f32>(frame) * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME) * scale;
 
 			const vec2f_t path[4] = {
 				{x, center_y - key_size},
@@ -1409,28 +1567,56 @@ namespace sfg
 				{x, center_y + key_size},
 				{x - key_size, center_y},
 			};
-			canvas.add_convex({path, 4}, key_paint, state, draw_order);
+			canvas.add_convex({path, 4}, at_cursor ? active_key_paint : key_paint, state, draw_order);
 		}
 	}
 
 	void editor_panel_animation_t::draw_timeline_cursor_body(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
 	{
-		const editor_panel_animation_t& panel	= *static_cast<editor_panel_animation_t*>(user_data);
-		const ui::layout_tree_t&		tree	= panel._ui->get_tree();
-		const ui::layout_out_t&			out		= tree.out(id);
-		const ui::layout_in_t&			body_in = tree.in_const(panel._left_pane_bottom_right_body);
-		const editor_theme_t&			theme	= editor_theme_t::get();
-		const f32						scale	= ui::get_valid_scale(panel._ui->get_ui_scale());
-		const f32						x		= out.pos.x + (ANIMATION_VIEWER_TIMELINE_PADDING + panel._cursor_time * ANIMATION_VIEWER_TIMELINE_FRAME_RATE * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME + body_in.scroll_offset.x) * scale;
-		const ui::vg_line_paint_t		line_paint{
+		const editor_panel_animation_t& panel	   = *static_cast<editor_panel_animation_t*>(user_data);
+		const ui::layout_tree_t&		tree	   = panel._ui->get_tree();
+		const ui::layout_out_t&			out		   = tree.out(id);
+		const ui::layout_in_t&			body_in	   = tree.in_const(panel._left_pane_bottom_right_body);
+		const editor_theme_t&			theme	   = editor_theme_t::get();
+		const f32						scale	   = ui::get_valid_scale(panel._ui->get_ui_scale());
+		const u32						draw_order = tree.draw_order_const(id);
+		ui::ui_render_state_t			state	   = {};
+		state.pipeline							   = paint.get_pipelines().default_pipeline;
+
+		canvas.push_clip(out.clip, ui::clip_mode_e::scissor_rect);
+
+		const f32 clip_end_x = out.pos.x + (ANIMATION_VIEWER_TIMELINE_PADDING + static_cast<f32>(panel._timeline_frame_count - 1u) * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME + body_in.scroll_offset.x) * scale;
+
+		if (clip_end_x < out.pos.x + out.size.x)
+		{
+			const vec4f_t dim_color = {0.0f, 0.0f, 0.0f, 0.35f};
+
+			canvas.add_rect({clip_end_x, out.pos.y}, out.pos + out.size, {.fill_color_a = dim_color, .fill_color_b = dim_color}, state, draw_order);
+			canvas.add_line({clip_end_x, out.pos.y}, {clip_end_x, out.pos.y + out.size.y}, {.color = theme.color_outline_light, .thickness = scale}, state, draw_order);
+		}
+
+		if (panel._selected_event != UINT32_MAX && panel._selected_event < panel._events.size())
+		{
+			const f32 event_x	  = out.pos.x + (ANIMATION_VIEWER_TIMELINE_PADDING + panel._events[panel._selected_event].time * ANIMATION_VIEWER_TIMELINE_FRAME_RATE * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME + body_in.scroll_offset.x) * scale;
+			vec4f_t	  guide_color = theme.color_accent0_light;
+			guide_color.w		  = 0.45f;
+
+			canvas.add_line({event_x, out.pos.y}, {event_x, out.pos.y + out.size.y}, {.color = guide_color, .thickness = scale}, state, draw_order);
+		}
+
+		const f32 x			= out.pos.x + (ANIMATION_VIEWER_TIMELINE_PADDING + panel._cursor_time * ANIMATION_VIEWER_TIMELINE_FRAME_RATE * ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME + body_in.scroll_offset.x) * scale;
+		const f32 tint_half = 6.0f * scale;
+
+		canvas.add_rect({x - tint_half, out.pos.y}, {x + tint_half, out.pos.y + out.size.y}, {.fill_color_a = theme.color_playhead_tint, .fill_color_b = theme.color_playhead_tint}, state, draw_order);
+
+		const ui::vg_line_paint_t line_paint{
 			.color		  = theme.color_accent_green,
 			.thickness	  = ANIMATION_VIEWER_TIMELINE_CURSOR_WIDTH * scale,
 			.aa_thickness = theme.aa_thickness * scale,
 		};
-		ui::ui_render_state_t state = {};
-		state.pipeline				= paint.get_pipelines().default_pipeline;
 
-		canvas.add_line({x, out.pos.y}, {x, out.pos.y + out.size.y}, line_paint, state, tree.draw_order_const(id));
+		canvas.add_line({x, out.pos.y}, {x, out.pos.y + out.size.y}, line_paint, state, draw_order);
+		canvas.pop_clip(ui::clip_mode_e::scissor_rect);
 	}
 
 	void editor_panel_animation_t::on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data)
@@ -1562,7 +1748,7 @@ namespace sfg
 		const f32		 available_width = tree.out(panel._left_pane_bottom_right).size.x / scale;
 		const f32		 frame_width	 = tree.out(panel._scrub_seconds_frame).size.x / scale;
 
-		frame_in.pos_value = {math::clamp(cursor_x + ANIMATION_VIEWER_TIMELINE_CURSOR_HEAD_WIDTH, 0.0f, math::max(0.0f, available_width - frame_width)), theme.item_area_height + theme.item_spacing};
+		frame_in.pos_value = {math::clamp(cursor_x + ANIMATION_VIEWER_TIMELINE_CURSOR_HEAD_WIDTH, 0.0f, math::max(0.0f, available_width - frame_width)), ANIMATION_VIEWER_TIMELINE_HEADER_HEIGHT + theme.item_spacing};
 
 		if (!panel._is_playing || panel._display_entity == NULL_ENTITY_ID)
 			return;
@@ -1578,6 +1764,7 @@ namespace sfg
 
 		panel.set_timeline_cursor_frame(static_cast<u32>(math::clamp(frame, 0.0f, static_cast<f32>(panel._timeline_frame_count - 1u))));
 		panel._cursor_time = system_animation_player->sample_time;
+		panel.update_timecode_label();
 	}
 
 	void editor_panel_animation_t::on_play_pressed(bool toggled, void* user_data)
@@ -1683,20 +1870,8 @@ namespace sfg
 
 	void editor_panel_animation_t::refresh_event_selection()
 	{
-		const editor_theme_t& theme = editor_theme_t::get();
-
-		for (const event_item_t* item : _event_items)
-		{
-			_ui->get_paint().set_rect(item->fold.get_root(),
-									  {
-										  .fill_color_a		 = theme.color_frame,
-										  .fill_color_b		 = theme.color_frame,
-										  .outline_color	 = item->index == _selected_event ? theme.color_accent1 : theme.color_frame,
-										  .rounding			 = theme.item_rounding,
-										  .outline_thickness = theme.border_thickness,
-										  .rounding_segs	 = 4,
-									  });
-		}
+		for (event_item_t* item : _event_items)
+			item->fold.set_card_selected(item->index == _selected_event);
 	}
 
 	void editor_panel_animation_t::refresh_event_fields()
@@ -1705,36 +1880,48 @@ namespace sfg
 		_event_expanded.resize(_events.size(), false);
 		_event_items.reserve(_events.size());
 
-		ui::layout_tree_t&	  tree	= _ui->get_tree();
-		const editor_theme_t& theme = editor_theme_t::get();
+		ui::layout_tree_t& tree			  = _ui->get_tree();
+		char			   count_text[16] = {};
+
+		std::snprintf(count_text, sizeof(count_text), "%zu", _events.size());
+		_events_fold.set_badge_text(count_text);
 
 		for (u32 index = 0; index < _events.size(); ++index)
 		{
-			event_item_t* item												 = new event_item_t{};
-			char		  label[sizeof(item->data.name) + sizeof("Event: ")] = {};
+			event_item_t* item			 = new event_item_t{};
+			char		  badge_text[32] = {};
 
 			item->owner = this;
 			item->index = index;
 			item->data	= _events[index];
-			std::snprintf(label, sizeof(label), "Event: %s", item->data.name);
+
+			const char* event_name = item->data.name[0] != '\0' ? item->data.name : "Event";
+
+			std::snprintf(badge_text, sizeof(badge_text), "%.2fs", item->data.time);
+
 			item->fold.init(*_ui,
 							_event_list,
 							{
-								.label			  = label,
-								.on_pressed		  = on_event_pressed,
-								.on_fold_changed  = on_event_fold_changed,
-								.user_data		  = item,
-								.folded			  = !_event_expanded[index],
-								.remove_button	  = true,
-								.background_frame = true,
+								.label				 = event_name,
+								.badge				 = badge_text,
+								.on_pressed			 = on_event_pressed,
+								.on_fold_changed	 = on_event_fold_changed,
+								.user_data			 = item,
+								.folded				 = !_event_expanded[index],
+								.remove_button		 = true,
+								.card_style			 = true,
+								.card_selected		 = index == _selected_event,
+								.card_accent_diamond = true,
+								.badge_pill			 = true,
 							});
+
 			_ui->get_input().set_listener(item->fold.get_remove_button(), {.on_click = on_event_remove_pressed, .user_data = item});
 
 			ui::layout_in_t& body_in = tree.in(item->fold.get_body());
 			void*			 object	 = &item->data;
 
 			body_in.child_spacing = 0.0f;
-			body_in.child_margins = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
+			body_in.child_margins = {0.0f, 0.0f, 0.0f, 0.0f};
 			item->reflection.init(*_ui,
 								  item->fold.get_body(),
 								  {
@@ -1866,9 +2053,10 @@ namespace sfg
 
 		const f32 scale			   = ui::get_valid_scale(_ui->get_ui_scale());
 		const f32 scroll		   = tree.in_const(_left_pane_bottom_right_body).scroll_offset.x;
-		const f32 center_y		   = out.pos.y + out.size.y * 0.5f;
+		const f32 ruler_bottom	   = out.pos.y + ANIMATION_VIEWER_TIMELINE_RULER_HEIGHT * scale;
+		const f32 center_y		   = ruler_bottom + (out.pos.y + out.size.y - ruler_bottom) * 0.5f;
 		u32		  nearest		   = UINT32_MAX;
-		f32		  nearest_distance = (ANIMATION_VIEWER_EVENT_SIZE + 2.0f) * scale;
+		f32		  nearest_distance = (ANIMATION_VIEWER_EVENT_SIZE + 3.0f) * scale;
 
 		for (u32 index = 0; index < _events.size(); ++index)
 		{
@@ -1962,10 +2150,12 @@ namespace sfg
 
 		panel._events[item.index] = item.data;
 
-		char label[sizeof(item.data.name) + sizeof("Event: ")] = {};
+		const char* event_name	   = item.data.name[0] != '\0' ? item.data.name : "Event";
+		char		badge_text[32] = {};
 
-		std::snprintf(label, sizeof(label), "Event: %s", item.data.name);
-		item.fold.set_text(label);
+		std::snprintf(badge_text, sizeof(badge_text), "%.2fs", item.data.time);
+		item.fold.set_text(event_name);
+		item.fold.set_badge_text(badge_text);
 	}
 
 	void editor_panel_animation_t::on_event_edit_submitted(void* user_data)

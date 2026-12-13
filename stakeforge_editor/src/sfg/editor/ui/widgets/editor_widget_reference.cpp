@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/popups/editor_popup_resource.hpp"
 #include "editor/ui/widgets/popups/editor_popup_entity.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets/thumbnail/editor_asset_thumbnailer.hpp"
 #include "editor/ui/panels/editor_panel_assets.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
@@ -102,8 +103,8 @@ namespace sfg
 		frame_in.child_clip_mode  = ui::clip_mode_e::cpu_rect;
 
 		refresh_frame();
-		paint.set_hover_color(_frame, theme.color_panel);
-		paint.set_press_color(_frame, theme.color_frame_light);
+		paint.set_hover_color(_frame, theme.color_panel_light1);
+		paint.set_press_color(_frame, theme.color_panel_light);
 		paint.set_focus_color(_frame, theme.color_accent0);
 		paint.set_disabled_color(_frame, theme.color_frame_dark);
 
@@ -118,11 +119,12 @@ namespace sfg
 		ui.set_widget_debug_name(_thumbnail, "reference_thumbnail");
 		tree.attach(_frame, _thumbnail);
 
+		const f32		 thumb_h	  = theme.item_height * 0.75f;
 		ui::layout_in_t& thumbnail_in = tree.in(_thumbnail);
 		thumbnail_in.flags			  = 0;
-		thumbnail_in.size_mode_x	  = ui::axis_mode_e::copy_other;
-		thumbnail_in.size_mode_y	  = ui::axis_mode_e::parent_relative;
-		thumbnail_in.size_value		  = {1.0f, 0.75f};
+		thumbnail_in.size_mode_x	  = ui::axis_mode_e::fixed;
+		thumbnail_in.size_mode_y	  = ui::axis_mode_e::fixed;
+		thumbnail_in.size_value		  = {thumb_h * editor_asset_thumbnailer_t::THUMBNAIL_ASPECT, thumb_h};
 		thumbnail_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
 		thumbnail_in.pos_value.y	  = 0.5f;
 		thumbnail_in.anchor_y		  = ui::anchor_e::center;
@@ -150,7 +152,7 @@ namespace sfg
 		paint.set_text(_label, nullptr, 0, {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 		paint.set_disabled_color(_label, theme.color_text_disabled);
 
-		_show_button = editor_icon_widgets_t::add_naked_icon_button(ui, _root, ICON_EYE, theme.item_height * 0.75f, theme.color_text1, theme.color_accent1, theme.color_accent1_dim, theme.color_text_disabled);
+		_show_button = editor_icon_widgets_t::add_toolbar_icon_button(ui, _root, ICON_EYE, theme.item_height, theme.text_small_px_size);
 		ui.set_widget_debug_name(_show_button, "reference_show_button");
 		ui::listener_bundle_t show_listener = {};
 		show_listener.user_data				= this;
@@ -374,10 +376,10 @@ namespace sfg
 	{
 		const editor_theme_t& theme = editor_theme_t::get();
 		ui::vg_rect_paint_t	  rect	= {};
-		rect.fill_color_a			= theme.color_frame;
-		rect.fill_color_b			= theme.color_frame;
+		rect.fill_color_a			= theme.color_light;
+		rect.fill_color_b			= theme.color_light;
 		rect.rounding				= theme.item_rounding;
-		rect.outline_color			= _accepting_payload ? theme.color_accent1 : theme.color_panel_light;
+		rect.outline_color			= _accepting_payload ? theme.color_accent1 : theme.color_panel_light1;
 		rect.outline_thickness		= theme.outline_thickness;
 		_ui->get_paint().set_rect(_frame, rect);
 	}

@@ -26,8 +26,9 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_operations.hpp"
 #include "editor/ui/panels/editor_panel.hpp"
 #include "editor/ui/widgets/editor_split_border.hpp"
-#include "editor/ui/widgets/editor_widget_reflection.hpp"
 #include "editor/ui/widgets/editor_widget_button.hpp"
+#include "editor/ui/widgets/editor_widget_fold.hpp"
+#include "editor/ui/widgets/editor_widget_reflection.hpp"
 #include "editor/ui/widgets/editor_widget_world_view.hpp"
 #include "editor/ui/widgets/editor_widgets_icon_button.hpp"
 #include "editor/ui/widgets/editor_widgets_scrollbar.hpp"
@@ -135,11 +136,13 @@ namespace sfg
 			ui::widget_id_t			  left_root		 = NULL_WIDGET;
 			ui::widget_id_t			  right_root	 = NULL_WIDGET;
 			ui::widget_id_t			  fold_icon		 = NULL_WIDGET;
+			u32						  joint_index	 = SKELETON_JOINT_NO_PARENT;
 			u32						  first_child	 = SKELETON_JOINT_NO_PARENT;
 			u32						  next_sibling	 = SKELETON_JOINT_NO_PARENT;
 			u32						  depth			 = 0;
 			u32						  keyframe_start = 0;
 			u32						  keyframe_count = 0;
+			bool					  is_alt		 = false;
 		};
 
 		void create_preview_world();
@@ -150,6 +153,8 @@ namespace sfg
 		void refresh_joint_rows();
 		void create_joint_row(u32 joint_index);
 		void update_joint_row_background(u32 joint_index);
+		void refresh_joint_backgrounds();
+		void update_timecode_label();
 		void toggle_joint_fold(u32 joint_index);
 		void select_event(u32 event_index);
 		void refresh_event_fields();
@@ -183,6 +188,8 @@ namespace sfg
 		static void on_reset_pressed(bool toggled, void* user_data);
 		static void on_joint_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
 		static void on_joint_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
+		static void on_joint_focus_gain(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
+		static void on_joint_focus_lose(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
 		static void on_event_pressed(void* user_data);
 		static void on_event_fold_changed(bool folded, void* user_data);
 		static void on_events_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
@@ -200,6 +207,8 @@ namespace sfg
 		static void draw_timeline_cursor_body(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
 	private:
+		editor_widget_fold_t				  _animation_fold				  = {};
+		editor_widget_fold_t				  _events_fold					  = {};
 		editor_widget_button_t				  _add_event_button				  = {};
 		editor_widget_button_t				  _clear_events_button			  = {};
 		editor_scrollbar_t					  _event_scrollbar				  = {};
@@ -242,8 +251,10 @@ namespace sfg
 		ui::widget_id_t						  _timeline_body_content		  = NULL_WIDGET;
 		ui::widget_id_t						  _timeline_cursor_body			  = NULL_WIDGET;
 		ui::widget_id_t						  _right_pane					  = NULL_WIDGET;
+		ui::widget_id_t						  _right_content				  = NULL_WIDGET;
 		ui::widget_id_t						  _event_list					  = NULL_WIDGET;
 		entity_id_t							  _environment_entity			  = NULL_ENTITY_ID;
+		ui::widget_id_t						  _timecode_frame				  = NULL_WIDGET;
 		ui::widget_id_t						  _duration_label				  = NULL_WIDGET;
 		ui::widget_id_t						  _scrub_seconds_frame			  = NULL_WIDGET;
 		ui::widget_id_t						  _scrub_seconds_label			  = NULL_WIDGET;
@@ -265,5 +276,6 @@ namespace sfg
 		bool								  _refresh_event_fields			  = false;
 		bool								  _scrubbing					  = false;
 		bool								  _is_playing					  = false;
+		bool								  _joints_focused				  = false;
 	};
 }

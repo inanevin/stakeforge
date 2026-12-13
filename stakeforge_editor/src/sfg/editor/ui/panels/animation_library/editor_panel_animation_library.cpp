@@ -33,7 +33,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widget_fold.hpp"
 #include "editor/ui/widgets/editor_widget_input_field.hpp"
-#include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_dropdown.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
@@ -177,17 +176,21 @@ namespace sfg
 		ui::layout_in_t& content_in = tree.in(left_content);
 
 		content_in.flow			 = ui::flow_e::column;
+		content_in.child_spacing = theme.item_spacing;
 		content_in.child_margins = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
 		content_in.size_mode_x	 = ui::axis_mode_e::parent_relative;
 		content_in.size_mode_y	 = ui::axis_mode_e::sum_children;
 		content_in.size_value	 = {1.0f, 1.0f};
 
 		_left_scrollbar.init(ui, {.target = _left_pane, .axes = editor_scrollbar_axis_y});
-		editor_misc_widgets_t::make_section_label(ui, left_content, "Animation Library");
 
-		editor_dividers_t::add_divider_hor(ui, left_content, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
+		_library_fold.init(ui, left_content, {.label = "Animation Library", .folded = false});
 
-		const editor_property_row_t skeleton_row   = editor_misc_widgets_t::make_property_row_with_label(ui, left_content, "Skeleton");
+		const ui::widget_id_t library_body	  = _library_fold.get_body();
+		ui::layout_in_t&	  library_body_in = tree.in(library_body);
+		library_body_in.child_spacing		  = 0.0f;
+
+		const editor_property_row_t skeleton_row   = editor_misc_widgets_t::make_property_row_with_label(ui, library_body, "Skeleton");
 		u64*						skeleton_field = &_skeleton_reference_value;
 
 		_skeleton_reference.init(ui,
@@ -199,15 +202,12 @@ namespace sfg
 								 });
 
 		ui::layout_in_t& reference_in = tree.in(_skeleton_reference.get_root());
+		reference_in.size_mode_x	  = ui::axis_mode_e::fill;
+		reference_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+		reference_in.pos_value.y	  = 0.5f;
+		reference_in.anchor_y		  = ui::anchor_e::center;
 
-		reference_in.size_mode_x = ui::axis_mode_e::fill;
-		reference_in.pos_mode_y	 = ui::pos_mode_e::relative_in_parent;
-		reference_in.pos_value.y = 0.5f;
-		reference_in.anchor_y	 = ui::anchor_e::center;
-
-		editor_dividers_t::add_divider_hor(ui, left_content, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
-
-		const editor_property_row_t in_place_row   = editor_misc_widgets_t::make_property_row_with_label(ui, left_content, "In Place");
+		const editor_property_row_t in_place_row   = editor_misc_widgets_t::make_property_row_with_label(ui, library_body, "In Place");
 		u8*							in_place_field = reinterpret_cast<u8*>(&_in_place);
 
 		_in_place_checkbox.init(ui,
@@ -218,29 +218,34 @@ namespace sfg
 								});
 
 		ui::layout_in_t& in_place_in = tree.in(_in_place_checkbox.get_root());
+		in_place_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+		in_place_in.pos_value.y		 = 0.5f;
+		in_place_in.anchor_y		 = ui::anchor_e::center;
 
-		in_place_in.pos_mode_y	= ui::pos_mode_e::relative_in_parent;
-		in_place_in.pos_value.y = 0.5f;
-		in_place_in.anchor_y	= ui::anchor_e::center;
+		editor_misc_widgets_t::apply_alternating_row_backgrounds(ui, library_body);
 
 		tree.in(_skeleton_reference.get_root()).flags |= ui::wf_disabled;
 
-		editor_misc_widgets_t::make_section_label(ui, left_content, "Layers");
+		_layers_fold.init(ui, left_content, {.label = "Layers", .badge = "0", .folded = false, .badge_pill = false});
+
+		const ui::widget_id_t layers_body	 = _layers_fold.get_body();
+		ui::layout_in_t&	  layers_body_in = tree.in(layers_body);
+		layers_body_in.child_spacing		 = theme.item_spacing;
+		layers_body_in.child_margins		 = {theme.margin_vertical, 0.0f, 0.0f, 0.0f};
 
 		const ui::widget_id_t layer_actions = ui.allocate_widget();
-
-		tree.attach(left_content, layer_actions);
+		tree.attach(layers_body, layer_actions);
 		ui.set_widget_debug_name(layer_actions, "animation_library_layer_actions");
 
 		ui::layout_in_t& actions_in = tree.in(layer_actions);
+		actions_in.flow				= ui::flow_e::row;
+		actions_in.size_mode_x		= ui::axis_mode_e::parent_relative;
+		actions_in.size_mode_y		= ui::axis_mode_e::fixed;
+		actions_in.size_value		= {1.0f, theme.action_button_height};
+		actions_in.child_spacing	= theme.item_spacing;
 
-		actions_in.flow			 = ui::flow_e::row;
-		actions_in.size_mode_x	 = ui::axis_mode_e::parent_relative;
-		actions_in.size_mode_y	 = ui::axis_mode_e::fixed;
-		actions_in.size_value	 = {1.0f, theme.item_height};
-		actions_in.child_spacing = theme.item_spacing;
-		_add_layer_button.init(ui, layer_actions, {.text = "Add Layer"});
-		_clear_layers_button.init(ui, layer_actions, {.text = "Clear All"});
+		_add_layer_button.init(ui, layer_actions, {.text = "Add Layer", .height = theme.action_button_height, .style = editor_widget_button_style_e::accent_subtle});
+		_clear_layers_button.init(ui, layer_actions, {.text = "Clear All", .height = theme.action_button_height, .style = editor_widget_button_style_e::normal});
 
 		for (const ui::widget_id_t button : {_add_layer_button.get_root(), _clear_layers_button.get_root()})
 		{
@@ -250,19 +255,17 @@ namespace sfg
 
 		ui.get_input().set_listener(_add_layer_button.get_root(), {.on_click = on_layer_add_pressed, .user_data = this});
 		ui.get_input().set_listener(_clear_layers_button.get_root(), {.on_click = on_layers_clear_pressed, .user_data = this});
-		editor_misc_widgets_t::add_spacer(ui, left_content, {0.0f, theme.item_spacing});
 
 		_layer_list = ui.allocate_widget();
-		tree.attach(left_content, _layer_list);
+		tree.attach(layers_body, _layer_list);
 		ui.set_widget_debug_name(_layer_list, "animation_library_layers");
 
 		ui::layout_in_t& layers_in = tree.in(_layer_list);
-
-		layers_in.flow			= ui::flow_e::column;
-		layers_in.size_mode_x	= ui::axis_mode_e::parent_relative;
-		layers_in.size_mode_y	= ui::axis_mode_e::sum_children;
-		layers_in.size_value	= {1.0f, 1.0f};
-		layers_in.child_spacing = theme.item_spacing;
+		layers_in.flow			   = ui::flow_e::column;
+		layers_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+		layers_in.size_mode_y	   = ui::axis_mode_e::sum_children;
+		layers_in.size_value	   = {1.0f, 1.0f};
+		layers_in.child_spacing	   = theme.item_spacing;
 		layers_in.flags |= ui::wf_disabled;
 
 		_right_content = ui.allocate_widget();
@@ -270,15 +273,20 @@ namespace sfg
 		tree.draw_order(_right_content) = tree.draw_order_const(_right_pane) + 1;
 
 		ui::layout_in_t& states_in = tree.in(_right_content);
+		states_in.flow			   = ui::flow_e::column;
+		states_in.child_margins	   = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
+		states_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+		states_in.size_mode_y	   = ui::axis_mode_e::sum_children;
+		states_in.size_value	   = {1.0f, 1.0f};
 
-		states_in.flow			= ui::flow_e::column;
-		states_in.child_margins = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
-		states_in.size_mode_x	= ui::axis_mode_e::parent_relative;
-		states_in.size_mode_y	= ui::axis_mode_e::sum_children;
-		states_in.size_value	= {1.0f, 1.0f};
+		_states_fold.init(ui, _right_content, {.label = "States", .badge = "0", .folded = false, .badge_pill = false});
 
-		editor_misc_widgets_t::make_section_label(ui, _right_content, "States");
-		_states_widget->init(ui, _right_content, *this);
+		const ui::widget_id_t states_body	 = _states_fold.get_body();
+		ui::layout_in_t&	  states_body_in = tree.in(states_body);
+		states_body_in.child_spacing		 = theme.item_spacing;
+		states_body_in.child_margins		 = {theme.margin_vertical, 0.0f, 0.0f, 0.0f};
+
+		_states_widget->init(ui, states_body, *this);
 		_right_scrollbar.init(ui, {.target = _right_pane, .axes = editor_scrollbar_axis_y});
 		ui.set_pre_layout_tick(_root, on_refresh_tick, this);
 
@@ -344,6 +352,7 @@ namespace sfg
 
 		_add_layer_button.uninit();
 		_clear_layers_button.uninit();
+		_layers_fold.uninit();
 		_left_scrollbar.uninit();
 
 		editor_command_system_t::get().clear_user_data(this);
@@ -351,6 +360,8 @@ namespace sfg
 
 		_skeleton_reference.uninit();
 		_in_place_checkbox.uninit();
+		_library_fold.uninit();
+		_states_fold.uninit();
 		_right_scrollbar.uninit();
 		_world_view.uninit();
 		_left_split_border.uninit();
@@ -717,46 +728,45 @@ namespace sfg
 	{
 		clear_layer_controls();
 
-		ui::layout_tree_t&				tree  = _ui->get_tree();
-		const editor_theme_t&			theme = editor_theme_t::get();
-		const editor_widget_callbacks_t callbacks{.edit_begin = on_edit_begin, .edit_submitted = on_edit_submitted, .user_data = this};
+		ui::layout_tree_t&				tree = _ui->get_tree();
+		const editor_widget_callbacks_t callbacks{.edit_begin = on_edit_begin, .edited = on_layer_edited, .edit_submitted = on_edit_submitted, .user_data = this};
+		char							count_text[16] = {};
+
+		std::snprintf(count_text, sizeof(count_text), "%zu", _library.layer_count);
+		_layers_fold.set_badge_text(count_text);
 
 		for (u32 i = 0; i < _library.layer_count; ++i)
 		{
-			animation_library_layer_def_t& layer	= _library.layers[i];
-			layer_controls_t&			   controls = _layer_controls[i];
+			animation_library_layer_def_t& layer		   = _library.layers[i];
+			layer_controls_t&			   controls		   = _layer_controls[i];
+			const char*					   layer_name	   = layer.name[0] != '\0' ? layer.name : "Layer";
+			char						   weight_text[16] = {};
 
 			controls.panel = this;
 			controls.index = i;
+			std::snprintf(weight_text, sizeof(weight_text), "%.2f", layer.weight);
 
-			char label[sizeof(layer.name) + sizeof("Layer: ")] = {};
-
-			std::snprintf(label, sizeof(label), "Layer: %s", layer.name);
 			controls.fold.init(*_ui,
 							   _layer_list,
 							   {
-								   .background =
-									   {
-										   .fill_color_a  = theme.color_frame,
-										   .fill_color_b  = theme.color_frame,
-										   .rounding	  = theme.item_rounding,
-										   .rounding_segs = 4,
-									   },
-								   .label			 = label,
-								   .on_pressed		 = on_layer_pressed,
-								   .on_fold_changed	 = on_layer_fold_changed,
-								   .user_data		 = &controls,
-								   .folded			 = !_layer_expanded[i],
-								   .remove_button	 = true,
-								   .background_frame = true,
+								   .label			= layer_name,
+								   .badge			= weight_text,
+								   .on_pressed		= on_layer_pressed,
+								   .on_fold_changed = on_layer_fold_changed,
+								   .user_data		= &controls,
+								   .folded			= !_layer_expanded[i],
+								   .remove_button	= true,
+								   .card_style		= true,
+								   .card_selected	= i == _selected_layer,
+								   .badge_pill		= true,
 							   });
+
 			_ui->set_widget_debug_name(controls.fold.get_root(), "animation_library_layer");
 
 			const ui::widget_id_t body = controls.fold.get_body();
 			ui::layout_in_t&	  in   = tree.in(body);
-
-			in.child_spacing = 0.0f;
-			in.child_margins = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
+			in.child_spacing		   = 0.0f;
+			in.child_margins		   = {0.0f, 0.0f, 0.0f, 0.0f};
 
 			const editor_property_row_t name_row = editor_misc_widgets_t::make_property_row_with_label(*_ui, body, "Name");
 			u8*							name	 = reinterpret_cast<u8*>(layer.name);
@@ -795,6 +805,8 @@ namespace sfg
 								   .pos_y	   = editor_dropdown_pos_y_e::center,
 							   });
 
+			editor_misc_widgets_t::apply_alternating_row_backgrounds(*_ui, body);
+
 			_ui->get_input().set_listener(controls.fold.get_remove_button(), {.on_click = on_layer_remove_pressed, .user_data = &controls});
 
 			if (_library.layer_count == 1)
@@ -806,11 +818,10 @@ namespace sfg
 			for (const ui::widget_id_t widget : {controls.name.get_root(), controls.weight.get_root()})
 			{
 				ui::layout_in_t& control_in = tree.in(widget);
-
-				control_in.size_mode_x = ui::axis_mode_e::fill;
-				control_in.pos_mode_y  = ui::pos_mode_e::relative_in_parent;
-				control_in.pos_value.y = 0.5f;
-				control_in.anchor_y	   = ui::anchor_e::center;
+				control_in.size_mode_x		= ui::axis_mode_e::fill;
+				control_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
+				control_in.pos_value.y		= 0.5f;
+				control_in.anchor_y			= ui::anchor_e::center;
 			}
 
 			++_layer_control_count;
@@ -822,20 +833,8 @@ namespace sfg
 
 	void editor_panel_animation_library_t::refresh_layer_selection()
 	{
-		const editor_theme_t& theme = editor_theme_t::get();
-
 		for (u32 i = 0; i < _layer_control_count; ++i)
-		{
-			_ui->get_paint().set_rect(_layer_controls[i].fold.get_root(),
-									  {
-										  .fill_color_a		 = theme.color_frame,
-										  .fill_color_b		 = theme.color_frame,
-										  .outline_color	 = i == _selected_layer ? theme.color_accent1 : theme.color_frame,
-										  .rounding			 = theme.item_rounding,
-										  .outline_thickness = theme.border_thickness,
-										  .rounding_segs	 = 4,
-									  });
-		}
+			_layer_controls[i].fold.set_card_selected(i == _selected_layer);
 	}
 
 	void editor_panel_animation_library_t::finish_edit()
@@ -851,20 +850,31 @@ namespace sfg
 		editor_command_animation_library_edit_t::begin(panel);
 	}
 
+	void editor_panel_animation_library_t::on_layer_edited(void* user_data)
+	{
+		editor_panel_animation_library_t& panel = *static_cast<editor_panel_animation_library_t*>(user_data);
+
+		for (u32 i = 0; i < panel._layer_control_count; ++i)
+		{
+			const animation_library_layer_def_t& layer			 = panel._library.layers[i];
+			const char*							 layer_name		 = layer.name[0] != '\0' ? layer.name : "Layer";
+			char								 weight_text[16] = {};
+
+			std::snprintf(weight_text, sizeof(weight_text), "%.2f", layer.weight);
+			panel._layer_controls[i].fold.set_text(layer_name);
+			panel._layer_controls[i].fold.set_badge_text(weight_text);
+		}
+	}
+
 	void editor_panel_animation_library_t::on_edit_submitted(void* user_data)
 	{
 		editor_panel_animation_library_t& panel = *static_cast<editor_panel_animation_library_t*>(user_data);
 
 		panel.finish_edit();
+		on_layer_edited(user_data);
 
-		for (u32 i = 0; i < panel._layer_control_count; ++i)
-		{
-			const animation_library_layer_def_t& layer										   = panel._library.layers[i];
-			char								 label[sizeof(layer.name) + sizeof("Layer: ")] = {};
-
-			std::snprintf(label, sizeof(label), "Layer: %s", layer.name);
-			panel._layer_controls[i].fold.set_text(label);
-		}
+		if (panel._selected_layer < panel._library.layer_count)
+			panel._states_widget->refresh_values();
 	}
 
 	void editor_panel_animation_library_t::on_layer_pressed(void* user_data)

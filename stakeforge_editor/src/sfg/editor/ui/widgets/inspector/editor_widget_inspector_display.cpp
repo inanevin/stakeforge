@@ -115,6 +115,12 @@ namespace sfg
 			delete _add_component_button;
 			_add_component_button = nullptr;
 		}
+
+		if (_add_component_row != NULL_WIDGET)
+		{
+			_ui->deallocate_widget(_add_component_row);
+			_add_component_row = NULL_WIDGET;
+		}
 		for (component_display_t& display : _component_displays)
 		{
 			display.reflect->uninit();

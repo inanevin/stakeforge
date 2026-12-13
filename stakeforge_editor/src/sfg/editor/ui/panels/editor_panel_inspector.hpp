@@ -119,7 +119,7 @@ namespace sfg
 		void				   set_display_curve(span_t<const sid_t> curves);
 		void				   set_display_physical_material(span_t<const sid_t> physical_materials);
 		void				   set_display_audio(sid_t audio);
-		void				   set_display_texture(sid_t texture);
+		void				   set_display_texture(span_t<const sid_t> textures);
 		void				   set_display_mesh(span_t<const sid_t> meshes);
 		void				   set_display_collision_mesh(span_t<const sid_t> collision_meshes);
 		void				   set_display_cubemap(span_t<const sid_t> cubemaps);
@@ -160,7 +160,7 @@ namespace sfg
 		vector_t<sid_t>							 _mesh_ids				   = {};
 		vector_t<sid_t>							 _collision_mesh_ids	   = {};
 		vector_t<sid_t>							 _cubemap_ids			   = {};
-		sid_t									 _texture_id			   = 0;
+		vector_t<sid_t>							 _texture_ids			   = {};
 		sid_t									 _audio_id				   = 0;
 		editor_command_listener_handle_t		 _command_listener		   = {};
 		editor_asset_action_listener_handle_t	 _asset_action_listener	   = {};

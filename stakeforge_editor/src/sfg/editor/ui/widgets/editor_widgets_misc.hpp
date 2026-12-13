@@ -85,6 +85,7 @@ namespace sfg
 		static ui::widget_id_t				make_section_label(ui::ui_context& ui, ui::widget_id_t parent, const char* text);
 		static void							apply_alternating_row_backgrounds(ui::ui_context& ui, ui::widget_id_t parent);
 		static void							set_tree_row_background(ui::ui_context& ui, ui::widget_id_t row, editor_tree_row_style_e style);
+		static void							set_tree_fold_icon(ui::ui_context& ui, ui::widget_id_t icon_text, bool has_children, bool expanded, const vec4f_t& color);
 		static editor_property_row_t		make_property_row(ui::ui_context& ui, ui::widget_id_t parent, f32 indentation = 0.0f);
 		static editor_property_row_t		make_property_row_with_label(ui::ui_context& ui, ui::widget_id_t parent, const char* label, bool sub_item = false, bool remove_button = false, f32 indentation = 0.0f);
 		static ui::widget_id_t				make_property_value_label(ui::ui_context& ui, ui::widget_id_t parent);

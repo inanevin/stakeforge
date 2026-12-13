@@ -57,10 +57,12 @@ namespace sfg
 
 	editor_thumbnail_render_service_config_t editor_thumbnail_render_service_config_t::make_default()
 	{
+		const vec2u16_t thumb_size(editor_asset_thumbnailer_t::THUMBNAIL_WIDTH, editor_asset_thumbnailer_t::THUMBNAIL_HEIGHT);
+
 		return {
 			.render_context =
 				{
-					.size		   = vec2u16_t(256, 256),
+					.size		   = thumb_size,
 					.entity_max	   = 1024,
 					.mesh_draw_max = 4096,
 					.material_max  = 1024,
@@ -81,9 +83,9 @@ namespace sfg
 						{
 							.page_size = 4 * 1024,
 						},
-					.render_resolution = vec2u16_t(256, 256),
+					.render_resolution = thumb_size,
 				},
-			.render_resolution				   = vec2u16_t(256, 256),
+			.render_resolution				   = thumb_size,
 			.world_pool_initial_capacity	   = 16,
 			.world_pool_max_count			   = 64,
 			.request_initial_capacity		   = 256,

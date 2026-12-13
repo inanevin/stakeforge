@@ -102,6 +102,7 @@ namespace sfg
 		editor_world_handle_t				_edit_world			 = {};
 		vec2u16_t							_last_resize_request = vec2u16_t::zero;
 		ui::widget_id_t						_root				 = NULL_WIDGET;
+		ui::widget_id_t						_container			 = NULL_WIDGET;
 		ui::widget_id_t						_world_view			 = NULL_WIDGET;
 		ui::widget_id_t						_world_axes			 = NULL_WIDGET;
 		ui::widget_id_t						_axis_frames[6]		 = {NULL_WIDGET, NULL_WIDGET, NULL_WIDGET, NULL_WIDGET, NULL_WIDGET, NULL_WIDGET};

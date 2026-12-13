@@ -28,7 +28,9 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
+	class paint_layer_t;
 	class ui_context;
+	class vg_canvas_t;
 	enum class mouse_button_e : u8;
 }
 
@@ -39,6 +41,7 @@ namespace sfg
 		ui::vg_rect_paint_t background						  = {};
 		const char*			label							  = nullptr;
 		const char*			icon							  = nullptr;
+		const char*			badge							  = nullptr;
 		void (*on_pressed)(void* user_data)					  = nullptr;
 		void (*on_fold_changed)(bool folded, void* user_data) = nullptr;
 		void* user_data										  = nullptr;
@@ -47,6 +50,11 @@ namespace sfg
 		bool  settings_button								  = false;
 		bool  background_frame								  = false;
 		bool  header_frame									  = true;
+		bool  card_style									  = false;
+		bool  card_selected									  = false;
+		bool  card_nested									  = false;
+		bool  card_accent_diamond							  = false;
+		bool  badge_pill									  = true;
 	};
 
 	class SFG_EDITOR_API editor_widget_fold_t final
@@ -61,10 +69,17 @@ namespace sfg
 		void uninit();
 		void set_fold(bool folded);
 		void set_text(const char* text);
+		void set_badge_text(const char* text);
+		void set_card_selected(bool selected);
 
 		inline ui::widget_id_t get_root() const
 		{
 			return _root;
+		}
+
+		inline ui::widget_id_t get_header() const
+		{
+			return _header;
 		}
 
 		inline ui::widget_id_t get_body() const
@@ -89,7 +104,11 @@ namespace sfg
 
 	private:
 		void refresh();
+		void refresh_card_style();
+		void refresh_badge_style();
 
+		static void draw_card_root(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
+		static void draw_card_diamond(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 		static void on_header_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_background_press(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 
@@ -101,10 +120,17 @@ namespace sfg
 		ui::widget_id_t _root								   = NULL_WIDGET;
 		ui::widget_id_t _header								   = NULL_WIDGET;
 		ui::widget_id_t _icon								   = NULL_WIDGET;
+		ui::widget_id_t _diamond							   = NULL_WIDGET;
 		ui::widget_id_t _label								   = NULL_WIDGET;
+		ui::widget_id_t _badge_frame						   = NULL_WIDGET;
+		ui::widget_id_t _badge_label						   = NULL_WIDGET;
 		ui::widget_id_t _body								   = NULL_WIDGET;
 		ui::widget_id_t _settings_button					   = NULL_WIDGET;
 		ui::widget_id_t _remove_button						   = NULL_WIDGET;
 		bool			_folded								   = false;
+		bool			_card_style							   = false;
+		bool			_card_selected						   = false;
+		bool			_card_nested						   = false;
+		bool			_badge_pill							   = true;
 	};
 }

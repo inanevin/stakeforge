@@ -34,7 +34,6 @@ namespace sfg
 			const editor_theme_t& theme = editor_theme_t::get();
 			ui::vg_rect_paint_t	  rect	= {};
 			rect.outline_thickness		= theme.outline_thickness;
-			rect.rounding_segs			= 4;
 
 			switch (style)
 			{
@@ -42,18 +41,25 @@ namespace sfg
 				rect.fill_color_a  = theme.color_button_accent_bg;
 				rect.fill_color_b  = theme.color_button_accent_bg;
 				rect.outline_color = theme.color_button_accent_outline;
-				rect.rounding	   = 4.0f;
 				paint.set_rect(id, rect);
 				paint.set_hover_color(id, theme.color_button_accent_hover);
 				paint.set_press_color(id, theme.color_button_accent_press);
 				paint.set_focus_color(id, theme.color_accent0_light);
+				break;
+			case editor_widget_button_style_e::accent_warm:
+				rect.fill_color_a  = theme.color_icon_btn_accent_bg;
+				rect.fill_color_b  = theme.color_icon_btn_accent_bg;
+				rect.outline_color = theme.color_icon_btn_accent_border;
+				paint.set_rect(id, rect);
+				paint.set_hover_color(id, theme.color_icon_btn_accent_hover);
+				paint.set_press_color(id, theme.color_accent2_dark);
+				paint.set_focus_color(id, theme.color_accent2);
 				break;
 			case editor_widget_button_style_e::primary:
 				rect.fill_color_a  = theme.color_button_primary_a;
 				rect.fill_color_b  = theme.color_button_primary_b;
 				rect.outline_color = theme.color_button_primary_outline;
 				rect.gradient	   = ui::vg_gradient_e::vertical;
-				rect.rounding	   = 3.0f;
 				paint.set_rect(id, rect);
 				paint.set_hover_color(id, theme.color_button_primary_hover);
 				paint.set_press_color(id, theme.color_button_primary_press);
@@ -63,7 +69,6 @@ namespace sfg
 				rect.fill_color_a  = theme.color_panel_light1;
 				rect.fill_color_b  = theme.color_panel_light;
 				rect.outline_color = theme.color_outline_light;
-				rect.rounding	   = theme.item_rounding;
 				paint.set_rect(id, rect);
 				paint.set_hover_color(id, theme.color_panel_light2);
 				paint.set_press_color(id, theme.color_panel);
@@ -76,7 +81,7 @@ namespace sfg
 		{
 			const editor_theme_t& theme		  = editor_theme_t::get();
 			const sid_t			  font		  = style == editor_widget_button_style_e::normal ? theme.font_default : theme.font_title_bold;
-			const vec4f_t&		  default_col = style == editor_widget_button_style_e::accent_subtle ? theme.color_button_accent_text : theme.color_text0;
+			const vec4f_t&		  default_col = style == editor_widget_button_style_e::accent_subtle ? theme.color_button_accent_text : (style == editor_widget_button_style_e::accent_warm ? theme.color_button_warm_text : theme.color_text0);
 
 			ui.get_paint().set_text(
 				id, ui.widget_text(id), ui.widget_text_len(id), {.font = font, .color = color.w == 0.0f ? default_col : color, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});

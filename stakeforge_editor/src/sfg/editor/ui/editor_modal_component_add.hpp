@@ -54,7 +54,6 @@ namespace sfg
 			sid_t			type		= 0;
 			char			icon[8]		= {};
 			ui::widget_id_t row			= NULL_WIDGET;
-			ui::widget_id_t icon_box	= NULL_WIDGET;
 		};
 
 		void		init(ui::ui_context& ui, ui::widget_id_t parent);

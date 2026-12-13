@@ -123,6 +123,20 @@ namespace sfg
 
 	void editor_widget_inspector_t::create_add_component_button()
 	{
+		const editor_theme_t& theme = editor_theme_t::get();
+		ui::layout_tree_t&	  tree	= _ui->get_tree();
+
+		_add_component_row = _ui->allocate_widget();
+		_ui->set_widget_debug_name(_add_component_row, "inspector_add_component_row");
+		tree.attach(_column, _add_component_row);
+
+		ui::layout_in_t& row_in = tree.in(_add_component_row);
+		row_in.flow				= ui::flow_e::row;
+		row_in.size_mode_x		= ui::axis_mode_e::parent_relative;
+		row_in.size_mode_y		= ui::axis_mode_e::fixed;
+		row_in.size_value		= {1.0f, theme.action_button_height};
+		row_in.child_margins	= {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+
 		_add_component_button = new editor_widget_button_t();
 
 		const editor_widget_button_config_t config{
@@ -130,14 +144,7 @@ namespace sfg
 			.style = editor_widget_button_style_e::accent_subtle,
 		};
 
-		_add_component_button->init(*_ui, _column, config);
-
-		ui::layout_in_t& button_in = _ui->get_tree().in(_add_component_button->get_root());
-		button_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
-		button_in.pos_value.x	   = 0.5f;
-		button_in.anchor_x		   = ui::anchor_e::center;
-		button_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
-		button_in.size_value.x	   = 0.94f;
+		_add_component_button->init(*_ui, _add_component_row, config);
 
 		ui::listener_bundle_t listener = {};
 		listener.user_data			   = this;

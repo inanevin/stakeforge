@@ -134,8 +134,8 @@ namespace sfg
 		_mesh_ids.resize(0);
 		_collision_mesh_ids.resize(0);
 		_cubemap_ids.resize(0);
+		_texture_ids.resize(0);
 
-		_texture_id			   = 0;
 		_audio_id			   = 0;
 		_command_listener	   = {};
 		_asset_action_listener = {};
@@ -161,8 +161,8 @@ namespace sfg
 		_mesh_ids.resize(0);
 		_collision_mesh_ids.resize(0);
 		_cubemap_ids.resize(0);
-		_texture_id = 0;
-		_audio_id	= 0;
+		_texture_ids.resize(0);
+		_audio_id = 0;
 
 		_entity_inspector.set_display_entity(span_t<const entity_id_t>{});
 		_material_editor.set_materials({});
@@ -301,7 +301,7 @@ namespace sfg
 		else if (_display == editor_panel_inspector_display_e::audio)
 			_audio_viewer.set_audio(_audio_id);
 		else if (_display == editor_panel_inspector_display_e::texture)
-			_texture_viewer.set_texture(_texture_id);
+			_texture_viewer.set_textures({.data = _texture_ids.data(), .size = _texture_ids.size()});
 		else if (_display == editor_panel_inspector_display_e::mesh)
 			_mesh_viewer.set_meshes({.data = _mesh_ids.data(), .size = _mesh_ids.size()});
 		else if (_display == editor_panel_inspector_display_e::collision_mesh)
@@ -347,7 +347,7 @@ namespace sfg
 	void editor_panel_inspector_t::clear_preview_viewers(editor_panel_inspector_display_e keep_display)
 	{
 		if (keep_display != editor_panel_inspector_display_e::texture)
-			_texture_viewer.clear_texture();
+			_texture_viewer.clear_textures();
 
 		if (keep_display != editor_panel_inspector_display_e::audio)
 			_audio_viewer.clear_audio();
@@ -439,15 +439,15 @@ namespace sfg
 		reset_scroll_state();
 	}
 
-	void editor_panel_inspector_t::set_display_texture(sid_t texture)
+	void editor_panel_inspector_t::set_display_texture(span_t<const sid_t> textures)
 	{
 		save_entity_scroll_state();
 
 		_display_entities.resize(0);
 		clear_preview_viewers(editor_panel_inspector_display_e::texture);
 
-		_texture_id = texture;
-		_texture_viewer.set_texture(texture);
+		_texture_ids.assign(textures.data, textures.data + textures.size);
+		_texture_viewer.set_textures({.data = _texture_ids.data(), .size = _texture_ids.size()});
 		_display	 = editor_panel_inspector_display_e::texture;
 		_last_source = editor_panel_inspector_source_e::asset;
 
@@ -534,7 +534,7 @@ namespace sfg
 		frame_vector_t<sid_t> selected_meshes			  = {};
 		frame_vector_t<sid_t> selected_collision_meshes	  = {};
 		frame_vector_t<sid_t> selected_cubemaps			  = {};
-		sid_t				  selected_texture			  = 0;
+		frame_vector_t<sid_t> selected_textures			  = {};
 		sid_t				  selected_audio			  = 0;
 		const bool			  has_shaders				  = collect_selected_assets_by_descriptor("shader"_hs, selected_shaders);
 		const bool			  has_materials				  = collect_selected_assets_by_descriptor("material"_hs, selected_materials);
@@ -544,7 +544,7 @@ namespace sfg
 		const bool			  has_meshes				  = collect_selected_assets_by_descriptor("mesh"_hs, selected_meshes);
 		const bool			  has_collision_meshes		  = collect_selected_assets_by_descriptor("physics_collision_mesh"_hs, selected_collision_meshes);
 		const bool			  has_cubemaps				  = collect_selected_assets_by_descriptor("cubemap"_hs, selected_cubemaps);
-		const bool			  has_texture				  = collect_selected_single_asset_by_descriptor("texture"_hs, selected_texture);
+		const bool			  has_textures				  = collect_selected_assets_by_descriptor("texture"_hs, selected_textures);
 		const bool			  has_audio					  = collect_selected_single_asset_by_descriptor("audio"_hs, selected_audio);
 		const bool			  has_entities				  = edit_context != nullptr && !edit_context->get_world().is_null() && selected_entities.size != 0;
 
@@ -567,8 +567,8 @@ namespace sfg
 				set_display_cubemap({.data = selected_cubemaps.data(), .size = selected_cubemaps.size()});
 			else if (has_audio)
 				set_display_audio(selected_audio);
-			else if (has_texture)
-				set_display_texture(selected_texture);
+			else if (has_textures)
+				set_display_texture({.data = selected_textures.data(), .size = selected_textures.size()});
 			else
 				set_display_none();
 		};
@@ -768,6 +768,17 @@ namespace sfg
 					}
 				}
 			}
+			else if (panel._display == editor_panel_inspector_display_e::texture)
+			{
+				for (size_t i = 0; i < asset_ids.size; ++i)
+				{
+					if (std::find(panel._texture_ids.begin(), panel._texture_ids.end(), asset_ids.data[i]) != panel._texture_ids.end())
+					{
+						panel._texture_viewer.refresh_preview();
+						break;
+					}
+				}
+			}
 
 			return;
 		}
@@ -802,7 +813,7 @@ namespace sfg
 				asset_is_displayed = panel._audio_id == asset_id;
 				break;
 			case editor_panel_inspector_display_e::texture:
-				asset_is_displayed = panel._texture_id == asset_id;
+				asset_is_displayed = std::find(panel._texture_ids.begin(), panel._texture_ids.end(), asset_id) != panel._texture_ids.end();
 				break;
 			case editor_panel_inspector_display_e::mesh:
 				asset_is_displayed = std::find(panel._mesh_ids.begin(), panel._mesh_ids.end(), asset_id) != panel._mesh_ids.end();

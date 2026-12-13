@@ -95,4 +95,47 @@ namespace sfg
 
 		return wrapper;
 	}
+
+	ui::widget_id_t editor_icon_widgets_t::add_toolbar_icon_button(ui::ui_context& ui, ui::widget_id_t parent, const char* icon, f32 size, f32 icon_size)
+	{
+		const editor_theme_t& theme = editor_theme_t::get();
+		ui::layout_tree_t&	  tree	= ui.get_tree();
+		ui::paint_layer_t&	  paint = ui.get_paint();
+
+		const ui::widget_id_t wrapper = ui.allocate_widget();
+		tree.attach(parent, wrapper);
+		tree.draw_order(wrapper) = tree.draw_order_const(parent) + 1;
+		ui.set_widget_debug_name(wrapper, "toolbar_icon_button");
+
+		ui::layout_in_t& in = tree.in(wrapper);
+		in.flags			= ui::wf_visible | ui::wf_input;
+		in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
+		in.pos_value.y		= 0.5f;
+		in.anchor_y			= ui::anchor_e::center;
+		in.size_mode_x		= ui::axis_mode_e::fixed;
+		in.size_mode_y		= ui::axis_mode_e::fixed;
+		in.size_value		= {size, size};
+
+		paint.set_rect(wrapper,
+					   {
+						   .fill_color_a	  = theme.color_frame_light,
+						   .fill_color_b	  = theme.color_frame_light,
+						   .outline_color	  = theme.color_outline_light,
+						   .rounding		  = theme.item_rounding,
+						   .outline_thickness = theme.outline_thickness,
+					   });
+
+		paint.set_hover_color(wrapper, theme.color_panel_light);
+		paint.set_press_color(wrapper, theme.color_frame);
+		paint.set_disabled_color(wrapper, theme.color_frame_dark);
+
+		const f32			  resolved_icon_size = icon_size > 0.0f ? icon_size : size * 0.55f;
+		const ui::widget_id_t icon_widget		 = add_icon(ui, wrapper, icon, resolved_icon_size, theme.color_text0);
+		tree.draw_order(icon_widget)			 = tree.draw_order_const(wrapper) + 1;
+
+		paint.set_disabled_color(icon_widget, theme.color_text_disabled);
+		paint.set_state_source(icon_widget, wrapper);
+
+		return wrapper;
+	}
 }

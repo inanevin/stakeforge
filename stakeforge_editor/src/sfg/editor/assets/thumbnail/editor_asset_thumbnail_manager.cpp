@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/thumbnail/editor_asset_thumbnail_manager.hpp"
+#include "editor/assets/thumbnail/editor_asset_thumbnailer.hpp"
 #include "editor/assets/thumbnail/editor_thumbnail_render_service.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/assets/editor_asset_validator.hpp"
@@ -89,7 +90,7 @@ namespace sfg
 
 			const u64 thumb_fingerprint = editor_asset_validator_t::read_cached_fingerprint(cache_path, asset.thumbnail_guid, texture_loader_t::WIRE_VERSION);
 
-			if (thumb_fingerprint != asset.runtime.fingerprint)
+			if (thumb_fingerprint != editor_asset_thumbnailer_t::make_thumbnail_fingerprint(asset.runtime.fingerprint))
 				request_render(asset.guid);
 		}
 	}

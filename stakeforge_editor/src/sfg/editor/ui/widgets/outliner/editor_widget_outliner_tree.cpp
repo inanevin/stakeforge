@@ -392,25 +392,24 @@ namespace sfg
 			fold_icon_in.flags &= ~ui::wf_input;
 		const vec4f_t entity_text_color = item.has_prefab_reference ? theme.color_accent2 : (item.disabled ? theme.color_text_disabled : theme.color_text0);
 		const vec4f_t label_color		= item.type == editor_outliner_item_type_e::folder ? item.color.to_vector() : entity_text_color;
-		const vec4f_t fold_icon_color	= item.type == editor_outliner_item_type_e::entity && item.has_prefab_reference ? theme.color_accent2 : theme.color_text1;
+		const vec4f_t fold_icon_color	= item.type == editor_outliner_item_type_e::entity && item.has_prefab_reference ? theme.color_accent2 : (item.disabled ? theme.color_text_disabled : theme.color_text1);
 
-		const char* icon = item.has_children ? (is_folded ? ICON_DD_RIGHT : ICON_DD_DOWN) : "";
-		_ui->set_widget_text(row.fold_icon_text, icon);
-		paint.set_text(row.fold_icon_text,
-					   _ui->widget_text(row.fold_icon_text),
-					   _ui->widget_text_len(row.fold_icon_text),
-					   {.font = theme.font_icons, .color = fold_icon_color, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		editor_misc_widgets_t::set_tree_fold_icon(*_ui, row.fold_icon_text, item.has_children, !is_folded, fold_icon_color);
 
-		const bool	  is_entity_dot	 = item.type == editor_outliner_item_type_e::entity && !item.has_prefab_reference && item.type_icon == nullptr;
-		const char*	  type_icon		 = item.type == editor_outliner_item_type_e::entity && item.has_prefab_reference ? ICON_CUBE : (is_entity_dot ? ICON_FILLED_CIRCLE : item.type_icon);
-		const f32	  type_icon_size = is_entity_dot ? theme.icon_default_px_size * 0.42f : theme.icon_default_px_size;
-		const vec4f_t type_icon_col	 = is_entity_dot ? (item.disabled ? theme.color_text_disabled : theme.color_text1) : label_color;
+		const char* type_icon	  = item.type == editor_outliner_item_type_e::entity && item.has_prefab_reference ? ICON_CUBE : item.type_icon;
+		const bool	has_type_icon = type_icon != nullptr;
 
-		_ui->set_widget_text(row.type_icon_text, type_icon != nullptr ? type_icon : "");
-		paint.set_text(row.type_icon_text,
-					   _ui->widget_text(row.type_icon_text),
-					   _ui->widget_text_len(row.type_icon_text),
-					   {.font = theme.font_icons, .color = type_icon_col, .point_size = type_icon_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		tree.set_visible(row.type_icon, has_type_icon, false);
+
+		if (has_type_icon)
+		{
+			_ui->set_widget_text(row.type_icon_text, type_icon);
+
+			paint.set_text(row.type_icon_text,
+						   _ui->widget_text(row.type_icon_text),
+						   _ui->widget_text_len(row.type_icon_text),
+						   {.font = theme.font_icons, .color = label_color, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		}
 
 		_ui->set_widget_text(row.label, item.name);
 		paint.set_text(row.label,

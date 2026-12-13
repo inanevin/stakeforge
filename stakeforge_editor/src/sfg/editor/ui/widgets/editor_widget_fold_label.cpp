@@ -123,21 +123,11 @@ namespace sfg
 
 			if (config.button_style == editor_widget_fold_label_button_style_e::container_buttons)
 			{
-				_add_button	  = editor_icon_widgets_t::add_naked_icon_button(ui, _header, ICON_PLUS, theme.item_height * 0.75f, theme.color_text1, theme.color_accent1, theme.color_accent1_dim, theme.color_text_disabled);
-				_reset_button = editor_icon_widgets_t::add_naked_icon_button(ui, _header, ICON_RESET, theme.item_height * 0.75f, theme.color_text1, theme.color_accent1, theme.color_accent1_dim, theme.color_text_disabled);
-
-				tree.draw_order(_add_button)						  = tree.draw_order_const(_header) + 1;
-				tree.draw_order(tree.node(_add_button).first_child)	  = tree.draw_order_const(_add_button);
-				tree.draw_order(_reset_button)						  = tree.draw_order_const(_header) + 1;
-				tree.draw_order(tree.node(_reset_button).first_child) = tree.draw_order_const(_reset_button);
+				_add_button	  = editor_icon_widgets_t::add_toolbar_icon_button(ui, _header, ICON_PLUS, theme.item_height, theme.text_small_px_size);
+				_reset_button = editor_icon_widgets_t::add_toolbar_icon_button(ui, _header, ICON_RESET, theme.item_height, theme.text_small_px_size);
 			}
 			else if (config.button_style == editor_widget_fold_label_button_style_e::container_item_buttons)
-			{
-				_remove_button = editor_icon_widgets_t::add_naked_icon_button(ui, _header, ICON_CROSS, theme.item_height * 0.75f, theme.color_text1, theme.color_accent1, theme.color_accent1_dim, theme.color_text_disabled);
-
-				tree.draw_order(_remove_button)						   = tree.draw_order_const(_header) + 1;
-				tree.draw_order(tree.node(_remove_button).first_child) = tree.draw_order_const(_remove_button);
-			}
+				_remove_button = editor_icon_widgets_t::add_toolbar_icon_button(ui, _header, ICON_CROSS, theme.item_height, theme.text_small_px_size);
 		}
 
 		_body = ui.allocate_widget();

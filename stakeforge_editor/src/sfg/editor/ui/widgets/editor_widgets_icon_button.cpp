@@ -30,10 +30,24 @@ namespace sfg
 {
 	void editor_icon_button_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_icon_button_config_t& config)
 	{
+		const editor_theme_t& theme = editor_theme_t::get();
+
 		_ui		  = &ui;
 		_config	  = config;
 		_toggled  = config.toggled;
 		_disabled = false;
+
+		if (_config.style != editor_icon_button_style_e::custom)
+		{
+			if (_config.size <= 0.0f)
+				_config.size = theme.action_button_height;
+
+			if (_config.icon_size <= 0.0f)
+				_config.icon_size = theme.icon_default_px_size;
+
+			if (_config.rounding <= 0.0f)
+				_config.rounding = theme.item_rounding;
+		}
 
 		ui::layout_tree_t& tree = ui.get_tree();
 
@@ -45,7 +59,7 @@ namespace sfg
 		root_in.flags			 = ui::wf_visible | ui::wf_input;
 		root_in.size_mode_x		 = ui::axis_mode_e::copy_other;
 		root_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		root_in.size_value		 = {config.size, config.size};
+		root_in.size_value		 = {_config.size, _config.size};
 		root_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
 		root_in.pos_value.y		 = 0.5f;
 		root_in.anchor_y		 = ui::anchor_e::center;
@@ -103,6 +117,7 @@ namespace sfg
 		_disabled = disabled;
 
 		ui::layout_in_t& root_in = _ui->get_tree().in(_root);
+
 		if (_disabled)
 			root_in.flags |= ui::wf_disabled;
 		else
@@ -111,29 +126,73 @@ namespace sfg
 		refresh();
 	}
 
+	void editor_icon_button_t::set_style(editor_icon_button_style_e style)
+	{
+		_config.style = style;
+		refresh();
+	}
+
 	void editor_icon_button_t::refresh()
 	{
 		const editor_theme_t& theme = editor_theme_t::get();
 		ui::paint_layer_t&	  paint = _ui->get_paint();
 
+		vec4f_t frame_color			  = _config.frame_color;
+		vec4f_t outline_color		  = _config.outline_color;
+		vec4f_t toggled_frame_color	  = _config.toggled_frame_color;
+		vec4f_t toggled_outline_color = _config.toggled_outline_color;
+		vec4f_t hover_color			  = _config.hover_color;
+		vec4f_t toggled_hover_color	  = _config.toggled_hover_color;
+		vec4f_t press_color			  = _config.press_color;
+		vec4f_t base_icon_color		  = _config.icon_color;
+		vec4f_t toggled_icon_color	  = _config.toggled_icon_color;
+		vec4f_t disabled_color		  = _config.disabled_color;
+
+		if (_config.style == editor_icon_button_style_e::toolbar)
+		{
+			frame_color			  = theme.color_frame_light;
+			outline_color		  = theme.color_outline_light;
+			toggled_frame_color	  = theme.color_panel_light;
+			toggled_outline_color = theme.color_outline_light;
+			hover_color			  = theme.color_panel_light;
+			toggled_hover_color	  = theme.color_panel_light1;
+			press_color			  = theme.color_frame;
+			base_icon_color		  = theme.color_text0;
+			toggled_icon_color	  = theme.color_text0;
+			disabled_color		  = theme.color_text_disabled;
+		}
+		else if (_config.style == editor_icon_button_style_e::toolbar_accent)
+		{
+			frame_color			  = theme.color_icon_btn_accent_bg;
+			outline_color		  = theme.color_icon_btn_accent_border;
+			toggled_frame_color	  = theme.color_accent2_dim;
+			toggled_outline_color = theme.color_accent2;
+			hover_color			  = theme.color_icon_btn_accent_hover;
+			toggled_hover_color	  = theme.color_accent2;
+			press_color			  = theme.color_accent2_dark;
+			base_icon_color		  = theme.color_accent2;
+			toggled_icon_color	  = theme.color_text0;
+			disabled_color		  = theme.color_text_disabled;
+		}
+
 		ui::vg_rect_paint_t rect	= {};
 		const bool			toggled = _config.toggle_enabled && _toggled;
-		const vec4f_t		color	= toggled ? _config.toggled_frame_color : _config.frame_color;
+		const vec4f_t		color	= toggled ? toggled_frame_color : frame_color;
 		rect.fill_color_a			= color;
 		rect.fill_color_b			= color;
 		rect.rounding				= _config.rounding;
-		rect.outline_color			= toggled ? _config.toggled_outline_color : _config.outline_color;
+		rect.outline_color			= toggled ? toggled_outline_color : outline_color;
 		rect.outline_thickness		= theme.outline_thickness;
 
 		paint.set_rect(_root, rect);
-		paint.set_hover_color(_root, toggled ? _config.toggled_hover_color : _config.hover_color);
-		paint.set_press_color(_root, _config.press_color);
+		paint.set_hover_color(_root, toggled ? toggled_hover_color : hover_color);
+		paint.set_press_color(_root, press_color);
 
-		const vec4f_t icon_color = toggled && _config.toggled_icon_color.w != 0.0f ? _config.toggled_icon_color : _config.icon_color;
+		const vec4f_t icon_color = toggled && toggled_icon_color.w != 0.0f ? toggled_icon_color : base_icon_color;
 
 		_ui->set_widget_text(_icon, get_icon());
 		paint.set_text(_icon, _ui->widget_text(_icon), _ui->widget_text_len(_icon), {.font = theme.font_icons, .color = icon_color, .point_size = _config.icon_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
-		paint.set_disabled_color(_icon, _config.disabled_color);
+		paint.set_disabled_color(_icon, disabled_color);
 		paint.set_state_source(_icon, _root);
 	}
 

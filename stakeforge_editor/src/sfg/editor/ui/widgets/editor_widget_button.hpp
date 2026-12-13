@@ -37,6 +37,7 @@ namespace sfg
 	{
 		normal,
 		accent_subtle,
+		accent_warm,
 		primary,
 	};
 

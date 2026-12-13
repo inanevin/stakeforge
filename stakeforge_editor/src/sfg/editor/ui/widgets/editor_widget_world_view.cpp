@@ -69,13 +69,26 @@ namespace sfg
 		ui::paint_layer_t&	  paint = ui.get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
 
+		_container = ui.allocate_widget();
+		ui.set_widget_debug_name(_container, "world_view_container");
+		tree.attach(_root, _container);
+
+		ui::layout_in_t& container_in = tree.in(_container);
+		container_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
+		container_in.size_mode_y	  = ui::axis_mode_e::parent_relative;
+		container_in.size_value		  = {1.0f, 1.0f};
+		container_in.flow			  = ui::flow_e::column;
+		container_in.child_spacing	  = 0.0f;
+
+		_toolbars.init(ui, _container);
+
 		_world_view = ui.allocate_widget();
 		ui.set_widget_debug_name(_world_view, "world_view");
-		tree.attach(_root, _world_view);
+		tree.attach(_container, _world_view);
 
 		ui::layout_in_t& in = tree.in(_world_view);
 		in.size_mode_x		= ui::axis_mode_e::parent_relative;
-		in.size_mode_y		= ui::axis_mode_e::parent_relative;
+		in.size_mode_y		= ui::axis_mode_e::fill;
 		in.size_value		= {1.0f, 1.0f};
 		in.flags |= ui::wf_input | ui::wf_focusable;
 
@@ -172,8 +185,6 @@ namespace sfg
 		listener.user_data			   = this;
 		ui.get_input().set_listener(_world_view, listener);
 
-		_toolbars.init(ui, _world_view);
-
 		_empty_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_empty_label, "empty_label");
 		tree.attach(_root, _empty_label);
@@ -206,6 +217,7 @@ namespace sfg
 		_ui->deallocate_widget(_empty_label);
 		_ui->deallocate_widget(_world_axes);
 		_ui->deallocate_widget(_world_view);
+		_ui->deallocate_widget(_container);
 
 		for (ui::widget_id_t& frame : _axis_frames)
 			frame = NULL_WIDGET;
@@ -215,6 +227,7 @@ namespace sfg
 		_empty_label		 = NULL_WIDGET;
 		_world_axes			 = NULL_WIDGET;
 		_world_view			 = NULL_WIDGET;
+		_container			 = NULL_WIDGET;
 		_root				 = NULL_WIDGET;
 		_resize_ticks		 = 0;
 		_ui					 = nullptr;
@@ -244,7 +257,7 @@ namespace sfg
 
 		ui::layout_tree_t& tree = _ui->get_tree();
 
-		tree.set_visible(_world_view, true);
+		tree.set_visible(_container, true);
 		tree.set_visible(_empty_label, false);
 	}
 
@@ -274,7 +287,7 @@ namespace sfg
 		def.render_state.constants[0] = make_null_world_texture_ref();
 
 		ui::layout_tree_t& tree = _ui->get_tree();
-		tree.set_visible(_world_view, false);
+		tree.set_visible(_container, false);
 		tree.set_visible(_empty_label, true);
 	}
 

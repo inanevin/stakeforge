@@ -176,7 +176,7 @@ namespace sfg
 			paint.set_text(_row_marker_labels[i],
 						   ui.widget_text(_row_marker_labels[i]),
 						   ui.widget_text_len(_row_marker_labels[i]),
-						   {.font = theme.font_icons, .color = theme.color_accent0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+						   {.font = theme.font_icons, .color = theme.color_accent0, .point_size = theme.icon_default_px_size * 0.75f, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 			_row_labels[i] = ui.allocate_widget();
 			ui.set_widget_debug_name(_row_labels[i], "popup_item_label");

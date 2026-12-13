@@ -27,6 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets/thumbnail/editor_asset_thumbnailer.hpp"
 #include "editor/ui/widgets/editor_widget_thumbnail.hpp"
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/frame_string.hpp>
@@ -298,17 +299,18 @@ namespace sfg
 				paint.set_text(row.marker_icon,
 							   _ui->widget_text(row.marker_icon),
 							   _ui->widget_text_len(row.marker_icon),
-							   {.font = theme.font_icons, .color = vec4f_t::zero, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+							   {.font = theme.font_icons, .color = vec4f_t::zero, .point_size = theme.icon_default_px_size * 0.75f, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 				row.thumbnail_frame = _ui->allocate_widget();
 				_ui->set_widget_debug_name(row.thumbnail_frame, "item_thumbnail_frame");
 				tree.attach(row.inner, row.thumbnail_frame);
 
+				const f32		 thumb_h	  = theme.item_height * 0.75f;
 				ui::layout_in_t& thumbnail_in = tree.in(row.thumbnail_frame);
 				thumbnail_in.flags			  = ui::wf_visible;
-				thumbnail_in.size_mode_x	  = ui::axis_mode_e::copy_other;
-				thumbnail_in.size_mode_y	  = ui::axis_mode_e::parent_relative;
-				thumbnail_in.size_value		  = {1.0f, 0.75f};
+				thumbnail_in.size_mode_x	  = ui::axis_mode_e::fixed;
+				thumbnail_in.size_mode_y	  = ui::axis_mode_e::fixed;
+				thumbnail_in.size_value		  = {thumb_h * editor_asset_thumbnailer_t::THUMBNAIL_ASPECT, thumb_h};
 				thumbnail_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
 				thumbnail_in.pos_value.y	  = 0.5f;
 				thumbnail_in.anchor_y		  = ui::anchor_e::center;

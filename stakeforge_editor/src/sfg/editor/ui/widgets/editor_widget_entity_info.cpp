@@ -195,20 +195,23 @@ namespace sfg
 
 			editor_misc_widgets_t::add_spacer(ui, _root, {theme.item_spacing, theme.item_spacing});
 
+			const ui::widget_id_t break_row = ui.allocate_widget();
+			ui.set_widget_debug_name(break_row, "entity_info_break_prefab_row");
+			tree.attach(_root, break_row);
+
+			ui::layout_in_t& break_row_in = tree.in(break_row);
+			break_row_in.flow			  = ui::flow_e::row;
+			break_row_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
+			break_row_in.size_mode_y	  = ui::axis_mode_e::fixed;
+			break_row_in.size_value		  = {1.0f, theme.action_button_height};
+			break_row_in.child_margins	  = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+
 			_break_prefab_button.init(ui,
-									  _root,
+									  break_row,
 									  {
 										  .text	 = "Break Prefab",
 										  .style = editor_widget_button_style_e::accent_subtle,
 									  });
-
-			ui::layout_in_t& button_in = tree.in(_break_prefab_button.get_root());
-			button_in.pos_mode_y	   = ui::pos_mode_e::flow;
-			button_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
-			button_in.anchor_x		   = ui::anchor_e::center;
-			button_in.pos_value.x	   = 0.5f;
-			button_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
-			button_in.size_value.x	   = 0.94f;
 
 			ui::listener_bundle_t listener = {};
 			listener.user_data			   = this;

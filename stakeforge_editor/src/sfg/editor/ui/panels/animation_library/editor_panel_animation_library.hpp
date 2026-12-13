@@ -29,6 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_split_border.hpp"
 #include "editor/ui/widgets/editor_widget_button.hpp"
 #include "editor/ui/widgets/editor_widget_checkbox.hpp"
+#include "editor/ui/widgets/editor_widget_fold.hpp"
 #include "editor/ui/widgets/editor_widget_reference.hpp"
 #include "editor/ui/widgets/editor_widget_world_view.hpp"
 #include "editor/ui/widgets/editor_widgets_scrollbar.hpp"
@@ -114,6 +115,7 @@ namespace sfg
 		static void on_in_place_edited(void* user_data);
 		static void on_skeleton_edited(void* user_data);
 		static void on_edit_begin(void* user_data);
+		static void on_layer_edited(void* user_data);
 		static void on_edit_submitted(void* user_data);
 		static void on_layer_pressed(void* user_data);
 		static void on_layer_fold_changed(bool folded, void* user_data);
@@ -131,6 +133,9 @@ namespace sfg
 		vector_t<string_t>						  _mask_names												  = {};
 		vector_t<editor_dropdown_item_t>		  _mask_items												  = {};
 		editor_scrollbar_t						  _left_scrollbar											  = {};
+		editor_widget_fold_t					  _library_fold												  = {};
+		editor_widget_fold_t					  _layers_fold												  = {};
+		editor_widget_fold_t					  _states_fold												  = {};
 		editor_widget_button_t					  _add_layer_button											  = {};
 		editor_widget_button_t					  _clear_layers_button										  = {};
 		editor_widget_world_view_t				  _world_view												  = {};

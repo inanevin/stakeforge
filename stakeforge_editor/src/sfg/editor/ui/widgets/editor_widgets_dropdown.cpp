@@ -72,14 +72,14 @@ namespace sfg
 		}
 
 		ui::vg_rect_paint_t rect = {};
-		rect.fill_color_a		 = theme.color_frame;
-		rect.fill_color_b		 = theme.color_frame;
+		rect.fill_color_a		 = theme.color_light;
+		rect.fill_color_b		 = theme.color_light;
 		rect.rounding			 = theme.item_rounding;
 		rect.outline_thickness	 = theme.outline_thickness;
-		rect.outline_color		 = theme.color_panel_light;
+		rect.outline_color		 = theme.color_panel_light1;
 		paint.set_rect(_root, rect);
-		paint.set_hover_color(_root, theme.color_panel);
-		paint.set_press_color(_root, theme.color_frame_light);
+		paint.set_hover_color(_root, theme.color_panel_light1);
+		paint.set_press_color(_root, theme.color_panel_light);
 		paint.set_focus_color(_root, theme.color_accent0);
 
 		ui::listener_bundle_t root_listener = {};

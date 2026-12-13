@@ -318,6 +318,26 @@ namespace sfg
 		}
 	}
 
+	void editor_misc_widgets_t::set_tree_fold_icon(ui::ui_context& ui, ui::widget_id_t icon_text, bool has_children, bool expanded, const vec4f_t& color)
+	{
+		const editor_theme_t& theme		= editor_theme_t::get();
+		const char*			  icon		= has_children ? (expanded ? ICON_DD_DOWN : ICON_DD_RIGHT) : ICON_FILLED_CIRCLE;
+		const f32			  icon_size = has_children ? theme.icon_default_px_size * 0.75f : theme.icon_default_px_size * 0.42f;
+
+		ui.set_widget_text(icon_text, icon);
+
+		ui.get_paint().set_text(icon_text,
+								ui.widget_text(icon_text),
+								ui.widget_text_len(icon_text),
+								{
+									.font		 = theme.font_icons,
+									.color		 = color,
+									.point_size	 = icon_size,
+									.spacing	 = 0,
+									.raster_mode = editor_text_rasterization_t::get_rasterization_type(),
+								});
+	}
+
 	editor_property_row_t editor_misc_widgets_t::make_property_row(ui::ui_context& ui, ui::widget_id_t parent, f32 indentation)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
@@ -391,7 +411,7 @@ namespace sfg
 
 		if (remove_button)
 		{
-			row.remove_button = editor_icon_widgets_t::add_naked_icon_button(ui, row.right, ICON_MINUS, theme.item_height * 0.75f, theme.color_text1, theme.color_text0, theme.color_accent1, theme.color_text_disabled);
+			row.remove_button = editor_icon_widgets_t::add_toolbar_icon_button(ui, row.right, ICON_MINUS, theme.item_height, theme.text_small_px_size);
 
 			ui::layout_in_t& remove_in = tree.in(row.remove_button);
 			remove_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
@@ -507,8 +527,8 @@ namespace sfg
 					   ui.widget_text_len(vector_row.count_label),
 					   {.font = theme.font_default, .color = theme.color_text1, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
-		vector_row.reset_button = editor_icon_widgets_t::add_naked_icon_button(ui, vector_row.row.right, ICON_RESET, theme.item_height * 0.75f, theme.color_text1, theme.color_text0, theme.color_accent1, theme.color_text_disabled);
-		vector_row.add_button	= editor_icon_widgets_t::add_naked_icon_button(ui, vector_row.row.right, ICON_PLUS, theme.item_height * 0.75f, theme.color_text1, theme.color_text0, theme.color_accent1, theme.color_text_disabled);
+		vector_row.reset_button = editor_icon_widgets_t::add_toolbar_icon_button(ui, vector_row.row.right, ICON_RESET, theme.item_height, theme.text_small_px_size);
+		vector_row.add_button	= editor_icon_widgets_t::add_toolbar_icon_button(ui, vector_row.row.right, ICON_PLUS, theme.item_height, theme.text_small_px_size);
 
 		return vector_row;
 	}

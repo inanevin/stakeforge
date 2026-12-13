@@ -44,8 +44,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-#define EDITOR_THUMBNAIL_SIZE	 256
-#define EDITOR_THUMBNAIL_FONT_PX 150
+#define EDITOR_THUMBNAIL_FONT_PX 92
 
 	namespace
 	{
@@ -56,12 +55,70 @@ namespace sfg
 
 			vec2u16_t source_size = {};
 			u8*		  source	  = static_cast<u8*>(image_util_t::load_from_file_ch(source_full_path, source_size, 4));
-			if (source == nullptr)
-				return false;
 
-			pixels.resize(static_cast<size_t>(EDITOR_THUMBNAIL_SIZE) * static_cast<size_t>(EDITOR_THUMBNAIL_SIZE) * 4);
-			const bool resized = image_util_t::resize_rgba8(
-				{.data = source, .size = static_cast<size_t>(source_size.x) * static_cast<size_t>(source_size.y) * 4}, source_size, {.data = pixels.data(), .size = pixels.size()}, vec2u16_t(EDITOR_THUMBNAIL_SIZE, EDITOR_THUMBNAIL_SIZE));
+			if (source == nullptr || source_size.x == 0 || source_size.y == 0)
+			{
+				if (source != nullptr)
+					image_util_t::free(source);
+
+				return false;
+			}
+
+			const u32 target_w = editor_asset_thumbnailer_t::THUMBNAIL_WIDTH;
+			const u32 target_h = editor_asset_thumbnailer_t::THUMBNAIL_HEIGHT;
+			const u32 src_w	   = source_size.x;
+			const u32 src_h	   = source_size.y;
+			u32		  crop_x   = 0;
+			u32		  crop_y   = 0;
+			u32		  crop_w   = src_w;
+			u32		  crop_h   = src_h;
+
+			if (src_w * target_h > src_h * target_w)
+			{
+				crop_w = (src_h * target_w) / target_h;
+
+				if (crop_w == 0)
+					crop_w = 1;
+
+				crop_x = (src_w - crop_w) / 2;
+			}
+			else if (src_w * target_h < src_h * target_w)
+			{
+				crop_h = (src_w * target_h) / target_w;
+
+				if (crop_h == 0)
+					crop_h = 1;
+
+				crop_y = (src_h - crop_h) / 2;
+			}
+
+			const u8*	 resize_src		 = source;
+			size_t		 resize_src_size = static_cast<size_t>(src_w) * static_cast<size_t>(src_h) * 4;
+			vec2u16_t	 resize_src_dims = source_size;
+			vector_t<u8> cropped		 = {};
+
+			if (crop_w != src_w || crop_h != src_h)
+			{
+				const size_t row_bytes = static_cast<size_t>(crop_w) * 4;
+				cropped.resize(row_bytes * static_cast<size_t>(crop_h));
+
+				for (u32 y = 0; y < crop_h; ++y)
+				{
+					const u8* src_row = source + (static_cast<size_t>(crop_y + y) * src_w + crop_x) * 4;
+					u8*		  dst_row = cropped.data() + static_cast<size_t>(y) * row_bytes;
+					SFG_MEMCPY(dst_row, src_row, row_bytes);
+				}
+
+				resize_src		= cropped.data();
+				resize_src_size = cropped.size();
+				resize_src_dims = vec2u16_t(static_cast<u16>(crop_w), static_cast<u16>(crop_h));
+			}
+
+			pixels.resize(static_cast<size_t>(target_w) * static_cast<size_t>(target_h) * 4);
+
+			const bool resized =
+				image_util_t::resize_rgba8({.data = resize_src, .size = resize_src_size}, resize_src_dims, {.data = pixels.data(), .size = pixels.size()}, vec2u16_t(editor_asset_thumbnailer_t::THUMBNAIL_WIDTH, editor_asset_thumbnailer_t::THUMBNAIL_HEIGHT));
+
 			image_util_t::free(source);
 			return resized;
 		}
@@ -124,19 +181,23 @@ namespace sfg
 				return false;
 			}
 
-			pixels.resize(static_cast<size_t>(EDITOR_THUMBNAIL_SIZE) * static_cast<size_t>(EDITOR_THUMBNAIL_SIZE) * 4);
+			const i32 thumb_w = editor_asset_thumbnailer_t::THUMBNAIL_WIDTH;
+			const i32 thumb_h = editor_asset_thumbnailer_t::THUMBNAIL_HEIGHT;
+
+			pixels.resize(static_cast<size_t>(thumb_w) * static_cast<size_t>(thumb_h) * 4);
+
 			for (size_t i = 0; i < pixels.size(); i += 4)
 			{
-				pixels[i + 0] = 10;
-				pixels[i + 1] = 10;
+				pixels[i + 0] = 12;
+				pixels[i + 1] = 12;
 				pixels[i + 2] = 12;
 				pixels[i + 3] = 255;
 			}
 
 			const i32 bounds_w = max_x - min_x;
 			const i32 bounds_h = top + bottom;
-			pen_x			   = (EDITOR_THUMBNAIL_SIZE - bounds_w) / 2 - min_x;
-			const i32 baseline = (EDITOR_THUMBNAIL_SIZE - bounds_h) / 2 + top;
+			pen_x			   = (thumb_w - bounds_w) / 2 - min_x;
+			const i32 baseline = (thumb_h - bounds_h) / 2 + top;
 
 			for (char c : text)
 			{
@@ -147,18 +208,21 @@ namespace sfg
 				const FT_Bitmap& bmp   = slot->bitmap;
 				const i32		 dst_x = pen_x + slot->bitmap_left;
 				const i32		 dst_y = baseline - slot->bitmap_top;
+
 				for (i32 y = 0; y < static_cast<i32>(bmp.rows); ++y)
 				{
 					const u8* row = bmp.pitch >= 0 ? bmp.buffer + y * bmp.pitch : bmp.buffer + (static_cast<i32>(bmp.rows) - 1 - y) * -bmp.pitch;
+
 					for (i32 x = 0; x < static_cast<i32>(bmp.width); ++x)
 					{
 						const i32 px = dst_x + x;
 						const i32 py = dst_y + y;
-						if (px < 0 || py < 0 || px >= EDITOR_THUMBNAIL_SIZE || py >= EDITOR_THUMBNAIL_SIZE)
+
+						if (px < 0 || py < 0 || px >= thumb_w || py >= thumb_h)
 							continue;
 
 						const u8 coverage = row[x];
-						u8*		 dst	  = pixels.data() + (static_cast<size_t>(py) * EDITOR_THUMBNAIL_SIZE + static_cast<size_t>(px)) * 4;
+						u8*		 dst	  = pixels.data() + (static_cast<size_t>(py) * static_cast<size_t>(thumb_w) + static_cast<size_t>(px)) * 4;
 						dst[0]			  = static_cast<u8>((static_cast<u32>(dst[0]) * (255 - coverage) + 238u * coverage) / 255u);
 						dst[1]			  = static_cast<u8>((static_cast<u32>(dst[1]) * (255 - coverage) + 238u * coverage) / 255u);
 						dst[2]			  = static_cast<u8>((static_cast<u32>(dst[2]) * (255 - coverage) + 238u * coverage) / 255u);
@@ -190,7 +254,7 @@ namespace sfg
 			return false;
 
 		vector_t<u8> pixels = {};
-		pixels.reserve(static_cast<size_t>(EDITOR_THUMBNAIL_SIZE) * static_cast<size_t>(EDITOR_THUMBNAIL_SIZE) * 4);
+		pixels.reserve(static_cast<size_t>(THUMBNAIL_WIDTH) * static_cast<size_t>(THUMBNAIL_HEIGHT) * 4);
 
 		if (!thumbnail_fn(context, pixels) || pixels.empty())
 			return false;
@@ -204,7 +268,7 @@ namespace sfg
 			return false;
 
 		const texture_cook_config_t config = {
-			.size			  = vec2u16_t(EDITOR_THUMBNAIL_SIZE, EDITOR_THUMBNAIL_SIZE),
+			.size			  = vec2u16_t(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT),
 			.compression	  = texture_compression_e::png,
 			.generate_mipmaps = false,
 			.is_linear		  = false,
@@ -221,7 +285,7 @@ namespace sfg
 			return false;
 		}
 
-		header.fingerprint = fingerprint;
+		header.fingerprint = make_thumbnail_fingerprint(fingerprint);
 
 		char debug_name[128] = {};
 		std::snprintf(debug_name, sizeof(debug_name), "thumb_%s", display_name != nullptr ? display_name : "");
@@ -258,6 +322,5 @@ namespace sfg
 		return true;
 	}
 
-#undef EDITOR_THUMBNAIL_SIZE
 #undef EDITOR_THUMBNAIL_FONT_PX
 }

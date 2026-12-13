@@ -292,8 +292,7 @@ namespace sfg
 
 		for (item_t& item : _items)
 		{
-			item.row	  = NULL_WIDGET;
-			item.icon_box = NULL_WIDGET;
+			item.row = NULL_WIDGET;
 
 			if (!_search_lower.empty() && item.search_text.find(_search_lower) == string_t::npos)
 				continue;
@@ -379,11 +378,11 @@ namespace sfg
 			paint.set_press_color(item.row, theme.color_picker_selected_bg);
 			ui.get_input().set_listener(item.row, {.on_click = on_item_clicked, .on_double_click = on_item_double_clicked, .user_data = this});
 
-			item.icon_box = ui.allocate_widget();
-			ui.set_widget_debug_name(item.icon_box, "component_picker_icon_box");
-			tree.attach(item.row, item.icon_box);
+			const ui::widget_id_t icon_box = ui.allocate_widget();
+			ui.set_widget_debug_name(icon_box, "component_picker_icon_box");
+			tree.attach(item.row, icon_box);
 
-			ui::layout_in_t& icon_box_in = tree.in(item.icon_box);
+			ui::layout_in_t& icon_box_in = tree.in(icon_box);
 			icon_box_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
 			icon_box_in.pos_value.y		 = 0.5f;
 			icon_box_in.anchor_y		 = ui::anchor_e::center;
@@ -400,11 +399,11 @@ namespace sfg
 				.rounding_segs	   = 4,
 			};
 
-			paint.set_rect(item.icon_box, icon_box_rect);
+			paint.set_rect(icon_box, icon_box_rect);
 
 			const ui::widget_id_t icon = ui.allocate_widget();
-			tree.attach(item.icon_box, icon);
-			tree.draw_order(icon) = tree.draw_order_const(item.icon_box) + 1;
+			tree.attach(icon_box, icon);
+			tree.draw_order(icon) = tree.draw_order_const(icon_box) + 1;
 
 			ui::layout_in_t& icon_in = tree.in(icon);
 			icon_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
@@ -461,11 +460,6 @@ namespace sfg
 			row_def.rect.fill_color_b  = row_def.rect.fill_color_a;
 			row_def.rect.outline_color = selected ? theme.color_picker_selected_border : vec4f_t::zero;
 			paint.set_hover_color(item.row, selected ? theme.color_picker_selected_bg : theme.color_panel_light);
-
-			ui::paint_def_t& icon_def	= paint.def(item.icon_box);
-			icon_def.rect.fill_color_a	= selected ? theme.color_accent1_dim : theme.color_frame;
-			icon_def.rect.fill_color_b	= icon_def.rect.fill_color_a;
-			icon_def.rect.outline_color = selected ? theme.color_accent1 : theme.color_outline_light;
 		}
 
 		_ui->set_widget_text(_description_label, selected_tooltip);

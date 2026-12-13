@@ -77,11 +77,19 @@ namespace sfg
 		vec4f_t color_button_accent_press	 = color_utils_t::srgb_to_linear(color_t::from255(91.0f, 0.0f, 72.0f, 92.0f)).to_vector();
 		vec4f_t color_button_accent_outline	 = color_utils_t::srgb_to_linear(color_t::from255(180.0f, 0.0f, 119.0f, 145.0f)).to_vector();
 		vec4f_t color_button_accent_text	 = color_utils_t::srgb_to_linear(color_t::from255(236.0f, 206.0f, 230.0f, 255.0f)).to_vector();
+		vec4f_t color_button_warm_text		 = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 198.0f, 153.0f, 255.0f)).to_vector();
 		vec4f_t color_button_primary_a		 = color_utils_t::srgb_to_linear(color_t::from255(23.0f, 144.0f, 222.0f, 255.0f)).to_vector();
 		vec4f_t color_button_primary_b		 = color_utils_t::srgb_to_linear(color_t::from255(10.0f, 112.0f, 181.0f, 255.0f)).to_vector();
 		vec4f_t color_button_primary_hover	 = color_utils_t::srgb_to_linear(color_t::from255(46.0f, 166.0f, 242.0f, 255.0f)).to_vector();
 		vec4f_t color_button_primary_press	 = color_utils_t::srgb_to_linear(color_t::from255(7.0f, 94.0f, 156.0f, 255.0f)).to_vector();
 		vec4f_t color_button_primary_outline = color_utils_t::srgb_to_linear(color_t::from255(90.0f, 190.0f, 255.0f, 255.0f)).to_vector();
+		vec4f_t color_icon_btn_accent_bg	 = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 102.0f, 0.0f, 36.0f)).to_vector();
+		vec4f_t color_icon_btn_accent_hover	 = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 102.0f, 0.0f, 68.0f)).to_vector();
+		vec4f_t color_icon_btn_accent_border = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 102.0f, 0.0f, 120.0f)).to_vector();
+		vec4f_t color_playhead_fill			 = color_utils_t::srgb_to_linear(color_t::from255(26.0f, 136.0f, 82.0f, 255.0f)).to_vector();
+		vec4f_t color_playhead_tint			 = color_utils_t::srgb_to_linear(color_t::from255(90.0f, 210.0f, 125.0f, 18.0f)).to_vector();
+		vec4f_t color_badge_accent_bg		 = color_utils_t::srgb_to_linear(color_t::from255(90.0f, 190.0f, 255.0f, 26.0f)).to_vector();
+		vec4f_t color_badge_accent_border	 = color_utils_t::srgb_to_linear(color_t::from255(90.0f, 190.0f, 255.0f, 70.0f)).to_vector();
 		vec4f_t color_picker_selected_bg	 = color_utils_t::srgb_to_linear(color_t::from255(7.0f, 131.0f, 214.0f, 52.0f)).to_vector();
 		vec4f_t color_picker_selected_border = color_utils_t::srgb_to_linear(color_t::from255(90.0f, 190.0f, 255.0f, 150.0f)).to_vector();
 

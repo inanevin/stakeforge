@@ -713,7 +713,7 @@ namespace sfg
 				if (needs_cook)
 					needs_thumb = true;
 				else
-					needs_thumb = read_cached_fingerprint(cache_path, asset.thumbnail_guid, texture_loader_t::WIRE_VERSION) != expected_fp;
+					needs_thumb = read_cached_fingerprint(cache_path, asset.thumbnail_guid, texture_loader_t::WIRE_VERSION) != editor_asset_thumbnailer_t::make_thumbnail_fingerprint(expected_fp);
 			}
 
 			if (needs_cook || needs_thumb)

@@ -685,38 +685,27 @@ namespace sfg
 		_animation_play_button.init(*_ui,
 									controls,
 									{
-										.toggled_frame_color = theme.color_accent2_dim,
-										.hover_color		 = theme.color_panel_light1,
-										.toggled_hover_color = theme.color_accent2_dim,
-										.press_color		 = theme.color_frame_light,
-										.icon_color			 = theme.color_accent2,
-										.disabled_color		 = theme.color_text_disabled,
-										.toggled_icon_color	 = theme.color_text0,
-										.icon				 = ICON_PLAY,
-										.toggled_icon		 = ICON_PAUSE,
-										.tooltip			 = "Play",
-										.on_clicked			 = on_animation_play_pressed,
-										.user_data			 = this,
-										.size				 = theme.item_area_height,
-										.icon_size			 = theme.text_big_px_size,
-										.rounding			 = theme.item_rounding,
-										.toggle_enabled		 = true,
+										.icon			= ICON_PLAY,
+										.toggled_icon	= ICON_PAUSE,
+										.tooltip		= "Play",
+										.on_clicked		= on_animation_play_pressed,
+										.user_data		= this,
+										.size			= theme.action_button_height,
+										.icon_size		= theme.icon_default_px_size,
+										.style			= editor_icon_button_style_e::toolbar_accent,
+										.toggle_enabled = true,
 									});
 
 		_animation_reset_button.init(*_ui,
 									 controls,
 									 {
-										 .hover_color	 = theme.color_panel_light1,
-										 .press_color	 = theme.color_frame_light,
-										 .icon_color	 = theme.color_text0,
-										 .disabled_color = theme.color_text_disabled,
-										 .icon			 = ICON_RESET,
-										 .tooltip		 = "Reset",
-										 .on_clicked	 = on_animation_reset_pressed,
-										 .user_data		 = this,
-										 .size			 = theme.item_area_height,
-										 .icon_size		 = theme.text_big_px_size,
-										 .rounding		 = theme.item_rounding,
+										 .icon		 = ICON_RESET,
+										 .tooltip	 = "Reset",
+										 .on_clicked = on_animation_reset_pressed,
+										 .user_data	 = this,
+										 .size		 = theme.action_button_height,
+										 .icon_size	 = theme.icon_default_px_size,
+										 .style		 = editor_icon_button_style_e::toolbar,
 									 });
 
 		refresh_animation_controls();
@@ -2024,16 +2013,22 @@ namespace sfg
 		icon_text_in.size_mode_x = ui::axis_mode_e::fixed;
 		icon_text_in.size_mode_y = ui::axis_mode_e::fixed;
 
-		_ui->set_widget_text(row.fold_icon_text, is_slot ? ICON_CUBE : row.first_child == SKELETON_JOINT_NO_PARENT ? "" : row.expanded ? ICON_DD_DOWN : ICON_DD_RIGHT);
-		paint.set_text(row.fold_icon_text,
-					   _ui->widget_text(row.fold_icon_text),
-					   _ui->widget_text_len(row.fold_icon_text),
-					   {
-						   .font		= theme.font_icons,
-						   .color		= is_slot ? theme.color_accent_green : theme.color_text1,
-						   .point_size	= theme.icon_default_px_size,
-						   .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
-					   });
+		if (is_slot)
+		{
+			_ui->set_widget_text(row.fold_icon_text, ICON_CUBE);
+
+			paint.set_text(row.fold_icon_text,
+						   _ui->widget_text(row.fold_icon_text),
+						   _ui->widget_text_len(row.fold_icon_text),
+						   {
+							   .font		= theme.font_icons,
+							   .color		= theme.color_accent_green,
+							   .point_size	= theme.icon_default_px_size,
+							   .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
+						   });
+		}
+		else
+			editor_misc_widgets_t::set_tree_fold_icon(*_ui, row.fold_icon_text, row.first_child != SKELETON_JOINT_NO_PARENT, row.expanded, theme.color_text1);
 
 		row.label = _ui->allocate_widget();
 		_ui->set_widget_debug_name(row.label, "skeleton_joint_name");
@@ -2091,17 +2086,7 @@ namespace sfg
 		const editor_theme_t& theme = editor_theme_t::get();
 
 		row.expanded = !row.expanded;
-		_ui->set_widget_text(row.fold_icon_text, row.expanded ? ICON_DD_DOWN : ICON_DD_RIGHT);
-		_ui->get_paint().set_text(row.fold_icon_text,
-								  _ui->widget_text(row.fold_icon_text),
-								  _ui->widget_text_len(row.fold_icon_text),
-								  {
-									  .font		   = theme.font_icons,
-									  .color	   = theme.color_text1,
-									  .point_size  = theme.icon_default_px_size,
-									  .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
-								  });
-
+		editor_misc_widgets_t::set_tree_fold_icon(*_ui, row.fold_icon_text, true, row.expanded, theme.color_text1);
 		refresh_joint_visibility();
 	}
 

@@ -37,6 +37,13 @@ namespace sfg
 {
 	using editor_icon_button_clicked_fn = void (*)(bool toggled, void* user_data);
 
+	enum class editor_icon_button_style_e : u8
+	{
+		custom,
+		toolbar,
+		toolbar_accent,
+	};
+
 	struct editor_icon_button_config_t
 	{
 		vec4f_t						  frame_color			= {};
@@ -57,6 +64,7 @@ namespace sfg
 		f32							  size					= 0.0f;
 		f32							  icon_size				= 0.0f;
 		f32							  rounding				= 0.0f;
+		editor_icon_button_style_e	  style					= editor_icon_button_style_e::custom;
 		bool						  toggle_enabled		= false;
 		bool						  toggled				= false;
 	};
@@ -73,6 +81,7 @@ namespace sfg
 		void uninit();
 		void set_toggled(bool toggled);
 		void set_disabled(bool disabled);
+		void set_style(editor_icon_button_style_e style);
 
 		inline ui::widget_id_t get_root() const
 		{

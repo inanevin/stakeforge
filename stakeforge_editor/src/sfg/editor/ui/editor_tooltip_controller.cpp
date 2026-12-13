@@ -148,7 +148,7 @@ namespace sfg
 		_asset_name_row							= make_tooltip_row(ui, _frame, "tooltip_asset_name_row", ui::axis_mode_e::sum_children, ui::axis_mode_e::fixed, {0.0f, theme.item_height});
 		_asset_guid_row							= make_tooltip_row(ui, _frame, "tooltip_asset_guid_row", ui::axis_mode_e::sum_children, ui::axis_mode_e::fixed, {0.0f, theme.item_height});
 		_asset_type_row							= make_tooltip_row(ui, _frame, "tooltip_asset_type_row", ui::axis_mode_e::sum_children, ui::axis_mode_e::fixed, {0.0f, theme.item_height});
-		_asset_thumb_row						= make_tooltip_row(ui, _frame, "tooltip_asset_thumb_row", ui::axis_mode_e::fixed, ui::axis_mode_e::fixed, {theme.item_height * 4.0f, theme.item_height * 4.0f}, true);
+		_asset_thumb_row						= make_tooltip_row(ui, _frame, "tooltip_asset_thumb_row", ui::axis_mode_e::fixed, ui::axis_mode_e::fixed, {theme.item_height * 6.4f, theme.item_height * 3.6f}, true);
 		tree.in(_asset_thumb_row).child_margins = {0.0f, 0.0f, 0.0f, 0.0f};
 
 		_asset_name_title = make_tooltip_label(ui, _asset_name_row, "tooltip_asset_name_title", theme.color_text1);
