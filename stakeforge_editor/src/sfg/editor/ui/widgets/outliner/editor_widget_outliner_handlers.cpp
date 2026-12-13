@@ -523,6 +523,8 @@ namespace sfg
 
 		for (const editor_outliner_row_t& row : panel._outliner_rows)
 			panel.update_outliner_row_background(row);
+
+		panel.refresh_footer();
 	}
 
 }

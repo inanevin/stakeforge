@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_icon_button.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
+#include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/commands/editor_commands_entity.hpp"
 #include "editor/world/editor_world_edit_context.hpp"
 #include "editor/editor_command_system.hpp"
@@ -52,6 +53,7 @@ namespace sfg
 			for (editor_outliner_row_t& row : rows)
 				set_outliner_row_visible(row, false);
 
+			refresh_footer();
 			return;
 		}
 
@@ -160,9 +162,11 @@ namespace sfg
 				hidden_depth = UINT16_MAX;
 			}
 
-			const bool			   is_expanded = item.type == editor_outliner_item_type_e::folder ? !metadata.get_folder(item.folder_handle).folded : metadata.is_entity_expanded(item.entity_guid);
-			const bool			   is_folded   = item.has_children && !search_active && !is_expanded;
-			editor_outliner_row_t& row		   = get_or_create_outliner_row(_visible_entity_count++);
+			const bool			   is_expanded	 = item.type == editor_outliner_item_type_e::folder ? !metadata.get_folder(item.folder_handle).folded : metadata.is_entity_expanded(item.entity_guid);
+			const bool			   is_folded	 = item.has_children && !search_active && !is_expanded;
+			const u32			   visible_index = _visible_entity_count++;
+			editor_outliner_row_t& row			 = get_or_create_outliner_row(visible_index);
+			row.is_alt							 = (visible_index & 1u) != 0;
 
 			if (search_active)
 			{
@@ -180,6 +184,8 @@ namespace sfg
 
 		for (size_t i = _visible_entity_count; i < rows.size(); ++i)
 			set_outliner_row_visible(rows[i], false);
+
+		refresh_footer();
 	}
 
 	void editor_widget_outliner_t::refresh_entity_name(entity_id_t entity)
@@ -246,11 +252,6 @@ namespace sfg
 		row_in.size_value	 = {1.0f, theme.item_height};
 		row_in.flow			 = ui::flow_e::row;
 		row_in.child_spacing = theme.item_spacing * 0.5f;
-
-		ui::vg_rect_paint_t row_rect = {};
-		row_rect.rounding			 = theme.item_rounding;
-		row_rect.rounding_segs		 = 4;
-		paint.set_rect(row.root, row_rect);
 
 		ui::listener_bundle_t listener = {};
 		listener.user_data			   = this;
@@ -391,7 +392,7 @@ namespace sfg
 			fold_icon_in.flags &= ~ui::wf_input;
 		const vec4f_t entity_text_color = item.has_prefab_reference ? theme.color_accent2 : (item.disabled ? theme.color_text_disabled : theme.color_text0);
 		const vec4f_t label_color		= item.type == editor_outliner_item_type_e::folder ? item.color.to_vector() : entity_text_color;
-		const vec4f_t fold_icon_color	= item.type == editor_outliner_item_type_e::entity && item.has_prefab_reference ? theme.color_accent2 : theme.color_text0;
+		const vec4f_t fold_icon_color	= item.type == editor_outliner_item_type_e::entity && item.has_prefab_reference ? theme.color_accent2 : theme.color_text1;
 
 		const char* icon = item.has_children ? (is_folded ? ICON_DD_RIGHT : ICON_DD_DOWN) : "";
 		_ui->set_widget_text(row.fold_icon_text, icon);
@@ -400,12 +401,16 @@ namespace sfg
 					   _ui->widget_text_len(row.fold_icon_text),
 					   {.font = theme.font_icons, .color = fold_icon_color, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
-		const char* type_icon = item.type == editor_outliner_item_type_e::entity && item.has_prefab_reference ? ICON_CUBE : item.type_icon;
+		const bool	  is_entity_dot	 = item.type == editor_outliner_item_type_e::entity && !item.has_prefab_reference && item.type_icon == nullptr;
+		const char*	  type_icon		 = item.type == editor_outliner_item_type_e::entity && item.has_prefab_reference ? ICON_CUBE : (is_entity_dot ? ICON_FILLED_CIRCLE : item.type_icon);
+		const f32	  type_icon_size = is_entity_dot ? theme.icon_default_px_size * 0.42f : theme.icon_default_px_size;
+		const vec4f_t type_icon_col	 = is_entity_dot ? (item.disabled ? theme.color_text_disabled : theme.color_text1) : label_color;
+
 		_ui->set_widget_text(row.type_icon_text, type_icon != nullptr ? type_icon : "");
 		paint.set_text(row.type_icon_text,
 					   _ui->widget_text(row.type_icon_text),
 					   _ui->widget_text_len(row.type_icon_text),
-					   {.font = theme.font_icons, .color = label_color, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+					   {.font = theme.font_icons, .color = type_icon_col, .point_size = type_icon_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 		_ui->set_widget_text(row.label, item.name);
 		paint.set_text(row.label,
@@ -422,20 +427,13 @@ namespace sfg
 
 	void editor_widget_outliner_t::update_outliner_row_background(const editor_outliner_row_t& row)
 	{
-		const editor_theme_t& theme				 = editor_theme_t::get();
-		const bool			  selected			 = row.type == editor_outliner_item_type_e::entity && is_entity_selected(row.entity);
-		const vec4f_t		  selected_color	 = _focused ? theme.color_accent0 : theme.color_outline_light;
-		const vec4f_t		  selected_color_dim = _focused ? theme.color_accent0_dim : theme.color_outline_light;
+		const bool				selected = row.type == editor_outliner_item_type_e::entity && is_entity_selected(row.entity);
+		editor_tree_row_style_e style	 = row.is_alt ? editor_tree_row_style_e::odd : editor_tree_row_style_e::even;
 
-		ui::vg_rect_paint_t row_rect = {};
-		row_rect.fill_color_a		 = selected ? selected_color : vec4f_t{0.0f, 0.0f, 0.0f, 0.0f};
-		row_rect.fill_color_b		 = selected ? selected_color_dim : row_rect.fill_color_a;
-		row_rect.gradient			 = ui::vg_gradient_e::horizontal;
-		row_rect.rounding			 = theme.item_rounding;
-		row_rect.rounding_segs		 = 4;
-		_ui->get_paint().set_rect(row.root, row_rect);
-		_ui->get_paint().set_hover_color(row.root, selected ? selected_color : theme.color_panel_light);
-		_ui->get_paint().set_press_color(row.root, selected ? selected_color : theme.color_light);
+		if (selected)
+			style = _focused ? editor_tree_row_style_e::selected_focused : editor_tree_row_style_e::selected_unfocused;
+
+		editor_misc_widgets_t::set_tree_row_background(*_ui, row.root, style);
 	}
 
 	void editor_widget_outliner_t::set_outliner_row_visible(const editor_outliner_row_t& row, bool visible)

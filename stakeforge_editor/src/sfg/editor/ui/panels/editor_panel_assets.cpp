@@ -44,6 +44,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widget_thumbnail.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
+#include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
 
 #include <sfg/core/common/hashing.hpp>
@@ -84,6 +85,7 @@ namespace sfg
 			assets_cmd_rename_folder,
 			assets_cmd_duplicate_folder,
 			assets_cmd_delete_folder,
+			assets_cmd_toggle_favourite,
 			assets_cmd_open_folder_os,
 			assets_cmd_create_asset_first = 100,
 		};
@@ -93,6 +95,7 @@ namespace sfg
 			assets_item_cmd_rename = 1,
 			assets_item_cmd_duplicate,
 			assets_item_cmd_delete,
+			assets_item_cmd_toggle_favourite,
 			assets_item_cmd_create_ragdoll,
 			assets_item_cmd_open_os,
 		};
@@ -220,26 +223,32 @@ namespace sfg
 		top_row_in.child_spacing	= theme.item_spacing;
 		top_row_in.child_margins	= {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
 
-		editor_icon_button_config_t filter_button_config = {};
-		filter_button_config.frame_color				 = {0.0f, 0.0f, 0.0f, 0.0f};
-		filter_button_config.outline_color				 = vec4f_t::zero;
-		filter_button_config.toggled_frame_color		 = theme.color_frame;
-		filter_button_config.toggled_outline_color		 = theme.color_outline_light;
-		filter_button_config.hover_color				 = theme.color_panel_light;
-		filter_button_config.toggled_hover_color		 = theme.color_panel_light;
-		filter_button_config.press_color				 = theme.color_frame;
-		filter_button_config.icon						 = ICON_FILTER;
-		filter_button_config.toggled_icon				 = ICON_FILTER;
-		filter_button_config.icon_color					 = theme.color_text0;
-		filter_button_config.disabled_color				 = theme.color_text_disabled;
-		filter_button_config.tooltip					 = "Filter";
-		filter_button_config.size						 = theme.item_height;
-		filter_button_config.icon_size					 = theme.text_default_px_size;
-		filter_button_config.rounding					 = theme.item_rounding;
-		filter_button_config.user_data					 = this;
-		_filter_button.init(ui, _left_pane_top_row, filter_button_config);
+		editor_icon_button_config_t toolbar_button_config = {};
+		toolbar_button_config.frame_color				  = {0.0f, 0.0f, 0.0f, 0.0f};
+		toolbar_button_config.outline_color				  = vec4f_t::zero;
+		toolbar_button_config.toggled_frame_color		  = theme.color_frame;
+		toolbar_button_config.toggled_outline_color		  = theme.color_outline_light;
+		toolbar_button_config.hover_color				  = theme.color_panel_light;
+		toolbar_button_config.toggled_hover_color		  = theme.color_panel_light;
+		toolbar_button_config.press_color				  = theme.color_frame;
+		toolbar_button_config.icon_color				  = theme.color_text0;
+		toolbar_button_config.disabled_color			  = theme.color_text_disabled;
+		toolbar_button_config.size						  = theme.item_height;
+		toolbar_button_config.icon_size					  = theme.text_default_px_size;
+		toolbar_button_config.rounding					  = theme.item_rounding;
+		toolbar_button_config.user_data					  = this;
 
-		editor_icon_button_config_t import_button_config = filter_button_config;
+		editor_icon_button_config_t folder_favourites_only_config = toolbar_button_config;
+		folder_favourites_only_config.icon						  = ICON_STAR;
+		folder_favourites_only_config.toggled_icon				  = ICON_STAR;
+		folder_favourites_only_config.icon_color				  = theme.color_accent1;
+		folder_favourites_only_config.tooltip					  = "Show Only Favourite Folders";
+		folder_favourites_only_config.toggle_enabled			  = true;
+		folder_favourites_only_config.toggled					  = _folder_favourites_only;
+		folder_favourites_only_config.on_clicked				  = on_folder_favourites_only_pressed;
+		_folder_favourites_only_button.init(ui, _left_pane_top_row, folder_favourites_only_config);
+
+		editor_icon_button_config_t import_button_config = toolbar_button_config;
 		import_button_config.icon						 = ICON_IMPORT;
 		import_button_config.toggled_icon				 = ICON_IMPORT;
 		import_button_config.tooltip					 = "Import";
@@ -417,7 +426,7 @@ namespace sfg
 		controls_in.pos_value.x		 = 1.0f;
 		controls_in.size_value		 = {theme.item_width * 2.0f + theme.item_height * 2.0f + theme.item_spacing * 3.0f, theme.item_height};
 
-		editor_icon_button_config_t show_file_assets_config = filter_button_config;
+		editor_icon_button_config_t show_file_assets_config = toolbar_button_config;
 		show_file_assets_config.icon						= ICON_FILE;
 		show_file_assets_config.toggled_icon				= ICON_FILE;
 		show_file_assets_config.tooltip						= "Show Source Files";
@@ -426,12 +435,14 @@ namespace sfg
 		show_file_assets_config.on_clicked					= on_show_file_assets_pressed;
 		_show_file_assets_button.init(ui, _body_pane_controls, show_file_assets_config);
 
-		editor_icon_button_config_t asset_favourites_only_config = filter_button_config;
+		editor_icon_button_config_t asset_favourites_only_config = toolbar_button_config;
 		asset_favourites_only_config.icon						 = ICON_STAR;
 		asset_favourites_only_config.toggled_icon				 = ICON_STAR;
 		asset_favourites_only_config.icon_color					 = theme.color_accent1;
 		asset_favourites_only_config.tooltip					 = "Show Only Favourites";
 		asset_favourites_only_config.toggle_enabled				 = true;
+		asset_favourites_only_config.toggled					 = _asset_favourites_only;
+		asset_favourites_only_config.on_clicked					 = on_asset_favourites_only_pressed;
 		_asset_favourites_only_button.init(ui, _body_pane_controls, asset_favourites_only_config);
 
 		const editor_dropdown_config_t asset_type_config{
@@ -530,7 +541,7 @@ namespace sfg
 		clear_pending_import();
 
 		_search_input.uninit();
-		_filter_button.uninit();
+		_folder_favourites_only_button.uninit();
 		_import_button.uninit();
 		_show_file_assets_button.uninit();
 		_asset_favourites_only_button.uninit();
@@ -562,6 +573,35 @@ namespace sfg
 		_body_pane_controls		  = NULL_WIDGET;
 
 		editor_panel_t::uninit();
+	}
+
+	void editor_panel_assets_t::serialize(nlohmann::json& j) const
+	{
+		j							= nlohmann::json::object();
+		j["pane_split"]				= _pane_split;
+		j["show_file_assets"]		= _show_file_assets;
+		j["folder_favourites_only"] = _folder_favourites_only;
+		j["asset_favourites_only"]	= _asset_favourites_only;
+		j["favourite_folders"]		= _favourite_folder_guids;
+		j["favourite_assets"]		= _favourite_asset_guids;
+		j["item_style"]				= _item_style == item_style_e::list ? "list" : "grid";
+	}
+
+	void editor_panel_assets_t::deserialize(const nlohmann::json& j)
+	{
+		_pane_split				= math::clamp(j.value<f32>("pane_split", _pane_split), ASSETS_PANE_SPLIT_MIN, ASSETS_PANE_SPLIT_MAX);
+		_show_file_assets		= j.value<bool>("show_file_assets", false);
+		_folder_favourites_only = j.value<bool>("folder_favourites_only", false);
+		_asset_favourites_only	= j.value<bool>("asset_favourites_only", false);
+		_favourite_folder_guids = j.value<vector_t<sid_t>>("favourite_folders", {});
+		_favourite_asset_guids	= j.value<vector_t<sid_t>>("favourite_assets", {});
+
+		const string_t item_style = j.value<string_t>("item_style", "grid");
+
+		if (item_style == "list")
+			_item_style = item_style_e::list;
+		else
+			_item_style = item_style_e::grid;
 	}
 
 	// -----------------------------------------------------------------------------
@@ -659,10 +699,13 @@ namespace sfg
 		std::sort(children.begin(), children.end(), [](const child_folder_t& a, const child_folder_t& b) { return a.name < b.name; });
 
 		const bool	 search_active = !_search_str_lower.empty();
-		const bool	 self_matches  = contains_lowercase(display_name, _search_str_lower);
+		const bool	 filter_active = search_active || _folder_favourites_only;
+		const bool	 is_favourite  = is_folder_favourite(folder_guid);
+		const bool	 name_matches  = !search_active || contains_lowercase(display_name, _search_str_lower);
+		const bool	 self_matches  = name_matches && (!_folder_favourites_only || is_favourite);
 		const bool	 has_children  = !children.empty();
 		const bool	 expanded	   = is_folder_expanded(folder_guid);
-		const bool	 folded		   = !search_active && !expanded;
+		const bool	 folded		   = !filter_active && !expanded;
 		const size_t my_slot	   = _visible_folder_row_count++;
 		bool		 any_child	   = false;
 
@@ -672,7 +715,7 @@ namespace sfg
 				any_child |= append_folder_rows(child.guid, child.name.c_str(), static_cast<u16>(depth + 1));
 		}
 
-		const bool should_emit = !search_active || self_matches || any_child;
+		const bool should_emit = !filter_active || self_matches || any_child;
 
 		if (!should_emit)
 		{
@@ -681,7 +724,8 @@ namespace sfg
 		}
 
 		folder_row_t& row = get_or_create_folder_row(my_slot);
-		update_folder_row(row, folder_guid, display_name, depth, has_children, folded);
+		row.is_alt		  = (my_slot & 1u) != 0;
+		update_folder_row(row, folder_guid, display_name, depth, has_children, folded, is_favourite);
 
 		return true;
 	}
@@ -709,11 +753,6 @@ namespace sfg
 			row_in.size_value	 = {1.0f, theme.item_height};
 			row_in.flow			 = ui::flow_e::row;
 			row_in.child_spacing = theme.item_spacing * 0.5f;
-
-			ui::vg_rect_paint_t row_rect = {};
-			row_rect.rounding			 = theme.item_rounding;
-			row_rect.rounding_segs		 = 4;
-			paint.set_rect(row.root, row_rect);
 
 			ui::listener_bundle_t listener = {};
 			listener.user_data			   = this;
@@ -757,6 +796,39 @@ namespace sfg
 			icon_text_in.size_mode_x	  = ui::axis_mode_e::fixed;
 			icon_text_in.size_mode_y	  = ui::axis_mode_e::fixed;
 
+			row.folder_icon = ui.allocate_widget();
+			ui.set_widget_debug_name(row.folder_icon, "assets_folder_row_type_icon_wrapper");
+			tree.attach(row.root, row.folder_icon);
+
+			ui::layout_in_t& folder_icon_in = tree.in(row.folder_icon);
+			folder_icon_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
+			folder_icon_in.pos_value.y		= 0.5f;
+			folder_icon_in.anchor_y			= ui::anchor_e::center;
+			folder_icon_in.size_mode_x		= ui::axis_mode_e::fixed;
+			folder_icon_in.size_mode_y		= ui::axis_mode_e::fixed;
+			folder_icon_in.size_value		= {theme.item_height, theme.item_height};
+
+			row.folder_icon_text = ui.allocate_widget();
+			ui.set_widget_debug_name(row.folder_icon_text, "assets_folder_row_type_icon");
+			tree.attach(row.folder_icon, row.folder_icon_text);
+			tree.draw_order(row.folder_icon_text) = tree.draw_order_const(row.root) + 1;
+
+			ui::layout_in_t& folder_icon_text_in = tree.in(row.folder_icon_text);
+			folder_icon_text_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
+			folder_icon_text_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+			folder_icon_text_in.pos_value		 = {0.5f, 0.5f};
+			folder_icon_text_in.anchor_x		 = ui::anchor_e::center;
+			folder_icon_text_in.anchor_y		 = ui::anchor_e::center;
+			folder_icon_text_in.size_mode_x		 = ui::axis_mode_e::fixed;
+			folder_icon_text_in.size_mode_y		 = ui::axis_mode_e::fixed;
+
+			ui.set_widget_text(row.folder_icon_text, ICON_FOLDER);
+
+			paint.set_text(row.folder_icon_text,
+						   ui.widget_text(row.folder_icon_text),
+						   ui.widget_text_len(row.folder_icon_text),
+						   {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
 			row.label = ui.allocate_widget();
 			ui.set_widget_debug_name(row.label, "assets_folder_row_label");
 			tree.attach(row.root, row.label);
@@ -766,8 +838,26 @@ namespace sfg
 			label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
 			label_in.pos_value.y	  = 0.5f;
 			label_in.anchor_y		  = ui::anchor_e::center;
-			label_in.size_mode_x	  = ui::axis_mode_e::fixed;
+			label_in.size_mode_x	  = ui::axis_mode_e::fill;
 			label_in.size_mode_y	  = ui::axis_mode_e::fixed;
+
+			row.star_frame = ui.allocate_widget();
+			ui.set_widget_debug_name(row.star_frame, "assets_folder_row_star");
+			tree.attach(row.root, row.star_frame);
+			tree.draw_order(row.star_frame) = tree.draw_order_const(row.root) + 1;
+
+			ui::layout_in_t& star_in = tree.in(row.star_frame);
+			star_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
+			star_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+			star_in.pos_value		 = {1.0f, 0.5f};
+			star_in.anchor_x		 = ui::anchor_e::end;
+			star_in.anchor_y		 = ui::anchor_e::center;
+			star_in.size_mode_x		 = ui::axis_mode_e::fixed;
+			star_in.size_mode_y		 = ui::axis_mode_e::fixed;
+			star_in.size_value		 = {theme.item_height, theme.item_height};
+
+			const ui::widget_id_t star_icon = editor_icon_widgets_t::add_icon(ui, row.star_frame, ICON_STAR, theme.icon_default_px_size, theme.color_accent1);
+			tree.draw_order(star_icon)		= tree.draw_order_const(row.star_frame);
 
 			_folder_rows.push_back(row);
 		}
@@ -775,7 +865,7 @@ namespace sfg
 		return _folder_rows[index];
 	}
 
-	void editor_panel_assets_t::update_folder_row(folder_row_t& row, sid_t folder_guid, const char* name, u16 depth, bool has_children, bool is_folded)
+	void editor_panel_assets_t::update_folder_row(folder_row_t& row, sid_t folder_guid, const char* name, u16 depth, bool has_children, bool is_folded, bool is_favourite)
 	{
 		ui::layout_tree_t&	  tree	= _ui->get_tree();
 		ui::paint_layer_t&	  paint = _ui->get_paint();
@@ -784,6 +874,7 @@ namespace sfg
 		row.folder_guid	 = folder_guid;
 		row.depth		 = depth;
 		row.has_children = has_children;
+		row.is_favourite = is_favourite;
 
 		set_folder_row_visible(row, true);
 		update_folder_row_background(row);
@@ -798,12 +889,14 @@ namespace sfg
 		else
 			icon_in.flags &= ~ui::wf_input;
 
-		const char* icon = has_children ? (is_folded ? ICON_DD_RIGHT : ICON_DD_DOWN) : "";
+		const char* icon	  = has_children ? (is_folded ? ICON_DD_RIGHT : ICON_DD_DOWN) : ICON_FILLED_CIRCLE;
+		const f32	icon_size = has_children ? theme.icon_default_px_size : theme.icon_default_px_size * 0.42f;
 		_ui->set_widget_text(row.icon_text, icon);
+
 		paint.set_text(row.icon_text,
 					   _ui->widget_text(row.icon_text),
 					   _ui->widget_text_len(row.icon_text),
-					   {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+					   {.font = theme.font_icons, .color = theme.color_text1, .point_size = icon_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 		_ui->set_widget_text(row.label, name);
 		paint.set_text(row.label,
@@ -814,38 +907,41 @@ namespace sfg
 
 	void editor_panel_assets_t::update_folder_row_background(const folder_row_t& row)
 	{
-		const editor_theme_t& theme				 = editor_theme_t::get();
-		const bool			  selected			 = is_folder_selected(row.folder_guid);
-		const bool			  drop_target		 = _drop_target_folder_guid != NULL_SID && row.folder_guid == _drop_target_folder_guid;
-		const vec4f_t		  selected_color	 = _focused ? theme.color_accent0 : theme.color_outline_light;
-		const vec4f_t		  selected_color_dim = _focused ? theme.color_accent0_dim : theme.color_outline_light;
-
-		ui::vg_rect_paint_t row_rect = {};
-		row_rect.fill_color_a		 = selected ? selected_color : (drop_target ? theme.color_panel_light : vec4f_t{0.0f, 0.0f, 0.0f, 0.0f});
-		row_rect.fill_color_b		 = selected ? selected_color_dim : row_rect.fill_color_a;
-		row_rect.gradient			 = ui::vg_gradient_e::horizontal;
-		row_rect.rounding			 = theme.item_rounding;
-		row_rect.rounding_segs		 = 4;
+		const bool selected	   = is_folder_selected(row.folder_guid);
+		const bool drop_target = _drop_target_folder_guid != NULL_SID && row.folder_guid == _drop_target_folder_guid;
 
 		if (drop_target)
 		{
-			row_rect.outline_thickness = theme.border_thickness;
-			row_rect.outline_color	   = theme.color_accent0;
+			const editor_theme_t& theme = editor_theme_t::get();
+
+			ui::vg_rect_paint_t row_rect = {};
+			row_rect.fill_color_a		 = selected ? theme.color_tree_selected_hover : theme.color_panel_light;
+			row_rect.fill_color_b		 = row_rect.fill_color_a;
+			row_rect.outline_thickness	 = theme.border_thickness;
+			row_rect.outline_color		 = theme.color_accent0;
+			_ui->get_paint().set_rect(row.root, row_rect);
+			return;
 		}
 
-		_ui->get_paint().set_rect(row.root, row_rect);
-		_ui->get_paint().set_hover_color(row.root, selected ? selected_color : theme.color_panel_light);
-		_ui->get_paint().set_press_color(row.root, selected ? selected_color : theme.color_light);
+		editor_tree_row_style_e style = row.is_alt ? editor_tree_row_style_e::odd : editor_tree_row_style_e::even;
+
+		if (selected)
+			style = _focused ? editor_tree_row_style_e::selected_focused : editor_tree_row_style_e::selected_unfocused;
+
+		editor_misc_widgets_t::set_tree_row_background(*_ui, row.root, style);
 	}
 
 	void editor_panel_assets_t::set_folder_row_visible(const folder_row_t& row, bool visible)
 	{
-		ui::layout_in_t& row_in = _ui->get_tree().in(row.root);
+		ui::layout_tree_t& tree	  = _ui->get_tree();
+		ui::layout_in_t&   row_in = tree.in(row.root);
 
 		if (visible)
 			row_in.flags |= ui::wf_visible | ui::wf_input | ui::wf_focusable;
 		else
 			row_in.flags = 0;
+
+		tree.set_visible(row.star_frame, visible && row.is_favourite);
 	}
 
 	bool editor_panel_assets_t::is_folder_expanded(sid_t folder_guid) const
@@ -863,6 +959,133 @@ namespace sfg
 			_expanded_folder_guids.push_back(folder_guid);
 
 		refresh_folder_rows();
+	}
+
+	bool editor_panel_assets_t::is_folder_favourite(sid_t folder_guid) const
+	{
+		return folder_guid != NULL_SID && std::find(_favourite_folder_guids.begin(), _favourite_folder_guids.end(), folder_guid) != _favourite_folder_guids.end();
+	}
+
+	bool editor_panel_assets_t::is_asset_favourite(sid_t asset_guid) const
+	{
+		return asset_guid != NULL_SID && std::find(_favourite_asset_guids.begin(), _favourite_asset_guids.end(), asset_guid) != _favourite_asset_guids.end();
+	}
+
+	void editor_panel_assets_t::toggle_selected_folders_favourite()
+	{
+		const editor_asset_manager_t& manager = editor_asset_manager_t::get();
+		frame_vector_t<sid_t>		  guids	  = {};
+
+		for (sid_t folder_guid : _selected_folder_guids)
+		{
+			const editor_asset_folder_t* folder = manager.find_folder(folder_guid);
+
+			if (folder != nullptr && !folder->is_engine_asset)
+				guids.push_back(folder_guid);
+		}
+
+		if (guids.empty())
+			return;
+
+		bool all_favourites = true;
+
+		for (sid_t folder_guid : guids)
+		{
+			if (!is_folder_favourite(folder_guid))
+			{
+				all_favourites = false;
+				break;
+			}
+		}
+
+		for (sid_t folder_guid : guids)
+		{
+			const auto it = std::find(_favourite_folder_guids.begin(), _favourite_folder_guids.end(), folder_guid);
+
+			if (all_favourites)
+			{
+				if (it != _favourite_folder_guids.end())
+					_favourite_folder_guids.erase(it);
+			}
+			else if (it == _favourite_folder_guids.end())
+				_favourite_folder_guids.push_back(folder_guid);
+		}
+
+		if (_folder_favourites_only)
+			refresh_folder_rows();
+		else
+			refresh_folder_favourite_icons();
+	}
+
+	void editor_panel_assets_t::toggle_selected_assets_favourite()
+	{
+		const editor_asset_manager_t& manager = editor_asset_manager_t::get();
+		frame_vector_t<sid_t>		  guids	  = {};
+
+		for (sid_t asset_guid : _selected_asset_guids)
+		{
+			const editor_asset_t* asset = manager.find_asset(asset_guid);
+
+			if (asset != nullptr && !asset->runtime.is_engine_asset)
+				guids.push_back(asset_guid);
+		}
+
+		if (guids.empty())
+			return;
+
+		bool all_favourites = true;
+
+		for (sid_t asset_guid : guids)
+		{
+			if (!is_asset_favourite(asset_guid))
+			{
+				all_favourites = false;
+				break;
+			}
+		}
+
+		for (sid_t asset_guid : guids)
+		{
+			const auto it = std::find(_favourite_asset_guids.begin(), _favourite_asset_guids.end(), asset_guid);
+
+			if (all_favourites)
+			{
+				if (it != _favourite_asset_guids.end())
+					_favourite_asset_guids.erase(it);
+			}
+			else if (it == _favourite_asset_guids.end())
+				_favourite_asset_guids.push_back(asset_guid);
+		}
+
+		if (_asset_favourites_only)
+			refresh_asset_grid(true);
+		else
+			refresh_asset_favourite_icons();
+	}
+
+	void editor_panel_assets_t::refresh_folder_favourite_icons()
+	{
+		ui::layout_tree_t& tree = _ui->get_tree();
+
+		for (size_t i = 0; i < _visible_folder_row_count; ++i)
+		{
+			_folder_rows[i].is_favourite = is_folder_favourite(_folder_rows[i].folder_guid);
+			tree.set_visible(_folder_rows[i].star_frame, _folder_rows[i].is_favourite);
+		}
+	}
+
+	void editor_panel_assets_t::refresh_asset_favourite_icons()
+	{
+		ui::layout_tree_t& tree = _ui->get_tree();
+
+		for (const asset_grid_item_t& item : _asset_grid_items)
+		{
+			if (item.star_frame == NULL_WIDGET)
+				continue;
+
+			const bool is_favourite = item.kind == grid_item_kind_e::asset && is_asset_favourite(item.guid);
+			tree.set_visible(item.star_frame, is_favourite);
+		}
 	}
 
 	bool editor_panel_assets_t::is_folder_selected(sid_t folder_guid) const
@@ -1103,6 +1326,9 @@ namespace sfg
 			if (filter_type != NULL_SID && asset.descriptor != filter_type)
 				continue;
 
+			if (_asset_favourites_only && !is_asset_favourite(asset.guid))
+				continue;
+
 			string_t display_name = get_asset_display_name(asset);
 
 			if (!contains_lowercase(display_name, _asset_search_str_lower))
@@ -1121,7 +1347,7 @@ namespace sfg
 			});
 		}
 
-		if (_show_file_assets && filter_type == NULL_SID)
+		if (_show_file_assets && filter_type == NULL_SID && !_asset_favourites_only)
 		{
 			for (const auto& pair : manager.get_sources())
 			{
@@ -1349,6 +1575,28 @@ namespace sfg
 		item.thumbnail = new editor_widget_thumbnail_t();
 		item.thumbnail->init(ui, item.thumbnail_frame, {.thumbnail = thumbnail_guid});
 
+		item.star_frame = ui.allocate_widget();
+		ui.set_widget_debug_name(item.star_frame, "assets_grid_item_star");
+		tree.attach(item.thumbnail_frame, item.star_frame);
+		tree.draw_order(item.star_frame) = tree.draw_order_const(item.thumbnail_frame) + 1;
+
+		ui::layout_in_t& star_in = tree.in(item.star_frame);
+		star_in.flags			 = ui::wf_overlay;
+		star_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
+		star_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+		star_in.pos_value		 = {1.0f, 1.0f};
+		star_in.anchor_x		 = ui::anchor_e::end;
+		star_in.anchor_y		 = ui::anchor_e::end;
+		star_in.size_mode_x		 = ui::axis_mode_e::fixed;
+		star_in.size_mode_y		 = ui::axis_mode_e::fixed;
+		star_in.size_value		 = {theme.item_height, theme.item_height};
+
+		const ui::widget_id_t star_icon = editor_icon_widgets_t::add_icon(ui, item.star_frame, ICON_STAR, theme.icon_default_px_size * 1.5f, theme.color_accent1);
+		tree.draw_order(star_icon)		= tree.draw_order_const(item.star_frame);
+
+		const bool is_favourite = kind == grid_item_kind_e::asset && is_asset_favourite(guid);
+		tree.set_visible(item.star_frame, is_favourite);
+
 		item.info_frame = ui.allocate_widget();
 		ui.set_widget_debug_name(item.info_frame, "assets_grid_item_info");
 		tree.attach(item.root, item.info_frame);
@@ -1554,6 +1802,25 @@ namespace sfg
 					   ui.widget_text(item.type_label),
 					   ui.widget_text_len(item.type_label),
 					   {.font = theme.font_title, .color = theme.color_text2, .point_size = theme.text_small_title_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
+		item.star_frame = ui.allocate_widget();
+		ui.set_widget_debug_name(item.star_frame, "assets_list_item_star");
+		tree.attach(item.root, item.star_frame);
+		tree.draw_order(item.star_frame) = tree.draw_order_const(item.root) + 1;
+
+		ui::layout_in_t& star_in = tree.in(item.star_frame);
+		star_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+		star_in.pos_value.y		 = 0.5f;
+		star_in.anchor_y		 = ui::anchor_e::center;
+		star_in.size_mode_x		 = ui::axis_mode_e::fixed;
+		star_in.size_mode_y		 = ui::axis_mode_e::fixed;
+		star_in.size_value		 = {theme.item_height, theme.item_height};
+
+		const ui::widget_id_t star_icon = editor_icon_widgets_t::add_icon(ui, item.star_frame, ICON_STAR, theme.icon_default_px_size, theme.color_accent1);
+		tree.draw_order(star_icon)		= tree.draw_order_const(item.star_frame);
+
+		const bool is_favourite = kind == grid_item_kind_e::asset && is_asset_favourite(guid);
+		tree.set_visible(item.star_frame, is_favourite);
 
 		update_asset_item_background(item);
 		_asset_grid_rows.push_back(item.root);
@@ -2065,7 +2332,19 @@ namespace sfg
 			walk_guid = folder->parent_folder_guid;
 		}
 
-		const bool had_filter = !_asset_search_str.empty() || _asset_type_filter != NULL_SID;
+		const bool had_filter = !_asset_search_str.empty() || _asset_type_filter != NULL_SID || _asset_favourites_only;
+
+		if (_folder_favourites_only)
+		{
+			_folder_favourites_only = false;
+			_folder_favourites_only_button.set_toggled(false);
+		}
+
+		if (_asset_favourites_only)
+		{
+			_asset_favourites_only = false;
+			_asset_favourites_only_button.set_toggled(false);
+		}
 
 		if (!_asset_search_str.empty())
 		{
@@ -2260,6 +2539,14 @@ namespace sfg
 			.disabled = !folder_ops_enabled,
 		});
 		_action_menu_rows.push_back({
+			.text			= "Toggle Favourite",
+			.icon			= ICON_STAR,
+			.icon_color		= editor_theme_t::get().color_accent1,
+			.command		= assets_cmd_toggle_favourite,
+			.has_icon_color = true,
+			.disabled		= !folder_ops_enabled,
+		});
+		_action_menu_rows.push_back({
 			.text	  = "Open In OS",
 			.command  = assets_cmd_open_folder_os,
 			.disabled = multi_folder || is_engine,
@@ -2307,6 +2594,14 @@ namespace sfg
 			.shortcut = "DEL",
 			.command  = assets_item_cmd_delete,
 			.disabled = !has_user_assets,
+		});
+		_action_menu_rows.push_back({
+			.text			= "Toggle Favourite",
+			.icon			= ICON_STAR,
+			.icon_color		= editor_theme_t::get().color_accent1,
+			.command		= assets_item_cmd_toggle_favourite,
+			.has_icon_color = true,
+			.disabled		= !has_user_assets,
 		});
 		_action_menu_rows.push_back({
 			.text	  = "Create Ragdoll",
@@ -2510,6 +2805,15 @@ namespace sfg
 			return;
 
 		editor_asset_manager_t::get().get_operations().delete_folders({.data = guids.data(), .size = guids.size()});
+
+		for (sid_t folder_guid : guids)
+		{
+			const auto it = std::find(_favourite_folder_guids.begin(), _favourite_folder_guids.end(), folder_guid);
+
+			if (it != _favourite_folder_guids.end())
+				_favourite_folder_guids.erase(it);
+		}
+
 		refresh_folder_rows();
 	}
 
@@ -2561,6 +2865,15 @@ namespace sfg
 		guids.assign(_selected_asset_guids.begin(), _selected_asset_guids.end());
 
 		editor_asset_manager_t::get().get_operations().delete_assets({.data = guids.data(), .size = guids.size()});
+
+		for (sid_t asset_guid : guids)
+		{
+			const auto it = std::find(_favourite_asset_guids.begin(), _favourite_asset_guids.end(), asset_guid);
+
+			if (it != _favourite_asset_guids.end())
+				_favourite_asset_guids.erase(it);
+		}
+
 		refresh_asset_grid(true);
 	}
 
@@ -2994,7 +3307,14 @@ namespace sfg
 		panel.refresh_folder_rows();
 	}
 
-	void editor_panel_assets_t::on_import_button_pressed(bool, void* user_data)
+	void editor_panel_assets_t::on_folder_favourites_only_pressed(bool toggled, void* user_data)
+	{
+		editor_panel_assets_t& panel  = *static_cast<editor_panel_assets_t*>(user_data);
+		panel._folder_favourites_only = toggled;
+		panel.refresh_folder_rows();
+	}
+
+	void editor_panel_assets_t::on_import_button_pressed(bool toggled, void* user_data)
 	{
 		static_cast<editor_panel_assets_t*>(user_data)->request_import_files();
 	}
@@ -3011,6 +3331,13 @@ namespace sfg
 	{
 		editor_panel_assets_t& panel = *static_cast<editor_panel_assets_t*>(user_data);
 		panel._show_file_assets		 = toggled;
+		panel.refresh_asset_grid(false);
+	}
+
+	void editor_panel_assets_t::on_asset_favourites_only_pressed(bool toggled, void* user_data)
+	{
+		editor_panel_assets_t& panel = *static_cast<editor_panel_assets_t*>(user_data);
+		panel._asset_favourites_only = toggled;
 		panel.refresh_asset_grid(false);
 	}
 
@@ -3608,6 +3935,12 @@ namespace sfg
 			return;
 		}
 
+		if (command == assets_cmd_toggle_favourite)
+		{
+			panel.toggle_selected_folders_favourite();
+			return;
+		}
+
 		if (command == assets_cmd_open_folder_os)
 		{
 			panel.open_selected_folder_in_os();
@@ -3637,6 +3970,9 @@ namespace sfg
 			break;
 		case assets_item_cmd_delete:
 			panel.delete_selected_assets();
+			break;
+		case assets_item_cmd_toggle_favourite:
+			panel.toggle_selected_assets_favourite();
 			break;
 		case assets_item_cmd_create_ragdoll:
 			panel.create_ragdoll_from_selected();
@@ -3748,6 +4084,11 @@ namespace sfg
 
 		if (expanded_it != panel._expanded_folder_guids.end())
 			*expanded_it = new_folder_guid;
+
+		const auto favourite_it = std::find(panel._favourite_folder_guids.begin(), panel._favourite_folder_guids.end(), target_guid);
+
+		if (favourite_it != panel._favourite_folder_guids.end())
+			*favourite_it = new_folder_guid;
 
 		panel.refresh_folder_rows();
 		panel.select_folder(new_folder_guid, false, false);

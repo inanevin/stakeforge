@@ -91,6 +91,7 @@ namespace sfg
 		editor_outliner_item_type_e	 type			= editor_outliner_item_type_e::entity;
 		bool						 has_children	= false;
 		bool						 disabled		= false;
+		bool						 is_alt			= false;
 	};
 
 	class SFG_EDITOR_API editor_widget_outliner_t final
@@ -142,6 +143,7 @@ namespace sfg
 		void				   update_outliner_row(editor_outliner_row_t& row, const editor_outliner_item_t& item, bool is_folded);
 		void				   update_outliner_row_background(const editor_outliner_row_t& row);
 		void				   set_outliner_row_visible(const editor_outliner_row_t& row, bool visible);
+		void				   refresh_footer();
 		void				   set_focus_state(bool focused);
 		void				   select_entity_row(entity_id_t entity, bool range_select, bool incremental_select);
 		void				   select_all_visible_entities();
@@ -234,6 +236,9 @@ namespace sfg
 		ui::widget_id_t									  _root						  = NULL_WIDGET;
 		ui::widget_id_t									  _entity_top_row			  = NULL_WIDGET;
 		ui::widget_id_t									  _entity_list_area			  = NULL_WIDGET;
+		ui::widget_id_t									  _footer					  = NULL_WIDGET;
+		ui::widget_id_t									  _footer_count_label		  = NULL_WIDGET;
+		ui::widget_id_t									  _footer_selected_label	  = NULL_WIDGET;
 		entity_id_t										  _action_menu_entity		  = NULL_ENTITY_ID;
 		u32												  _entity_generation		  = 0;
 		u32												  _visibility_generation	  = 0;

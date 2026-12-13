@@ -56,6 +56,13 @@ namespace sfg
 
 		vec4f_t color_row_alt				 = color_utils_t::srgb_to_linear(color_t::from255(74.0f, 74.0f, 74.0f, 56.0f)).to_vector();
 		vec4f_t color_row_border			 = color_utils_t::srgb_to_linear(color_t::from255(92.0f, 92.0f, 92.0f, 44.0f)).to_vector();
+		vec4f_t color_tree_row_alt			 = color_utils_t::srgb_to_linear(color_t::from255(74.0f, 74.0f, 74.0f, 34.0f)).to_vector();
+		vec4f_t color_tree_row_border		 = color_utils_t::srgb_to_linear(color_t::from255(92.0f, 92.0f, 92.0f, 26.0f)).to_vector();
+		vec4f_t color_tree_selected_a		 = color_utils_t::srgb_to_linear(color_t::from255(151.0f, 0.0f, 119.0f, 82.0f)).to_vector();
+		vec4f_t color_tree_selected_b		 = color_utils_t::srgb_to_linear(color_t::from255(91.0f, 0.0f, 72.0f, 42.0f)).to_vector();
+		vec4f_t color_tree_selected_hover	 = color_utils_t::srgb_to_linear(color_t::from255(151.0f, 0.0f, 119.0f, 108.0f)).to_vector();
+		vec4f_t color_tree_unfocused_a		 = color_utils_t::srgb_to_linear(color_t::from255(78.0f, 78.0f, 78.0f, 72.0f)).to_vector();
+		vec4f_t color_tree_unfocused_b		 = color_utils_t::srgb_to_linear(color_t::from255(52.0f, 52.0f, 52.0f, 40.0f)).to_vector();
 		vec4f_t color_slider_fill_a			 = color_utils_t::srgb_to_linear(color_t::from255(91.0f, 0.0f, 72.0f, 115.0f)).to_vector();
 		vec4f_t color_slider_fill_b			 = color_utils_t::srgb_to_linear(color_t::from255(151.0f, 0.0f, 119.0f, 138.0f)).to_vector();
 		vec4f_t color_fold_header_a			 = color_utils_t::srgb_to_linear(color_t::from255(66.0f, 22.0f, 56.0f, 255.0f)).to_vector();
@@ -116,6 +123,7 @@ namespace sfg
 		f32 item_area_height		 = 28.0f;
 		f32 fold_header_height		 = 24.0f;
 		f32 fold_accent_width		 = 3.0f;
+		f32 tree_accent_width		 = 3.0f;
 		f32 subgroup_rail_width		 = 2.0f;
 		f32 input_accent_width		 = 3.0f;
 		f32 slider_edge_width		 = 2.0f;

@@ -31,8 +31,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/editor_tooltip_controller.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
-#include "editor/ui/widgets/editor_widget_fold.hpp"
-#include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
@@ -168,24 +166,22 @@ namespace sfg
 
 		ui::layout_in_t& right_content_in = tree.in(_right_content);
 		right_content_in.flow			  = ui::flow_e::column;
-		right_content_in.child_margins	  = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
+		right_content_in.child_spacing	  = theme.item_spacing;
+		right_content_in.child_margins	  = {theme.margin_vertical, 0.0f, theme.margin_vertical, 0.0f};
 		right_content_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
 		right_content_in.size_mode_y	  = ui::axis_mode_e::sum_children;
 		right_content_in.size_value		  = {1.0f, 1.0f};
 
 		_right_scrollbar.init(ui, {.target = _right_pane, .axes = editor_scrollbar_axis_y});
 
-		editor_misc_widgets_t::make_section_label(ui, _right_content, "Skeleton");
-
-		editor_dividers_t::add_divider_hor(ui, _right_content, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
+		_skeleton_fold.init(ui, _right_content, {.label = "Skeleton", .folded = false});
+		const ui::widget_id_t skeleton_body	 = _skeleton_fold.get_body();
+		tree.in(skeleton_body).child_spacing = 0.0f;
 
 		_joint_count_value = append_property_value_row("Joints");
-		editor_dividers_t::add_divider_hor(ui, _right_content, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
+		_root_joint_value  = append_property_value_row("Root Joint");
 
-		_root_joint_value = append_property_value_row("Root Joint");
-		editor_dividers_t::add_divider_hor(ui, _right_content, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
-
-		const editor_property_row_t	 motion_row = editor_misc_widgets_t::make_property_row_with_label(ui, _right_content, "Motion Joint");
+		const editor_property_row_t	 motion_row = editor_misc_widgets_t::make_property_row_with_label(ui, skeleton_body, "Motion Joint");
 		const editor_dropdown_item_t automatic_motion_joint{.text = "Automatic (Root Joint)", .value = UINT16_MAX};
 
 		_motion_joint.init(ui,
@@ -206,7 +202,7 @@ namespace sfg
 						   });
 		refresh_motion_joint();
 
-		const editor_property_row_t in_place_row   = editor_misc_widgets_t::make_property_row_with_label(ui, _right_content, "In Place");
+		const editor_property_row_t in_place_row   = editor_misc_widgets_t::make_property_row_with_label(ui, skeleton_body, "In Place");
 		u8*							in_place_field = reinterpret_cast<u8*>(&_in_place);
 
 		_in_place_checkbox.init(ui,
@@ -216,7 +212,7 @@ namespace sfg
 									.callbacks = {.edited = on_in_place_edited, .user_data = this},
 								});
 
-		const editor_property_row_t preview_mesh_row   = editor_misc_widgets_t::make_property_row_with_label(ui, _right_content, "Preview Mesh");
+		const editor_property_row_t preview_mesh_row   = editor_misc_widgets_t::make_property_row_with_label(ui, skeleton_body, "Preview Mesh");
 		u64*						preview_mesh_field = &_preview_mesh;
 
 		_preview_mesh_reference.init(ui,
@@ -237,9 +233,7 @@ namespace sfg
 		preview_mesh_in.pos_value.y		 = 0.5f;
 		preview_mesh_in.anchor_y		 = ui::anchor_e::center;
 
-		editor_dividers_t::add_divider_hor(ui, _right_content, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
-
-		const editor_property_row_t preview_animation_row	= editor_misc_widgets_t::make_property_row_with_label(ui, _right_content, "Preview Animation");
+		const editor_property_row_t preview_animation_row	= editor_misc_widgets_t::make_property_row_with_label(ui, skeleton_body, "Preview Animation");
 		u64*						preview_animation_field = &_preview_animation;
 
 		_preview_animation_reference.init(ui,
@@ -256,39 +250,40 @@ namespace sfg
 		preview_animation_in.pos_value.y	  = 0.5f;
 		preview_animation_in.anchor_y		  = ui::anchor_e::center;
 
-		editor_dividers_t::add_divider_hor(ui, _right_content, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
-
 		init_animation_controls();
+		editor_misc_widgets_t::apply_alternating_row_backgrounds(ui, skeleton_body);
 
-		editor_misc_widgets_t::make_section_label(ui, _right_content, "Masks");
+		_masks_fold.init(ui, _right_content, {.label = "Masks", .folded = false});
+		const ui::widget_id_t masks_body	= _masks_fold.get_body();
+		ui::layout_in_t&	  masks_body_in = tree.in(masks_body);
+		masks_body_in.child_spacing			= theme.item_spacing;
+		masks_body_in.child_margins			= {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
 
 		const ui::widget_id_t mask_controls = ui.allocate_widget();
-
 		ui.set_widget_debug_name(mask_controls, "skeleton_mask_controls");
-		tree.attach(_right_content, mask_controls);
+		tree.attach(masks_body, mask_controls);
 
 		ui::layout_in_t& mask_controls_in = tree.in(mask_controls);
+		mask_controls_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
+		mask_controls_in.size_mode_y	  = ui::axis_mode_e::fixed;
+		mask_controls_in.size_value		  = {1.0f, theme.action_button_height};
+		mask_controls_in.flow			  = ui::flow_e::row;
+		mask_controls_in.child_spacing	  = theme.item_spacing;
 
-		mask_controls_in.size_mode_x   = ui::axis_mode_e::parent_relative;
-		mask_controls_in.size_mode_y   = ui::axis_mode_e::fixed;
-		mask_controls_in.size_value	   = {1.0f, theme.item_height};
-		mask_controls_in.flow		   = ui::flow_e::row;
-		mask_controls_in.child_spacing = theme.item_spacing;
-
-		_make_mask_button.init(ui, mask_controls, {.text = "Add New"});
+		_make_mask_button.init(ui, mask_controls, {.text = "Add New", .height = theme.action_button_height, .style = editor_widget_button_style_e::accent_subtle});
 		tree.in(_make_mask_button.get_root()).size_mode_x = ui::axis_mode_e::fill;
 		tree.in(_make_mask_button.get_root()).flags |= ui::wf_disabled;
 		ui.get_input().set_listener(_make_mask_button.get_root(), {.on_click = on_make_mask_pressed, .user_data = this});
 		editor_tooltip_controller_t::find(ui)->set_tooltip(_make_mask_button.get_root(), {.text = "Create a mask from the selected joints and all their descendants."});
 
-		_clear_masks_button.init(ui, mask_controls, {.text = "Clear All"});
+		_clear_masks_button.init(ui, mask_controls, {.text = "Clear All", .height = theme.action_button_height, .style = editor_widget_button_style_e::normal});
 		tree.in(_clear_masks_button.get_root()).size_mode_x = ui::axis_mode_e::fill;
 		tree.in(_clear_masks_button.get_root()).flags |= ui::wf_disabled;
 		ui.get_input().set_listener(_clear_masks_button.get_root(), {.on_click = on_clear_masks_pressed, .user_data = this});
 
 		_mask_list = ui.allocate_widget();
 		ui.set_widget_debug_name(_mask_list, "skeleton_masks");
-		tree.attach(_right_content, _mask_list);
+		tree.attach(masks_body, _mask_list);
 
 		ui::layout_in_t& masks_in = tree.in(_mask_list);
 		masks_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
@@ -296,12 +291,14 @@ namespace sfg
 		masks_in.size_value		  = {1.0f, 1.0f};
 		masks_in.flow			  = ui::flow_e::column;
 		masks_in.child_spacing	  = theme.item_spacing;
-		masks_in.child_margins	  = {theme.margin_vertical, 0.0f, 0.0f, 0.0f};
+		masks_in.child_margins	  = {0.0f, 0.0f, 0.0f, 0.0f};
 
-		editor_misc_widgets_t::make_section_label(ui, _right_content, "Selected Slot");
+		_slot_fold.init(ui, _right_content, {.label = "Selected Slot", .folded = false});
+		tree.in(_slot_fold.get_body()).child_spacing = 0.0f;
 		init_slot_fields();
 
-		editor_misc_widgets_t::make_section_label(ui, _right_content, "Hierarchy");
+		_hierarchy_fold.init(ui, _right_content, {.label = "Hierarchy", .folded = false});
+		tree.in(_hierarchy_fold.get_body()).child_spacing = 0.0f;
 		init_joint_hierarchy();
 
 		create_preview_world();
@@ -357,16 +354,22 @@ namespace sfg
 		clear_mask_items();
 		_mask_expanded.resize(0);
 		_selected_joints.resize(0);
+		_hierarchy_fold.uninit();
+		_slot_fold.uninit();
+		_masks_fold.uninit();
+		_skeleton_fold.uninit();
 		_world_view.uninit();
 		_split_border.uninit();
 		_ui->deallocate_widget(_left_pane);
 		_ui->deallocate_widget(_right_pane);
 		destroy_preview_world();
 
+		_joint_visual_order.resize(0);
 		_joint_rows.resize(0);
 		_selected_joint_index = SKELETON_JOINT_NO_PARENT;
 		_selected_slot_index  = UINT32_MAX;
 		_joint_list_area	  = NULL_WIDGET;
+		_hierarchy_focused	  = false;
 		_skeleton			  = {};
 
 		editor_panel_t::uninit();
@@ -651,22 +654,33 @@ namespace sfg
 
 	void editor_panel_skeleton_viewer_t::init_animation_controls()
 	{
-		const editor_theme_t& theme	   = editor_theme_t::get();
+		ui::layout_tree_t&	  tree		   = _ui->get_tree();
+		const editor_theme_t& theme		   = editor_theme_t::get();
+		const ui::widget_id_t controls_row = _ui->allocate_widget();
+
+		_ui->set_widget_debug_name(controls_row, "skeleton_animation_controls_row");
+		tree.attach(_skeleton_fold.get_body(), controls_row);
+
+		ui::layout_in_t& row_in = tree.in(controls_row);
+		row_in.flow				= ui::flow_e::row;
+		row_in.size_mode_x		= ui::axis_mode_e::parent_relative;
+		row_in.size_mode_y		= ui::axis_mode_e::fixed;
+		row_in.size_value		= {1.0f, theme.item_area_height};
+
 		const ui::widget_id_t controls = _ui->allocate_widget();
-
 		_ui->set_widget_debug_name(controls, "skeleton_animation_controls");
-		_ui->get_tree().attach(_right_content, controls);
+		tree.attach(controls_row, controls);
+		tree.draw_order(controls) = tree.draw_order_const(controls_row) + 1;
 
-		ui::layout_in_t& in = _ui->get_tree().in(controls);
-
-		in.flow			 = ui::flow_e::row;
-		in.child_spacing = theme.item_spacing;
-		in.size_mode_x	 = ui::axis_mode_e::sum_children;
-		in.size_mode_y	 = ui::axis_mode_e::fixed;
-		in.size_value.y	 = theme.item_area_height;
-		in.pos_mode_x	 = ui::pos_mode_e::relative_in_parent;
-		in.pos_value.x	 = 0.5f;
-		in.anchor_x		 = ui::anchor_e::center;
+		ui::layout_in_t& in = tree.in(controls);
+		in.flow				= ui::flow_e::row;
+		in.child_spacing	= theme.item_spacing;
+		in.size_mode_x		= ui::axis_mode_e::sum_children;
+		in.size_mode_y		= ui::axis_mode_e::fixed;
+		in.size_value.y		= theme.item_area_height;
+		in.pos_mode_x		= ui::pos_mode_e::relative_in_parent;
+		in.pos_value.x		= 0.5f;
+		in.anchor_x			= ui::anchor_e::center;
 
 		_animation_play_button.init(*_ui,
 									controls,
@@ -1028,8 +1042,8 @@ namespace sfg
 
 	void editor_panel_skeleton_viewer_t::init_slot_fields()
 	{
-		const editor_theme_t&		theme			 = editor_theme_t::get();
-		const editor_property_row_t preview_mesh_row = editor_misc_widgets_t::make_property_row_with_label(*_ui, _right_content, "Preview Mesh");
+		const ui::widget_id_t		slot_body		 = _slot_fold.get_body();
+		const editor_property_row_t preview_mesh_row = editor_misc_widgets_t::make_property_row_with_label(*_ui, slot_body, "Preview Mesh");
 		u64*						mesh_field		 = &_slot_preview_mesh;
 
 		_slot_preview_mesh_reference.init(*_ui,
@@ -1040,8 +1054,6 @@ namespace sfg
 											  .asset_type = "mesh"_hs,
 										  });
 
-		editor_dividers_t::add_divider_hor(*_ui, _right_content, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
-
 		const editor_widget_callbacks_t callbacks{
 			.edit_begin		= on_slot_fields_edit_begin,
 			.edited			= on_slot_fields_edited,
@@ -1049,18 +1061,13 @@ namespace sfg
 			.user_data		= this,
 		};
 
-		const editor_property_row_t preview_scale_row = editor_misc_widgets_t::make_property_row_with_label(*_ui, _right_content, "Preview Scale");
-
+		const editor_property_row_t preview_scale_row = editor_misc_widgets_t::make_property_row_with_label(*_ui, slot_body, "Preview Scale");
 		_slot_preview_scale_field.init(*_ui, preview_scale_row.right, {.callbacks = callbacks});
-		editor_dividers_t::add_divider_hor(*_ui, _right_content, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
 
-		const editor_property_row_t position_row = editor_misc_widgets_t::make_property_row_with_label(*_ui, _right_content, "Local Position");
-
+		const editor_property_row_t position_row = editor_misc_widgets_t::make_property_row_with_label(*_ui, slot_body, "Local Position");
 		_slot_position_field.init(*_ui, position_row.right, {.callbacks = callbacks});
-		editor_dividers_t::add_divider_hor(*_ui, _right_content, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
 
-		const editor_property_row_t rotation_row = editor_misc_widgets_t::make_property_row_with_label(*_ui, _right_content, "Local Rotation");
-
+		const editor_property_row_t rotation_row = editor_misc_widgets_t::make_property_row_with_label(*_ui, slot_body, "Local Rotation");
 		_slot_rotation_field.init(*_ui, rotation_row.right, {.callbacks = callbacks});
 
 		const ui::widget_id_t fields[] = {_slot_preview_mesh_reference.get_root(), _slot_preview_scale_field.get_root(), _slot_position_field.get_root(), _slot_rotation_field.get_root()};
@@ -1075,6 +1082,7 @@ namespace sfg
 			in.anchor_y	   = ui::anchor_e::center;
 		}
 
+		editor_misc_widgets_t::apply_alternating_row_backgrounds(*_ui, slot_body);
 		refresh_slot_fields();
 	}
 
@@ -1124,9 +1132,7 @@ namespace sfg
 
 	void editor_panel_skeleton_viewer_t::refresh_joint_selection()
 	{
-		for (u32 i = 0; i < _joint_rows.size(); ++i)
-			update_joint_row_background(i);
-
+		refresh_joint_backgrounds();
 		refresh_slot_fields();
 		refresh_mask_button();
 	}
@@ -1299,8 +1305,7 @@ namespace sfg
 		_mask_expanded.resize(_skeleton.masks.size(), false);
 		_mask_items.reserve(_skeleton.masks.size());
 
-		ui::layout_tree_t&	  tree	= _ui->get_tree();
-		const editor_theme_t& theme = editor_theme_t::get();
+		ui::layout_tree_t& tree = _ui->get_tree();
 
 		for (u32 index = 0; index < _skeleton.masks.size(); ++index)
 		{
@@ -1329,7 +1334,7 @@ namespace sfg
 			ui::layout_in_t&	  body_in = tree.in(body);
 
 			body_in.child_spacing = 0.0f;
-			body_in.child_margins = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
+			body_in.child_margins = {0.0f, 0.0f, 0.0f, 0.0f};
 
 			const editor_property_row_t name_row = editor_misc_widgets_t::make_property_row_with_label(*_ui, body, "Name");
 			u8*							name	 = reinterpret_cast<u8*>(mask.name);
@@ -1344,7 +1349,7 @@ namespace sfg
 
 			const editor_property_row_t apply_row = editor_misc_widgets_t::make_property_row(*_ui, body);
 
-			item->apply_button.init(*_ui, apply_row.right, {.text = "Apply"});
+			item->apply_button.init(*_ui, apply_row.right, {.text = "Apply", .elevate_draw_order = true});
 			_ui->get_input().set_listener(item->apply_button.get_root(), {.on_click = on_mask_apply_pressed, .user_data = item});
 
 			for (const ui::widget_id_t control : {item->name_field.get_root(), item->apply_button.get_root()})
@@ -1357,6 +1362,7 @@ namespace sfg
 				control_in.anchor_y	   = ui::anchor_e::center;
 			}
 
+			editor_misc_widgets_t::apply_alternating_row_backgrounds(*_ui, body);
 			_mask_items.push_back(item);
 		}
 
@@ -1659,6 +1665,19 @@ namespace sfg
 			row.visible = row.joint_index == SKELETON_JOINT_NO_PARENT || (_joint_rows[row.joint_index].visible && _joint_rows[row.joint_index].expanded);
 			_ui->get_tree().set_visible(row.root, row.visible);
 		}
+
+		u32 visible_index = 0;
+
+		for (const u32 row_index : _joint_visual_order)
+		{
+			joint_row_t& row = _joint_rows[row_index];
+
+			if (!row.visible)
+				continue;
+
+			row.is_alt = (visible_index++ & 1u) != 0;
+			update_joint_row_background(row_index);
+		}
 	}
 
 	bool editor_panel_skeleton_viewer_t::get_joint_world_transform(u32 joint_index, mat4x3_t& transform) const
@@ -1833,7 +1852,7 @@ namespace sfg
 
 		_joint_list_area = _ui->allocate_widget();
 		_ui->set_widget_debug_name(_joint_list_area, "skeleton_joint_hierarchy");
-		tree.attach(_right_content, _joint_list_area);
+		tree.attach(_hierarchy_fold.get_body(), _joint_list_area);
 
 		ui::layout_in_t& list_in = tree.in(_joint_list_area);
 
@@ -1842,7 +1861,8 @@ namespace sfg
 		list_in.size_mode_y		= ui::axis_mode_e::sum_children;
 		list_in.size_value		= {1.0f, 1.0f};
 		list_in.flow			= ui::flow_e::column;
-		list_in.child_margins	= {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, 0.0f};
+		list_in.child_spacing	= 0.0f;
+		list_in.child_margins	= {0.0f, 0.0f, 0.0f, 0.0f};
 
 		const ui::vg_rect_paint_t list_rect{
 			.fill_color_a = theme.color_frame,
@@ -1876,6 +1896,7 @@ namespace sfg
 			_ui->deallocate_widget(row.root);
 		}
 
+		_joint_visual_order.resize(0);
 		_joint_rows.resize(0);
 		refresh_slot_fields();
 
@@ -1886,6 +1907,7 @@ namespace sfg
 		const u32 row_count	  = joint_count + static_cast<u32>(_skeleton.slots.size());
 
 		_joint_rows.resize(row_count);
+		_joint_visual_order.reserve(row_count);
 
 		for (u32 row_index = 0; row_index < row_count; ++row_index)
 		{
@@ -1922,6 +1944,7 @@ namespace sfg
 			const u32 row_index = pending.back();
 
 			pending.pop_back();
+			_joint_visual_order.push_back(row_index);
 			create_joint_row(row_index);
 
 			for (u32 child_index = _joint_rows[row_index].first_child; child_index != SKELETON_JOINT_NO_PARENT; child_index = _joint_rows[child_index].next_sibling)
@@ -1965,6 +1988,8 @@ namespace sfg
 		const ui::listener_bundle_t row_listener{
 			.on_click		 = on_joint_row_clicked,
 			.on_double_click = on_joint_row_double_clicked,
+			.on_focus_gain	 = on_joint_row_focus_gain,
+			.on_focus_lose	 = on_joint_row_focus_lose,
 			.user_data		 = this,
 		};
 
@@ -2005,7 +2030,7 @@ namespace sfg
 					   _ui->widget_text_len(row.fold_icon_text),
 					   {
 						   .font		= theme.font_icons,
-						   .color		= is_slot ? theme.color_accent_green : theme.color_text0,
+						   .color		= is_slot ? theme.color_accent_green : theme.color_text1,
 						   .point_size	= theme.icon_default_px_size,
 						   .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
 					   });
@@ -2039,20 +2064,21 @@ namespace sfg
 
 	void editor_panel_skeleton_viewer_t::update_joint_row_background(u32 joint_index)
 	{
-		const editor_theme_t&	  theme	   = editor_theme_t::get();
-		const joint_row_t&		  row	   = _joint_rows[joint_index];
-		const bool				  selected = row.slot_index == UINT32_MAX ? std::find(_selected_joints.begin(), _selected_joints.end(), row.joint_index) != _selected_joints.end() : row.slot_index == _selected_slot_index;
-		const ui::vg_rect_paint_t row_rect{
-			.fill_color_a  = selected ? theme.color_accent0 : vec4f_t::zero,
-			.fill_color_b  = selected ? theme.color_accent0_dim : vec4f_t::zero,
-			.rounding	   = theme.item_rounding,
-			.rounding_segs = 4,
-			.gradient	   = ui::vg_gradient_e::horizontal,
-		};
+		const joint_row_t& row		= _joint_rows[joint_index];
+		const bool		   selected = row.slot_index == UINT32_MAX ? std::find(_selected_joints.begin(), _selected_joints.end(), row.joint_index) != _selected_joints.end() : row.slot_index == _selected_slot_index;
 
-		_ui->get_paint().set_rect(row.root, row_rect);
-		_ui->get_paint().set_hover_color(row.root, selected ? theme.color_accent0 : theme.color_panel_light);
-		_ui->get_paint().set_press_color(row.root, selected ? theme.color_accent0 : theme.color_light);
+		editor_tree_row_style_e style = row.is_alt ? editor_tree_row_style_e::odd : editor_tree_row_style_e::even;
+
+		if (selected)
+			style = _hierarchy_focused ? editor_tree_row_style_e::selected_focused : editor_tree_row_style_e::selected_unfocused;
+
+		editor_misc_widgets_t::set_tree_row_background(*_ui, row.root, style);
+	}
+
+	void editor_panel_skeleton_viewer_t::refresh_joint_backgrounds()
+	{
+		for (u32 i = 0; i < _joint_rows.size(); ++i)
+			update_joint_row_background(i);
 	}
 
 	void editor_panel_skeleton_viewer_t::toggle_joint_fold(u32 joint_index)
@@ -2071,7 +2097,7 @@ namespace sfg
 								  _ui->widget_text_len(row.fold_icon_text),
 								  {
 									  .font		   = theme.font_icons,
-									  .color	   = theme.color_text0,
+									  .color	   = theme.color_text1,
 									  .point_size  = theme.icon_default_px_size,
 									  .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
 								  });
@@ -2118,6 +2144,22 @@ namespace sfg
 		SFG_ASSERT(row != viewer._joint_rows.end());
 
 		viewer.toggle_joint_fold(static_cast<u32>(row - viewer._joint_rows.begin()));
+	}
+
+	void editor_panel_skeleton_viewer_t::on_joint_row_focus_gain(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data)
+	{
+		editor_panel_skeleton_viewer_t& viewer = *static_cast<editor_panel_skeleton_viewer_t*>(user_data);
+
+		viewer._hierarchy_focused = true;
+		viewer.refresh_joint_backgrounds();
+	}
+
+	void editor_panel_skeleton_viewer_t::on_joint_row_focus_lose(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data)
+	{
+		editor_panel_skeleton_viewer_t& viewer = *static_cast<editor_panel_skeleton_viewer_t*>(user_data);
+
+		viewer._hierarchy_focused = false;
+		viewer.refresh_joint_backgrounds();
 	}
 
 	void editor_panel_skeleton_viewer_t::apply_pane_split()
@@ -2179,40 +2221,9 @@ namespace sfg
 
 	ui::widget_id_t editor_panel_skeleton_viewer_t::append_property_value_row(const char* label)
 	{
-		const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(*_ui, _right_content, label);
+		const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(*_ui, _skeleton_fold.get_body(), label);
 
-		return append_value_label(row.right);
-	}
-
-	ui::widget_id_t editor_panel_skeleton_viewer_t::append_value_label(ui::widget_id_t parent)
-	{
-		const editor_theme_t& theme = editor_theme_t::get();
-
-		ui::widget_id_t label = _ui->allocate_widget();
-		_ui->set_widget_debug_name(label, "skeleton_viewer_property_value");
-		_ui->get_tree().attach(parent, label);
-
-		ui::layout_in_t& label_in = _ui->get_tree().in(label);
-		label_in.flags			  = ui::wf_visible;
-		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
-		label_in.pos_value.y	  = 0.5f;
-		label_in.anchor_y		  = ui::anchor_e::center;
-		label_in.size_mode_x	  = ui::axis_mode_e::fill;
-		label_in.size_mode_y	  = ui::axis_mode_e::fixed;
-		label_in.size_value		  = {1.0f, theme.text_default_px_size};
-
-		_ui->set_widget_text(label, "");
-		_ui->get_paint().set_text(label,
-								  _ui->widget_text(label),
-								  _ui->widget_text_len(label),
-								  {
-									  .font		   = theme.font_default,
-									  .color	   = theme.color_text0,
-									  .point_size  = theme.text_default_px_size,
-									  .spacing	   = 0,
-									  .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
-								  });
-		return label;
+		return editor_misc_widgets_t::make_property_value_label(*_ui, row.right);
 	}
 
 	void editor_panel_skeleton_viewer_t::on_preview_mesh_edited(void* user_data)

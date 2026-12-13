@@ -27,13 +27,64 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/ui/widgets/outliner/editor_widget_outliner_internal.hpp"
+#include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_icon_button.hpp"
 #include <sfg/core/runtime/ui/ui_context.hpp>
+#include <cstdio>
 
 namespace sfg
 {
+	namespace
+	{
+		void draw_outliner_top_row(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+		{
+			const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
+			const editor_theme_t&	theme = editor_theme_t::get();
+			const ui::layout_out_t& out	  = ui.get_tree().out(id);
+
+			if (out.size.x <= 0.0f || out.size.y <= 0.0f)
+				return;
+
+			const u32					draw_order = ui.get_tree().draw_order_const(id);
+			const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
+
+			const ui::vg_rect_paint_t border_rect{
+				.fill_color_a = theme.color_row_border,
+				.fill_color_b = theme.color_row_border,
+			};
+
+			canvas.add_rect({out.pos.x, out.pos.y + out.size.y - 1.0f}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, border_rect, state, draw_order);
+		}
+
+		void draw_outliner_footer(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+		{
+			const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
+			const editor_theme_t&	theme = editor_theme_t::get();
+			const ui::layout_out_t& out	  = ui.get_tree().out(id);
+
+			if (out.size.x <= 0.0f || out.size.y <= 0.0f)
+				return;
+
+			const u32					draw_order = ui.get_tree().draw_order_const(id);
+			const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
+
+			const ui::vg_rect_paint_t bg_rect{
+				.fill_color_a = theme.color_frame_light,
+				.fill_color_b = theme.color_frame_light,
+			};
+
+			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, bg_rect, state, draw_order);
+
+			const ui::vg_rect_paint_t border_rect{
+				.fill_color_a = theme.color_row_border,
+				.fill_color_b = theme.color_row_border,
+			};
+
+			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + 1.0f}, border_rect, state, draw_order);
+		}
+	}
 	void editor_widget_outliner_t::init(ui::ui_context& ui, ui::widget_id_t parent)
 	{
 		_ui	  = &ui;
@@ -58,6 +109,7 @@ namespace sfg
 		top_row_in.flow				= ui::flow_e::row;
 		top_row_in.child_spacing	= theme.item_spacing;
 		top_row_in.child_margins	= {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+		paint.set_custom(_entity_top_row, draw_outliner_top_row, &ui);
 
 		u8*							data		  = reinterpret_cast<u8*>(&_search_str);
 		editor_input_field_config_t search_config = {};
@@ -114,12 +166,48 @@ namespace sfg
 
 		ui.set_pre_layout_tick(_entity_list_area, on_entity_tree_tick, this);
 
+		_footer = ui.allocate_widget();
+		ui.set_widget_debug_name(_footer, "entity_outliner_footer");
+		tree.attach(_root, _footer);
+
+		ui::layout_in_t& footer_in = tree.in(_footer);
+		footer_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+		footer_in.size_mode_y	   = ui::axis_mode_e::fixed;
+		footer_in.size_value	   = {1.0f, theme.item_height};
+		footer_in.flow			   = ui::flow_e::row;
+		footer_in.child_margins	   = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+		paint.set_custom(_footer, draw_outliner_footer, &ui);
+
+		_footer_count_label = ui.allocate_widget();
+		ui.set_widget_debug_name(_footer_count_label, "entity_outliner_footer_count");
+		tree.attach(_footer, _footer_count_label);
+		tree.draw_order(_footer_count_label) = tree.draw_order_const(_footer) + 1;
+
+		ui::layout_in_t& count_in = tree.in(_footer_count_label);
+		count_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+		count_in.pos_value.y	  = 0.5f;
+		count_in.anchor_y		  = ui::anchor_e::center;
+
+		_footer_selected_label = ui.allocate_widget();
+		ui.set_widget_debug_name(_footer_selected_label, "entity_outliner_footer_selected");
+		tree.attach(_footer, _footer_selected_label);
+		tree.draw_order(_footer_selected_label) = tree.draw_order_const(_footer) + 1;
+
+		ui::layout_in_t& selected_in = tree.in(_footer_selected_label);
+		selected_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
+		selected_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+		selected_in.pos_value		 = {1.0f, 0.5f};
+		selected_in.anchor_x		 = ui::anchor_e::end;
+		selected_in.anchor_y		 = ui::anchor_e::center;
+
 		_outliner_items.reserve(ENTITIES_INITIAL_ROW_CAPACITY);
 		_outliner_rows.reserve(ENTITIES_INITIAL_ROW_CAPACITY);
 		_payload_entities.reserve(ENTITIES_INITIAL_ROW_CAPACITY);
 
 		_command_listener = editor_command_system_t::get().add_listener(on_command_system_event, this);
 		editor_payload_controller_t::get().register_listener(on_payload_drop, nullptr, nullptr, this);
+
+		refresh_footer();
 	}
 
 	void editor_widget_outliner_t::uninit()
@@ -144,6 +232,7 @@ namespace sfg
 
 		_ui->deallocate_widget(_entity_top_row);
 		_ui->deallocate_widget(_entity_list_area);
+		_ui->deallocate_widget(_footer);
 
 		_outliner_items.resize(0);
 		_outliner_rows.clear();
@@ -151,6 +240,9 @@ namespace sfg
 
 		_entity_top_row		   = NULL_WIDGET;
 		_entity_list_area	   = NULL_WIDGET;
+		_footer				   = NULL_WIDGET;
+		_footer_count_label	   = NULL_WIDGET;
+		_footer_selected_label = NULL_WIDGET;
 		_command_listener	   = {};
 		_selection_listener	   = {};
 		_edit_world			   = {};
@@ -182,6 +274,50 @@ namespace sfg
 
 		if (!_edit_world.is_null() && _ui != nullptr)
 			_selection_listener = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context().add_selection_listener(on_selection_changed, this);
+
+		refresh_footer();
+	}
+
+	void editor_widget_outliner_t::refresh_footer()
+	{
+		if (_ui == nullptr || _footer_count_label == NULL_WIDGET || _footer_selected_label == NULL_WIDGET)
+			return;
+
+		u32 total_entities = 0;
+
+		for (const editor_outliner_item_t& item : _outliner_items)
+		{
+			if (item.type == editor_outliner_item_type_e::entity)
+				++total_entities;
+		}
+
+		u32 selected_count = 0;
+
+		if (!_edit_world.is_null())
+			selected_count = static_cast<u32>(editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context().get_selected_entities().size);
+
+		char count_text[32]	   = {};
+		char selected_text[32] = {};
+
+		std::snprintf(count_text, sizeof(count_text), total_entities == 1 ? "%u entity" : "%u entities", total_entities);
+		std::snprintf(selected_text, sizeof(selected_text), "%u selected", selected_count);
+
+		const editor_theme_t& theme = editor_theme_t::get();
+		ui::paint_layer_t&	  paint = _ui->get_paint();
+
+		_ui->set_widget_text(_footer_count_label, count_text);
+
+		paint.set_text(_footer_count_label,
+					   _ui->widget_text(_footer_count_label),
+					   _ui->widget_text_len(_footer_count_label),
+					   {.font = theme.font_default, .color = theme.color_text2, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
+		_ui->set_widget_text(_footer_selected_label, selected_text);
+
+		paint.set_text(_footer_selected_label,
+					   _ui->widget_text(_footer_selected_label),
+					   _ui->widget_text_len(_footer_selected_label),
+					   {.font = theme.font_default, .color = selected_count > 0 ? theme.color_text1 : theme.color_text2, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 	}
 
 }

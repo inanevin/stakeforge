@@ -72,6 +72,92 @@ namespace sfg
 			draw_property_row(paint, id, canvas, user_data, true);
 		}
 
+		void draw_tree_row(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data, editor_tree_row_style_e style)
+		{
+			ui::ui_context&			ui	  = *static_cast<ui::ui_context*>(user_data);
+			const editor_theme_t&	theme = editor_theme_t::get();
+			const ui::layout_out_t& out	  = ui.get_tree().out(id);
+
+			if (out.size.x <= 0.0f || out.size.y <= 0.0f)
+				return;
+
+			const u32					draw_order = ui.get_tree().draw_order_const(id);
+			const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
+			const ui::input_router_t&	input	= ui.get_input();
+			const bool					hovered = input.get_hovered() == id;
+			const bool					pressed = input.is_pressed(ui::mouse_button_e::left) == id;
+			const f32					scale	= ui::get_valid_scale(ui.get_ui_scale());
+
+			if (style == editor_tree_row_style_e::selected_focused)
+			{
+				ui::vg_rect_paint_t row_rect = {};
+				row_rect.fill_color_a		 = hovered || pressed ? theme.color_tree_selected_hover : theme.color_tree_selected_a;
+				row_rect.fill_color_b		 = theme.color_tree_selected_b;
+				row_rect.gradient			 = ui::vg_gradient_e::horizontal;
+				canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, row_rect, state, draw_order);
+
+				const ui::vg_rect_paint_t accent_rect{
+					.fill_color_a = theme.color_accent0_light,
+					.fill_color_b = theme.color_accent0_light,
+				};
+
+				canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + theme.tree_accent_width * scale, out.pos.y + out.size.y}, accent_rect, state, draw_order);
+			}
+			else if (style == editor_tree_row_style_e::selected_unfocused)
+			{
+				ui::vg_rect_paint_t row_rect = {};
+				row_rect.fill_color_a		 = theme.color_tree_unfocused_a;
+				row_rect.fill_color_b		 = theme.color_tree_unfocused_b;
+				row_rect.gradient			 = ui::vg_gradient_e::horizontal;
+				canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, row_rect, state, draw_order);
+
+				const ui::vg_rect_paint_t accent_rect{
+					.fill_color_a = theme.color_panel_light2,
+					.fill_color_b = theme.color_panel_light2,
+				};
+
+				canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + theme.tree_accent_width * scale, out.pos.y + out.size.y}, accent_rect, state, draw_order);
+			}
+			else if (pressed || hovered || style == editor_tree_row_style_e::odd)
+			{
+				const vec4f_t& fill = pressed ? theme.color_light : (hovered ? theme.color_panel_light : theme.color_tree_row_alt);
+
+				const ui::vg_rect_paint_t row_rect{
+					.fill_color_a = fill,
+					.fill_color_b = fill,
+				};
+
+				canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, row_rect, state, draw_order);
+			}
+
+			const ui::vg_rect_paint_t border_rect{
+				.fill_color_a = theme.color_tree_row_border,
+				.fill_color_b = theme.color_tree_row_border,
+			};
+
+			canvas.add_rect({out.pos.x, out.pos.y + out.size.y - 1.0f}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, border_rect, state, draw_order);
+		}
+
+		void draw_tree_row_even(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+		{
+			draw_tree_row(paint, id, canvas, user_data, editor_tree_row_style_e::even);
+		}
+
+		void draw_tree_row_odd(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+		{
+			draw_tree_row(paint, id, canvas, user_data, editor_tree_row_style_e::odd);
+		}
+
+		void draw_tree_row_selected_focused(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+		{
+			draw_tree_row(paint, id, canvas, user_data, editor_tree_row_style_e::selected_focused);
+		}
+
+		void draw_tree_row_selected_unfocused(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+		{
+			draw_tree_row(paint, id, canvas, user_data, editor_tree_row_style_e::selected_unfocused);
+		}
+
 		ui::widget_id_t add_window_button_frame(ui::ui_context& ui, ui::widget_id_t parent, const vec4f_t& frame_color, const vec4f_t& hover_color, const vec4f_t& press_color)
 		{
 			ui::layout_tree_t&	   tree			 = ui.get_tree();
@@ -208,6 +294,27 @@ namespace sfg
 				apply_alternating_row_backgrounds(ui, child);
 				visible_row_index = 0;
 			}
+		}
+	}
+
+	void editor_misc_widgets_t::set_tree_row_background(ui::ui_context& ui, ui::widget_id_t row, editor_tree_row_style_e style)
+	{
+		ui::paint_layer_t& paint = ui.get_paint();
+
+		switch (style)
+		{
+		case editor_tree_row_style_e::odd:
+			paint.set_custom(row, draw_tree_row_odd, &ui);
+			break;
+		case editor_tree_row_style_e::selected_focused:
+			paint.set_custom(row, draw_tree_row_selected_focused, &ui);
+			break;
+		case editor_tree_row_style_e::selected_unfocused:
+			paint.set_custom(row, draw_tree_row_selected_unfocused, &ui);
+			break;
+		default:
+			paint.set_custom(row, draw_tree_row_even, &ui);
+			break;
 		}
 	}
 

@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_vec_fields.hpp"
 #include "editor/ui/widgets/editor_widget_button.hpp"
 #include "editor/ui/widgets/editor_widget_checkbox.hpp"
+#include "editor/ui/widgets/editor_widget_fold.hpp"
 #include "editor/ui/widgets/editor_widgets_dropdown.hpp"
 #include "editor/ui/widgets/editor_widgets_icon_button.hpp"
 #include "editor/world/editor_world_handle.hpp"
@@ -105,6 +106,7 @@ namespace sfg
 			u32				depth		   = 0;
 			bool			expanded	   = true;
 			bool			visible		   = true;
+			bool			is_alt		   = false;
 		};
 
 		struct mask_item_t;
@@ -147,6 +149,7 @@ namespace sfg
 		void refresh_joint_hierarchy();
 		void create_joint_row(u32 joint_index);
 		void update_joint_row_background(u32 joint_index);
+		void refresh_joint_backgrounds();
 		void toggle_joint_fold(u32 joint_index);
 
 		void			create_preview_world();
@@ -159,7 +162,6 @@ namespace sfg
 		void			refresh_info();
 		void			apply_pane_split();
 		ui::widget_id_t append_property_value_row(const char* label);
-		ui::widget_id_t append_value_label(ui::widget_id_t parent);
 
 		static void on_motion_joint_pressed(u16 value, void* user_data);
 		static void on_in_place_edited(void* user_data);
@@ -183,12 +185,18 @@ namespace sfg
 		static void on_slot_fields_edit_begin(void* user_data);
 		static void on_joint_row_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
 		static void on_joint_row_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
+		static void on_joint_row_focus_gain(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
+		static void on_joint_row_focus_lose(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
 		static void on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data);
 		static void on_preview_mesh_edited(void* user_data);
 		static void on_world_tick(world_t& world, f32 delta_time, void* user_data);
 		static void on_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 
 	private:
+		editor_widget_fold_t	   _skeleton_fold				= {};
+		editor_widget_fold_t	   _masks_fold					= {};
+		editor_widget_fold_t	   _slot_fold					= {};
+		editor_widget_fold_t	   _hierarchy_fold				= {};
 		editor_dropdown_t		   _motion_joint				= {};
 		editor_checkbox_t		   _in_place_checkbox			= {};
 		editor_widget_world_view_t _world_view					= {};
@@ -208,6 +216,7 @@ namespace sfg
 		editor_split_border_t	   _split_border				= {};
 		skeleton_def_t			   _skeleton					= {};
 		vector_t<u8>			   _mask_expanded				= {};
+		vector_t<u32>			   _joint_visual_order			= {};
 		vector_t<joint_row_t>	   _joint_rows					= {};
 		vector_t<slot_preview_t>   _slot_previews				= {};
 		mat4x3_t				   _slot_initial_absolute		= mat4x3_t::identity;
@@ -251,5 +260,6 @@ namespace sfg
 		bool								  _slot_fields_edit_active = false;
 		bool								  _slot_gizmo_active	   = false;
 		bool								  _row_menu_open		   = false;
+		bool								  _hierarchy_focused	   = false;
 	};
 }
