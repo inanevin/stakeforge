@@ -24,9 +24,12 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 
 #include "editor/ui/docking/dock_widget.hpp"
+#include "editor/ui/editor_action_menu_common.hpp"
 #include "editor/ui/editor_main_toolbar.hpp"
 #include "editor/ui/editor_modal_about.hpp"
 #include "editor/ui/widgets/editor_widgets_file_menu.hpp"
+#include <sfg/core/data/string.hpp>
+#include <sfg/core/data/vector.hpp>
 #include <sfg/core/math/vec2i16.hpp>
 #include <sfg/core/runtime/ui/ui_common.hpp>
 
@@ -63,6 +66,7 @@ namespace sfg
 		void set_current_project_name(const char* name);
 		void show_about();
 		bool is_window_drag_region(const vec2i16_t& pos) const;
+		bool execute_panel_menu_command(u16 command);
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -94,17 +98,29 @@ namespace sfg
 		}
 
 	private:
-		ui::ui_context*		  _ui			   = nullptr;
-		ui::widget_id_t		  _base			   = NULL_WIDGET;
-		ui::widget_id_t		  _project_label   = NULL_WIDGET;
-		ui::widget_id_t		  _top_row_left	   = NULL_WIDGET;
-		ui::widget_id_t		  _top_row_strikes = NULL_WIDGET;
-		ui::widget_id_t		  _top_mid_file	   = NULL_WIDGET;
-		ui::widget_id_t		  _top_mid_util	   = NULL_WIDGET;
-		ui::widget_id_t		  _label_wrap	   = NULL_WIDGET;
-		dock_widget_t		  _dock_widget;
-		editor_file_menu_t	  _file_menu;
-		editor_main_toolbar_t _main_toolbar;
-		editor_modal_about_t  _about = {};
+		static void on_before_open_file_menu(u32 index, void* user_data);
+		void		rebuild_view_menu();
+
+	private:
+		static constexpr u32 FILE_MENU_TOP_COUNT = 6;
+
+		vector_t<editor_action_menu_row_desc_t> _view_rows							  = {};
+		vector_t<editor_action_menu_row_desc_t> _view_dropdown_rows					  = {};
+		vector_t<string_t>						_view_row_labels					  = {};
+		vector_t<sid_t>							_menu_panel_commands				  = {};
+		editor_file_menu_item_desc_t			_file_menu_items[FILE_MENU_TOP_COUNT] = {};
+		u64										_view_menu_revision					  = 0;
+		ui::ui_context*							_ui									  = nullptr;
+		ui::widget_id_t							_base								  = NULL_WIDGET;
+		ui::widget_id_t							_project_label						  = NULL_WIDGET;
+		ui::widget_id_t							_top_row_left						  = NULL_WIDGET;
+		ui::widget_id_t							_top_row_strikes					  = NULL_WIDGET;
+		ui::widget_id_t							_top_mid_file						  = NULL_WIDGET;
+		ui::widget_id_t							_top_mid_util						  = NULL_WIDGET;
+		ui::widget_id_t							_label_wrap							  = NULL_WIDGET;
+		dock_widget_t							_dock_widget;
+		editor_file_menu_t						_file_menu;
+		editor_main_toolbar_t					_main_toolbar;
+		editor_modal_about_t					_about = {};
 	};
 }

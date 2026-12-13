@@ -133,8 +133,8 @@ namespace sfg
 
 	editor_panel_resources_t::editor_panel_resources_t()
 	{
-		set_type(editor_panel_type_e::resources);
-		set_title(editor_panel_type_to_string(editor_panel_type_e::resources));
+		set_type(EDITOR_PANEL_TYPE_RESOURCES);
+		refresh_title();
 		set_icon(ICON_TRIANGLE);
 	}
 

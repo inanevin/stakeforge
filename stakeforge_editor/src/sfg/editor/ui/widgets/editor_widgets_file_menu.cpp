@@ -122,15 +122,17 @@ namespace sfg
 		close();
 		_ui->deallocate_widget(_root);
 
-		_ui				   = nullptr;
-		_items			   = nullptr;
-		_item_count		   = 0;
-		_style			   = {};
-		_command_fn		   = nullptr;
-		_command_user_data = nullptr;
-		_root			   = NULL_WIDGET;
-		_selected_top	   = 0;
-		_open			   = false;
+		_ui					   = nullptr;
+		_items				   = nullptr;
+		_item_count			   = 0;
+		_style				   = {};
+		_command_fn			   = nullptr;
+		_command_user_data	   = nullptr;
+		_before_open_fn		   = nullptr;
+		_before_open_user_data = nullptr;
+		_root				   = NULL_WIDGET;
+		_selected_top		   = 0;
+		_open				   = false;
 		for (u32 i = 0; i < MAX_TOP_ITEMS; ++i)
 		{
 			_top_frames[i] = NULL_WIDGET;
@@ -145,6 +147,12 @@ namespace sfg
 
 		editor_action_menu_controller_t* controller = editor_action_menu_controller_t::find(*_ui);
 		controller->close_action_menu();
+	}
+
+	void editor_file_menu_t::set_before_open_callback(void (*before_open_fn)(u32 index, void* user_data), void* user_data)
+	{
+		_before_open_fn		   = before_open_fn;
+		_before_open_user_data = user_data;
 	}
 
 	void editor_file_menu_t::on_top_click(ui::widget_id_t id, ui::mouse_button_e btn)
@@ -164,6 +172,9 @@ namespace sfg
 	void editor_file_menu_t::open_top(u32 index)
 	{
 		_selected_top = index;
+
+		if (_before_open_fn != nullptr)
+			_before_open_fn(index, _before_open_user_data);
 
 		editor_action_menu_controller_t* controller = editor_action_menu_controller_t::find(*_ui);
 		const ui::layout_out_t&			 out		= _ui->get_tree().out(_top_frames[index]);

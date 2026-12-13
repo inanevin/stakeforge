@@ -87,7 +87,7 @@ namespace sfg
 
 		if (game_controlled && !blocked && (pointer_event || ev.type == window_event_type_e::key))
 		{
-			editor_panel_world_t* const panel = static_cast<editor_panel_world_t*>(surfaces.find_panel_on_surface(editor_panel_type_e::world, surface_handle));
+			editor_panel_world_t* const panel = static_cast<editor_panel_world_t*>(surfaces.find_panel_on_surface(EDITOR_PANEL_TYPE_WORLD, surface_handle));
 
 			if (panel != nullptr)
 			{
@@ -118,7 +118,7 @@ namespace sfg
 
 		if (_game_surface == surface_handle)
 		{
-			editor_panel_world_t* panel = static_cast<editor_panel_world_t*>(surfaces.find_panel_on_surface(editor_panel_type_e::world, surface_handle));
+			editor_panel_world_t* panel = static_cast<editor_panel_world_t*>(surfaces.find_panel_on_surface(EDITOR_PANEL_TYPE_WORLD, surface_handle));
 
 			if (panel == nullptr || ui.get_input().get_focused() != panel->get_world_view().get_view_widget())
 				release_game_input();
@@ -227,7 +227,7 @@ namespace sfg
 		if (surfaces.is_editor_camera_cursor_captured(surface_handle) || (surface.runtime->cursor_confinement == window_cursor_confinement_e::none && surface.runtime->cursor_visible))
 			return;
 
-		editor_panel_world_t* const panel = static_cast<editor_panel_world_t*>(surfaces.find_panel_on_surface(editor_panel_type_e::world, surface_handle));
+		editor_panel_world_t* const panel = static_cast<editor_panel_world_t*>(surfaces.find_panel_on_surface(EDITOR_PANEL_TYPE_WORLD, surface_handle));
 
 		if (panel == nullptr || panel->get_world_view().get_edit_world() != worlds.get_main_world_handle())
 			return;
@@ -393,7 +393,7 @@ namespace sfg
 
 		if (edit_play && !blocked && ev.type == window_event_type_e::key && !focus_navigation)
 		{
-			editor_panel_world_t* panel = static_cast<editor_panel_world_t*>(surfaces.find_panel_on_surface(editor_panel_type_e::world, surface_handle));
+			editor_panel_world_t* panel = static_cast<editor_panel_world_t*>(surfaces.find_panel_on_surface(EDITOR_PANEL_TYPE_WORLD, surface_handle));
 
 			if (panel != nullptr && surface.ui->get_input().get_focused() == panel->get_world_view().get_view_widget())
 			{

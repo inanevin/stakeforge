@@ -21,28 +21,19 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
-#include "editor/editor_exports.hpp"
-
-#include <sfg/core/common/size_definitions.hpp>
+#include <sfg/core/common/hashing.hpp>
 
 namespace sfg
 {
-	enum class editor_panel_type_e : u8
-	{
-		entities,
-		log,
-		world,
-		inspector,
-		animation,
-		resources,
-		project_settings,
-		skeleton_viewer,
-		ragdoll_viewer,
-		animation_library,
-		assets,
-		max,
-	};
-
-	SFG_EDITOR_API const char*		   editor_panel_type_to_string(editor_panel_type_e type);
-	SFG_EDITOR_API editor_panel_type_e editor_panel_type_from_string(const char* value);
+	inline constexpr sid_t EDITOR_PANEL_TYPE_ENTITIES		   = "entities"_hs;
+	inline constexpr sid_t EDITOR_PANEL_TYPE_LOG			   = "log"_hs;
+	inline constexpr sid_t EDITOR_PANEL_TYPE_WORLD			   = "world"_hs;
+	inline constexpr sid_t EDITOR_PANEL_TYPE_INSPECTOR		   = "inspector"_hs;
+	inline constexpr sid_t EDITOR_PANEL_TYPE_ANIMATION		   = "animation"_hs;
+	inline constexpr sid_t EDITOR_PANEL_TYPE_RESOURCES		   = "resources"_hs;
+	inline constexpr sid_t EDITOR_PANEL_TYPE_PROJECT_SETTINGS  = "project_settings"_hs;
+	inline constexpr sid_t EDITOR_PANEL_TYPE_SKELETON_VIEWER   = "skeleton_viewer"_hs;
+	inline constexpr sid_t EDITOR_PANEL_TYPE_RAGDOLL_VIEWER	   = "ragdoll_viewer"_hs;
+	inline constexpr sid_t EDITOR_PANEL_TYPE_ANIMATION_LIBRARY = "animation_library"_hs;
+	inline constexpr sid_t EDITOR_PANEL_TYPE_ASSETS			   = "assets"_hs;
 }

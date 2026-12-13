@@ -104,7 +104,7 @@ namespace sfg
 
 	editor_panel_animation_t::editor_panel_animation_t()
 	{
-		set_type(editor_panel_type_e::animation);
+		set_type(EDITOR_PANEL_TYPE_ANIMATION);
 		refresh_title();
 		set_icon(ICON_ANIMATION);
 	}

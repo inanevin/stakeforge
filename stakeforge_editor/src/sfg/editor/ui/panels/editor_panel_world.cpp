@@ -28,7 +28,7 @@ namespace sfg
 {
 	editor_panel_world_t::editor_panel_world_t()
 	{
-		set_type(editor_panel_type_e::world);
+		set_type(EDITOR_PANEL_TYPE_WORLD);
 		refresh_title();
 		set_icon(ICON_GLOBE);
 	}

@@ -29,8 +29,8 @@ namespace sfg
 {
 	editor_panel_project_settings_t::editor_panel_project_settings_t()
 	{
-		set_type(editor_panel_type_e::project_settings);
-		set_title(editor_panel_type_to_string(editor_panel_type_e::project_settings));
+		set_type(EDITOR_PANEL_TYPE_PROJECT_SETTINGS);
+		refresh_title();
 		set_icon(ICON_SETTINGS);
 	}
 

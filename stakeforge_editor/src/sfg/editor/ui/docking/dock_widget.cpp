@@ -22,8 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/docking/dock_widget.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
 #include "editor/ui/panels/editor_panel.hpp"
-#include "editor/ui/panels/editor_panel_factory.hpp"
-#include "editor/ui/panels/editor_panel_types.hpp"
+#include "editor/ui/panels/editor_panel_registry.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_settings.hpp"
@@ -211,17 +210,102 @@ namespace sfg
 		return !_root_node.is_null();
 	}
 
-	editor_panel_t* dock_widget_t::find_panel(editor_panel_type_e type, sid_t sub_item_id) const
+	bool dock_widget_t::is_empty() const
+	{
+		if (_root_node.is_null())
+			return true;
+
+		const dock_node_t& root = _dock_nodes.get(_root_node);
+		return root.node_type == dock_node_type_e::leaf && root.panels.empty();
+	}
+
+	editor_panel_t* dock_widget_t::find_panel(sid_t type_id, sid_t sub_item_id) const
 	{
 		for (const dock_node_t& node : _dock_nodes)
 		{
 			for (editor_panel_t* panel : node.panels)
 			{
-				if (panel->get_type() == type && (sub_item_id == 0 || panel->get_sub_item_id() == sub_item_id))
+				if (panel->get_type() == type_id && (sub_item_id == 0 || panel->get_sub_item_id() == sub_item_id))
 					return panel;
 			}
 		}
+
 		return nullptr;
+	}
+
+	editor_panel_t* dock_widget_t::find_panel_by_instance(sid_t instance_id) const
+	{
+		for (const dock_node_t& node : _dock_nodes)
+		{
+			for (editor_panel_t* panel : node.panels)
+			{
+				if (panel->get_instance_id() == instance_id)
+					return panel;
+			}
+		}
+
+		return nullptr;
+	}
+
+	void dock_widget_t::collect_subtree_panel_instances(dock_node_handle_t handle, vector_t<sid_t>& out_instances) const
+	{
+		const dock_node_t& node = _dock_nodes.get(handle);
+
+		if (node.node_type == dock_node_type_e::split)
+		{
+			collect_subtree_panel_instances(node.split_negative, out_instances);
+			collect_subtree_panel_instances(node.split_positive, out_instances);
+			return;
+		}
+
+		for (const editor_panel_t* panel : node.panels)
+			out_instances.push_back(panel->get_instance_id());
+	}
+
+	bool dock_widget_t::find_panel_parent_split(sid_t instance_id, dock_split_direction_e& out_direction, bool& out_is_negative, f32& out_split_value, vector_t<sid_t>& out_sibling_subtree_panels) const
+	{
+		out_sibling_subtree_panels.resize(0);
+		dock_node_handle_t leaf_handle = {};
+
+		for (u16 i = 0; i < _dock_nodes.head(); ++i)
+		{
+			if (!_dock_nodes.is_active(i))
+				continue;
+
+			const dock_node_t& node = _dock_nodes.get(i);
+
+			if (node.node_type != dock_node_type_e::leaf)
+				continue;
+
+			for (const editor_panel_t* panel : node.panels)
+			{
+				if (panel->get_instance_id() == instance_id)
+				{
+					leaf_handle = _dock_nodes.get_handle(i);
+					break;
+				}
+			}
+
+			if (!leaf_handle.is_null())
+				break;
+		}
+
+		if (leaf_handle.is_null())
+			return false;
+
+		dock_node_handle_t parent_handle = {};
+		bool			   is_negative	 = false;
+
+		if (!find_parent_split(leaf_handle, parent_handle, is_negative))
+			return false;
+
+		const dock_node_t&		 parent			= _dock_nodes.get(parent_handle);
+		const dock_node_handle_t sibling_handle = is_negative ? parent.split_positive : parent.split_negative;
+		out_direction							= parent.split_direction;
+		out_is_negative							= is_negative;
+		out_split_value							= parent.split_value;
+		collect_subtree_panel_instances(sibling_handle, out_sibling_subtree_panels);
+		return true;
 	}
 
 	bool dock_widget_t::select_panel(editor_panel_t* panel)
@@ -264,6 +348,67 @@ namespace sfg
 				}
 			}
 		}
+		return false;
+	}
+
+	bool dock_widget_t::dock_node_add_panel_to_any_leaf(editor_panel_t* panel)
+	{
+		for (dock_node_t& node : _dock_nodes)
+		{
+			if (node.node_type != dock_node_type_e::leaf)
+				continue;
+
+			dock_node_add_panel(node, panel);
+			return true;
+		}
+
+		return false;
+	}
+
+	bool dock_widget_t::dock_node_add_panel_to_sibling_leaf(sid_t sibling_instance_id, editor_panel_t* panel, bool select_tab)
+	{
+		for (dock_node_t& node : _dock_nodes)
+		{
+			if (node.node_type != dock_node_type_e::leaf)
+				continue;
+
+			for (const editor_panel_t* candidate : node.panels)
+			{
+				if (candidate->get_instance_id() != sibling_instance_id)
+					continue;
+
+				const sid_t previous_active = node.tab_area.get_active_tab();
+				dock_node_add_panel(node, panel);
+
+				if (!select_tab && previous_active != 0)
+					node.tab_area.select_tab(previous_active);
+
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	bool dock_widget_t::dock_node_split_sibling_leaf(sid_t sibling_instance_id, dock_split_direction_e direction, bool new_is_negative, f32 split_value, editor_panel_t* panel)
+	{
+		for (u16 i = 0; i < _dock_nodes.head(); ++i)
+		{
+			if (!_dock_nodes.is_active(i))
+				continue;
+
+			const dock_node_t& node = _dock_nodes.get(i);
+
+			if (node.node_type != dock_node_type_e::leaf)
+				continue;
+
+			for (const editor_panel_t* candidate : node.panels)
+			{
+				if (candidate->get_instance_id() == sibling_instance_id)
+					return split_leaf_node_direct(_dock_nodes.get_handle(i), direction, new_is_negative, split_value, panel);
+			}
+		}
+
 		return false;
 	}
 
@@ -319,6 +464,26 @@ namespace sfg
 		return false;
 	}
 
+	void dock_widget_t::close_panels_of_type(sid_t type_id)
+	{
+		frame_vector_t<editor_panel_t*> matching = {};
+
+		for (const dock_node_t& node : _dock_nodes)
+		{
+			if (node.node_type != dock_node_type_e::leaf)
+				continue;
+
+			for (editor_panel_t* panel : node.panels)
+			{
+				if (panel->get_type() == type_id)
+					matching.push_back(panel);
+			}
+		}
+
+		for (editor_panel_t* panel : matching)
+			request_close_panel(panel);
+	}
+
 	void dock_widget_t::remember_window_size()
 	{
 		if (_config.root_drag_out_behavior != dock_widget_root_drag_out_e::close_window || _root_node.is_null())
@@ -332,17 +497,17 @@ namespace sfg
 		if (root.node_type != dock_node_type_e::leaf || root.panels.empty())
 			return;
 
-		const editor_panel_type_e type = root.panels.front()->get_type();
+		const sid_t type_id = root.panels.front()->get_type();
 
 		for (const editor_panel_t* panel : root.panels)
 		{
-			if (panel->get_type() != type)
+			if (panel->get_type() != type_id)
 				return;
 		}
 
 		const f32 dpi_scale = _runtime->monitor_info.dpi_scale;
 
-		editor_settings_t::get().panel_window_sizes[static_cast<u8>(type)] = {
+		editor_settings_t::get().panel_window_sizes[type_id] = {
 			.width	= static_cast<f32>(_runtime->size.x) / dpi_scale,
 			.height = static_cast<f32>(_runtime->size.y) / dpi_scale,
 		};
@@ -384,7 +549,7 @@ namespace sfg
 			for (editor_panel_t* panel : node.panels)
 			{
 				panel->uninit();
-				editor_panel_factory_t::delete_panel(panel);
+				editor_panel_registry_t::get().destroy_panel(panel);
 			}
 			node.panels.clear();
 			node.tab_area.uninit();
@@ -716,15 +881,25 @@ namespace sfg
 	{
 		SFG_ASSERT(preview != dock_preview_e::center && preview != dock_preview_e::none);
 
-		dock_node_t& node = _dock_nodes.get(handle);
+		const dock_node_t& node = _dock_nodes.get(handle);
 		SFG_ASSERT(node.node_type == dock_node_type_e::leaf);
 		SFG_ASSERT(can_split_leaf(node, preview));
 
-		const bool						split_horizontal = preview == dock_preview_e::left || preview == dock_preview_e::right;
-		const bool						new_is_negative	 = preview == dock_preview_e::left || preview == dock_preview_e::top;
-		const sid_t						active_tab		 = node.tab_area.get_active_tab();
+		const dock_split_direction_e direction		 = (preview == dock_preview_e::left || preview == dock_preview_e::right) ? dock_split_direction_e::horizontal : dock_split_direction_e::vertical;
+		const bool					 new_is_negative = preview == dock_preview_e::left || preview == dock_preview_e::top;
+
+		return split_leaf_node_direct(handle, direction, new_is_negative, DOCK_SPLIT_INITIAL_VALUE, panel);
+	}
+
+	bool dock_widget_t::split_leaf_node_direct(dock_node_handle_t handle, dock_split_direction_e direction, bool new_is_negative, f32 split_value, editor_panel_t* panel)
+	{
+		dock_node_t& node = _dock_nodes.get(handle);
+		SFG_ASSERT(node.node_type == dock_node_type_e::leaf);
+
+		const sid_t						active_tab = node.tab_area.get_active_tab();
 		frame_vector_t<editor_panel_t*> existing_panels(node.panels.begin(), node.panels.end());
 		node.panels.clear();
+
 		for (editor_panel_t* existing_panel : existing_panels)
 			existing_panel->deassign();
 
@@ -732,8 +907,8 @@ namespace sfg
 		_ui->deallocate_widget(node.body);
 		node.body			 = NULL_WIDGET;
 		node.node_type		 = dock_node_type_e::split;
-		node.split_direction = split_horizontal ? dock_split_direction_e::horizontal : dock_split_direction_e::vertical;
-		node.split_value	 = DOCK_SPLIT_INITIAL_VALUE;
+		node.split_direction = direction;
+		node.split_value	 = math::clamp(split_value, 0.1f, 0.9f);
 		node.hovered_preview = dock_preview_e::none;
 		node.is_payload_over = false;
 
@@ -751,8 +926,10 @@ namespace sfg
 		configure_split_child_layout(split_node);
 
 		dock_node_t& existing_node = _dock_nodes.get(existing_leaf);
+
 		for (editor_panel_t* existing_panel : existing_panels)
 			dock_node_add_panel(existing_node, existing_panel);
+
 		if (active_tab != 0)
 			existing_node.tab_area.select_tab(active_tab);
 
@@ -781,7 +958,7 @@ namespace sfg
 			panel->serialize(panel_data);
 
 			nlohmann::json panel_json = nlohmann::json::object();
-			panel_json["type"]		  = editor_panel_type_to_string(panel->get_type());
+			panel_json["type"]		  = panel->get_type();
 			panel_json["instance_id"] = panel->get_instance_id();
 			panel_json["data"]		  = panel_data;
 			panels.push_back(panel_json);
@@ -804,19 +981,42 @@ namespace sfg
 	{
 		const string_t		   type_name = j.value<string_t>("type", "leaf");
 		const dock_node_type_e type		 = dock_node_type_from_string(type_name.c_str());
+
 		if (type == dock_node_type_e::split)
 		{
 			const string_t				 direction_name = j.value<string_t>("direction", "horizontal");
 			const dock_split_direction_e direction		= dock_split_direction_from_string(direction_name.c_str());
 			const f32					 split_value	= math::clamp(j.value<f32>("split_value", DOCK_SPLIT_INITIAL_VALUE), 0.0f, 1.0f);
 			const dock_node_handle_t	 handle			= create_split_node(parent, direction, split_value);
-			dock_node_t&				 node			= _dock_nodes.get(handle);
+			const ui::widget_id_t		 split_widget	= _dock_nodes.get(handle).widget;
+			const nlohmann::json		 negative_json	= j.value("negative", nlohmann::json{{"type", "leaf"}});
+			const nlohmann::json		 positive_json	= j.value("positive", nlohmann::json{{"type", "leaf"}});
+			const dock_node_handle_t	 negative		= dock_node_from_json(split_widget, negative_json);
 
-			const nlohmann::json negative = j.value("negative", nlohmann::json{{"type", "leaf"}});
-			const nlohmann::json positive = j.value("positive", nlohmann::json{{"type", "leaf"}});
-			node.split_negative			  = dock_node_from_json(node.widget, negative);
-			init_split_border(node, handle);
-			node.split_positive = dock_node_from_json(node.widget, positive);
+			if (negative.is_null())
+			{
+				const dock_node_handle_t positive = dock_node_from_json(parent, positive_json);
+				_ui->deallocate_widget(split_widget);
+				free_dock_node(handle);
+				return positive;
+			}
+
+			init_split_border(_dock_nodes.get(handle), handle);
+
+			const dock_node_handle_t positive = dock_node_from_json(split_widget, positive_json);
+
+			if (positive.is_null())
+			{
+				destroy_split_border(_dock_nodes.get(handle));
+				_ui->get_tree().attach(parent, _dock_nodes.get(negative).widget);
+				_ui->deallocate_widget(split_widget);
+				free_dock_node(handle);
+				return negative;
+			}
+
+			dock_node_t& node	= _dock_nodes.get(handle);
+			node.split_negative = negative;
+			node.split_positive = positive;
 			configure_split_child_layout(node);
 			return handle;
 		}
@@ -824,21 +1024,36 @@ namespace sfg
 		const dock_node_handle_t handle = create_leaf_node(parent);
 		dock_node_t&			 node	= _dock_nodes.get(handle);
 		const nlohmann::json	 panels = j.value("panels", nlohmann::json::array());
+
 		for (const nlohmann::json& panel_json : panels)
 		{
-			const string_t			  type_name = panel_json.value<string_t>("type", {});
-			const editor_panel_type_e type		= editor_panel_type_from_string(type_name.c_str());
-			if (type == editor_panel_type_e::max)
+			if (!panel_json.contains("type") || !panel_json.at("type").is_number_unsigned())
 				continue;
 
-			editor_panel_t* panel		= editor_panel_factory_t::create_panel(type);
-			const sid_t		instance_id = panel_json.value<sid_t>("instance_id", panel->get_instance_id());
+			const sid_t type_id = panel_json.at("type").get<sid_t>();
+
+			if (type_id == NULL_SID)
+				continue;
+
+			editor_panel_t* panel = editor_panel_registry_t::get().create_panel(type_id);
+
+			if (panel == nullptr)
+				continue;
+
+			const sid_t instance_id = panel_json.value<sid_t>("instance_id", panel->get_instance_id());
 			panel->set_instance_id(instance_id);
 			panel->deserialize(panel_json.value("data", nlohmann::json::object()));
 			dock_node_add_panel(node, panel);
 		}
 
+		if (node.panels.empty())
+		{
+			destroy_dock_node(handle);
+			return {};
+		}
+
 		const sid_t active_panel = j.value<sid_t>("active_panel", 0);
+
 		for (editor_panel_t* panel : node.panels)
 		{
 			if (panel->get_instance_id() == active_panel)
@@ -847,6 +1062,7 @@ namespace sfg
 				break;
 			}
 		}
+
 		return handle;
 	}
 
@@ -1005,7 +1221,7 @@ namespace sfg
 					{
 						panel->deassign();
 						panel->uninit();
-						editor_panel_factory_t::delete_panel(panel);
+						editor_panel_registry_t::get().destroy_panel(panel);
 						node.panels.erase(it);
 						break;
 					}

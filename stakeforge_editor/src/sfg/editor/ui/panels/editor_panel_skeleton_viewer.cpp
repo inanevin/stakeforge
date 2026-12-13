@@ -82,7 +82,7 @@ namespace sfg
 
 	editor_panel_skeleton_viewer_t::editor_panel_skeleton_viewer_t()
 	{
-		set_type(editor_panel_type_e::skeleton_viewer);
+		set_type(EDITOR_PANEL_TYPE_SKELETON_VIEWER);
 		refresh_title();
 		set_icon(ICON_ANIMATION);
 	}

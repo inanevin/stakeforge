@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_settings.hpp"
 #include "editor/editor_directories.hpp"
 
+#include <sfg/core/data/string_util.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
@@ -172,8 +173,8 @@ namespace sfg
 		j["project_path"]		= settings.last_project_path;
 		j["panel_window_sizes"] = nlohmann::json::object();
 
-		for (u8 i = 0; i < static_cast<u8>(editor_panel_type_e::max); ++i)
-			j["panel_window_sizes"][editor_panel_type_to_string(static_cast<editor_panel_type_e>(i))] = settings.panel_window_sizes[i];
+		for (const auto& pair : settings.panel_window_sizes)
+			j["panel_window_sizes"][std::to_string(pair.first)] = pair.second;
 	}
 
 	void from_json(const nlohmann::json& j, editor_settings_t& settings)
@@ -195,10 +196,21 @@ namespace sfg
 		reflected_from_json(j.value("configurable", nlohmann::json::object()), settings.configurable);
 		settings.configurable.normalize();
 		settings.last_project_path = j.value<string_t>("project_path", {});
+		settings.panel_window_sizes.clear();
 
 		const nlohmann::json panel_window_sizes = j.value("panel_window_sizes", nlohmann::json::object());
 
-		for (u8 i = 0; i < static_cast<u8>(editor_panel_type_e::max); ++i)
-			settings.panel_window_sizes[i] = panel_window_sizes.value<editor_panel_window_size_t>(editor_panel_type_to_string(static_cast<editor_panel_type_e>(i)), {});
+		if (panel_window_sizes.is_object())
+		{
+			for (const auto& item : panel_window_sizes.items())
+			{
+				u64 key = 0;
+
+				if (!string_util::to_big_uint(item.key(), key) || key == NULL_SID)
+					continue;
+
+				settings.panel_window_sizes[static_cast<sid_t>(key)] = item.value().get<editor_panel_window_size_t>();
+			}
+		}
 	}
 }

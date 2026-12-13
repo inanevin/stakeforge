@@ -25,7 +25,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/assets/editor_glb_importer.hpp"
 #include "editor/editor_project_cook_options.hpp"
-#include "editor/ui/panels/editor_panel_types.hpp"
 #include "editor/world/editor_world_view_settings.hpp"
 
 #include <sfg/core/data/hash_map.hpp>
@@ -74,12 +73,12 @@ namespace sfg
 
 		bool save();
 
-		editor_import_settings_t	   import														 = {};
-		hash_map_t<string_t, string_t> import_options												 = {};
-		editor_project_cook_options_t  project_cook													 = {};
-		string_t					   last_project_path											 = "";
-		editor_settings_configurable_t configurable													 = {};
-		editor_panel_window_size_t	   panel_window_sizes[static_cast<u8>(editor_panel_type_e::max)] = {};
+		editor_import_settings_t					  import			 = {};
+		hash_map_t<string_t, string_t>				  import_options	 = {};
+		hash_map_t<sid_t, editor_panel_window_size_t> panel_window_sizes = {};
+		editor_project_cook_options_t				  project_cook		 = {};
+		string_t									  last_project_path	 = "";
+		editor_settings_configurable_t				  configurable		 = {};
 	};
 
 	SFG_DEFINE_TYPE_ID(editor_settings_configurable_t);

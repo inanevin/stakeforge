@@ -87,6 +87,7 @@ namespace sfg
 		void unregister_listener(void* user_data);
 		void set_unhandled_listener(editor_payload_unhandled_fn fn, void* user_data);
 		bool drop_payload();
+		void cancel_payload();
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -95,6 +96,16 @@ namespace sfg
 		inline bool is_payload_active() const
 		{
 			return _active;
+		}
+
+		inline editor_payload_type_e get_type() const
+		{
+			return _type;
+		}
+
+		inline void* get_user_ptr() const
+		{
+			return _user_ptr;
 		}
 
 		static inline editor_payload_controller_t& get()

@@ -493,7 +493,7 @@ namespace sfg
 			if (guid == NULL_SID)
 				return;
 
-			editor_panel_t* panel = editor_surface_controller_t::get().show_panel(editor_panel_type_e::assets);
+			editor_panel_t* panel = editor_surface_controller_t::get().show_panel(EDITOR_PANEL_TYPE_ASSETS);
 			if (panel != nullptr)
 				static_cast<editor_panel_assets_t*>(panel)->show_asset(guid);
 			return;
@@ -503,7 +503,7 @@ namespace sfg
 		if (guid == NULL_ENTITY_GUID)
 			return;
 
-		editor_panel_t* panel = editor_surface_controller_t::get().show_panel(editor_panel_type_e::entities);
+		editor_panel_t* panel = editor_surface_controller_t::get().show_panel(EDITOR_PANEL_TYPE_ENTITIES);
 		if (panel != nullptr)
 		{
 			editor_panel_entities_t* entities_panel = static_cast<editor_panel_entities_t*>(panel);

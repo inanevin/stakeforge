@@ -64,7 +64,7 @@ namespace sfg
 
 	editor_panel_ragdoll_viewer_t::editor_panel_ragdoll_viewer_t()
 	{
-		set_type(editor_panel_type_e::ragdoll_viewer);
+		set_type(EDITOR_PANEL_TYPE_RAGDOLL_VIEWER);
 		refresh_title();
 		set_icon(ICON_ANIMATION);
 	}

@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_upgrader.hpp"
 #include "editor/plugin/editor_plugin_manager.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
+#include "editor/ui/panels/editor_panel_registry.hpp"
 #include "editor/ui/panels/editor_panel_world.hpp"
 #include "editor/ui/panels/editor_primary_base.hpp"
 #include "editor/ui/panels/log/editor_log_store.hpp"
@@ -100,6 +101,7 @@ namespace sfg
 		}
 
 		editor_asset_manager_t::get().init();
+		editor_panel_registry_t::get().init();
 
 		/* resources & renderers init */
 
@@ -200,6 +202,7 @@ namespace sfg
 
 		SFG_ASSERT(_splash_work.is_null());
 
+		editor_panel_registry_t::get().uninit();
 		editor_asset_manager_t::get().uninit();
 		surfaces.uninit();
 		runtime.uninit();
@@ -300,7 +303,10 @@ namespace sfg
 			}
 
 			process::set_window_maximized(surfaces.get_surface(primary_handle).runtime->window_handle, primary_window->maximized);
-			surfaces.load_surface_dock_layout(surfaces.get_surface(primary_handle), primary_window->dock_layout);
+
+			if (!surfaces.load_surface_dock_layout(surfaces.get_surface(primary_handle), primary_window->dock_layout))
+				editor_layout_t::load_surface_default_layout(surfaces.get_surface(primary_handle));
+
 			surfaces.load_primary_main_toolbar(surfaces.get_surface(primary_handle), primary_window->main_toolbar);
 
 			for (const editor_layout_window_t& window : layout.windows)
@@ -318,7 +324,9 @@ namespace sfg
 				}
 
 				process::set_window_maximized(surfaces.get_surface(secondary_handle).runtime->window_handle, window.maximized);
-				surfaces.load_surface_dock_layout(surfaces.get_surface(secondary_handle), window.dock_layout);
+
+				if (!surfaces.load_surface_dock_layout(surfaces.get_surface(secondary_handle), window.dock_layout))
+					surfaces.destroy_surface(secondary_handle);
 			}
 		}
 

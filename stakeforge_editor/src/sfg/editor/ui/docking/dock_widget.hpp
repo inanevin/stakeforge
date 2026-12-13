@@ -39,7 +39,6 @@ namespace sfg::ui
 namespace sfg
 {
 	class editor_panel_t;
-	enum class editor_panel_type_e : u8;
 	struct editor_payload_t;
 	struct window_runtime_t;
 	struct vec2i16_t;
@@ -81,8 +80,12 @@ namespace sfg
 		void			   set_root_node(dock_node_handle_t handle);
 		void			   dock_node_add_panel(dock_node_handle_t handle, editor_panel_t* panel);
 		bool			   dock_node_add_panel_to_existing_type_leaf(editor_panel_t* panel);
+		bool			   dock_node_add_panel_to_any_leaf(editor_panel_t* panel);
+		bool			   dock_node_add_panel_to_sibling_leaf(sid_t sibling_instance_id, editor_panel_t* panel, bool select_tab);
+		bool			   dock_node_split_sibling_leaf(sid_t sibling_instance_id, dock_split_direction_e direction, bool new_is_negative, f32 split_value, editor_panel_t* panel);
 		bool			   refresh_panel_title(editor_panel_t* panel);
 		bool			   request_close_panel(editor_panel_t* panel);
+		void			   close_panels_of_type(sid_t type_id);
 		void			   remember_window_size();
 		nlohmann::json	   to_json() const;
 		bool			   from_json(const nlohmann::json& j);
@@ -100,7 +103,10 @@ namespace sfg
 			return _dock_nodes;
 		}
 
-		editor_panel_t* find_panel(editor_panel_type_e type, sid_t sub_item_id = 0) const;
+		bool			is_empty() const;
+		editor_panel_t* find_panel(sid_t type_id, sid_t sub_item_id = 0) const;
+		editor_panel_t* find_panel_by_instance(sid_t instance_id) const;
+		bool			find_panel_parent_split(sid_t instance_id, dock_split_direction_e& out_direction, bool& out_is_negative, f32& out_split_value, vector_t<sid_t>& out_sibling_subtree_panels) const;
 		bool			select_panel(editor_panel_t* panel);
 
 	private:
@@ -125,6 +131,8 @@ namespace sfg
 		void				 configure_split_child_layout(dock_node_t& split_node);
 		bool				 can_split_leaf(const dock_node_t& node, dock_preview_e preview) const;
 		bool				 split_leaf_node(dock_node_handle_t handle, dock_preview_e preview, editor_panel_t* panel);
+		bool				 split_leaf_node_direct(dock_node_handle_t handle, dock_split_direction_e direction, bool new_is_negative, f32 split_value, editor_panel_t* panel);
+		void				 collect_subtree_panel_instances(dock_node_handle_t handle, vector_t<sid_t>& out_instances) const;
 		nlohmann::json		 dock_node_to_json(const dock_node_t& node) const;
 		dock_node_handle_t	 dock_node_from_json(ui::widget_id_t parent, const nlohmann::json& j);
 		dock_node_t*		 find_leaf_at(const vec2f_t& mouse);

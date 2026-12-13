@@ -135,8 +135,8 @@ namespace sfg
 
 	editor_panel_log_t::editor_panel_log_t()
 	{
-		set_type(editor_panel_type_e::log);
-		set_title(editor_panel_type_to_string(editor_panel_type_e::log));
+		set_type(EDITOR_PANEL_TYPE_LOG);
+		refresh_title();
 		set_icon(ICON_PEN);
 	}
 

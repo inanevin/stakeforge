@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 #include "editor/editor_layout.hpp"
 #include "editor/editor_surface.hpp"
+#include "editor/ui/panels/editor_panel_types.hpp"
 #include "editor/ui/panels/editor_primary_base.hpp"
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
@@ -35,7 +36,7 @@ namespace sfg
 				 {"type", "split"},
 				 {"direction", "horizontal"},
 				 {"split_value", 0.22f},
-				 {"negative", nlohmann::json{{"type", "leaf"}, {"panels", nlohmann::json::array({nlohmann::json{{"type", "Entities"}, {"data", nlohmann::json::object()}}})}}},
+				 {"negative", nlohmann::json{{"type", "leaf"}, {"panels", nlohmann::json::array({nlohmann::json{{"type", EDITOR_PANEL_TYPE_ENTITIES}, {"data", nlohmann::json::object()}}})}}},
 				 {"positive",
 				  nlohmann::json{
 					  {"type", "split"},
@@ -46,15 +47,15 @@ namespace sfg
 						   {"type", "split"},
 						   {"direction", "vertical"},
 						   {"split_value", 0.68f},
-						   {"negative", nlohmann::json{{"type", "leaf"}, {"panels", nlohmann::json::array({nlohmann::json{{"type", "World"}, {"data", nlohmann::json::object()}}})}}},
+						   {"negative", nlohmann::json{{"type", "leaf"}, {"panels", nlohmann::json::array({nlohmann::json{{"type", EDITOR_PANEL_TYPE_WORLD}, {"data", nlohmann::json::object()}}})}}},
 						   {"positive",
-							nlohmann::json{
-								{"type", "leaf"},
-								{"panels",
-								 nlohmann::json::array(
-									 {nlohmann::json{{"type", "Assets"}, {"data", nlohmann::json::object()}}, nlohmann::json{{"type", "Log"}, {"data", nlohmann::json::object()}}, nlohmann::json{{"type", "Resources"}, {"data", nlohmann::json::object()}}})}}},
+							nlohmann::json{{"type", "leaf"},
+										   {"panels",
+											nlohmann::json::array({nlohmann::json{{"type", EDITOR_PANEL_TYPE_ASSETS}, {"data", nlohmann::json::object()}},
+																   nlohmann::json{{"type", EDITOR_PANEL_TYPE_LOG}, {"data", nlohmann::json::object()}},
+																   nlohmann::json{{"type", EDITOR_PANEL_TYPE_RESOURCES}, {"data", nlohmann::json::object()}}})}}},
 					   }},
-					  {"positive", nlohmann::json{{"type", "leaf"}, {"panels", nlohmann::json::array({nlohmann::json{{"type", "Inspector"}, {"data", nlohmann::json::object()}}})}}},
+					  {"positive", nlohmann::json{{"type", "leaf"}, {"panels", nlohmann::json::array({nlohmann::json{{"type", EDITOR_PANEL_TYPE_INSPECTOR}, {"data", nlohmann::json::object()}}})}}},
 				  }},
 			 }},
 		};

@@ -200,6 +200,21 @@ namespace sfg
 		return accepted;
 	}
 
+	void editor_payload_controller_t::cancel_payload()
+	{
+		SFG_ASSERT(_active);
+
+		const editor_payload_t payload = make_payload(process::get_cursor_position());
+		end_listeners(payload);
+
+		_active			= false;
+		_mouse_was_down = false;
+		_user_ptr		= nullptr;
+		_size_value		= {};
+		_text.resize(0);
+		set_visible(false);
+	}
+
 	bool editor_payload_controller_t::is_any_mouse_down() const
 	{
 		return process::is_mouse_down(static_cast<u16>(input_code::mouse_0)) || process::is_mouse_down(static_cast<u16>(input_code::mouse_1)) || process::is_mouse_down(static_cast<u16>(input_code::mouse_2));

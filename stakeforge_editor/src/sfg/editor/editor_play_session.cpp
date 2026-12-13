@@ -183,7 +183,7 @@ namespace sfg
 				anchor_guid = world.get_entity_guid(anchor);
 		}
 
-		editor_panel_inspector_t*					inspector		= static_cast<editor_panel_inspector_t*>(editor_surface_controller_t::get().find_panel(editor_panel_type_e::inspector));
+		editor_panel_inspector_t*					inspector		= static_cast<editor_panel_inspector_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_INSPECTOR));
 		const editor_panel_inspector_reload_state_t inspector_state = inspector != nullptr ? inspector->begin_world_reload() : editor_panel_inspector_reload_state_t{};
 
 		editor_surface_controller_t::get().get_input_router().release_game_input();
@@ -458,7 +458,7 @@ namespace sfg
 	{
 		editor_surface_controller_t& surfaces = editor_surface_controller_t::get();
 
-		if (editor_panel_t* panel = surfaces.find_panel(editor_panel_type_e::entities))
+		if (editor_panel_t* panel = surfaces.find_panel(EDITOR_PANEL_TYPE_ENTITIES))
 			static_cast<editor_panel_entities_t*>(panel)->refresh_entities();
 	}
 }

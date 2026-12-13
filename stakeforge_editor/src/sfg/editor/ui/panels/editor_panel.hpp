@@ -59,7 +59,7 @@ namespace sfg
 		virtual void make_visible(bool visible);
 		void		 set_title(const char* title);
 		void		 set_icon(const char* icon);
-		void		 set_type(editor_panel_type_e type);
+		void		 set_type(sid_t type_id);
 		void		 set_instance_id(sid_t instance_id);
 		void		 set_sub_item_id(sid_t sub_item_id);
 
@@ -88,9 +88,9 @@ namespace sfg
 		{
 			return _icon;
 		}
-		inline editor_panel_type_e get_type() const
+		inline sid_t get_type() const
 		{
-			return _type;
+			return _type_id;
 		}
 		inline sid_t get_instance_id() const
 		{
@@ -105,13 +105,14 @@ namespace sfg
 		void refresh_title(const char* detail = nullptr, const char* detail_prefix = nullptr, bool dirty = false);
 
 	protected:
-		ui::ui_context*		_ui			 = nullptr;
-		ui::widget_id_t		_root		 = NULL_WIDGET;
-		const char*			_title		 = "";
-		const char*			_icon		 = nullptr;
-		string_t			_title_text	 = {};
-		sid_t				_instance_id = 0;
-		sid_t				_sub_item_id = 0;
-		editor_panel_type_e _type		 = editor_panel_type_e::max;
+		ui::ui_context* _ui			 = nullptr;
+		const char*		_title		 = "";
+		const char*		_icon		 = nullptr;
+		string_t		_title_text	 = {};
+		string_t		_icon_text	 = {};
+		sid_t			_type_id	 = NULL_SID;
+		sid_t			_instance_id = 0;
+		sid_t			_sub_item_id = 0;
+		ui::widget_id_t _root		 = NULL_WIDGET;
 	};
 }

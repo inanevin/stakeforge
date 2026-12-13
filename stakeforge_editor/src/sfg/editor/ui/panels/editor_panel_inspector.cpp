@@ -33,8 +33,8 @@ namespace sfg
 {
 	editor_panel_inspector_t::editor_panel_inspector_t()
 	{
-		set_type(editor_panel_type_e::inspector);
-		set_title(editor_panel_type_to_string(editor_panel_type_e::inspector));
+		set_type(EDITOR_PANEL_TYPE_INSPECTOR);
+		refresh_title();
 		set_icon(ICON_GLASSES);
 	}
 
@@ -523,7 +523,7 @@ namespace sfg
 	{
 		const editor_world_edit_context_t* edit_context		   = !_edit_world.is_null() ? &editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context() : nullptr;
 		const span_t<const entity_id_t>	   selected_entities   = edit_context != nullptr ? edit_context->get_selected_entities() : span_t<const entity_id_t>{};
-		const editor_panel_t*			   assets_panel		   = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
+		const editor_panel_t*			   assets_panel		   = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_ASSETS);
 		const bool						   has_asset_selection = assets_panel != nullptr && !static_cast<const editor_panel_assets_t*>(assets_panel)->is_asset_selection_empty();
 
 		frame_vector_t<sid_t> selected_shaders			  = {};
@@ -671,7 +671,7 @@ namespace sfg
 	{
 		out_assets.resize(0);
 
-		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
+		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_ASSETS);
 
 		if (panel == nullptr)
 			return false;
@@ -701,7 +701,7 @@ namespace sfg
 	{
 		out_asset = 0;
 
-		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::assets);
+		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_ASSETS);
 
 		if (panel == nullptr)
 			return false;

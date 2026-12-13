@@ -458,7 +458,7 @@ namespace sfg
 
 		set_main_world(handle, asset_guid, !asset_name.empty() ? asset_name.c_str() : "unnamed");
 
-		if (editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::entities))
+		if (editor_panel_t* panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_ENTITIES))
 			static_cast<editor_panel_entities_t*>(panel)->refresh_entities();
 
 		editor_project_t& project = editor_project_t::get();
@@ -710,21 +710,21 @@ namespace sfg
 	{
 		editor_surface_controller_t& surfaces = editor_surface_controller_t::get();
 
-		if (editor_panel_t* panel = surfaces.find_panel(editor_panel_type_e::world))
+		if (editor_panel_t* panel = surfaces.find_panel(EDITOR_PANEL_TYPE_WORLD))
 		{
 			editor_panel_world_t* world_panel = static_cast<editor_panel_world_t*>(panel);
 			world_panel->set_edit_world(_main_world);
 			world_panel->set_panel_name(_main_world.is_null() ? "" : _main_world_name.c_str());
 		}
 
-		if (editor_panel_t* panel = surfaces.find_panel(editor_panel_type_e::entities))
+		if (editor_panel_t* panel = surfaces.find_panel(EDITOR_PANEL_TYPE_ENTITIES))
 		{
 			editor_panel_entities_t* entities_panel = static_cast<editor_panel_entities_t*>(panel);
 			entities_panel->set_edit_world(_main_world);
 			entities_panel->refresh_entities();
 		}
 
-		if (editor_panel_t* panel = surfaces.find_panel(editor_panel_type_e::inspector))
+		if (editor_panel_t* panel = surfaces.find_panel(EDITOR_PANEL_TYPE_INSPECTOR))
 		{
 			editor_panel_inspector_t* inspector_panel = static_cast<editor_panel_inspector_t*>(panel);
 			inspector_panel->set_edit_world(_main_world);
@@ -734,7 +734,7 @@ namespace sfg
 
 	void editor_world_controller_t::notify_main_world_dirty_changed()
 	{
-		if (editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::world))
+		if (editor_panel_t* panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD))
 			static_cast<editor_panel_world_t*>(panel)->set_world_dirty(_main_world_dirty);
 	}
 }

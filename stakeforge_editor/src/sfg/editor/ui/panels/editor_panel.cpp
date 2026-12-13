@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/ui/panels/editor_panel.hpp"
+#include "editor/ui/panels/editor_panel_registry.hpp"
 #include "editor/editor_surface_controller.hpp"
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
@@ -96,12 +97,23 @@ namespace sfg
 
 	void editor_panel_t::set_title(const char* title)
 	{
-		_title = title;
+		if (title == nullptr)
+		{
+			_title_text.resize(0);
+			_title = "";
+			return;
+		}
+
+		if (title != _title_text.c_str())
+			_title_text = title;
+
+		_title = _title_text.c_str();
 	}
 
 	void editor_panel_t::refresh_title(const char* detail, const char* detail_prefix, bool dirty)
 	{
-		_title_text = editor_panel_type_to_string(_type);
+		const editor_panel_descriptor_t* desc = editor_panel_registry_t::get().find_descriptor(_type_id);
+		_title_text							  = desc != nullptr ? desc->display_name : "";
 
 		if (detail != nullptr && detail[0] != '\0')
 		{
@@ -109,6 +121,7 @@ namespace sfg
 				_title_text = detail_prefix;
 			else
 				_title_text += ": ";
+
 			_title_text += detail;
 		}
 
@@ -116,18 +129,29 @@ namespace sfg
 			_title_text += "*";
 
 		set_title(_title_text.c_str());
+
 		if (_ui != nullptr)
 			editor_surface_controller_t::get().refresh_panel_title(this);
 	}
 
 	void editor_panel_t::set_icon(const char* icon)
 	{
-		_icon = icon;
+		if (icon == nullptr || icon[0] == '\0')
+		{
+			_icon_text.resize(0);
+			_icon = nullptr;
+			return;
+		}
+
+		if (icon != _icon_text.c_str())
+			_icon_text = icon;
+
+		_icon = _icon_text.c_str();
 	}
 
-	void editor_panel_t::set_type(editor_panel_type_e type)
+	void editor_panel_t::set_type(sid_t type_id)
 	{
-		_type = type;
+		_type_id = type_id;
 	}
 
 	void editor_panel_t::set_instance_id(sid_t instance_id)

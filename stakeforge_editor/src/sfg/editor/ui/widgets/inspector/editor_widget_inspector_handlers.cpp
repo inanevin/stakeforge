@@ -97,7 +97,7 @@ namespace sfg
 
 	void editor_widget_inspector_t::on_entity_info_name_submitted(entity_id_t entity, void*)
 	{
-		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::entities);
+		editor_panel_t* panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_ENTITIES);
 		if (panel == nullptr)
 			return;
 

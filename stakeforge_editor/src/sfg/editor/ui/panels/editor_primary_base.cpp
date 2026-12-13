@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/ui/panels/editor_primary_base.hpp"
+#include "editor/ui/panels/editor_panel_registry.hpp"
 #include "editor/ui/panels/editor_panel_types.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/editor_action_menu_common.hpp"
@@ -70,6 +71,7 @@ namespace sfg
 		{
 			none,
 			project_switch,
+			project_settings,
 			project_cook,
 			project_open_plugin,
 			project_recompile_plugin,
@@ -91,13 +93,7 @@ namespace sfg
 		};
 
 		constexpr u16 PANEL_MENU_COMMAND_BASE = 1000;
-
-		constexpr u16 panel_menu_command(editor_panel_type_e type)
-		{
-			return static_cast<u16>(PANEL_MENU_COMMAND_BASE + static_cast<u16>(type));
-		}
-
-		static_assert(static_cast<u16>(editor_panel_type_e::max) == 11);
+		constexpr u32 FILE_MENU_VIEW_INDEX	  = 2;
 
 		bool is_editor_debug_bounds_enabled(void*)
 		{
@@ -122,7 +118,7 @@ namespace sfg
 		const editor_action_menu_row_desc_t FILE_ROWS[] = {
 			{.text = "Project", .kind = editor_action_menu_row_kind_e::title},
 			{.text = "Switch Projects", .command = static_cast<u16>(editor_file_menu_commands_e::project_switch)},
-			{.text = editor_panel_type_to_string(editor_panel_type_e::project_settings), .command = panel_menu_command(editor_panel_type_e::project_settings)},
+			{.text = "Project Settings", .command = static_cast<u16>(editor_file_menu_commands_e::project_settings)},
 			{.text = "Cook Project", .command = static_cast<u16>(editor_file_menu_commands_e::project_cook)},
 			{.text = "C++", .kind = editor_action_menu_row_kind_e::title},
 			{
@@ -158,16 +154,7 @@ namespace sfg
 			{.text = "Apply Default Layout", .command = static_cast<u16>(editor_file_menu_commands_e::layout_apply_default)},
 		};
 
-		const editor_action_menu_row_desc_t VIEW_ROWS[] = {
-			{.text = "Panels", .kind = editor_action_menu_row_kind_e::title},
-			{.text = editor_panel_type_to_string(editor_panel_type_e::entities), .command = panel_menu_command(editor_panel_type_e::entities)},
-			{.text = editor_panel_type_to_string(editor_panel_type_e::assets), .command = panel_menu_command(editor_panel_type_e::assets)},
-			{.text = editor_panel_type_to_string(editor_panel_type_e::log), .command = panel_menu_command(editor_panel_type_e::log)},
-			{.text = editor_panel_type_to_string(editor_panel_type_e::world), .command = panel_menu_command(editor_panel_type_e::world)},
-			{.text = editor_panel_type_to_string(editor_panel_type_e::inspector), .command = panel_menu_command(editor_panel_type_e::inspector)},
-			{.text = editor_panel_type_to_string(editor_panel_type_e::animation), .command = panel_menu_command(editor_panel_type_e::animation)},
-			{.text = editor_panel_type_to_string(editor_panel_type_e::resources), .command = panel_menu_command(editor_panel_type_e::resources)},
-			{.text = editor_panel_type_to_string(editor_panel_type_e::project_settings), .command = panel_menu_command(editor_panel_type_e::project_settings)},
+		const editor_action_menu_row_desc_t VIEW_EDITOR_ROWS[] = {
 			{.text = "Editor", .kind = editor_action_menu_row_kind_e::title},
 			{
 				.text	  = "Align Camera to Selection",
@@ -199,7 +186,7 @@ namespace sfg
 		const editor_file_menu_item_desc_t FILE_MENU_ITEMS[] = {
 			{.text = "File", .rows = FILE_ROWS, .row_count = static_cast<u16>(sizeof(FILE_ROWS) / sizeof(FILE_ROWS[0]))},
 			{.text = "Edit", .rows = EDIT_ROWS, .row_count = static_cast<u16>(sizeof(EDIT_ROWS) / sizeof(EDIT_ROWS[0]))},
-			{.text = "View", .rows = VIEW_ROWS, .row_count = static_cast<u16>(sizeof(VIEW_ROWS) / sizeof(VIEW_ROWS[0]))},
+			{.text = "View", .rows = nullptr, .row_count = 0},
 			{.text = "Entity", .rows = editor_entity_create_menu_t::get_rows().data, .row_count = static_cast<u16>(editor_entity_create_menu_t::get_rows().size)},
 			{.text = "Debug", .rows = DEBUG_ROWS, .row_count = static_cast<u16>(sizeof(DEBUG_ROWS) / sizeof(DEBUG_ROWS[0]))},
 			{.text = "Help", .rows = HELP_ROWS, .row_count = static_cast<u16>(sizeof(HELP_ROWS) / sizeof(HELP_ROWS[0]))},
@@ -276,12 +263,8 @@ namespace sfg
 
 		void on_file_menu_command(u16 command, void* user_data)
 		{
-			if (command >= PANEL_MENU_COMMAND_BASE && command < panel_menu_command(editor_panel_type_e::max))
-			{
-				const editor_panel_type_e type = static_cast<editor_panel_type_e>(command - PANEL_MENU_COMMAND_BASE);
-				editor_surface_controller_t::get().show_panel(type);
+			if (static_cast<editor_primary_base_t*>(user_data)->execute_panel_menu_command(command))
 				return;
-			}
 
 			const editor_world_handle_t world = editor_world_controller_t::get().get_main_world_handle();
 
@@ -302,6 +285,9 @@ namespace sfg
 				break;
 			case editor_file_menu_commands_e::project_switch:
 				editor_app_t::get().request_switch_mode(editor_app_mode_e::project_creator);
+				break;
+			case editor_file_menu_commands_e::project_settings:
+				editor_surface_controller_t::get().show_panel(EDITOR_PANEL_TYPE_PROJECT_SETTINGS);
 				break;
 			case editor_file_menu_commands_e::project_cook:
 				editor_project_cooker_t::get().request_cook();
@@ -520,7 +506,14 @@ namespace sfg
 			file_menu_style.padding_y				 = theme.item_spacing;
 			file_menu_style.shortcut_gap			 = theme.item_height * 1.75f;
 			file_menu_style.title_gap				 = theme.indent_horizontal;
-			_file_menu.init(ui, top_mid_file, FILE_MENU_ITEMS, static_cast<u16>(sizeof(FILE_MENU_ITEMS) / sizeof(FILE_MENU_ITEMS[0])), file_menu_style, on_file_menu_command, this);
+			for (u32 i = 0; i < FILE_MENU_TOP_COUNT; ++i)
+				_file_menu_items[i] = FILE_MENU_ITEMS[i];
+
+			_view_menu_revision = 0;
+			rebuild_view_menu();
+
+			_file_menu.init(ui, top_mid_file, _file_menu_items, static_cast<u16>(FILE_MENU_TOP_COUNT), file_menu_style, on_file_menu_command, this);
+			_file_menu.set_before_open_callback(on_before_open_file_menu, this);
 
 			top_mid_divider = editor_dividers_t::add_divider_hor(ui, top_row_mid, theme.divider_thickness, theme.color_text2, theme.color_panel_light, ui::vg_gradient_e::horizontal);
 			ui.set_widget_debug_name(top_mid_divider, "top_mid_divider");
@@ -650,14 +643,19 @@ namespace sfg
 
 		_ui->deallocate_widget(_base);
 
-		_ui				 = nullptr;
-		_base			 = NULL_WIDGET;
-		_project_label	 = NULL_WIDGET;
-		_top_row_left	 = NULL_WIDGET;
-		_top_row_strikes = NULL_WIDGET;
-		_top_mid_file	 = NULL_WIDGET;
-		_top_mid_util	 = NULL_WIDGET;
-		_label_wrap		 = NULL_WIDGET;
+		_view_rows.clear();
+		_view_dropdown_rows.clear();
+		_view_row_labels.clear();
+		_menu_panel_commands.clear();
+		_view_menu_revision = 0;
+		_ui					= nullptr;
+		_base				= NULL_WIDGET;
+		_project_label		= NULL_WIDGET;
+		_top_row_left		= NULL_WIDGET;
+		_top_row_strikes	= NULL_WIDGET;
+		_top_mid_file		= NULL_WIDGET;
+		_top_mid_util		= NULL_WIDGET;
+		_label_wrap			= NULL_WIDGET;
 	}
 
 	void editor_primary_base_t::show_about()
@@ -693,6 +691,152 @@ namespace sfg
 
 		const vec4f_t label = _ui->get_tree().bounds(_label_wrap);
 		return p.x >= label.x && p.x <= label.x + label.z && p.y >= label.y && p.y <= label.y + label.w;
+	}
+
+	bool editor_primary_base_t::execute_panel_menu_command(u16 command)
+	{
+		if (command < PANEL_MENU_COMMAND_BASE)
+			return false;
+
+		const u32 index = static_cast<u32>(command - PANEL_MENU_COMMAND_BASE);
+
+		if (index >= _menu_panel_commands.size())
+			return false;
+
+		const sid_t						 type_id = _menu_panel_commands[index];
+		const editor_panel_descriptor_t* desc	 = editor_panel_registry_t::get().find_descriptor(type_id);
+
+		if (desc == nullptr)
+			return true;
+
+		if (desc->on_menu_click != nullptr)
+			desc->on_menu_click(type_id, desc->user_data);
+		else
+			editor_surface_controller_t::get().show_panel(type_id);
+
+		return true;
+	}
+
+	void editor_primary_base_t::on_before_open_file_menu(u32 index, void* user_data)
+	{
+		if (index != FILE_MENU_VIEW_INDEX)
+			return;
+
+		editor_primary_base_t& primary = *static_cast<editor_primary_base_t*>(user_data);
+
+		if (primary._view_menu_revision != editor_panel_registry_t::get().get_revision())
+			primary.rebuild_view_menu();
+	}
+
+	void editor_primary_base_t::rebuild_view_menu()
+	{
+		struct category_group_t
+		{
+			string_t								   name		 = {};
+			vector_t<const editor_panel_descriptor_t*> items	 = {};
+			size_t									   label_idx = 0;
+			size_t									   offset	 = 0;
+		};
+
+		const editor_panel_registry_t&			   registry = editor_panel_registry_t::get();
+		vector_t<const editor_panel_descriptor_t*> visible	= {};
+		visible.reserve(registry.get_order().size());
+
+		for (sid_t type_id : registry.get_order())
+		{
+			const editor_panel_descriptor_t* desc = registry.find_descriptor(type_id);
+
+			if (desc != nullptr && desc->menu_placement != editor_panel_menu_placement_e::none)
+				visible.push_back(desc);
+		}
+
+		std::stable_sort(visible.begin(), visible.end(), [](const editor_panel_descriptor_t* a, const editor_panel_descriptor_t* b) { return a->menu_order < b->menu_order; });
+
+		vector_t<const editor_panel_descriptor_t*> raw_items  = {};
+		vector_t<category_group_t>				   categories = {};
+		size_t									   dd_count	  = 0;
+
+		for (const editor_panel_descriptor_t* desc : visible)
+		{
+			if (desc->menu_placement == editor_panel_menu_placement_e::raw)
+			{
+				raw_items.push_back(desc);
+				continue;
+			}
+
+			auto cat_it = std::find_if(categories.begin(), categories.end(), [desc](const category_group_t& group) { return group.name == desc->menu_category; });
+
+			if (cat_it == categories.end())
+			{
+				categories.push_back({.name = desc->menu_category});
+				cat_it = categories.end() - 1;
+			}
+
+			cat_it->items.push_back(desc);
+			++dd_count;
+		}
+
+		_view_rows.resize(0);
+		_view_dropdown_rows.resize(0);
+		_view_row_labels.resize(0);
+		_menu_panel_commands.resize(0);
+
+		const size_t total_labels = raw_items.size() + categories.size() + dd_count;
+		_view_row_labels.reserve(total_labels);
+		_view_dropdown_rows.reserve(dd_count);
+		_menu_panel_commands.reserve(raw_items.size() + dd_count);
+
+		// build labels first so pointer addresses remain stable
+		const size_t raw_label_base = _view_row_labels.size();
+
+		for (const editor_panel_descriptor_t* desc : raw_items)
+			_view_row_labels.push_back(desc->display_name);
+
+		for (category_group_t& cat : categories)
+		{
+			cat.label_idx = _view_row_labels.size();
+			_view_row_labels.push_back(cat.name);
+		}
+
+		for (category_group_t& cat : categories)
+		{
+			cat.offset = _view_dropdown_rows.size();
+
+			for (const editor_panel_descriptor_t* desc : cat.items)
+			{
+				const size_t label_idx = _view_row_labels.size();
+				_view_row_labels.push_back(desc->display_name);
+
+				const u16 cmd = static_cast<u16>(PANEL_MENU_COMMAND_BASE + _menu_panel_commands.size());
+				_menu_panel_commands.push_back(desc->type_id);
+				_view_dropdown_rows.push_back({.text = _view_row_labels[label_idx].c_str(), .command = cmd});
+			}
+		}
+
+		_view_rows.push_back({.text = "Panels", .kind = editor_action_menu_row_kind_e::title});
+
+		for (size_t i = 0; i < raw_items.size(); ++i)
+		{
+			const u16 cmd = static_cast<u16>(PANEL_MENU_COMMAND_BASE + _menu_panel_commands.size());
+			_menu_panel_commands.push_back(raw_items[i]->type_id);
+			_view_rows.push_back({.text = _view_row_labels[raw_label_base + i].c_str(), .command = cmd});
+		}
+
+		for (const category_group_t& cat : categories)
+		{
+			_view_rows.push_back({
+				.text		 = _view_row_labels[cat.label_idx].c_str(),
+				.children	 = _view_dropdown_rows.data() + cat.offset,
+				.child_count = static_cast<u16>(cat.items.size()),
+			});
+		}
+
+		for (const editor_action_menu_row_desc_t& row : VIEW_EDITOR_ROWS)
+			_view_rows.push_back(row);
+
+		_file_menu_items[FILE_MENU_VIEW_INDEX].rows		 = _view_rows.data();
+		_file_menu_items[FILE_MENU_VIEW_INDEX].row_count = static_cast<u16>(_view_rows.size());
+		_view_menu_revision								 = registry.get_revision();
 	}
 
 }

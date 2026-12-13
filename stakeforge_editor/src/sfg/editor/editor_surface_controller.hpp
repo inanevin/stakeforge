@@ -74,7 +74,7 @@ namespace sfg
 		void			 tick_surfaces(f32 dt);
 		void			 save_layout();
 		void			 apply_default_layout();
-		void			 load_surface_dock_layout(editor_surface_t& surface, const string_t& dock_layout);
+		bool			 load_surface_dock_layout(editor_surface_t& surface, const string_t& dock_layout);
 		void			 load_primary_main_toolbar(editor_surface_t& surface, const string_t& main_toolbar);
 		void			 set_debug_mode(bool enabled);
 		void			 set_text_subpixel_enabled();
@@ -82,12 +82,13 @@ namespace sfg
 		bool			 focus_main_world_view();
 		void			 begin_editor_camera_cursor_capture(window_runtime_t& runtime);
 		void			 end_editor_camera_cursor_capture(window_runtime_t& runtime);
-		editor_panel_t*	 find_panel(editor_panel_type_e type, surface_handle_t surface_handle = {}, sid_t sub_item_id = 0);
-		editor_panel_t*	 find_panel_on_surface(editor_panel_type_e type, surface_handle_t surface_handle, sid_t sub_item_id = 0);
-		editor_panel_t*	 create_panel_instance(editor_panel_type_e type, surface_handle_t surface_handle = {}, bool prefer_existing_type_dock = true, sid_t sub_item_id = 0);
-		editor_panel_t*	 show_panel(editor_panel_type_e type, surface_handle_t surface_handle = {}, sid_t sub_item_id = 0);
+		editor_panel_t*	 find_panel(sid_t type_id, surface_handle_t surface_handle = {}, sid_t sub_item_id = 0);
+		editor_panel_t*	 find_panel_on_surface(sid_t type_id, surface_handle_t surface_handle, sid_t sub_item_id = 0);
+		editor_panel_t*	 create_panel_instance(sid_t type_id, surface_handle_t surface_handle = {}, bool prefer_existing_type_dock = true, sid_t sub_item_id = 0);
+		editor_panel_t*	 show_panel(sid_t type_id, surface_handle_t surface_handle = {}, sid_t sub_item_id = 0);
 		void			 refresh_panel_title(editor_panel_t* panel);
 		void			 request_close_panel(editor_panel_t* panel);
+		void			 close_panels_of_type(sid_t type_id);
 		static void		 on_payload_unhandled(const editor_payload_t& payload, void* user_data);
 
 		// -----------------------------------------------------------------------------

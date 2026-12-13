@@ -133,15 +133,15 @@ namespace sfg
 			return false;
 		}
 
-		for (u8 i = 0; i < static_cast<u8>(editor_panel_type_e::max); ++i)
+		for (const auto& pair : loaded.panel_window_sizes)
 		{
-			const editor_panel_window_size_t& size	= loaded.panel_window_sizes[i];
+			const editor_panel_window_size_t& size	= pair.second;
 			const bool						  unset = size.width == 0.0f && size.height == 0.0f;
 			const bool						  valid = size.width > 0.0f && size.width <= 65535.0f && size.height > 0.0f && size.height <= 65535.0f;
 
 			if (!unset && !valid)
 			{
-				SFG_ERR("invalid window size for panel {0} in editor settings {1}", editor_panel_type_to_string(static_cast<editor_panel_type_e>(i)), settings);
+				SFG_ERR("invalid window size for panel {0} in editor settings {1}", pair.first, settings);
 				return false;
 			}
 		}

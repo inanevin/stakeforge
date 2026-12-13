@@ -93,6 +93,7 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		void close();
+		void set_before_open_callback(void (*before_open_fn)(u32 index, void* user_data), void* user_data);
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -123,7 +124,9 @@ namespace sfg
 		ui::ui_context*						_ui						   = nullptr;
 		const editor_file_menu_item_desc_t* _items					   = nullptr;
 		void (*_command_fn)(u16 command, void* user_data)			   = nullptr;
-		void*					 _command_user_data					   = nullptr;
+		void* _command_user_data									   = nullptr;
+		void (*_before_open_fn)(u32 index, void* user_data)			   = nullptr;
+		void*					 _before_open_user_data				   = nullptr;
 		u32						 _selected_top						   = 0;
 		u16						 _item_count						   = 0;
 		editor_file_menu_style_t _style								   = {};

@@ -34,7 +34,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/editor_tooltip_controller.hpp"
 #include "editor/ui/panels/editor_panel.hpp"
-#include "editor/ui/panels/editor_panel_factory.hpp"
+#include "editor/ui/panels/editor_panel_registry.hpp"
 #include "editor/ui/panels/editor_panel_world.hpp"
 #include "editor/ui/panels/editor_primary_base.hpp"
 #include "editor/ui/panels/editor_secondary_base.hpp"
@@ -65,13 +65,13 @@ namespace sfg
 	{
 		bool g_focus_main_world_view = false;
 
-		editor_panel_t* find_panel_in_surface(editor_surface_t& surface, editor_panel_type_e type, sid_t sub_item_id)
+		editor_panel_t* find_panel_in_surface(editor_surface_t& surface, sid_t type_id, sid_t sub_item_id)
 		{
 			if (surface.type == editor_surface_type_e::primary)
-				return surface.primary->get_dock_widget().find_panel(type, sub_item_id);
+				return surface.primary->get_dock_widget().find_panel(type_id, sub_item_id);
 
 			if (surface.type == editor_surface_type_e::secondary)
-				return surface.secondary->get_dock_widget().find_panel(type, sub_item_id);
+				return surface.secondary->get_dock_widget().find_panel(type_id, sub_item_id);
 			return nullptr;
 		}
 
@@ -130,20 +130,27 @@ namespace sfg
 		_cursor_capture			= editor_cursor_capture_e::none;
 	}
 
-	void editor_surface_controller_t::load_surface_dock_layout(editor_surface_t& surface, const string_t& dock_layout)
+	bool editor_surface_controller_t::load_surface_dock_layout(editor_surface_t& surface, const string_t& dock_layout)
 	{
 		const nlohmann::json doc = nlohmann::json::parse(dock_layout, nullptr, false);
 
 		if (doc.is_discarded() || !doc.is_object())
-			return;
+			return false;
 
 		if (surface.type == editor_surface_type_e::primary)
-			surface.primary->get_dock_widget().from_json(doc);
-		else if (surface.type == editor_surface_type_e::secondary)
+			return surface.primary->get_dock_widget().from_json(doc);
+
+		if (surface.type == editor_surface_type_e::secondary)
 		{
-			surface.secondary->get_dock_widget().from_json(doc);
-			surface.secondary->get_dock_widget().remember_window_size();
+			const bool loaded = surface.secondary->get_dock_widget().from_json(doc);
+
+			if (loaded)
+				surface.secondary->get_dock_widget().remember_window_size();
+
+			return loaded;
 		}
+
+		return false;
 	}
 
 	void editor_surface_controller_t::load_primary_main_toolbar(editor_surface_t& surface, const string_t& main_toolbar)
@@ -174,7 +181,7 @@ namespace sfg
 
 	bool editor_surface_controller_t::focus_main_world_view()
 	{
-		editor_panel_world_t* const world_panel = static_cast<editor_panel_world_t*>(find_panel(editor_panel_type_e::world));
+		editor_panel_world_t* const world_panel = static_cast<editor_panel_world_t*>(find_panel(EDITOR_PANEL_TYPE_WORLD));
 		if (world_panel == nullptr)
 			return false;
 
@@ -698,11 +705,11 @@ namespace sfg
 		save_layout();
 	}
 
-	editor_panel_t* editor_surface_controller_t::find_panel(editor_panel_type_e type, surface_handle_t surface_handle, sid_t sub_item_id)
+	editor_panel_t* editor_surface_controller_t::find_panel(sid_t type_id, surface_handle_t surface_handle, sid_t sub_item_id)
 	{
 		if (!surface_handle.is_null())
 		{
-			editor_panel_t* panel = find_panel_in_surface(_surfaces.get(surface_handle), type, sub_item_id);
+			editor_panel_t* panel = find_panel_in_surface(_surfaces.get(surface_handle), type_id, sub_item_id);
 
 			if (panel != nullptr)
 				return panel;
@@ -714,7 +721,7 @@ namespace sfg
 				if (handle == surface_handle)
 					continue;
 
-				panel = find_panel_in_surface(_surfaces.get(handle), type, sub_item_id);
+				panel = find_panel_in_surface(_surfaces.get(handle), type_id, sub_item_id);
 
 				if (panel != nullptr)
 					return panel;
@@ -734,7 +741,7 @@ namespace sfg
 				continue;
 
 			main_surface		  = handle;
-			editor_panel_t* panel = find_panel_in_surface(surface, type, sub_item_id);
+			editor_panel_t* panel = find_panel_in_surface(surface, type_id, sub_item_id);
 
 			if (panel != nullptr)
 				return panel;
@@ -748,7 +755,7 @@ namespace sfg
 			if (handle == main_surface)
 				continue;
 
-			editor_panel_t* panel = find_panel_in_surface(_surfaces.get(handle), type, sub_item_id);
+			editor_panel_t* panel = find_panel_in_surface(_surfaces.get(handle), type_id, sub_item_id);
 
 			if (panel != nullptr)
 				return panel;
@@ -757,16 +764,16 @@ namespace sfg
 		return nullptr;
 	}
 
-	editor_panel_t* editor_surface_controller_t::find_panel_on_surface(editor_panel_type_e type, surface_handle_t surface_handle, sid_t sub_item_id)
+	editor_panel_t* editor_surface_controller_t::find_panel_on_surface(sid_t type_id, surface_handle_t surface_handle, sid_t sub_item_id)
 	{
-		return find_panel_in_surface(_surfaces.get(surface_handle), type, sub_item_id);
+		return find_panel_in_surface(_surfaces.get(surface_handle), type_id, sub_item_id);
 	}
 
-	editor_panel_t* editor_surface_controller_t::create_panel_instance(editor_panel_type_e type, surface_handle_t surface_handle, bool prefer_existing_type_dock, sid_t sub_item_id)
+	editor_panel_t* editor_surface_controller_t::create_panel_instance(sid_t type_id, surface_handle_t surface_handle, bool prefer_existing_type_dock, sid_t sub_item_id)
 	{
 		if (sub_item_id != 0)
 		{
-			editor_panel_t* panel = find_panel(type, surface_handle, sub_item_id);
+			editor_panel_t* panel = find_panel(type_id, surface_handle, sub_item_id);
 
 			if (panel != nullptr)
 			{
@@ -784,7 +791,7 @@ namespace sfg
 			}
 		}
 
-		editor_panel_t* panel = editor_panel_factory_t::create_panel(type);
+		editor_panel_t* panel = editor_panel_registry_t::get().create_panel(type_id);
 
 		if (panel == nullptr)
 			return nullptr;
@@ -814,12 +821,13 @@ namespace sfg
 			}
 		}
 
-		const window_runtime_t&			  main_window = *get_main_surface().runtime;
-		const monitor_info_t&			  monitor	  = main_window.monitor_info;
-		const editor_panel_window_size_t& remembered  = editor_settings_t::get().panel_window_sizes[static_cast<u8>(type)];
-
-		const f32 width	 = remembered.width > 0.0f ? remembered.width * monitor.dpi_scale : static_cast<f32>(main_window.size.x) * PANEL_WINDOW_DEFAULT_SCALE;
-		const f32 height = remembered.height > 0.0f ? remembered.height * monitor.dpi_scale : static_cast<f32>(main_window.size.y) * PANEL_WINDOW_DEFAULT_SCALE;
+		const window_runtime_t&								 main_window   = *get_main_surface().runtime;
+		const monitor_info_t&								 monitor	   = main_window.monitor_info;
+		const hash_map_t<sid_t, editor_panel_window_size_t>& panel_sizes   = editor_settings_t::get().panel_window_sizes;
+		const auto											 remembered_it = panel_sizes.find(type_id);
+		const editor_panel_window_size_t					 remembered	   = remembered_it != panel_sizes.end() ? remembered_it->second : editor_panel_window_size_t{};
+		const f32											 width		   = remembered.width > 0.0f ? remembered.width * monitor.dpi_scale : static_cast<f32>(main_window.size.x) * PANEL_WINDOW_DEFAULT_SCALE;
+		const f32											 height		   = remembered.height > 0.0f ? remembered.height * monitor.dpi_scale : static_cast<f32>(main_window.size.y) * PANEL_WINDOW_DEFAULT_SCALE;
 
 		const vec2u16_t size = {
 			static_cast<u16>(math::clamp(width + 0.5f, 1.0f, static_cast<f32>(monitor.work_size.x))),
@@ -835,7 +843,7 @@ namespace sfg
 
 		if (new_surface.is_null())
 		{
-			editor_panel_factory_t::delete_panel(panel);
+			editor_panel_registry_t::get().destroy_panel(panel);
 			return nullptr;
 		}
 
@@ -849,14 +857,17 @@ namespace sfg
 		return panel;
 	}
 
-	editor_panel_t* editor_surface_controller_t::show_panel(editor_panel_type_e type, surface_handle_t surface_handle, sid_t sub_item_id)
+	editor_panel_t* editor_surface_controller_t::show_panel(sid_t type_id, surface_handle_t surface_handle, sid_t sub_item_id)
 	{
-		const editor_panel_type_desc_t& desc = editor_panel_factory_t::get_desc(type);
+		const editor_panel_descriptor_t* desc = editor_panel_registry_t::get().find_descriptor(type_id);
 
-		if (desc.allows_multiple_instances)
-			return create_panel_instance(type, surface_handle, true, sub_item_id);
+		if (desc == nullptr)
+			return nullptr;
 
-		editor_panel_t* panel = find_panel(type, surface_handle, sub_item_id);
+		if (desc->allows_multiple_instances)
+			return create_panel_instance(type_id, surface_handle, true, sub_item_id);
+
+		editor_panel_t* panel = find_panel(type_id, surface_handle, sub_item_id);
 
 		if (panel != nullptr)
 		{
@@ -873,7 +884,7 @@ namespace sfg
 			return nullptr;
 		}
 
-		return create_panel_instance(type, surface_handle, true, sub_item_id);
+		return create_panel_instance(type_id, surface_handle, true, sub_item_id);
 	}
 
 	void editor_surface_controller_t::refresh_panel_title(editor_panel_t* panel)
@@ -902,6 +913,34 @@ namespace sfg
 		}
 
 		SFG_ASSERT(false);
+	}
+
+	void editor_surface_controller_t::close_panels_of_type(sid_t type_id)
+	{
+		for (editor_surface_t& surface : _surfaces)
+		{
+			if (surface.action_menu_controller != nullptr)
+				surface.action_menu_controller->close_action_menu();
+		}
+
+		if (_payload_controller != nullptr && _payload_controller->is_payload_active() && _payload_controller->get_type() == editor_payload_type_e::panel)
+		{
+			editor_panel_t* dragged_panel = static_cast<editor_panel_t*>(_payload_controller->get_user_ptr());
+
+			if (dragged_panel->get_type() == type_id)
+			{
+				_payload_controller->cancel_payload();
+				editor_panel_registry_t::get().destroy_panel(dragged_panel);
+			}
+		}
+
+		for (editor_surface_t& surface : _surfaces)
+		{
+			if (surface.type == editor_surface_type_e::primary)
+				surface.primary->get_dock_widget().close_panels_of_type(type_id);
+			else if (surface.type == editor_surface_type_e::secondary)
+				surface.secondary->get_dock_widget().close_panels_of_type(type_id);
+		}
 	}
 
 	editor_surface_t& editor_surface_controller_t::get_main_surface()

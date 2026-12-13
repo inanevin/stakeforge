@@ -184,8 +184,8 @@ namespace sfg
 
 	editor_panel_assets_t::editor_panel_assets_t()
 	{
-		set_type(editor_panel_type_e::assets);
-		set_title(editor_panel_type_to_string(editor_panel_type_e::assets));
+		set_type(EDITOR_PANEL_TYPE_ASSETS);
+		refresh_title();
 		set_icon(ICON_FILE);
 	}
 
@@ -2424,7 +2424,7 @@ namespace sfg
 
 	void editor_panel_assets_t::notify_asset_selection_changed()
 	{
-		if (editor_panel_t* panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::inspector))
+		if (editor_panel_t* panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_INSPECTOR))
 			static_cast<editor_panel_inspector_t*>(panel)->on_asset_selection_changed();
 	}
 
@@ -3065,28 +3065,28 @@ namespace sfg
 		}
 		else if (asset->descriptor == "skeleton"_hs)
 		{
-			editor_panel_t* panel = editor_surface_controller_t::get().create_panel_instance(editor_panel_type_e::skeleton_viewer, {}, true, asset->guid);
+			editor_panel_t* panel = editor_surface_controller_t::get().create_panel_instance(EDITOR_PANEL_TYPE_SKELETON_VIEWER, {}, true, asset->guid);
 
 			if (panel != nullptr)
 				static_cast<editor_panel_skeleton_viewer_t*>(panel)->set_skeleton(asset->guid, asset_name.c_str());
 		}
 		else if (asset->descriptor == "animation_library"_hs)
 		{
-			editor_panel_t* panel = editor_surface_controller_t::get().create_panel_instance(editor_panel_type_e::animation_library, {}, true, asset->guid);
+			editor_panel_t* panel = editor_surface_controller_t::get().create_panel_instance(EDITOR_PANEL_TYPE_ANIMATION_LIBRARY, {}, true, asset->guid);
 
 			if (panel != nullptr)
 				static_cast<editor_panel_animation_library_t*>(panel)->set_library(asset->guid, asset_name.c_str());
 		}
 		else if (asset->descriptor == "ragdoll"_hs)
 		{
-			editor_panel_t* panel = editor_surface_controller_t::get().create_panel_instance(editor_panel_type_e::ragdoll_viewer, {}, true, asset->guid);
+			editor_panel_t* panel = editor_surface_controller_t::get().create_panel_instance(EDITOR_PANEL_TYPE_RAGDOLL_VIEWER, {}, true, asset->guid);
 
 			if (panel != nullptr)
 				static_cast<editor_panel_ragdoll_viewer_t*>(panel)->set_ragdoll(asset->guid, asset_name.c_str());
 		}
 		else if (asset->descriptor == "animation"_hs)
 		{
-			editor_panel_t* panel = editor_surface_controller_t::get().create_panel_instance(editor_panel_type_e::animation, {}, true, asset->guid);
+			editor_panel_t* panel = editor_surface_controller_t::get().create_panel_instance(EDITOR_PANEL_TYPE_ANIMATION, {}, true, asset->guid);
 
 			if (panel != nullptr)
 				static_cast<editor_panel_animation_t*>(panel)->set_animation(asset->guid, asset_name.c_str());
@@ -3993,10 +3993,10 @@ namespace sfg
 
 		if (prefab_created)
 		{
-			if (editor_panel_t* entities_panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::entities))
+			if (editor_panel_t* entities_panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_ENTITIES))
 				static_cast<editor_panel_entities_t*>(entities_panel)->refresh_entities();
 
-			if (editor_panel_t* inspector_panel = editor_surface_controller_t::get().find_panel(editor_panel_type_e::inspector))
+			if (editor_panel_t* inspector_panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_INSPECTOR))
 				static_cast<editor_panel_inspector_t*>(inspector_panel)->refresh_from_selection();
 		}
 

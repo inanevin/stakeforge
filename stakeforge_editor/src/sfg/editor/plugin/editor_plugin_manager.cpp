@@ -26,7 +26,10 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_project.hpp"
 #include "editor/editor_surface_controller.hpp"
 #include "editor/editor_world_controller.hpp"
+#include "editor/editor_layout.hpp"
 #include "editor/ui/panels/editor_panel_inspector.hpp"
+#include "editor/ui/panels/editor_panel_registry.hpp"
+#include "editor/ui/panels/editor_panel_types.hpp"
 #include "editor/ui/panels/editor_primary_base.hpp"
 #include "editor/ui/panels/editor_secondary_base.hpp"
 #include "editor/ui/editor_action_menu_controller.hpp"
@@ -36,8 +39,10 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
+#include <sfg/core/platform/common_window.hpp>
 #include <sfg/core/platform/time.hpp>
 #include <sfg/core/reflection/plugin_type_schema.hpp>
+#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
@@ -485,31 +490,87 @@ namespace sfg
 
 	void editor_plugin_manager_t::activate_staged_module()
 	{
-		game_plugin_runtime_t& plugin = game_plugin_runtime_t::get();
+		struct panel_reload_entry_t
+		{
+			nlohmann::json		   data				 = nlohmann::json::object();
+			vector_t<sid_t>		   leaf_siblings	 = {};
+			vector_t<sid_t>		   subtree_neighbors = {};
+			sid_t				   type_id			 = NULL_SID;
+			sid_t				   instance_id		 = 0;
+			sid_t				   sub_item_id		 = 0;
+			f32					   split_value		 = 0.5f;
+			surface_handle_t	   surface			 = {};
+			dock_split_direction_e split_direction	 = dock_split_direction_e::horizontal;
+			bool				   has_parent_split	 = false;
+			bool				   was_negative		 = false;
+			bool				   was_active		 = false;
+		};
+
+		struct surface_reload_snapshot_t
+		{
+			nlohmann::json	 dock_layout = nlohmann::json::object();
+			surface_handle_t handle		 = {};
+			bool			 is_primary	 = false;
+		};
+
+		game_plugin_runtime_t&		 plugin	  = game_plugin_runtime_t::get();
+		editor_surface_controller_t& surfaces = editor_surface_controller_t::get();
 
 		editor_asset_manager_t::get().get_importer().flush();
 		editor_app_t::get().stop_render();
 
-		vector_t<editor_panel_inspector_t*> inspectors = {};
+		vector_t<editor_panel_inspector_t*> inspectors		  = {};
+		vector_t<surface_reload_snapshot_t> surface_snapshots = {};
+		vector_t<panel_reload_entry_t>		panel_snapshots	  = {};
 
-		for (editor_surface_t& surface : editor_surface_controller_t::get())
+		for (editor_surface_t& surface : surfaces)
 		{
 			if (surface.type != editor_surface_type_e::primary && surface.type != editor_surface_type_e::secondary)
 				continue;
 
 			surface.action_menu_controller->close_action_menu();
-			const dock_widget_t& dock = surface.type == editor_surface_type_e::primary ? surface.primary->get_dock_widget() : surface.secondary->get_dock_widget();
+
+			const surface_handle_t surface_handle = surfaces.get_surface_handle_by_runtime(*surface.runtime);
+			const dock_widget_t&   dock			  = surface.type == editor_surface_type_e::primary ? surface.primary->get_dock_widget() : surface.secondary->get_dock_widget();
+
+			surface_snapshots.push_back({
+				.dock_layout = dock.to_json(),
+				.handle		 = surface_handle,
+				.is_primary	 = surface.type == editor_surface_type_e::primary,
+			});
 
 			for (const dock_node_t& node : dock.get_nodes())
 			{
+				if (node.node_type != dock_node_type_e::leaf)
+					continue;
+
+				const sid_t active_tab = node.tab_area.get_active_tab();
+
 				for (editor_panel_t* panel : node.panels)
 				{
-					if (panel->get_type() != editor_panel_type_e::inspector)
-						continue;
+					if (panel->get_type() == EDITOR_PANEL_TYPE_INSPECTOR)
+					{
+						editor_panel_inspector_t* inspector = static_cast<editor_panel_inspector_t*>(panel);
+						inspector->prepare_component_reload();
+						inspectors.push_back(inspector);
+					}
 
-					editor_panel_inspector_t* inspector = static_cast<editor_panel_inspector_t*>(panel);
-					inspector->prepare_component_reload();
-					inspectors.push_back(inspector);
+					panel_reload_entry_t entry = {};
+					entry.surface			   = surface_handle;
+					entry.type_id			   = panel->get_type();
+					entry.instance_id		   = panel->get_instance_id();
+					entry.sub_item_id		   = panel->get_sub_item_id();
+					entry.was_active		   = panel->get_instance_id() == active_tab;
+					panel->serialize(entry.data);
+
+					for (const editor_panel_t* sibling : node.panels)
+					{
+						if (sibling != panel)
+							entry.leaf_siblings.push_back(sibling->get_instance_id());
+					}
+
+					entry.has_parent_split = dock.find_panel_parent_split(panel->get_instance_id(), entry.split_direction, entry.was_negative, entry.split_value, entry.subtree_neighbors);
+					panel_snapshots.push_back(std::move(entry));
 				}
 			}
 		}
@@ -528,6 +589,87 @@ namespace sfg
 		{
 			_observed_stamp = _stage_result.stamp;
 			editor_asset_manager_t::get().cook_pending_custom_shaders();
+
+			// restore surfaces that became empty during plugin unload
+			for (const surface_reload_snapshot_t& snap : surface_snapshots)
+			{
+				editor_surface_t& surface = surfaces.get_surface(snap.handle);
+				dock_widget_t&	  dock	  = snap.is_primary ? surface.primary->get_dock_widget() : surface.secondary->get_dock_widget();
+
+				if (!dock.is_empty())
+					continue;
+
+				const bool restored = dock.from_json(snap.dock_layout);
+
+				if (restored && !snap.is_primary)
+				{
+					surface.runtime->remove_flag(window_runtime_flags_e::close_requested);
+					dock.remember_window_size();
+				}
+				else if (!restored && snap.is_primary)
+					editor_layout_t::load_surface_default_layout(surface);
+			}
+
+			// restore panels closed from surfaces that remained non-empty
+			const editor_panel_registry_t& registry = editor_panel_registry_t::get();
+
+			for (const panel_reload_entry_t& entry : panel_snapshots)
+			{
+				const editor_panel_descriptor_t* desc = registry.find_descriptor(entry.type_id);
+
+				if (desc == nullptr)
+					continue;
+
+				editor_surface_t& surface = surfaces.get_surface(entry.surface);
+				dock_widget_t&	  dock	  = surface.type == editor_surface_type_e::primary ? surface.primary->get_dock_widget() : surface.secondary->get_dock_widget();
+
+				if (dock.find_panel_by_instance(entry.instance_id) != nullptr)
+					continue;
+
+				if (!desc->allows_multiple_instances && surfaces.find_panel(entry.type_id) != nullptr)
+					continue;
+
+				editor_panel_t* panel = registry.create_panel(entry.type_id);
+
+				if (panel == nullptr)
+					continue;
+
+				panel->set_instance_id(entry.instance_id);
+				panel->set_sub_item_id(entry.sub_item_id);
+				panel->deserialize(entry.data);
+
+				bool placed = false;
+
+				for (sid_t sibling_id : entry.leaf_siblings)
+				{
+					if (dock.dock_node_add_panel_to_sibling_leaf(sibling_id, panel, entry.was_active))
+					{
+						placed = true;
+						break;
+					}
+				}
+
+				if (!placed && entry.has_parent_split)
+				{
+					for (sid_t neighbor_id : entry.subtree_neighbors)
+					{
+						if (dock.dock_node_split_sibling_leaf(neighbor_id, entry.split_direction, entry.was_negative, entry.split_value, panel))
+						{
+							placed = true;
+							break;
+						}
+					}
+				}
+
+				if (!placed)
+					placed = dock.dock_node_add_panel_to_existing_type_leaf(panel);
+
+				if (!placed)
+					placed = dock.dock_node_add_panel_to_any_leaf(panel);
+
+				if (!placed)
+					registry.destroy_panel(panel);
+			}
 		}
 		else
 		{
