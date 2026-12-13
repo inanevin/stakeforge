@@ -23,7 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widget_cubemap_editor.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_asset_cook_options.hpp"
-#include "editor/ui/widgets/editor_widgets_misc.hpp"
+#include "editor/ui/panels/editor_theme.hpp"
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
@@ -39,8 +39,9 @@ namespace sfg
 	{
 		_ui = &ui;
 
-		ui::layout_tree_t& tree = ui.get_tree();
-		_root					= ui.allocate_widget();
+		ui::layout_tree_t&	  tree	= ui.get_tree();
+		const editor_theme_t& theme = editor_theme_t::get();
+		_root						= ui.allocate_widget();
 		ui.set_widget_debug_name(_root, "cubemap_editor");
 		tree.attach(parent, _root);
 
@@ -52,13 +53,18 @@ namespace sfg
 		root_in.size_mode_y		 = ui::axis_mode_e::sum_children;
 		root_in.size_value		 = {1.0f, 1.0f};
 		root_in.flow			 = ui::flow_e::column;
-		root_in.child_spacing	 = 0.0f;
+		root_in.child_spacing	 = theme.item_spacing;
+		root_in.child_margins	 = {theme.margin_vertical, 0.0f, theme.margin_vertical, 0.0f};
+
+		_fold.init(ui, _root, {.label = "Cubemap", .folded = false});
+		tree.set_visible(_fold.get_root(), false, false);
 	}
 
 	void editor_widget_cubemap_editor_t::uninit()
 	{
 		clear_edit();
 		clear_display();
+		_fold.uninit();
 		_ui->deallocate_widget(_root);
 
 		_configs.resize(0);
@@ -123,7 +129,7 @@ namespace sfg
 		if (_configs.empty())
 			return;
 
-		_labels.push_back(editor_misc_widgets_t::make_section_label(*_ui, _root, "Cubemap"));
+		_ui->get_tree().set_visible(_fold.get_root(), true, false);
 
 		editor_widget_callbacks_t callbacks = {};
 		callbacks.edit_begin				= on_edit_begin;
@@ -137,7 +143,7 @@ namespace sfg
 			objects.push_back(&config);
 
 		_reflection.init(*_ui,
-						 _root,
+						 _fold.get_body(),
 						 {
 							 .fold_states = &_field_states,
 							 .callbacks	  = callbacks,
@@ -156,10 +162,8 @@ namespace sfg
 			_reflection_initialized = false;
 		}
 
-		for (ui::widget_id_t label : _labels)
-			_ui->deallocate_widget(label);
-
-		_labels.resize(0);
+		if (_ui != nullptr && _fold.get_root() != NULL_WIDGET)
+			_ui->get_tree().set_visible(_fold.get_root(), false, false);
 	}
 
 	void editor_widget_cubemap_editor_t::begin_edit()

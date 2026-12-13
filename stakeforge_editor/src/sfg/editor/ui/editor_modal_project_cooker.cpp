@@ -33,8 +33,8 @@ namespace sfg
 		_options = options;
 
 		const editor_modal_button_desc_t buttons[] = {
-			{.text = "Cancel", .callback = on_cancel, .user_data = this},
-			{.text = "Cook", .callback = on_cook, .user_data = this},
+			{.text = "Cancel", .callback = on_cancel, .user_data = this, .style = editor_widget_button_style_e::normal},
+			{.text = "Cook", .callback = on_cook, .user_data = this, .style = editor_widget_button_style_e::accent_subtle},
 		};
 
 		const editor_modal_content_desc_t content{

@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "editor/editor_exports.hpp"
+#include "editor/ui/widgets/editor_widget_button.hpp"
 
 #include <sfg/core/runtime/ui/ui_common.hpp>
 
@@ -34,8 +35,6 @@ namespace sfg::ui
 
 namespace sfg
 {
-	class editor_widget_button_t;
-
 	using editor_modal_button_fn		 = void (*)(void* user_data);
 	using editor_modal_content_init_fn	 = void (*)(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
 	using editor_modal_content_uninit_fn = void (*)(void* user_data);
@@ -49,9 +48,10 @@ namespace sfg
 
 	struct editor_modal_button_desc_t
 	{
-		const char*			   text		 = nullptr;
-		editor_modal_button_fn callback	 = nullptr;
-		void*				   user_data = nullptr;
+		const char*					 text	   = nullptr;
+		editor_modal_button_fn		 callback  = nullptr;
+		void*						 user_data = nullptr;
+		editor_widget_button_style_e style	   = editor_widget_button_style_e::normal;
 	};
 
 	struct editor_modal_content_desc_t

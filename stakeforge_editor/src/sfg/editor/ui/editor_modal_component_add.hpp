@@ -50,9 +50,11 @@ namespace sfg
 			string_t		search_text = {};
 			const char*		name		= nullptr;
 			const char*		category	= nullptr;
+			const char*		tooltip		= nullptr;
 			sid_t			type		= 0;
 			char			icon[8]		= {};
-			ui::widget_id_t tile		= NULL_WIDGET;
+			ui::widget_id_t row			= NULL_WIDGET;
+			ui::widget_id_t icon_box	= NULL_WIDGET;
 		};
 
 		void		init(ui::ui_context& ui, ui::widget_id_t parent);
@@ -64,25 +66,27 @@ namespace sfg
 		static void on_search_changed(void* user_data);
 		static void on_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void on_item_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
+		static void on_item_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
 		static void on_button_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
 		static void on_add(void* user_data);
 		static void on_cancel(void* user_data);
 
 	private:
-		editor_input_field_t   _search			= {};
-		editor_scrollbar_t	   _scrollbar		= {};
-		editor_widget_button_t _cancel			= {};
-		editor_widget_button_t _add				= {};
-		vector_t<item_t>	   _items			= {};
-		vector_t<entity_id_t>  _entities		= {};
-		string_t			   _search_text		= {};
-		string_t			   _search_lower	= {};
-		ui::ui_context*		   _ui				= nullptr;
-		editor_world_handle_t  _world			= {};
-		sid_t				   _selected		= 0;
-		ui::widget_id_t		   _root			= NULL_WIDGET;
-		ui::widget_id_t		   _area			= NULL_WIDGET;
-		ui::widget_id_t		   _column			= NULL_WIDGET;
-		bool				   _refresh_pending = false;
+		editor_input_field_t   _search			  = {};
+		editor_scrollbar_t	   _scrollbar		  = {};
+		editor_widget_button_t _cancel			  = {};
+		editor_widget_button_t _add				  = {};
+		vector_t<item_t>	   _items			  = {};
+		vector_t<entity_id_t>  _entities		  = {};
+		string_t			   _search_text		  = {};
+		string_t			   _search_lower	  = {};
+		ui::ui_context*		   _ui				  = nullptr;
+		editor_world_handle_t  _world			  = {};
+		sid_t				   _selected		  = 0;
+		ui::widget_id_t		   _root			  = NULL_WIDGET;
+		ui::widget_id_t		   _area			  = NULL_WIDGET;
+		ui::widget_id_t		   _column			  = NULL_WIDGET;
+		ui::widget_id_t		   _description_label = NULL_WIDGET;
+		bool				   _refresh_pending	  = false;
 	};
 }

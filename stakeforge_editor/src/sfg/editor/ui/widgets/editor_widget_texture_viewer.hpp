@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include "editor/ui/widgets/editor_widget_fold.hpp"
 #include "editor/ui/widgets/editor_widget_reflection.hpp"
 #include "editor/ui/widgets/editor_widget_slider.hpp"
 #include "editor/ui/widgets/editor_widgets_dropdown.hpp"
@@ -80,11 +81,8 @@ namespace sfg
 		void			begin_cook_options_edit();
 		void			submit_cook_options_edit();
 		void			update_zoom_focus(const vec2f_t& pos);
-		void			append_property_row(ui::widget_id_t row);
 		ui::widget_id_t append_property_value_row(const char* label);
 		ui::widget_id_t append_property_control_row(const char* label);
-		ui::widget_id_t make_section_label(const char* text);
-		ui::widget_id_t make_value_label(ui::widget_id_t parent);
 
 		static void on_cook_options_edit_begin(void* user_data);
 		static void on_cook_options_edit_submitted(void* user_data);
@@ -95,15 +93,14 @@ namespace sfg
 		static void on_mip_selected(u16 value, void* user_data);
 
 	private:
+		editor_widget_fold_t			 _texture_fold				   = {};
+		editor_widget_fold_t			 _cook_fold					   = {};
 		editor_widget_reflection_t		 _cook_reflection			   = {};
 		texture_cook_config_t			 _texture_cook_config		   = {};
 		texture_cook_config_t			 _previous_texture_cook_config = {};
 		editor_slider_t					 _zoom_slider				   = {};
 		editor_dropdown_t				 _mip_dropdown				   = {};
 		vector_t<editor_dropdown_item_t> _mip_dropdown_items		   = {};
-		vector_t<ui::widget_id_t>		 _rows						   = {};
-		vector_t<ui::widget_id_t>		 _dividers					   = {};
-		vector_t<ui::widget_id_t>		 _labels					   = {};
 		string_t						 _texture_size_text			   = {};
 		string_t						 _is_linear_text			   = {};
 		string_t						 _payload_format_text		   = {};
@@ -118,7 +115,6 @@ namespace sfg
 		f32								 _zoom_percent				   = 100.0f;
 		f32								 _applied_zoom				   = 1.0f;
 		ui::widget_id_t					 _root						   = NULL_WIDGET;
-		ui::widget_id_t					 _top_pane					   = NULL_WIDGET;
 		ui::widget_id_t					 _bottom_pane				   = NULL_WIDGET;
 		ui::widget_id_t					 _texture_display			   = NULL_WIDGET;
 		ui::widget_id_t					 _texture_size_value		   = NULL_WIDGET;

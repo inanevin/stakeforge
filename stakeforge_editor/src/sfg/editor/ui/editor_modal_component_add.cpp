@@ -37,7 +37,11 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-#define COMPONENT_PICKER_COLUMNS 5u
+#define COMPONENT_PICKER_WIDTH			 460.0f
+#define COMPONENT_PICKER_HEIGHT			 440.0f
+#define COMPONENT_PICKER_ROW_HEIGHT		 30.0f
+#define COMPONENT_PICKER_ICON_BOX_SIZE	 22.0f
+#define COMPONENT_PICKER_DESC_BOX_HEIGHT 34.0f
 
 	void editor_modal_component_add_t::open(ui::ui_context& ui, editor_world_handle_t handle, span_t<const entity_id_t> entities)
 	{
@@ -68,7 +72,8 @@ namespace sfg
 
 			const char* name	 = type->display_name != nullptr ? type->display_name : type->name;
 			const char* category = type->category != nullptr ? type->category : "Component";
-			item_t		item{.name = name, .category = category, .type = table.get_type_desc().type_id};
+			const char* tooltip	 = type->tooltip != nullptr ? type->tooltip : "";
+			item_t		item{.name = name, .category = category, .tooltip = tooltip, .type = table.get_type_desc().type_id};
 
 			SFG_MEMCPY(item.icon, type->icon, sizeof(item.icon));
 			item.search_text = category;
@@ -99,17 +104,18 @@ namespace sfg
 	{
 		_ui = &ui;
 
-		ui::layout_tree_t&	  tree		 = ui.get_tree();
-		const editor_theme_t& theme		 = editor_theme_t::get();
-		const f32			  tile_width = theme.item_height * 6.0f;
-		_root							 = ui.allocate_widget();
+		ui::layout_tree_t&	  tree	= ui.get_tree();
+		ui::paint_layer_t&	  paint = ui.get_paint();
+		const editor_theme_t& theme = editor_theme_t::get();
+
+		_root = ui.allocate_widget();
 		ui.set_widget_debug_name(_root, "component_picker");
 		tree.attach(parent, _root);
 
 		ui::layout_in_t& root_in = tree.in(_root);
 		root_in.size_mode_x		 = ui::axis_mode_e::fixed;
 		root_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		root_in.size_value		 = {tile_width * COMPONENT_PICKER_COLUMNS + theme.item_spacing * (COMPONENT_PICKER_COLUMNS - 1) + theme.margin_horizontal * 3.0f, theme.item_height * 21.0f};
+		root_in.size_value		 = {COMPONENT_PICKER_WIDTH, COMPONENT_PICKER_HEIGHT};
 		root_in.flow			 = ui::flow_e::column;
 		root_in.child_spacing	 = theme.item_spacing;
 
@@ -122,6 +128,7 @@ namespace sfg
 		search_row_in.size_value	   = {1.0f, theme.item_area_height};
 
 		u8* search_data = reinterpret_cast<u8*>(&_search_text);
+
 		_search.init(ui,
 					 search_row,
 					 {
@@ -138,7 +145,7 @@ namespace sfg
 		search_in.anchor_y		   = ui::anchor_e::center;
 		search_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
 		search_in.size_mode_y	   = ui::axis_mode_e::fixed;
-		search_in.size_value	   = {1.0f, theme.item_height};
+		search_in.size_value	   = {1.0f, theme.fold_header_height};
 
 		_area = ui.allocate_widget();
 		ui.set_widget_debug_name(_area, "component_picker_area");
@@ -151,28 +158,91 @@ namespace sfg
 		area_in.size_value		 = vec2f_t::one;
 		area_in.flow			 = ui::flow_e::column;
 		area_in.child_clip_mode	 = ui::clip_mode_e::scissor_rect;
-		area_in.child_margins	 = {theme.margin_vertical, theme.margin_horizontal * 2.0f, theme.margin_vertical, theme.margin_horizontal};
+		area_in.child_margins	 = {theme.margin_vertical * 1.5f, theme.margin_horizontal * 2.0f, theme.margin_vertical * 1.5f, theme.margin_horizontal};
 
-		ui::vg_rect_paint_t area_rect = {};
-		area_rect.fill_color_a		  = theme.color_panel;
-		area_rect.fill_color_b		  = theme.color_panel;
-		area_rect.rounding			  = theme.item_rounding;
-		area_rect.rounding_segs		  = 4;
-		ui.get_paint().set_rect(_area, area_rect);
+		const ui::vg_rect_paint_t area_rect{
+			.fill_color_a	   = theme.color_frame_light,
+			.fill_color_b	   = theme.color_frame_light,
+			.outline_color	   = theme.color_outline_light,
+			.rounding		   = 3.0f,
+			.outline_thickness = theme.outline_thickness,
+			.rounding_segs	   = 4,
+		};
+
+		paint.set_rect(_area, area_rect);
 		_scrollbar.init(ui, {.target = _area, .axes = editor_scrollbar_axis_y});
+
+		const ui::widget_id_t desc_box = ui.allocate_widget();
+		ui.set_widget_debug_name(desc_box, "component_picker_description");
+		tree.attach(_root, desc_box);
+
+		ui::layout_in_t& desc_box_in = tree.in(desc_box);
+		desc_box_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
+		desc_box_in.size_mode_y		 = ui::axis_mode_e::fixed;
+		desc_box_in.size_value		 = {1.0f, COMPONENT_PICKER_DESC_BOX_HEIGHT};
+		desc_box_in.child_margins	 = {0.0f, theme.margin_horizontal * 1.25f, 0.0f, theme.margin_horizontal * 1.25f};
+		desc_box_in.child_clip_mode	 = ui::clip_mode_e::cpu_rect;
+
+		const ui::vg_rect_paint_t desc_rect{
+			.fill_color_a	   = theme.color_frame,
+			.fill_color_b	   = theme.color_frame,
+			.outline_color	   = theme.color_outline_light,
+			.rounding		   = 3.0f,
+			.outline_thickness = theme.outline_thickness,
+			.rounding_segs	   = 4,
+		};
+
+		paint.set_rect(desc_box, desc_rect);
+
+		_description_label = ui.allocate_widget();
+		ui.set_widget_debug_name(_description_label, "component_picker_description_label");
+		tree.attach(desc_box, _description_label);
+		tree.draw_order(_description_label) = tree.draw_order_const(desc_box) + 1;
+
+		ui::layout_in_t& desc_label_in = tree.in(_description_label);
+		desc_label_in.pos_mode_y	   = ui::pos_mode_e::relative_in_parent;
+		desc_label_in.pos_value.y	   = 0.5f;
+		desc_label_in.anchor_y		   = ui::anchor_e::center;
+
+		paint.set_text(_description_label, nullptr, 0, {.font = theme.font_default, .color = theme.color_text1, .point_size = theme.text_default_px_size - 1.0f, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 		const ui::widget_id_t buttons = ui.allocate_widget();
 		tree.attach(_root, buttons);
 
 		ui::layout_in_t& buttons_in = tree.in(buttons);
-		buttons_in.size_mode_x		= ui::axis_mode_e::sum_children;
+		buttons_in.size_mode_x		= ui::axis_mode_e::parent_relative;
 		buttons_in.size_mode_y		= ui::axis_mode_e::fixed;
-		buttons_in.size_value.y		= theme.item_height;
+		buttons_in.size_value		= {1.0f, theme.action_button_height + theme.outline_thickness * 2.0f};
 		buttons_in.flow				= ui::flow_e::row;
 		buttons_in.child_spacing	= theme.margin_horizontal;
+		buttons_in.child_margins	= {theme.outline_thickness, theme.outline_thickness, theme.outline_thickness, theme.outline_thickness};
 
-		_cancel.init(ui, buttons, {.text = "Cancel", .width = {.mode = editor_widget_width_e::fixed, .value = theme.item_width}});
-		_add.init(ui, buttons, {.text = "Add", .width = {.mode = editor_widget_width_e::fixed, .value = theme.item_width}});
+		const ui::widget_id_t filler = ui.allocate_widget();
+		tree.attach(buttons, filler);
+
+		ui::layout_in_t& filler_in = tree.in(filler);
+		filler_in.size_mode_x	   = ui::axis_mode_e::fill;
+		filler_in.size_mode_y	   = ui::axis_mode_e::parent_relative;
+		filler_in.size_value	   = vec2f_t::one;
+
+		_cancel.init(ui,
+					 buttons,
+					 {
+						 .text	 = "Cancel",
+						 .width	 = {.mode = editor_widget_width_e::fixed, .value = theme.item_width},
+						 .height = theme.action_button_height,
+						 .style	 = editor_widget_button_style_e::normal,
+					 });
+
+		_add.init(ui,
+				  buttons,
+				  {
+					  .text	  = "Add",
+					  .width  = {.mode = editor_widget_width_e::fixed, .value = theme.item_width},
+					  .height = theme.action_button_height,
+					  .style  = editor_widget_button_style_e::accent_subtle,
+				  });
+
 		ui.get_input().set_listener(_cancel.get_root(), {.on_click = on_button_clicked, .user_data = this});
 		ui.get_input().set_listener(_add.get_root(), {.on_click = on_button_clicked, .user_data = this});
 		ui.set_pre_layout_tick(_root, on_tick, this);
@@ -186,11 +256,12 @@ namespace sfg
 		_cancel.uninit();
 		_add.uninit();
 		_ui->deallocate_widget(_root);
-		_ui				 = nullptr;
-		_root			 = NULL_WIDGET;
-		_area			 = NULL_WIDGET;
-		_column			 = NULL_WIDGET;
-		_refresh_pending = false;
+		_ui				   = nullptr;
+		_root			   = NULL_WIDGET;
+		_area			   = NULL_WIDGET;
+		_column			   = NULL_WIDGET;
+		_description_label = NULL_WIDGET;
+		_refresh_pending   = false;
 	}
 
 	void editor_modal_component_add_t::rebuild()
@@ -212,19 +283,17 @@ namespace sfg
 		column_in.size_mode_y	   = ui::axis_mode_e::sum_children;
 		column_in.size_value.x	   = 1.0f;
 		column_in.flow			   = ui::flow_e::column;
-		column_in.child_spacing	   = theme.item_spacing;
+		column_in.child_spacing	   = 2.0f;
+		column_in.child_margins	   = {theme.outline_thickness, theme.outline_thickness * 2.0f, theme.outline_thickness, theme.outline_thickness * 2.0f};
 
-		const f32		icon_size		 = theme.item_height * 2.0f;
-		const f32		tile_width		 = theme.item_height * 6.0f;
-		const char*		category		 = nullptr;
-		ui::widget_id_t row				 = NULL_WIDGET;
-		u32				column			 = 0;
-		sid_t			first_match		 = 0;
-		bool			selected_visible = false;
+		const char* category		 = nullptr;
+		sid_t		first_match		 = 0;
+		bool		selected_visible = false;
 
 		for (item_t& item : _items)
 		{
-			item.tile = NULL_WIDGET;
+			item.row	  = NULL_WIDGET;
+			item.icon_box = NULL_WIDGET;
 
 			if (!_search_lower.empty() && item.search_text.find(_search_lower) == string_t::npos)
 				continue;
@@ -236,66 +305,106 @@ namespace sfg
 
 			if (category == nullptr || std::strcmp(category, item.category) != 0)
 			{
-				category = item.category;
+				const bool is_first = category == nullptr;
+				category			= item.category;
 
-				const ui::widget_id_t category_row	= editor_misc_widgets_t::make_section_label(ui, _column, category);
-				const ui::widget_id_t category_text = tree.node(category_row).first_child;
+				const ui::widget_id_t category_row = ui.allocate_widget();
+				ui.set_widget_debug_name(category_row, "component_picker_category");
+				tree.attach(_column, category_row);
 
-				tree.in(category_text).size_value.y = theme.text_med_title_px_size;
-				paint.set_text(category_text,
-							   ui.widget_text(category_text),
-							   ui.widget_text_len(category_text),
-							   {.font = theme.font_title, .color = theme.color_accent1, .point_size = theme.text_med_title_px_size, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
-				column = 0;
+				ui::layout_in_t& cat_row_in = tree.in(category_row);
+				cat_row_in.size_mode_x		= ui::axis_mode_e::parent_relative;
+				cat_row_in.size_mode_y		= ui::axis_mode_e::fixed;
+				cat_row_in.size_value		= {1.0f, is_first ? theme.item_height : theme.fold_header_height};
+				cat_row_in.flow				= ui::flow_e::row;
+				cat_row_in.child_spacing	= theme.margin_horizontal;
+				cat_row_in.child_margins	= {is_first ? 0.0f : theme.margin_vertical, 0.0f, 0.0f, 4.0f};
+
+				const ui::widget_id_t cat_text = ui.allocate_widget();
+				tree.attach(category_row, cat_text);
+
+				const f32		 cat_text_w	 = editor_misc_widgets_t::measure_text_width(ui, category, theme.font_title_bold, theme.text_default_px_size - 1.0f);
+				ui::layout_in_t& cat_text_in = tree.in(cat_text);
+				cat_text_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+				cat_text_in.pos_value.y		 = 0.5f;
+				cat_text_in.anchor_y		 = ui::anchor_e::center;
+				cat_text_in.size_mode_x		 = ui::axis_mode_e::fixed;
+				cat_text_in.size_mode_y		 = ui::axis_mode_e::fixed;
+				cat_text_in.size_value		 = {cat_text_w, theme.text_default_px_size};
+
+				ui.set_widget_text(cat_text, category);
+
+				paint.set_text(cat_text,
+							   ui.widget_text(cat_text),
+							   ui.widget_text_len(cat_text),
+							   {.font = theme.font_title_bold, .color = theme.color_accent1, .point_size = theme.text_default_px_size - 1.0f, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
+				const ui::widget_id_t cat_line = ui.allocate_widget();
+				tree.attach(category_row, cat_line);
+
+				ui::layout_in_t& cat_line_in = tree.in(cat_line);
+				cat_line_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+				cat_line_in.pos_value.y		 = 0.5f;
+				cat_line_in.anchor_y		 = ui::anchor_e::center;
+				cat_line_in.size_mode_x		 = ui::axis_mode_e::fill;
+				cat_line_in.size_mode_y		 = ui::axis_mode_e::fixed;
+				cat_line_in.size_value		 = {1.0f, theme.divider_thickness};
+
+				paint.set_rect(cat_line, {.fill_color_a = theme.color_outline_light, .fill_color_b = theme.color_outline_light});
 			}
 
-			if (column == 0)
-			{
-				row = ui.allocate_widget();
-				tree.attach(_column, row);
+			item.row = ui.allocate_widget();
+			ui.set_widget_debug_name(item.row, "component_picker_row");
+			tree.attach(_column, item.row);
 
-				ui::layout_in_t& row_in = tree.in(row);
-				row_in.size_mode_x		= ui::axis_mode_e::parent_relative;
-				row_in.size_mode_y		= ui::axis_mode_e::fixed;
-				row_in.size_value		= {1.0f, icon_size + theme.item_height + theme.item_spacing};
-				row_in.flow				= ui::flow_e::row;
-				row_in.child_spacing	= theme.item_spacing;
-			}
+			ui::layout_in_t& row_in = tree.in(item.row);
+			row_in.flags			= ui::wf_visible | ui::wf_input;
+			row_in.size_mode_x		= ui::axis_mode_e::parent_relative;
+			row_in.size_mode_y		= ui::axis_mode_e::fixed;
+			row_in.size_value		= {1.0f, COMPONENT_PICKER_ROW_HEIGHT};
+			row_in.flow				= ui::flow_e::row;
+			row_in.child_spacing	= theme.margin_horizontal;
+			row_in.child_margins	= {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
 
-			const ui::widget_id_t cell = ui.allocate_widget();
-			tree.attach(row, cell);
+			const ui::vg_rect_paint_t row_rect{
+				.fill_color_a	   = vec4f_t::zero,
+				.fill_color_b	   = vec4f_t::zero,
+				.outline_color	   = vec4f_t::zero,
+				.rounding		   = 3.0f,
+				.outline_thickness = theme.outline_thickness,
+				.rounding_segs	   = 4,
+			};
 
-			ui::layout_in_t& cell_in = tree.in(cell);
-			cell_in.size_mode_x		 = ui::axis_mode_e::fixed;
-			cell_in.size_mode_y		 = ui::axis_mode_e::parent_relative;
-			cell_in.size_value		 = {tile_width, 1.0f};
-			cell_in.child_clip_mode	 = ui::clip_mode_e::scissor_rect;
+			paint.set_rect(item.row, row_rect);
+			paint.set_press_color(item.row, theme.color_picker_selected_bg);
+			ui.get_input().set_listener(item.row, {.on_click = on_item_clicked, .on_double_click = on_item_double_clicked, .user_data = this});
 
-			item.tile = ui.allocate_widget();
-			ui.set_widget_debug_name(item.tile, "component_picker_tile");
-			tree.attach(cell, item.tile);
+			item.icon_box = ui.allocate_widget();
+			ui.set_widget_debug_name(item.icon_box, "component_picker_icon_box");
+			tree.attach(item.row, item.icon_box);
 
-			ui::layout_in_t& tile_in = tree.in(item.tile);
-			tile_in.flags			 = ui::wf_visible | ui::wf_input;
-			tile_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
-			tile_in.pos_value.x		 = 0.5f;
-			tile_in.anchor_x		 = ui::anchor_e::center;
-			tile_in.size_mode_x		 = ui::axis_mode_e::fixed;
-			tile_in.size_mode_y		 = ui::axis_mode_e::copy_other;
-			tile_in.size_value		 = {icon_size, 1.0f};
+			ui::layout_in_t& icon_box_in = tree.in(item.icon_box);
+			icon_box_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+			icon_box_in.pos_value.y		 = 0.5f;
+			icon_box_in.anchor_y		 = ui::anchor_e::center;
+			icon_box_in.size_mode_x		 = ui::axis_mode_e::fixed;
+			icon_box_in.size_mode_y		 = ui::axis_mode_e::fixed;
+			icon_box_in.size_value		 = {COMPONENT_PICKER_ICON_BOX_SIZE, COMPONENT_PICKER_ICON_BOX_SIZE};
 
-			ui::vg_rect_paint_t tile_rect = {};
-			tile_rect.outline_color		  = theme.color_outline;
-			tile_rect.outline_thickness	  = theme.outline_thickness;
-			tile_rect.rounding			  = theme.item_rounding;
-			tile_rect.rounding_segs		  = 4;
-			paint.set_rect(item.tile, tile_rect);
-			paint.set_press_color(item.tile, theme.color_accent1_dim);
-			ui.get_input().set_listener(item.tile, {.on_click = on_item_clicked, .user_data = this});
+			const ui::vg_rect_paint_t icon_box_rect{
+				.fill_color_a	   = theme.color_frame,
+				.fill_color_b	   = theme.color_frame,
+				.outline_color	   = theme.color_outline_light,
+				.rounding		   = 3.0f,
+				.outline_thickness = theme.outline_thickness,
+				.rounding_segs	   = 4,
+			};
+
+			paint.set_rect(item.icon_box, icon_box_rect);
 
 			const ui::widget_id_t icon = ui.allocate_widget();
-			tree.attach(item.tile, icon);
-			tree.draw_order(icon) = tree.draw_order_const(item.tile) + 1;
+			tree.attach(item.icon_box, icon);
+			tree.draw_order(icon) = tree.draw_order_const(item.icon_box) + 1;
 
 			ui::layout_in_t& icon_in = tree.in(icon);
 			icon_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
@@ -304,19 +413,20 @@ namespace sfg
 			icon_in.anchor_x		 = ui::anchor_e::center;
 			icon_in.anchor_y		 = ui::anchor_e::center;
 			ui.set_widget_text(icon, item.icon[0] != '\0' ? item.icon : ICON_COMPONENT_GENERIC);
-			paint.set_text(icon, ui.widget_text(icon), ui.widget_text_len(icon), {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.item_height, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
+			paint.set_text(icon, ui.widget_text(icon), ui.widget_text_len(icon), {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.icon_default_px_size, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 			const ui::widget_id_t label = ui.allocate_widget();
-			tree.attach(cell, label);
+			tree.attach(item.row, label);
+			tree.draw_order(label) = tree.draw_order_const(item.row) + 1;
 
 			ui::layout_in_t& label_in = tree.in(label);
-			label_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
-			label_in.pos_mode_y		  = ui::pos_mode_e::offset_in_parent;
-			label_in.pos_value		  = {0.5f, icon_size + theme.item_spacing};
-			label_in.anchor_x		  = ui::anchor_e::center;
+			label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+			label_in.pos_value.y	  = 0.5f;
+			label_in.anchor_y		  = ui::anchor_e::center;
 			ui.set_widget_text(label, item.name);
+
 			paint.set_text(label, ui.widget_text(label), ui.widget_text_len(label), {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
-			column = (column + 1) % COMPONENT_PICKER_COLUMNS;
 		}
 
 		if (!selected_visible)
@@ -332,21 +442,33 @@ namespace sfg
 
 	void editor_modal_component_add_t::refresh_selection()
 	{
-		const editor_theme_t& theme = editor_theme_t::get();
-		ui::paint_layer_t&	  paint = _ui->get_paint();
+		const editor_theme_t& theme			   = editor_theme_t::get();
+		ui::paint_layer_t&	  paint			   = _ui->get_paint();
+		const char*			  selected_tooltip = "";
 
 		for (const item_t& item : _items)
 		{
-			if (item.tile == NULL_WIDGET)
+			if (item.row == NULL_WIDGET)
 				continue;
 
-			const bool		 selected = item.type == _selected;
-			const vec4f_t	 color	  = selected ? theme.color_accent1_dim : theme.color_frame;
-			ui::paint_def_t& def	  = paint.def(item.tile);
-			def.rect.fill_color_a	  = color;
-			def.rect.fill_color_b	  = color;
-			paint.set_hover_color(item.tile, selected ? theme.color_accent1_dim : theme.color_frame_light);
+			const bool selected = item.type == _selected;
+
+			if (selected && item.tooltip != nullptr)
+				selected_tooltip = item.tooltip;
+
+			ui::paint_def_t& row_def   = paint.def(item.row);
+			row_def.rect.fill_color_a  = selected ? theme.color_picker_selected_bg : vec4f_t::zero;
+			row_def.rect.fill_color_b  = row_def.rect.fill_color_a;
+			row_def.rect.outline_color = selected ? theme.color_picker_selected_border : vec4f_t::zero;
+			paint.set_hover_color(item.row, selected ? theme.color_picker_selected_bg : theme.color_panel_light);
+
+			ui::paint_def_t& icon_def	= paint.def(item.icon_box);
+			icon_def.rect.fill_color_a	= selected ? theme.color_accent1_dim : theme.color_frame;
+			icon_def.rect.fill_color_b	= icon_def.rect.fill_color_a;
+			icon_def.rect.outline_color = selected ? theme.color_accent1 : theme.color_outline_light;
 		}
+
+		_ui->set_widget_text(_description_label, selected_tooltip);
 
 		ui::layout_in_t& add_in = _ui->get_tree().in(_add.get_root());
 
@@ -388,10 +510,22 @@ namespace sfg
 			return;
 
 		editor_modal_component_add_t& modal = *static_cast<editor_modal_component_add_t*>(user_data);
-		const auto					  item	= std::find_if(modal._items.begin(), modal._items.end(), [id](const item_t& candidate) { return candidate.tile == id; });
+		const auto					  item	= std::find_if(modal._items.begin(), modal._items.end(), [id](const item_t& candidate) { return candidate.row == id; });
 
 		modal._selected = item->type;
 		modal.refresh_selection();
+	}
+
+	void editor_modal_component_add_t::on_item_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data)
+	{
+		if (button != ui::mouse_button_e::left)
+			return;
+
+		editor_modal_component_add_t& modal = *static_cast<editor_modal_component_add_t*>(user_data);
+		const auto					  item	= std::find_if(modal._items.begin(), modal._items.end(), [id](const item_t& candidate) { return candidate.row == id; });
+
+		modal._selected = item->type;
+		on_add(user_data);
 	}
 
 	void editor_modal_component_add_t::on_button_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data)

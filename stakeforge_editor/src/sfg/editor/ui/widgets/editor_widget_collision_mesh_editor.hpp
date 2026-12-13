@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include "editor/ui/widgets/editor_widget_fold.hpp"
 #include "editor/ui/widgets/editor_widget_reflection.hpp"
 #include "editor/ui/widgets/editor_widget_world_view.hpp"
 #include "editor/world/editor_world_handle.hpp"
@@ -76,7 +77,6 @@ namespace sfg
 		void			submit_edit();
 		void			clear_edit();
 		ui::widget_id_t append_property_value_row(const char* label);
-		ui::widget_id_t make_value_label(ui::widget_id_t parent);
 
 		static void on_preview_world_tick(world_t& world, f32 dt_seconds, void* user_data);
 		static void on_edit_begin(void* user_data);
@@ -84,6 +84,8 @@ namespace sfg
 
 	private:
 		editor_widget_world_view_t						_world_view			   = {};
+		editor_widget_fold_t							_info_fold			   = {};
+		editor_widget_fold_t							_cook_fold			   = {};
 		editor_widget_reflection_t						_reflection			   = {};
 		vector_t<editor_widget_reflection_fold_state_t> _field_states		   = {};
 		vector_t<physics_collision_mesh_cook_config_t>	_configs			   = {};
@@ -99,7 +101,6 @@ namespace sfg
 		vec3f_t											_display_offset		   = vec3f_t::zero;
 		entity_id_t										_environment_entity	   = NULL_ENTITY_ID;
 		ui::widget_id_t									_root				   = NULL_WIDGET;
-		ui::widget_id_t									_top_pane			   = NULL_WIDGET;
 		ui::widget_id_t									_preview_pane		   = NULL_WIDGET;
 		ui::widget_id_t									_vertex_count_value	   = NULL_WIDGET;
 		ui::widget_id_t									_index_count_value	   = NULL_WIDGET;

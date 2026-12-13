@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
+#include "editor/ui/widgets/editor_widget_fold.hpp"
 #include "editor_widget_reflection.hpp"
 
 #include <sfg/core/runtime/resources/shader_cook.hpp>
@@ -62,12 +63,13 @@ namespace sfg
 		static void on_edit_begin(void* user_data);
 		static void on_edit_submitted(void* user_data);
 
-		editor_widget_reflection_t	   _info	   = {};
-		editor_widget_reflection_t	   _name	   = {};
-		vector_t<shader_cook_config_t> _configs	   = {};
-		vector_t<shader_cook_config_t> _previous   = {};
-		vector_t<sid_t>				   _shader_ids = {};
-		ui::ui_context*				   _ui		   = nullptr;
-		ui::widget_id_t				   _root	   = NULL_WIDGET;
+		editor_widget_fold_t		   _shader_fold = {};
+		editor_widget_reflection_t	   _info		= {};
+		editor_widget_reflection_t	   _name		= {};
+		vector_t<shader_cook_config_t> _configs		= {};
+		vector_t<shader_cook_config_t> _previous	= {};
+		vector_t<sid_t>				   _shader_ids	= {};
+		ui::ui_context*				   _ui			= nullptr;
+		ui::widget_id_t				   _root		= NULL_WIDGET;
 	};
 }

@@ -72,16 +72,20 @@ namespace sfg
 			}
 		}
 
-		void set_label_text(ui::ui_context& ui, ui::widget_id_t id, const char* text, const vec4f_t& color, editor_widget_button_style_e style)
+		void style_label(ui::ui_context& ui, ui::widget_id_t id, const vec4f_t& color, editor_widget_button_style_e style)
 		{
 			const editor_theme_t& theme		  = editor_theme_t::get();
 			const sid_t			  font		  = style == editor_widget_button_style_e::normal ? theme.font_default : theme.font_title_bold;
 			const vec4f_t&		  default_col = style == editor_widget_button_style_e::accent_subtle ? theme.color_button_accent_text : theme.color_text0;
 
-			ui.set_widget_text(id, text != nullptr ? text : "");
-
 			ui.get_paint().set_text(
 				id, ui.widget_text(id), ui.widget_text_len(id), {.font = font, .color = color.w == 0.0f ? default_col : color, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		}
+
+		void set_label_text(ui::ui_context& ui, ui::widget_id_t id, const char* text, const vec4f_t& color, editor_widget_button_style_e style)
+		{
+			ui.set_widget_text(id, text != nullptr ? text : "");
+			style_label(ui, id, color, style);
 		}
 	}
 
@@ -144,5 +148,13 @@ namespace sfg
 		_config.text = text;
 
 		set_label_text(*_ui, _label, text, color, _config.style);
+	}
+
+	void editor_widget_button_t::set_style(editor_widget_button_style_e style)
+	{
+		_config.style = style;
+
+		style_button(_ui->get_paint(), _root, style);
+		style_label(*_ui, _label, vec4f_t::zero, style);
 	}
 }

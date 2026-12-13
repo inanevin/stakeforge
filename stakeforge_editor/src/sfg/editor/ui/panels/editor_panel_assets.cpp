@@ -2826,8 +2826,8 @@ namespace sfg
 		_cook_options_modal.set_options(modal_options.data(), static_cast<u16>(modal_options.size()));
 
 		const editor_modal_button_desc_t buttons[] = {
-			{.text = "Cancel", .callback = on_import_options_cancelled, .user_data = this},
-			{.text = "Import", .callback = on_import_options_submitted, .user_data = this},
+			{.text = "Cancel", .callback = on_import_options_cancelled, .user_data = this, .style = editor_widget_button_style_e::normal},
+			{.text = "Import", .callback = on_import_options_submitted, .user_data = this, .style = editor_widget_button_style_e::accent_subtle},
 		};
 
 		editor_modal_controller_t*		  modal	  = editor_modal_controller_t::find(*_ui);

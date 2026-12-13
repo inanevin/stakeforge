@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 
 #include "editor/ui/widgets/editor_widget_curve_edit.hpp"
+#include "editor/ui/widgets/editor_widget_fold.hpp"
 #include "editor/ui/widgets/editor_widget_reflection.hpp"
 #include <sfg/core/data/vector.hpp>
 #include <sfg/core/runtime/resources/curve_def.hpp>
@@ -61,10 +62,10 @@ namespace sfg
 	private:
 		ui::ui_context*									_ui						= nullptr;
 		ui::widget_id_t									_root					= NULL_WIDGET;
+		editor_widget_fold_t							_fold					= {};
 		editor_widget_reflection_t						_reflection				= {};
 		editor_widget_curve_edit_t						_curve_edit				= {};
 		vector_t<editor_widget_reflection_fold_state_t> _field_states			= {};
-		vector_t<ui::widget_id_t>						_labels					= {};
 		vector_t<curve_def_t>							_curves					= {};
 		vector_t<sid_t>									_curve_ids				= {};
 		vector_t<curve_def_t>							_edit_previous_curves	= {};

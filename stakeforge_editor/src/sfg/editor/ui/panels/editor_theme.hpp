@@ -75,6 +75,8 @@ namespace sfg
 		vec4f_t color_button_primary_hover	 = color_utils_t::srgb_to_linear(color_t::from255(46.0f, 166.0f, 242.0f, 255.0f)).to_vector();
 		vec4f_t color_button_primary_press	 = color_utils_t::srgb_to_linear(color_t::from255(7.0f, 94.0f, 156.0f, 255.0f)).to_vector();
 		vec4f_t color_button_primary_outline = color_utils_t::srgb_to_linear(color_t::from255(90.0f, 190.0f, 255.0f, 255.0f)).to_vector();
+		vec4f_t color_picker_selected_bg	 = color_utils_t::srgb_to_linear(color_t::from255(7.0f, 131.0f, 214.0f, 52.0f)).to_vector();
+		vec4f_t color_picker_selected_border = color_utils_t::srgb_to_linear(color_t::from255(90.0f, 190.0f, 255.0f, 150.0f)).to_vector();
 
 		vec4f_t color_divider_dark	= color_frame;
 		vec4f_t color_editor_border = color_utils_t::srgb_to_linear(color_t::from255(4, 4, 4, 255.0f)).to_vector();

@@ -144,11 +144,14 @@ namespace sfg
 		tree.attach(_window, _button_row);
 
 		ui::layout_in_t& button_row_in = tree.in(_button_row);
+		button_row_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
+		button_row_in.pos_value.x	   = 1.0f;
+		button_row_in.anchor_x		   = ui::anchor_e::end;
 		button_row_in.size_mode_x	   = ui::axis_mode_e::sum_children;
-		button_row_in.size_mode_y	   = ui::axis_mode_e::fixed;
-		button_row_in.size_value	   = {1.0f, theme.item_height};
+		button_row_in.size_mode_y	   = ui::axis_mode_e::max_children;
 		button_row_in.flow			   = ui::flow_e::row;
 		button_row_in.child_spacing	   = theme.margin_horizontal;
+		button_row_in.child_margins	   = {theme.outline_thickness, theme.outline_thickness, theme.outline_thickness, theme.outline_thickness};
 
 		ui::listener_bundle_t button_listener = {};
 		button_listener.user_data			  = this;
@@ -157,7 +160,7 @@ namespace sfg
 		for (u32 i = 0; i < MAX_BUTTONS; ++i)
 		{
 			_button_widgets[i] = new editor_widget_button_t();
-			_button_widgets[i]->init(ui, _button_row, {.width = {.mode = editor_widget_width_e::fixed, .value = theme.item_width}});
+			_button_widgets[i]->init(ui, _button_row, {.width = {.mode = editor_widget_width_e::fixed, .value = theme.item_width}, .height = theme.action_button_height});
 			ui.set_widget_debug_name(_button_widgets[i]->get_root(), "modal_button");
 			ui.get_input().set_listener(_button_widgets[i]->get_root(), button_listener);
 		}
@@ -236,9 +239,15 @@ namespace sfg
 			const bool visible = show_buttons && i < button_count;
 
 			if (visible)
+			{
+				_button_widgets[i]->set_style(buttons[i].style);
 				_button_widgets[i]->set_text(buttons[i].text);
+			}
 			else
+			{
+				_button_widgets[i]->set_style(editor_widget_button_style_e::normal);
 				_button_widgets[i]->set_text("");
+			}
 		}
 
 		if (content != nullptr && content->init != nullptr)
@@ -258,7 +267,20 @@ namespace sfg
 		set_visible(true);
 
 		if (show_buttons && button_count != 0 && !_content_active)
-			_ui->get_input().set_focus(_button_widgets[0]->get_root(), true);
+		{
+			u32 focus_index = 0;
+
+			for (u32 i = 0; i < button_count; ++i)
+			{
+				if (buttons[i].style == editor_widget_button_style_e::accent_subtle)
+				{
+					focus_index = i;
+					break;
+				}
+			}
+
+			_ui->get_input().set_focus(_button_widgets[focus_index]->get_root(), true);
+		}
 	}
 
 	void editor_modal_controller_t::set_body_text(const char* text)

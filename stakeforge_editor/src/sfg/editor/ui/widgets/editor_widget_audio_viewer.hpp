@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include "editor/ui/widgets/editor_widget_fold.hpp"
 #include "editor/ui/widgets/editor_widget_reflection.hpp"
 #include "editor/ui/widgets/editor_widget_slider.hpp"
 #include "editor/ui/widgets/editor_widgets_icon_button.hpp"
@@ -72,6 +73,8 @@ namespace sfg
 		ui::ui_context*			   _ui					  = nullptr;
 		ui::widget_id_t			   _root				  = NULL_WIDGET;
 		ui::widget_id_t			   _transport			  = NULL_WIDGET;
+		editor_widget_fold_t	   _audio_fold			  = {};
+		editor_widget_fold_t	   _cook_fold			  = {};
 		editor_widget_reflection_t _reflection			  = {};
 		editor_icon_button_t	   _play_button			  = {};
 		editor_icon_button_t	   _reset_button		  = {};

@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor_widget_shader_editor.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_shader.hpp"
+#include "editor/ui/panels/editor_theme.hpp"
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/frame_vector.hpp>
@@ -39,7 +40,8 @@ namespace sfg
 		_root = ui.allocate_widget();
 		ui.set_widget_debug_name(_root, "shader_editor");
 
-		ui::layout_tree_t& tree = ui.get_tree();
+		ui::layout_tree_t&	  tree	= ui.get_tree();
+		const editor_theme_t& theme = editor_theme_t::get();
 		tree.attach(parent, _root);
 
 		ui::layout_in_t& root_in = tree.in(_root);
@@ -49,15 +51,21 @@ namespace sfg
 		root_in.size_mode_y		 = ui::axis_mode_e::sum_children;
 		root_in.size_value		 = {1.0f, 1.0f};
 		root_in.flow			 = ui::flow_e::column;
+		root_in.child_spacing	 = theme.item_spacing;
+		root_in.child_margins	 = {theme.margin_vertical, 0.0f, theme.margin_vertical, 0.0f};
 
-		_info.init(ui, _root, {});
-		_name.init(ui, _root, {});
+		_shader_fold.init(ui, _root, {.label = "Shader", .folded = false});
+		tree.in(_shader_fold.get_body()).child_spacing = 0.0f;
+
+		_info.init(ui, _shader_fold.get_body(), {});
+		_name.init(ui, _shader_fold.get_body(), {});
 	}
 
 	void editor_widget_shader_editor_t::uninit()
 	{
 		_name.uninit();
 		_info.uninit();
+		_shader_fold.uninit();
 		_ui->deallocate_widget(_root);
 		_configs.resize(0);
 		_previous.resize(0);

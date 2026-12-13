@@ -43,6 +43,7 @@ namespace sfg
 	class editor_input_field_t;
 	class editor_vec2_field_t;
 	class editor_vec4_field_t;
+	class editor_widget_fold_t;
 	class editor_widget_reference_t;
 
 	class SFG_EDITOR_API editor_widget_material_editor_t final
@@ -63,25 +64,25 @@ namespace sfg
 		}
 
 	private:
-		void refresh_display();
-		void refresh_display_common();
-		void refresh_display_data();
-		void clear_display();
-		void fit_control(ui::widget_id_t widget);
-		void append_property_row(ui::widget_id_t row);
-		bool has_matching_material_layout() const;
-		void begin_material_edit();
-		void submit_material_edit();
-		void clear_material_edit();
-		void begin_shader_edit();
-		void submit_shader_edit();
-		void clear_shader_edit();
-		void on_material_edit_begin();
-		void on_material_edited();
-		void on_material_edit_submitted();
-		void on_shader_edit_begin();
-		void on_shader_edited();
-		void on_shader_edit_submitted();
+		void				  refresh_display();
+		void				  refresh_display_common();
+		void				  refresh_display_data();
+		void				  clear_display();
+		void				  fit_control(ui::widget_id_t widget);
+		editor_widget_fold_t* append_section_fold(const char* label);
+		bool				  has_matching_material_layout() const;
+		void				  begin_material_edit();
+		void				  submit_material_edit();
+		void				  clear_material_edit();
+		void				  begin_shader_edit();
+		void				  submit_shader_edit();
+		void				  clear_shader_edit();
+		void				  on_material_edit_begin();
+		void				  on_material_edited();
+		void				  on_material_edit_submitted();
+		void				  on_shader_edit_begin();
+		void				  on_shader_edited();
+		void				  on_shader_edit_submitted();
 
 		static void on_material_edit_begin(void* user_data);
 		static void on_material_edited(void* user_data);
@@ -101,9 +102,7 @@ namespace sfg
 		vector_t<editor_input_field_t*>		 _inputs						 = {};
 		vector_t<editor_vec2_field_t*>		 _vec2_fields					 = {};
 		vector_t<editor_vec4_field_t*>		 _vec4_fields					 = {};
-		vector_t<ui::widget_id_t>			 _rows							 = {};
-		vector_t<ui::widget_id_t>			 _dividers						 = {};
-		vector_t<ui::widget_id_t>			 _labels						 = {};
+		vector_t<editor_widget_fold_t*>		 _folds							 = {};
 		vector_t<material_def_t>			 _materials						 = {};
 		vector_t<sid_t>						 _material_ids					 = {};
 		vector_t<material_def_t>			 _edit_previous_materials		 = {};

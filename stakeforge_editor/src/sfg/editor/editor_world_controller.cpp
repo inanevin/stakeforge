@@ -370,12 +370,14 @@ namespace sfg
 
 		if (!_main_world.is_null() && _main_world_dirty)
 		{
-			_pending_main_world_asset_guid		 = asset_guid;
+			_pending_main_world_asset_guid = asset_guid;
+
 			editor_modal_button_desc_t buttons[] = {
-				{.text = "Save", .callback = on_save_dirty_world_modal, .user_data = this},
-				{.text = "Don't Save", .callback = on_dont_save_dirty_world_modal, .user_data = this},
-				{.text = "Cancel", .callback = on_cancel_dirty_world_modal, .user_data = this},
+				{.text = "Cancel", .callback = on_cancel_dirty_world_modal, .user_data = this, .style = editor_widget_button_style_e::normal},
+				{.text = "Don't Save", .callback = on_dont_save_dirty_world_modal, .user_data = this, .style = editor_widget_button_style_e::normal},
+				{.text = "Save", .callback = on_save_dirty_world_modal, .user_data = this, .style = editor_widget_button_style_e::accent_subtle},
 			};
+
 			editor_surface_controller_t::get().get_main_surface().modal_controller->request_modal("Save World", "Would you like to save the current world.", buttons, static_cast<u16>(sizeof(buttons) / sizeof(buttons[0])), editor_modal_severity_e::warning);
 			return true;
 		}

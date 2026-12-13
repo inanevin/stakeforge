@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include "editor/ui/widgets/editor_widget_fold.hpp"
 #include "editor/ui/widgets/editor_widget_reference.hpp"
 #include "editor/ui/widgets/editor_widget_reflection.hpp"
 #include "editor/ui/widgets/editor_widget_world_view.hpp"
@@ -88,45 +89,44 @@ namespace sfg
 		void			submit_edit();
 		void			clear_edit();
 		ui::widget_id_t append_property_value_row(const char* label);
-		ui::widget_id_t make_value_label(ui::widget_id_t parent);
 
 		static void on_edit_begin(void* user_data);
 		static void on_edit_submitted(void* user_data);
 		static void on_preview_skeleton_edited(void* user_data);
 
 	private:
-		editor_widget_world_view_t						_world_view				  = {};
-		editor_widget_reference_t						_preview_skeleton_ref	  = {};
-		editor_widget_reflection_t						_cook_reflection		  = {};
-		vector_t<editor_widget_reflection_fold_state_t> _field_states			  = {};
-		vector_t<mesh_cook_config_t>					_configs				  = {};
-		vector_t<sid_t>									_mesh_ids				  = {};
-		vector_t<mesh_cook_config_t>					_edit_previous_configs	  = {};
-		vector_t<sid_t>									_edit_ids				  = {};
-		string_t										_vertex_count_text		  = {};
-		string_t										_index_count_text		  = {};
-		string_t										_triangle_count_text	  = {};
-		string_t										_primitive_count_text	  = {};
-		string_t										_vertex_stride_text		  = {};
-		string_t										_is_skinned_text		  = {};
-		ui::ui_context*									_ui						  = nullptr;
-		editor_world_handle_t							_world					  = {};
-		sid_t											_preview_mesh_guid		  = NULL_SID;
-		u64												_preview_skeleton		  = NULL_SID;
-		entity_id_t										_display_entity			  = NULL_ENTITY_ID;
-		entity_id_t										_environment_entity		  = NULL_ENTITY_ID;
-		ui::widget_id_t									_root					  = NULL_WIDGET;
-		ui::widget_id_t									_top_pane				  = NULL_WIDGET;
-		ui::widget_id_t									_preview_pane			  = NULL_WIDGET;
-		ui::widget_id_t									_preview_skeleton_row	  = NULL_WIDGET;
-		ui::widget_id_t									_preview_skeleton_divider = NULL_WIDGET;
-		ui::widget_id_t									_vertex_count_value		  = NULL_WIDGET;
-		ui::widget_id_t									_index_count_value		  = NULL_WIDGET;
-		ui::widget_id_t									_triangle_count_value	  = NULL_WIDGET;
-		ui::widget_id_t									_primitive_count_value	  = NULL_WIDGET;
-		ui::widget_id_t									_vertex_stride_value	  = NULL_WIDGET;
-		ui::widget_id_t									_is_skinned_value		  = NULL_WIDGET;
-		bool											_block_edits			  = false;
-		bool											_edit_active			  = false;
+		editor_widget_world_view_t						_world_view			   = {};
+		editor_widget_fold_t							_mesh_fold			   = {};
+		editor_widget_fold_t							_cook_fold			   = {};
+		editor_widget_reference_t						_preview_skeleton_ref  = {};
+		editor_widget_reflection_t						_cook_reflection	   = {};
+		vector_t<editor_widget_reflection_fold_state_t> _field_states		   = {};
+		vector_t<mesh_cook_config_t>					_configs			   = {};
+		vector_t<sid_t>									_mesh_ids			   = {};
+		vector_t<mesh_cook_config_t>					_edit_previous_configs = {};
+		vector_t<sid_t>									_edit_ids			   = {};
+		string_t										_vertex_count_text	   = {};
+		string_t										_index_count_text	   = {};
+		string_t										_triangle_count_text   = {};
+		string_t										_primitive_count_text  = {};
+		string_t										_vertex_stride_text	   = {};
+		string_t										_is_skinned_text	   = {};
+		ui::ui_context*									_ui					   = nullptr;
+		editor_world_handle_t							_world				   = {};
+		sid_t											_preview_mesh_guid	   = NULL_SID;
+		u64												_preview_skeleton	   = NULL_SID;
+		entity_id_t										_display_entity		   = NULL_ENTITY_ID;
+		entity_id_t										_environment_entity	   = NULL_ENTITY_ID;
+		ui::widget_id_t									_root				   = NULL_WIDGET;
+		ui::widget_id_t									_preview_pane		   = NULL_WIDGET;
+		ui::widget_id_t									_preview_skeleton_row  = NULL_WIDGET;
+		ui::widget_id_t									_vertex_count_value	   = NULL_WIDGET;
+		ui::widget_id_t									_index_count_value	   = NULL_WIDGET;
+		ui::widget_id_t									_triangle_count_value  = NULL_WIDGET;
+		ui::widget_id_t									_primitive_count_value = NULL_WIDGET;
+		ui::widget_id_t									_vertex_stride_value   = NULL_WIDGET;
+		ui::widget_id_t									_is_skinned_value	   = NULL_WIDGET;
+		bool											_block_edits		   = false;
+		bool											_edit_active		   = false;
 	};
 }

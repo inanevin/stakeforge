@@ -27,7 +27,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
-#include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/world/editor_world_util.hpp"
@@ -71,20 +70,11 @@ namespace sfg
 		root_in.size_mode_y		 = ui::axis_mode_e::sum_children;
 		root_in.size_value		 = {1.0f, 1.0f};
 		root_in.flow			 = ui::flow_e::column;
-		root_in.child_spacing	 = 0.0f;
+		root_in.child_spacing	 = theme.item_spacing;
+		root_in.child_margins	 = {theme.margin_vertical, 0.0f, theme.margin_vertical, 0.0f};
 
-		_top_pane = ui.allocate_widget();
-		ui.set_widget_debug_name(_top_pane, "mesh_viewer_top_pane");
-		tree.attach(_root, _top_pane);
-
-		ui::layout_in_t& top_in = tree.in(_top_pane);
-		top_in.flow				= ui::flow_e::column;
-		top_in.size_mode_x		= ui::axis_mode_e::parent_relative;
-		top_in.size_mode_y		= ui::axis_mode_e::sum_children;
-		top_in.size_value		= {1.0f, 1.0f};
-		top_in.child_spacing	= 0.0f;
-
-		editor_misc_widgets_t::make_section_label(ui, _top_pane, "Mesh");
+		_mesh_fold.init(ui, _root, {.label = "Mesh", .folded = false});
+		tree.in(_mesh_fold.get_body()).child_spacing = 0.0f;
 
 		_vertex_count_value	   = append_property_value_row("Vertices");
 		_index_count_value	   = append_property_value_row("Indices");
@@ -93,9 +83,8 @@ namespace sfg
 		_vertex_stride_value   = append_property_value_row("Vertex Stride");
 		_is_skinned_value	   = append_property_value_row("Skinned");
 
-		const editor_property_row_t preview_skeleton_row = editor_misc_widgets_t::make_property_row_with_label(ui, _top_pane, "Preview Skeleton");
+		const editor_property_row_t preview_skeleton_row = editor_misc_widgets_t::make_property_row_with_label(ui, _mesh_fold.get_body(), "Preview Skeleton");
 		_preview_skeleton_row							 = preview_skeleton_row.row;
-		_preview_skeleton_divider						 = editor_dividers_t::add_divider_hor(ui, _top_pane, theme.divider_thickness * 2.0f, theme.color_frame, theme.color_frame, ui::vg_gradient_e::none);
 
 		u64* preview_skeleton_field = &_preview_skeleton;
 		_preview_skeleton_ref.init(ui,
@@ -119,10 +108,10 @@ namespace sfg
 			ref_in.size_value.x		= 1.0f;
 		}
 		tree.set_visible(_preview_skeleton_row, false, false);
-		tree.set_visible(_preview_skeleton_divider, false, false);
+		editor_misc_widgets_t::apply_alternating_row_backgrounds(ui, _mesh_fold.get_body());
 
-		editor_misc_widgets_t::make_section_label(ui, _root, "Cook Options");
-		_cook_reflection.init(ui, _root, {});
+		_cook_fold.init(ui, _root, {.label = "Cook Options", .folded = false});
+		_cook_reflection.init(ui, _cook_fold.get_body(), {});
 
 		_preview_pane = ui.allocate_widget();
 		ui.set_widget_debug_name(_preview_pane, "mesh_viewer_preview_pane");
@@ -152,6 +141,8 @@ namespace sfg
 		_world_view.uninit();
 		_preview_skeleton_ref.uninit();
 		_cook_reflection.uninit();
+		_cook_fold.uninit();
+		_mesh_fold.uninit();
 		_ui->deallocate_widget(_root);
 
 		_configs.resize(0);
@@ -164,21 +155,19 @@ namespace sfg
 		_vertex_stride_text.resize(0);
 		_is_skinned_text.resize(0);
 
-		_ui						  = nullptr;
-		_preview_mesh_guid		  = NULL_SID;
-		_preview_skeleton		  = NULL_SID;
-		_root					  = NULL_WIDGET;
-		_top_pane				  = NULL_WIDGET;
-		_preview_pane			  = NULL_WIDGET;
-		_preview_skeleton_row	  = NULL_WIDGET;
-		_preview_skeleton_divider = NULL_WIDGET;
-		_vertex_count_value		  = NULL_WIDGET;
-		_index_count_value		  = NULL_WIDGET;
-		_triangle_count_value	  = NULL_WIDGET;
-		_primitive_count_value	  = NULL_WIDGET;
-		_vertex_stride_value	  = NULL_WIDGET;
-		_is_skinned_value		  = NULL_WIDGET;
-		_block_edits			  = false;
+		_ui					   = nullptr;
+		_preview_mesh_guid	   = NULL_SID;
+		_preview_skeleton	   = NULL_SID;
+		_root				   = NULL_WIDGET;
+		_preview_pane		   = NULL_WIDGET;
+		_preview_skeleton_row  = NULL_WIDGET;
+		_vertex_count_value	   = NULL_WIDGET;
+		_index_count_value	   = NULL_WIDGET;
+		_triangle_count_value  = NULL_WIDGET;
+		_primitive_count_value = NULL_WIDGET;
+		_vertex_stride_value   = NULL_WIDGET;
+		_is_skinned_value	   = NULL_WIDGET;
+		_block_edits		   = false;
 	}
 
 	void editor_widget_mesh_viewer_t::set_meshes(span_t<const sid_t> meshes)
@@ -473,7 +462,7 @@ namespace sfg
 
 		ui::layout_tree_t& tree = _ui->get_tree();
 		tree.set_visible(_preview_skeleton_row, visible, false);
-		tree.set_visible(_preview_skeleton_divider, visible, false);
+		editor_misc_widgets_t::apply_alternating_row_backgrounds(*_ui, _mesh_fold.get_body());
 
 		if (!visible)
 			return;
@@ -602,34 +591,8 @@ namespace sfg
 
 	ui::widget_id_t editor_widget_mesh_viewer_t::append_property_value_row(const char* label)
 	{
-		const editor_theme_t&		theme = editor_theme_t::get();
-		const editor_property_row_t row	  = editor_misc_widgets_t::make_property_row_with_label(*_ui, _top_pane, label);
-		const ui::widget_id_t		value = make_value_label(row.right);
-		editor_dividers_t::add_divider_hor(*_ui, _top_pane, theme.divider_thickness * 2.0f, theme.color_frame, theme.color_frame, ui::vg_gradient_e::none);
-		return value;
-	}
-
-	ui::widget_id_t editor_widget_mesh_viewer_t::make_value_label(ui::widget_id_t parent)
-	{
-		const editor_theme_t& theme = editor_theme_t::get();
-
-		const ui::widget_id_t label = _ui->allocate_widget();
-		_ui->set_widget_debug_name(label, "mesh_viewer_property_value");
-		_ui->get_tree().attach(parent, label);
-
-		ui::layout_in_t& label_in = _ui->get_tree().in(label);
-		label_in.flags			  = ui::wf_visible;
-		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
-		label_in.pos_value.y	  = 0.5f;
-		label_in.anchor_y		  = ui::anchor_e::center;
-		label_in.size_mode_x	  = ui::axis_mode_e::fill;
-		label_in.size_mode_y	  = ui::axis_mode_e::fixed;
-		label_in.size_value		  = {1.0f, theme.text_default_px_size};
-
-		_ui->set_widget_text(label, "");
-		_ui->get_paint().set_text(
-			label, _ui->widget_text(label), _ui->widget_text_len(label), {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
-		return label;
+		const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(*_ui, _mesh_fold.get_body(), label);
+		return editor_misc_widgets_t::make_property_value_label(*_ui, row.right);
 	}
 
 	void editor_widget_mesh_viewer_t::on_edit_begin(void* user_data)

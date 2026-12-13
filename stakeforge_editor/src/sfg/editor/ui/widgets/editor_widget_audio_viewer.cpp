@@ -25,7 +25,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/commands/editor_commands_audio.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
-#include "editor/ui/widgets/editor_widgets_misc.hpp"
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/io/log.hpp>
@@ -54,13 +53,14 @@ namespace sfg
 		root_in.size_mode_y		 = ui::axis_mode_e::sum_children;
 		root_in.size_value		 = {1.0f, 1.0f};
 		root_in.flow			 = ui::flow_e::column;
-		root_in.child_spacing	 = 0.0f;
+		root_in.child_spacing	 = theme.item_spacing;
+		root_in.child_margins	 = {theme.margin_vertical, 0.0f, theme.margin_vertical, 0.0f};
 
-		editor_misc_widgets_t::make_section_label(ui, _root, "Audio");
+		_audio_fold.init(ui, _root, {.label = "Audio", .folded = false});
 
 		_transport = ui.allocate_widget();
 		ui.set_widget_debug_name(_transport, "audio_transport");
-		tree.attach(_root, _transport);
+		tree.attach(_audio_fold.get_body(), _transport);
 
 		ui::layout_in_t& transport_in = tree.in(_transport);
 		transport_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
@@ -121,7 +121,8 @@ namespace sfg
 							   .display_label = false,
 						   });
 
-		_reflection.init(ui, _root, {});
+		_cook_fold.init(ui, _root, {.label = "Cook Options", .folded = false});
+		_reflection.init(ui, _cook_fold.get_body(), {});
 
 		ui.set_pre_layout_tick(_root, on_tick, this);
 		_play_button.set_disabled(true);
@@ -133,9 +134,11 @@ namespace sfg
 		clear_audio();
 		_ui->clear_pre_layout_tick(_root);
 		_reflection.uninit();
+		_cook_fold.uninit();
 		_scrub_slider.uninit();
 		_reset_button.uninit();
 		_play_button.uninit();
+		_audio_fold.uninit();
 		_ui->deallocate_widget(_root);
 
 		_ui			 = nullptr;

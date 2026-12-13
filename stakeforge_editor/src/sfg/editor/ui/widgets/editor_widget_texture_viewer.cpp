@@ -25,7 +25,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/commands/editor_commands_asset_cook_options.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
-#include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
@@ -77,20 +76,11 @@ namespace sfg
 		root_in.size_mode_y		 = ui::axis_mode_e::sum_children;
 		root_in.size_value		 = {1.0f, 1.0f};
 		root_in.flow			 = ui::flow_e::column;
-		root_in.child_spacing	 = 0.0f;
+		root_in.child_spacing	 = theme.item_spacing;
+		root_in.child_margins	 = {theme.margin_vertical, 0.0f, theme.margin_vertical, 0.0f};
 
-		_top_pane = ui.allocate_widget();
-		ui.set_widget_debug_name(_top_pane, "texture_viewer_top_pane");
-		tree.attach(_root, _top_pane);
-
-		ui::layout_in_t& top_in = tree.in(_top_pane);
-		top_in.flow				= ui::flow_e::column;
-		top_in.size_mode_x		= ui::axis_mode_e::parent_relative;
-		top_in.size_mode_y		= ui::axis_mode_e::sum_children;
-		top_in.size_value		= {1.0f, 1.0f};
-		top_in.child_spacing	= 0.0f;
-
-		_labels.push_back(make_section_label("Texture"));
+		_texture_fold.init(ui, _root, {.label = "Texture", .folded = false});
+		tree.in(_texture_fold.get_body()).child_spacing = 0.0f;
 
 		_texture_size_value	  = append_property_value_row("Texture Size");
 		_is_linear_value	  = append_property_value_row("Is Linear");
@@ -112,8 +102,10 @@ namespace sfg
 							  .decimal_count = 0,
 						  });
 
-		_labels.push_back(editor_misc_widgets_t::make_section_label(ui, _root, "Cook Options"));
-		_cook_reflection.init(ui, _root, {});
+		editor_misc_widgets_t::apply_alternating_row_backgrounds(ui, _texture_fold.get_body());
+
+		_cook_fold.init(ui, _root, {.label = "Cook Options", .folded = false});
+		_cook_reflection.init(ui, _cook_fold.get_body(), {});
 
 		_bottom_pane = ui.allocate_widget();
 		ui.set_widget_debug_name(_bottom_pane, "texture_viewer_bottom_pane");
@@ -178,7 +170,9 @@ namespace sfg
 
 		_ui->clear_pre_layout_tick(_bottom_pane);
 		_cook_reflection.uninit();
+		_cook_fold.uninit();
 		_zoom_slider.uninit();
+		_texture_fold.uninit();
 		unload_texture();
 		_ui->deallocate_widget(_root);
 
@@ -186,9 +180,6 @@ namespace sfg
 		_previous_texture_cook_config = {};
 
 		_mip_dropdown_items.resize(0);
-		_rows.resize(0);
-		_dividers.resize(0);
-		_labels.resize(0);
 		_texture_size_text.resize(0);
 		_is_linear_text.resize(0);
 		_payload_format_text.resize(0);
@@ -203,7 +194,6 @@ namespace sfg
 		_ui					  = nullptr;
 		_texture_guid		  = 0;
 		_root				  = NULL_WIDGET;
-		_top_pane			  = NULL_WIDGET;
 		_bottom_pane		  = NULL_WIDGET;
 		_texture_display	  = NULL_WIDGET;
 		_texture_size_value	  = NULL_WIDGET;
@@ -470,86 +460,16 @@ namespace sfg
 		_ui->get_tree().in(_texture_display).flags = _texture_loaded ? ui::wf_visible : 0;
 	}
 
-	void editor_widget_texture_viewer_t::append_property_row(ui::widget_id_t row)
-	{
-		_rows.push_back(row);
-		_dividers.push_back(editor_dividers_t::add_divider_hor(*_ui, _top_pane, editor_theme_t::get().divider_thickness * 2.0f, editor_theme_t::get().color_frame, editor_theme_t::get().color_frame, ui::vg_gradient_e::none));
-	}
-
 	ui::widget_id_t editor_widget_texture_viewer_t::append_property_value_row(const char* label)
 	{
-		const editor_property_row_t row	  = editor_misc_widgets_t::make_property_row_with_label(*_ui, _top_pane, label);
-		const ui::widget_id_t		value = make_value_label(row.right);
-		append_property_row(row.row);
-		return value;
+		const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(*_ui, _texture_fold.get_body(), label);
+		return editor_misc_widgets_t::make_property_value_label(*_ui, row.right);
 	}
 
 	ui::widget_id_t editor_widget_texture_viewer_t::append_property_control_row(const char* label)
 	{
-		const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(*_ui, _top_pane, label);
-		append_property_row(row.row);
+		const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(*_ui, _texture_fold.get_body(), label);
 		return row.right;
-	}
-
-	ui::widget_id_t editor_widget_texture_viewer_t::make_section_label(const char* text)
-	{
-		const editor_theme_t& theme = editor_theme_t::get();
-
-		const ui::widget_id_t label = _ui->allocate_widget();
-		_ui->set_widget_debug_name(label, "texture_viewer_section_label");
-		_ui->get_tree().attach(_top_pane, label);
-
-		ui::layout_in_t& label_in = _ui->get_tree().in(label);
-		label_in.flags			  = ui::wf_visible;
-		label_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
-		label_in.size_mode_y	  = ui::axis_mode_e::fixed;
-		label_in.size_value		  = {1.0f, theme.item_area_height};
-		label_in.child_margins	  = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
-		label_in.flow			  = ui::flow_e::row;
-
-		ui::widget_id_t text_widget = _ui->allocate_widget();
-		_ui->set_widget_debug_name(text_widget, "texture_viewer_section_text");
-		_ui->get_tree().attach(label, text_widget);
-
-		ui::layout_in_t& text_in = _ui->get_tree().in(text_widget);
-		text_in.flags			 = ui::wf_visible;
-		text_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
-		text_in.pos_value.y		 = 0.5f;
-		text_in.anchor_y		 = ui::anchor_e::center;
-		text_in.size_mode_x		 = ui::axis_mode_e::fill;
-		text_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		text_in.size_value		 = {1.0f, theme.text_default_px_size};
-
-		_ui->set_widget_text(text_widget, text);
-		_ui->get_paint().set_text(text_widget,
-								  _ui->widget_text(text_widget),
-								  _ui->widget_text_len(text_widget),
-								  {.font = theme.font_title_bold, .color = theme.color_accent1, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
-
-		return label;
-	}
-
-	ui::widget_id_t editor_widget_texture_viewer_t::make_value_label(ui::widget_id_t parent)
-	{
-		const editor_theme_t& theme = editor_theme_t::get();
-
-		const ui::widget_id_t label = _ui->allocate_widget();
-		_ui->set_widget_debug_name(label, "texture_viewer_property_value");
-		_ui->get_tree().attach(parent, label);
-
-		ui::layout_in_t& label_in = _ui->get_tree().in(label);
-		label_in.flags			  = ui::wf_visible;
-		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
-		label_in.pos_value.y	  = 0.5f;
-		label_in.anchor_y		  = ui::anchor_e::center;
-		label_in.size_mode_x	  = ui::axis_mode_e::fill;
-		label_in.size_mode_y	  = ui::axis_mode_e::fixed;
-		label_in.size_value		  = {1.0f, theme.text_default_px_size};
-
-		_ui->set_widget_text(label, "");
-		_ui->get_paint().set_text(
-			label, _ui->widget_text(label), _ui->widget_text_len(label), {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
-		return label;
 	}
 
 	void editor_widget_texture_viewer_t::on_texture_display_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)

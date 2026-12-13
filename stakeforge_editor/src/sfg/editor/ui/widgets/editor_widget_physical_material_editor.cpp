@@ -24,8 +24,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_physical_material.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
-#include "editor/ui/widgets/editor_widgets_dividers.hpp"
-#include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
@@ -38,7 +36,8 @@ namespace sfg
 	{
 		_ui = &ui;
 
-		ui::layout_tree_t& tree = ui.get_tree();
+		ui::layout_tree_t&	  tree	= ui.get_tree();
+		const editor_theme_t& theme = editor_theme_t::get();
 
 		_root = ui.allocate_widget();
 		ui.set_widget_debug_name(_root, "physical_material_editor");
@@ -52,12 +51,17 @@ namespace sfg
 		root_in.size_mode_y		 = ui::axis_mode_e::sum_children;
 		root_in.size_value		 = {1.0f, 1.0f};
 		root_in.flow			 = ui::flow_e::column;
-		root_in.child_spacing	 = 0.0f;
+		root_in.child_spacing	 = theme.item_spacing;
+		root_in.child_margins	 = {theme.margin_vertical, 0.0f, theme.margin_vertical, 0.0f};
+
+		_fold.init(ui, _root, {.label = "Physical Material", .folded = false});
+		tree.set_visible(_fold.get_root(), false, false);
 	}
 
 	void editor_widget_physical_material_editor_t::uninit()
 	{
 		clear_display();
+		_fold.uninit();
 		_ui->deallocate_widget(_root);
 
 		_physical_materials.resize(0);
@@ -106,7 +110,7 @@ namespace sfg
 		if (_physical_materials.empty())
 			return;
 
-		_labels.push_back(editor_misc_widgets_t::make_section_label(*_ui, _root, "Physical Material"));
+		_ui->get_tree().set_visible(_fold.get_root(), true, false);
 
 		editor_widget_callbacks_t callbacks = {};
 		callbacks.edit_begin				= on_physical_material_edit_begin;
@@ -114,13 +118,14 @@ namespace sfg
 		callbacks.edit_submitted			= on_physical_material_edit_submitted;
 		callbacks.user_data					= this;
 
-		vector_t<void*> objects;
+		vector_t<void*> objects = {};
 		objects.reserve(_physical_materials.size());
+
 		for (physical_material_def_t& material : _physical_materials)
 			objects.push_back(&material);
 
 		_reflection.init(*_ui,
-						 _root,
+						 _fold.get_body(),
 						 {
 							 .fold_states = &_field_states,
 							 .callbacks	  = callbacks,
@@ -138,22 +143,8 @@ namespace sfg
 			_reflection_initialized = false;
 		}
 
-		for (ui::widget_id_t label : _labels)
-			_ui->deallocate_widget(label);
-		for (ui::widget_id_t row : _rows)
-			_ui->deallocate_widget(row);
-		for (ui::widget_id_t divider : _dividers)
-			_ui->deallocate_widget(divider);
-
-		_rows.resize(0);
-		_dividers.resize(0);
-		_labels.resize(0);
-	}
-
-	void editor_widget_physical_material_editor_t::append_property_row(ui::widget_id_t row)
-	{
-		_rows.push_back(row);
-		_dividers.push_back(editor_dividers_t::add_divider_hor(*_ui, _root, editor_theme_t::get().divider_thickness * 2.0f, editor_theme_t::get().color_frame, editor_theme_t::get().color_frame, ui::vg_gradient_e::none));
+		if (_ui != nullptr && _fold.get_root() != NULL_WIDGET)
+			_ui->get_tree().set_visible(_fold.get_root(), false, false);
 	}
 
 	void editor_widget_physical_material_editor_t::begin_physical_material_edit()

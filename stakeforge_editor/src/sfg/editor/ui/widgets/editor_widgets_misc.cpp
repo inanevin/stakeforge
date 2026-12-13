@@ -297,6 +297,33 @@ namespace sfg
 		return row;
 	}
 
+	ui::widget_id_t editor_misc_widgets_t::make_property_value_label(ui::ui_context& ui, ui::widget_id_t parent)
+	{
+		ui::layout_tree_t&	  tree	= ui.get_tree();
+		const editor_theme_t& theme = editor_theme_t::get();
+
+		const ui::widget_id_t label = ui.allocate_widget();
+		ui.set_widget_debug_name(label, "property_row_value");
+		tree.attach(parent, label);
+		tree.draw_order(label) = tree.draw_order_const(parent) + 1;
+
+		ui::layout_in_t& label_in = tree.in(label);
+		label_in.flags			  = ui::wf_visible;
+		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+		label_in.pos_value.y	  = 0.5f;
+		label_in.anchor_y		  = ui::anchor_e::center;
+		label_in.size_mode_x	  = ui::axis_mode_e::fill;
+		label_in.size_mode_y	  = ui::axis_mode_e::fixed;
+		label_in.size_value		  = {1.0f, theme.text_default_px_size};
+
+		ui.set_widget_text(label, "");
+
+		ui.get_paint().set_text(
+			label, ui.widget_text(label), ui.widget_text_len(label), {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
+		return label;
+	}
+
 	editor_vector_property_row_t editor_misc_widgets_t::make_vector_property_row_with_label(ui::ui_context& ui, ui::widget_id_t parent, const char* label, u32 item_count, bool unfolded, bool sub_item, f32 indentation)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();

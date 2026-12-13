@@ -29,6 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/data/vector.hpp>
 #include <sfg/core/gfx/common/descriptions.hpp>
 #include <sfg/core/runtime/ui/ui_common.hpp>
+#include "editor/ui/widgets/editor_widget_fold.hpp"
 #include "editor/ui/widgets/editor_widget_reflection.hpp"
 
 namespace sfg
@@ -58,7 +59,6 @@ namespace sfg
 	private:
 		void refresh_display();
 		void clear_display();
-		void append_property_row(ui::widget_id_t row);
 		void begin_sampler_edit();
 		void submit_sampler_edit();
 		void clear_sampler_edit();
@@ -74,11 +74,9 @@ namespace sfg
 		ui::ui_context* _ui	  = nullptr;
 		ui::widget_id_t _root = NULL_WIDGET;
 
+		editor_widget_fold_t							_fold					= {};
 		editor_widget_reflection_t						_reflection				= {};
 		vector_t<editor_widget_reflection_fold_state_t> _field_states			= {};
-		vector_t<ui::widget_id_t>						_rows					= {};
-		vector_t<ui::widget_id_t>						_dividers				= {};
-		vector_t<ui::widget_id_t>						_labels					= {};
 		vector_t<sampler_desc_t>						_samplers				= {};
 		vector_t<sid_t>									_sampler_ids			= {};
 		vector_t<sampler_desc_t>						_edit_previous_samplers = {};

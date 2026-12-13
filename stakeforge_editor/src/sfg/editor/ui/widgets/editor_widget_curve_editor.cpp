@@ -22,7 +22,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widget_curve_editor.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_curve.hpp"
-#include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/frame_vector.hpp>
@@ -41,7 +40,7 @@ namespace sfg
 		ui.set_widget_debug_name(_root, "curve_editor");
 		tree.attach(parent, _root);
 
-		editor_theme_t& theme = editor_theme_t::get();
+		const editor_theme_t& theme = editor_theme_t::get();
 
 		ui::layout_in_t& input = tree.in(_root);
 		input.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
@@ -51,13 +50,17 @@ namespace sfg
 		input.size_mode_y	   = ui::axis_mode_e::sum_children;
 		input.size_value	   = {1.0f, 1.0f};
 		input.flow			   = ui::flow_e::column;
-		input.child_spacing	   = 0.0f;
-		input.child_margins	   = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+		input.child_spacing	   = theme.item_spacing;
+		input.child_margins	   = {theme.margin_vertical, 0.0f, theme.margin_vertical, 0.0f};
+
+		_fold.init(ui, _root, {.label = "Curve", .folded = false});
+		tree.set_visible(_fold.get_root(), false, false);
 	}
 
 	void editor_widget_curve_editor_t::uninit()
 	{
 		clear_display();
+		_fold.uninit();
 		_ui->deallocate_widget(_root);
 		_curves.resize(0);
 		_curve_ids.resize(0);
@@ -107,7 +110,7 @@ namespace sfg
 		if (_curves.empty())
 			return;
 
-		_labels.push_back(editor_misc_widgets_t::make_section_label(*_ui, _root, "Curve"));
+		_ui->get_tree().set_visible(_fold.get_root(), true, false);
 
 		const editor_widget_callbacks_t callbacks{
 			.edit_begin		= on_curve_edit_begin,
@@ -115,6 +118,7 @@ namespace sfg
 			.edit_submitted = on_curve_edit_submitted,
 			.user_data		= this,
 		};
+
 		frame_vector_t<void*> objects = {};
 		objects.reserve(_curves.size());
 
@@ -122,7 +126,7 @@ namespace sfg
 			objects.push_back(&curve);
 
 		_reflection.init(*_ui,
-						 _root,
+						 _fold.get_body(),
 						 {
 							 .fold_states = &_field_states,
 							 .callbacks	  = callbacks,
@@ -130,7 +134,7 @@ namespace sfg
 							 .type_id	  = type_id_t<curve_def_t>::value,
 						 });
 		_reflection_initialized = true;
-		_curve_edit.init(*_ui, _root, {.data = _curves.data(), .size = _curves.size()}, callbacks);
+		_curve_edit.init(*_ui, _fold.get_body(), {.data = _curves.data(), .size = _curves.size()}, callbacks);
 		_curve_edit_initialized = true;
 	}
 
@@ -148,10 +152,8 @@ namespace sfg
 			_reflection_initialized = false;
 		}
 
-		for (ui::widget_id_t label : _labels)
-			_ui->deallocate_widget(label);
-
-		_labels.resize(0);
+		if (_ui != nullptr && _fold.get_root() != NULL_WIDGET)
+			_ui->get_tree().set_visible(_fold.get_root(), false, false);
 	}
 
 	void editor_widget_curve_editor_t::begin_curve_edit()

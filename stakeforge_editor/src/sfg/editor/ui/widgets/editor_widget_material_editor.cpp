@@ -25,13 +25,13 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/commands/editor_commands_material.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widget_checkbox.hpp"
+#include "editor/ui/widgets/editor_widget_fold.hpp"
 #include "editor/ui/widgets/editor_widget_input_field.hpp"
 #include "editor/ui/widgets/editor_widget_reference.hpp"
 #include "editor/ui/widgets/editor_widgets_color_field.hpp"
 #include "editor/ui/widgets/editor_widgets_dropdown.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/ui/widgets/editor_widgets_vec_fields.hpp"
-#include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
 #include <sfg/core/io/assert.hpp>
@@ -47,7 +47,8 @@ namespace sfg
 	{
 		_ui = &ui;
 
-		ui::layout_tree_t& tree = ui.get_tree();
+		ui::layout_tree_t&	  tree	= ui.get_tree();
+		const editor_theme_t& theme = editor_theme_t::get();
 
 		_root = ui.allocate_widget();
 		ui.set_widget_debug_name(_root, "material_editor");
@@ -61,7 +62,8 @@ namespace sfg
 		root_in.size_mode_y		 = ui::axis_mode_e::sum_children;
 		root_in.size_value		 = {1.0f, 1.0f};
 		root_in.flow			 = ui::flow_e::column;
-		root_in.child_spacing	 = 0.0f;
+		root_in.child_spacing	 = theme.item_spacing;
+		root_in.child_margins	 = {theme.margin_vertical, 0.0f, theme.margin_vertical, 0.0f};
 	}
 
 	void editor_widget_material_editor_t::uninit()
@@ -120,8 +122,12 @@ namespace sfg
 			return;
 
 		refresh_display_common();
+
 		if (has_matching_material_layout())
 			refresh_display_data();
+
+		for (editor_widget_fold_t* fold : _folds)
+			editor_misc_widgets_t::apply_alternating_row_backgrounds(*_ui, fold->get_body());
 	}
 
 	void editor_widget_material_editor_t::refresh_display_common()
@@ -138,14 +144,15 @@ namespace sfg
 		shader_callbacks.edit_submitted			   = on_shader_edit_submitted;
 		shader_callbacks.user_data				   = this;
 
-		_labels.push_back(editor_misc_widgets_t::make_section_label(*_ui, _root, "Material"));
+		editor_widget_fold_t* const common_fold = append_section_fold("Material");
+		const ui::widget_id_t		common_body = common_fold->get_body();
 
 		vector_t<u64*> shader_fields = {};
 		shader_fields.reserve(_materials.size());
 		for (material_def_t& material : _materials)
 			shader_fields.push_back(reinterpret_cast<u64*>(&material.shader));
 
-		const editor_property_row_t shader_row = editor_misc_widgets_t::make_property_row_with_label(*_ui, _root, "Shader");
+		const editor_property_row_t shader_row = editor_misc_widgets_t::make_property_row_with_label(*_ui, common_body, "Shader");
 		editor_widget_reference_t*	shader_ref = new editor_widget_reference_t();
 		shader_ref->init(*_ui,
 						 shader_row.right,
@@ -157,7 +164,6 @@ namespace sfg
 						 });
 		fit_control(shader_ref->get_root());
 		_references.push_back(shader_ref);
-		append_property_row(shader_row.row);
 
 		const auto append_bool_property = [&](const char* label, bool material_def_t::* member) {
 			vector_t<u8*> fields = {};
@@ -166,14 +172,13 @@ namespace sfg
 			for (material_def_t& material : _materials)
 				fields.push_back(reinterpret_cast<u8*>(&(material.*member)));
 
-			const editor_property_row_t row		= editor_misc_widgets_t::make_property_row_with_label(*_ui, _root, label);
+			const editor_property_row_t row		= editor_misc_widgets_t::make_property_row_with_label(*_ui, common_body, label);
 			editor_checkbox_t*			control = new editor_checkbox_t();
 			control->init(*_ui, row.right, {.field = {.fields = {.data = fields.data(), .size = fields.size()}}, .callbacks = callbacks});
 			_ui->get_tree().in(control->get_root()).pos_mode_y	= ui::pos_mode_e::relative_in_parent;
 			_ui->get_tree().in(control->get_root()).anchor_y	= ui::anchor_e::center;
 			_ui->get_tree().in(control->get_root()).pos_value.y = 0.5f;
 			_checkboxes.push_back(control);
-			append_property_row(row.row);
 		};
 
 		const editor_asset_t* shader_asset = _materials.empty() ? nullptr : editor_asset_manager_t::get().find_asset(_materials.front().shader);
@@ -213,7 +218,7 @@ namespace sfg
 		for (material_def_t& material : _materials)
 			fields.push_back(reinterpret_cast<u8*>(&material.blend_mode));
 
-		const editor_property_row_t row		 = editor_misc_widgets_t::make_property_row_with_label(*_ui, _root, "Blend Mode");
+		const editor_property_row_t row		 = editor_misc_widgets_t::make_property_row_with_label(*_ui, common_body, "Blend Mode");
 		editor_dropdown_t*			dropdown = new editor_dropdown_t();
 
 		if (is_particle_shader || is_line_shader)
@@ -257,7 +262,6 @@ namespace sfg
 
 		fit_control(dropdown->get_root());
 		_dropdowns.push_back(dropdown);
-		append_property_row(row.row);
 	}
 
 	void editor_widget_material_editor_t::refresh_display_data()
@@ -271,204 +275,205 @@ namespace sfg
 		callbacks.user_data					= this;
 
 		if (!layout.textures.empty())
-			_labels.push_back(editor_misc_widgets_t::make_section_label(*_ui, _root, "Textures"));
-
-		for (size_t texture_index = 0; texture_index < layout.textures.size(); ++texture_index)
 		{
-			vector_t<u64*> fields = {};
-			fields.reserve(_materials.size());
-			for (material_def_t& material : _materials)
-				fields.push_back(reinterpret_cast<u64*>(&material.textures[texture_index].texture));
+			const ui::widget_id_t textures_body = append_section_fold("Textures")->get_body();
 
-			const material_texture_value_t& texture_slot = layout.textures[texture_index];
-			const char*						label		 = !texture_slot.name.empty() ? texture_slot.name.c_str() : "Texture";
-			sid_t							asset_type	 = "texture"_hs;
-
-			switch (texture_slot.type)
+			for (size_t texture_index = 0; texture_index < layout.textures.size(); ++texture_index)
 			{
-			case shader_texture_type_e::texture_cube:
-				asset_type = "cubemap"_hs;
-				break;
-			default:
-				break;
-			}
-
-			const editor_property_row_t row		= editor_misc_widgets_t::make_property_row_with_label(*_ui, _root, label);
-			editor_widget_reference_t*	control = new editor_widget_reference_t();
-			control->init(*_ui,
-						  row.right,
-						  {
-							  .callbacks  = callbacks,
-							  .fields	  = {.data = fields.data(), .size = fields.size()},
-							  .asset_type = asset_type,
-							  .type		  = editor_widget_reference_type_e::asset,
-						  });
-			fit_control(control->get_root());
-			_references.push_back(control);
-			append_property_row(row.row);
-		}
-
-		if (!layout.samplers.empty())
-			_labels.push_back(editor_misc_widgets_t::make_section_label(*_ui, _root, "Samplers"));
-
-		for (size_t sampler_index = 0; sampler_index < layout.samplers.size(); ++sampler_index)
-		{
-			vector_t<u64*> fields = {};
-			fields.reserve(_materials.size());
-			for (material_def_t& material : _materials)
-				fields.push_back(reinterpret_cast<u64*>(&material.samplers[sampler_index].sampler));
-
-			const material_sampler_value_t& sampler_slot = layout.samplers[sampler_index];
-			const char*						label		 = !sampler_slot.name.empty() ? sampler_slot.name.c_str() : "Sampler";
-			const editor_property_row_t		row			 = editor_misc_widgets_t::make_property_row_with_label(*_ui, _root, label);
-			editor_widget_reference_t*		control		 = new editor_widget_reference_t();
-			control->init(*_ui,
-						  row.right,
-						  {
-							  .callbacks  = callbacks,
-							  .fields	  = {.data = fields.data(), .size = fields.size()},
-							  .asset_type = "texture_sampler"_hs,
-							  .type		  = editor_widget_reference_type_e::asset,
-						  });
-			fit_control(control->get_root());
-			_references.push_back(control);
-			append_property_row(row.row);
-		}
-
-		if (!layout.parameters.empty())
-			_labels.push_back(editor_misc_widgets_t::make_section_label(*_ui, _root, "Material Parameters"));
-
-		for (size_t parameter_index = 0; parameter_index < layout.parameters.size(); ++parameter_index)
-		{
-			const material_param_value_t& definition = layout.parameters[parameter_index];
-			const char*					  label		 = !definition.name.empty() ? definition.name.c_str() : "Parameter";
-			const editor_property_row_t	  row		 = editor_misc_widgets_t::make_property_row_with_label(*_ui, _root, label);
-
-			if (definition.hint == shader_param_hint_e::toggle)
-			{
-				vector_t<u8*> fields = {};
+				vector_t<u64*> fields = {};
 				fields.reserve(_materials.size());
 				for (material_def_t& material : _materials)
-					fields.push_back(reinterpret_cast<u8*>(&material.parameters[parameter_index].value_u32[0]));
+					fields.push_back(reinterpret_cast<u64*>(&material.textures[texture_index].texture));
 
-				editor_checkbox_t* control = new editor_checkbox_t();
-				control->init(*_ui, row.right, {.field = {.fields = {.data = fields.data(), .size = fields.size()}, .field_size = sizeof(u32)}, .callbacks = callbacks});
-				_ui->get_tree().in(control->get_root()).pos_mode_y	= ui::pos_mode_e::relative_in_parent;
-				_ui->get_tree().in(control->get_root()).anchor_y	= ui::anchor_e::center;
-				_ui->get_tree().in(control->get_root()).pos_value.y = 0.5f;
-				_checkboxes.push_back(control);
-				append_property_row(row.row);
-				continue;
-			}
+				const material_texture_value_t& texture_slot = layout.textures[texture_index];
+				const char*						label		 = !texture_slot.name.empty() ? texture_slot.name.c_str() : "Texture";
+				sid_t							asset_type	 = "texture"_hs;
 
-			switch (definition.type)
-			{
-			case shader_param_type_e::f32: {
-				vector_t<u8*> fields = {};
-				fields.reserve(_materials.size());
-				for (material_def_t& material : _materials)
-					fields.push_back(reinterpret_cast<u8*>(&material.parameters[parameter_index].value[0]));
-
-				const bool			  has_range = definition.max_value[0] > definition.min_value[0];
-				editor_input_field_t* control	= new editor_input_field_t();
-				control->init(*_ui,
-							  row.right,
-							  {
-								  .field =
-									  {
-										  .fields	  = {.data = fields.data(), .size = fields.size()},
-										  .field_size = sizeof(f32),
-										  .type		  = editor_input_field_field_type_e::pod_number,
-										  .is_slider  = has_range,
-									  },
-								  .callbacks   = callbacks,
-								  .placeholder = label,
-								  .increment   = 0.01f,
-								  .min_value   = definition.min_value[0],
-								  .max_value   = definition.max_value[0],
-							  });
-				fit_control(control->get_root());
-				_inputs.push_back(control);
-				break;
-			}
-			case shader_param_type_e::u32: {
-				vector_t<u8*> fields = {};
-				fields.reserve(_materials.size());
-				for (material_def_t& material : _materials)
-					fields.push_back(reinterpret_cast<u8*>(&material.parameters[parameter_index].value_u32[0]));
-
-				const bool			  has_range = definition.max_value_u32[0] > definition.min_value_u32[0];
-				editor_input_field_t* control	= new editor_input_field_t();
-				control->init(*_ui,
-							  row.right,
-							  {
-								  .field =
-									  {
-										  .fields	  = {.data = fields.data(), .size = fields.size()},
-										  .field_size = sizeof(u32),
-										  .type		  = editor_input_field_field_type_e::pod_number,
-										  .is_slider  = has_range,
-									  },
-								  .callbacks   = callbacks,
-								  .placeholder = label,
-								  .increment   = 1.0f,
-								  .min_value   = static_cast<f32>(definition.min_value_u32[0]),
-								  .max_value   = static_cast<f32>(definition.max_value_u32[0]),
-								  .is_integer  = true,
-							  });
-				fit_control(control->get_root());
-				_inputs.push_back(control);
-				break;
-			}
-			case shader_param_type_e::vec2: {
-				vector_t<vec2f_t*> fields = {};
-				fields.reserve(_materials.size());
-				for (material_def_t& material : _materials)
-					fields.push_back(reinterpret_cast<vec2f_t*>(material.parameters[parameter_index].value));
-
-				editor_vec2_field_t* control = new editor_vec2_field_t();
-				control->init(*_ui, row.right, {.field = {.fields = {.data = fields.data(), .size = fields.size()}}, .callbacks = callbacks});
-				fit_control(control->get_root());
-				_vec2_fields.push_back(control);
-				break;
-			}
-			case shader_param_type_e::vec4: {
-				if (definition.hint == shader_param_hint_e::color || definition.hint == shader_param_hint_e::color_hdr)
+				switch (texture_slot.type)
 				{
-					vector_t<f32*> fields = {};
-					fields.reserve(_materials.size());
-					for (material_def_t& material : _materials)
-						fields.push_back(material.parameters[parameter_index].value);
-
-					editor_color_field_t* control = new editor_color_field_t();
-					control->init(*_ui,
-								  row.right,
-								  {
-									  .field	 = {.float4_fields = {.data = fields.data(), .size = fields.size()}},
-									  .callbacks = callbacks,
-									  .hdr		 = definition.hint == shader_param_hint_e::color_hdr,
-								  });
-					fit_control(control->get_root());
-					_color_fields.push_back(control);
+				case shader_texture_type_e::texture_cube:
+					asset_type = "cubemap"_hs;
+					break;
+				default:
 					break;
 				}
 
-				vector_t<vec4f_t*> fields = {};
+				const editor_property_row_t row		= editor_misc_widgets_t::make_property_row_with_label(*_ui, textures_body, label);
+				editor_widget_reference_t*	control = new editor_widget_reference_t();
+				control->init(*_ui,
+							  row.right,
+							  {
+								  .callbacks  = callbacks,
+								  .fields	  = {.data = fields.data(), .size = fields.size()},
+								  .asset_type = asset_type,
+								  .type		  = editor_widget_reference_type_e::asset,
+							  });
+				fit_control(control->get_root());
+				_references.push_back(control);
+			}
+		}
+
+		if (!layout.samplers.empty())
+		{
+			const ui::widget_id_t samplers_body = append_section_fold("Samplers")->get_body();
+
+			for (size_t sampler_index = 0; sampler_index < layout.samplers.size(); ++sampler_index)
+			{
+				vector_t<u64*> fields = {};
 				fields.reserve(_materials.size());
 				for (material_def_t& material : _materials)
-					fields.push_back(reinterpret_cast<vec4f_t*>(material.parameters[parameter_index].value));
+					fields.push_back(reinterpret_cast<u64*>(&material.samplers[sampler_index].sampler));
 
-				editor_vec4_field_t* control = new editor_vec4_field_t();
-				control->init(*_ui, row.right, {.field = {.fields = {.data = fields.data(), .size = fields.size()}}, .callbacks = callbacks});
+				const material_sampler_value_t& sampler_slot = layout.samplers[sampler_index];
+				const char*						label		 = !sampler_slot.name.empty() ? sampler_slot.name.c_str() : "Sampler";
+				const editor_property_row_t		row			 = editor_misc_widgets_t::make_property_row_with_label(*_ui, samplers_body, label);
+				editor_widget_reference_t*		control		 = new editor_widget_reference_t();
+				control->init(*_ui,
+							  row.right,
+							  {
+								  .callbacks  = callbacks,
+								  .fields	  = {.data = fields.data(), .size = fields.size()},
+								  .asset_type = "texture_sampler"_hs,
+								  .type		  = editor_widget_reference_type_e::asset,
+							  });
 				fit_control(control->get_root());
-				_vec4_fields.push_back(control);
-				break;
+				_references.push_back(control);
 			}
-			default:
-				break;
-			}
+		}
 
-			append_property_row(row.row);
+		if (!layout.parameters.empty())
+		{
+			const ui::widget_id_t parameters_body = append_section_fold("Material Parameters")->get_body();
+
+			for (size_t parameter_index = 0; parameter_index < layout.parameters.size(); ++parameter_index)
+			{
+				const material_param_value_t& definition = layout.parameters[parameter_index];
+				const char*					  label		 = !definition.name.empty() ? definition.name.c_str() : "Parameter";
+				const editor_property_row_t	  row		 = editor_misc_widgets_t::make_property_row_with_label(*_ui, parameters_body, label);
+
+				if (definition.hint == shader_param_hint_e::toggle)
+				{
+					vector_t<u8*> fields = {};
+					fields.reserve(_materials.size());
+					for (material_def_t& material : _materials)
+						fields.push_back(reinterpret_cast<u8*>(&material.parameters[parameter_index].value_u32[0]));
+
+					editor_checkbox_t* control = new editor_checkbox_t();
+					control->init(*_ui, row.right, {.field = {.fields = {.data = fields.data(), .size = fields.size()}, .field_size = sizeof(u32)}, .callbacks = callbacks});
+					_ui->get_tree().in(control->get_root()).pos_mode_y	= ui::pos_mode_e::relative_in_parent;
+					_ui->get_tree().in(control->get_root()).anchor_y	= ui::anchor_e::center;
+					_ui->get_tree().in(control->get_root()).pos_value.y = 0.5f;
+					_checkboxes.push_back(control);
+					continue;
+				}
+
+				switch (definition.type)
+				{
+				case shader_param_type_e::f32: {
+					vector_t<u8*> fields = {};
+					fields.reserve(_materials.size());
+					for (material_def_t& material : _materials)
+						fields.push_back(reinterpret_cast<u8*>(&material.parameters[parameter_index].value[0]));
+
+					const bool			  has_range = definition.max_value[0] > definition.min_value[0];
+					editor_input_field_t* control	= new editor_input_field_t();
+					control->init(*_ui,
+								  row.right,
+								  {
+									  .field =
+										  {
+											  .fields	  = {.data = fields.data(), .size = fields.size()},
+											  .field_size = sizeof(f32),
+											  .type		  = editor_input_field_field_type_e::pod_number,
+											  .is_slider  = has_range,
+										  },
+									  .callbacks   = callbacks,
+									  .placeholder = label,
+									  .increment   = 0.01f,
+									  .min_value   = definition.min_value[0],
+									  .max_value   = definition.max_value[0],
+								  });
+					fit_control(control->get_root());
+					_inputs.push_back(control);
+					break;
+				}
+				case shader_param_type_e::u32: {
+					vector_t<u8*> fields = {};
+					fields.reserve(_materials.size());
+					for (material_def_t& material : _materials)
+						fields.push_back(reinterpret_cast<u8*>(&material.parameters[parameter_index].value_u32[0]));
+
+					const bool			  has_range = definition.max_value_u32[0] > definition.min_value_u32[0];
+					editor_input_field_t* control	= new editor_input_field_t();
+					control->init(*_ui,
+								  row.right,
+								  {
+									  .field =
+										  {
+											  .fields	  = {.data = fields.data(), .size = fields.size()},
+											  .field_size = sizeof(u32),
+											  .type		  = editor_input_field_field_type_e::pod_number,
+											  .is_slider  = has_range,
+										  },
+									  .callbacks   = callbacks,
+									  .placeholder = label,
+									  .increment   = 1.0f,
+									  .min_value   = static_cast<f32>(definition.min_value_u32[0]),
+									  .max_value   = static_cast<f32>(definition.max_value_u32[0]),
+									  .is_integer  = true,
+								  });
+					fit_control(control->get_root());
+					_inputs.push_back(control);
+					break;
+				}
+				case shader_param_type_e::vec2: {
+					vector_t<vec2f_t*> fields = {};
+					fields.reserve(_materials.size());
+					for (material_def_t& material : _materials)
+						fields.push_back(reinterpret_cast<vec2f_t*>(material.parameters[parameter_index].value));
+
+					editor_vec2_field_t* control = new editor_vec2_field_t();
+					control->init(*_ui, row.right, {.field = {.fields = {.data = fields.data(), .size = fields.size()}}, .callbacks = callbacks});
+					fit_control(control->get_root());
+					_vec2_fields.push_back(control);
+					break;
+				}
+				case shader_param_type_e::vec4: {
+					if (definition.hint == shader_param_hint_e::color || definition.hint == shader_param_hint_e::color_hdr)
+					{
+						vector_t<f32*> fields = {};
+						fields.reserve(_materials.size());
+						for (material_def_t& material : _materials)
+							fields.push_back(material.parameters[parameter_index].value);
+
+						editor_color_field_t* control = new editor_color_field_t();
+						control->init(*_ui,
+									  row.right,
+									  {
+										  .field	 = {.float4_fields = {.data = fields.data(), .size = fields.size()}},
+										  .callbacks = callbacks,
+										  .hdr		 = definition.hint == shader_param_hint_e::color_hdr,
+									  });
+						fit_control(control->get_root());
+						_color_fields.push_back(control);
+						break;
+					}
+
+					vector_t<vec4f_t*> fields = {};
+					fields.reserve(_materials.size());
+					for (material_def_t& material : _materials)
+						fields.push_back(reinterpret_cast<vec4f_t*>(material.parameters[parameter_index].value));
+
+					editor_vec4_field_t* control = new editor_vec4_field_t();
+					control->init(*_ui, row.right, {.field = {.fields = {.data = fields.data(), .size = fields.size()}}, .callbacks = callbacks});
+					fit_control(control->get_root());
+					_vec4_fields.push_back(control);
+					break;
+				}
+				default:
+					break;
+				}
+			}
 		}
 	}
 
@@ -509,12 +514,11 @@ namespace sfg
 			vec->uninit();
 			delete vec;
 		}
-		for (ui::widget_id_t label : _labels)
-			_ui->deallocate_widget(label);
-		for (ui::widget_id_t row : _rows)
-			_ui->deallocate_widget(row);
-		for (ui::widget_id_t divider : _dividers)
-			_ui->deallocate_widget(divider);
+		for (editor_widget_fold_t* fold : _folds)
+		{
+			fold->uninit();
+			delete fold;
+		}
 
 		_references.resize(0);
 		_checkboxes.resize(0);
@@ -523,9 +527,7 @@ namespace sfg
 		_inputs.resize(0);
 		_vec2_fields.resize(0);
 		_vec4_fields.resize(0);
-		_rows.resize(0);
-		_dividers.resize(0);
-		_labels.resize(0);
+		_folds.resize(0);
 	}
 
 	void editor_widget_material_editor_t::fit_control(ui::widget_id_t widget)
@@ -539,10 +541,13 @@ namespace sfg
 		in.size_value		= {1.0f, editor_theme_t::get().item_height};
 	}
 
-	void editor_widget_material_editor_t::append_property_row(ui::widget_id_t row)
+	editor_widget_fold_t* editor_widget_material_editor_t::append_section_fold(const char* label)
 	{
-		_rows.push_back(row);
-		_dividers.push_back(editor_dividers_t::add_divider_hor(*_ui, _root, editor_theme_t::get().divider_thickness * 2.0f, editor_theme_t::get().color_frame, editor_theme_t::get().color_frame, ui::vg_gradient_e::none));
+		editor_widget_fold_t* fold = new editor_widget_fold_t();
+		fold->init(*_ui, _root, {.label = label, .folded = false});
+		_ui->get_tree().in(fold->get_body()).child_spacing = 0.0f;
+		_folds.push_back(fold);
+		return fold;
 	}
 
 	bool editor_widget_material_editor_t::has_matching_material_layout() const
