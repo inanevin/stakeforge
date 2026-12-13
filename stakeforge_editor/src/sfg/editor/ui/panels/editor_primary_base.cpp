@@ -82,7 +82,6 @@ namespace sfg
 			edit_cut,
 			edit_copy,
 			edit_paste,
-			view_debug_bounds,
 			layout_apply_default,
 			view_align_camera,
 			view_align_selection,
@@ -94,16 +93,6 @@ namespace sfg
 
 		constexpr u16 PANEL_MENU_COMMAND_BASE = 1000;
 		constexpr u32 FILE_MENU_VIEW_INDEX	  = 2;
-
-		bool is_editor_debug_bounds_enabled(void*)
-		{
-			return editor_app_t::get().is_debug_mode_enabled();
-		}
-
-		void set_editor_debug_bounds_enabled(u16, bool enabled, void*)
-		{
-			editor_app_t::get().set_debug_mode(enabled);
-		}
 
 		bool is_editor_subpixel_text_enabled(void*)
 		{
@@ -168,7 +157,6 @@ namespace sfg
 			},
 			{.text = "Layouts", .children = LAYOUT_ROWS, .child_count = static_cast<u16>(sizeof(LAYOUT_ROWS) / sizeof(LAYOUT_ROWS[0]))},
 			{.text = "Subpixel Text", .toggle_query = is_editor_subpixel_text_enabled, .toggle_callback = set_editor_subpixel_text_enabled, .kind = editor_action_menu_row_kind_e::toggle},
-			{.text = "Debug Bounds", .toggle_query = is_editor_debug_bounds_enabled, .toggle_callback = set_editor_debug_bounds_enabled, .kind = editor_action_menu_row_kind_e::toggle, .close_on_toggle = true},
 		};
 
 		const editor_action_menu_row_desc_t DEBUG_ROWS[] = {
@@ -304,7 +292,6 @@ namespace sfg
 			case editor_file_menu_commands_e::file_exit:
 				editor_surface_controller_t::get().get_main_surface().runtime->set_flag(window_runtime_flags_e::close_requested);
 				break;
-			case editor_file_menu_commands_e::view_debug_bounds:
 			case editor_file_menu_commands_e::debug_toggle_bounds:
 				editor_app_t::get().set_debug_mode(!editor_app_t::get().is_debug_mode_enabled());
 				break;

@@ -31,9 +31,17 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/data/fixed_vector.hpp>
 #include <sfg/core/data/string.hpp>
 
+namespace sfg::ui
+{
+	class paint_layer_t;
+	class vg_canvas_t;
+}
+
 namespace sfg
 {
 	struct editor_log_record_t;
+	enum class log_level;
+	enum class log_source_e : u8;
 
 	enum class log_source_filter_e : u8
 	{
@@ -74,17 +82,29 @@ namespace sfg
 
 		struct log_row_t
 		{
-			u64				sequence = 0;
-			ui::widget_id_t root	 = NULL_WIDGET;
-			ui::widget_id_t icon	 = NULL_WIDGET;
-			ui::widget_id_t text	 = NULL_WIDGET;
-			bool			visible	 = false;
+			editor_panel_log_t* panel		 = nullptr;
+			u64					sequence	 = 0;
+			ui::widget_id_t		root		 = NULL_WIDGET;
+			ui::widget_id_t		icon		 = NULL_WIDGET;
+			ui::widget_id_t		timestamp	 = NULL_WIDGET;
+			ui::widget_id_t		source_badge = NULL_WIDGET;
+			ui::widget_id_t		source_text	 = NULL_WIDGET;
+			ui::widget_id_t		text		 = NULL_WIDGET;
+			u32					row_index	 = 0;
+			log_level			level		 = {};
+			log_source_e		source		 = {};
+			bool				visible		 = false;
 		};
 
-		struct log_filter_button_data_t
+		struct log_filter_button_t
 		{
-			editor_panel_log_t* panel = nullptr;
-			u8					flag  = 0;
+			editor_panel_log_t* panel		= nullptr;
+			ui::widget_id_t		root		= NULL_WIDGET;
+			ui::widget_id_t		icon		= NULL_WIDGET;
+			ui::widget_id_t		count_label = NULL_WIDGET;
+			u32					count		= UINT32_MAX;
+			u8					flag		= 0;
+			u8					spec_index	= 0;
 		};
 
 		// -----------------------------------------------------------------------------
@@ -95,11 +115,16 @@ namespace sfg
 		void create_row(log_row_t& row);
 		void update_row(log_row_t& row, const editor_log_record_t& record, const char* text);
 		void set_row_visible(log_row_t& row, bool visible);
+		void refresh_filter_button(log_filter_button_t& button, u32 count);
+		void refresh_footer_count(u32 visible_count, u32 total_count);
+		void refresh_footer_status();
+		void copy_row_text(const log_row_t& row);
 
 		// -----------------------------------------------------------------------------
 		// queries
 		// -----------------------------------------------------------------------------
 
+		bool is_source_visible(const editor_log_record_t& record) const;
 		bool is_record_visible(const editor_log_record_t& record, const char* text) const;
 		bool is_scrolled_to_end() const;
 
@@ -109,27 +134,33 @@ namespace sfg
 
 		static u16	get_selected_source(void* user_data);
 		static void on_source_pressed(u16 value, void* user_data);
-		static void on_filter_pressed(bool toggled, void* user_data);
+		static void on_filter_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_clear_pressed(bool toggled, void* user_data);
 		static void on_search_changed(void* user_data);
 		static void on_log_row_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void on_log_body_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_log_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void draw_log_row(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
 	private:
-		editor_dropdown_t		  _source_dropdown						   = {};
-		editor_input_field_t	  _search_input							   = {};
-		editor_scrollbar_t		  _scrollbar							   = {};
-		editor_icon_button_t	  _filter_buttons[FILTER_BUTTON_COUNT]	   = {};
-		editor_icon_button_t	  _clear_button							   = {};
-		log_filter_button_data_t  _filter_button_data[FILTER_BUTTON_COUNT] = {};
-		fixed_vector_t<log_row_t> _rows									   = {};
-		string_t				  _search_text							   = {};
-		u64						  _revision								   = 0;
-		ui::widget_id_t			  _top_row								   = NULL_WIDGET;
-		ui::widget_id_t			  _body									   = NULL_WIDGET;
-		log_source_filter_e		  _source_filter						   = log_source_filter_e::all;
-		u8						  _log_filter_flags						   = log_level_filter_all;
-		bool					  _filter_dirty							   = true;
-		bool					  _is_visible							   = true;
+		editor_dropdown_t		  _source_dropdown					   = {};
+		editor_input_field_t	  _search_input						   = {};
+		editor_scrollbar_t		  _scrollbar						   = {};
+		editor_icon_button_t	  _clear_button						   = {};
+		log_filter_button_t		  _filter_buttons[FILTER_BUTTON_COUNT] = {};
+		fixed_vector_t<log_row_t> _rows								   = {};
+		string_t				  _search_text						   = {};
+		u64						  _revision							   = 0;
+		ui::widget_id_t			  _top_row							   = NULL_WIDGET;
+		ui::widget_id_t			  _top_divider						   = NULL_WIDGET;
+		ui::widget_id_t			  _body								   = NULL_WIDGET;
+		ui::widget_id_t			  _footer							   = NULL_WIDGET;
+		ui::widget_id_t			  _footer_count_label				   = NULL_WIDGET;
+		ui::widget_id_t			  _footer_status_label				   = NULL_WIDGET;
+		f32						  _copied_feedback_timer			   = 0.0f;
+		log_source_filter_e		  _source_filter					   = log_source_filter_e::all;
+		u8						  _log_filter_flags					   = log_level_filter_all;
+		bool					  _filter_dirty						   = true;
+		bool					  _is_visible						   = true;
 	};
 }
