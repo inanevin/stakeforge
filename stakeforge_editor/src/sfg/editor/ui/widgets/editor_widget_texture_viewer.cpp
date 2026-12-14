@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widget_texture_viewer.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_asset_cook_options.hpp"
+#include "editor/editor_settings.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
@@ -108,6 +109,46 @@ namespace sfg
 		_cook_fold.init(ui, _root, {.label = "Cook Options", .folded = false});
 		_cook_reflection.init(ui, _cook_fold.get_body(), {});
 
+		_channel_row = ui.allocate_widget();
+		ui.set_widget_debug_name(_channel_row, "texture_viewer_channel_row");
+		tree.attach(_root, _channel_row);
+
+		ui::layout_in_t& channel_row_in = tree.in(_channel_row);
+		channel_row_in.size_mode_x		= ui::axis_mode_e::parent_relative;
+		channel_row_in.size_mode_y		= ui::axis_mode_e::fixed;
+		channel_row_in.size_value		= {1.0f, theme.item_area_height};
+		channel_row_in.flow				= ui::flow_e::row;
+		channel_row_in.child_spacing	= theme.item_spacing;
+		channel_row_in.child_margins	= {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+
+		const char* const channel_labels[4]	  = {"R", "G", "B", "A"};
+		const char* const channel_tooltips[4] = {"Toggle Red Channel", "Toggle Green Channel", "Toggle Blue Channel", "Toggle Alpha Channel"};
+		const u8		  channel_mask		  = editor_settings_t::get().texture_preview_channel_mask;
+
+		for (u8 i = 0; i < 4; ++i)
+		{
+			_channel_button_contexts[i] = {
+				.viewer		 = this,
+				.channel_bit = static_cast<u8>(1u << i),
+			};
+
+			_channel_buttons[i].init(ui,
+									 _channel_row,
+									 {
+										 .icon			   = channel_labels[i],
+										 .toggled_icon	   = channel_labels[i],
+										 .tooltip		   = channel_tooltips[i],
+										 .on_clicked	   = on_channel_toggled,
+										 .user_data		   = &_channel_button_contexts[i],
+										 .size			   = theme.item_height,
+										 .icon_size		   = theme.text_default_px_size,
+										 .style			   = editor_icon_button_style_e::rail_toggle,
+										 .toggle_enabled   = true,
+										 .toggled		   = (channel_mask & _channel_button_contexts[i].channel_bit) != 0,
+										 .use_regular_font = true,
+									 });
+		}
+
 		_bottom_pane = ui.allocate_widget();
 		ui.set_widget_debug_name(_bottom_pane, "texture_viewer_bottom_pane");
 		tree.attach(_root, _bottom_pane);
@@ -156,6 +197,7 @@ namespace sfg
 
 		ui.set_pre_layout_tick(_bottom_pane, on_texture_display_tick, this);
 		tree.set_visible(_texture_fold.get_root(), false);
+		tree.set_visible(_channel_row, false);
 		tree.set_visible(_bottom_pane, false);
 
 		rebuild_mip_dropdown();
@@ -174,6 +216,13 @@ namespace sfg
 		}
 
 		_ui->clear_pre_layout_tick(_bottom_pane);
+
+		for (u32 i = 0; i < 4; ++i)
+		{
+			_channel_buttons[i].uninit();
+			_channel_button_contexts[i] = {};
+		}
+
 		_cook_reflection.uninit();
 		_cook_fold.uninit();
 		_zoom_slider.uninit();
@@ -199,6 +248,7 @@ namespace sfg
 		_ui					  = nullptr;
 		_preview_guid		  = NULL_SID;
 		_root				  = NULL_WIDGET;
+		_channel_row		  = NULL_WIDGET;
 		_bottom_pane		  = NULL_WIDGET;
 		_texture_display	  = NULL_WIDGET;
 		_texture_size_value	  = NULL_WIDGET;
@@ -276,6 +326,7 @@ namespace sfg
 
 				ui::layout_tree_t& tree = _ui->get_tree();
 				tree.set_visible(_texture_fold.get_root(), false);
+				tree.set_visible(_channel_row, false);
 				tree.set_visible(_bottom_pane, false);
 			}
 		}
@@ -299,7 +350,13 @@ namespace sfg
 			{
 				ui::layout_tree_t& tree = _ui->get_tree();
 				tree.set_visible(_texture_fold.get_root(), true);
+				tree.set_visible(_channel_row, true);
 				tree.set_visible(_bottom_pane, true);
+
+				const u8 channel_mask = editor_settings_t::get().texture_preview_channel_mask;
+
+				for (u8 i = 0; i < 4; ++i)
+					_channel_buttons[i].set_toggled((channel_mask & (1u << i)) != 0);
 			}
 
 			load_texture();
@@ -542,6 +599,8 @@ namespace sfg
 			state.constants[0].type			  = ui::ui_resource_type_e::texture;
 			state.constants[1].type			  = ui::ui_resource_type_e::uint;
 			state.constants[1].gpu_indices[0] = static_cast<gpu_index_t>(_selected_mip);
+			state.constants[2].type			  = ui::ui_resource_type_e::uint;
+			state.constants[2].gpu_indices[0] = static_cast<gpu_index_t>(editor_settings_t::get().texture_preview_channel_mask);
 		}
 
 		ui::vg_rect_paint_t rect = {};
@@ -639,6 +698,20 @@ namespace sfg
 		editor_widget_texture_viewer_t& viewer = *static_cast<editor_widget_texture_viewer_t*>(user_data);
 		viewer.update_zoom_focus(router.get_mouse_position());
 		viewer._zoom_slider.set_value(viewer._zoom_percent * math::pow(TEXTURE_VIEWER_ZOOM_WHEEL_FACTOR, delta));
+	}
+
+	void editor_widget_texture_viewer_t::on_channel_toggled(bool toggled, void* user_data)
+	{
+		const channel_button_context_t& ctx		 = *static_cast<const channel_button_context_t*>(user_data);
+		editor_settings_t&				settings = editor_settings_t::get();
+
+		if (toggled)
+			settings.texture_preview_channel_mask |= ctx.channel_bit;
+		else
+			settings.texture_preview_channel_mask &= static_cast<u8>(~ctx.channel_bit);
+
+		settings.save();
+		ctx.viewer->refresh_texture_state();
 	}
 
 	u16 editor_widget_texture_viewer_t::get_selected_mip(void* user_data)

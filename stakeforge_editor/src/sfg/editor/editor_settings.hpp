@@ -83,13 +83,14 @@ namespace sfg
 		void record_recent_project(const char* path);
 		void remove_recent_project(const char* path);
 
-		editor_import_settings_t					  import			 = {};
-		hash_map_t<string_t, string_t>				  import_options	 = {};
-		hash_map_t<sid_t, editor_panel_window_size_t> panel_window_sizes = {};
-		editor_project_cook_options_t				  project_cook		 = {};
-		vector_t<editor_recent_project_t>			  recent_projects	 = {};
-		string_t									  last_project_path	 = "";
-		editor_settings_configurable_t				  configurable		 = {};
+		editor_import_settings_t					  import					   = {};
+		hash_map_t<string_t, string_t>				  import_options			   = {};
+		hash_map_t<sid_t, editor_panel_window_size_t> panel_window_sizes		   = {};
+		editor_project_cook_options_t				  project_cook				   = {};
+		vector_t<editor_recent_project_t>			  recent_projects			   = {};
+		string_t									  last_project_path			   = "";
+		editor_settings_configurable_t				  configurable				   = {};
+		u8											  texture_preview_channel_mask = 0x0Fu;
 	};
 
 	SFG_DEFINE_TYPE_ID(editor_settings_configurable_t);

@@ -44,8 +44,13 @@ namespace sfg
 
 			if (_config.icon_size <= 0.0f)
 			{
-				const bool is_rail = _config.style == editor_icon_button_style_e::rail || _config.style == editor_icon_button_style_e::rail_mode || _config.style == editor_icon_button_style_e::rail_toggle;
-				_config.icon_size  = is_rail && _config.size > theme.item_height ? theme.text_big_px_size : theme.icon_default_px_size;
+				if (_config.use_regular_font)
+					_config.icon_size = theme.text_default_px_size;
+				else
+				{
+					const bool is_rail = _config.style == editor_icon_button_style_e::rail || _config.style == editor_icon_button_style_e::rail_mode || _config.style == editor_icon_button_style_e::rail_toggle;
+					_config.icon_size  = is_rail && _config.size > theme.item_height ? theme.text_big_px_size : theme.icon_default_px_size;
+				}
 			}
 
 			if (_config.rounding <= 0.0f)
@@ -223,12 +228,21 @@ namespace sfg
 		paint.set_press_color(_root, press_color);
 
 		const vec4f_t icon_color = toggled && toggled_icon_color.w != 0.0f ? toggled_icon_color : base_icon_color;
-
+		const sid_t	  icon_font	 = _config.use_regular_font ? theme.font_default : theme.font_icons;
 		_ui->set_widget_text(_icon, get_icon());
+
 		paint.set_text(_icon,
 					   _ui->widget_text(_icon),
 					   _ui->widget_text_len(_icon),
-					   {.font = theme.font_icons, .color = icon_color, .point_size = _config.icon_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
+					   {
+						   .font		 = icon_font,
+						   .color		 = icon_color,
+						   .point_size	 = _config.icon_size,
+						   .spacing		 = 0,
+						   .raster_mode	 = editor_text_rasterization_t::get_rasterization_type(),
+						   .tight_bounds = !_config.use_regular_font,
+					   });
+
 		paint.set_disabled_color(_icon, disabled_color);
 		paint.set_state_source(_icon, _root);
 	}

@@ -70,6 +70,7 @@ namespace sfg
 		editor_icon_button_style_e	  style					= editor_icon_button_style_e::custom;
 		bool						  toggle_enabled		= false;
 		bool						  toggled				= false;
+		bool						  use_regular_font		= false;
 	};
 
 	class SFG_EDITOR_API editor_icon_button_t final

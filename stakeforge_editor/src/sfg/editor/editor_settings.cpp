@@ -234,11 +234,12 @@ namespace sfg
 				j["import_options"][pair.first] = parsed;
 		}
 
-		j["project_cook"]		= reflected_to_json(settings.project_cook);
-		j["configurable"]		= reflected_to_json(settings.configurable);
-		j["project_path"]		= settings.last_project_path;
-		j["recent_projects"]	= settings.recent_projects;
-		j["panel_window_sizes"] = nlohmann::json::object();
+		j["project_cook"]				  = reflected_to_json(settings.project_cook);
+		j["configurable"]				  = reflected_to_json(settings.configurable);
+		j["project_path"]				  = settings.last_project_path;
+		j["recent_projects"]			  = settings.recent_projects;
+		j["texture_preview_channel_mask"] = settings.texture_preview_channel_mask;
+		j["panel_window_sizes"]			  = nlohmann::json::object();
 
 		for (const auto& pair : settings.panel_window_sizes)
 			j["panel_window_sizes"][std::to_string(pair.first)] = pair.second;
@@ -262,8 +263,9 @@ namespace sfg
 		settings.configurable = {};
 		reflected_from_json(j.value("configurable", nlohmann::json::object()), settings.configurable);
 		settings.configurable.normalize();
-		settings.last_project_path = j.value<string_t>("project_path", {});
-		settings.recent_projects   = j.value<vector_t<editor_recent_project_t>>("recent_projects", {});
+		settings.last_project_path			  = j.value<string_t>("project_path", {});
+		settings.recent_projects			  = j.value<vector_t<editor_recent_project_t>>("recent_projects", {});
+		settings.texture_preview_channel_mask = static_cast<u8>(j.value<u32>("texture_preview_channel_mask", 0x0Fu) & 0x0Fu);
 		settings.panel_window_sizes.clear();
 
 		const nlohmann::json panel_window_sizes = j.value("panel_window_sizes", nlohmann::json::object());
