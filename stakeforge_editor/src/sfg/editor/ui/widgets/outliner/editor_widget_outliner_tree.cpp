@@ -408,7 +408,7 @@ namespace sfg
 			paint.set_text(row.type_icon_text,
 						   _ui->widget_text(row.type_icon_text),
 						   _ui->widget_text_len(row.type_icon_text),
-						   {.font = theme.font_icons, .color = label_color, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+						   {.font = theme.font_icons, .color = label_color, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 		}
 
 		_ui->set_widget_text(row.label, item.name);

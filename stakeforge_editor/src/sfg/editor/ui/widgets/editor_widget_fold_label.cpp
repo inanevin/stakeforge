@@ -194,7 +194,7 @@ namespace sfg
 		paint.set_text(_icon,
 					   _ui->widget_text(_icon),
 					   _ui->widget_text_len(_icon),
-					   {.font = theme.font_icons, .color = theme.color_accent0_light, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+					   {.font = theme.font_icons, .color = theme.color_accent0_light, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 	}
 
 	void editor_widget_fold_label_t::on_header_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)

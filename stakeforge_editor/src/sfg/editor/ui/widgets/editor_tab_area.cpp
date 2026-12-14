@@ -241,7 +241,7 @@ namespace sfg
 			paint.set_text(icon_widget,
 						   ui.widget_text(icon_widget),
 						   ui.widget_text_len(icon_widget),
-						   {.font = theme.font_icons, .color = theme.color_text1, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+						   {.font = theme.font_icons, .color = theme.color_text1, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 		}
 
 		const ui::widget_id_t label = ui.allocate_widget();

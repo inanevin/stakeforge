@@ -226,13 +226,14 @@ namespace sfg::ui
 					continue;
 				}
 
-				paint.font		  = font;
-				paint.color		  = pd.text.color;
-				paint.size_px	  = pd.text.point_size * scale;
-				paint.raster_px	  = get_text_raster_px(paint.size_px);
-				paint.spacing	  = static_cast<f32>(pd.text.spacing) * scale;
-				paint.raster_mode = pd.text.raster_mode;
-				paint.flip_uv	  = pd.text.flip_uv;
+				paint.font		   = font;
+				paint.color		   = pd.text.color;
+				paint.size_px	   = pd.text.point_size * scale;
+				paint.raster_px	   = get_text_raster_px(paint.size_px);
+				paint.spacing	   = static_cast<f32>(pd.text.spacing) * scale;
+				paint.raster_mode  = pd.text.raster_mode;
+				paint.flip_uv	   = pd.text.flip_uv;
+				paint.tight_bounds = pd.text.tight_bounds;
 
 				pd.text_run = canvas.prepare_text(pd.text_data, pd.text_len, paint);
 				measured	= (pd.text_run.is_null() ? vg_canvas_t::measure_text(pd.text_data, pd.text_len, paint) : canvas.get_text_run_size(pd.text_run)) / scale;
@@ -381,6 +382,7 @@ namespace sfg::ui
 					paint.spacing		  = static_cast<f32>(pd.text.spacing) * scale;
 					paint.raster_mode	  = pd.text.raster_mode;
 					paint.flip_uv		  = pd.text.flip_uv;
+					paint.tight_bounds	  = pd.text.tight_bounds;
 
 					if (canvas.is_text_run_valid(pd.text_run))
 						canvas.add_text_run(pd.text_run, {o.pos.x, o.pos.y}, paint.color, pd.render_state, draw_order);

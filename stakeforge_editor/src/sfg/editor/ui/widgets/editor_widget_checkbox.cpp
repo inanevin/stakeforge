@@ -79,8 +79,10 @@ namespace sfg
 		check_in.anchor_y		  = ui::anchor_e::center;
 
 		ui.set_widget_text(_check, ICON_CHECK);
-		paint.set_text(
-			_check, ui.widget_text(_check), ui.widget_text_len(_check), {.font = theme.font_icons, .color = theme.color_accent0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		paint.set_text(_check,
+					   ui.widget_text(_check),
+					   ui.widget_text_len(_check),
+					   {.font = theme.font_icons, .color = theme.color_accent0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 
 		update_field_data(config.field);
 	}
@@ -160,7 +162,8 @@ namespace sfg
 		const f32	  icon_px	  = theme.text_small_px_size;
 		_ui->set_widget_text(_check, _mixed ? ICON_CROSS : ICON_CHECK);
 
-		paint.set_text(_check, _ui->widget_text(_check), _ui->widget_text_len(_check), {.font = theme.font_icons, .color = check_color, .point_size = icon_px, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		paint.set_text(
+			_check, _ui->widget_text(_check), _ui->widget_text_len(_check), {.font = theme.font_icons, .color = check_color, .point_size = icon_px, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 
 		_ui->get_tree().in(_check).flags = (_checked || _mixed) ? ui::wf_visible : 0;
 	}

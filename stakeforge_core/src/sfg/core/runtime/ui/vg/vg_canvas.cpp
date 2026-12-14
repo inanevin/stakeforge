@@ -84,7 +84,27 @@ namespace sfg::ui
 			out_max = {out_min.x + math::max(0.0f, math::round(in_max.x - in_min.x)), out_min.y + math::max(0.0f, math::round(in_max.y - in_min.y))};
 		}
 
-		text_bounds_t measure_text_bounds(const char* text, size_t len, glyph_atlas_t& atlas, const font_runtime_t* font, const size_metrics_t& metrics, u32 px, glyph_raster_mode_e raster_mode, f32 scale, f32 spacing)
+		void apply_vertical_text_bounds(text_bounds_t& bounds, const size_metrics_t& metrics, f32 scale, u32 line_count, bool tight_bounds)
+		{
+			const f32 line_height	= metrics.line_height_px * scale;
+			const f32 metric_height = metrics.ascent_px > metrics.descent_px ? (metrics.ascent_px - metrics.descent_px) * scale : line_height;
+
+			if (!bounds.valid)
+			{
+				bounds.max_x = math::max(0.0f, bounds.advance_x);
+				bounds.min_y = 0.0f;
+				bounds.max_y = line_count > 1 ? line_height * static_cast<f32>(line_count - 1) + metric_height : metric_height;
+				return;
+			}
+
+			if (!tight_bounds || line_count > 1)
+			{
+				bounds.min_y = 0.0f;
+				bounds.max_y = line_count > 1 ? math::max(bounds.max_y, line_height * static_cast<f32>(line_count - 1) + metric_height) : metric_height;
+			}
+		}
+
+		text_bounds_t measure_text_bounds(const char* text, size_t len, glyph_atlas_t& atlas, const font_runtime_t* font, const size_metrics_t& metrics, u32 px, glyph_raster_mode_e raster_mode, f32 scale, f32 spacing, bool tight_bounds)
 		{
 			text_bounds_t bounds	 = {};
 			vec2f_t		  pen		 = {0.0f, metrics.ascent_px * scale};
@@ -142,18 +162,7 @@ namespace sfg::ui
 			}
 
 			bounds.advance_x = math::max(bounds.advance_x, pen.x - (prev != 0 ? spacing : 0.0f));
-
-			if (!bounds.valid)
-			{
-				bounds.max_x = math::max(0.0f, bounds.advance_x);
-				bounds.max_y = metrics.line_height_px * scale;
-			}
-
-			if (line_count > 1)
-			{
-				bounds.min_y = 0.0f;
-				bounds.max_y = math::max(bounds.max_y, metrics.line_height_px * scale * line_count);
-			}
+			apply_vertical_text_bounds(bounds, metrics, scale, line_count, tight_bounds);
 
 			return bounds;
 		}
@@ -1286,7 +1295,7 @@ namespace sfg::ui
 		const f32			 scale	 = get_text_paint_draw_scale(paint, px);
 		const f32			 spacing = paint.spacing;
 
-		const text_bounds_t bounds = measure_text_bounds(text, len, atlas, paint.font, metrics, px, paint.raster_mode, scale, spacing);
+		const text_bounds_t bounds = measure_text_bounds(text, len, atlas, paint.font, metrics, px, paint.raster_mode, scale, spacing, paint.tight_bounds);
 		return {bounds.valid ? bounds.max_x - bounds.min_x : math::max(0.0f, bounds.advance_x), bounds.max_y - bounds.min_y};
 	}
 
@@ -1295,7 +1304,7 @@ namespace sfg::ui
 		if (paint.font == nullptr || text == nullptr || len == 0)
 			return {};
 
-		const u64 cache_hash = hashing_t::hash_u64_combine(hashing_t::hash_u64(text, len), paint.font, paint.size_px, paint.raster_px, paint.spacing, paint.raster_mode, paint.flip_uv);
+		const u64 cache_hash = hashing_t::hash_u64_combine(hashing_t::hash_u64(text, len), paint.font, paint.size_px, paint.raster_px, paint.spacing, paint.raster_mode, paint.flip_uv, paint.tight_bounds);
 
 		for (u32 i = 0; i < static_cast<u32>(_text_cache.size()); ++i)
 		{
@@ -1414,18 +1423,7 @@ namespace sfg::ui
 		vtx_count		 = emitted_chars * 4;
 		idx_count		 = emitted_chars * 6;
 		bounds.advance_x = math::max(bounds.advance_x, pen.x - (prev != 0 ? spacing : 0.0f));
-
-		if (!bounds.valid)
-		{
-			bounds.max_x = math::max(0.0f, bounds.advance_x);
-			bounds.max_y = metrics.line_height_px * scale;
-		}
-
-		if (line_count > 1)
-		{
-			bounds.min_y = 0.0f;
-			bounds.max_y = math::max(bounds.max_y, metrics.line_height_px * scale * line_count);
-		}
+		apply_vertical_text_bounds(bounds, metrics, scale, line_count, paint.tight_bounds);
 
 		for (u32 i = 0; i < vtx_count; ++i)
 		{
@@ -1603,7 +1601,7 @@ namespace sfg::ui
 		const size_metrics_t metrics  = atlas.request_size_metrics(paint.font, px);
 		const f32			 scale	  = get_text_paint_draw_scale(paint, px);
 		const f32			 spacing  = paint.spacing;
-		const text_bounds_t	 bounds	  = measure_text_bounds(text, len, atlas, paint.font, metrics, px, paint.raster_mode, scale, spacing);
+		const text_bounds_t	 bounds	  = measure_text_bounds(text, len, atlas, paint.font, metrics, px, paint.raster_mode, scale, spacing, paint.tight_bounds);
 
 		const u32 char_count = static_cast<u32>(len);
 		const u32 vtx_base	 = db->vertex_count;

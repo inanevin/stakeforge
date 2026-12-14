@@ -246,7 +246,7 @@ namespace sfg
 		paint.set_text(_top_left_handle,
 					   _ui->widget_text(_top_left_handle),
 					   _ui->widget_text_len(_top_left_handle),
-					   {.font = theme.font_icons, .color = theme.color_accent0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+					   {.font = theme.font_icons, .color = theme.color_accent0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 	}
 
 	void editor_widget_color_wheel_t::make_top_right_frame(ui::widget_id_t parent, u32 frame)

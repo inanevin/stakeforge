@@ -832,7 +832,7 @@ namespace sfg
 			paint.set_text(row.folder_icon_text,
 						   ui.widget_text(row.folder_icon_text),
 						   ui.widget_text_len(row.folder_icon_text),
-						   {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+						   {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 
 			row.label = ui.allocate_widget();
 			ui.set_widget_debug_name(row.label, "assets_folder_row_label");
@@ -1313,7 +1313,7 @@ namespace sfg
 				paint.set_text(sep,
 							   ui.widget_text(sep),
 							   ui.widget_text_len(sep),
-							   {.font = theme.font_icons, .color = theme.color_text2, .point_size = theme.icon_default_px_size * 0.42f, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+							   {.font = theme.font_icons, .color = theme.color_text2, .point_size = theme.icon_default_px_size * 0.42f, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 
 				_body_pane_path_widgets.push_back(sep);
 			}

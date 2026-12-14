@@ -366,11 +366,12 @@ namespace sfg
 								ui.widget_text(icon_text),
 								ui.widget_text_len(icon_text),
 								{
-									.font		 = theme.font_icons,
-									.color		 = color,
-									.point_size	 = icon_size,
-									.spacing	 = 0,
-									.raster_mode = editor_text_rasterization_t::get_rasterization_type(),
+									.font		  = theme.font_icons,
+									.color		  = color,
+									.point_size	  = icon_size,
+									.spacing	  = 0,
+									.raster_mode  = editor_text_rasterization_t::get_rasterization_type(),
+									.tight_bounds = true,
 								});
 	}
 

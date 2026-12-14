@@ -220,7 +220,8 @@ namespace sfg
 				icon_label_in.pos_value		   = {0.5f, 0.5f};
 				icon_label_in.anchor_x		   = ui::anchor_e::center;
 				icon_label_in.anchor_y		   = ui::anchor_e::center;
-				paint.set_text(_row_icon_labels[d][r], nullptr, 0, {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+				paint.set_text(
+					_row_icon_labels[d][r], nullptr, 0, {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 
 				_row_title_lines[d][r] = ui.allocate_widget();
 				ui.set_widget_debug_name(_row_title_lines[d][r], "action_menu_title_line");

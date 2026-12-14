@@ -606,7 +606,7 @@ namespace sfg
 		icon_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
 		icon_in.pos_value.y		 = 0.5f;
 		icon_in.anchor_y		 = ui::anchor_e::center;
-		paint.set_text(row.icon, nullptr, 0, {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		paint.set_text(row.icon, nullptr, 0, {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 
 		row.timestamp = ui.allocate_widget();
 		ui.set_widget_debug_name(row.timestamp, "log_row_timestamp");
@@ -756,8 +756,10 @@ namespace sfg
 		paint.set_hover_color(button.root, hover);
 		paint.set_press_color(button.root, theme.color_frame);
 
-		paint.set_text(
-			button.icon, _ui->widget_text(button.icon), _ui->widget_text_len(button.icon), {.font = theme.font_icons, .color = icon, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		paint.set_text(button.icon,
+					   _ui->widget_text(button.icon),
+					   _ui->widget_text_len(button.icon),
+					   {.font = theme.font_icons, .color = icon, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 
 		if (button.count != count)
 		{

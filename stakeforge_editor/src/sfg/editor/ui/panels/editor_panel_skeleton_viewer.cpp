@@ -2021,10 +2021,11 @@ namespace sfg
 						   _ui->widget_text(row.fold_icon_text),
 						   _ui->widget_text_len(row.fold_icon_text),
 						   {
-							   .font		= theme.font_icons,
-							   .color		= theme.color_accent_green,
-							   .point_size	= theme.icon_default_px_size,
-							   .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
+							   .font		 = theme.font_icons,
+							   .color		 = theme.color_accent_green,
+							   .point_size	 = theme.icon_default_px_size,
+							   .raster_mode	 = editor_text_rasterization_t::get_rasterization_type(),
+							   .tight_bounds = true,
 						   });
 		}
 		else

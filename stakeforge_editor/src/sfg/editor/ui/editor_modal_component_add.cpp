@@ -413,7 +413,8 @@ namespace sfg
 			icon_in.anchor_y		 = ui::anchor_e::center;
 			ui.set_widget_text(icon, item.icon[0] != '\0' ? item.icon : ICON_COMPONENT_GENERIC);
 
-			paint.set_text(icon, ui.widget_text(icon), ui.widget_text_len(icon), {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.icon_default_px_size, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+			paint.set_text(
+				icon, ui.widget_text(icon), ui.widget_text_len(icon), {.font = theme.font_icons, .color = theme.color_text0, .point_size = theme.icon_default_px_size, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 
 			const ui::widget_id_t label = ui.allocate_widget();
 			tree.attach(item.row, label);

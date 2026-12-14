@@ -297,7 +297,7 @@ namespace sfg
 				paint.set_text(row.marker_icon,
 							   _ui->widget_text(row.marker_icon),
 							   _ui->widget_text_len(row.marker_icon),
-							   {.font = theme.font_icons, .color = vec4f_t::zero, .point_size = theme.icon_default_px_size * 0.75f, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+							   {.font = theme.font_icons, .color = vec4f_t::zero, .point_size = theme.icon_default_px_size * 0.75f, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 
 				row.label = _ui->allocate_widget();
 				_ui->set_widget_debug_name(row.label, "entity_picker_item_label");

@@ -460,7 +460,10 @@ namespace sfg
 
 		const vec4f_t& icon_color = _card_style && _card_selected ? (_card_nested ? theme.color_accent1 : theme.color_fold_icon) : theme.color_text1;
 
-		paint.set_text(_icon, _ui->widget_text(_icon), _ui->widget_text_len(_icon), {.font = theme.font_icons, .color = icon_color, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		paint.set_text(_icon,
+					   _ui->widget_text(_icon),
+					   _ui->widget_text_len(_icon),
+					   {.font = theme.font_icons, .color = icon_color, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 	}
 
 	void editor_widget_fold_t::set_text(const char* text)

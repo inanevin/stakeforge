@@ -105,8 +105,10 @@ namespace sfg
 		tree.draw_order(_icon)	 = tree.draw_order_const(_bg) + 1;
 
 		ui.set_widget_text(_icon, ICON_FILLED_CIRCLE);
-		paint.set_text(
-			_icon, ui.widget_text(_icon), ui.widget_text_len(_icon), {.font = theme.font_icons, .color = theme.color_accent0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		paint.set_text(_icon,
+					   ui.widget_text(_icon),
+					   ui.widget_text_len(_icon),
+					   {.font = theme.font_icons, .color = theme.color_accent0, .point_size = theme.icon_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
 		paint.set_hover_color(_icon, theme.color_accent0_light);
 		paint.set_press_color(_icon, theme.color_accent0_light);
 		paint.set_state_source(_icon, _slider);
