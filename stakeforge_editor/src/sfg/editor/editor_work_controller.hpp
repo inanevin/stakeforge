@@ -174,6 +174,7 @@ namespace sfg
 		moodycamel::ConcurrentQueue<completion_action_t>	  _completion_actions;
 		std::thread											  _worker_thread;
 		editor_work_handle_t								  _last_submitted_work = {};
+		atomic_t<u32>										  _wake_epoch		   = 0;
 		atomic_t<bool>										  _stop_requested	   = false;
 	};
 }

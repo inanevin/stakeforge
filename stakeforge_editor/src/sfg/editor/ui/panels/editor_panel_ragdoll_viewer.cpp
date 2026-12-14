@@ -25,18 +25,21 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_builtin_types.hpp"
 #include "editor/assets/editor_ragdoll_util.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
-#include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/commands/editor_command_ragdoll.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_surface_controller.hpp"
 #include "editor/editor_world_controller.hpp"
+#include "editor/ui/editor_text_rasterization.hpp"
+#include "editor/ui/editor_tooltip_controller.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
+#include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/world/editor_world_util.hpp"
 
 #include <sfg/core/common/hashing.hpp>
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/math/aabb.hpp>
@@ -98,7 +101,7 @@ namespace sfg
 		ui::layout_in_t& root_in = tree.in(_root);
 		root_in.flow			 = ui::flow_e::row;
 		root_in.child_spacing	 = 0.0f;
-		root_in.child_margins	 = {0.0f, 0.0f, theme.margin_vertical, 0.0f};
+		root_in.child_margins	 = vec4f_t::zero;
 
 		_left_pane = ui.allocate_widget();
 		ui.set_widget_debug_name(_left_pane, "ragdoll_viewer_left_pane");
@@ -106,56 +109,33 @@ namespace sfg
 
 		ui::layout_in_t& left_in = tree.in(_left_pane);
 		left_in.flow			 = ui::flow_e::column;
-		left_in.child_spacing	 = theme.item_spacing;
-		left_in.child_margins	 = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
+		left_in.child_spacing	 = 0.0f;
+		left_in.child_margins	 = vec4f_t::zero;
 		left_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
 		left_in.size_mode_y		 = ui::axis_mode_e::parent_relative;
 		left_in.size_value		 = {_pane_split, 1.0f};
+		left_in.child_clip_mode	 = ui::clip_mode_e::scissor_rect;
 
-		ui::vg_rect_paint_t left_rect = {};
-		left_rect.fill_color_a		  = theme.color_frame;
-		left_rect.fill_color_b		  = theme.color_frame;
-		paint.set_rect(_left_pane, left_rect);
+		_world_view.init(ui, _left_pane);
 
-		const ui::widget_id_t toolbar = ui.allocate_widget();
-		tree.attach(_left_pane, toolbar);
+		const editor_world_view_ragdoll_callbacks_t ragdoll_callbacks{
+			.on_simulate		 = on_simulate_pressed,
+			.on_reset			 = on_reset_pressed,
+			.on_mesh_toggled	 = on_mesh_toggled,
+			.on_skeleton_toggled = on_skeleton_toggled,
+			.on_capsules_toggled = on_capsules_toggled,
+			.on_limits_toggled	 = on_limits_toggled,
+			.user_data			 = this,
+		};
 
-		ui::layout_in_t& toolbar_in = tree.in(toolbar);
-		toolbar_in.flow				= ui::flow_e::row;
-		toolbar_in.size_mode_x		= ui::axis_mode_e::parent_relative;
-		toolbar_in.size_mode_y		= ui::axis_mode_e::fixed;
-		toolbar_in.size_value		= {1.0f, theme.item_height};
-		toolbar_in.child_spacing	= theme.item_spacing;
-
-		_simulate_button.init(ui, toolbar, {.text = "Simulate"});
-		_reset_button.init(ui, toolbar, {.text = "Reset"});
-		_mesh_button.init(ui, toolbar, {.text = "Mesh"});
-		_skeleton_button.init(ui, toolbar, {.text = "Skeleton"});
-		_capsules_button.init(ui, toolbar, {.text = "Capsules"});
-		_limits_button.init(ui, toolbar, {.text = "Limits"});
-
-		for (editor_widget_button_t* button : {&_simulate_button, &_reset_button, &_mesh_button, &_skeleton_button, &_capsules_button, &_limits_button})
-		{
-			tree.in(button->get_root()).size_mode_x = ui::axis_mode_e::fill;
-			ui.get_input().set_listener(button->get_root(), {.on_click = on_action, .user_data = this});
-		}
-
-		const ui::widget_id_t viewport = ui.allocate_widget();
-		tree.attach(_left_pane, viewport);
-
-		ui::layout_in_t& viewport_in = tree.in(viewport);
-		viewport_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
-		viewport_in.size_mode_y		 = ui::axis_mode_e::fill;
-		viewport_in.size_value.x	 = 1.0f;
-		viewport_in.child_clip_mode	 = ui::clip_mode_e::scissor_rect;
-
-		_world_view.init(ui, viewport);
+		_world_view.get_toolbars().set_ragdoll_callbacks(ragdoll_callbacks);
 
 		const editor_split_border_t::config_t split_config{
 			.on_drag   = on_split_border_drag,
 			.user_data = this,
 			.direction = editor_split_border_direction_e::horizontal,
 		};
+
 		_split_border.init(ui, _root, split_config);
 
 		ui::layout_in_t& border_in = tree.in(_split_border.get_root());
@@ -168,61 +148,105 @@ namespace sfg
 		tree.attach(_root, _right_pane);
 
 		ui::layout_in_t& right_in = tree.in(_right_pane);
-		right_in.flags			  = ui::wf_visible | ui::wf_input | ui::wf_scroll_y;
-		right_in.child_clip_mode  = ui::clip_mode_e::scissor_rect;
 		right_in.size_mode_x	  = ui::axis_mode_e::fill;
 		right_in.size_mode_y	  = ui::axis_mode_e::parent_relative;
 		right_in.size_value		  = {1.0f, 1.0f};
+		right_in.flow			  = ui::flow_e::column;
+		right_in.child_spacing	  = 0.0f;
+		paint.set_rect(_right_pane, {.fill_color_a = theme.color_frame, .fill_color_b = theme.color_frame});
+
+		_right_scroll_area = ui.allocate_widget();
+		ui.set_widget_debug_name(_right_scroll_area, "ragdoll_viewer_right_scroll");
+		tree.attach(_right_pane, _right_scroll_area);
+
+		ui::layout_in_t& scroll_in = tree.in(_right_scroll_area);
+		scroll_in.flags			   = ui::wf_visible | ui::wf_input | ui::wf_scroll_y;
+		scroll_in.child_clip_mode  = ui::clip_mode_e::scissor_rect;
+		scroll_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+		scroll_in.size_mode_y	   = ui::axis_mode_e::fill;
+		scroll_in.size_value	   = {1.0f, 1.0f};
 
 		_right_content = ui.allocate_widget();
 		ui.set_widget_debug_name(_right_content, "ragdoll_viewer_right_content");
-		tree.attach(_right_pane, _right_content);
-		tree.draw_order(_right_content) = tree.draw_order_const(_right_pane) + 1;
-		paint.set_rect(_right_pane, {.fill_color_a = theme.color_frame, .fill_color_b = theme.color_frame});
+		tree.attach(_right_scroll_area, _right_content);
+		tree.draw_order(_right_content) = tree.draw_order_const(_right_scroll_area) + 1;
 
 		ui::layout_in_t& right_content_in = tree.in(_right_content);
 		right_content_in.flow			  = ui::flow_e::column;
-		right_content_in.child_spacing	  = theme.item_spacing;
-		right_content_in.child_margins	  = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
+		right_content_in.child_spacing	  = 0.0f;
+		right_content_in.child_margins	  = {theme.margin_vertical, 0.0f, theme.margin_vertical, 0.0f};
 		right_content_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
 		right_content_in.size_mode_y	  = ui::axis_mode_e::sum_children;
 		right_content_in.size_value		  = {1.0f, 1.0f};
 
-		_right_scrollbar.init(ui, {.target = _right_pane, .axes = editor_scrollbar_axis_y});
+		_right_scrollbar.init(ui, {.target = _right_scroll_area, .axes = editor_scrollbar_axis_y});
 
-		editor_misc_widgets_t::make_section_label(ui, _right_content, "Ragdoll");
-		_status.init(ui, _right_content, {.text = "Reference Pose"});
-		tree.in(_status.get_root()).flags &= ~ui::wf_input;
-		_reflection.init(ui, _right_content, {});
-		editor_misc_widgets_t::make_section_label(ui, _right_content, "Parts");
-		_generate_button.init(ui, _right_content, {.text = "Regenerate From Skeleton"});
-		_add_button.init(ui, _right_content, {.text = "Add Part"});
-		_remove_button.init(ui, _right_content, {.text = "Remove Selected Part"});
+		_ragdoll_fold.init(ui, _right_content, {.label = "Ragdoll", .folded = false});
+		tree.in(_ragdoll_fold.get_body()).child_spacing = 0.0f;
+		_reflection.init(ui, _ragdoll_fold.get_body(), {});
 
-		for (editor_widget_button_t* button : {&_generate_button, &_add_button, &_remove_button, &_status})
-		{
-			tree.in(button->get_root()).size_mode_x	 = ui::axis_mode_e::parent_relative;
-			tree.in(button->get_root()).size_value.x = 1.0f;
+		_parts_fold.init(ui, _right_content, {.label = "Parts", .folded = false});
+		const ui::widget_id_t parts_body  = _parts_fold.get_body();
+		tree.in(parts_body).child_spacing = 0.0f;
 
-			if (button != &_status)
-				ui.get_input().set_listener(button->get_root(), {.on_click = on_action, .user_data = this});
-		}
+		const ui::widget_id_t parts_controls = ui.allocate_widget();
+		ui.set_widget_debug_name(parts_controls, "ragdoll_parts_controls");
+		tree.attach(parts_body, parts_controls);
+
+		ui::layout_in_t& controls_in = tree.in(parts_controls);
+		controls_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
+		controls_in.size_mode_y		 = ui::axis_mode_e::fixed;
+		controls_in.size_value		 = {1.0f, theme.action_button_height + theme.margin_vertical * 2.0f};
+		controls_in.flow			 = ui::flow_e::row;
+		controls_in.child_spacing	 = theme.item_spacing;
+		controls_in.child_margins	 = {theme.margin_vertical, theme.margin_horizontal, theme.margin_vertical, theme.margin_horizontal};
+
+		_add_button.init(ui, parts_controls, {.text = "Add Part", .height = theme.action_button_height, .style = editor_widget_button_style_e::accent_subtle});
+		tree.in(_add_button.get_root()).size_mode_x = ui::axis_mode_e::fill;
+		ui.get_input().set_listener(_add_button.get_root(), {.on_click = on_action, .user_data = this});
+
+		_generate_button.init(ui, parts_controls, {.text = "Regenerate", .height = theme.action_button_height, .style = editor_widget_button_style_e::normal});
+		tree.in(_generate_button.get_root()).size_mode_x = ui::axis_mode_e::fill;
+		ui.get_input().set_listener(_generate_button.get_root(), {.on_click = on_action, .user_data = this});
+		editor_tooltip_controller_t::find(ui)->set_tooltip(_generate_button.get_root(), {.text = "Regenerate From Skeleton"});
+
+		_remove_button.init(ui,
+							parts_controls,
+							{
+								.icon		= ICON_TRASH,
+								.tooltip	= "Remove Selected Part",
+								.on_clicked = on_remove_pressed,
+								.user_data	= this,
+								.size		= theme.action_button_height,
+								.icon_size	= theme.text_big_px_size,
+								.style		= editor_icon_button_style_e::rail,
+							});
 
 		_part_list = ui.allocate_widget();
-		tree.attach(_right_content, _part_list);
+		ui.set_widget_debug_name(_part_list, "ragdoll_part_hierarchy");
+		tree.attach(parts_body, _part_list);
 
 		ui::layout_in_t& list_in = tree.in(_part_list);
-		list_in.flow			 = ui::flow_e::column;
+		list_in.child_clip_mode	 = ui::clip_mode_e::scissor_rect;
 		list_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
-		list_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		list_in.flags |= ui::wf_input | ui::wf_scroll_y;
-		list_in.child_clip_mode = ui::clip_mode_e::scissor_rect;
-		list_in.size_value.x	= 1.0f;
-		list_in.child_spacing	= theme.item_spacing;
-		_parts_scrollbar.init(ui, {.target = _part_list, .axes = editor_scrollbar_axis_y});
+		list_in.size_mode_y		 = ui::axis_mode_e::sum_children;
+		list_in.size_value		 = {1.0f, 1.0f};
+		list_in.flow			 = ui::flow_e::column;
+		list_in.child_spacing	 = 0.0f;
+		list_in.child_margins	 = vec4f_t::zero;
+		paint.set_rect(_part_list, {.fill_color_a = theme.color_frame, .fill_color_b = theme.color_frame});
 
-		editor_misc_widgets_t::make_section_label(ui, _right_content, "Selected Part");
-		_part_reflection.init(ui, _right_content, {});
+		_selected_part_fold.init(ui, _right_content, {.label = "Selected Part", .folded = false});
+		tree.in(_selected_part_fold.get_body()).child_spacing = 0.0f;
+		_part_reflection.init(ui, _selected_part_fold.get_body(), {});
+
+		const editor_status_footer_t footer = editor_misc_widgets_t::make_status_footer(ui, _right_pane, "ragdoll_footer");
+		_footer								= footer.root;
+		_footer_status_label				= footer.left_label;
+		_footer_count_label					= footer.right_label;
+
+		set_status_text("Reference Pose", theme.color_text2);
+		refresh_footer_count();
 
 		create_preview_world();
 
@@ -243,23 +267,29 @@ namespace sfg
 		editor_asset_manager_t::get().get_operations().remove_action_listener(_asset_action_listener);
 
 		_asset_action_listener = {};
-		_parts_scrollbar.uninit();
 		_part_reflection.uninit();
 
-		for (u32 index = 0; index < _part_button_count; ++index)
-			_part_buttons[index].uninit();
+		for (const part_row_t& row : _part_rows)
+		{
+			if (row.root != NULL_WIDGET)
+				_ui->deallocate_widget(row.root);
+		}
 
-		_part_button_count = 0;
+		_part_rows.resize(0);
+		_part_visual_order.resize(0);
 
-		for (editor_widget_button_t* button : {&_simulate_button, &_reset_button, &_generate_button, &_add_button, &_remove_button, &_mesh_button, &_skeleton_button, &_capsules_button, &_limits_button, &_status})
-			button->uninit();
-
+		editor_tooltip_controller_t::find(*_ui)->clear_tooltip(_generate_button.get_root());
+		_remove_button.uninit();
+		_generate_button.uninit();
+		_add_button.uninit();
 		_reflection.uninit();
+		_selected_part_fold.uninit();
+		_parts_fold.uninit();
+		_ragdoll_fold.uninit();
 		_right_scrollbar.uninit();
 		_world_view.uninit();
 		_split_border.uninit();
 		_ui->deallocate_widget(_left_pane);
-		_ui->deallocate_widget(_right_content);
 		_ui->deallocate_widget(_right_pane);
 		destroy_preview_world();
 
@@ -268,9 +298,18 @@ namespace sfg
 		_part_dropdown_items.resize(0);
 		_part_dropdown_names.resize(0);
 		_fold_states.resize(0);
-		_ragdoll		  = {};
-		_skeleton		  = {};
-		_preview_skeleton = NULL_RESOURCE_HANDLE;
+		_ragdoll			 = {};
+		_skeleton			 = {};
+		_preview_skeleton	 = NULL_RESOURCE_HANDLE;
+		_left_pane			 = NULL_WIDGET;
+		_right_pane			 = NULL_WIDGET;
+		_right_scroll_area	 = NULL_WIDGET;
+		_right_content		 = NULL_WIDGET;
+		_part_list			 = NULL_WIDGET;
+		_footer				 = NULL_WIDGET;
+		_footer_status_label = NULL_WIDGET;
+		_footer_count_label	 = NULL_WIDGET;
+		_hierarchy_focused	 = false;
 
 		editor_panel_t::uninit();
 	}
@@ -341,7 +380,7 @@ namespace sfg
 
 		editor_world_controller_t& controller = editor_world_controller_t::get();
 
-		_world = controller.create_world(init_config, editor_world_camera_type_e::orbit, editor_world_edit_type_e::view_with_debug, on_world_tick, this);
+		_world = controller.create_world(init_config, editor_world_camera_type_e::orbit, editor_world_edit_type_e::ragdoll_editor, on_world_tick, this);
 
 		editor_world_t& editor_world = *controller.get_editor_world(_world);
 		world_t&		world		 = editor_world.get_world();
@@ -416,7 +455,7 @@ namespace sfg
 
 		if (!_ragdoll.is_valid(static_cast<u32>(_skeleton.joints.size())))
 		{
-			_status.set_text("Invalid parts or limits; see log", editor_theme_t::get().color_accent_err);
+			set_status_text("Invalid parts or limits; see log", editor_theme_t::get().color_accent_err);
 			return false;
 		}
 
@@ -429,7 +468,7 @@ namespace sfg
 
 			if (resource_manager_t::get().find_runtime<physical_material_runtime_t>(_ragdoll.physical_material) == nullptr)
 			{
-				_status.set_text("Material could not be loaded", editor_theme_t::get().color_accent_err);
+				set_status_text("Material could not be loaded", editor_theme_t::get().color_accent_err);
 				return false;
 			}
 		}
@@ -441,7 +480,8 @@ namespace sfg
 		if (!_simulating)
 			world.get_component_table<component_ragdoll_t>().remove(_display_entity);
 
-		_status.set_text(_simulating ? "Simulating preview" : "Simulation failed; see log");
+		const editor_theme_t& theme = editor_theme_t::get();
+		set_status_text(_simulating ? "Simulating preview" : "Simulation failed; see log", _simulating ? theme.color_accent_green : theme.color_accent_err);
 		refresh_actions();
 
 		return _simulating;
@@ -525,24 +565,17 @@ namespace sfg
 		world.set_entity_pos_local(_display_entity, vec3f_t::zero);
 		world.set_entity_rot_local(_display_entity, quat_t::identity);
 		_simulating = false;
-		_status.set_text("Reference Pose");
+		set_status_text("Reference Pose", editor_theme_t::get().color_text2);
 		refresh_actions();
 	}
 
 	void editor_panel_ragdoll_viewer_t::refresh_actions()
 	{
-		ui::layout_tree_t&	  tree		   = _ui->get_tree();
-		const editor_theme_t& theme		   = editor_theme_t::get();
-		const bool			  has_skeleton = !_skeleton.joints.empty();
+		ui::layout_tree_t& tree			= _ui->get_tree();
+		const bool		   has_skeleton = !_skeleton.joints.empty();
 
-		for (editor_widget_button_t* button : {&_simulate_button, &_reset_button, &_generate_button, &_add_button, &_remove_button})
-			tree.in(button->get_root()).flags &= ~ui::wf_disabled;
-
-		if (!has_skeleton || _ragdoll.parts.empty() || _simulating)
-			tree.in(_simulate_button.get_root()).flags |= ui::wf_disabled;
-
-		if (!_simulating)
-			tree.in(_reset_button.get_root()).flags |= ui::wf_disabled;
+		tree.in(_generate_button.get_root()).flags &= ~ui::wf_disabled;
+		tree.in(_add_button.get_root()).flags &= ~ui::wf_disabled;
 
 		if (!has_skeleton)
 			tree.in(_generate_button.get_root()).flags |= ui::wf_disabled;
@@ -550,14 +583,46 @@ namespace sfg
 		if (!has_skeleton || _ragdoll.parts.size() >= RAGDOLL_PART_MAX || _ragdoll.parts.size() >= _skeleton.joints.size())
 			tree.in(_add_button.get_root()).flags |= ui::wf_disabled;
 
-		if (_selected_part == UINT32_MAX)
-			tree.in(_remove_button.get_root()).flags |= ui::wf_disabled;
+		_remove_button.set_disabled(_selected_part == UINT32_MAX);
 
-		_mesh_button.set_text("Mesh", _show_mesh ? theme.color_accent1 : theme.color_text1);
-		_skeleton_button.set_text("Skeleton", _show_skeleton ? theme.color_accent1 : theme.color_text1);
-		_capsules_button.set_text("Capsules", _show_capsules ? theme.color_accent1 : theme.color_text1);
-		_limits_button.set_text("Limits", _show_limits ? theme.color_accent1 : theme.color_text1);
+		const editor_world_view_ragdoll_state_t ragdoll_state{
+			.simulate_enabled = has_skeleton && !_ragdoll.parts.empty() && !_simulating,
+			.reset_enabled	  = _simulating,
+			.show_mesh		  = _show_mesh,
+			.show_skeleton	  = _show_skeleton,
+			.show_capsules	  = _show_capsules,
+			.show_limits	  = _show_limits,
+		};
+
+		_world_view.get_toolbars().set_ragdoll_state(ragdoll_state);
+		refresh_footer_count();
 		refresh_title(_asset_name.c_str(), "R: ");
+	}
+
+	void editor_panel_ragdoll_viewer_t::set_status_text(const char* text, const vec4f_t& color)
+	{
+		const editor_theme_t& theme = editor_theme_t::get();
+		_ui->set_widget_text(_footer_status_label, text);
+
+		_ui->get_paint().set_text(_footer_status_label,
+								  _ui->widget_text(_footer_status_label),
+								  _ui->widget_text_len(_footer_status_label),
+								  {.font = theme.font_default, .color = color, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+	}
+
+	void editor_panel_ragdoll_viewer_t::refresh_footer_count()
+	{
+		const editor_theme_t& theme		 = editor_theme_t::get();
+		const u32			  part_count = static_cast<u32>(_ragdoll.parts.size());
+		char				  buf[32]	 = {};
+
+		std::snprintf(buf, sizeof(buf), part_count == 1 ? "%u part" : "%u parts", part_count);
+		_ui->set_widget_text(_footer_count_label, buf);
+
+		_ui->get_paint().set_text(_footer_count_label,
+								  _ui->widget_text(_footer_count_label),
+								  _ui->widget_text_len(_footer_count_label),
+								  {.font = theme.font_default, .color = theme.color_text2, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 	}
 
 	void editor_panel_ragdoll_viewer_t::finish_edit()
@@ -570,22 +635,151 @@ namespace sfg
 		_refresh_pending = true;
 	}
 
-	void editor_panel_ragdoll_viewer_t::on_part_selected(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data)
+	void editor_panel_ragdoll_viewer_t::remove_selected_part()
+	{
+		if (_selected_part == UINT32_MAX || _selected_part >= _ragdoll.parts.size())
+			return;
+
+		reset_simulation();
+		on_edit_begin(this);
+
+		if (!_edit_active)
+			return;
+
+		_part_reflection.set_reflection({});
+
+		const u32 removed = _selected_part;
+		const u32 parent  = _ragdoll.parts[removed].parent_part_index;
+		_ragdoll.parts.erase(_ragdoll.parts.begin() + removed);
+
+		for (u32 index = 0; index < _ragdoll.parts.size(); ++index)
+		{
+			ragdoll_part_def_t& part = _ragdoll.parts[index];
+
+			if (index == 0)
+				part.parent_part_index = RAGDOLL_PART_NO_PARENT;
+			else if (part.parent_part_index == removed)
+				part.parent_part_index = removed == 0 ? 0 : parent;
+			else if (part.parent_part_index > removed)
+				--part.parent_part_index;
+		}
+
+		_selected_part = _ragdoll.parts.empty() ? UINT32_MAX : math::min(removed, static_cast<u32>(_ragdoll.parts.size() - 1));
+		refresh_actions();
+		finish_edit();
+	}
+
+	void editor_panel_ragdoll_viewer_t::on_remove_pressed(bool toggled, void* user_data)
+	{
+		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
+		panel.finish_edit();
+		panel.remove_selected_part();
+	}
+
+	void editor_panel_ragdoll_viewer_t::on_simulate_pressed(void* user_data)
+	{
+		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
+		panel.finish_edit();
+		panel.start_simulation();
+	}
+
+	void editor_panel_ragdoll_viewer_t::on_reset_pressed(void* user_data)
+	{
+		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
+		panel.finish_edit();
+		panel.reset_simulation();
+	}
+
+	void editor_panel_ragdoll_viewer_t::on_mesh_toggled(bool enabled, void* user_data)
+	{
+		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
+		panel._show_mesh					 = enabled;
+		panel.refresh_scene();
+		panel.refresh_actions();
+	}
+
+	void editor_panel_ragdoll_viewer_t::on_skeleton_toggled(bool enabled, void* user_data)
+	{
+		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
+		panel._show_skeleton				 = enabled;
+		panel.refresh_actions();
+	}
+
+	void editor_panel_ragdoll_viewer_t::on_capsules_toggled(bool enabled, void* user_data)
+	{
+		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
+		panel._show_capsules				 = enabled;
+		panel.refresh_actions();
+	}
+
+	void editor_panel_ragdoll_viewer_t::on_limits_toggled(bool enabled, void* user_data)
+	{
+		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
+		panel._show_limits					 = enabled;
+		panel.refresh_actions();
+	}
+
+	void editor_panel_ragdoll_viewer_t::on_part_row_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data)
 	{
 		if (button != ui::mouse_button_e::left)
 			return;
 
 		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
-		router.set_focus(panel._root, false);
-		panel.finish_edit();
+		const ui::layout_tree_t&	   tree	 = panel._ui->get_tree();
 
-		for (u32 index = 0; index < panel._part_button_count; ++index)
+		for (u32 index = 0; index < panel._part_rows.size(); ++index)
 		{
-			if (panel._part_buttons[index].get_root() == id)
-				panel._selected_part = index;
-		}
+			const part_row_t& row = panel._part_rows[index];
 
-		panel._refresh_pending = true;
+			if (row.root != id)
+				continue;
+
+			const ui::layout_out_t& icon_out = tree.out(row.fold_icon);
+
+			if (row.first_child != RAGDOLL_PART_NO_PARENT && pos.x >= icon_out.pos.x && pos.x <= icon_out.pos.x + icon_out.size.x)
+			{
+				panel.toggle_part_fold(index);
+				return;
+			}
+
+			router.set_focus(row.root, false);
+			panel.finish_edit();
+			panel._selected_part   = index;
+			panel._refresh_pending = true;
+			panel.refresh_part_backgrounds();
+			return;
+		}
+	}
+
+	void editor_panel_ragdoll_viewer_t::on_part_row_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data)
+	{
+		if (button != ui::mouse_button_e::left)
+			return;
+
+		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
+
+		for (u32 index = 0; index < panel._part_rows.size(); ++index)
+		{
+			if (panel._part_rows[index].root != id)
+				continue;
+
+			panel.toggle_part_fold(index);
+			return;
+		}
+	}
+
+	void editor_panel_ragdoll_viewer_t::on_part_row_focus_gain(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data)
+	{
+		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
+		panel._hierarchy_focused			 = true;
+		panel.refresh_part_backgrounds();
+	}
+
+	void editor_panel_ragdoll_viewer_t::on_part_row_focus_lose(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data)
+	{
+		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
+		panel._hierarchy_focused			 = false;
+		panel.refresh_part_backgrounds();
 	}
 
 	void editor_panel_ragdoll_viewer_t::on_action(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data)
@@ -596,37 +790,6 @@ namespace sfg
 		editor_panel_ragdoll_viewer_t& panel = *static_cast<editor_panel_ragdoll_viewer_t*>(user_data);
 		router.set_focus(panel._root, false);
 		panel.finish_edit();
-
-		if (id == panel._reset_button.get_root())
-		{
-			panel.reset_simulation();
-			return;
-		}
-
-		if (id == panel._simulate_button.get_root())
-		{
-			panel.start_simulation();
-			return;
-		}
-
-		if (id == panel._mesh_button.get_root() || id == panel._skeleton_button.get_root() || id == panel._capsules_button.get_root() || id == panel._limits_button.get_root())
-		{
-			if (id == panel._mesh_button.get_root())
-			{
-				panel._show_mesh = !panel._show_mesh;
-				panel.refresh_scene();
-			}
-			else if (id == panel._skeleton_button.get_root())
-				panel._show_skeleton = !panel._show_skeleton;
-			else if (id == panel._capsules_button.get_root())
-				panel._show_capsules = !panel._show_capsules;
-			else
-				panel._show_limits = !panel._show_limits;
-
-			panel.refresh_actions();
-			return;
-		}
-
 		panel.reset_simulation();
 		on_edit_begin(&panel);
 
@@ -638,7 +801,7 @@ namespace sfg
 		if (id == panel._generate_button.get_root())
 		{
 			if (!editor_ragdoll_util_t::generate(panel._skeleton, panel._ragdoll))
-				panel._status.set_text("Generation failed; see log", editor_theme_t::get().color_accent_err);
+				panel.set_status_text("Generation failed; see log", editor_theme_t::get().color_accent_err);
 
 			panel._selected_part = panel._ragdoll.parts.empty() ? UINT32_MAX : 0;
 		}
@@ -655,26 +818,6 @@ namespace sfg
 				panel._selected_part = static_cast<u32>(panel._ragdoll.parts.size() - 1);
 				break;
 			}
-		}
-		else if (id == panel._remove_button.get_root())
-		{
-			const u32 removed = panel._selected_part;
-			const u32 parent  = panel._ragdoll.parts[removed].parent_part_index;
-			panel._ragdoll.parts.erase(panel._ragdoll.parts.begin() + removed);
-
-			for (u32 index = 0; index < panel._ragdoll.parts.size(); ++index)
-			{
-				ragdoll_part_def_t& part = panel._ragdoll.parts[index];
-
-				if (index == 0)
-					part.parent_part_index = RAGDOLL_PART_NO_PARENT;
-				else if (part.parent_part_index == removed)
-					part.parent_part_index = removed == 0 ? 0 : parent;
-				else if (part.parent_part_index > removed)
-					--part.parent_part_index;
-			}
-
-			panel._selected_part = panel._ragdoll.parts.empty() ? UINT32_MAX : math::min(removed, static_cast<u32>(panel._ragdoll.parts.size() - 1));
 		}
 
 		panel.refresh_actions();
@@ -763,30 +906,17 @@ namespace sfg
 		if (_selected_part >= _ragdoll.parts.size())
 			_selected_part = _ragdoll.parts.empty() ? UINT32_MAX : 0;
 
-		for (u32 index = 0; index < _part_button_count; ++index)
-			_part_buttons[index].uninit();
-
-		_part_button_count							= static_cast<u32>(_ragdoll.parts.size());
-		const editor_theme_t& theme					= editor_theme_t::get();
-		_ui->get_tree().in(_part_list).size_value.y = static_cast<f32>(math::max(1u, math::min(_part_button_count, 7u))) * (theme.item_height + theme.item_spacing);
+		const u32 part_count = static_cast<u32>(_ragdoll.parts.size());
 		_part_dropdown_names.resize(0);
-		_part_dropdown_names.reserve(_part_button_count);
+		_part_dropdown_names.reserve(part_count);
 
-		for (u32 index = 0; index < _part_button_count; ++index)
+		for (u32 index = 0; index < part_count; ++index)
 		{
 			const ragdoll_part_def_t& part = _ragdoll.parts[index];
 			_part_dropdown_names.push_back(part.joint_index < _skeleton.joints.size() ? _skeleton.joints[part.joint_index].name : "Unassigned Joint");
-			_part_buttons[index].init(*_ui, _part_list, {.text = _part_dropdown_names.back().c_str(), .elevate_draw_order = true});
-
-			const ui::widget_id_t button = _part_buttons[index].get_root();
-			ui::layout_in_t&	  layout = _ui->get_tree().in(button);
-			layout.size_mode_x			 = ui::axis_mode_e::parent_relative;
-			layout.size_value.x			 = 1.0f;
-
-			const vec4f_t color = index == _selected_part ? theme.color_accent1 : theme.color_panel;
-			_ui->get_paint().set_rect(button, {.fill_color_a = color, .fill_color_b = color, .rounding = theme.item_rounding, .rounding_segs = 4});
-			_ui->get_input().set_listener(button, {.on_click = on_part_selected, .user_data = this});
 		}
+
+		refresh_part_hierarchy();
 
 		void*							object	   = &_ragdoll;
 		const sid_t						excluded[] = {"parts"_hs};
@@ -810,7 +940,235 @@ namespace sfg
 			.dropdown_items_user_data = this,
 			.block_edits			  = _ragdoll_guid == NULL_SID,
 		});
+
 		refresh_actions();
+	}
+
+	void editor_panel_ragdoll_viewer_t::refresh_part_hierarchy()
+	{
+		frame_vector_t<u8> expanded = {};
+		expanded.reserve(_part_rows.size());
+
+		for (const part_row_t& row : _part_rows)
+		{
+			expanded.push_back(row.expanded ? 1u : 0u);
+
+			if (row.root != NULL_WIDGET)
+				_ui->deallocate_widget(row.root);
+		}
+
+		_part_visual_order.resize(0);
+		_part_rows.resize(0);
+
+		const u32 part_count = static_cast<u32>(_ragdoll.parts.size());
+
+		if (part_count == 0)
+			return;
+
+		_part_rows.resize(part_count);
+		_part_visual_order.reserve(part_count);
+
+		for (u32 index = part_count; index != 0; --index)
+		{
+			const u32	part_index	 = index - 1;
+			part_row_t& row			 = _part_rows[part_index];
+			const u32	parent_index = _ragdoll.parts[part_index].parent_part_index;
+			row.expanded			 = part_index >= expanded.size() || expanded[part_index] != 0;
+
+			if (parent_index == RAGDOLL_PART_NO_PARENT || parent_index >= part_count || parent_index == part_index)
+				continue;
+
+			row.next_sibling					 = _part_rows[parent_index].first_child;
+			_part_rows[parent_index].first_child = part_index;
+		}
+
+		frame_vector_t<u32> pending = {};
+		pending.reserve(part_count);
+
+		for (u32 index = part_count; index != 0; --index)
+		{
+			const u32 part_index   = index - 1;
+			const u32 parent_index = _ragdoll.parts[part_index].parent_part_index;
+
+			if (parent_index == RAGDOLL_PART_NO_PARENT || parent_index >= part_count || parent_index == part_index)
+				pending.push_back(part_index);
+		}
+
+		while (!pending.empty())
+		{
+			const u32 part_index = pending.back();
+			pending.pop_back();
+			_part_visual_order.push_back(part_index);
+			create_part_row(part_index);
+
+			frame_vector_t<u32> children = {};
+
+			for (u32 child = _part_rows[part_index].first_child; child != RAGDOLL_PART_NO_PARENT; child = _part_rows[child].next_sibling)
+			{
+				_part_rows[child].depth = _part_rows[part_index].depth + 1;
+				children.push_back(child);
+			}
+
+			for (u32 i = static_cast<u32>(children.size()); i != 0; --i)
+				pending.push_back(children[i - 1]);
+		}
+
+		refresh_part_visibility();
+	}
+
+	void editor_panel_ragdoll_viewer_t::create_part_row(u32 part_index)
+	{
+		ui::layout_tree_t&	  tree	= _ui->get_tree();
+		ui::paint_layer_t&	  paint = _ui->get_paint();
+		const editor_theme_t& theme = editor_theme_t::get();
+		part_row_t&			  row	= _part_rows[part_index];
+
+		row.root = _ui->allocate_widget();
+		_ui->set_widget_debug_name(row.root, "ragdoll_part_row");
+		tree.attach(_part_list, row.root);
+		tree.draw_order(row.root) = tree.draw_order_const(_part_list) + 1;
+
+		ui::layout_in_t& row_in = tree.in(row.root);
+		row_in.flags |= ui::wf_input | ui::wf_focusable;
+		row_in.size_mode_x	 = ui::axis_mode_e::parent_relative;
+		row_in.size_mode_y	 = ui::axis_mode_e::fixed;
+		row_in.size_value	 = {1.0f, theme.item_height};
+		row_in.flow			 = ui::flow_e::row;
+		row_in.child_spacing = theme.item_spacing * 0.5f;
+		row_in.child_margins = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal + static_cast<f32>(row.depth) * theme.indent_horizontal * 2.0f};
+
+		const ui::listener_bundle_t row_listener{
+			.on_click		 = on_part_row_clicked,
+			.on_double_click = on_part_row_double_clicked,
+			.on_focus_gain	 = on_part_row_focus_gain,
+			.on_focus_lose	 = on_part_row_focus_lose,
+			.user_data		 = this,
+		};
+
+		_ui->get_input().set_listener(row.root, row_listener);
+		update_part_row_background(part_index);
+
+		row.fold_icon = _ui->allocate_widget();
+		_ui->set_widget_debug_name(row.fold_icon, "ragdoll_part_fold");
+		tree.attach(row.root, row.fold_icon);
+
+		ui::layout_in_t& icon_in = tree.in(row.fold_icon);
+		icon_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+		icon_in.pos_value.y		 = 0.5f;
+		icon_in.anchor_y		 = ui::anchor_e::center;
+		icon_in.size_mode_x		 = ui::axis_mode_e::fixed;
+		icon_in.size_mode_y		 = ui::axis_mode_e::fixed;
+		icon_in.size_value		 = {theme.item_height, theme.item_height};
+
+		row.fold_icon_text = _ui->allocate_widget();
+		_ui->set_widget_debug_name(row.fold_icon_text, "ragdoll_part_fold_icon");
+		tree.attach(row.fold_icon, row.fold_icon_text);
+		tree.draw_order(row.fold_icon_text) = tree.draw_order_const(row.root) + 1;
+
+		ui::layout_in_t& icon_text_in = tree.in(row.fold_icon_text);
+		icon_text_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
+		icon_text_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+		icon_text_in.pos_value		  = {0.5f, 0.5f};
+		icon_text_in.anchor_x		  = ui::anchor_e::center;
+		icon_text_in.anchor_y		  = ui::anchor_e::center;
+		icon_text_in.size_mode_x	  = ui::axis_mode_e::fixed;
+		icon_text_in.size_mode_y	  = ui::axis_mode_e::fixed;
+
+		editor_misc_widgets_t::set_tree_fold_icon(*_ui, row.fold_icon_text, row.first_child != RAGDOLL_PART_NO_PARENT, row.expanded, theme.color_text1);
+
+		row.label = _ui->allocate_widget();
+		_ui->set_widget_debug_name(row.label, "ragdoll_part_name");
+		tree.attach(row.root, row.label);
+		tree.draw_order(row.label) = tree.draw_order_const(row.root) + 1;
+
+		ui::layout_in_t& label_in = tree.in(row.label);
+		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+		label_in.pos_value.y	  = 0.5f;
+		label_in.anchor_y		  = ui::anchor_e::center;
+		label_in.size_mode_x	  = ui::axis_mode_e::fill;
+		label_in.size_mode_y	  = ui::axis_mode_e::fixed;
+
+		const char* label = _part_dropdown_names[part_index].c_str();
+		_ui->set_widget_text(row.label, label[0] == '\0' ? "Unnamed Joint" : label);
+
+		paint.set_text(row.label,
+					   _ui->widget_text(row.label),
+					   _ui->widget_text_len(row.label),
+					   {
+						   .font		= theme.font_default,
+						   .color		= theme.color_text0,
+						   .point_size	= theme.text_default_px_size,
+						   .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
+					   });
+	}
+
+	void editor_panel_ragdoll_viewer_t::refresh_part_visibility()
+	{
+		ui::layout_tree_t& tree			 = _ui->get_tree();
+		const u32		   part_count	 = static_cast<u32>(_part_rows.size());
+		u32				   visible_index = 0;
+
+		for (const u32 part_index : _part_visual_order)
+		{
+			part_row_t& row		= _part_rows[part_index];
+			bool		visible = true;
+			u32			parent	= _ragdoll.parts[part_index].parent_part_index;
+
+			while (parent != RAGDOLL_PART_NO_PARENT && parent < part_count)
+			{
+				if (!_part_rows[parent].expanded)
+				{
+					visible = false;
+					break;
+				}
+
+				const u32 next_parent = _ragdoll.parts[parent].parent_part_index;
+
+				if (next_parent == parent)
+					break;
+
+				parent = next_parent;
+			}
+
+			tree.set_visible(row.root, visible, true);
+
+			if (visible)
+			{
+				row.is_alt = (visible_index & 1u) != 0u;
+				++visible_index;
+				update_part_row_background(part_index);
+			}
+		}
+	}
+
+	void editor_panel_ragdoll_viewer_t::refresh_part_backgrounds()
+	{
+		for (u32 i = 0; i < _part_rows.size(); ++i)
+			update_part_row_background(i);
+	}
+
+	void editor_panel_ragdoll_viewer_t::update_part_row_background(u32 part_index)
+	{
+		const part_row_t&		row		 = _part_rows[part_index];
+		const bool				selected = part_index == _selected_part;
+		editor_tree_row_style_e style	 = row.is_alt ? editor_tree_row_style_e::odd : editor_tree_row_style_e::even;
+
+		if (selected)
+			style = _hierarchy_focused ? editor_tree_row_style_e::selected_focused : editor_tree_row_style_e::selected_unfocused;
+
+		editor_misc_widgets_t::set_tree_row_background(*_ui, row.root, style);
+	}
+
+	void editor_panel_ragdoll_viewer_t::toggle_part_fold(u32 part_index)
+	{
+		part_row_t& row = _part_rows[part_index];
+
+		if (row.first_child == RAGDOLL_PART_NO_PARENT)
+			return;
+
+		row.expanded = !row.expanded;
+		editor_misc_widgets_t::set_tree_fold_icon(*_ui, row.fold_icon_text, true, row.expanded, editor_theme_t::get().color_text1);
+		refresh_part_visibility();
 	}
 
 	void editor_panel_ragdoll_viewer_t::apply_pane_split()

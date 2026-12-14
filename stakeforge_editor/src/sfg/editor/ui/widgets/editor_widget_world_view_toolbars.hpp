@@ -33,6 +33,27 @@ namespace sfg
 	enum class editor_transform_control_type_e : u8;
 	enum class editor_world_view_e : u8;
 
+	struct editor_world_view_ragdoll_callbacks_t
+	{
+		void (*on_simulate)(void* user_data)					   = nullptr;
+		void (*on_reset)(void* user_data)						   = nullptr;
+		void (*on_mesh_toggled)(bool enabled, void* user_data)	   = nullptr;
+		void (*on_skeleton_toggled)(bool enabled, void* user_data) = nullptr;
+		void (*on_capsules_toggled)(bool enabled, void* user_data) = nullptr;
+		void (*on_limits_toggled)(bool enabled, void* user_data)   = nullptr;
+		void* user_data											   = nullptr;
+	};
+
+	struct editor_world_view_ragdoll_state_t
+	{
+		bool simulate_enabled = false;
+		bool reset_enabled	  = false;
+		bool show_mesh		  = true;
+		bool show_skeleton	  = false;
+		bool show_capsules	  = true;
+		bool show_limits	  = true;
+	};
+
 	class SFG_EDITOR_API editor_widget_world_view_toolbars_t final
 	{
 	public:
@@ -53,6 +74,8 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		void set_edit_world(editor_world_handle_t world, editor_world_edit_type_e edit_type);
+		void set_ragdoll_callbacks(const editor_world_view_ragdoll_callbacks_t& callbacks);
+		void set_ragdoll_state(const editor_world_view_ragdoll_state_t& state);
 		void set_transform_control_type(editor_transform_control_type_e type);
 		void toggle_transform_locality();
 		void toggle_transform_snapping();
@@ -95,30 +118,45 @@ namespace sfg
 		static void on_bounding_boxes_toggled(bool toggled, void* user_data);
 		static void on_physics_debug_toggled(bool toggled, void* user_data);
 		static void on_perf_metrics_toggled(bool toggled, void* user_data);
+		static void on_ragdoll_simulate_pressed(bool toggled, void* user_data);
+		static void on_ragdoll_reset_pressed(bool toggled, void* user_data);
+		static void on_ragdoll_mesh_toggled(bool toggled, void* user_data);
+		static void on_ragdoll_skeleton_toggled(bool toggled, void* user_data);
+		static void on_ragdoll_capsules_toggled(bool toggled, void* user_data);
+		static void on_ragdoll_limits_toggled(bool toggled, void* user_data);
 
 	private:
-		editor_popup_world_view_settings_t _settings_popup			 = {};
-		editor_icon_button_t			   _transform_buttons[3]	 = {};
-		editor_icon_button_t			   _shading_buttons[2]		 = {};
-		editor_icon_button_t			   _settings_button			 = {};
-		editor_icon_button_t			   _perf_metrics_button		 = {};
-		editor_icon_button_t			   _locality_button			 = {};
-		editor_icon_button_t			   _snapping_button			 = {};
-		editor_icon_button_t			   _grid_button				 = {};
-		editor_icon_button_t			   _bounding_boxes_button	 = {};
-		editor_icon_button_t			   _physics_debug_button	 = {};
-		transform_button_data_t			   _transform_button_data[3] = {};
-		shading_button_data_t			   _shading_button_data[2]	 = {};
-		ui::ui_context*					   _ui						 = nullptr;
-		editor_world_handle_t			   _edit_world				 = {};
-		ui::widget_id_t					   _root					 = NULL_WIDGET;
-		ui::widget_id_t					   _bar						 = NULL_WIDGET;
-		ui::widget_id_t					   _left_group				 = NULL_WIDGET;
-		ui::widget_id_t					   _right_group				 = NULL_WIDGET;
-		ui::widget_id_t					   _transform_divider		 = NULL_WIDGET;
-		ui::widget_id_t					   _controls_divider		 = NULL_WIDGET;
-		ui::widget_id_t					   _shading_divider			 = NULL_WIDGET;
-		ui::widget_id_t					   _bottom_divider			 = NULL_WIDGET;
-		editor_world_edit_type_e		   _edit_type				 = editor_world_edit_type_e::full_control;
+		editor_popup_world_view_settings_t	  _settings_popup			= {};
+		editor_icon_button_t				  _transform_buttons[3]		= {};
+		editor_icon_button_t				  _shading_buttons[2]		= {};
+		editor_icon_button_t				  _settings_button			= {};
+		editor_icon_button_t				  _perf_metrics_button		= {};
+		editor_icon_button_t				  _locality_button			= {};
+		editor_icon_button_t				  _snapping_button			= {};
+		editor_icon_button_t				  _grid_button				= {};
+		editor_icon_button_t				  _bounding_boxes_button	= {};
+		editor_icon_button_t				  _physics_debug_button		= {};
+		editor_icon_button_t				  _ragdoll_simulate_button	= {};
+		editor_icon_button_t				  _ragdoll_reset_button		= {};
+		editor_icon_button_t				  _ragdoll_mesh_button		= {};
+		editor_icon_button_t				  _ragdoll_skeleton_button	= {};
+		editor_icon_button_t				  _ragdoll_capsules_button	= {};
+		editor_icon_button_t				  _ragdoll_limits_button	= {};
+		editor_world_view_ragdoll_callbacks_t _ragdoll_callbacks		= {};
+		transform_button_data_t				  _transform_button_data[3] = {};
+		shading_button_data_t				  _shading_button_data[2]	= {};
+		ui::ui_context*						  _ui						= nullptr;
+		editor_world_handle_t				  _edit_world				= {};
+		ui::widget_id_t						  _root						= NULL_WIDGET;
+		ui::widget_id_t						  _bar						= NULL_WIDGET;
+		ui::widget_id_t						  _left_group				= NULL_WIDGET;
+		ui::widget_id_t						  _right_group				= NULL_WIDGET;
+		ui::widget_id_t						  _transform_divider		= NULL_WIDGET;
+		ui::widget_id_t						  _controls_divider			= NULL_WIDGET;
+		ui::widget_id_t						  _shading_divider			= NULL_WIDGET;
+		ui::widget_id_t						  _ragdoll_sim_divider		= NULL_WIDGET;
+		ui::widget_id_t						  _ragdoll_debug_divider	= NULL_WIDGET;
+		ui::widget_id_t						  _bottom_divider			= NULL_WIDGET;
+		editor_world_edit_type_e			  _edit_type				= editor_world_edit_type_e::full_control;
 	};
 }

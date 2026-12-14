@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
+#include "editor/ui/panels/editor_theme.hpp"
 #include <sfg/core/runtime/ui/ui_context.hpp>
 
 namespace sfg
@@ -84,5 +85,28 @@ namespace sfg
 		rect.gradient			 = gradient;
 		paint.set_rect(id, rect);
 		return id;
+	}
+
+	ui::widget_id_t editor_dividers_t::add_rail_divider(ui::ui_context& ui, ui::widget_id_t parent, const char* debug_name, f32 width, f32 height)
+	{
+		ui::layout_tree_t&	  tree	= ui.get_tree();
+		const editor_theme_t& theme = editor_theme_t::get();
+
+		const ui::widget_id_t wrap = ui.allocate_widget();
+		ui.set_widget_debug_name(wrap, debug_name);
+		tree.attach(parent, wrap);
+
+		ui::layout_in_t& wrap_in = tree.in(wrap);
+		wrap_in.size_mode_x		 = ui::axis_mode_e::fixed;
+		wrap_in.size_mode_y		 = ui::axis_mode_e::parent_relative;
+		wrap_in.size_value		 = {width, 1.0f};
+
+		const ui::widget_id_t line = add_divider_ver(ui, wrap, theme.divider_thickness, height, theme.color_outline_light, theme.color_outline_light, ui::vg_gradient_e::none);
+		ui::layout_in_t&	  in   = tree.in(line);
+		in.pos_mode_x			   = ui::pos_mode_e::relative_in_parent;
+		in.pos_value.x			   = 0.5f;
+		in.anchor_x				   = ui::anchor_e::center;
+
+		return wrap;
 	}
 }

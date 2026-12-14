@@ -84,6 +84,7 @@ namespace sfg
 
 		void switch_mode(editor_app_mode_e mode);
 		void request_switch_mode(editor_app_mode_e mode);
+		void request_switch_project(const char* path);
 		void set_debug_mode(bool enabled);
 		void set_text_subpixel_enabled(bool enabled);
 		void create_payload(const char* text, editor_payload_type_e type, void* user_ptr, vec2u16_t size_value = {});
@@ -133,6 +134,7 @@ namespace sfg
 		editor_modal_progress_bar_t	   _debug_progress_modal;
 		editor_work_status_t		   _splash_work_status = {};
 		string_t					   _splash_displayed_progress_text;
+		string_t					   _pending_project_path	  = {};
 		u64							   _tick_count				  = 0;
 		i64							   _last_tick_us			  = 0;
 		f32							   _debug_modal_progress	  = 0.0f;

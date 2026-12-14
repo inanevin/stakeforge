@@ -225,24 +225,15 @@ namespace sfg
 		top_row_in.child_margins	= {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
 
 		editor_icon_button_config_t toolbar_button_config = {};
-		toolbar_button_config.frame_color				  = {0.0f, 0.0f, 0.0f, 0.0f};
-		toolbar_button_config.outline_color				  = vec4f_t::zero;
-		toolbar_button_config.toggled_frame_color		  = theme.color_frame;
-		toolbar_button_config.toggled_outline_color		  = theme.color_outline_light;
-		toolbar_button_config.hover_color				  = theme.color_panel_light;
-		toolbar_button_config.toggled_hover_color		  = theme.color_panel_light;
-		toolbar_button_config.press_color				  = theme.color_frame;
-		toolbar_button_config.icon_color				  = theme.color_text0;
-		toolbar_button_config.disabled_color			  = theme.color_text_disabled;
+		toolbar_button_config.style						  = editor_icon_button_style_e::rail;
 		toolbar_button_config.size						  = theme.item_height;
-		toolbar_button_config.icon_size					  = theme.text_default_px_size;
-		toolbar_button_config.rounding					  = theme.item_rounding;
+		toolbar_button_config.icon_size					  = theme.icon_default_px_size;
 		toolbar_button_config.user_data					  = this;
 
 		editor_icon_button_config_t folder_favourites_only_config = toolbar_button_config;
+		folder_favourites_only_config.style						  = editor_icon_button_style_e::rail_toggle;
 		folder_favourites_only_config.icon						  = ICON_STAR;
 		folder_favourites_only_config.toggled_icon				  = ICON_STAR;
-		folder_favourites_only_config.icon_color				  = theme.color_accent1;
 		folder_favourites_only_config.tooltip					  = "Show Only Favourite Folders";
 		folder_favourites_only_config.toggle_enabled			  = true;
 		folder_favourites_only_config.toggled					  = _folder_favourites_only;
@@ -438,6 +429,7 @@ namespace sfg
 		controls_in.size_value		 = {theme.item_width * 2.0f + theme.item_height * 2.0f + theme.item_spacing * 3.0f, theme.item_height};
 
 		editor_icon_button_config_t show_file_assets_config = toolbar_button_config;
+		show_file_assets_config.style						= editor_icon_button_style_e::rail_toggle;
 		show_file_assets_config.icon						= ICON_FILE;
 		show_file_assets_config.toggled_icon				= ICON_FILE;
 		show_file_assets_config.tooltip						= "Show Source Files";
@@ -447,9 +439,9 @@ namespace sfg
 		_show_file_assets_button.init(ui, _body_pane_controls, show_file_assets_config);
 
 		editor_icon_button_config_t asset_favourites_only_config = toolbar_button_config;
+		asset_favourites_only_config.style						 = editor_icon_button_style_e::rail_toggle;
 		asset_favourites_only_config.icon						 = ICON_STAR;
 		asset_favourites_only_config.toggled_icon				 = ICON_STAR;
-		asset_favourites_only_config.icon_color					 = theme.color_accent1;
 		asset_favourites_only_config.tooltip					 = "Show Only Favourites";
 		asset_favourites_only_config.toggle_enabled				 = true;
 		asset_favourites_only_config.toggled					 = _asset_favourites_only;

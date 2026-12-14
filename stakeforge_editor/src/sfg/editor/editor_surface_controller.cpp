@@ -95,14 +95,9 @@ namespace sfg
 			return false;
 		}
 
-		void on_project_ready(void* user_data)
+		void on_project_selected(const char* path, void* user_data)
 		{
-			editor_app_t& app = *static_cast<editor_app_t*>(user_data);
-
-			editor_settings_t::get().last_project_path = editor_project_t::get()._runtime.path;
-			editor_settings_t::get().save();
-			engine_runtime_t::get().get_resource_file_system().set_mode_directory(editor_project_t::get()._runtime.path.c_str(), editor_directories_t::get_editor_resource_cache().c_str());
-			app.request_switch_mode(editor_app_mode_e::splash);
+			static_cast<editor_app_t*>(user_data)->request_switch_project(path);
 		}
 	}
 
@@ -462,7 +457,7 @@ namespace sfg
 		else if (surface.type == editor_surface_type_e::project_creator)
 		{
 			surface.project_creator = make_unique<editor_widget_project_creator_t>();
-			surface.project_creator->init(*surface.ui, surface.content_root, {.on_project_ready = on_project_ready, .user_data = &editor_app_t::get()});
+			surface.project_creator->init(*surface.ui, surface.content_root, {.on_project_selected = on_project_selected, .user_data = &editor_app_t::get()});
 		}
 
 		surface.swapchain	   = _renderer->create_swapchain(surface.runtime->window_handle, surface.runtime->platform_handle, surface.runtime->monitor_info.dpi_scale, surface.runtime->size, surface.ui.get());

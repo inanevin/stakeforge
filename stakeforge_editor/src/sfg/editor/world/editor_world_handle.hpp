@@ -39,6 +39,7 @@ namespace sfg
 	{
 		view_only,
 		view_with_debug,
+		ragdoll_editor,
 		full_control,
 	};
 }

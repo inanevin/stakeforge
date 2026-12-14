@@ -723,7 +723,7 @@ namespace sfg
 					   {
 						   .fill_color_a	  = theme.color_frame_light,
 						   .fill_color_b	  = theme.color_frame_light,
-						   .outline_color	  = theme.color_badge_accent_border,
+						   .outline_color	  = theme.color_accent1_subtle_hover,
 						   .rounding		  = theme.item_rounding,
 						   .outline_thickness = theme.outline_thickness,
 						   .rounding_segs	  = 4,

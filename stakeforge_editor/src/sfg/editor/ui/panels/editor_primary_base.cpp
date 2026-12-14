@@ -25,10 +25,12 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/editor_action_menu_common.hpp"
 #include "editor/ui/editor_entity_create_menu.hpp"
+#include "editor/ui/editor_modal_controller.hpp"
 #include "editor/commands/editor_commands_world_view.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
+#include "editor/ui/widgets/editor_widget_project_creator.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_draws.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
@@ -272,7 +274,7 @@ namespace sfg
 
 				break;
 			case editor_file_menu_commands_e::project_switch:
-				editor_app_t::get().request_switch_mode(editor_app_mode_e::project_creator);
+				static_cast<editor_primary_base_t*>(user_data)->show_project_switcher();
 				break;
 			case editor_file_menu_commands_e::project_settings:
 				editor_surface_controller_t::get().show_panel(EDITOR_PANEL_TYPE_PROJECT_SETTINGS);
@@ -623,6 +625,7 @@ namespace sfg
 	void editor_primary_base_t::uninit()
 	{
 		_about.close();
+		close_project_switcher();
 
 		_dock_widget.uninit();
 		_main_toolbar.uninit();
@@ -648,6 +651,68 @@ namespace sfg
 	void editor_primary_base_t::show_about()
 	{
 		_about.open(*_ui, "Version " SFG_EDITOR_VERSION_TEXT, "Build " SFG_BUILD);
+	}
+
+	void editor_primary_base_t::show_project_switcher()
+	{
+		close_project_switcher();
+
+		const editor_modal_content_desc_t content{
+			.init	   = init_project_switcher_content,
+			.uninit	   = uninit_project_switcher_content,
+			.user_data = this,
+			.frameless = true,
+		};
+
+		editor_modal_controller_t::find(*_ui)->request_modal("", "", false, nullptr, 0, &content);
+	}
+
+	void editor_primary_base_t::close_project_switcher()
+	{
+		if (_project_switcher != nullptr)
+			editor_modal_controller_t::find(*_ui)->close_modal();
+	}
+
+	void editor_primary_base_t::init_project_switcher_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	{
+		constexpr vec2f_t	   MODAL_SIZE = {780.0f, 520.0f};
+		editor_primary_base_t& primary	  = *static_cast<editor_primary_base_t*>(user_data);
+
+		primary._project_switcher = new editor_widget_project_creator_t();
+
+		primary._project_switcher->init(ui,
+										parent,
+										{
+											.on_project_selected = on_project_switcher_selected,
+											.on_cancel			 = on_project_switcher_cancel,
+											.user_data			 = &primary,
+											.fixed_size			 = MODAL_SIZE,
+										});
+	}
+
+	void editor_primary_base_t::uninit_project_switcher_content(void* user_data)
+	{
+		editor_primary_base_t& primary = *static_cast<editor_primary_base_t*>(user_data);
+
+		if (primary._project_switcher != nullptr)
+		{
+			primary._project_switcher->uninit();
+			delete primary._project_switcher;
+			primary._project_switcher = nullptr;
+		}
+	}
+
+	void editor_primary_base_t::on_project_switcher_selected(const char* path, void* user_data)
+	{
+		const string_t target_path = path != nullptr ? path : "";
+
+		static_cast<editor_primary_base_t*>(user_data)->close_project_switcher();
+		editor_app_t::get().request_switch_project(target_path.c_str());
+	}
+
+	void editor_primary_base_t::on_project_switcher_cancel(void* user_data)
+	{
+		static_cast<editor_primary_base_t*>(user_data)->close_project_switcher();
 	}
 
 	void editor_primary_base_t::set_current_project_name(const char* name)

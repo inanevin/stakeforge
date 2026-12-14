@@ -227,10 +227,11 @@ namespace sfg
 		for (u32 i = 0; i < MAX_BUTTONS; ++i)
 			_buttons[i] = i < button_count ? buttons[i] : editor_modal_button_desc_t{};
 
-		const size_t title_len		  = strlen(title);
+		const char*	 title_text		  = title != nullptr ? title : "";
+		const size_t title_len		  = strlen(title_text);
 		const u32	 stored_title_len = title_len > MODAL_TITLE_TEXT_CAPACITY ? MODAL_TITLE_TEXT_CAPACITY : static_cast<u32>(title_len);
 
-		_ui->set_widget_text(_title, title, stored_title_len);
+		_ui->set_widget_text(_title, title_text, stored_title_len);
 		set_body_text(description);
 		_ui->get_paint().def(_title).text.color = get_title_color(severity);
 
@@ -261,6 +262,14 @@ namespace sfg
 			window_in.size_mode_x			= _content.frame_width_x > 0.0f ? ui::axis_mode_e::parent_relative : ui::axis_mode_e::max_children;
 			window_in.size_value.x			= _content.frame_width_x;
 			tree.in(_container).size_mode_x = _content.fill_x ? ui::axis_mode_e::parent_relative : ui::axis_mode_e::max_children;
+
+			if (_content.frameless)
+			{
+				const editor_theme_t& theme = editor_theme_t::get();
+				window_in.child_spacing		= 0.0f;
+				window_in.child_margins		= {theme.outline_thickness, theme.outline_thickness, theme.outline_thickness, theme.outline_thickness};
+			}
+
 			_content.init(*_ui, _container, _content.user_data);
 		}
 
@@ -324,10 +333,13 @@ namespace sfg
 
 	void editor_modal_controller_t::set_visible(bool visible)
 	{
-		ui::layout_tree_t& tree = _ui->get_tree();
+		ui::layout_tree_t& tree			  = _ui->get_tree();
+		const bool		   header_visible = visible && (!_content_active || !_content.frameless);
 
 		_visible = visible;
 		tree.set_visible(_foreground, visible, false);
+		tree.set_visible(_title, header_visible, false);
+		tree.set_visible(_description, header_visible, false);
 		tree.set_visible(_container, visible && _content_active, false);
 		tree.set_visible(_button_row, visible && _buttons_visible, false);
 
@@ -351,10 +363,14 @@ namespace sfg
 
 		if (_ui != nullptr && _container != NULL_WIDGET)
 		{
-			ui::layout_tree_t& tree = _ui->get_tree();
+			const editor_theme_t& theme		= editor_theme_t::get();
+			ui::layout_tree_t&	  tree		= _ui->get_tree();
+			ui::layout_in_t&	  window_in = tree.in(_window);
 
-			tree.in(_window).size_mode_x	= ui::axis_mode_e::parent_relative;
-			tree.in(_window).size_value.x	= DEFAULT_FRAME_WIDTH_X;
+			window_in.size_mode_x			= ui::axis_mode_e::parent_relative;
+			window_in.size_value.x			= DEFAULT_FRAME_WIDTH_X;
+			window_in.child_spacing			= theme.margin_vertical * 2.0f;
+			window_in.child_margins			= {theme.margin_vertical * 4.0f, theme.margin_horizontal * 3.0f, theme.margin_vertical * 3.0f, theme.margin_horizontal * 3.0f};
 			tree.in(_container).size_mode_x = ui::axis_mode_e::max_children;
 		}
 	}

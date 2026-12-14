@@ -23,11 +23,14 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_directories.hpp"
 
 #include <sfg/core/data/string_util.hpp>
+#include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/serialization/serialization.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
+
+#include <ctime>
 
 namespace sfg
 {
@@ -154,6 +157,69 @@ namespace sfg
 		size.height = j.value<f32>("height", 0.0f);
 	}
 
+	void editor_settings_t::record_recent_project(const char* path)
+	{
+		if (path == nullptr || path[0] == '\0')
+			return;
+
+		string_t normalized = path;
+		file_system_t::fix_path(normalized);
+
+		for (size_t i = 0; i < recent_projects.size(); ++i)
+		{
+			if (recent_projects[i].path == normalized)
+			{
+				recent_projects.erase(recent_projects.begin() + i);
+				break;
+			}
+		}
+
+		const editor_recent_project_t entry{
+			.path		 = normalized,
+			.last_opened = static_cast<i64>(std::time(nullptr)),
+		};
+
+		recent_projects.insert(recent_projects.begin(), entry);
+
+		if (recent_projects.size() > RECENT_PROJECTS_MAX)
+			recent_projects.resize(RECENT_PROJECTS_MAX);
+
+		last_project_path = normalized;
+	}
+
+	void editor_settings_t::remove_recent_project(const char* path)
+	{
+		if (path == nullptr || path[0] == '\0')
+			return;
+
+		string_t normalized = path;
+		file_system_t::fix_path(normalized);
+
+		for (size_t i = 0; i < recent_projects.size(); ++i)
+		{
+			if (recent_projects[i].path == normalized)
+			{
+				recent_projects.erase(recent_projects.begin() + i);
+				break;
+			}
+		}
+
+		if (last_project_path == normalized)
+			last_project_path.resize(0);
+	}
+
+	void to_json(nlohmann::json& j, const editor_recent_project_t& project)
+	{
+		j["path"]		 = project.path;
+		j["last_opened"] = project.last_opened;
+	}
+
+	void from_json(const nlohmann::json& j, editor_recent_project_t& project)
+	{
+		project.path		= j.value<string_t>("path", {});
+		project.last_opened = j.value<i64>("last_opened", 0);
+	}
+
 	void to_json(nlohmann::json& j, const editor_settings_t& settings)
 	{
 		j["wire_version"]	= editor_settings_t::WIRE_VERSION;
@@ -171,6 +237,7 @@ namespace sfg
 		j["project_cook"]		= reflected_to_json(settings.project_cook);
 		j["configurable"]		= reflected_to_json(settings.configurable);
 		j["project_path"]		= settings.last_project_path;
+		j["recent_projects"]	= settings.recent_projects;
 		j["panel_window_sizes"] = nlohmann::json::object();
 
 		for (const auto& pair : settings.panel_window_sizes)
@@ -196,6 +263,7 @@ namespace sfg
 		reflected_from_json(j.value("configurable", nlohmann::json::object()), settings.configurable);
 		settings.configurable.normalize();
 		settings.last_project_path = j.value<string_t>("project_path", {});
+		settings.recent_projects   = j.value<vector_t<editor_recent_project_t>>("recent_projects", {});
 		settings.panel_window_sizes.clear();
 
 		const nlohmann::json panel_window_sizes = j.value("panel_window_sizes", nlohmann::json::object());

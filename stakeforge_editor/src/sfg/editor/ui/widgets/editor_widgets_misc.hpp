@@ -76,13 +76,20 @@ namespace sfg
 		bool only_close = false;
 	};
 
+	struct editor_status_footer_t
+	{
+		ui::widget_id_t root		= NULL_WIDGET;
+		ui::widget_id_t left_label	= NULL_WIDGET;
+		ui::widget_id_t right_label = NULL_WIDGET;
+	};
+
 	class SFG_EDITOR_API editor_misc_widgets_t final
 	{
 	public:
 		static f32							measure_text_width(const ui::ui_context& ui, const char* text, resource_handle_t font_handle, f32 point_size);
 		static ui::widget_id_t				add_edit_blocker(ui::ui_context& ui, ui::widget_id_t parent);
 		static ui::widget_id_t				add_spacer(ui::ui_context& ui, ui::widget_id_t parent, const vec2f_t& size);
-		static ui::widget_id_t				make_section_label(ui::ui_context& ui, ui::widget_id_t parent, const char* text);
+		static editor_status_footer_t		make_status_footer(ui::ui_context& ui, ui::widget_id_t parent, const char* debug_name = "status_footer");
 		static void							apply_alternating_row_backgrounds(ui::ui_context& ui, ui::widget_id_t parent);
 		static void							set_tree_row_background(ui::ui_context& ui, ui::widget_id_t row, editor_tree_row_style_e style);
 		static void							set_tree_fold_icon(ui::ui_context& ui, ui::widget_id_t icon_text, bool has_children, bool expanded, const vec4f_t& color);

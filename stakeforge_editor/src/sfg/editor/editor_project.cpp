@@ -83,57 +83,77 @@ namespace sfg
 		return true;
 	}
 
-	bool editor_project_t::try_load(const char* path)
+	namespace
 	{
-		if (!file_system_t::exists(path))
-			return false;
-
-		const string_t& contents = file_system_t::read_file_as_string(path);
-		nlohmann::json	js		 = nlohmann::json::parse(contents, nullptr, false);
-
-		if (js.is_discarded())
+		bool load_project_from_file(const char* path, editor_project_t& out_project)
 		{
-			SFG_ERR("failed to parse project {0}", path);
-			return false;
-		}
+			if (path == nullptr || path[0] == '\0' || !file_system_t::exists(path))
+				return false;
 
-		editor_project_t project = {};
+			const string_t& contents = file_system_t::read_file_as_string(path);
+			nlohmann::json	js		 = nlohmann::json::parse(contents, nullptr, false);
 
-		try
-		{
-			editor_upgrader_t::validate_project_file(js);
-
-			const bool converted = reflection_registry_t::get().type_from_json(type_id_t<editor_project_t>::value, &project, nullptr, js);
-
-			if (!converted)
+			if (js.is_discarded())
 			{
-				SFG_ERR("failed to deserialize project settings {0}", path);
+				SFG_ERR("failed to parse project {0}", path);
 				return false;
 			}
 
-			project.layout = js.value("layout", editor_layout_t{});
+			editor_project_t project = {};
+
+			try
+			{
+				editor_upgrader_t::validate_project_file(js);
+
+				const bool converted = reflection_registry_t::get().type_from_json(type_id_t<editor_project_t>::value, &project, nullptr, js);
+
+				if (!converted)
+				{
+					SFG_ERR("failed to deserialize project settings {0}", path);
+					return false;
+				}
+
+				project.layout = js.value("layout", editor_layout_t{});
+			}
+			catch (const nlohmann::json::exception& error)
+			{
+				SFG_ERR("failed to deserialize project {0}: {1}", path, error.what());
+				return false;
+			}
+
+			size_t primary_count = 0;
+
+			for (const editor_layout_window_t& window : project.layout.windows)
+				primary_count += window.is_primary ? 1 : 0;
+
+			if (!project.layout.windows.empty() && primary_count != 1)
+			{
+				SFG_ERR("project layout must contain exactly one primary window: {0}", path);
+				return false;
+			}
+
+			project.settings.normalize();
+			project.refresh_runtime(path);
+			out_project = std::move(project);
+			return true;
 		}
-		catch (const nlohmann::json::exception& error)
-		{
-			SFG_ERR("failed to deserialize project {0}: {1}", path, error.what());
+	}
+
+	bool editor_project_t::try_validate(const char* path)
+	{
+		editor_project_t project = {};
+
+		return load_project_from_file(path, project);
+	}
+
+	bool editor_project_t::try_load(const char* path)
+	{
+		editor_project_t project = {};
+
+		if (!load_project_from_file(path, project))
 			return false;
-		}
 
-		size_t primary_count = 0;
-
-		for (const editor_layout_window_t& window : project.layout.windows)
-			primary_count += window.is_primary ? 1 : 0;
-
-		if (!project.layout.windows.empty() && primary_count != 1)
-		{
-			SFG_ERR("project layout must contain exactly one primary window: {0}", path);
-			return false;
-		}
-
-		project.settings.normalize();
-		project.refresh_runtime(path);
 		*this = std::move(project);
-
 		engine_runtime_t::get().update_project_settings(settings.project_settings);
 
 		return true;

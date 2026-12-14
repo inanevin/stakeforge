@@ -40,6 +40,7 @@ namespace sfg::ui
 
 namespace sfg
 {
+	class editor_widget_project_creator_t;
 	struct window_runtime_t;
 
 	class SFG_EDITOR_API editor_primary_base_t final
@@ -65,6 +66,7 @@ namespace sfg
 
 		void set_current_project_name(const char* name);
 		void show_about();
+		void show_project_switcher();
 		bool is_window_drag_region(const vec2i16_t& pos) const;
 		bool execute_panel_menu_command(u16 command);
 
@@ -99,6 +101,11 @@ namespace sfg
 
 	private:
 		static void on_before_open_file_menu(u32 index, void* user_data);
+		static void init_project_switcher_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
+		static void uninit_project_switcher_content(void* user_data);
+		static void on_project_switcher_selected(const char* path, void* user_data);
+		static void on_project_switcher_cancel(void* user_data);
+		void		close_project_switcher();
 		void		rebuild_view_menu();
 
 	private:
@@ -121,6 +128,7 @@ namespace sfg
 		dock_widget_t							_dock_widget;
 		editor_file_menu_t						_file_menu;
 		editor_main_toolbar_t					_main_toolbar;
-		editor_modal_about_t					_about = {};
+		editor_modal_about_t					_about			  = {};
+		editor_widget_project_creator_t*		_project_switcher = nullptr;
 	};
 }

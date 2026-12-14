@@ -28,6 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world_view_settings.hpp"
 
 #include <sfg/core/data/hash_map.hpp>
+#include <sfg/core/data/vector.hpp>
 #include <sfg/core/runtime/resources/audio_cook.hpp>
 #include <sfg/core/runtime/resources/cubemap_cook.hpp>
 #include <sfg/core/runtime/resources/texture_cook.hpp>
@@ -60,9 +61,16 @@ namespace sfg
 		f32 height = 0.0f;
 	};
 
+	struct editor_recent_project_t
+	{
+		string_t path		 = {};
+		i64		 last_opened = 0;
+	};
+
 	struct SFG_EDITOR_API editor_settings_t
 	{
-		static constexpr u32 WIRE_VERSION = 0;
+		static constexpr u32 WIRE_VERSION		 = 0;
+		static constexpr u32 RECENT_PROJECTS_MAX = 20;
 
 		inline static editor_settings_t& get()
 		{
@@ -72,11 +80,14 @@ namespace sfg
 		}
 
 		bool save();
+		void record_recent_project(const char* path);
+		void remove_recent_project(const char* path);
 
 		editor_import_settings_t					  import			 = {};
 		hash_map_t<string_t, string_t>				  import_options	 = {};
 		hash_map_t<sid_t, editor_panel_window_size_t> panel_window_sizes = {};
 		editor_project_cook_options_t				  project_cook		 = {};
+		vector_t<editor_recent_project_t>			  recent_projects	 = {};
 		string_t									  last_project_path	 = "";
 		editor_settings_configurable_t				  configurable		 = {};
 	};
@@ -92,6 +103,8 @@ namespace sfg
 	SFG_EDITOR_API void from_json(const nlohmann::json& j, editor_import_settings_t& settings);
 	SFG_EDITOR_API void to_json(nlohmann::json& j, const editor_panel_window_size_t& size);
 	SFG_EDITOR_API void from_json(const nlohmann::json& j, editor_panel_window_size_t& size);
+	SFG_EDITOR_API void to_json(nlohmann::json& j, const editor_recent_project_t& project);
+	SFG_EDITOR_API void from_json(const nlohmann::json& j, editor_recent_project_t& project);
 	SFG_EDITOR_API void to_json(nlohmann::json& j, const editor_settings_t& settings);
 	SFG_EDITOR_API void from_json(const nlohmann::json& j, editor_settings_t& settings);
 }

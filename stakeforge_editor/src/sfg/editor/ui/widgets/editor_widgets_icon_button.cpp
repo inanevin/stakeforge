@@ -43,7 +43,10 @@ namespace sfg
 				_config.size = theme.action_button_height;
 
 			if (_config.icon_size <= 0.0f)
-				_config.icon_size = theme.icon_default_px_size;
+			{
+				const bool is_rail = _config.style == editor_icon_button_style_e::rail || _config.style == editor_icon_button_style_e::rail_mode || _config.style == editor_icon_button_style_e::rail_toggle;
+				_config.icon_size  = is_rail && _config.size > theme.item_height ? theme.text_big_px_size : theme.icon_default_px_size;
+			}
 
 			if (_config.rounding <= 0.0f)
 				_config.rounding = theme.item_rounding;
@@ -173,6 +176,37 @@ namespace sfg
 			base_icon_color		  = theme.color_accent2;
 			toggled_icon_color	  = theme.color_text0;
 			disabled_color		  = theme.color_text_disabled;
+		}
+		else if (_config.style == editor_icon_button_style_e::rail || _config.style == editor_icon_button_style_e::rail_mode || _config.style == editor_icon_button_style_e::rail_toggle)
+		{
+			frame_color		= theme.color_panel;
+			outline_color	= theme.color_outline_light;
+			hover_color		= theme.color_panel_light;
+			press_color		= theme.color_frame;
+			base_icon_color = theme.color_text_label;
+			disabled_color	= theme.color_text_disabled;
+
+			if (_config.style == editor_icon_button_style_e::rail_mode)
+			{
+				toggled_frame_color	  = theme.color_button_accent_hover;
+				toggled_outline_color = theme.color_button_accent_outline;
+				toggled_hover_color	  = theme.color_tree_selected_hover;
+				toggled_icon_color	  = theme.color_button_accent_text;
+			}
+			else if (_config.style == editor_icon_button_style_e::rail_toggle)
+			{
+				toggled_frame_color	  = theme.color_accent1_subtle_bg;
+				toggled_outline_color = theme.color_accent1_subtle_border;
+				toggled_hover_color	  = theme.color_accent1_subtle_hover;
+				toggled_icon_color	  = theme.color_accent1;
+			}
+			else
+			{
+				toggled_frame_color	  = theme.color_panel_light;
+				toggled_outline_color = theme.color_outline_light;
+				toggled_hover_color	  = theme.color_panel_light1;
+				toggled_icon_color	  = theme.color_text0;
+			}
 		}
 
 		ui::vg_rect_paint_t rect	= {};

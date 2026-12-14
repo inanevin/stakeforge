@@ -24,7 +24,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/memory/frame_allocator.hpp>
-#include <sfg/core/platform/time.hpp>
 #include <sfg/core/runtime/engine/engine_threads.hpp>
 #include <tracy/Tracy.hpp>
 
@@ -48,6 +47,7 @@ namespace sfg
 
 		_works.init(EDITOR_WORK_BUCKET_CAPACITY);
 		_stop_requested.store(false, std::memory_order_relaxed);
+		_wake_epoch.store(0, std::memory_order_relaxed);
 		_last_submitted_work = {};
 		_worker_thread		 = std::thread(&editor_work_controller_t::worker_loop, this);
 	}
@@ -57,6 +57,8 @@ namespace sfg
 		SFG_ASSERT(is_main_thread());
 
 		_stop_requested.store(true, std::memory_order_release);
+		_wake_epoch.fetch_add(1, std::memory_order_release);
+		_wake_epoch.notify_one();
 		_worker_thread.join();
 
 		tick();
@@ -66,6 +68,7 @@ namespace sfg
 
 		_works.uninit();
 		_stop_requested.store(false, std::memory_order_relaxed);
+		_wake_epoch.store(0, std::memory_order_relaxed);
 	}
 
 	void editor_work_controller_t::tick()
@@ -132,6 +135,8 @@ namespace sfg
 
 		SFG_ASSERT(enqueued);
 
+		_wake_epoch.fetch_add(1, std::memory_order_release);
+		_wake_epoch.notify_one();
 		_last_submitted_work = handle;
 
 		return handle;
@@ -194,14 +199,15 @@ namespace sfg
 
 		while (true)
 		{
-			work_request_t request = {};
+			const u32	   wake_epoch = _wake_epoch.load(std::memory_order_acquire);
+			work_request_t request	  = {};
 
 			if (!_pending_work.try_dequeue(request))
 			{
 				if (_stop_requested.load(std::memory_order_acquire))
 					break;
 
-				time_t::yield_thread();
+				_wake_epoch.wait(wake_epoch, std::memory_order_acquire);
 				continue;
 			}
 

@@ -38,31 +38,6 @@ namespace sfg
 	namespace
 	{
 		constexpr f32 WORLD_VIEW_RAIL_BUTTON_SPACING = 4.0f;
-		constexpr f32 WORLD_VIEW_RAIL_DIVIDER_WIDTH	 = 11.0f;
-		constexpr f32 WORLD_VIEW_RAIL_DIVIDER_HEIGHT = 18.0f;
-
-		ui::widget_id_t add_rail_divider(ui::ui_context& ui, ui::widget_id_t parent, const char* debug_name)
-		{
-			ui::layout_tree_t&	  tree	= ui.get_tree();
-			const editor_theme_t& theme = editor_theme_t::get();
-
-			const ui::widget_id_t wrap = ui.allocate_widget();
-			ui.set_widget_debug_name(wrap, debug_name);
-			tree.attach(parent, wrap);
-
-			ui::layout_in_t& wrap_in = tree.in(wrap);
-			wrap_in.size_mode_x		 = ui::axis_mode_e::fixed;
-			wrap_in.size_mode_y		 = ui::axis_mode_e::parent_relative;
-			wrap_in.size_value		 = {WORLD_VIEW_RAIL_DIVIDER_WIDTH, 1.0f};
-
-			const ui::widget_id_t line = editor_dividers_t::add_divider_ver(ui, wrap, theme.divider_thickness, WORLD_VIEW_RAIL_DIVIDER_HEIGHT, theme.color_outline_light, theme.color_outline_light, ui::vg_gradient_e::none);
-			ui::layout_in_t&	  in   = tree.in(line);
-			in.pos_mode_x			   = ui::pos_mode_e::relative_in_parent;
-			in.pos_value.x			   = 0.5f;
-			in.anchor_x				   = ui::anchor_e::center;
-
-			return wrap;
-		}
 	}
 
 	void editor_widget_world_view_toolbars_t::init(ui::ui_context& ui, ui::widget_id_t parent)
@@ -143,30 +118,15 @@ namespace sfg
 		right_in.flow			  = ui::flow_e::row;
 		right_in.child_spacing	  = WORLD_VIEW_RAIL_BUTTON_SPACING;
 
-		editor_icon_button_config_t base_config = {};
-		base_config.frame_color					= theme.color_panel;
-		base_config.outline_color				= theme.color_outline_light;
-		base_config.hover_color					= theme.color_panel_light;
-		base_config.press_color					= theme.color_frame;
-		base_config.icon_color					= theme.color_text_label;
-		base_config.disabled_color				= theme.color_text_disabled;
-		base_config.size						= theme.action_button_height;
-		base_config.icon_size					= theme.text_big_px_size;
-		base_config.rounding					= theme.item_rounding;
-		base_config.toggle_enabled				= true;
-		base_config.user_data					= this;
+		editor_icon_button_config_t mode_config = {};
+		mode_config.style						= editor_icon_button_style_e::rail_mode;
+		mode_config.toggle_enabled				= true;
+		mode_config.user_data					= this;
 
-		editor_icon_button_config_t mode_config = base_config;
-		mode_config.toggled_frame_color			= theme.color_button_accent_hover;
-		mode_config.toggled_outline_color		= theme.color_button_accent_outline;
-		mode_config.toggled_hover_color			= theme.color_tree_selected_hover;
-		mode_config.toggled_icon_color			= theme.color_button_accent_text;
-
-		editor_icon_button_config_t toggle_config = base_config;
-		toggle_config.toggled_frame_color		  = theme.color_picker_selected_bg;
-		toggle_config.toggled_outline_color		  = theme.color_picker_selected_border;
-		toggle_config.toggled_hover_color		  = theme.color_badge_accent_border;
-		toggle_config.toggled_icon_color		  = theme.color_accent1;
+		editor_icon_button_config_t toggle_config = {};
+		toggle_config.style						  = editor_icon_button_style_e::rail_toggle;
+		toggle_config.toggle_enabled			  = true;
+		toggle_config.user_data					  = this;
 
 		const struct
 		{
@@ -192,7 +152,7 @@ namespace sfg
 			_transform_buttons[i].init(ui, _left_group, mode_config);
 		}
 
-		_transform_divider = add_rail_divider(ui, _left_group, "world_view_toolbar_transform_divider");
+		_transform_divider = editor_dividers_t::add_rail_divider(ui, _left_group, "world_view_toolbar_transform_divider");
 
 		toggle_config.icon		   = ICON_L;
 		toggle_config.toggled_icon = ICON_WORLD;
@@ -208,7 +168,7 @@ namespace sfg
 		toggle_config.on_clicked   = on_snapping_toggled;
 		_snapping_button.init(ui, _left_group, toggle_config);
 
-		_controls_divider = add_rail_divider(ui, _left_group, "world_view_toolbar_controls_divider");
+		_controls_divider = editor_dividers_t::add_rail_divider(ui, _left_group, "world_view_toolbar_controls_divider");
 
 		const struct
 		{
@@ -233,7 +193,7 @@ namespace sfg
 			_shading_buttons[i].init(ui, _left_group, mode_config);
 		}
 
-		_shading_divider = add_rail_divider(ui, _left_group, "world_view_toolbar_shading_divider");
+		_shading_divider = editor_dividers_t::add_rail_divider(ui, _left_group, "world_view_toolbar_shading_divider");
 
 		toggle_config.icon		   = ICON_FRAME;
 		toggle_config.toggled_icon = ICON_FRAME;
@@ -256,6 +216,62 @@ namespace sfg
 		toggle_config.on_clicked   = on_physics_debug_toggled;
 		_physics_debug_button.init(ui, _left_group, toggle_config);
 
+		_ragdoll_sim_divider = editor_dividers_t::add_rail_divider(ui, _left_group, "world_view_toolbar_ragdoll_sim_divider");
+
+		_ragdoll_simulate_button.init(ui,
+									  _left_group,
+									  {
+										  .icon		  = ICON_PLAY,
+										  .tooltip	  = "Simulate",
+										  .on_clicked = on_ragdoll_simulate_pressed,
+										  .user_data  = this,
+										  .size		  = theme.action_button_height,
+										  .icon_size  = theme.text_big_px_size,
+										  .style	  = editor_icon_button_style_e::toolbar_accent,
+									  });
+
+		_ragdoll_reset_button.init(ui,
+								   _left_group,
+								   {
+									   .icon	   = ICON_RESET,
+									   .tooltip	   = "Reset Pose",
+									   .on_clicked = on_ragdoll_reset_pressed,
+									   .user_data  = this,
+									   .size	   = theme.action_button_height,
+									   .icon_size  = theme.text_big_px_size,
+									   .style	   = editor_icon_button_style_e::toolbar,
+								   });
+
+		_ragdoll_debug_divider = editor_dividers_t::add_rail_divider(ui, _left_group, "world_view_toolbar_ragdoll_debug_divider");
+
+		toggle_config.icon		   = ICON_MESH;
+		toggle_config.toggled_icon = ICON_MESH;
+		toggle_config.tooltip	   = "Mesh";
+		toggle_config.toggled	   = true;
+		toggle_config.on_clicked   = on_ragdoll_mesh_toggled;
+		_ragdoll_mesh_button.init(ui, _left_group, toggle_config);
+
+		toggle_config.icon		   = ICON_ANIMATION;
+		toggle_config.toggled_icon = ICON_ANIMATION;
+		toggle_config.tooltip	   = "Skeleton";
+		toggle_config.toggled	   = false;
+		toggle_config.on_clicked   = on_ragdoll_skeleton_toggled;
+		_ragdoll_skeleton_button.init(ui, _left_group, toggle_config);
+
+		toggle_config.icon		   = ICON_CUBES;
+		toggle_config.toggled_icon = ICON_CUBES;
+		toggle_config.tooltip	   = "Capsules";
+		toggle_config.toggled	   = true;
+		toggle_config.on_clicked   = on_ragdoll_capsules_toggled;
+		_ragdoll_capsules_button.init(ui, _left_group, toggle_config);
+
+		toggle_config.icon		   = ICON_TRIANGLE;
+		toggle_config.toggled_icon = ICON_TRIANGLE;
+		toggle_config.tooltip	   = "Limits";
+		toggle_config.toggled	   = true;
+		toggle_config.on_clicked   = on_ragdoll_limits_toggled;
+		_ragdoll_limits_button.init(ui, _left_group, toggle_config);
+
 		toggle_config.icon		   = ICON_GAUGE;
 		toggle_config.toggled_icon = ICON_GAUGE;
 		toggle_config.tooltip	   = "Performance Metrics";
@@ -263,11 +279,12 @@ namespace sfg
 		toggle_config.on_clicked   = on_perf_metrics_toggled;
 		_perf_metrics_button.init(ui, _right_group, toggle_config);
 
-		editor_icon_button_config_t settings_config = base_config;
+		editor_icon_button_config_t settings_config = {};
+		settings_config.style						= editor_icon_button_style_e::rail;
 		settings_config.icon						= ICON_SETTINGS_WHEEL;
 		settings_config.tooltip						= "Settings";
-		settings_config.toggle_enabled				= false;
 		settings_config.on_clicked					= on_settings_pressed;
+		settings_config.user_data					= this;
 		_settings_button.init(ui, _right_group, settings_config);
 
 		ui.set_pre_layout_tick(_root, on_shading_tick, this);
@@ -278,6 +295,12 @@ namespace sfg
 		if (_settings_popup.is_initialized())
 			editor_popup_controller_t::find(*_ui)->close_popup(false);
 
+		_ragdoll_limits_button.uninit();
+		_ragdoll_capsules_button.uninit();
+		_ragdoll_skeleton_button.uninit();
+		_ragdoll_mesh_button.uninit();
+		_ragdoll_reset_button.uninit();
+		_ragdoll_simulate_button.uninit();
 		_physics_debug_button.uninit();
 		_bounding_boxes_button.uninit();
 		_grid_button.uninit();
@@ -295,17 +318,20 @@ namespace sfg
 
 		_ui->deallocate_widget(_root);
 
-		_ui				   = nullptr;
-		_edit_world		   = {};
-		_root			   = NULL_WIDGET;
-		_bar			   = NULL_WIDGET;
-		_left_group		   = NULL_WIDGET;
-		_right_group	   = NULL_WIDGET;
-		_transform_divider = NULL_WIDGET;
-		_controls_divider  = NULL_WIDGET;
-		_shading_divider   = NULL_WIDGET;
-		_bottom_divider	   = NULL_WIDGET;
-		_edit_type		   = editor_world_edit_type_e::full_control;
+		_ui					   = nullptr;
+		_edit_world			   = {};
+		_ragdoll_callbacks	   = {};
+		_root				   = NULL_WIDGET;
+		_bar				   = NULL_WIDGET;
+		_left_group			   = NULL_WIDGET;
+		_right_group		   = NULL_WIDGET;
+		_transform_divider	   = NULL_WIDGET;
+		_controls_divider	   = NULL_WIDGET;
+		_shading_divider	   = NULL_WIDGET;
+		_ragdoll_sim_divider   = NULL_WIDGET;
+		_ragdoll_debug_divider = NULL_WIDGET;
+		_bottom_divider		   = NULL_WIDGET;
+		_edit_type			   = editor_world_edit_type_e::full_control;
 	}
 
 	void editor_widget_world_view_toolbars_t::set_edit_world(editor_world_handle_t world, editor_world_edit_type_e edit_type)
@@ -313,10 +339,11 @@ namespace sfg
 		_edit_world = world;
 		_edit_type	= edit_type;
 
-		const bool			  full_control	= _edit_type == editor_world_edit_type_e::full_control;
-		const editor_world_t* editor_world	= _edit_world.is_null() ? nullptr : editor_world_controller_t::get().get_editor_world(_edit_world);
-		const bool			  gizmo_control = editor_world != nullptr && editor_world->is_gizmo_editing_supported();
-		const bool			  allow_scale	= editor_world != nullptr && editor_world->is_gizmo_scale_allowed();
+		const bool			  full_control	 = _edit_type == editor_world_edit_type_e::full_control;
+		const bool			  ragdoll_editor = _edit_type == editor_world_edit_type_e::ragdoll_editor;
+		const editor_world_t* editor_world	 = _edit_world.is_null() ? nullptr : editor_world_controller_t::get().get_editor_world(_edit_world);
+		const bool			  gizmo_control	 = editor_world != nullptr && editor_world->is_gizmo_editing_supported();
+		const bool			  allow_scale	 = editor_world != nullptr && editor_world->is_gizmo_scale_allowed();
 
 		ui::layout_tree_t& tree = _ui->get_tree();
 		tree.set_visible(_root, _edit_type != editor_world_edit_type_e::view_only);
@@ -328,6 +355,14 @@ namespace sfg
 		tree.set_visible(_snapping_button.get_root(), gizmo_control);
 		tree.set_visible(_controls_divider, gizmo_control);
 		tree.set_visible(_physics_debug_button.get_root(), full_control);
+		tree.set_visible(_ragdoll_sim_divider, ragdoll_editor);
+		tree.set_visible(_ragdoll_simulate_button.get_root(), ragdoll_editor);
+		tree.set_visible(_ragdoll_reset_button.get_root(), ragdoll_editor);
+		tree.set_visible(_ragdoll_debug_divider, ragdoll_editor);
+		tree.set_visible(_ragdoll_mesh_button.get_root(), ragdoll_editor);
+		tree.set_visible(_ragdoll_skeleton_button.get_root(), ragdoll_editor);
+		tree.set_visible(_ragdoll_capsules_button.get_root(), ragdoll_editor);
+		tree.set_visible(_ragdoll_limits_button.get_root(), ragdoll_editor);
 		tree.set_visible(_right_group, full_control);
 
 		const editor_world_view_settings_t& view_settings = editor_settings_t::get().configurable.world_view_settings;
@@ -346,6 +381,21 @@ namespace sfg
 
 			refresh();
 		}
+	}
+
+	void editor_widget_world_view_toolbars_t::set_ragdoll_callbacks(const editor_world_view_ragdoll_callbacks_t& callbacks)
+	{
+		_ragdoll_callbacks = callbacks;
+	}
+
+	void editor_widget_world_view_toolbars_t::set_ragdoll_state(const editor_world_view_ragdoll_state_t& state)
+	{
+		_ragdoll_simulate_button.set_disabled(!state.simulate_enabled);
+		_ragdoll_reset_button.set_disabled(!state.reset_enabled);
+		_ragdoll_mesh_button.set_toggled(state.show_mesh);
+		_ragdoll_skeleton_button.set_toggled(state.show_skeleton);
+		_ragdoll_capsules_button.set_toggled(state.show_capsules);
+		_ragdoll_limits_button.set_toggled(state.show_limits);
 	}
 
 	void editor_widget_world_view_toolbars_t::set_transform_control_type(editor_transform_control_type_e type)
@@ -532,5 +582,53 @@ namespace sfg
 
 		if (!settings.save())
 			SFG_ERR("failed to save world view settings");
+	}
+
+	void editor_widget_world_view_toolbars_t::on_ragdoll_simulate_pressed(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		if (toolbar._ragdoll_callbacks.on_simulate != nullptr)
+			toolbar._ragdoll_callbacks.on_simulate(toolbar._ragdoll_callbacks.user_data);
+	}
+
+	void editor_widget_world_view_toolbars_t::on_ragdoll_reset_pressed(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		if (toolbar._ragdoll_callbacks.on_reset != nullptr)
+			toolbar._ragdoll_callbacks.on_reset(toolbar._ragdoll_callbacks.user_data);
+	}
+
+	void editor_widget_world_view_toolbars_t::on_ragdoll_mesh_toggled(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		if (toolbar._ragdoll_callbacks.on_mesh_toggled != nullptr)
+			toolbar._ragdoll_callbacks.on_mesh_toggled(toggled, toolbar._ragdoll_callbacks.user_data);
+	}
+
+	void editor_widget_world_view_toolbars_t::on_ragdoll_skeleton_toggled(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		if (toolbar._ragdoll_callbacks.on_skeleton_toggled != nullptr)
+			toolbar._ragdoll_callbacks.on_skeleton_toggled(toggled, toolbar._ragdoll_callbacks.user_data);
+	}
+
+	void editor_widget_world_view_toolbars_t::on_ragdoll_capsules_toggled(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		if (toolbar._ragdoll_callbacks.on_capsules_toggled != nullptr)
+			toolbar._ragdoll_callbacks.on_capsules_toggled(toggled, toolbar._ragdoll_callbacks.user_data);
+	}
+
+	void editor_widget_world_view_toolbars_t::on_ragdoll_limits_toggled(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		if (toolbar._ragdoll_callbacks.on_limits_toggled != nullptr)
+			toolbar._ragdoll_callbacks.on_limits_toggled(toggled, toolbar._ragdoll_callbacks.user_data);
 	}
 }

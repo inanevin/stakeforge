@@ -184,6 +184,33 @@ namespace sfg
 
 			return id;
 		}
+
+		void draw_status_footer(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+		{
+			const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
+			const editor_theme_t&	theme = editor_theme_t::get();
+			const ui::layout_out_t& out	  = ui.get_tree().out(id);
+
+			if (out.size.x <= 0.0f || out.size.y <= 0.0f)
+				return;
+
+			const u32					draw_order = ui.get_tree().draw_order_const(id);
+			const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
+
+			const ui::vg_rect_paint_t bg_rect{
+				.fill_color_a = theme.color_frame_light,
+				.fill_color_b = theme.color_frame_light,
+			};
+
+			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, bg_rect, state, draw_order);
+
+			const ui::vg_rect_paint_t border_rect{
+				.fill_color_a = theme.color_row_border,
+				.fill_color_b = theme.color_row_border,
+			};
+
+			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + 1.0f}, border_rect, state, draw_order);
+		}
 	}
 
 	f32 editor_misc_widgets_t::measure_text_width(const ui::ui_context& ui, const char* text, resource_handle_t font_handle, f32 point_size)
@@ -233,42 +260,51 @@ namespace sfg
 		return blocker;
 	}
 
-	ui::widget_id_t editor_misc_widgets_t::make_section_label(ui::ui_context& ui, ui::widget_id_t parent, const char* text)
+	editor_status_footer_t editor_misc_widgets_t::make_status_footer(ui::ui_context& ui, ui::widget_id_t parent, const char* debug_name)
 	{
+		ui::layout_tree_t&	  tree	= ui.get_tree();
+		ui::paint_layer_t&	  paint = ui.get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
 
-		const ui::widget_id_t label = ui.allocate_widget();
-		ui.set_widget_debug_name(label, "editor_section_label");
-		ui.get_tree().attach(parent, label);
+		editor_status_footer_t footer = {};
 
-		ui::layout_in_t& label_in = ui.get_tree().in(label);
-		label_in.flags			  = ui::wf_visible;
-		label_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
-		label_in.size_mode_y	  = ui::axis_mode_e::fixed;
-		label_in.size_value		  = {1.0f, theme.item_area_height};
-		label_in.child_margins	  = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
-		label_in.flow			  = ui::flow_e::row;
+		footer.root = ui.allocate_widget();
+		ui.set_widget_debug_name(footer.root, debug_name);
+		tree.attach(parent, footer.root);
 
-		const ui::widget_id_t text_widget = ui.allocate_widget();
-		ui.set_widget_debug_name(text_widget, "editor_section_text");
-		ui.get_tree().attach(label, text_widget);
+		ui::layout_in_t& footer_in = tree.in(footer.root);
+		footer_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+		footer_in.size_mode_y	   = ui::axis_mode_e::fixed;
+		footer_in.size_value	   = {1.0f, theme.item_height};
+		footer_in.flow			   = ui::flow_e::row;
+		footer_in.child_margins	   = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+		paint.set_custom(footer.root, draw_status_footer, &ui);
 
-		ui::layout_in_t& text_in = ui.get_tree().in(text_widget);
-		text_in.flags			 = ui::wf_visible;
-		text_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
-		text_in.pos_value.y		 = 0.5f;
-		text_in.anchor_y		 = ui::anchor_e::center;
-		text_in.size_mode_x		 = ui::axis_mode_e::fill;
-		text_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		text_in.size_value		 = {1.0f, theme.text_default_px_size};
+		const u32 label_order = tree.draw_order_const(footer.root) + 1;
 
-		ui.set_widget_text(text_widget, text);
-		ui.get_paint().set_text(text_widget,
-								ui.widget_text(text_widget),
-								ui.widget_text_len(text_widget),
-								{.font = theme.font_title_bold, .color = theme.color_accent1, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		footer.left_label = ui.allocate_widget();
+		ui.set_widget_debug_name(footer.left_label, "status_footer_left");
+		tree.attach(footer.root, footer.left_label);
+		tree.draw_order(footer.left_label) = label_order;
 
-		return label;
+		ui::layout_in_t& left_in = tree.in(footer.left_label);
+		left_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+		left_in.pos_value.y		 = 0.5f;
+		left_in.anchor_y		 = ui::anchor_e::center;
+
+		footer.right_label = ui.allocate_widget();
+		ui.set_widget_debug_name(footer.right_label, "status_footer_right");
+		tree.attach(footer.root, footer.right_label);
+		tree.draw_order(footer.right_label) = label_order;
+
+		ui::layout_in_t& right_in = tree.in(footer.right_label);
+		right_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
+		right_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+		right_in.pos_value		  = {1.0f, 0.5f};
+		right_in.anchor_x		  = ui::anchor_e::end;
+		right_in.anchor_y		  = ui::anchor_e::center;
+
+		return footer;
 	}
 
 	void editor_misc_widgets_t::apply_alternating_row_backgrounds(ui::ui_context& ui, ui::widget_id_t parent)

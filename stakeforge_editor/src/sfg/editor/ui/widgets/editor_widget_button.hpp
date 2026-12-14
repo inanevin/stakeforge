@@ -38,7 +38,6 @@ namespace sfg
 		normal,
 		accent_subtle,
 		accent_warm,
-		primary,
 	};
 
 	struct editor_widget_button_config_t

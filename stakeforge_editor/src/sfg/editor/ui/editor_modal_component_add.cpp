@@ -375,7 +375,7 @@ namespace sfg
 			};
 
 			paint.set_rect(item.row, row_rect);
-			paint.set_press_color(item.row, theme.color_picker_selected_bg);
+			paint.set_press_color(item.row, theme.color_accent1_subtle_bg);
 			ui.get_input().set_listener(item.row, {.on_click = on_item_clicked, .on_double_click = on_item_double_clicked, .user_data = this});
 
 			const ui::widget_id_t icon_box = ui.allocate_widget();
@@ -432,7 +432,33 @@ namespace sfg
 			_selected = first_match;
 
 		if (first_match == 0)
-			editor_misc_widgets_t::make_section_label(ui, _column, "No matching components");
+		{
+			const ui::widget_id_t empty_row = ui.allocate_widget();
+			ui.set_widget_debug_name(empty_row, "component_picker_empty");
+			tree.attach(_column, empty_row);
+
+			ui::layout_in_t& empty_row_in = tree.in(empty_row);
+			empty_row_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
+			empty_row_in.size_mode_y	  = ui::axis_mode_e::fixed;
+			empty_row_in.size_value		  = {1.0f, theme.item_area_height};
+			empty_row_in.child_margins	  = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+			empty_row_in.flow			  = ui::flow_e::row;
+
+			const ui::widget_id_t empty_label = ui.allocate_widget();
+			ui.set_widget_debug_name(empty_label, "component_picker_empty_label");
+			tree.attach(empty_row, empty_label);
+
+			ui::layout_in_t& empty_label_in = tree.in(empty_label);
+			empty_label_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
+			empty_label_in.pos_value.y		= 0.5f;
+			empty_label_in.anchor_y			= ui::anchor_e::center;
+
+			ui.set_widget_text(empty_label, "No matching components");
+			paint.set_text(empty_label,
+						   ui.widget_text(empty_label),
+						   ui.widget_text_len(empty_label),
+						   {.font = theme.font_default, .color = theme.color_text2, .point_size = theme.text_default_px_size, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		}
 
 		refresh_selection();
 		_scrollbar.set_scroll_y_immediate(0.0f);
@@ -456,10 +482,10 @@ namespace sfg
 				selected_tooltip = item.tooltip;
 
 			ui::paint_def_t& row_def   = paint.def(item.row);
-			row_def.rect.fill_color_a  = selected ? theme.color_picker_selected_bg : vec4f_t::zero;
+			row_def.rect.fill_color_a  = selected ? theme.color_accent1_subtle_bg : vec4f_t::zero;
 			row_def.rect.fill_color_b  = row_def.rect.fill_color_a;
-			row_def.rect.outline_color = selected ? theme.color_picker_selected_border : vec4f_t::zero;
-			paint.set_hover_color(item.row, selected ? theme.color_picker_selected_bg : theme.color_panel_light);
+			row_def.rect.outline_color = selected ? theme.color_accent1_subtle_border : vec4f_t::zero;
+			paint.set_hover_color(item.row, selected ? theme.color_accent1_subtle_bg : theme.color_panel_light);
 		}
 
 		_ui->set_widget_text(_description_label, selected_tooltip);

@@ -61,6 +61,7 @@ namespace sfg
 		void*						   user_data	 = nullptr;
 		f32							   frame_width_x = 0.0f;
 		bool						   fill_x		 = false;
+		bool						   frameless	 = false;
 	};
 
 	class SFG_EDITOR_API editor_modal_controller_t final

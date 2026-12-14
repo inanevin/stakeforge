@@ -42,6 +42,9 @@ namespace sfg
 		custom,
 		toolbar,
 		toolbar_accent,
+		rail,
+		rail_mode,
+		rail_toggle,
 	};
 
 	struct editor_icon_button_config_t

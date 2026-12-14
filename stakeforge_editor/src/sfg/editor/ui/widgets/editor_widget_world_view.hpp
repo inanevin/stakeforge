@@ -75,6 +75,11 @@ namespace sfg
 			return _world_view;
 		}
 
+		inline editor_widget_world_view_toolbars_t& get_toolbars()
+		{
+			return _toolbars;
+		}
+
 	private:
 		void	clear_world();
 		void	refresh_world_texture();

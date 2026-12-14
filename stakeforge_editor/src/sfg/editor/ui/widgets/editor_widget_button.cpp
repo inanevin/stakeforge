@@ -55,16 +55,6 @@ namespace sfg
 				paint.set_press_color(id, theme.color_accent2_dark);
 				paint.set_focus_color(id, theme.color_accent2);
 				break;
-			case editor_widget_button_style_e::primary:
-				rect.fill_color_a  = theme.color_button_primary_a;
-				rect.fill_color_b  = theme.color_button_primary_b;
-				rect.outline_color = theme.color_button_primary_outline;
-				rect.gradient	   = ui::vg_gradient_e::vertical;
-				paint.set_rect(id, rect);
-				paint.set_hover_color(id, theme.color_button_primary_hover);
-				paint.set_press_color(id, theme.color_button_primary_press);
-				paint.set_focus_color(id, theme.color_accent1);
-				break;
 			default:
 				rect.fill_color_a  = theme.color_panel_light1;
 				rect.fill_color_b  = theme.color_panel_light;

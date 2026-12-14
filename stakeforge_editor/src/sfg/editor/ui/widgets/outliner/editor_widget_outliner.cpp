@@ -31,6 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_icon_button.hpp"
+#include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <cstdio>
 
@@ -56,33 +57,6 @@ namespace sfg
 			};
 
 			canvas.add_rect({out.pos.x, out.pos.y + out.size.y - 1.0f}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, border_rect, state, draw_order);
-		}
-
-		void draw_outliner_footer(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
-		{
-			const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
-			const editor_theme_t&	theme = editor_theme_t::get();
-			const ui::layout_out_t& out	  = ui.get_tree().out(id);
-
-			if (out.size.x <= 0.0f || out.size.y <= 0.0f)
-				return;
-
-			const u32					draw_order = ui.get_tree().draw_order_const(id);
-			const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
-
-			const ui::vg_rect_paint_t bg_rect{
-				.fill_color_a = theme.color_frame_light,
-				.fill_color_b = theme.color_frame_light,
-			};
-
-			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, bg_rect, state, draw_order);
-
-			const ui::vg_rect_paint_t border_rect{
-				.fill_color_a = theme.color_row_border,
-				.fill_color_b = theme.color_row_border,
-			};
-
-			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + 1.0f}, border_rect, state, draw_order);
 		}
 	}
 	void editor_widget_outliner_t::init(ui::ui_context& ui, ui::widget_id_t parent)
@@ -166,39 +140,10 @@ namespace sfg
 
 		ui.set_pre_layout_tick(_entity_list_area, on_entity_tree_tick, this);
 
-		_footer = ui.allocate_widget();
-		ui.set_widget_debug_name(_footer, "entity_outliner_footer");
-		tree.attach(_root, _footer);
-
-		ui::layout_in_t& footer_in = tree.in(_footer);
-		footer_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
-		footer_in.size_mode_y	   = ui::axis_mode_e::fixed;
-		footer_in.size_value	   = {1.0f, theme.item_height};
-		footer_in.flow			   = ui::flow_e::row;
-		footer_in.child_margins	   = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
-		paint.set_custom(_footer, draw_outliner_footer, &ui);
-
-		_footer_count_label = ui.allocate_widget();
-		ui.set_widget_debug_name(_footer_count_label, "entity_outliner_footer_count");
-		tree.attach(_footer, _footer_count_label);
-		tree.draw_order(_footer_count_label) = tree.draw_order_const(_footer) + 1;
-
-		ui::layout_in_t& count_in = tree.in(_footer_count_label);
-		count_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
-		count_in.pos_value.y	  = 0.5f;
-		count_in.anchor_y		  = ui::anchor_e::center;
-
-		_footer_selected_label = ui.allocate_widget();
-		ui.set_widget_debug_name(_footer_selected_label, "entity_outliner_footer_selected");
-		tree.attach(_footer, _footer_selected_label);
-		tree.draw_order(_footer_selected_label) = tree.draw_order_const(_footer) + 1;
-
-		ui::layout_in_t& selected_in = tree.in(_footer_selected_label);
-		selected_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
-		selected_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
-		selected_in.pos_value		 = {1.0f, 0.5f};
-		selected_in.anchor_x		 = ui::anchor_e::end;
-		selected_in.anchor_y		 = ui::anchor_e::center;
+		const editor_status_footer_t footer = editor_misc_widgets_t::make_status_footer(ui, _root, "entity_outliner_footer");
+		_footer								= footer.root;
+		_footer_count_label					= footer.left_label;
+		_footer_selected_label				= footer.right_label;
 
 		_outliner_items.reserve(ENTITIES_INITIAL_ROW_CAPACITY);
 		_outliner_rows.reserve(ENTITIES_INITIAL_ROW_CAPACITY);

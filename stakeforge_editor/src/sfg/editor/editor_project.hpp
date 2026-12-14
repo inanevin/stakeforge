@@ -76,6 +76,7 @@ namespace sfg
 		bool					try_load(const char* path);
 		bool					ensure_plugin_project();
 		void					refresh_runtime(const char* path);
+		static bool				try_validate(const char* path);
 		static editor_project_t make_default_project(const char* path);
 	};
 

@@ -99,7 +99,7 @@ namespace sfg
 			paint.set_rect(_header,
 						   {
 							   .fill_color_a	  = theme.color_fold_header_a,
-							   .fill_color_b	  = theme.color_fold_header_b,
+							   .fill_color_b	  = theme.color_subgroup_header,
 							   .outline_color	  = theme.color_outline,
 							   .outline_thickness = theme.outline_thickness,
 							   .gradient		  = ui::vg_gradient_e::horizontal,
@@ -226,20 +226,10 @@ namespace sfg
 		}
 
 		if (config.settings_button)
-		{
-			_settings_button					= editor_icon_widgets_t::add_naked_icon_button(ui, _header, ICON_SETTINGS, theme.item_height * 0.75f, theme.color_text1, theme.color_accent1, theme.color_accent1_dim, theme.color_text_disabled);
-			tree.draw_order(_settings_button)	= tree.draw_order_const(_header) + 1;
-			const ui::widget_id_t settings_icon = tree.node(_settings_button).first_child;
-
-			tree.draw_order(settings_icon) = tree.draw_order_const(_settings_button);
-		}
+			_settings_button = editor_icon_widgets_t::add_toolbar_icon_button(ui, _header, ICON_SETTINGS, theme.item_height - 2.0f, theme.text_small_px_size);
 
 		if (config.remove_button)
-		{
-			_remove_button										   = editor_icon_widgets_t::add_naked_icon_button(ui, _header, ICON_CROSS, theme.item_height * 0.75f, theme.color_text1, theme.color_accent1, theme.color_accent1_dim, theme.color_text_disabled);
-			tree.draw_order(_remove_button)						   = tree.draw_order_const(_header) + 1;
-			tree.draw_order(tree.node(_remove_button).first_child) = tree.draw_order_const(_remove_button);
-		}
+			_remove_button = editor_icon_widgets_t::add_toolbar_icon_button(ui, _header, ICON_CROSS, theme.item_height - 2.0f, theme.text_small_px_size);
 
 		_body = ui.allocate_widget();
 		ui.set_widget_debug_name(_body, "fold_body");
@@ -324,7 +314,7 @@ namespace sfg
 
 		if (_card_selected)
 		{
-			const vec4f_t& selected_a = _card_nested ? theme.color_picker_selected_bg : theme.color_tree_selected_a;
+			const vec4f_t& selected_a = _card_nested ? theme.color_accent1_subtle_bg : theme.color_tree_selected_a;
 
 			paint.set_rect(_header,
 						   {
@@ -362,8 +352,8 @@ namespace sfg
 
 		if (_badge_pill)
 		{
-			const vec4f_t& bg	  = _card_selected ? theme.color_badge_accent_bg : theme.color_frame;
-			const vec4f_t& border = _card_selected ? theme.color_badge_accent_border : theme.color_outline_light;
+			const vec4f_t& bg	  = _card_selected ? theme.color_accent1_subtle_bg : theme.color_frame;
+			const vec4f_t& border = _card_selected ? theme.color_accent1_subtle_hover : theme.color_outline_light;
 
 			paint.set_rect(_badge_frame,
 						   {
@@ -404,7 +394,7 @@ namespace sfg
 		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 
 		const vec4f_t& fill_color	 = fold._card_nested ? theme.color_frame_light : theme.color_subgroup_body;
-		const vec4f_t& outline_color = fold._card_selected ? (fold._card_nested ? theme.color_picker_selected_border : theme.color_accent0_dim) : theme.color_outline_light;
+		const vec4f_t& outline_color = fold._card_selected ? (fold._card_nested ? theme.color_accent1_subtle_border : theme.color_accent0_dim) : theme.color_outline_light;
 
 		const ui::vg_rect_paint_t card_rect{
 			.fill_color_a	   = fill_color,

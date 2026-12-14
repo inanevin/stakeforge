@@ -147,7 +147,11 @@ namespace sfg
 		if (!last_project.empty() && file_system_t::exists(last_project.c_str()))
 		{
 			if (editor_project_t::get().try_load(last_project.c_str()))
+			{
+				editor_settings_t::get().record_recent_project(editor_project_t::get()._runtime.path.c_str());
+				editor_settings_t::get().save();
 				switch_mode(editor_app_mode_e::splash);
+			}
 			else
 			{
 				SFG_ERR("failed loading last project {0}", last_project.c_str());
@@ -213,6 +217,7 @@ namespace sfg
 		frame_allocator_tls_t::uninit();
 		_splash_work_status = {};
 		_splash_displayed_progress_text.resize(0);
+		_pending_project_path.resize(0);
 		_pending_mode.store(editor_app_mode_e::none, std::memory_order_relaxed);
 		_config = {};
 		_mode	= editor_app_mode_e::none;
@@ -380,6 +385,23 @@ namespace sfg
 		if (_mode == editor_app_mode_e::normal)
 			uninit_normal_mode();
 
+		if (mode == editor_app_mode_e::splash && !_pending_project_path.empty())
+		{
+			const string_t target_path = std::move(_pending_project_path);
+			_pending_project_path.resize(0);
+
+			if (editor_project_t::get().try_load(target_path.c_str()))
+			{
+				editor_settings_t::get().record_recent_project(editor_project_t::get()._runtime.path.c_str());
+				editor_settings_t::get().save();
+			}
+			else
+			{
+				SFG_ERR("failed loading project {0}", target_path.c_str());
+				mode = editor_app_mode_e::project_creator;
+			}
+		}
+
 		if (mode == editor_app_mode_e::splash)
 		{
 			if (!error_reporting_t::get().set_project_name(editor_project_t::get()._runtime.name.c_str()))
@@ -468,6 +490,15 @@ namespace sfg
 	void editor_app_t::request_switch_mode(editor_app_mode_e mode)
 	{
 		_pending_mode.store(mode, std::memory_order_release);
+	}
+
+	void editor_app_t::request_switch_project(const char* path)
+	{
+		if (path == nullptr || path[0] == '\0')
+			return;
+
+		_pending_project_path = path;
+		_pending_mode.store(editor_app_mode_e::splash, std::memory_order_release);
 	}
 
 	void editor_app_t::set_debug_mode(bool enabled)

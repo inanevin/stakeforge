@@ -26,11 +26,10 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
+#include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include <sfg/core/data/frame_string.hpp>
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/io/log.hpp>
-#include <sfg/core/math/color.hpp>
-#include <sfg/core/math/color_utils.hpp>
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/platform/process.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
@@ -41,8 +40,6 @@ namespace sfg
 #define EDITOR_LOG_AUTO_SCROLL_SLOP		1.0f
 #define EDITOR_LOG_ROW_HEIGHT			22.0f
 #define EDITOR_LOG_FILTER_BUTTON_HEIGHT 24.0f
-#define EDITOR_LOG_RAIL_DIVIDER_WIDTH	11.0f
-#define EDITOR_LOG_RAIL_DIVIDER_HEIGHT	18.0f
 #define EDITOR_LOG_SOURCE_BADGE_WIDTH	36.0f
 #define EDITOR_LOG_SOURCE_BADGE_HEIGHT	15.0f
 #define EDITOR_LOG_COPIED_FEEDBACK_SECS 2.0f
@@ -200,11 +197,11 @@ namespace sfg
 			switch (level)
 			{
 			case log_level::error:
-				return color_utils_t::srgb_to_linear(color_t::from255(234.0f, 107.0f, 100.0f, 255.0f)).to_vector();
+				return theme.color_accent_err_light;
 			case log_level::warning:
 				return theme.color_accent_warn;
 			case log_level::trace:
-				return color_utils_t::srgb_to_linear(color_t::from255(124.0f, 200.0f, 248.0f, 255.0f)).to_vector();
+				return theme.color_accent1_light;
 			case log_level::info:
 			case log_level::progress:
 				return theme.color_text0;
@@ -222,7 +219,7 @@ namespace sfg
 				out_outline = {theme.color_accent_err.x, theme.color_accent_err.y, theme.color_accent_err.z, 0.48f};
 				out_hover	= {theme.color_accent_err.x, theme.color_accent_err.y, theme.color_accent_err.z, 0.24f};
 				out_icon	= theme.color_accent_err;
-				out_text	= color_utils_t::srgb_to_linear(color_t::from255(238.0f, 136.0f, 130.0f, 255.0f)).to_vector();
+				out_text	= theme.color_accent_err_light;
 				return;
 			case 1:
 				out_fill	= {theme.color_accent_warn.x, theme.color_accent_warn.y, theme.color_accent_warn.z, 0.12f};
@@ -233,7 +230,7 @@ namespace sfg
 				return;
 			case 2:
 				out_fill	= {theme.color_text0.x, theme.color_text0.y, theme.color_text0.z, 0.08f};
-				out_outline = color_utils_t::srgb_to_linear(color_t::from255(70.0f, 70.0f, 70.0f, 255.0f)).to_vector();
+				out_outline = theme.color_panel_light2;
 				out_hover	= {theme.color_text0.x, theme.color_text0.y, theme.color_text0.z, 0.14f};
 				out_icon	= theme.color_text0;
 				out_text	= theme.color_text0;
@@ -252,56 +249,6 @@ namespace sfg
 			out_hover	= theme.color_panel_light;
 			out_icon	= theme.color_text0;
 			out_text	= theme.color_text0;
-		}
-
-		ui::widget_id_t add_rail_divider(ui::ui_context& ui, ui::widget_id_t parent, const char* debug_name)
-		{
-			ui::layout_tree_t&	  tree	= ui.get_tree();
-			const editor_theme_t& theme = editor_theme_t::get();
-
-			const ui::widget_id_t wrap = ui.allocate_widget();
-			ui.set_widget_debug_name(wrap, debug_name);
-			tree.attach(parent, wrap);
-
-			ui::layout_in_t& wrap_in = tree.in(wrap);
-			wrap_in.size_mode_x		 = ui::axis_mode_e::fixed;
-			wrap_in.size_mode_y		 = ui::axis_mode_e::parent_relative;
-			wrap_in.size_value		 = {EDITOR_LOG_RAIL_DIVIDER_WIDTH, 1.0f};
-
-			const ui::widget_id_t line = editor_dividers_t::add_divider_ver(ui, wrap, theme.divider_thickness, EDITOR_LOG_RAIL_DIVIDER_HEIGHT, theme.color_outline_light, theme.color_outline_light, ui::vg_gradient_e::none);
-			ui::layout_in_t&	  in   = tree.in(line);
-			in.pos_mode_x			   = ui::pos_mode_e::relative_in_parent;
-			in.pos_value.x			   = 0.5f;
-			in.anchor_x				   = ui::anchor_e::center;
-
-			return wrap;
-		}
-
-		void draw_log_footer(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
-		{
-			const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
-			const editor_theme_t&	theme = editor_theme_t::get();
-			const ui::layout_out_t& out	  = ui.get_tree().out(id);
-
-			if (out.size.x <= 0.0f || out.size.y <= 0.0f)
-				return;
-
-			const u32					draw_order = ui.get_tree().draw_order_const(id);
-			const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
-
-			const ui::vg_rect_paint_t bg_rect{
-				.fill_color_a = theme.color_frame_light,
-				.fill_color_b = theme.color_frame_light,
-			};
-
-			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, bg_rect, state, draw_order);
-
-			const ui::vg_rect_paint_t border_rect{
-				.fill_color_a = theme.color_row_border,
-				.fill_color_b = theme.color_row_border,
-			};
-
-			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + 1.0f}, border_rect, state, draw_order);
 		}
 	}
 
@@ -361,7 +308,7 @@ namespace sfg
 								  .fixed_width = theme.item_width,
 							  });
 
-		add_rail_divider(ui, _top_row, "log_toolbar_left_divider");
+		editor_dividers_t::add_rail_divider(ui, _top_row, "log_toolbar_left_divider");
 
 		u8* search_field = reinterpret_cast<u8*>(&_search_text);
 
@@ -440,22 +387,16 @@ namespace sfg
 			refresh_filter_button(button, 0);
 		}
 
-		add_rail_divider(ui, _top_row, "log_toolbar_right_divider");
+		editor_dividers_t::add_rail_divider(ui, _top_row, "log_toolbar_right_divider");
 
 		editor_icon_button_config_t clear_config = {};
-		clear_config.frame_color				 = theme.color_panel;
-		clear_config.outline_color				 = theme.color_outline_light;
-		clear_config.hover_color				 = theme.color_panel_light;
-		clear_config.press_color				 = theme.color_frame;
-		clear_config.icon_color					 = theme.color_text_label;
-		clear_config.disabled_color				 = theme.color_text_disabled;
+		clear_config.style						 = editor_icon_button_style_e::rail;
 		clear_config.icon						 = ICON_TRASH;
 		clear_config.tooltip					 = "Clear";
 		clear_config.on_clicked					 = on_clear_pressed;
 		clear_config.user_data					 = this;
 		clear_config.size						 = EDITOR_LOG_FILTER_BUTTON_HEIGHT;
 		clear_config.icon_size					 = theme.text_big_px_size;
-		clear_config.rounding					 = theme.item_rounding;
 		_clear_button.init(ui, _top_row, clear_config);
 
 		_body = ui.allocate_widget();
@@ -476,39 +417,10 @@ namespace sfg
 		ui.get_input().set_listener(_body, {.on_click = on_log_body_clicked, .user_data = this});
 		_scrollbar.init(ui, {.target = _body, .axes = editor_scrollbar_axis_xy});
 
-		_footer = ui.allocate_widget();
-		ui.set_widget_debug_name(_footer, "log_footer");
-		tree.attach(_root, _footer);
-
-		ui::layout_in_t& footer_in = tree.in(_footer);
-		footer_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
-		footer_in.size_mode_y	   = ui::axis_mode_e::fixed;
-		footer_in.size_value	   = {1.0f, theme.item_height};
-		footer_in.flow			   = ui::flow_e::row;
-		footer_in.child_margins	   = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
-		paint.set_custom(_footer, draw_log_footer, &ui);
-
-		_footer_count_label = ui.allocate_widget();
-		ui.set_widget_debug_name(_footer_count_label, "log_footer_count");
-		tree.attach(_footer, _footer_count_label);
-		tree.draw_order(_footer_count_label) = tree.draw_order_const(_footer) + 1;
-
-		ui::layout_in_t& count_label_in = tree.in(_footer_count_label);
-		count_label_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
-		count_label_in.pos_value.y		= 0.5f;
-		count_label_in.anchor_y			= ui::anchor_e::center;
-
-		_footer_status_label = ui.allocate_widget();
-		ui.set_widget_debug_name(_footer_status_label, "log_footer_status");
-		tree.attach(_footer, _footer_status_label);
-		tree.draw_order(_footer_status_label) = tree.draw_order_const(_footer) + 1;
-
-		ui::layout_in_t& status_label_in = tree.in(_footer_status_label);
-		status_label_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
-		status_label_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
-		status_label_in.pos_value		 = {1.0f, 0.5f};
-		status_label_in.anchor_x		 = ui::anchor_e::end;
-		status_label_in.anchor_y		 = ui::anchor_e::center;
+		const editor_status_footer_t footer = editor_misc_widgets_t::make_status_footer(ui, _root, "log_footer");
+		_footer								= footer.root;
+		_footer_count_label					= footer.left_label;
+		_footer_status_label				= footer.right_label;
 
 		_copied_feedback_timer = 0.0f;
 		refresh_footer_status();
@@ -775,14 +687,14 @@ namespace sfg
 		const bool is_game = record.source == log_source_e::game;
 
 		const ui::vg_rect_paint_t badge_rect{
-			.fill_color_a	   = is_game ? theme.color_button_accent_bg : color_utils_t::srgb_to_linear(color_t::from255(22.0f, 22.0f, 22.0f, 255.0f)).to_vector(),
-			.fill_color_b	   = is_game ? theme.color_button_accent_bg : color_utils_t::srgb_to_linear(color_t::from255(22.0f, 22.0f, 22.0f, 255.0f)).to_vector(),
-			.outline_color	   = is_game ? vec4f_t{theme.color_accent0.x, theme.color_accent0.y, theme.color_accent0.z, 0.42f} : color_utils_t::srgb_to_linear(color_t::from255(39.0f, 39.0f, 39.0f, 255.0f)).to_vector(),
+			.fill_color_a	   = is_game ? theme.color_button_accent_bg : theme.color_frame_light,
+			.fill_color_b	   = is_game ? theme.color_button_accent_bg : theme.color_frame_light,
+			.outline_color	   = is_game ? vec4f_t{theme.color_accent0.x, theme.color_accent0.y, theme.color_accent0.z, 0.42f} : theme.color_panel_light,
 			.outline_thickness = theme.outline_thickness,
 		};
 
 		paint.set_rect(row.source_badge, badge_rect);
-		paint.def(row.source_text).text.color = is_game ? color_utils_t::srgb_to_linear(color_t::from255(223.0f, 176.0f, 214.0f, 255.0f)).to_vector() : theme.color_text1;
+		paint.def(row.source_text).text.color = is_game ? theme.color_button_accent_text : theme.color_text1;
 		_ui->set_widget_text(row.source_text, is_game ? "GAME" : "ENG");
 
 		if (record.truncated)
@@ -823,10 +735,10 @@ namespace sfg
 		ui::paint_layer_t&	  paint	 = _ui->get_paint();
 		const bool			  active = (_log_filter_flags & button.flag) != 0;
 
-		vec4f_t fill	= color_utils_t::srgb_to_linear(color_t::from255(22.0f, 22.0f, 22.0f, 255.0f)).to_vector();
-		vec4f_t outline = color_utils_t::srgb_to_linear(color_t::from255(37.0f, 37.0f, 37.0f, 255.0f)).to_vector();
+		vec4f_t fill	= theme.color_frame_light;
+		vec4f_t outline = theme.color_panel_light;
 		vec4f_t hover	= theme.color_panel_light;
-		vec4f_t icon	= color_utils_t::srgb_to_linear(color_t::from255(85.0f, 85.0f, 85.0f, 255.0f)).to_vector();
+		vec4f_t icon	= theme.color_panel_light2;
 		vec4f_t text	= icon;
 
 		if (active)
@@ -1067,7 +979,7 @@ namespace sfg
 		}
 		else if (hovered)
 		{
-			fill	 = color_utils_t::srgb_to_linear(color_t::from255(74.0f, 74.0f, 74.0f, 76.0f)).to_vector();
+			fill	 = theme.color_row_alt;
 			has_fill = true;
 		}
 		else if (row.level == log_level::error)
