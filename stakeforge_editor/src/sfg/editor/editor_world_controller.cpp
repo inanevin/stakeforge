@@ -61,7 +61,7 @@ namespace sfg
 {
 	editor_world_controller_t* editor_world_controller_t::s_instance = nullptr;
 
-	void editor_world_controller_t::init()
+	void editor_world_controller_t::init(sid_t world_guid, vec2u16_t render_resolution)
 	{
 		s_instance = this;
 
@@ -69,6 +69,9 @@ namespace sfg
 
 		_asset_action_listener = editor_asset_manager_t::get().get_operations().add_action_listener(on_assets_action, this);
 		_command_listener	   = editor_command_system_t::get().add_listener(on_command_system_event, this);
+
+		if (!load_main_world_now(world_guid, render_resolution))
+			load_main_world_now(NULL_SID, render_resolution);
 
 		_previous_time_us = time_t::get_cpu_microseconds();
 		_accumulator_us	  = 0;
@@ -382,10 +385,10 @@ namespace sfg
 			return true;
 		}
 
-		return load_main_world_now(asset_guid);
+		return load_main_world_now(asset_guid, editor_surface_controller_t::get().get_main_surface().swapchain_size);
 	}
 
-	bool editor_world_controller_t::load_main_world_now(sid_t asset_guid)
+	bool editor_world_controller_t::load_main_world_now(sid_t asset_guid, vec2u16_t render_resolution)
 	{
 		editor_app_t::get().stop_render();
 
@@ -395,7 +398,7 @@ namespace sfg
 
 			destroy_main_world_internal();
 
-			const world_config_t init_config = game_plugin_runtime_t::get().get_world_config(world_config_type_e::main, editor_surface_controller_t::get().get_main_surface().swapchain_size);
+			const world_config_t init_config = game_plugin_runtime_t::get().get_world_config(world_config_type_e::main, render_resolution);
 
 			const editor_world_handle_t handle		 = create_world(init_config, editor_world_camera_type_e::fly);
 			editor_world_t* const		editor_world = _worlds.get(handle);
@@ -424,9 +427,8 @@ namespace sfg
 
 		SFG_ASSERT(!SFG_IS_RENDER_RUNNING());
 
-		const world_config_t init_config = game_plugin_runtime_t::get().get_world_config(world_config_type_e::main, editor_surface_controller_t::get().get_main_surface().swapchain_size);
-
-		const editor_world_handle_t handle = create_world(init_config, editor_world_camera_type_e::fly);
+		const world_config_t		init_config = game_plugin_runtime_t::get().get_world_config(world_config_type_e::main, render_resolution);
+		const editor_world_handle_t handle		= create_world(init_config, editor_world_camera_type_e::fly);
 
 		try
 		{
@@ -629,7 +631,7 @@ namespace sfg
 		controller._pending_main_world_asset_guid = NULL_SID;
 
 		if (controller.save_main_world())
-			controller.load_main_world_now(asset_guid);
+			controller.load_main_world_now(asset_guid, editor_surface_controller_t::get().get_main_surface().swapchain_size);
 	}
 
 	void editor_world_controller_t::on_dont_save_dirty_world_modal(void* user_data)
@@ -639,7 +641,7 @@ namespace sfg
 
 		controller._pending_main_world_asset_guid = NULL_SID;
 
-		controller.load_main_world_now(asset_guid);
+		controller.load_main_world_now(asset_guid, editor_surface_controller_t::get().get_main_surface().swapchain_size);
 	}
 
 	void editor_world_controller_t::on_cancel_dirty_world_modal(void* user_data)

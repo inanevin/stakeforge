@@ -40,8 +40,7 @@ namespace sfg
 #define EDITOR_LOG_AUTO_SCROLL_SLOP		1.0f
 #define EDITOR_LOG_ROW_HEIGHT			22.0f
 #define EDITOR_LOG_FILTER_BUTTON_HEIGHT 24.0f
-#define EDITOR_LOG_SOURCE_BADGE_WIDTH	36.0f
-#define EDITOR_LOG_SOURCE_BADGE_HEIGHT	15.0f
+#define EDITOR_LOG_SOURCE_SLOT_WIDTH	36.0f
 #define EDITOR_LOG_COPIED_FEEDBACK_SECS 2.0f
 #define EDITOR_LOG_TIME_TEXT_LENGTH		8
 
@@ -414,8 +413,22 @@ namespace sfg
 		body_in.child_margins	 = vec4f_t::zero;
 
 		paint.set_rect(_body, {.fill_color_a = theme.color_frame, .fill_color_b = theme.color_frame});
-		ui.get_input().set_listener(_body, {.on_click = on_log_body_clicked, .user_data = this});
 		_scrollbar.init(ui, {.target = _body, .axes = editor_scrollbar_axis_xy});
+
+		_body_click_area = ui.allocate_widget();
+		ui.set_widget_debug_name(_body_click_area, "log_body_click_area");
+		tree.attach(_body, _body_click_area);
+		tree.draw_order(_body_click_area) = tree.draw_order_const(_body) + 1;
+
+		ui::layout_in_t& click_area_in = tree.in(_body_click_area);
+		click_area_in.flags			   = ui::wf_visible | ui::wf_input | ui::wf_overlay;
+		click_area_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
+		click_area_in.pos_mode_y	   = ui::pos_mode_e::relative_in_parent;
+		click_area_in.pos_value		   = vec2f_t::zero;
+		click_area_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+		click_area_in.size_mode_y	   = ui::axis_mode_e::parent_relative;
+		click_area_in.size_value	   = {1.0f, 1.0f};
+		ui.get_input().set_listener(_body_click_area, {.on_click = on_log_body_clicked, .user_data = this});
 
 		const editor_status_footer_t footer = editor_misc_widgets_t::make_status_footer(ui, _root, "log_footer");
 		_footer								= footer.root;
@@ -453,6 +466,7 @@ namespace sfg
 		_top_row			   = NULL_WIDGET;
 		_top_divider		   = NULL_WIDGET;
 		_body				   = NULL_WIDGET;
+		_body_click_area	   = NULL_WIDGET;
 		_footer				   = NULL_WIDGET;
 		_footer_count_label	   = NULL_WIDGET;
 		_footer_status_label   = NULL_WIDGET;
@@ -584,7 +598,7 @@ namespace sfg
 		row.root = ui.allocate_widget();
 		ui.set_widget_debug_name(row.root, "log_row");
 		tree.attach(_body, row.root);
-		const u32 row_order		  = tree.draw_order_const(_body) + 1;
+		const u32 row_order		  = tree.draw_order_const(_body) + 2;
 		tree.draw_order(row.root) = row_order;
 
 		ui::layout_in_t& row_in = tree.in(row.root);
@@ -619,31 +633,25 @@ namespace sfg
 		ts_in.anchor_y		   = ui::anchor_e::center;
 		paint.set_text(row.timestamp, nullptr, 0, {.font = theme.font_default_mono, .color = theme.color_text2, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
-		row.source_badge = ui.allocate_widget();
-		ui.set_widget_debug_name(row.source_badge, "log_row_source_badge");
-		tree.attach(row.root, row.source_badge);
-		tree.draw_order(row.source_badge) = row_order + 1;
+		row.source_slot = ui.allocate_widget();
+		ui.set_widget_debug_name(row.source_slot, "log_row_source_slot");
+		tree.attach(row.root, row.source_slot);
 
-		ui::layout_in_t& badge_in = tree.in(row.source_badge);
-		badge_in.size_mode_x	  = ui::axis_mode_e::fixed;
-		badge_in.size_mode_y	  = ui::axis_mode_e::fixed;
-		badge_in.size_value		  = {EDITOR_LOG_SOURCE_BADGE_WIDTH, EDITOR_LOG_SOURCE_BADGE_HEIGHT};
-		badge_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
-		badge_in.pos_value.y	  = 0.5f;
-		badge_in.anchor_y		  = ui::anchor_e::center;
+		ui::layout_in_t& source_slot_in = tree.in(row.source_slot);
+		source_slot_in.size_mode_x		= ui::axis_mode_e::fixed;
+		source_slot_in.size_mode_y		= ui::axis_mode_e::parent_relative;
+		source_slot_in.size_value		= {EDITOR_LOG_SOURCE_SLOT_WIDTH, 1.0f};
 
 		row.source_text = ui.allocate_widget();
 		ui.set_widget_debug_name(row.source_text, "log_row_source_text");
-		tree.attach(row.source_badge, row.source_text);
-		tree.draw_order(row.source_text) = row_order + 2;
+		tree.attach(row.source_slot, row.source_text);
+		tree.draw_order(row.source_text) = row_order + 1;
 
 		ui::layout_in_t& source_text_in = tree.in(row.source_text);
-		source_text_in.pos_mode_x		= ui::pos_mode_e::relative_in_parent;
 		source_text_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
-		source_text_in.pos_value		= {0.5f, 0.5f};
-		source_text_in.anchor_x			= ui::anchor_e::center;
+		source_text_in.pos_value.y		= 0.5f;
 		source_text_in.anchor_y			= ui::anchor_e::center;
-		paint.set_text(row.source_text, nullptr, 0, {.font = theme.font_default_mono, .color = theme.color_text1, .point_size = theme.text_small_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		paint.set_text(row.source_text, nullptr, 0, {.font = theme.font_default_mono, .color = theme.color_text1, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 		row.text = ui.allocate_widget();
 		ui.set_widget_debug_name(row.text, "log_row_text");
@@ -686,14 +694,6 @@ namespace sfg
 
 		const bool is_game = record.source == log_source_e::game;
 
-		const ui::vg_rect_paint_t badge_rect{
-			.fill_color_a	   = is_game ? theme.color_button_accent_bg : theme.color_frame_light,
-			.fill_color_b	   = is_game ? theme.color_button_accent_bg : theme.color_frame_light,
-			.outline_color	   = is_game ? vec4f_t{theme.color_accent0.x, theme.color_accent0.y, theme.color_accent0.z, 0.42f} : theme.color_panel_light,
-			.outline_thickness = theme.outline_thickness,
-		};
-
-		paint.set_rect(row.source_badge, badge_rect);
 		paint.def(row.source_text).text.color = is_game ? theme.color_button_accent_text : theme.color_text1;
 		_ui->set_widget_text(row.source_text, is_game ? "GAME" : "ENG");
 
@@ -718,15 +718,15 @@ namespace sfg
 		if (row.visible == visible)
 			return;
 
-		ui::layout_tree_t& tree			= _ui->get_tree();
-		const u16		   child_flags	= visible ? ui::wf_visible : 0;
-		tree.in(row.root).flags			= visible ? ui::wf_visible | ui::wf_input : 0;
-		tree.in(row.icon).flags			= child_flags;
-		tree.in(row.timestamp).flags	= child_flags;
-		tree.in(row.source_badge).flags = child_flags;
-		tree.in(row.source_text).flags	= child_flags;
-		tree.in(row.text).flags			= child_flags;
-		row.visible						= visible;
+		ui::layout_tree_t& tree		   = _ui->get_tree();
+		const u16		   child_flags = visible ? ui::wf_visible : 0;
+		tree.in(row.root).flags		   = visible ? ui::wf_visible | ui::wf_input : 0;
+		tree.in(row.icon).flags		   = child_flags;
+		tree.in(row.timestamp).flags   = child_flags;
+		tree.in(row.source_slot).flags = child_flags;
+		tree.in(row.source_text).flags = child_flags;
+		tree.in(row.text).flags		   = child_flags;
+		row.visible					   = visible;
 	}
 
 	void editor_panel_log_t::refresh_filter_button(log_filter_button_t& button, u32 count)
@@ -965,10 +965,12 @@ namespace sfg
 		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 		const ui::input_router_t&	input		= ui.get_input();
 		const ui::widget_id_t		hovered_id	= input.get_hovered();
+		const ui::widget_id_t		pressed_id	= input.is_pressed(ui::mouse_button_e::left);
 		const vec2f_t&				mouse		= input.get_mouse_position();
-		const bool					in_body_row = hovered_id == panel._body && mouse.x >= body_out.pos.x && mouse.x < body_out.pos.x + body_out.size.x && mouse.y >= out.pos.y && mouse.y < out.pos.y + out.size.y;
+		const bool					in_row_band = mouse.x >= body_out.pos.x && mouse.x < body_out.pos.x + body_out.size.x && mouse.y >= out.pos.y && mouse.y < out.pos.y + out.size.y;
+		const bool					in_body_row = (hovered_id == panel._body || hovered_id == panel._body_click_area) && in_row_band;
 		const bool					hovered		= hovered_id == id || in_body_row;
-		const bool					pressed		= input.is_pressed(ui::mouse_button_e::left) == id;
+		const bool					pressed		= pressed_id == id || (pressed_id == panel._body_click_area && in_row_band);
 		const f32					scale		= ui::get_valid_scale(ui.get_ui_scale());
 
 		vec4f_t fill	 = vec4f_t::zero;

@@ -233,26 +233,44 @@ namespace sfg
 		editor_surface_controller_t& surfaces = editor_surface_controller_t::get();
 		editor_project_t&			 proj	  = editor_project_t::get();
 
-		SFG_ASSERT(surfaces.is_empty());
-
 		if (!_file_watch_controller.init(proj._runtime.assets_path.c_str(), proj._runtime.cache_path.c_str(), proj._runtime.library_path.c_str()))
 			return false;
 
-		editor_mesh_generator_t::ensure_default_meshes();
+		const editor_layout_t&		  layout		 = proj.layout;
+		const editor_layout_window_t  default_window = {};
+		const editor_layout_window_t* primary_window = &default_window;
 
+		if (!layout.windows.empty())
+		{
+			const auto primary = std::find_if(layout.windows.begin(), layout.windows.end(), [](const editor_layout_window_t& window) { return window.is_primary; });
+			SFG_ASSERT(primary != layout.windows.end());
+			primary_window = &*primary;
+		}
+
+		const vec2u16_t primary_size = (primary_window->size.x == 0 || primary_window->size.y == 0) ? default_window.size : primary_window->size;
+
+		const editor_plugin_manager_t& plugin		= editor_plugin_manager_t::get();
+		const bool					   plugin_ready = plugin.is_loaded() && plugin.is_idle();
+		_normal_world_load_pending					= proj.settings.last_world_guid != NULL_SID && !plugin_ready;
+
+		stop_render();
+		editor_mesh_generator_t::ensure_default_meshes();
+		_command_system.init(_config.command_system);
+		_world_controller.init(plugin_ready ? proj.settings.last_world_guid : NULL_SID, primary_size);
+
+		surfaces.destroy_all_surfaces();
 		const surface_handle_t payload_surface = surfaces.create_surface({0, 0}, {160, 24}, editor_surface_type_e::payload);
 
 		if (payload_surface.is_null())
 		{
+			_world_controller.uninit();
+			_command_system.uninit();
 			_file_watch_controller.uninit();
 			return false;
 		}
 
 		_payload_controller.init(surfaces.get_surface(payload_surface));
 		_payload_controller.set_unhandled_listener(editor_surface_controller_t::on_payload_unhandled, this);
-
-		_command_system.init(_config.command_system);
-		_world_controller.init();
 
 		editor_asset_thumbnail_manager_t::get().init();
 		editor_thumbnail_render_service_t::get().init();
@@ -266,49 +284,20 @@ namespace sfg
 			_file_watch_controller.uninit();
 		};
 
-		const editor_layout_t& layout = proj.layout;
+		const surface_handle_t primary_handle = surfaces.create_surface(primary_window->pos, primary_size, editor_surface_type_e::primary);
+
+		if (primary_handle.is_null())
+		{
+			cleanup();
+			return false;
+		}
+
+		process::set_window_maximized(surfaces.get_surface(primary_handle).runtime->window_handle, primary_window->maximized);
 
 		if (layout.windows.empty())
-		{
-			const editor_layout_window_t window = {};
-			const vec2u16_t				 size	= (window.size.x == 0 || window.size.y == 0) ? vec2u16_t{1920, 1080} : window.size;
-			const surface_handle_t		 handle = surfaces.create_surface(window.pos, size, editor_surface_type_e::primary);
-
-			if (handle.is_null())
-			{
-				cleanup();
-				return false;
-			}
-
-			process::set_window_maximized(surfaces.get_surface(handle).runtime->window_handle, window.maximized);
-			editor_layout_t::load_surface_default_layout(surfaces.get_surface(handle));
-		}
+			editor_layout_t::load_surface_default_layout(surfaces.get_surface(primary_handle));
 		else
 		{
-			const editor_layout_window_t* primary_window = nullptr;
-
-			for (const editor_layout_window_t& window : layout.windows)
-			{
-				if (window.is_primary)
-				{
-					primary_window = &window;
-					break;
-				}
-			}
-
-			SFG_ASSERT(primary_window != nullptr);
-
-			const vec2u16_t		   primary_size	  = (primary_window->size.x == 0 || primary_window->size.y == 0) ? vec2u16_t{1920, 1080} : primary_window->size;
-			const surface_handle_t primary_handle = surfaces.create_surface(primary_window->pos, primary_size, editor_surface_type_e::primary);
-
-			if (primary_handle.is_null())
-			{
-				cleanup();
-				return false;
-			}
-
-			process::set_window_maximized(surfaces.get_surface(primary_handle).runtime->window_handle, primary_window->maximized);
-
 			if (!surfaces.load_surface_dock_layout(surfaces.get_surface(primary_handle), primary_window->dock_layout))
 				editor_layout_t::load_surface_default_layout(surfaces.get_surface(primary_handle));
 
@@ -338,11 +327,6 @@ namespace sfg
 		surfaces.get_main_surface().primary->set_current_project_name(proj._runtime.name.c_str());
 
 		surfaces.tick_surfaces(0.016f);
-
-		_normal_world_load_pending = proj.settings.last_world_guid != NULL_SID;
-
-		if (!_normal_world_load_pending || !editor_plugin_manager_t::get().is_loaded())
-			_world_controller.load_main_world(NULL_SID);
 
 		editor_project_cooker_t::get().init();
 
@@ -376,11 +360,10 @@ namespace sfg
 		editor_surface_controller_t& surfaces = editor_surface_controller_t::get();
 
 		if (_mode == editor_app_mode_e::normal)
-		{
 			editor_plugin_manager_t::get().begin_shutdown();
-		}
 
-		surfaces.destroy_all_surfaces();
+		if (mode != editor_app_mode_e::normal)
+			surfaces.destroy_all_surfaces();
 
 		if (_mode == editor_app_mode_e::normal)
 			uninit_normal_mode();
@@ -417,6 +400,7 @@ namespace sfg
 		{
 			if (!init_normal_mode())
 			{
+				surfaces.destroy_all_surfaces();
 				editor_plugin_manager_t::get().begin_shutdown();
 				editor_plugin_manager_t::get().uninit();
 				_mode = editor_app_mode_e::none;
@@ -456,6 +440,8 @@ namespace sfg
 							if (!editor_asset_manager_t::get().ensure_project_assets(context))
 								return false;
 
+							context.set_progress(0.96f, "Checking thumbnails");
+							editor_asset_thumbnail_manager_t::get().enqueue_stale_render_thumbnails();
 							editor_plugin_manager_t::get().prepare_startup(context);
 							return true;
 						},

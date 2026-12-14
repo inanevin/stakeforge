@@ -447,7 +447,7 @@ namespace sfg
 
 		stop();
 
-		if (!worlds.load_main_world_now(asset_guid))
+		if (!worlds.load_main_world_now(asset_guid, editor_surface_controller_t::get().get_main_surface().swapchain_size))
 			return;
 
 		request_play(true);

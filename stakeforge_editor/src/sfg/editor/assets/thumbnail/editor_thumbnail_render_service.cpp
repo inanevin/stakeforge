@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/thumbnail/editor_thumbnail_render_service.hpp"
 #include "editor/assets/thumbnail/editor_asset_thumbnail_manager.hpp"
 #include "editor/assets/thumbnail/editor_asset_thumbnailer.hpp"
+#include "editor/editor_app.hpp"
 #include "editor/editor_project.hpp"
 
 #include <cstdio>
@@ -36,12 +37,14 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/runtime/engine/engine_runtime.hpp>
+#include <sfg/core/runtime/engine/perf_metrics.hpp>
 #include <sfg/core/runtime/world_renderer/world_renderer_view.hpp>
 #include <sfg/core/runtime/render/render_globals.hpp>
 #include <sfg/core/runtime/stock_world_renderer/stock_world_renderer.hpp>
 #include <sfg/core/runtime/render/render_resources.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/resources/shader.hpp>
+#include <sfg/core/runtime/resources/texture.hpp>
 #include <sfg/core/runtime/world/world_init_config.hpp>
 
 namespace sfg
@@ -107,7 +110,8 @@ namespace sfg
 		SFG_ASSERT(config.render_resolution == config.render_context.size);
 		SFG_ASSERT(config.pixel_bytes != 0);
 
-		_config = config;
+		_config			 = config;
+		_last_work_frame = perf_metrics_t::get().get_render_frame_count();
 
 		gfx_backend& backend = gfx_backend::get();
 
@@ -307,43 +311,58 @@ namespace sfg
 
 	void editor_thumbnail_render_service_t::tick()
 	{
+		if (_requests.empty() && _pending_renders.empty())
+			return;
+
+		const u64 frame = perf_metrics_t::get().get_render_frame_count();
+
+		if (_last_work_frame == frame)
+			return;
+
+		_last_work_frame				   = frame;
 		const size_t available_world_count = _config.world_pool_max_count - _pending_renders.size();
-		const size_t prepare_count		   = math::min(_requests.size(), available_world_count);
+		const size_t prepare_count		   = math::min(_requests.size(), math::min(available_world_count, THUMBNAILS_PER_FRAME));
 
 		for (size_t request_index = 0; request_index < prepare_count; ++request_index)
 			prepare_request(_requests[request_index]);
 
-		_requests.erase(_requests.begin(), _requests.begin() + prepare_count);
+		if (prepare_count != 0)
+			_requests.erase(_requests.begin(), _requests.begin() + prepare_count);
 
-		resource_manager_t::get().flush_material_updates();
+		u32 rendered = 0;
 
-		for (size_t i = 0; i < _pending_renders.size();)
+		for (size_t i = 0; i < _pending_renders.size() && rendered < THUMBNAILS_PER_FRAME;)
 		{
-			pending_render_t& pending_render = _pending_renders[i];
+			pending_render_t&		  pending_render  = _pending_renders[i];
+			editor_thumbnail_world_t& thumbnail_world = _worlds[pending_render.world_index];
+			const texture_residency_e residency		  = editor_thumbnail_render_util_t::get_texture_residency(thumbnail_world);
 
-			if (!editor_thumbnail_render_util_t::is_ready_to_render(_worlds[pending_render.world_index]))
+			if (residency == texture_residency_e::resident)
+			{
+				if (rendered == 0)
+				{
+					editor_app_t::get().stop_render();
+					_last_work_frame = perf_metrics_t::get().get_render_frame_count();
+					resource_manager_t::get().flush_material_updates();
+				}
+
+				produce_snapshot(thumbnail_world);
+				render_world();
+				resolve_world_to_thumbnail_texture();
+				readback_thumbnail_texture();
+				save_rendered_thumbnail(pending_render.request);
+				++rendered;
+			}
+			else if (residency != texture_residency_e::failed)
 			{
 				i++;
 				continue;
 			}
 
-			editor_thumbnail_world_t& thumbnail_world = _worlds[pending_render.world_index];
-			produce_snapshot(thumbnail_world);
-			render_world();
-			resolve_world_to_thumbnail_texture();
-			readback_thumbnail_texture();
-
-			save_rendered_thumbnail(pending_render.request);
-
 			release_world(pending_render.world_index);
 			_pending_renders[i] = _pending_renders.back();
 			_pending_renders.pop_back();
 		}
-	}
-
-	bool editor_thumbnail_render_service_t::has_pending_work() const
-	{
-		return !_requests.empty() || !_pending_renders.empty();
 	}
 
 	u32 editor_thumbnail_render_service_t::acquire_world()

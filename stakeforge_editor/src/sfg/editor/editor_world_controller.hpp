@@ -64,7 +64,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init();
+		void init(sid_t world_guid, vec2u16_t render_resolution);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -147,7 +147,7 @@ namespace sfg
 		void destroy_main_world_internal();
 		void destroy_worlds_internal(bool notify_panels);
 		void set_main_world(editor_world_handle_t handle, sid_t asset_guid, const char* name);
-		bool load_main_world_now(sid_t asset_guid);
+		bool load_main_world_now(sid_t asset_guid, vec2u16_t render_resolution);
 		void notify_main_world_changed();
 		void notify_main_world_dirty_changed();
 		void set_main_world_dirty(bool dirty);

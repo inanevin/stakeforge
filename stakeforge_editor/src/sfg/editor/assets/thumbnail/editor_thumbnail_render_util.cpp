@@ -452,24 +452,22 @@ namespace sfg
 		}
 	}
 
-	bool editor_thumbnail_render_util_t::is_ready_to_render(const editor_thumbnail_world_t& thumbnail_world)
+	texture_residency_e editor_thumbnail_render_util_t::get_texture_residency(const editor_thumbnail_world_t& thumbnail_world)
 	{
 		resource_manager_t& resource_manager = resource_manager_t::get();
 
 		for (resource_handle_t texture : thumbnail_world.texture_resources)
 		{
-			const resource_entry_t* entry = resource_manager.find_entry(texture);
-
-			if (entry == nullptr || entry->state == resource_state_e::failed)
-				continue;
-
 			const texture_runtime_t* runtime = resource_manager.find_runtime<texture_runtime_t>(texture);
 
-			if (runtime == nullptr || runtime->residency != texture_residency_e::resident)
-				return false;
+			if (runtime == nullptr)
+				return texture_residency_e::failed;
+
+			if (runtime->residency != texture_residency_e::resident)
+				return runtime->residency;
 		}
 
-		return true;
+		return texture_residency_e::resident;
 	}
 
 #undef EDITOR_THUMBNAIL_CAMERA_FOV

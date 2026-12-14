@@ -82,18 +82,18 @@ namespace sfg
 
 		struct log_row_t
 		{
-			editor_panel_log_t* panel		 = nullptr;
-			u64					sequence	 = 0;
-			ui::widget_id_t		root		 = NULL_WIDGET;
-			ui::widget_id_t		icon		 = NULL_WIDGET;
-			ui::widget_id_t		timestamp	 = NULL_WIDGET;
-			ui::widget_id_t		source_badge = NULL_WIDGET;
-			ui::widget_id_t		source_text	 = NULL_WIDGET;
-			ui::widget_id_t		text		 = NULL_WIDGET;
-			u32					row_index	 = 0;
-			log_level			level		 = {};
-			log_source_e		source		 = {};
-			bool				visible		 = false;
+			editor_panel_log_t* panel		= nullptr;
+			u64					sequence	= 0;
+			ui::widget_id_t		root		= NULL_WIDGET;
+			ui::widget_id_t		icon		= NULL_WIDGET;
+			ui::widget_id_t		timestamp	= NULL_WIDGET;
+			ui::widget_id_t		source_slot = NULL_WIDGET;
+			ui::widget_id_t		source_text = NULL_WIDGET;
+			ui::widget_id_t		text		= NULL_WIDGET;
+			u32					row_index	= 0;
+			log_level			level		= {};
+			log_source_e		source		= {};
+			bool				visible		= false;
 		};
 
 		struct log_filter_button_t
@@ -154,6 +154,7 @@ namespace sfg
 		ui::widget_id_t			  _top_row							   = NULL_WIDGET;
 		ui::widget_id_t			  _top_divider						   = NULL_WIDGET;
 		ui::widget_id_t			  _body								   = NULL_WIDGET;
+		ui::widget_id_t			  _body_click_area					   = NULL_WIDGET;
 		ui::widget_id_t			  _footer							   = NULL_WIDGET;
 		ui::widget_id_t			  _footer_count_label				   = NULL_WIDGET;
 		ui::widget_id_t			  _footer_status_label				   = NULL_WIDGET;

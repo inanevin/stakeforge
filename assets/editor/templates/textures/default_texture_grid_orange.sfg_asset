@@ -2,11 +2,12 @@
     "cook_options": {
         "compression": 1,
         "generate_mipmaps": false,
-        "is_linear": false
+        "is_linear": false,
+        "use_streaming": false
     },
     "descriptor": 9561498756173284434,
     "embedded_source": null,
     "guid": 1038,
     "source_guid": 7845362313226640692,
-    "thumbnail_guid": 0
+    "thumbnail_guid": 2038
 }

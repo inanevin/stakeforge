@@ -82,9 +82,15 @@ namespace sfg
 		void request_thumbnail(sid_t asset_guid, sid_t thumbnail_guid, sid_t descriptor, u64 fingerprint, const char* display_name = nullptr);
 		void cancel_asset(sid_t asset_guid);
 		void tick();
-		bool has_pending_work() const;
+
+		inline bool is_accepting_requests() const
+		{
+			return _requests.size() < THUMBNAILS_PER_FRAME;
+		}
 
 	private:
+		static inline constexpr size_t THUMBNAILS_PER_FRAME = 4;
+
 		struct thumbnail_request_t
 		{
 			char  display_name[128] = {};
@@ -118,6 +124,7 @@ namespace sfg
 		vector_t<pending_render_t>				 _pending_renders;
 		vector_t<thumbnail_request_t>			 _requests;
 		vector_t<u32>							 _available_worlds;
+		u64										 _last_work_frame	 = 0;
 		semaphore_data_t						 _semaphore_frame	 = {};
 		semaphore_data_t						 _semaphore_transfer = {};
 		semaphore_data_t						 _semaphore_readback = {};

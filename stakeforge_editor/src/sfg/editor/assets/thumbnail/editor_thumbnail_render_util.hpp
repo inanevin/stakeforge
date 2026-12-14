@@ -33,6 +33,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	struct aabb_t;
+	enum class texture_residency_e : u8;
 
 	struct editor_thumbnail_world_t
 	{
@@ -57,10 +58,10 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		static void setup_world_for_asset(editor_thumbnail_world_t& thumbnail_world, sid_t descriptor, resource_handle_t asset_guid);
-		static void collect_texture_resources(editor_thumbnail_world_t& thumbnail_world);
-		static void write_collision_mesh_debug_draw(const editor_thumbnail_world_t& thumbnail_world);
-		static bool is_ready_to_render(const editor_thumbnail_world_t& thumbnail_world);
+		static void				   setup_world_for_asset(editor_thumbnail_world_t& thumbnail_world, sid_t descriptor, resource_handle_t asset_guid);
+		static void				   collect_texture_resources(editor_thumbnail_world_t& thumbnail_world);
+		static void				   write_collision_mesh_debug_draw(const editor_thumbnail_world_t& thumbnail_world);
+		static texture_residency_e get_texture_residency(const editor_thumbnail_world_t& thumbnail_world);
 
 	private:
 		static void place_camera_for_aabb(world_t& world, entity_id_t camera_entity, const aabb_t& aabb);

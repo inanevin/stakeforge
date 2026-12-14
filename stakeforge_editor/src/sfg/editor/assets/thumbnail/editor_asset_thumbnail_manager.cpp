@@ -40,12 +40,9 @@ namespace sfg
 	void editor_asset_thumbnail_manager_t::init()
 	{
 		editor_asset_manager_t& asset_manager = editor_asset_manager_t::get();
-		_render_requests.reserve(asset_manager.get_assets().size());
 
 		if (_action_listener.is_null())
 			_action_listener = asset_manager.get_operations().add_action_listener(on_assets_action, this);
-
-		enqueue_stale_render_thumbnails();
 	}
 
 	void editor_asset_thumbnail_manager_t::uninit()
@@ -69,12 +66,14 @@ namespace sfg
 
 	void editor_asset_thumbnail_manager_t::enqueue_stale_render_thumbnails()
 	{
+		_render_requests.resize(0);
 		const string_t& cache_path = editor_project_t::get()._runtime.cache_path;
 
 		if (cache_path.empty())
 			return;
 
 		const editor_asset_manager_t& asset_manager = editor_asset_manager_t::get();
+		_render_requests.reserve(asset_manager.get_assets().size());
 
 		for (const auto& pair : asset_manager.get_assets())
 		{
@@ -91,7 +90,7 @@ namespace sfg
 			const u64 thumb_fingerprint = editor_asset_validator_t::read_cached_fingerprint(cache_path, asset.thumbnail_guid, texture_loader_t::WIRE_VERSION);
 
 			if (thumb_fingerprint != editor_asset_thumbnailer_t::make_thumbnail_fingerprint(asset.runtime.fingerprint))
-				request_render(asset.guid);
+				_render_requests.push_back(asset.guid);
 		}
 	}
 
@@ -99,31 +98,24 @@ namespace sfg
 	{
 		editor_thumbnail_render_service_t& render_service = editor_thumbnail_render_service_t::get();
 
-		if (!_render_requests.empty())
+		while (!_render_requests.empty() && render_service.is_accepting_requests())
 		{
+			const sid_t asset_guid = _render_requests.back();
+			_render_requests.pop_back();
+
 			const editor_asset_manager_t& asset_manager = editor_asset_manager_t::get();
+			const editor_asset_t*		  asset			= asset_manager.find_asset(asset_guid);
 
-			for (const sid_t asset_guid : _render_requests)
-			{
-				const editor_asset_t* asset = asset_manager.find_asset(asset_guid);
+			if (asset == nullptr || asset->runtime.is_broken() || asset->thumbnail_guid == NULL_SID)
+				continue;
 
-				if (asset == nullptr || asset->runtime.is_broken() || asset->thumbnail_guid == NULL_SID)
-					continue;
+			const editor_asset_descriptor_t* descriptor = asset_manager.find_descriptor(asset->descriptor);
 
-				const editor_asset_descriptor_t* descriptor = asset_manager.find_descriptor(asset->descriptor);
+			if (descriptor == nullptr || descriptor->thumbnail_mode != editor_asset_thumbnail_mode_e::gpu_rendered)
+				continue;
 
-				if (descriptor == nullptr || descriptor->thumbnail_mode != editor_asset_thumbnail_mode_e::gpu_rendered)
-					continue;
-
-				const string_t display_name = !asset->runtime.relative_path.empty() ? file_system_t::get_filename_from_path(asset->runtime.relative_path) : string_t();
-				render_service.request_thumbnail(asset->guid, asset->thumbnail_guid, asset->descriptor, asset->runtime.fingerprint, display_name.c_str());
-			}
-
-			_render_requests.resize(0);
+			render_service.request_thumbnail(asset->guid, asset->thumbnail_guid, asset->descriptor, asset->runtime.fingerprint, file_system_t::get_filename_from_path(asset->runtime.relative_path).c_str());
 		}
-
-		if (render_service.has_pending_work())
-			editor_app_t::get().stop_render();
 
 		render_service.tick();
 	}
@@ -245,7 +237,7 @@ namespace sfg
 
 				const editor_asset_t* asset = asset_manager.find_asset(asset_guid);
 
-				if (asset == nullptr || asset->runtime.is_broken())
+				if (asset == nullptr || asset->runtime.is_broken() || asset->thumbnail_guid == NULL_SID)
 					continue;
 
 				const editor_asset_descriptor_t* descriptor = asset_manager.find_descriptor(asset->descriptor);

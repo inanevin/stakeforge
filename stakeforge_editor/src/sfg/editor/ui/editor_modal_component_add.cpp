@@ -204,7 +204,7 @@ namespace sfg
 		desc_label_in.pos_value.y	   = 0.5f;
 		desc_label_in.anchor_y		   = ui::anchor_e::center;
 
-		paint.set_text(_description_label, nullptr, 0, {.font = theme.font_default, .color = theme.color_text1, .point_size = theme.text_default_px_size - 1.0f, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+		paint.set_text(_description_label, nullptr, 0, {.font = theme.font_default, .color = theme.color_text1, .point_size = theme.text_default_px_size, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 		const ui::widget_id_t buttons = ui.allocate_widget();
 		tree.attach(_root, buttons);
