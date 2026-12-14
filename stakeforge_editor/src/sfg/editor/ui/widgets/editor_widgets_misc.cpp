@@ -211,6 +211,80 @@ namespace sfg
 
 			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + 1.0f}, border_rect, state, draw_order);
 		}
+
+		vec4f_t get_notice_accent_color(const editor_theme_t& theme, editor_notice_severity_e severity)
+		{
+			switch (severity)
+			{
+			case editor_notice_severity_e::error:
+				return theme.color_accent_err_light;
+			case editor_notice_severity_e::info:
+				return theme.color_accent1;
+			default:
+				return theme.color_accent_warn;
+			}
+		}
+
+		const char* get_notice_icon(editor_notice_severity_e severity)
+		{
+			switch (severity)
+			{
+			case editor_notice_severity_e::error:
+				return ICON_ERROR;
+			case editor_notice_severity_e::info:
+				return ICON_INFO;
+			default:
+				return ICON_WARN;
+			}
+		}
+
+		void draw_notice_box(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data, editor_notice_severity_e severity)
+		{
+			const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
+			const editor_theme_t&	theme = editor_theme_t::get();
+			const ui::layout_out_t& out	  = ui.get_tree().out(id);
+
+			if (out.size.x <= 0.0f || out.size.y <= 0.0f)
+				return;
+
+			const f32					scale	   = ui::get_valid_scale(ui.get_ui_scale());
+			const u32					draw_order = ui.get_tree().draw_order_const(id);
+			const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
+			const vec4f_t				accent	   = get_notice_accent_color(theme, severity);
+			const vec4f_t				fill_col   = {accent.x, accent.y, accent.z, 0.09f};
+			const vec4f_t				border_col = {accent.x, accent.y, accent.z, 0.36f};
+
+			const ui::vg_rect_paint_t bg_rect{
+				.fill_color_a	   = fill_col,
+				.fill_color_b	   = fill_col,
+				.outline_color	   = border_col,
+				.outline_thickness = theme.outline_thickness,
+			};
+
+			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, bg_rect, state, draw_order);
+
+			const ui::vg_rect_paint_t strip_rect{
+				.fill_color_a = accent,
+				.fill_color_b = accent,
+			};
+
+			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + theme.tree_accent_width * scale, out.pos.y + out.size.y}, strip_rect, state, draw_order);
+		}
+
+		void draw_notice_box_info(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+		{
+			draw_notice_box(paint, id, canvas, user_data, editor_notice_severity_e::info);
+		}
+
+		void draw_notice_box_warning(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+		{
+			draw_notice_box(paint, id, canvas, user_data, editor_notice_severity_e::warning);
+		}
+
+		void draw_notice_box_error(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+		{
+			draw_notice_box(paint, id, canvas, user_data, editor_notice_severity_e::error);
+		}
 	}
 
 	f32 editor_misc_widgets_t::measure_text_width(const ui::ui_context& ui, const char* text, resource_handle_t font_handle, f32 point_size)
@@ -305,6 +379,98 @@ namespace sfg
 		right_in.anchor_y		  = ui::anchor_e::center;
 
 		return footer;
+	}
+
+	editor_notice_box_t editor_misc_widgets_t::make_notice_box(ui::ui_context& ui, ui::widget_id_t parent, const char* text, editor_notice_severity_e severity, const char* debug_name)
+	{
+		ui::layout_tree_t&	  tree	= ui.get_tree();
+		ui::paint_layer_t&	  paint = ui.get_paint();
+		const editor_theme_t& theme = editor_theme_t::get();
+
+		editor_notice_box_t box = {};
+
+		box.root = ui.allocate_widget();
+		ui.set_widget_debug_name(box.root, debug_name);
+		tree.attach(parent, box.root);
+
+		ui::layout_in_t& root_in = tree.in(box.root);
+		root_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
+		root_in.size_mode_y		 = ui::axis_mode_e::fixed;
+		root_in.size_value		 = {1.0f, theme.item_area_height};
+		root_in.flow			 = ui::flow_e::row;
+		root_in.child_spacing	 = theme.item_spacing;
+		root_in.child_margins	 = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal + theme.tree_accent_width};
+		root_in.child_clip_mode	 = ui::clip_mode_e::scissor_rect;
+
+		ui::paint_custom_fn draw_fn = draw_notice_box_warning;
+
+		if (severity == editor_notice_severity_e::error)
+			draw_fn = draw_notice_box_error;
+		else if (severity == editor_notice_severity_e::info)
+			draw_fn = draw_notice_box_info;
+
+		paint.set_custom(box.root, draw_fn, &ui);
+
+		const vec4f_t accent	  = get_notice_accent_color(theme, severity);
+		const u32	  child_order = tree.draw_order_const(box.root) + 1;
+
+		box.icon = ui.allocate_widget();
+		ui.set_widget_debug_name(box.icon, "notice_box_icon");
+		tree.attach(box.root, box.icon);
+		tree.draw_order(box.icon) = child_order;
+
+		ui::layout_in_t& icon_in = tree.in(box.icon);
+		icon_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
+		icon_in.pos_value.y		 = 0.5f;
+		icon_in.anchor_y		 = ui::anchor_e::center;
+
+		ui.set_widget_text(box.icon, get_notice_icon(severity));
+
+		paint.set_text(box.icon,
+					   ui.widget_text(box.icon),
+					   ui.widget_text_len(box.icon),
+					   {
+						   .font		 = theme.font_icons,
+						   .color		 = accent,
+						   .point_size	 = theme.icon_default_px_size,
+						   .spacing		 = 0,
+						   .raster_mode	 = editor_text_rasterization_t::get_rasterization_type(),
+						   .tight_bounds = true,
+					   });
+
+		box.label = ui.allocate_widget();
+		ui.set_widget_debug_name(box.label, "notice_box_label");
+		tree.attach(box.root, box.label);
+		tree.draw_order(box.label) = child_order;
+
+		ui::layout_in_t& label_in = tree.in(box.label);
+		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+		label_in.pos_value.y	  = 0.5f;
+		label_in.anchor_y		  = ui::anchor_e::center;
+
+		ui.set_widget_text(box.label, text != nullptr ? text : "");
+
+		paint.set_text(box.label,
+					   ui.widget_text(box.label),
+					   ui.widget_text_len(box.label),
+					   {
+						   .font		= theme.font_default,
+						   .color		= accent,
+						   .point_size	= theme.text_default_px_size,
+						   .spacing		= 0,
+						   .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
+					   });
+
+		return box;
+	}
+
+	void editor_misc_widgets_t::set_notice_box_text(ui::ui_context& ui, const editor_notice_box_t& box, const char* text)
+	{
+		if (box.label == NULL_WIDGET)
+			return;
+
+		ui.set_widget_text(box.label, text != nullptr ? text : "");
+		ui.get_paint().mark_text_layout_dirty(box.label);
 	}
 
 	void editor_misc_widgets_t::apply_alternating_row_backgrounds(ui::ui_context& ui, ui::widget_id_t parent)

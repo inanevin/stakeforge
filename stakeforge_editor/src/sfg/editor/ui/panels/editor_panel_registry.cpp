@@ -30,6 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_panel_ragdoll_viewer.hpp"
 #include "editor/ui/panels/editor_panel_resources.hpp"
 #include "editor/ui/panels/editor_panel_skeleton_viewer.hpp"
+#include "editor/ui/panels/editor_panel_texture_packer.hpp"
 #include "editor/ui/panels/editor_panel_types.hpp"
 #include "editor/ui/panels/editor_panel_world.hpp"
 #include "editor/ui/panels/log/editor_panel_log.hpp"
@@ -115,6 +116,14 @@ namespace sfg
 			.type_id		= EDITOR_PANEL_TYPE_PROJECT_SETTINGS,
 			.menu_order		= -10,
 			.display_name	= "Project Settings",
+			.menu_placement = editor_panel_menu_placement_e::raw,
+		});
+
+		register_descriptor({
+			.create_fn		= [](void* user_data) -> editor_panel_t* { return new editor_panel_texture_packer_t(); },
+			.type_id		= EDITOR_PANEL_TYPE_TEXTURE_PACKER,
+			.menu_order		= -5,
+			.display_name	= "Texture Packer",
 			.menu_placement = editor_panel_menu_placement_e::raw,
 		});
 

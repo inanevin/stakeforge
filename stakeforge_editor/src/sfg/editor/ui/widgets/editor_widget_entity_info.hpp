@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/ui/widgets/editor_widget_input_field.hpp"
 #include "editor/ui/widgets/editor_widget_button.hpp"
+#include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/ui/widgets/editor_widgets_vec_fields.hpp"
 #include "editor/world/editor_world_handle.hpp"
 #include <sfg/core/data/span.hpp>
@@ -110,8 +111,7 @@ namespace sfg
 		void*										_break_prefab_user_data	  = nullptr;
 		ui::widget_id_t								_root					  = NULL_WIDGET;
 		ui::widget_id_t								_guid_label				  = NULL_WIDGET;
-		ui::widget_id_t								_prefab_frame			  = NULL_WIDGET;
-		ui::widget_id_t								_prefab_label			  = NULL_WIDGET;
+		editor_notice_box_t							_prefab_notice			  = {};
 		ui::widget_id_t								_fields_root			  = NULL_WIDGET;
 		ui::widget_id_t								_blocker				  = NULL_WIDGET;
 		entity_id_t									_entity					  = NULL_ENTITY_ID;

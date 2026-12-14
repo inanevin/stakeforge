@@ -153,45 +153,19 @@ namespace sfg
 
 		if (config.is_prefab)
 		{
-			_prefab_frame = ui.allocate_widget();
-			ui.set_widget_debug_name(_prefab_frame, "entity_info_prefab_frame");
-			tree.attach(_root, _prefab_frame);
+			const ui::widget_id_t notice_row = ui.allocate_widget();
+			ui.set_widget_debug_name(notice_row, "entity_info_prefab_notice_row");
+			tree.attach(_root, notice_row);
 
-			ui::layout_in_t& frame_in = tree.in(_prefab_frame);
-			frame_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
-			frame_in.size_mode_y	  = ui::axis_mode_e::fixed;
-			frame_in.size_value		  = {1.0f, theme.item_area_height};
-			frame_in.flow			  = ui::flow_e::row;
-			frame_in.child_spacing	  = theme.item_spacing;
-			frame_in.child_margins	  = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+			ui::layout_in_t& notice_row_in = tree.in(notice_row);
+			notice_row_in.flow			   = ui::flow_e::row;
+			notice_row_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+			notice_row_in.size_mode_y	   = ui::axis_mode_e::sum_children;
+			notice_row_in.size_value	   = {1.0f, 1.0f};
+			notice_row_in.child_margins	   = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
 
-			ui::vg_rect_paint_t frame_rect = {};
-			frame_rect.fill_color_a		   = theme.color_frame;
-			frame_rect.fill_color_b		   = theme.color_frame;
-			frame_rect.outline_color	   = theme.color_outline_light;
-			frame_rect.outline_thickness   = theme.outline_thickness;
-			frame_rect.rounding			   = theme.item_rounding;
-			frame_rect.rounding_segs	   = 4;
-			paint.set_rect(_prefab_frame, frame_rect);
-
-			_prefab_label = ui.allocate_widget();
-			ui.set_widget_debug_name(_prefab_label, "entity_info_prefab_label");
-			tree.attach(_prefab_frame, _prefab_label);
-			tree.draw_order(_prefab_label) = tree.draw_order_const(_prefab_frame) + 1;
-
-			ui::layout_in_t& label_in = tree.in(_prefab_label);
-			label_in.size_mode_x	  = ui::axis_mode_e::fill;
-			label_in.size_mode_y	  = ui::axis_mode_e::fixed;
-			label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
-			label_in.anchor_y		  = ui::anchor_e::center;
-			label_in.pos_value.y	  = 0.5f;
-			label_in.size_value		  = {1.0f, theme.item_height};
-
-			ui.set_widget_text(_prefab_label, config.block_edits ? "Prefab child editing is disabled. Break Prefab to edit it." : "Prefab instance. Break Prefab to detach it.");
-			paint.set_text(_prefab_label,
-						   ui.widget_text(_prefab_label),
-						   ui.widget_text_len(_prefab_label),
-						   {.font = theme.font_default, .color = theme.color_accent2, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+			const char* notice_text = config.block_edits ? "Prefab child editing is disabled. Break Prefab to edit it." : "Prefab instance. Break Prefab to detach it.";
+			_prefab_notice			= editor_misc_widgets_t::make_notice_box(ui, notice_row, notice_text, editor_notice_severity_e::warning, "entity_info_prefab_notice");
 
 			editor_misc_widgets_t::add_spacer(ui, _root, {theme.item_spacing, theme.item_spacing});
 
@@ -234,8 +208,7 @@ namespace sfg
 		_world					  = nullptr;
 		_root					  = NULL_WIDGET;
 		_guid_label				  = NULL_WIDGET;
-		_prefab_frame			  = NULL_WIDGET;
-		_prefab_label			  = NULL_WIDGET;
+		_prefab_notice			  = {};
 		_fields_root			  = NULL_WIDGET;
 		_blocker				  = NULL_WIDGET;
 		_entity					  = NULL_ENTITY_ID;

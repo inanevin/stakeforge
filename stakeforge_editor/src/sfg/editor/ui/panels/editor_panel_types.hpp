@@ -36,4 +36,5 @@ namespace sfg
 	inline constexpr sid_t EDITOR_PANEL_TYPE_RAGDOLL_VIEWER	   = "ragdoll_viewer"_hs;
 	inline constexpr sid_t EDITOR_PANEL_TYPE_ANIMATION_LIBRARY = "animation_library"_hs;
 	inline constexpr sid_t EDITOR_PANEL_TYPE_ASSETS			   = "assets"_hs;
+	inline constexpr sid_t EDITOR_PANEL_TYPE_TEXTURE_PACKER	   = "texture_packer"_hs;
 }
