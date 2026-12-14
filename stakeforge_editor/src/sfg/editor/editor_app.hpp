@@ -31,6 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_modal_progress_bar.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
+#include "editor/ui/notification/editor_notification_widget.hpp"
 #include <sfg/core/data/atomic.hpp>
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/io/assert.hpp>
@@ -121,6 +122,7 @@ namespace sfg
 	private:
 		bool init_normal_mode();
 		void uninit_normal_mode();
+		void update_texture_stream_notification(i64 now_us);
 
 	private:
 		editor_app_config_t			   _config = {};
@@ -137,6 +139,9 @@ namespace sfg
 		string_t					   _pending_project_path	  = {};
 		u64							   _tick_count				  = 0;
 		i64							   _last_tick_us			  = 0;
+		editor_notification_handle_t   _stream_notification		  = {};
+		u32							   _stream_requested		  = 0;
+		u32							   _stream_completed		  = 0;
 		f32							   _debug_modal_progress	  = 0.0f;
 		editor_work_handle_t		   _splash_work				  = {};
 		atomic_t<editor_app_mode_e>	   _pending_mode			  = editor_app_mode_e::none;

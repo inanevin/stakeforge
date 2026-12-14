@@ -129,6 +129,36 @@ namespace sfg
 			out_path += ".sfg_bin";
 		}
 
+		bool read_scanned_asset(const string_t& path, nlohmann::json& doc, editor_asset_t& asset)
+		{
+			const string_t text = file_system_t::read_file_as_string(path.c_str());
+			doc					= nlohmann::json::parse(text, nullptr, false);
+
+			if (doc.is_discarded())
+			{
+				SFG_ERR("failed to parse asset {0}", path);
+				return false;
+			}
+
+			try
+			{
+				doc.get_to(asset);
+			}
+			catch (const nlohmann::json::exception& error)
+			{
+				SFG_ERR("failed to deserialize asset {0}: {1}", path, error.what());
+				return false;
+			}
+
+			if (asset.guid == NULL_SID)
+			{
+				SFG_ERR("asset {0} has an invalid guid", path);
+				return false;
+			}
+
+			return true;
+		}
+
 		bool write_asset_file(const char* full_path, const editor_asset_t& asset)
 		{
 			try
@@ -483,6 +513,8 @@ namespace sfg
 
 		constexpr sid_t ASSET_EXT_SID = "sfg_asset"_hs;
 		string_t		full_path	  = {};
+		const auto&		assets		  = _manager->get_assets();
+		const bool		initial_scan  = std::none_of(assets.begin(), assets.end(), [](const auto& pair) { return !pair.second.runtime.is_engine_asset; });
 
 		for_each_directory_entry(scan_root.c_str(), do_recursive, [&](const std::filesystem::directory_entry& entry) {
 			std::error_code ec = {};
@@ -503,54 +535,85 @@ namespace sfg
 			full_path = assets_path;
 			full_path += relative_path;
 
-			const string_t		 json_text = file_system_t::read_file_as_string(full_path.c_str());
-			const nlohmann::json doc	   = nlohmann::json::parse(json_text, nullptr, false);
-
-			if (doc.is_discarded())
-			{
-				SFG_ERR("failed to parse asset {0}", full_path);
-				return;
-			}
-
+			nlohmann::json doc	 = {};
 			editor_asset_t asset = {};
 
-			try
-			{
-				doc.get_to(asset);
-			}
-			catch (const nlohmann::json::exception& error)
-			{
-				SFG_ERR("failed to deserialize asset {0}: {1}", full_path, error.what());
+			if (!read_scanned_asset(full_path, doc, asset))
 				return;
-			}
 
-			if (asset.guid == NULL_SID)
-			{
-				SFG_ERR("asset {0} has an invalid guid", full_path);
-				return;
-			}
-
-			const sid_t parent_guid = compute_parent_folder_guid(relative_path);
-			const auto	existing_it = _manager->_table_assets.find(asset.guid);
+			asset.runtime.parent_folder_guid = compute_parent_folder_guid(relative_path);
+			asset.runtime.relative_path		 = std::move(relative_path);
+			const auto existing_it			 = _manager->_table_assets.find(asset.guid);
 
 			if (existing_it != _manager->_table_assets.end())
 			{
-				if (existing_it->second.runtime.is_engine_asset)
+				editor_asset_runtime_t& existing = existing_it->second.runtime;
+
+				if (existing.is_engine_asset || existing.relative_path == asset.runtime.relative_path)
 					return;
 
-				if (existing_it->second.runtime.relative_path != relative_path)
-					existing_it->second.runtime.relative_path = std::move(relative_path);
+				const string_t existing_path = assets_path + existing.relative_path;
+				const bool	   exists		 = std::filesystem::exists(existing_path, ec);
+				const bool	   same_file	 = exists && std::filesystem::equivalent(existing_path, entry.path(), ec);
 
-				if (existing_it->second.runtime.parent_folder_guid != parent_guid)
-					existing_it->second.runtime.parent_folder_guid = parent_guid;
+				if (ec)
+				{
+					SFG_ERR("failed to compare asset paths {0} and {1}: {2}", existing_path, full_path, ec.message());
+					return;
+				}
 
-				return;
+				if (!exists || same_file)
+				{
+					existing.relative_path		= std::move(asset.runtime.relative_path);
+					existing.parent_folder_guid = asset.runtime.parent_folder_guid;
+					return;
+				}
+
+				// a copy can appear before the original during the first scan
+				const bool discovered_together = initial_scan || (out_added != nullptr && contains_sid(*out_added, asset.guid));
+
+				if (discovered_together)
+				{
+					const u64  existing_time   = file_system_t::get_creation_ticks(existing_path);
+					const u64  incoming_time   = file_system_t::get_creation_ticks(entry.path());
+					const bool same_time	   = incoming_time == existing_time || incoming_time == 0 || existing_time == 0;
+					const bool shorter_path	   = full_path.size() < existing_path.size();
+					const bool prefer_incoming = same_time ? shorter_path : incoming_time < existing_time;
+
+					if (prefer_incoming)
+					{
+						const sid_t guid	  = asset.guid;
+						string_t	copy_path = std::move(existing.relative_path);
+						_manager->remove_asset(guid);
+						_manager->insert_asset(std::move(asset));
+
+						full_path = existing_path;
+						asset	  = {};
+
+						if (!read_scanned_asset(full_path, doc, asset))
+							return;
+
+						if (asset.guid != guid)
+							return;
+
+						asset.runtime.parent_folder_guid = compute_parent_folder_guid(copy_path);
+						asset.runtime.relative_path		 = std::move(copy_path);
+					}
+				}
+
+				asset.guid			  = generate_unique_guid();
+				asset.thumbnail_guid  = generate_unique_guid(asset.guid);
+				doc["guid"]			  = asset.guid;
+				doc["thumbnail_guid"] = asset.thumbnail_guid;
+
+				const string_t			contents = doc.dump(4);
+				const serialized_file_t file	 = {.contents = contents, .path = full_path.c_str()};
+
+				if (!serializer_t::write_files_transactional({.data = &file, .size = 1}))
+					return;
 			}
 
-			const sid_t inserted_guid		 = asset.guid;
-			asset.runtime.relative_path		 = std::move(relative_path);
-			asset.runtime.parent_folder_guid = parent_guid;
-			asset.runtime.is_engine_asset	 = false;
+			const sid_t inserted_guid = asset.guid;
 
 			if (_manager->insert_asset(std::move(asset)) && out_added != nullptr)
 				out_added->push_back(inserted_guid);

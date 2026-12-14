@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/io/assert.hpp"
 #include "core/io/log.hpp"
 #include "core/memory/memory.hpp"
+#include "core/platform/time.hpp"
 #include "core/runtime/render/render_resources.hpp"
 #include "core/serialization/compression.hpp"
 #include "core/vendor/stb/stb_image.h"
@@ -281,6 +282,7 @@ namespace sfg
 		SFG_ASSERT(!_worker_thread.joinable());
 
 		_resource_file_system = &resource_file_system;
+		_progress			  = {};
 		_work_available.store(false, std::memory_order_relaxed);
 		_worker_thread = std::thread(&texture_streamer_t::worker_loop, this);
 	}
@@ -314,6 +316,10 @@ namespace sfg
 
 		SFG_ASSERT(enqueued);
 
+		if (_progress.completed == _progress.requested)
+			_progress = {.started_us = time_t::get_cpu_microseconds()};
+
+		++_progress.requested;
 		_work_available.store(true, std::memory_order_release);
 		_work_available.notify_one();
 	}
@@ -357,9 +363,12 @@ namespace sfg
 	void texture_streamer_t::flush_completed(resource_manager_t& resource_manager)
 	{
 		texture_stream_result_t result = {};
+
 		while (_results.try_dequeue(result))
 		{
+			++_progress.completed;
 			const resource_entry_t* entry = resource_manager.find_entry(result.hash);
+
 			if (entry == nullptr || entry->type != resource_type_e::texture || entry->fingerprint != result.fingerprint || entry->ref_count == 0)
 			{
 				release_stream_result(result);
@@ -392,6 +401,7 @@ namespace sfg
 
 			runtime->header	   = result.header;
 			runtime->residency = texture_residency_e::resident;
+
 			for (u8 i = 0; i < result.header.mip_count; ++i)
 				result.mips[i].pixels = nullptr;
 		}

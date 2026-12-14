@@ -62,6 +62,7 @@ namespace sfg
 		static u64		get_file_size(const char* path);
 		static bool		is_absolute_path(const char* path);
 		static string_t get_last_modified_date(const char* path);
+		static u64		get_creation_ticks(const std::filesystem::path& path);
 		static u64		get_last_modified_ticks(const char* path) noexcept;
 		static u64		get_last_modified_ticks(const std::filesystem::path& path) noexcept;
 		static string_t get_absolute_path(const char* path);

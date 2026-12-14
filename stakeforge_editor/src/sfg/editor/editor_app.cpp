@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/thumbnail/editor_asset_thumbnail_manager.hpp"
 #include "editor/assets/thumbnail/editor_thumbnail_render_service.hpp"
 #include "editor/editor_directories.hpp"
+#include "editor/editor_notification_controller.hpp"
 #include "editor/editor_project.hpp"
 #include "editor/editor_project_cooker.hpp"
 #include "editor/editor_settings.hpp"
@@ -59,6 +60,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 #define EDITOR_MEMORY_QUERY_INTERVAL_US 10000000
+#define EDITOR_TEXTURE_STREAM_DELAY_US	250000
 
 #define EDITOR_RAW_WHEEL_DELTA		120.0f
 #define EDITOR_SPLASH_ASPECT_X		16.0f
@@ -349,7 +351,49 @@ namespace sfg
 		_command_system.uninit();
 		editor_plugin_manager_t::get().uninit();
 
+		_stream_notification	   = {};
 		_normal_world_load_pending = false;
+	}
+
+	void editor_app_t::update_texture_stream_notification(i64 now_us)
+	{
+		const texture_stream_progress_t	  progress		= resource_manager_t::get().get_texture_streamer().get_progress();
+		editor_notification_controller_t& notifications = editor_notification_controller_t::get();
+
+		if (progress.completed == progress.requested || now_us - progress.started_us < EDITOR_TEXTURE_STREAM_DELAY_US)
+		{
+			if (!_stream_notification.is_null())
+			{
+				notifications.dismiss_notification(_stream_notification);
+				_stream_notification = {};
+			}
+
+			return;
+		}
+
+		const bool active = notifications.is_active(_stream_notification);
+
+		if (active && _stream_requested == progress.requested && _stream_completed == progress.completed)
+			return;
+
+		_stream_requested	   = progress.requested;
+		_stream_completed	   = progress.completed;
+		const f32 fraction	   = static_cast<f32>(progress.completed) / static_cast<f32>(progress.requested);
+		char	  subtitle[64] = {};
+		std::snprintf(subtitle, sizeof(subtitle), "%u / %u textures", progress.completed, progress.requested);
+
+		if (active)
+		{
+			notifications.update_work_notification_progress(_stream_notification, fraction, subtitle);
+			return;
+		}
+
+		_stream_notification = notifications.push_work_notification({
+			.title			   = "Streaming Textures",
+			.subtitle		   = subtitle,
+			.progress		   = fraction,
+			.show_progress_bar = true,
+		});
 	}
 
 	void editor_app_t::switch_mode(editor_app_mode_e mode)
@@ -614,6 +658,10 @@ namespace sfg
 
 			engine_runtime_t::get().tick();
 			editor_log_store_t::get().drain();
+
+			if (_mode == editor_app_mode_e::normal)
+				update_texture_stream_notification(now);
+
 			surfaces.tick_surfaces(dt);
 
 			if (surfaces.is_empty())

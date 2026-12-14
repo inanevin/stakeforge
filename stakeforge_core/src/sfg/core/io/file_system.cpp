@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <fstream>
 
 #ifdef SFG_PLATFORM_OSX
+#include <sys/stat.h>
 #include <unistd.h>
 #include <sys/types.h>
 #include <pwd.h>
@@ -134,6 +135,33 @@ namespace sfg
 		std::time_t						cftime = std::chrono::system_clock::to_time_t(sctp);
 		const string_t					str	   = std::asctime(std::localtime(&cftime));
 		return str;
+	}
+
+	u64 file_system_t::get_creation_ticks(const std::filesystem::path& path)
+	{
+#ifdef SFG_PLATFORM_WINDOWS
+		WIN32_FILE_ATTRIBUTE_DATA data = {};
+
+		if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data))
+		{
+			SFG_ERR("failed to query creation time for {0}, error {1}", path.string(), GetLastError());
+			return 0;
+		}
+
+		return (static_cast<u64>(data.ftCreationTime.dwHighDateTime) << 32) | data.ftCreationTime.dwLowDateTime;
+#elif defined(SFG_PLATFORM_OSX)
+		struct stat data = {};
+
+		if (stat(path.c_str(), &data) != 0)
+		{
+			SFG_ERR("failed to query creation time for {0}, error {1}", path.string(), errno);
+			return 0;
+		}
+
+		return static_cast<u64>(data.st_birthtimespec.tv_sec) * 1000000000ull + data.st_birthtimespec.tv_nsec;
+#else
+		return 0;
+#endif
 	}
 
 	u64 file_system_t::get_last_modified_ticks(const char* path) noexcept

@@ -36,6 +36,13 @@ namespace sfg
 	class resource_manager_t;
 	struct resource_entry_t;
 
+	struct texture_stream_progress_t
+	{
+		i64 started_us = 0;
+		u32 requested  = 0;
+		u32 completed  = 0;
+	};
+
 	struct texture_stream_result_t
 	{
 		sid_t			 hash							  = 0;
@@ -60,6 +67,11 @@ namespace sfg
 		static texture_stream_result_t load_result(sid_t hash, u64 fingerprint, resource_file_system_t& rfs, size_t payload_offset);
 		static void					   release_result(texture_stream_result_t& result);
 
+		inline texture_stream_progress_t get_progress() const
+		{
+			return _progress;
+		}
+
 	private:
 		enum class request_type_e : u8
 		{
@@ -80,6 +92,7 @@ namespace sfg
 	private:
 		moodycamel::ConcurrentQueue<request_t>				 _pending_requests;
 		moodycamel::ConcurrentQueue<texture_stream_result_t> _results;
+		texture_stream_progress_t							 _progress = {};
 		std::thread											 _worker_thread;
 		resource_file_system_t*								 _resource_file_system = nullptr;
 		atomic_t<bool>										 _work_available	   = false;
