@@ -51,6 +51,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/cubemap.hpp>
 #include <sfg/core/runtime/resources/cubemap_cook.hpp>
 #include <sfg/core/runtime/resources/curve.hpp>
+#include <sfg/core/runtime/resources/data_table.hpp>
 #include <sfg/core/runtime/resources/font.hpp>
 #include <sfg/core/runtime/resources/material.hpp>
 #include <sfg/core/runtime/resources/mesh.hpp>
@@ -442,6 +443,22 @@ namespace sfg
 			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/ragdoll.png"_hs,
 			.wire_version			= ragdoll_loader_t::WIRE_VERSION,
 			.display_name			= "Ragdoll",
+			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
+			.file_source			= false,
+		});
+		register_descriptor({
+			.create_menu_items =
+				{
+					{.title = "Data Table", .id = "data_table"_hs},
+				},
+			.on_create_menu			= editor_asset_creator_t::on_create_menu,
+			.create_user_data		= this,
+			.cook_fn				= editor_asset_cooker_t::cook_data_table,
+			.color					= make_asset_color(110.0f, 178.0f, 240.0f),
+			.asset_type				= "data_table"_hs,
+			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/texture_sampler.png"_hs,
+			.wire_version			= data_table_loader_t::WIRE_VERSION,
+			.display_name			= "Data Table",
 			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
 			.file_source			= false,
 		});

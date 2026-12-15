@@ -44,6 +44,7 @@ namespace sfg
 #define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_RAGDOLL				   "reflection_resource_subtype_ragdoll"_hs
 
 #define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_ANIMATION_LIBRARY "reflection_resource_subtype_animation_library"_hs
+#define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_DATA_TABLE		  "reflection_resource_subtype_data_table"_hs
 
 	enum class resource_type_e : u8
 	{
@@ -64,6 +65,7 @@ namespace sfg
 		curve,
 		ragdoll,
 		animation_library,
+		data_table,
 		count,
 	};
 
@@ -118,6 +120,9 @@ namespace sfg
 
 		if (sub_type_id == SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_ANIMATION_LIBRARY)
 			return resource_type_e::animation_library;
+
+		if (sub_type_id == SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_DATA_TABLE)
+			return resource_type_e::data_table;
 
 		return resource_type_e::invalid;
 	}

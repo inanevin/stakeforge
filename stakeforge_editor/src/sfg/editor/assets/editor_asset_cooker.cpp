@@ -39,6 +39,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/cubemap_cook.hpp>
 #include <sfg/core/runtime/resources/curve_cook.hpp>
 #include <sfg/core/runtime/resources/curve_def.hpp>
+#include <sfg/core/runtime/resources/data_table_cook.hpp>
+#include <sfg/core/runtime/resources/data_table_def.hpp>
 #include <sfg/core/runtime/resources/font_cook.hpp>
 #include <sfg/core/runtime/resources/material_cook.hpp>
 #include <sfg/core/runtime/resources/material_def.hpp>
@@ -584,6 +586,52 @@ namespace sfg
 		if (!ragdoll_cooker::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook ragdoll asset {0}", context.asset_guid);
+			return false;
+		}
+
+		return true;
+	}
+
+	bool editor_asset_cooker_t::cook_data_table(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload)
+	{
+		if (context.embedded_source == nullptr || context.embedded_source->empty())
+		{
+			SFG_ERR("data table asset {0} has no embedded source", context.asset_guid);
+			return false;
+		}
+
+		const nlohmann::json parsed = nlohmann::json::parse(*context.embedded_source, nullptr, false);
+
+		if (parsed.is_discarded() || !parsed.is_object())
+		{
+			SFG_ERR("invalid data table JSON for asset {0}", context.asset_guid);
+			return false;
+		}
+
+		data_table_def_t def = {};
+
+		try
+		{
+			parsed.get_to(def);
+		}
+		catch (const nlohmann::json::exception& error)
+		{
+			SFG_ERR("failed to deserialize data table asset {0}: {1}", context.asset_guid, error.what());
+			return false;
+		}
+
+		for (const data_table_entry_def_t& entry : def.entries)
+		{
+			if (entry.type == data_table_value_type_e::resource && entry.resource_handle == context.asset_guid)
+			{
+				SFG_ERR("data table asset {0} cannot reference itself in entry '{1}'", context.asset_guid, entry.key.c_str());
+				return false;
+			}
+		}
+
+		if (!data_table_cooker::cook_from_def(def, out_header, out_payload))
+		{
+			SFG_ERR("failed to cook data table asset {0}", context.asset_guid);
 			return false;
 		}
 

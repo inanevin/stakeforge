@@ -49,6 +49,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/common_resources.hpp>
 #include <sfg/core/runtime/resources/cubemap.hpp>
 #include <sfg/core/runtime/resources/curve.hpp>
+#include <sfg/core/runtime/resources/data_table.hpp>
+#include <sfg/core/runtime/resources/data_table_def.hpp>
 #include <sfg/core/runtime/resources/font.hpp>
 #include <sfg/core/runtime/resources/material.hpp>
 #include <sfg/core/runtime/resources/material_def.hpp>
@@ -321,6 +323,10 @@ namespace sfg
 			{
 			}
 
+			if (check_version("data_table_wire_version", data_table_loader_t::WIRE_VERSION, project_version))
+			{
+			}
+
 			if (check_version("world_wire_version", world_cooker_t::WIRE_VERSION, project_version))
 			{
 			}
@@ -541,6 +547,77 @@ namespace sfg
 									asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
 									SFG_ERR("animation library validation failed ({0}): missing animation clip {1}", asset.runtime.relative_path.c_str(), clip_guid);
 								}
+							}
+						}
+					}
+				}
+			}
+			else if (asset.descriptor == "data_table"_hs)
+			{
+				const nlohmann::json parsed = asset.embedded_source.empty() ? nlohmann::json() : nlohmann::json::parse(asset.embedded_source, nullptr, false);
+
+				if (asset.embedded_source.empty() || parsed.is_discarded() || !parsed.is_object())
+				{
+					asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
+					SFG_ERR("data table validation failed ({0}): invalid embedded JSON", asset.runtime.relative_path.c_str());
+				}
+				else
+				{
+					data_table_def_t def	   = {};
+					bool			 parsed_ok = true;
+
+					try
+					{
+						parsed.get_to(def);
+					}
+					catch (const nlohmann::json::exception& error)
+					{
+						parsed_ok = false;
+						asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
+						SFG_ERR("data table validation failed ({0}): {1}", asset.runtime.relative_path.c_str(), error.what());
+					}
+
+					if (parsed_ok)
+					{
+						for (size_t i = 0; i < def.entries.size(); ++i)
+						{
+							const data_table_entry_def_t& entry = def.entries[i];
+
+							if (entry.type == data_table_value_type_e::invalid || entry.key.empty())
+							{
+								asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
+								SFG_ERR("data table validation failed ({0}): entry {1} has invalid type or empty key", asset.runtime.relative_path.c_str(), i);
+								continue;
+							}
+
+							const sid_t key_hash = hashing_t::to_sid(entry.key);
+
+							for (size_t j = 0; j < i; ++j)
+							{
+								if (hashing_t::to_sid(def.entries[j].key) == key_hash)
+								{
+									asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
+									SFG_ERR("data table validation failed ({0}): duplicate key '{1}'", asset.runtime.relative_path.c_str(), entry.key.c_str());
+									break;
+								}
+							}
+
+							if (entry.type != data_table_value_type_e::resource || entry.resource_handle == NULL_RESOURCE_HANDLE)
+								continue;
+
+							if (entry.resource_handle == asset.guid)
+							{
+								asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
+								SFG_ERR("data table validation failed ({0}): entry '{1}' references itself", asset.runtime.relative_path.c_str(), entry.key.c_str());
+								continue;
+							}
+
+							const sid_t target_descriptor = editor_asset_descriptor_from_resource_type(entry.resource_type);
+
+							if (target_descriptor == NULL_SID || !has_asset_of_type(manager, entry.resource_handle, target_descriptor))
+							{
+								asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
+								SFG_ERR("data table validation failed ({0}): missing resource dependency '{1}' ({2})", asset.runtime.relative_path.c_str(), entry.key.c_str(), entry.resource_handle);
 							}
 						}
 					}

@@ -92,6 +92,7 @@ namespace sfg
 		_mesh_viewer.init(ui, _content);
 		_collision_mesh_editor.init(ui, _content);
 		_cubemap_editor.init(ui, _content);
+		_data_table_editor.init(ui, _content);
 
 		set_edit_world(editor_world_controller_t::get().get_main_world_handle());
 		refresh_from_available_selection(editor_panel_inspector_source_e::none);
@@ -110,6 +111,7 @@ namespace sfg
 		if (!_selection_listener.is_null())
 			editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context().remove_selection_listener(_selection_listener);
 
+		_data_table_editor.uninit();
 		_cubemap_editor.uninit();
 		_collision_mesh_editor.uninit();
 		_mesh_viewer.uninit();
@@ -137,6 +139,7 @@ namespace sfg
 		_texture_ids.resize(0);
 
 		_audio_id			   = 0;
+		_data_table_id		   = 0;
 		_command_listener	   = {};
 		_asset_action_listener = {};
 		_selection_listener	   = {};
@@ -162,7 +165,8 @@ namespace sfg
 		_collision_mesh_ids.resize(0);
 		_cubemap_ids.resize(0);
 		_texture_ids.resize(0);
-		_audio_id = 0;
+		_audio_id	   = 0;
+		_data_table_id = 0;
 
 		_entity_inspector.set_display_entity(span_t<const entity_id_t>{});
 		_material_editor.set_materials({});
@@ -172,6 +176,7 @@ namespace sfg
 		_physical_material_editor.set_physical_materials({});
 		clear_preview_viewers();
 		_cubemap_editor.set_cubemaps({});
+		_data_table_editor.set_data_table(NULL_SID);
 
 		_display = editor_panel_inspector_display_e::none;
 		apply_display_visibility();
@@ -308,6 +313,8 @@ namespace sfg
 			_collision_mesh_editor.set_collision_meshes({.data = _collision_mesh_ids.data(), .size = _collision_mesh_ids.size()});
 		else if (_display == editor_panel_inspector_display_e::cubemap)
 			_cubemap_editor.set_cubemaps({.data = _cubemap_ids.data(), .size = _cubemap_ids.size()});
+		else if (_display == editor_panel_inspector_display_e::data_table)
+			_data_table_editor.set_data_table(_data_table_id);
 	}
 
 	void editor_panel_inspector_t::refresh_from_selection()
@@ -519,6 +526,22 @@ namespace sfg
 		reset_scroll_state();
 	}
 
+	void editor_panel_inspector_t::set_display_data_table(sid_t data_table)
+	{
+		save_entity_scroll_state();
+
+		_display_entities.resize(0);
+		clear_preview_viewers();
+
+		_data_table_id = data_table;
+		_data_table_editor.set_data_table(_data_table_id);
+		_display	 = editor_panel_inspector_display_e::data_table;
+		_last_source = editor_panel_inspector_source_e::asset;
+
+		apply_display_visibility();
+		reset_scroll_state();
+	}
+
 	void editor_panel_inspector_t::refresh_from_available_selection(editor_panel_inspector_source_e preferred_source)
 	{
 		const editor_world_edit_context_t* edit_context		   = !_edit_world.is_null() ? &editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context() : nullptr;
@@ -536,6 +559,7 @@ namespace sfg
 		frame_vector_t<sid_t> selected_cubemaps			  = {};
 		frame_vector_t<sid_t> selected_textures			  = {};
 		sid_t				  selected_audio			  = 0;
+		sid_t				  selected_data_table		  = 0;
 		const bool			  has_shaders				  = collect_selected_assets_by_descriptor("shader"_hs, selected_shaders);
 		const bool			  has_materials				  = collect_selected_assets_by_descriptor("material"_hs, selected_materials);
 		const bool			  has_samplers				  = collect_selected_assets_by_descriptor("texture_sampler"_hs, selected_samplers);
@@ -546,6 +570,7 @@ namespace sfg
 		const bool			  has_cubemaps				  = collect_selected_assets_by_descriptor("cubemap"_hs, selected_cubemaps);
 		const bool			  has_textures				  = collect_selected_assets_by_descriptor("texture"_hs, selected_textures);
 		const bool			  has_audio					  = collect_selected_single_asset_by_descriptor("audio"_hs, selected_audio);
+		const bool			  has_data_table			  = collect_selected_single_asset_by_descriptor("data_table"_hs, selected_data_table);
 		const bool			  has_entities				  = edit_context != nullptr && !edit_context->get_world().is_null() && selected_entities.size != 0;
 
 		const auto apply_asset_selection = [&]() {
@@ -567,6 +592,8 @@ namespace sfg
 				set_display_cubemap({.data = selected_cubemaps.data(), .size = selected_cubemaps.size()});
 			else if (has_audio)
 				set_display_audio(selected_audio);
+			else if (has_data_table)
+				set_display_data_table(selected_data_table);
 			else if (has_textures)
 				set_display_texture({.data = selected_textures.data(), .size = selected_textures.size()});
 			else
@@ -634,6 +661,7 @@ namespace sfg
 		tree.set_visible(_mesh_viewer.get_root(), _display == editor_panel_inspector_display_e::mesh, false);
 		tree.set_visible(_collision_mesh_editor.get_root(), _display == editor_panel_inspector_display_e::collision_mesh, false);
 		tree.set_visible(_cubemap_editor.get_root(), _display == editor_panel_inspector_display_e::cubemap, false);
+		tree.set_visible(_data_table_editor.get_root(), _display == editor_panel_inspector_display_e::data_table, false);
 	}
 
 	void editor_panel_inspector_t::save_entity_scroll_state()
@@ -824,6 +852,9 @@ namespace sfg
 			case editor_panel_inspector_display_e::cubemap:
 				asset_is_displayed = std::find(panel._cubemap_ids.begin(), panel._cubemap_ids.end(), asset_id) != panel._cubemap_ids.end();
 				break;
+			case editor_panel_inspector_display_e::data_table:
+				asset_is_displayed = panel._data_table_id == asset_id;
+				break;
 			default:
 				break;
 			}
@@ -874,6 +905,10 @@ namespace sfg
 			break;
 		case editor_command_type_e::physical_material_edit:
 			if (panel._display == editor_panel_inspector_display_e::physical_material)
+				panel.refresh_display();
+			break;
+		case editor_command_type_e::data_table_edit:
+			if (panel._display == editor_panel_inspector_display_e::data_table)
 				panel.refresh_display();
 			break;
 		default:

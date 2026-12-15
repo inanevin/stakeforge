@@ -35,6 +35,7 @@ namespace sfg
 	struct editor_asset_import_callbacks_t;
 	struct resource_header_t;
 	class ostream_t;
+	enum class resource_type_e : u8;
 
 #define SFG_EDITOR_REFLECTION_ASSET_SUB_TYPE_ID_ANY_RESOURCE "editor_reflection_asset_subtype_any_resource"_hs
 #define SFG_EDITOR_REFLECTION_ASSET_SUB_TYPE_ID_WORLD		 "editor_reflection_asset_subtype_world"_hs
@@ -170,7 +171,9 @@ namespace sfg
 		sid_t				   descriptor	   = NULL_SID;
 	};
 
-	SFG_EDITOR_API sid_t editor_asset_descriptor_from_reflection_sub_type_id(sid_t sub_type_id);
-	SFG_EDITOR_API void	 to_json(nlohmann::json& j, const editor_asset_t& asset);
-	SFG_EDITOR_API void	 from_json(const nlohmann::json& j, editor_asset_t& asset);
+	SFG_EDITOR_API sid_t		   editor_asset_descriptor_from_reflection_sub_type_id(sid_t sub_type_id);
+	SFG_EDITOR_API sid_t		   editor_asset_descriptor_from_resource_type(resource_type_e type);
+	SFG_EDITOR_API resource_type_e resource_type_from_editor_asset_descriptor(sid_t descriptor);
+	SFG_EDITOR_API void			   to_json(nlohmann::json& j, const editor_asset_t& asset);
+	SFG_EDITOR_API void			   from_json(const nlohmann::json& j, editor_asset_t& asset);
 }

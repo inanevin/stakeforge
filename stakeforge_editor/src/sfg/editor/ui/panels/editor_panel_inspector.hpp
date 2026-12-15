@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widget_mesh_viewer.hpp"
 #include "editor/ui/widgets/editor_widget_audio_viewer.hpp"
 #include "editor/ui/widgets/editor_widget_curve_editor.hpp"
+#include "editor/ui/widgets/editor_widget_data_table_editor.hpp"
 #include "editor/ui/widgets/editor_widget_physical_material_editor.hpp"
 #include "editor/ui/widgets/editor_widget_texture_sampler_editor.hpp"
 #include "editor/ui/widgets/editor_widget_shader_editor.hpp"
@@ -59,6 +60,7 @@ namespace sfg
 		mesh,
 		collision_mesh,
 		cubemap,
+		data_table,
 	};
 
 	enum class editor_panel_inspector_source_e : u8
@@ -123,6 +125,7 @@ namespace sfg
 		void				   set_display_mesh(span_t<const sid_t> meshes);
 		void				   set_display_collision_mesh(span_t<const sid_t> collision_meshes);
 		void				   set_display_cubemap(span_t<const sid_t> cubemaps);
+		void				   set_display_data_table(sid_t data_table);
 		void				   clear_preview_viewers(editor_panel_inspector_display_e keep_display = editor_panel_inspector_display_e::none);
 		void				   refresh_from_available_selection(editor_panel_inspector_source_e preferred_source);
 		void				   apply_display_visibility();
@@ -149,6 +152,7 @@ namespace sfg
 		editor_widget_mesh_viewer_t				 _mesh_viewer			   = {};
 		editor_widget_collision_mesh_editor_t	 _collision_mesh_editor	   = {};
 		editor_widget_cubemap_editor_t			 _cubemap_editor		   = {};
+		editor_widget_data_table_editor_t		 _data_table_editor		   = {};
 		editor_scrollbar_t						 _scrollbar				   = {};
 		vector_t<entity_scroll_state_t>			 _entity_scroll_states	   = {};
 		vector_t<entity_id_t>					 _display_entities		   = {};
@@ -162,6 +166,7 @@ namespace sfg
 		vector_t<sid_t>							 _cubemap_ids			   = {};
 		vector_t<sid_t>							 _texture_ids			   = {};
 		sid_t									 _audio_id				   = 0;
+		sid_t									 _data_table_id			   = 0;
 		editor_command_listener_handle_t		 _command_listener		   = {};
 		editor_asset_action_listener_handle_t	 _asset_action_listener	   = {};
 		editor_selection_listener_handle_t		 _selection_listener	   = {};

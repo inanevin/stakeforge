@@ -71,6 +71,7 @@ namespace sfg
 		skeleton_edit,
 		animation_events_edit,
 		ragdoll_edit,
+		data_table_edit,
 	};
 
 	struct editor_command_tag_t;

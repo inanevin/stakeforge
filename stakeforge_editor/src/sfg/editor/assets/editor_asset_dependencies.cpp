@@ -27,6 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/animation_library_def.hpp>
+#include <sfg/core/runtime/resources/data_table_def.hpp>
 #include <sfg/core/runtime/resources/material_def.hpp>
 #include <sfg/core/runtime/resources/ragdoll_def.hpp>
 #include <sfg/core/runtime/resources/shader_data_definition.hpp>
@@ -206,6 +207,33 @@ namespace sfg
 				return true;
 			}
 
+			if (descriptor == "data_table"_hs)
+			{
+				if (!embedded_source.is_object())
+					return false;
+
+				data_table_def_t table = {};
+
+				try
+				{
+					embedded_source.get_to(table);
+				}
+				catch (const nlohmann::json::exception&)
+				{
+					return false;
+				}
+
+				for (const data_table_entry_def_t& entry : table.entries)
+				{
+					if (entry.type != data_table_value_type_e::resource || entry.resource_type == resource_type_e::invalid)
+						continue;
+
+					append_dependency(entry.resource_handle, entry.resource_type, out_dependencies);
+				}
+
+				return true;
+			}
+
 			if (descriptor == "prefab"_hs)
 			{
 				if (!embedded_source.is_object())
@@ -237,7 +265,7 @@ namespace sfg
 
 	bool editor_asset_dependencies_t::fetch_dependencies(const editor_asset_t& asset, vector_t<editor_asset_dependency_t>& out_dependencies)
 	{
-		if (asset.descriptor != "material"_hs && asset.descriptor != "animation_library"_hs && asset.descriptor != "ragdoll"_hs && asset.descriptor != "prefab"_hs && asset.descriptor != "world"_hs)
+		if (asset.descriptor != "material"_hs && asset.descriptor != "animation_library"_hs && asset.descriptor != "ragdoll"_hs && asset.descriptor != "data_table"_hs && asset.descriptor != "prefab"_hs && asset.descriptor != "world"_hs)
 			return true;
 
 		if (asset.embedded_source.empty())

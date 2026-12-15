@@ -28,12 +28,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	sid_t editor_asset_descriptor_from_reflection_sub_type_id(sid_t sub_type_id)
+	sid_t editor_asset_descriptor_from_resource_type(resource_type_e type)
 	{
-		if (sub_type_id == SFG_EDITOR_REFLECTION_ASSET_SUB_TYPE_ID_WORLD)
-			return "world"_hs;
-
-		switch (resource_type_from_reflection_sub_type_id(sub_type_id))
+		switch (type)
 		{
 		case resource_type_e::audio:
 			return "audio"_hs;
@@ -67,9 +64,75 @@ namespace sfg
 			return "ragdoll"_hs;
 		case resource_type_e::animation_library:
 			return "animation_library"_hs;
+		case resource_type_e::data_table:
+			return "data_table"_hs;
 		default:
 			return NULL_SID;
 		}
+	}
+
+	resource_type_e resource_type_from_editor_asset_descriptor(sid_t descriptor)
+	{
+		if (descriptor == "audio"_hs)
+			return resource_type_e::audio;
+
+		if (descriptor == "font"_hs)
+			return resource_type_e::font;
+
+		if (descriptor == "mesh"_hs)
+			return resource_type_e::mesh;
+
+		if (descriptor == "skeleton"_hs)
+			return resource_type_e::skeleton;
+
+		if (descriptor == "animation"_hs)
+			return resource_type_e::animation;
+
+		if (descriptor == "material"_hs)
+			return resource_type_e::material;
+
+		if (descriptor == "shader"_hs)
+			return resource_type_e::shader;
+
+		if (descriptor == "texture"_hs)
+			return resource_type_e::texture;
+
+		if (descriptor == "texture_sampler"_hs)
+			return resource_type_e::texture_sampler;
+
+		if (descriptor == "physical_material"_hs)
+			return resource_type_e::physical_material;
+
+		if (descriptor == "prefab"_hs)
+			return resource_type_e::prefab;
+
+		if (descriptor == "cubemap"_hs)
+			return resource_type_e::cubemap;
+
+		if (descriptor == "physics_collision_mesh"_hs)
+			return resource_type_e::physics_collision_mesh;
+
+		if (descriptor == "curve"_hs)
+			return resource_type_e::curve;
+
+		if (descriptor == "ragdoll"_hs)
+			return resource_type_e::ragdoll;
+
+		if (descriptor == "animation_library"_hs)
+			return resource_type_e::animation_library;
+
+		if (descriptor == "data_table"_hs)
+			return resource_type_e::data_table;
+
+		return resource_type_e::invalid;
+	}
+
+	sid_t editor_asset_descriptor_from_reflection_sub_type_id(sid_t sub_type_id)
+	{
+		if (sub_type_id == SFG_EDITOR_REFLECTION_ASSET_SUB_TYPE_ID_WORLD)
+			return "world"_hs;
+
+		return editor_asset_descriptor_from_resource_type(resource_type_from_reflection_sub_type_id(sub_type_id));
 	}
 	void to_json(nlohmann::json& j, const editor_asset_t& asset)
 	{

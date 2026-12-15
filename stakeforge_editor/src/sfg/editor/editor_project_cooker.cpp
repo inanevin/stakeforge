@@ -88,6 +88,8 @@ namespace sfg
 				return resource_type_e::ragdoll;
 			if (descriptor == "animation_library"_hs)
 				return resource_type_e::animation_library;
+			if (descriptor == "data_table"_hs)
+				return resource_type_e::data_table;
 
 			return resource_type_e::invalid;
 		}

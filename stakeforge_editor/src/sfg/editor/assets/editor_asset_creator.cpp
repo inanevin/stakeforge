@@ -37,6 +37,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/animation_library_def.hpp>
 #include <sfg/core/runtime/resources/curve_def.hpp>
+#include <sfg/core/runtime/resources/data_table_def.hpp>
 #include <sfg/core/runtime/resources/ragdoll_def.hpp>
 #include <sfg/core/runtime/resources/shader_types.hpp>
 #include <sfg/core/runtime/resources/skeleton_def.hpp>
@@ -254,6 +255,16 @@ namespace sfg
 			return create_from_reflected_def<animation_library_def_t>(operations, descriptor, "sfg.schema.animation_library", parent_folder_guid, name);
 		case "ragdoll"_hs:
 			return create_from_reflected_def<ragdoll_def_t>(operations, descriptor, "sfg.schema.ragdoll", parent_folder_guid, name);
+		case "data_table"_hs: {
+			const data_table_def_t	   def	= {};
+			const nlohmann::json	   json = def;
+			editor_asset_create_desc_t desc = {};
+			desc.name						= name;
+			desc.embedded_source			= json.dump();
+			desc.parent_folder_guid			= parent_folder_guid;
+			desc.descriptor					= descriptor;
+			return operations.create_asset(desc);
+		}
 		default:
 			SFG_ERR("unhandled asset create menu descriptor: {0}", descriptor);
 			return false;

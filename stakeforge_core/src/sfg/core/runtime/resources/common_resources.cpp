@@ -24,6 +24,7 @@
 #include "core/runtime/resources/skeleton.hpp"
 #include "core/runtime/resources/cubemap.hpp"
 #include "core/runtime/resources/curve.hpp"
+#include "core/runtime/resources/data_table.hpp"
 #include "core/runtime/resources/ragdoll.hpp"
 #include "core/runtime/resources/texture.hpp"
 #include "core/runtime/resources/texture_sampler.hpp"
@@ -99,6 +100,7 @@ namespace sfg
 		&curve_resource_desc,
 		&ragdoll_resource_desc,
 		&animation_library_resource_desc,
+		&data_table_resource_desc,
 	};
 
 	const char* resource_state_to_string(resource_state_e state)
@@ -150,6 +152,8 @@ namespace sfg
 			return "Curve";
 		case resource_type_e::ragdoll:
 			return "Ragdoll";
+		case resource_type_e::data_table:
+			return "Data Table";
 		default:
 			return "Invalid";
 		}
@@ -194,6 +198,10 @@ namespace sfg
 					{
 						.name		  = "animation_library",
 						.display_name = "Animation Library",
+					},
+					{
+						.name		  = "data_table",
+						.display_name = "Data Table",
 					},
 				},
 			.type_id   = type_id_t<resource_type_e>::value,
