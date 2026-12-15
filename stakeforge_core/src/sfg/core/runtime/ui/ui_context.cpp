@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "core/runtime/ui/ui_context.hpp"
+#include "core/common/hashing.hpp"
 #include "core/data/char_util.hpp"
 #include "core/io/assert.hpp"
 #include "core/io/log.hpp"
@@ -110,6 +111,9 @@ namespace sfg::ui
 		_producer_slot = 0;
 		_consumer_slot = 0;
 
+		_guid_to_widget.clear();
+		_widget_guids.clear();
+		_widget_names.clear();
 		_widget_debug_names.clear();
 		_widget_texts.clear();
 		_debug_hover_text = {};
@@ -260,6 +264,8 @@ namespace sfg::ui
 		clear_pre_layout_tick(id);
 		clear_post_layout_tick(id);
 		clear_widget_text(id);
+		clear_widget_guid(id);
+		clear_widget_name(id);
 		clear_widget_debug_name(id);
 		_paint.clear(id);
 	}
@@ -360,7 +366,19 @@ namespace sfg::ui
 		_canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, rect, state, 0xFFFFFFFFu);
 
 		const char* name = widget_debug_name(target);
-		const u32	len	 = widget_debug_name_len(target);
+		u32			len	 = widget_debug_name_len(target);
+
+		if (name == nullptr || len == 0)
+		{
+			const auto name_it = _widget_names.find(target);
+
+			if (name_it != _widget_names.end())
+			{
+				name = name_it->second.ptr;
+				len	 = name_it->second.len;
+			}
+		}
+
 		if (name == nullptr || len == 0)
 			return;
 
@@ -595,6 +613,138 @@ namespace sfg::ui
 		if (it == _widget_texts.end())
 			return 0;
 		return it->second.len;
+	}
+
+	void ui_context::set_widget_guid(widget_id_t id, sid_t guid)
+	{
+		if (guid == NULL_SID)
+		{
+			clear_widget_guid(id);
+			return;
+		}
+
+		const auto existing = _widget_guids.find(id);
+
+		if (existing != _widget_guids.end())
+		{
+			if (existing->second == guid)
+				return;
+
+			const auto reverse_it = _guid_to_widget.find(existing->second);
+
+			if (reverse_it != _guid_to_widget.end() && reverse_it->second == id)
+				_guid_to_widget.erase(reverse_it);
+
+			existing->second = guid;
+		}
+		else
+			_widget_guids[id] = guid;
+
+		_guid_to_widget[guid] = id;
+	}
+
+	void ui_context::clear_widget_guid(widget_id_t id)
+	{
+		const auto it = _widget_guids.find(id);
+
+		if (it == _widget_guids.end())
+			return;
+
+		const auto reverse_it = _guid_to_widget.find(it->second);
+
+		if (reverse_it != _guid_to_widget.end() && reverse_it->second == id)
+			_guid_to_widget.erase(reverse_it);
+
+		_widget_guids.erase(it);
+	}
+
+	sid_t ui_context::get_widget_guid(widget_id_t id) const
+	{
+		const auto it = _widget_guids.find(id);
+
+		if (it == _widget_guids.end())
+			return NULL_SID;
+
+		return it->second;
+	}
+
+	widget_id_t ui_context::find_widget_by_guid(sid_t guid) const
+	{
+		if (guid == NULL_SID)
+			return NULL_WIDGET;
+
+		const auto it = _guid_to_widget.find(guid);
+
+		if (it == _guid_to_widget.end() || !_tree.is_alive(it->second))
+			return NULL_WIDGET;
+
+		return it->second;
+	}
+
+	void ui_context::set_widget_name(widget_id_t id, const char* name)
+	{
+		if (name == nullptr || name[0] == '\0')
+		{
+			clear_widget_name(id);
+			return;
+		}
+
+		const u32	len	 = static_cast<u32>(strlen(name));
+		const sid_t hash = TO_SID(name);
+		auto&		e	 = _widget_names[id];
+
+		if (e.ptr != nullptr)
+			_text_pool.deallocate(e.ptr);
+
+		e.ptr = _text_pool.allocate(name, len);
+		SFG_ASSERT(e.ptr != nullptr);
+		e.hash = hash;
+		e.len  = len;
+	}
+
+	void ui_context::clear_widget_name(widget_id_t id)
+	{
+		const auto it = _widget_names.find(id);
+
+		if (it == _widget_names.end())
+			return;
+
+		if (it->second.ptr != nullptr)
+			_text_pool.deallocate(it->second.ptr);
+
+		_widget_names.erase(it);
+	}
+
+	const char* ui_context::get_widget_name(widget_id_t id) const
+	{
+		const auto it = _widget_names.find(id);
+
+		if (it == _widget_names.end())
+			return nullptr;
+
+		return it->second.ptr;
+	}
+
+	widget_id_t ui_context::find_widget_by_name(const char* name) const
+	{
+		if (name == nullptr || name[0] == '\0')
+			return NULL_WIDGET;
+
+		return find_widget_by_name(TO_SID(name));
+	}
+
+	widget_id_t ui_context::find_widget_by_name(sid_t name_hash) const
+	{
+		if (name_hash == NULL_SID)
+			return NULL_WIDGET;
+
+		for (const auto& [id, ref] : _widget_names)
+		{
+			if (ref.hash == name_hash && _tree.is_alive(id))
+				return id;
+		}
+
+		return NULL_WIDGET;
 	}
 
 	void ui_context::set_widget_debug_name(widget_id_t id, const char* text)

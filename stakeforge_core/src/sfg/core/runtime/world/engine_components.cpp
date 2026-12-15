@@ -271,6 +271,15 @@ namespace sfg
 				.fields =
 					{
 						{
+							.name		  = "widget",
+							.display_name = "Widget",
+							.tooltip	  = "Widget asset spawned onto this canvas.",
+							.sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_WIDGET,
+							.offset		  = offsetof(component_canvas_t, widget),
+							.size		  = sizeof(resource_handle_t),
+							.type		  = reflected_value_type_e::u64,
+						},
+						{
 							.name		  = "is_3d",
 							.display_name = "World Space",
 							.tooltip	  = "Places the canvas at the entity transform in world space; otherwise it fills the screen.",

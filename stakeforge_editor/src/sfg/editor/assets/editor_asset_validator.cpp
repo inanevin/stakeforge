@@ -67,6 +67,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/skeleton.hpp>
 #include <sfg/core/runtime/resources/texture.hpp>
 #include <sfg/core/runtime/resources/texture_sampler.hpp>
+#include <sfg/core/runtime/resources/widget.hpp>
+#include <sfg/core/runtime/resources/widget_def.hpp>
 #include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/serialization/serialization.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
@@ -324,6 +326,10 @@ namespace sfg
 			}
 
 			if (check_version("data_table_wire_version", data_table_loader_t::WIRE_VERSION, project_version))
+			{
+			}
+
+			if (check_version("widget_wire_version", widget_loader_t::WIRE_VERSION, project_version))
 			{
 			}
 

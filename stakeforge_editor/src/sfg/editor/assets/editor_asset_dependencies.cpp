@@ -31,6 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/material_def.hpp>
 #include <sfg/core/runtime/resources/ragdoll_def.hpp>
 #include <sfg/core/runtime/resources/shader_data_definition.hpp>
+#include <sfg/core/runtime/resources/widget_def.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
@@ -147,6 +148,16 @@ namespace sfg
 			fetch_component_dependencies(entity_group_json.value<nlohmann::json>("components", nlohmann::json::array()), out_dependencies);
 		}
 
+		void append_widget_node_dependencies(const vector_t<widget_node_def_t>& nodes, vector_t<editor_asset_dependency_t>& out_dependencies)
+		{
+			for (const widget_node_def_t& node : nodes)
+			{
+				append_dependency(node.text_style.font, resource_type_e::font, out_dependencies);
+				append_dependency(node.shader, resource_type_e::shader, out_dependencies);
+				append_dependency(node.texture, resource_type_e::texture, out_dependencies);
+			}
+		}
+
 		bool fetch_dependencies_by_descriptor(sid_t descriptor, const nlohmann::json& embedded_source, vector_t<editor_asset_dependency_t>& out_dependencies)
 		{
 			if (descriptor == "material"_hs)
@@ -234,6 +245,26 @@ namespace sfg
 				return true;
 			}
 
+			if (descriptor == "widget"_hs)
+			{
+				if (!embedded_source.is_object())
+					return false;
+
+				widget_def_t widget = {};
+
+				try
+				{
+					embedded_source.get_to(widget);
+				}
+				catch (const nlohmann::json::exception&)
+				{
+					return false;
+				}
+
+				append_widget_node_dependencies(widget.nodes, out_dependencies);
+				return true;
+			}
+
 			if (descriptor == "prefab"_hs)
 			{
 				if (!embedded_source.is_object())
@@ -265,7 +296,8 @@ namespace sfg
 
 	bool editor_asset_dependencies_t::fetch_dependencies(const editor_asset_t& asset, vector_t<editor_asset_dependency_t>& out_dependencies)
 	{
-		if (asset.descriptor != "material"_hs && asset.descriptor != "animation_library"_hs && asset.descriptor != "ragdoll"_hs && asset.descriptor != "data_table"_hs && asset.descriptor != "prefab"_hs && asset.descriptor != "world"_hs)
+		if (asset.descriptor != "material"_hs && asset.descriptor != "animation_library"_hs && asset.descriptor != "ragdoll"_hs && asset.descriptor != "data_table"_hs && asset.descriptor != "widget"_hs && asset.descriptor != "prefab"_hs &&
+			asset.descriptor != "world"_hs)
 			return true;
 
 		if (asset.embedded_source.empty())

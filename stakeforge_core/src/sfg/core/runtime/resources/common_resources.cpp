@@ -28,6 +28,7 @@
 #include "core/runtime/resources/ragdoll.hpp"
 #include "core/runtime/resources/texture.hpp"
 #include "core/runtime/resources/texture_sampler.hpp"
+#include "core/runtime/resources/widget.hpp"
 
 namespace sfg
 {
@@ -101,6 +102,7 @@ namespace sfg
 		&ragdoll_resource_desc,
 		&animation_library_resource_desc,
 		&data_table_resource_desc,
+		&widget_resource_desc,
 	};
 
 	const char* resource_state_to_string(resource_state_e state)
@@ -154,6 +156,8 @@ namespace sfg
 			return "Ragdoll";
 		case resource_type_e::data_table:
 			return "Data Table";
+		case resource_type_e::widget:
+			return "Widget";
 		default:
 			return "Invalid";
 		}
@@ -202,6 +206,10 @@ namespace sfg
 					{
 						.name		  = "data_table",
 						.display_name = "Data Table",
+					},
+					{
+						.name		  = "widget",
+						.display_name = "Widget",
 					},
 				},
 			.type_id   = type_id_t<resource_type_e>::value,

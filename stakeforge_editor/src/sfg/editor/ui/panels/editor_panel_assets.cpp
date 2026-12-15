@@ -41,6 +41,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_panel_inspector.hpp"
 #include "editor/ui/panels/editor_panel_ragdoll_viewer.hpp"
 #include "editor/ui/panels/editor_panel_skeleton_viewer.hpp"
+#include "editor/ui/panels/widget_editor/editor_panel_widget_editor.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widget_thumbnail.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
@@ -3082,6 +3083,13 @@ namespace sfg
 
 			if (panel != nullptr)
 				static_cast<editor_panel_animation_t*>(panel)->set_animation(asset->guid, asset_name.c_str());
+		}
+		else if (asset->descriptor == "widget"_hs)
+		{
+			editor_panel_t* panel = editor_surface_controller_t::get().create_panel_instance(EDITOR_PANEL_TYPE_WIDGET_EDITOR, {}, true, asset->guid);
+
+			if (panel != nullptr)
+				static_cast<editor_panel_widget_editor_t*>(panel)->set_widget(asset->guid, asset_name.c_str());
 		}
 	}
 

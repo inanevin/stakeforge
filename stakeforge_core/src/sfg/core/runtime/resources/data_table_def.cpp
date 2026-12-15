@@ -172,6 +172,9 @@ namespace sfg
 		case resource_type_e::data_table:
 			j = "data_table";
 			return;
+		case resource_type_e::widget:
+			j = "widget";
+			return;
 		default:
 			j = "invalid";
 			return;
@@ -222,6 +225,8 @@ namespace sfg
 			value = resource_type_e::animation_library;
 		else if (text == "data_table")
 			value = resource_type_e::data_table;
+		else if (text == "widget")
+			value = resource_type_e::widget;
 		else
 			value = resource_type_e::invalid;
 	}

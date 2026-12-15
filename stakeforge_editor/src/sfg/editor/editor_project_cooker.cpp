@@ -90,6 +90,8 @@ namespace sfg
 				return resource_type_e::animation_library;
 			if (descriptor == "data_table"_hs)
 				return resource_type_e::data_table;
+			if (descriptor == "widget"_hs)
+				return resource_type_e::widget;
 
 			return resource_type_e::invalid;
 		}

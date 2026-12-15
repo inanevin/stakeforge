@@ -30,7 +30,7 @@ namespace sfg
 
 	enum entity_action_menu_command_e : u16
 	{
-		entity_action_menu_rename,
+		entity_action_menu_rename = 1,
 		entity_action_menu_duplicate,
 		entity_action_menu_hide,
 		entity_action_menu_show_alone,

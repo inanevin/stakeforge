@@ -38,6 +38,7 @@ namespace sfg
 		folder_multi,
 		entity,
 		entity_multi,
+		widget_node,
 	};
 
 	SFG_EDITOR_API const char* get_editor_payload_type_name(editor_payload_type_e type);

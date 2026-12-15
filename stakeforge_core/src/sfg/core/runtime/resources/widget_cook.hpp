@@ -17,18 +17,23 @@ along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
 As an additional permission under section 7 of GPLv3, the copyright
 holders grant the Stakeforge Game Linking Exception, version 1.0,
 in GAME-LINKING-EXCEPTION.md.
+
 */
 
 #pragma once
 
 #include "core/common/sfg_exports.hpp"
 
-#include "core/vendor/nhlohmann/json_fwd.hpp"
+#include "core/runtime/resources/common_resources.hpp"
 
-namespace sfg::ui
+namespace sfg
 {
-	class ui_context;
+	class ostream_t;
+	struct widget_def_t;
 
-	SFG_API nlohmann::json widget_hierarchy_to_json(const ui_context& ui);
-	SFG_API bool		   widget_hierarchy_from_json(ui_context& ui, const nlohmann::json& j);
+	class SFG_API widget_cooker final
+	{
+	public:
+		static bool cook_from_def(const widget_def_t& def, resource_header_t& out_header, ostream_t& stream);
+	};
 }

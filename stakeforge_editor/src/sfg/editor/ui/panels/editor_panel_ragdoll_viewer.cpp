@@ -153,7 +153,6 @@ namespace sfg
 		right_in.size_value		  = {1.0f, 1.0f};
 		right_in.flow			  = ui::flow_e::column;
 		right_in.child_spacing	  = 0.0f;
-		paint.set_rect(_right_pane, {.fill_color_a = theme.color_frame, .fill_color_b = theme.color_frame});
 
 		_right_scroll_area = ui.allocate_widget();
 		ui.set_widget_debug_name(_right_scroll_area, "ragdoll_viewer_right_scroll");
@@ -309,6 +308,8 @@ namespace sfg
 		_footer				 = NULL_WIDGET;
 		_footer_status_label = NULL_WIDGET;
 		_footer_count_label	 = NULL_WIDGET;
+		_selected_part		 = UINT32_MAX;
+		_refresh_pending	 = false;
 		_hierarchy_focused	 = false;
 
 		editor_panel_t::uninit();
@@ -830,7 +831,12 @@ namespace sfg
 			return;
 
 		editor_world_controller_t::get().destroy_world(_world);
-		_world = {};
+
+		_world			   = {};
+		_display_entity	   = NULL_ENTITY_ID;
+		_drag_plane_point  = vec3f_t::zero;
+		_drag_plane_normal = vec3f_t::zero;
+		_simulating		   = false;
 	}
 
 	void editor_panel_ragdoll_viewer_t::reload_skeleton()

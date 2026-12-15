@@ -121,7 +121,6 @@ ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/runtime/ui/vg/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/runtime/ui/layout/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/runtime/ui/input/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/runtime/ui/paint/*.cpp
-${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/runtime/ui/serialize/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/app/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/sfg_api.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/vendor/util/*.cpp
@@ -152,7 +151,6 @@ ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/runtime/ui/vg/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/runtime/ui/layout/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/runtime/ui/input/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/runtime/ui/paint/*.hpp
-${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/runtime/ui/serialize/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/app/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/project/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/core/resources/*.hpp

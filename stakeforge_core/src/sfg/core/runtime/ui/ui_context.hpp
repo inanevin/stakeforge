@@ -59,6 +59,13 @@ namespace sfg::ui
 		u32			len = 0;
 	};
 
+	struct widget_name_ref_t
+	{
+		const char* ptr	 = nullptr;
+		sid_t		hash = NULL_SID;
+		u32			len	 = 0;
+	};
+
 	class SFG_API ui_context final
 	{
 	public:
@@ -113,6 +120,20 @@ namespace sfg::ui
 		void		clear_widget_text(widget_id_t id);
 		const char* widget_text(widget_id_t id) const;
 		u32			widget_text_len(widget_id_t id) const;
+
+		// -----------------------------------------------------------------------------
+		// identity
+		// -----------------------------------------------------------------------------
+
+		void		set_widget_guid(widget_id_t id, sid_t guid);
+		void		clear_widget_guid(widget_id_t id);
+		sid_t		get_widget_guid(widget_id_t id) const;
+		widget_id_t find_widget_by_guid(sid_t guid) const;
+		void		set_widget_name(widget_id_t id, const char* name);
+		void		clear_widget_name(widget_id_t id);
+		const char* get_widget_name(widget_id_t id) const;
+		widget_id_t find_widget_by_name(const char* name) const;
+		widget_id_t find_widget_by_name(sid_t name_hash) const;
 
 		// -----------------------------------------------------------------------------
 		// debug
@@ -233,6 +254,9 @@ namespace sfg::ui
 		fixed_vector_t<widget_id_t>				   _post_layout_tick_widgets;
 		hash_map_t<widget_id_t, widget_text_ref_t> _widget_texts;
 		hash_map_t<widget_id_t, widget_text_ref_t> _widget_debug_names;
+		hash_map_t<widget_id_t, widget_name_ref_t> _widget_names;
+		hash_map_t<widget_id_t, sid_t>			   _widget_guids;
+		hash_map_t<sid_t, widget_id_t>			   _guid_to_widget;
 		text_allocator_t						   _text_pool;
 		widget_text_ref_t						   _debug_hover_text;
 		atomic_t<u8>							   _snapshot_mailbox	   = {};

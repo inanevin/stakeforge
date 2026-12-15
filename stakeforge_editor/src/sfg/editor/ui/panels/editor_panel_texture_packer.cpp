@@ -56,7 +56,6 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 #define TEXTURE_PACKER_CHANNEL_ROW_HEIGHT 56.0f
-#define TEXTURE_PACKER_FOOTER_HEIGHT	  40.0f
 #define TEXTURE_PACKER_PIXELS_PER_CHUNK	  16384u
 
 	namespace
@@ -224,7 +223,6 @@ namespace sfg
 		editor_panel_t::init(ui, parent);
 
 		ui::layout_tree_t&	  tree	= ui.get_tree();
-		ui::paint_layer_t&	  paint = ui.get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
 
 		_asset_name			  = {};
@@ -249,9 +247,8 @@ namespace sfg
 		scroll_in.flags			   = ui::wf_visible | ui::wf_input | ui::wf_scroll_y;
 		scroll_in.child_clip_mode  = ui::clip_mode_e::scissor_rect;
 		scroll_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
-		scroll_in.size_mode_y	   = ui::axis_mode_e::fill;
+		scroll_in.size_mode_y	   = ui::axis_mode_e::parent_relative;
 		scroll_in.size_value	   = {1.0f, 1.0f};
-		paint.set_rect(_scroll_area, {.fill_color_a = theme.color_frame, .fill_color_b = theme.color_frame});
 
 		_content = ui.allocate_widget();
 		ui.set_widget_debug_name(_content, "texture_packer_content");
@@ -415,41 +412,24 @@ namespace sfg
 
 		editor_misc_widgets_t::apply_alternating_row_backgrounds(ui, output_body);
 
-		// bottom footer
-		_footer = ui.allocate_widget();
-		ui.set_widget_debug_name(_footer, "texture_packer_footer");
-		tree.attach(_root, _footer);
+		const ui::widget_id_t actions_row = ui.allocate_widget();
+		ui.set_widget_debug_name(actions_row, "texture_packer_actions");
+		tree.attach(_content, actions_row);
 
-		ui::layout_in_t& footer_in = tree.in(_footer);
-		footer_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
-		footer_in.size_mode_y	   = ui::axis_mode_e::fixed;
-		footer_in.size_value	   = {1.0f, TEXTURE_PACKER_FOOTER_HEIGHT};
-		footer_in.flow			   = ui::flow_e::row;
-		footer_in.child_spacing	   = theme.item_spacing;
-		footer_in.child_margins	   = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
-		paint.set_custom(_footer, draw_footer_bar, &ui);
+		ui::layout_in_t& actions_in = tree.in(actions_row);
+		actions_in.size_mode_x		= ui::axis_mode_e::parent_relative;
+		actions_in.size_mode_y		= ui::axis_mode_e::fixed;
+		actions_in.size_value		= {1.0f, theme.action_button_height};
+		actions_in.flow				= ui::flow_e::row;
+		actions_in.child_spacing	= theme.item_spacing;
 
-		const ui::widget_id_t footer_filler = ui.allocate_widget();
-		tree.attach(_footer, footer_filler);
-		tree.in(footer_filler).size_mode_x = ui::axis_mode_e::fill;
-		tree.in(footer_filler).size_mode_y = ui::axis_mode_e::parent_relative;
-		tree.in(footer_filler).size_value  = {1.0f, 1.0f};
-
-		_reset_button.init(ui, _footer, {.text = "Reset", .width = {.mode = editor_widget_width_e::fixed, .value = 88.0f}, .height = theme.action_button_height, .style = editor_widget_button_style_e::normal, .elevate_draw_order = true});
-
-		ui::layout_in_t& reset_in = tree.in(_reset_button.get_root());
-		reset_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
-		reset_in.pos_value.y	  = 0.5f;
-		reset_in.anchor_y		  = ui::anchor_e::center;
-		ui.get_input().set_listener(_reset_button.get_root(), {.on_click = on_reset_clicked, .user_data = this});
-
-		_create_button.init(ui, _footer, {.text = "Create Texture", .width = {.mode = editor_widget_width_e::fixed, .value = 130.0f}, .height = theme.action_button_height, .style = editor_widget_button_style_e::accent_subtle, .elevate_draw_order = true});
-
-		ui::layout_in_t& create_in = tree.in(_create_button.get_root());
-		create_in.pos_mode_y	   = ui::pos_mode_e::relative_in_parent;
-		create_in.pos_value.y	   = 0.5f;
-		create_in.anchor_y		   = ui::anchor_e::center;
+		_create_button.init(ui, actions_row, {.text = "Create Texture", .height = theme.action_button_height, .style = editor_widget_button_style_e::accent_subtle});
+		tree.in(_create_button.get_root()).size_mode_x = ui::axis_mode_e::fill;
 		ui.get_input().set_listener(_create_button.get_root(), {.on_click = on_create_clicked, .user_data = this});
+
+		_reset_button.init(ui, actions_row, {.text = "Reset", .height = theme.action_button_height, .style = editor_widget_button_style_e::normal});
+		tree.in(_reset_button.get_root()).size_mode_x = ui::axis_mode_e::fill;
+		ui.get_input().set_listener(_reset_button.get_root(), {.on_click = on_reset_clicked, .user_data = this});
 
 		editor_payload_controller_t::get().register_listener(on_payload_drop, on_payload_tick, on_payload_end, this);
 		refresh_size_warning();
@@ -521,7 +501,6 @@ namespace sfg
 		_scroll_area		  = NULL_WIDGET;
 		_content			  = NULL_WIDGET;
 		_output_browse_button = NULL_WIDGET;
-		_footer				  = NULL_WIDGET;
 		_hovered_drop_channel = -1;
 
 		editor_panel_t::uninit();
@@ -1555,32 +1534,5 @@ namespace sfg
 		};
 
 		canvas.add_rect({out.pos.x, out.pos.y + out.size.y - 1.0f}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, border_rect, state, draw_order);
-	}
-
-	void editor_panel_texture_packer_t::draw_footer_bar(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
-	{
-		const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
-		const editor_theme_t&	theme = editor_theme_t::get();
-		const ui::layout_out_t& out	  = ui.get_tree().out(id);
-
-		if (out.size.x <= 0.0f || out.size.y <= 0.0f)
-			return;
-
-		const u32					draw_order = ui.get_tree().draw_order_const(id);
-		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
-
-		const ui::vg_rect_paint_t bg_rect{
-			.fill_color_a = theme.color_frame_light,
-			.fill_color_b = theme.color_frame_light,
-		};
-
-		canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, bg_rect, state, draw_order);
-
-		const ui::vg_rect_paint_t border_rect{
-			.fill_color_a = theme.color_row_border,
-			.fill_color_b = theme.color_row_border,
-		};
-
-		canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + 1.0f}, border_rect, state, draw_order);
 	}
 }

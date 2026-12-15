@@ -649,13 +649,36 @@ namespace sfg
 		static_cast<editor_world_controller_t*>(user_data)->_pending_main_world_asset_guid = NULL_SID;
 	}
 
-	void editor_world_controller_t::on_assets_action(editor_asset_manager_t&, editor_asset_action_e action, span_t<const sid_t> asset_guids, void* user_data)
+	void editor_world_controller_t::on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_guids, void* user_data)
 	{
+		editor_world_controller_t& controller = *static_cast<editor_world_controller_t*>(user_data);
+
+		if (action == editor_asset_action_e::cooked)
+		{
+			resource_manager_t& resource_manager = resource_manager_t::get();
+
+			for (size_t i = 0; i < asset_guids.size; ++i)
+			{
+				const sid_t			  asset_guid = asset_guids.data[i];
+				const editor_asset_t* asset		 = asset_manager.find_asset(asset_guid);
+
+				if (asset == nullptr || asset->descriptor != "widget"_hs)
+					continue;
+
+				if (resource_manager.find_entry(asset_guid) != nullptr)
+					resource_manager.reload_resource(asset_guid);
+
+				for (editor_world_t* editor_world : controller._worlds)
+					editor_world->get_world().get_canvas_controller().respawn_widget(asset_guid);
+			}
+
+			return;
+		}
+
 		if (action != editor_asset_action_e::deleted)
 			return;
 
-		editor_world_controller_t& controller		  = *static_cast<editor_world_controller_t*>(user_data);
-		bool					   main_world_deleted = false;
+		bool main_world_deleted = false;
 
 		for (size_t i = 0; i < asset_guids.size; ++i)
 		{

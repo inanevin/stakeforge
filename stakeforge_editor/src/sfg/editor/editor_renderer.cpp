@@ -110,6 +110,16 @@ namespace sfg
 
 		join();
 
+		for (ui_preview_target_t& p : _preview_targets)
+		{
+			p.ui_renderer->uninit();
+			delete p.ui_renderer;
+			p.ui_renderer = nullptr;
+			backend.destroy_texture(p.texture);
+		}
+
+		_preview_targets.resize(0);
+
 		for (surface_render_target_t& t : _render_targets)
 		{
 			t.ui_renderer->uninit();
@@ -234,6 +244,114 @@ namespace sfg
 		it->visible = visible;
 	}
 
+	u32 editor_renderer_t::create_ui_preview_target(vec2u16_t size, ui::ui_context* ui)
+	{
+		SFG_ASSERT(SFG_IS_MAIN_THREAD());
+		SFG_ASSERT(ui != nullptr);
+
+		end_render();
+
+		gfx_backend&	backend		 = gfx_backend::get();
+		const vec2u16_t clamped_size = {size.x == 0 ? static_cast<u16>(4) : size.x, size.y == 0 ? static_cast<u16>(4) : size.y};
+
+		texture_desc_t desc{
+			.texture_format = format_e::r8g8b8a8_srgb,
+			.initial_states = resource_state_ps_resource,
+			.size			= clamped_size,
+			.flags			= texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d,
+			.views			= {{.type = view_type::sampled}, {.type = view_type::render_target}},
+			.view_count		= 2,
+		};
+
+		desc.set_name("editor_ui_preview");
+
+		const gfx_handle_t texture	 = backend.create_texture(desc);
+		const gpu_index_t  gpu_index = backend.get_texture_gpu_index(texture, 0);
+
+		ui::ui_renderer_t* ui_renderer = new ui::ui_renderer_t{};
+
+		ui_renderer->init({
+			.vertex_buffer_max_bytes = ui->get_snapshot_vertex_max_bytes(),
+			.index_buffer_max_bytes	 = ui->get_snapshot_index_max_bytes(),
+		});
+
+		const u32 id = _next_preview_id++;
+
+		_preview_targets.push_back({
+			.texture	 = texture,
+			.ui			 = ui,
+			.ui_renderer = ui_renderer,
+			.gpu_index	 = gpu_index,
+			.size		 = clamped_size,
+			.id			 = id,
+		});
+
+		return id;
+	}
+
+	void editor_renderer_t::resize_ui_preview_target(u32 id, vec2u16_t size)
+	{
+		SFG_ASSERT(SFG_IS_MAIN_THREAD());
+
+		const auto it = std::find_if(_preview_targets.begin(), _preview_targets.end(), [id](const ui_preview_target_t& p) { return p.id == id; });
+
+		if (it == _preview_targets.end())
+			return;
+
+		const vec2u16_t clamped_size = {size.x == 0 ? static_cast<u16>(4) : size.x, size.y == 0 ? static_cast<u16>(4) : size.y};
+
+		if (it->size == clamped_size)
+			return;
+
+		end_render();
+
+		gfx_backend& backend = gfx_backend::get();
+		backend.destroy_texture(it->texture);
+
+		texture_desc_t desc{
+			.texture_format = format_e::r8g8b8a8_srgb,
+			.initial_states = resource_state_ps_resource,
+			.size			= clamped_size,
+			.flags			= texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d,
+			.views			= {{.type = view_type::sampled}, {.type = view_type::render_target}},
+			.view_count		= 2,
+		};
+
+		desc.set_name("editor_ui_preview");
+
+		it->texture	  = backend.create_texture(desc);
+		it->gpu_index = backend.get_texture_gpu_index(it->texture, 0);
+		it->size	  = clamped_size;
+	}
+
+	void editor_renderer_t::destroy_ui_preview_target(u32 id)
+	{
+		SFG_ASSERT(SFG_IS_MAIN_THREAD());
+
+		if (id == 0)
+			return;
+
+		end_render();
+
+		const auto it = std::find_if(_preview_targets.begin(), _preview_targets.end(), [id](const ui_preview_target_t& p) { return p.id == id; });
+
+		if (it == _preview_targets.end())
+			return;
+
+		it->ui_renderer->uninit();
+		delete it->ui_renderer;
+		it->ui_renderer = nullptr;
+
+		gfx_backend::get().destroy_texture(it->texture);
+		_preview_targets.erase(it);
+	}
+
+	gpu_index_t editor_renderer_t::get_ui_preview_gpu_index(u32 id) const
+	{
+		const auto it = std::find_if(_preview_targets.begin(), _preview_targets.end(), [id](const ui_preview_target_t& p) { return p.id == id; });
+		return it != _preview_targets.end() ? it->gpu_index : NULL_GPU_INDEX;
+	}
+
 	void editor_renderer_t::render(editor_world_controller_t& world_controller)
 	{
 		ZoneScoped;
@@ -252,8 +370,17 @@ namespace sfg
 			vec2u16_t			   size		   = vec2u16_t::zero;
 		};
 
-		frame_vector_t<rt_t>		 render_targets = {};
-		frame_vector_t<gfx_handle_t> present_list	= {};
+		struct preview_rt_t
+		{
+			ui::vg_draw_snapshot_t ui_snapshot = {};
+			ui::ui_renderer_t*	   ui_renderer = nullptr;
+			gfx_handle_t		   texture	   = {};
+			vec2u16_t			   size		   = vec2u16_t::zero;
+		};
+
+		frame_vector_t<rt_t>		 render_targets	 = {};
+		frame_vector_t<preview_rt_t> preview_targets = {};
+		frame_vector_t<gfx_handle_t> present_list	 = {};
 
 		for (const surface_render_target_t& t : _render_targets)
 		{
@@ -363,6 +490,63 @@ namespace sfg
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout(cmd, {.layout = render_globals_t::get_global_bind_layout()});
 		backend.cmd_bind_constants(cmd, {.data = &pfd.global_index, .offset = constant_global0, .count = 1, .param_index = 0});
+
+		/* render offscreen ui preview targets */
+
+		for (const ui_preview_target_t& p : _preview_targets)
+		{
+			preview_targets.push_back({
+				.ui_snapshot = p.ui != nullptr ? p.ui->acquire_render_snapshot() : ui::vg_draw_snapshot_t{},
+				.ui_renderer = p.ui_renderer,
+				.texture	 = p.texture,
+				.size		 = p.size,
+			});
+		}
+
+		for (const preview_rt_t& p : preview_targets)
+		{
+			barrier_t barrier{
+				.from_states = resource_state_ps_resource,
+				.to_states	 = resource_state_render_target,
+				.texture	 = p.texture,
+				.flags		 = barrier_flags::baf_is_texture,
+			};
+
+			backend.cmd_barrier(cmd, {.barriers = &barrier, .barrier_count = 1});
+
+			render_pass_color_attachment_t attachment{
+				.clear_color = vec4f_t::zero,
+				.texture	 = p.texture,
+				.load_op	 = load_op::clear,
+				.store_op	 = store_op::store,
+				.view_index	 = 1,
+			};
+
+			BEGIN_DEBUG_EVENT((&backend), cmd, "editor_ui_preview");
+			backend.cmd_begin_render_pass(cmd,
+										  {
+											  .color_attachments	  = &attachment,
+											  .color_attachment_count = 1,
+										  });
+
+			const command_set_viewport_t vp{.x = 0.0f, .y = 0.0f, .min_depth = 0.0f, .max_depth = 1.0f, .width = p.size.x, .height = p.size.y};
+			backend.cmd_set_viewport(cmd, vp);
+			backend.cmd_set_scissors(cmd, {.x = 0, .y = 0, .width = p.size.x, .height = p.size.y});
+
+			p.ui_renderer->render(cmd, &p.ui_snapshot, _frame_index, p.size);
+
+			backend.cmd_end_render_pass(cmd, {});
+			END_DEBUG_EVENT((&backend), cmd);
+
+			barrier = {
+				.from_states = resource_state_render_target,
+				.to_states	 = resource_state_ps_resource,
+				.texture	 = p.texture,
+				.flags		 = barrier_flags::baf_is_texture,
+			};
+
+			backend.cmd_barrier(cmd, {.barriers = &barrier, .barrier_count = 1});
+		}
 
 		/* render pass per rt */
 

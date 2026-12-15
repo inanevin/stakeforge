@@ -50,7 +50,6 @@ namespace sfg
 		class ui_context;
 	}
 
-	struct canvas_widget_state_t;
 	struct world_canvas_events_t;
 
 	enum class system_constraint_type_e : u8
@@ -236,11 +235,12 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_canvas";
 
-		ui::ui_context*		   context = nullptr;
-		canvas_widget_state_t* widgets = nullptr;
-		world_canvas_events_t* events  = nullptr;
-		component_canvas_t	   config  = {};
-		entity_id_t			   entity  = NULL_ENTITY_ID;
+		ui::ui_context*		   context		  = nullptr;
+		world_canvas_events_t* events		  = nullptr;
+		component_canvas_t	   config		  = {};
+		resource_handle_t	   spawned_widget = NULL_RESOURCE_HANDLE;
+		entity_id_t			   entity		  = NULL_ENTITY_ID;
+		bool				   widget_spawned = false;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_system_canvas_t);

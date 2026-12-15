@@ -153,7 +153,6 @@ namespace sfg
 		static void on_payload_tick(const editor_payload_t& payload, const vec2i16_t& abs_mouse_pos, void* user_data);
 		static void on_payload_end(const editor_payload_t& payload, void* user_data);
 		static void draw_channel_row(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
-		static void draw_footer_bar(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
 	private:
 		editor_scrollbar_t	   _scrollbar				= {};
@@ -175,7 +174,6 @@ namespace sfg
 		ui::widget_id_t		   _scroll_area				= NULL_WIDGET;
 		ui::widget_id_t		   _content					= NULL_WIDGET;
 		ui::widget_id_t		   _output_browse_button	= NULL_WIDGET;
-		ui::widget_id_t		   _footer					= NULL_WIDGET;
 		resolution_mode_e	   _resolution_mode			= resolution_mode_e::auto_max;
 		output_channels_e	   _output_channels			= output_channels_e::rgb;
 		texture_compression_e  _compression				= texture_compression_e::block;

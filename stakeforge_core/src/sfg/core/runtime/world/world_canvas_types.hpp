@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/type_id.hpp"
 #include "core/math/vec2f.hpp"
 #include "core/runtime/resources/common_resources.hpp"
+#include "core/runtime/ui/ui_common.hpp"
 
 namespace sfg
 {
@@ -41,6 +42,7 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_canvas";
 
+		resource_handle_t	  widget				= NULL_RESOURCE_HANDLE;
 		resource_handle_t	  default_font			= DEFAULT_FONT_ASSET_GUID;
 		resource_handle_t	  default_shader		= DEFAULT_CANVAS_UI_SHADER_ASSET_GUID;
 		resource_handle_t	  text_shader			= DEFAULT_CANVAS_UI_TEXT_SHADER_ASSET_GUID;
@@ -60,9 +62,6 @@ namespace sfg
 	};
 
 	SFG_DEFINE_TYPE_ID(component_canvas_t);
-
-	using canvas_widget_handle_t = u32;
-#define NULL_CANVAS_WIDGET_HANDLE 0
 
 	enum class canvas_event_type_e : u8
 	{
@@ -84,17 +83,18 @@ namespace sfg
 
 	struct canvas_event_t
 	{
-		vec2f_t				   position	   = vec2f_t::zero;
-		vec2f_t				   delta	   = vec2f_t::zero;
-		canvas_widget_handle_t widget	   = NULL_CANVAS_WIDGET_HANDLE;
-		entity_id_t			   canvas	   = NULL_ENTITY_ID;
-		f32					   wheel_delta = 0.0f;
-		u16					   key		   = 0;
-		u16					   scan_code   = 0;
-		canvas_event_type_e	   type		   = canvas_event_type_e::click;
-		u8					   button	   = UINT8_MAX;
-		u8					   action	   = 0;
-		u8					   from_nav	   = 0;
+		vec2f_t				position	= vec2f_t::zero;
+		vec2f_t				delta		= vec2f_t::zero;
+		sid_t				widget_guid = NULL_SID;
+		entity_id_t			canvas		= NULL_ENTITY_ID;
+		f32					wheel_delta = 0.0f;
+		ui::widget_id_t		widget		= NULL_WIDGET;
+		u16					key			= 0;
+		u16					scan_code	= 0;
+		canvas_event_type_e type		= canvas_event_type_e::click;
+		u8					button		= UINT8_MAX;
+		u8					action		= 0;
+		u8					from_nav	= 0;
 	};
 
 }

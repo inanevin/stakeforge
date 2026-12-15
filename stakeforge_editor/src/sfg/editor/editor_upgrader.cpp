@@ -47,6 +47,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/curve.hpp>
 #include <sfg/core/runtime/resources/data_table.hpp>
 #include <sfg/core/runtime/resources/ragdoll.hpp>
+#include <sfg/core/runtime/resources/widget.hpp>
 #include <sfg/core/runtime/resources/animation_library.hpp>
 #include <sfg/core/runtime/resources/mesh_cook.hpp>
 #include <sfg/core/runtime/resources/animation_cook.hpp>
@@ -188,6 +189,7 @@ namespace sfg
 		json["ragdoll_wire_version"]						 = ragdoll_loader_t::WIRE_VERSION;
 		json["animation_library_wire_version"]				 = animation_library_loader_t::WIRE_VERSION;
 		json["data_table_wire_version"]						 = data_table_loader_t::WIRE_VERSION;
+		json["widget_wire_version"]							 = widget_loader_t::WIRE_VERSION;
 		json["world_wire_version"]							 = world_cooker_t::WIRE_VERSION;
 		json["mesh_raw_blob_wire_version"]					 = mesh_cooker::RAW_BLOB_WIRE_VERSION;
 		json["animation_raw_blob_wire_version"]				 = animation_cooker::RAW_BLOB_WIRE_VERSION;

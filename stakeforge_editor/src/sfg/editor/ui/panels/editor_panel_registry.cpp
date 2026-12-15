@@ -33,6 +33,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_panel_texture_packer.hpp"
 #include "editor/ui/panels/editor_panel_types.hpp"
 #include "editor/ui/panels/editor_panel_world.hpp"
+#include "editor/ui/panels/widget_editor/editor_panel_widget_editor.hpp"
 #include "editor/ui/panels/log/editor_panel_log.hpp"
 #include "editor/editor_surface_controller.hpp"
 #include <sfg/core/io/assert.hpp>
@@ -147,6 +148,14 @@ namespace sfg
 			.create_fn				   = [](void* user_data) -> editor_panel_t* { return new editor_panel_animation_library_t(); },
 			.type_id				   = EDITOR_PANEL_TYPE_ANIMATION_LIBRARY,
 			.display_name			   = "Animation Library",
+			.menu_placement			   = editor_panel_menu_placement_e::none,
+			.allows_multiple_instances = true,
+		});
+
+		register_descriptor({
+			.create_fn				   = [](void* user_data) -> editor_panel_t* { return new editor_panel_widget_editor_t(); },
+			.type_id				   = EDITOR_PANEL_TYPE_WIDGET_EDITOR,
+			.display_name			   = "Widget Editor",
 			.menu_placement			   = editor_panel_menu_placement_e::none,
 			.allows_multiple_instances = true,
 		});

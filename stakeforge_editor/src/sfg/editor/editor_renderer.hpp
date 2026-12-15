@@ -76,6 +76,16 @@ namespace sfg
 			bool			   visible	   = true;
 		};
 
+		struct ui_preview_target_t
+		{
+			gfx_handle_t	   texture	   = {};
+			ui::ui_context*	   ui		   = nullptr;
+			ui::ui_renderer_t* ui_renderer = nullptr;
+			gpu_index_t		   gpu_index   = NULL_GPU_INDEX;
+			vec2u16_t		   size		   = vec2u16_t::zero;
+			u32				   id		   = 0;
+		};
+
 	public:
 		editor_renderer_t()									   = default;
 		~editor_renderer_t()								   = default;
@@ -108,11 +118,22 @@ namespace sfg
 		void		 set_swapchain_minimized(gfx_handle_t handle, bool is_minimized);
 		void		 set_swapchain_visible(gfx_handle_t handle, bool visible);
 
+		// -----------------------------------------------------------------------------
+		// ui preview targets
+		// -----------------------------------------------------------------------------
+
+		u32			create_ui_preview_target(vec2u16_t size, ui::ui_context* ui);
+		void		resize_ui_preview_target(u32 id, vec2u16_t size);
+		void		destroy_ui_preview_target(u32 id);
+		gpu_index_t get_ui_preview_gpu_index(u32 id) const;
+
 	private:
 		void render_loop();
 
 		per_frame_data_t				  _pfd[BACK_BUFFER_COUNT] = {};
 		vector_t<surface_render_target_t> _render_targets;
+		vector_t<ui_preview_target_t>	  _preview_targets	  = {};
+		u32								  _next_preview_id	  = 1;
 		gfx_handle_t					  _shader_ui_default  = {};
 		gfx_handle_t					  _shader_ui_text	  = {};
 		gfx_handle_t					  _shader_ui_sdf	  = {};

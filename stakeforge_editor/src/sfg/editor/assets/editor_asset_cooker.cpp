@@ -60,6 +60,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/skeleton_def.hpp>
 #include <sfg/core/runtime/resources/texture_cook.hpp>
 #include <sfg/core/runtime/resources/texture_sampler_cook.hpp>
+#include <sfg/core/runtime/resources/widget_cook.hpp>
+#include <sfg/core/runtime/resources/widget_def.hpp>
 #include <sfg/core/serialization/serialization.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
@@ -632,6 +634,43 @@ namespace sfg
 		if (!data_table_cooker::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook data table asset {0}", context.asset_guid);
+			return false;
+		}
+
+		return true;
+	}
+
+	bool editor_asset_cooker_t::cook_widget(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload)
+	{
+		if (context.embedded_source == nullptr || context.embedded_source->empty())
+		{
+			SFG_ERR("widget asset {0} has no embedded source", context.asset_guid);
+			return false;
+		}
+
+		const nlohmann::json parsed = nlohmann::json::parse(*context.embedded_source, nullptr, false);
+
+		if (parsed.is_discarded() || !parsed.is_object())
+		{
+			SFG_ERR("invalid widget JSON for asset {0}", context.asset_guid);
+			return false;
+		}
+
+		widget_def_t def = {};
+
+		try
+		{
+			parsed.get_to(def);
+		}
+		catch (const nlohmann::json::exception& error)
+		{
+			SFG_ERR("failed to deserialize widget asset {0}: {1}", context.asset_guid, error.what());
+			return false;
+		}
+
+		if (!widget_cooker::cook_from_def(def, out_header, out_payload))
+		{
+			SFG_ERR("failed to cook widget asset {0}", context.asset_guid);
 			return false;
 		}
 

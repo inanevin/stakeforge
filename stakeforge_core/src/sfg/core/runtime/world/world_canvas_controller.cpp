@@ -29,33 +29,20 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/data/fixed_vector.hpp"
 #include "core/data/frame_vector.hpp"
 #include "core/io/assert.hpp"
+#include "core/io/log.hpp"
 #include "core/math/math.hpp"
+#include "core/runtime/resources/resource_manager.hpp"
 #include "core/runtime/resources/shader_types.hpp"
+#include "core/runtime/resources/widget.hpp"
 #include "core/runtime/plugin/game_plugin_runtime.hpp"
 #include "core/runtime/ui/ui_context.hpp"
 
 namespace sfg
 {
-	enum class canvas_widget_kind_e : u8
-	{
-		none,
-		frame,
-		text,
-		image,
-		button,
-	};
-
-	struct canvas_widget_state_t
-	{
-		ui::widget_id_t		 label		= NULL_WIDGET;
-		u16					 generation = 1;
-		canvas_widget_kind_e kind		= canvas_widget_kind_e::none;
-	};
-
 	struct world_canvas_events_t
 	{
 		fixed_vector_t<canvas_event_t> events  = {};
-		canvas_widget_state_t*		   widgets = nullptr;
+		ui::ui_context*				   context = nullptr;
 		entity_id_t					   entity  = NULL_ENTITY_ID;
 
 		void queue_event(
@@ -64,9 +51,10 @@ namespace sfg
 			events.push_back({
 				.position	 = position,
 				.delta		 = delta,
-				.widget		 = static_cast<canvas_widget_handle_t>(id) | (static_cast<canvas_widget_handle_t>(widgets[id].generation) << 16),
+				.widget_guid = context->get_widget_guid(id),
 				.canvas		 = entity,
 				.wheel_delta = wheel_delta,
+				.widget		 = id,
 				.key		 = key,
 				.scan_code	 = scan_code,
 				.type		 = type,
@@ -153,74 +141,19 @@ namespace sfg
 			   config.is_3d != other.is_3d;
 	}
 
-	canvas_widget_handle_t world_canvas_controller_t::make_handle(const component_system_canvas_t& runtime, u16 id)
-	{
-		const canvas_widget_handle_t generation = runtime.widgets[id].generation;
-
-		return static_cast<canvas_widget_handle_t>(id) | (generation << 16);
-	}
-
-	u16 world_canvas_controller_t::resolve_handle(const component_system_canvas_t& runtime, canvas_widget_handle_t handle)
-	{
-		if (handle == NULL_CANVAS_WIDGET_HANDLE)
-			return NULL_WIDGET;
-
-		const ui::widget_id_t id		 = static_cast<ui::widget_id_t>(handle & 0xFFFFu);
-		const u16			  generation = static_cast<u16>(handle >> 16);
-
-		if (id >= runtime.config.max_widgets || generation == 0 || runtime.widgets[id].generation != generation || !runtime.context->get_tree().is_alive(id))
-			return NULL_WIDGET;
-
-		return id;
-	}
-
-	void world_canvas_controller_t::invalidate_recursive(component_system_canvas_t& runtime, u16 id)
-	{
-		ui::widget_id_t child = runtime.context->get_tree().node(id).first_child;
-
-		while (child != NULL_WIDGET)
-		{
-			const ui::widget_id_t next = runtime.context->get_tree().node(child).next_sibling;
-			invalidate_recursive(runtime, child);
-			child = next;
-		}
-
-		canvas_widget_state_t& state = runtime.widgets[id];
-		state.generation++;
-
-		if (state.generation == 0)
-			state.generation = 1;
-
-		state.label = NULL_WIDGET;
-		state.kind	= canvas_widget_kind_e::none;
-	}
-
 	void world_canvas_controller_t::create_canvas(entity_id_t entity, const component_canvas_t& component)
 	{
 		ecs_component_table_t&	   system_table = _world->get_component_table(type_id_t<component_system_canvas_t>::value);
 		component_system_canvas_t& runtime		= system_table.add_or_get_as<component_system_canvas_t>(entity);
 
-		runtime.context = sfg_new<ui::ui_context>();
-		runtime.widgets = static_cast<canvas_widget_state_t*>(SFG_MALLOC(sizeof(canvas_widget_state_t) * component.max_widgets));
-		runtime.events	= sfg_new<world_canvas_events_t>();
-		runtime.config	= component;
-		runtime.entity	= entity;
+		runtime.context		   = sfg_new<ui::ui_context>();
+		runtime.events		   = sfg_new<world_canvas_events_t>();
+		runtime.config		   = component;
+		runtime.spawned_widget = NULL_RESOURCE_HANDLE;
+		runtime.entity		   = entity;
+		runtime.widget_spawned = false;
 
-		if (runtime.widgets == nullptr)
-		{
-			SFG_ERR("Failed to allocate canvas widget state");
-			throw std::bad_alloc{};
-		}
-
-		++_widget_generation;
-
-		if (_widget_generation == 0)
-			++_widget_generation;
-
-		for (u32 i = 0; i < component.max_widgets; ++i)
-			std::construct_at(runtime.widgets + i, canvas_widget_state_t{.generation = _widget_generation});
-
-		runtime.events->widgets = runtime.widgets;
+		runtime.events->context = runtime.context;
 		runtime.events->entity	= entity;
 		runtime.events->events.init(static_cast<u32>(component.max_widgets) * 2u);
 
@@ -259,6 +192,9 @@ namespace sfg
 			.text_pipeline	  = component.text_shader,
 			.texture_pipeline = component.texture_shader,
 		});
+
+		if (component.widget != NULL_RESOURCE_HANDLE)
+			spawn_widget(runtime, component.widget);
 	}
 
 	void world_canvas_controller_t::append_runtime(const component_system_canvas_t& runtime, world_canvas_draw_snapshot_t& destination) const
@@ -327,8 +263,165 @@ namespace sfg
 		runtime.context->uninit();
 		sfg_delete(runtime.context);
 		sfg_delete(runtime.events);
-		SFG_FREE(runtime.widgets);
 		system_table.remove(entity);
+	}
+
+	void world_canvas_controller_t::clear_canvas_widgets(component_system_canvas_t& runtime)
+	{
+		ui::ui_context&		  context = *runtime.context;
+		const ui::widget_id_t root	  = context.get_root();
+		ui::widget_id_t		  child	  = context.get_tree().node(root).first_child;
+
+		while (child != NULL_WIDGET)
+		{
+			const ui::widget_id_t next = context.get_tree().node(child).next_sibling;
+			context.deallocate_widget(child);
+			child = next;
+		}
+
+		runtime.events->events.resize(0);
+		runtime.spawned_widget = NULL_RESOURCE_HANDLE;
+		runtime.widget_spawned = false;
+	}
+
+	void world_canvas_controller_t::spawn_widget(component_system_canvas_t& runtime, resource_handle_t widget_handle)
+	{
+		if (widget_handle == NULL_RESOURCE_HANDLE)
+			return;
+
+		const widget_runtime_t* widget = resource_manager_t::get().find_runtime<widget_runtime_t>(widget_handle);
+
+		if (widget == nullptr)
+			return;
+
+		const u32 max_user_widgets = runtime.config.max_widgets > 0 ? static_cast<u32>(runtime.config.max_widgets) - 1u : 0u;
+
+		if (widget->node_count > max_user_widgets)
+		{
+			SFG_ERR("widget {0} has {1} nodes which exceeds canvas entity {2} max_widgets limit ({3})", widget_handle, widget->node_count, runtime.entity, max_user_widgets);
+			runtime.spawned_widget = widget_handle;
+			runtime.widget_spawned = true;
+			return;
+		}
+
+		u32			spawned_count	= 0;
+		const sid_t first_root_guid = widget->get_first_root_guid();
+
+		if (first_root_guid != NULL_SID)
+			spawn_widget_subtree(runtime, *widget, runtime.context->get_root(), first_root_guid, spawned_count);
+
+		runtime.context->get_tree().mark_layout_dirty();
+		runtime.spawned_widget = widget_handle;
+		runtime.widget_spawned = true;
+	}
+
+	void world_canvas_controller_t::spawn_widget_subtree(component_system_canvas_t& runtime, const widget_runtime_t& widget, ui::widget_id_t parent_id, sid_t first_child_guid, u32& spawned_count)
+	{
+		ui::ui_context&				context	  = *runtime.context;
+		ui::layout_tree_t&			tree	  = context.get_tree();
+		ui::paint_layer_t&			paint	  = context.get_paint();
+		const ui::paint_pipelines_t pipelines = paint.get_pipelines();
+		resource_manager_t&			resources = resource_manager_t::get();
+
+		const ui::listener_bundle_t listener = {
+			.on_press		 = world_canvas_events_t::on_press,
+			.on_release		 = world_canvas_events_t::on_release,
+			.on_click		 = world_canvas_events_t::on_click,
+			.on_double_click = world_canvas_events_t::on_double_click,
+			.on_hover_enter	 = world_canvas_events_t::on_hover_enter,
+			.on_hover_exit	 = world_canvas_events_t::on_hover_exit,
+			.on_hover_move	 = world_canvas_events_t::on_hover_move,
+			.on_drag_begin	 = world_canvas_events_t::on_drag_begin,
+			.on_drag		 = world_canvas_events_t::on_drag,
+			.on_drag_end	 = world_canvas_events_t::on_drag_end,
+			.on_focus_gain	 = world_canvas_events_t::on_focus_gain,
+			.on_focus_lose	 = world_canvas_events_t::on_focus_lose,
+			.on_key			 = world_canvas_events_t::on_key,
+			.on_wheel		 = world_canvas_events_t::on_wheel,
+			.user_data		 = runtime.events,
+		};
+
+		sid_t cur_guid = first_child_guid;
+
+		for (u32 guard = 0; cur_guid != NULL_SID && guard < widget.node_count; ++guard)
+		{
+			const widget_node_runtime_t* node = widget.find_node(cur_guid);
+
+			if (node == nullptr)
+				break;
+
+			if (spawned_count + 1u >= runtime.config.max_widgets)
+				return;
+
+			const ui::widget_id_t id = context.allocate_widget();
+			++spawned_count;
+
+			context.set_widget_guid(id, node->guid);
+
+			if (node->name[0] != '\0')
+				context.set_widget_name(id, node->name);
+
+			tree.attach(parent_id, id);
+
+			const u32 parent_order = tree.draw_order_const(parent_id);
+			i64		  target_order = static_cast<i64>(parent_order) + static_cast<i64>(node->draw_order_offset);
+
+			if (node->paint_kind == ui::paint_kind_e::text && node->draw_order_offset == 0 && paint.def_const(parent_id).kind == ui::paint_kind_e::rect)
+				target_order += 1;
+
+			if (target_order < 0)
+				target_order = 0;
+
+			tree.draw_order(id) = static_cast<u32>(target_order);
+			tree.in(id)			= node->layout;
+
+			ui::ui_render_state_t state = {};
+
+			if (node->paint_kind == ui::paint_kind_e::rect)
+			{
+				if (node->texture != NULL_RESOURCE_HANDLE)
+				{
+					state.pipeline			  = node->shader != NULL_RESOURCE_HANDLE ? node->shader : pipelines.texture_pipeline;
+					state.constants[0].type	  = ui::ui_resource_type_e::texture;
+					state.constants[0].handle = node->texture;
+				}
+				else
+					state.pipeline = node->shader != NULL_RESOURCE_HANDLE ? node->shader : pipelines.default_pipeline;
+
+				paint.set_rect(id, node->rect, state);
+			}
+			else if (node->paint_kind == ui::paint_kind_e::text)
+			{
+				ui::vg_text_style_t text_style = node->text_style;
+
+				if (text_style.font == NULL_RESOURCE_HANDLE || resources.find_entry(text_style.font) == nullptr)
+					text_style.font = runtime.config.default_font;
+
+				state.pipeline = node->shader != NULL_RESOURCE_HANDLE ? node->shader : pipelines.text_pipeline;
+				context.set_widget_text(id, widget.get_node_text(*node), node->text_length);
+				paint.set_text(id, context.widget_text(id), context.widget_text_len(id), text_style, state);
+			}
+
+			if ((node->state_flags & ui::psf_has_hover) != 0)
+				paint.set_hover_color(id, node->hover_color);
+
+			if ((node->state_flags & ui::psf_has_press) != 0)
+				paint.set_press_color(id, node->press_color);
+
+			if ((node->state_flags & ui::psf_has_focus) != 0)
+				paint.set_focus_color(id, node->focus_color);
+
+			if ((node->state_flags & ui::psf_has_disabled) != 0)
+				paint.set_disabled_color(id, node->disabled_color);
+
+			if ((node->layout.flags & (ui::wf_input | ui::wf_focusable)) != 0)
+				context.get_input().set_listener(id, listener);
+
+			if (node->first_child_guid != NULL_SID)
+				spawn_widget_subtree(runtime, widget, id, node->first_child_guid, spawned_count);
+
+			cur_guid = node->next_sibling_guid;
+		}
 	}
 
 	bool world_canvas_controller_t::map_position(const component_system_canvas_t& runtime, const vec2f_t& position, vec2f_t& mapped, f32& distance) const
@@ -454,7 +547,26 @@ namespace sfg
 		const ecs_component_table_ref_t refs[] = {_world->get_component_table(type_id_t<component_system_canvas_t>::value).ref()};
 
 		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
-			clear_widgets(row.id);
+			clear_canvas_widgets(row.get_mutable<component_system_canvas_t>(0));
+	}
+
+	void world_canvas_controller_t::respawn_widget(resource_handle_t widget_asset)
+	{
+		if (widget_asset == NULL_RESOURCE_HANDLE)
+			return;
+
+		const ecs_component_table_ref_t refs[] = {_world->get_component_table(type_id_t<component_system_canvas_t>::value).ref()};
+
+		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		{
+			component_system_canvas_t& runtime = row.get_mutable<component_system_canvas_t>(0);
+
+			if (runtime.config.widget != widget_asset)
+				continue;
+
+			clear_canvas_widgets(runtime);
+			spawn_widget(runtime, widget_asset);
+		}
 	}
 
 	void world_canvas_controller_t::destroy_entity(entity_id_t entity)
@@ -524,20 +636,25 @@ namespace sfg
 
 					if (runtime.config.default_shader != component.default_shader || runtime.config.text_shader != component.text_shader || runtime.config.texture_shader != component.texture_shader)
 					{
+						ui::layout_tree_t& tree	 = runtime.context->get_tree();
 						ui::paint_layer_t& paint = runtime.context->get_paint();
 
 						for (u16 id = 0; id < component.max_widgets; ++id)
 						{
-							const canvas_widget_kind_e kind = runtime.widgets[id].kind;
-
-							if (kind == canvas_widget_kind_e::none)
+							if (!tree.is_alive(id))
 								continue;
 
-							const resource_handle_t previous_pipeline = kind == canvas_widget_kind_e::text ? runtime.config.text_shader : kind == canvas_widget_kind_e::image ? runtime.config.texture_shader : runtime.config.default_shader;
-							ui::paint_def_t&		def				  = paint.def(id);
+							ui::paint_def_t& def = paint.def(id);
 
-							if (def.render_state.pipeline == previous_pipeline)
-								def.render_state.pipeline = kind == canvas_widget_kind_e::text ? component.text_shader : kind == canvas_widget_kind_e::image ? component.texture_shader : component.default_shader;
+							if (def.kind == ui::paint_kind_e::none)
+								continue;
+
+							if (def.render_state.pipeline == runtime.config.default_shader)
+								def.render_state.pipeline = component.default_shader;
+							else if (def.render_state.pipeline == runtime.config.text_shader)
+								def.render_state.pipeline = component.text_shader;
+							else if (def.render_state.pipeline == runtime.config.texture_shader)
+								def.render_state.pipeline = component.texture_shader;
 						}
 
 						paint.set_pipelines({
@@ -548,6 +665,12 @@ namespace sfg
 					}
 
 					runtime.config = component;
+
+					if (runtime.widget_spawned && component.widget != runtime.spawned_widget)
+						clear_canvas_widgets(runtime);
+
+					if (component.widget != NULL_RESOURCE_HANDLE && !runtime.widget_spawned)
+						spawn_widget(runtime, component.widget);
 				}
 			}
 		}
@@ -748,7 +871,7 @@ namespace sfg
 		{
 			const component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as_const<component_system_canvas_t>(event.canvas);
 
-			if (_world->is_playing() && runtime != nullptr && resolve_handle(*runtime, event.widget) != NULL_WIDGET)
+			if (_world->is_playing() && runtime != nullptr && event.widget != NULL_WIDGET && runtime->context->get_tree().is_alive(event.widget))
 				game_plugin_runtime_t::get().canvas_event(*_world, event);
 		}
 	}
@@ -765,425 +888,4 @@ namespace sfg
 
 		return runtime->context;
 	}
-
-	canvas_widget_handle_t world_canvas_controller_t::create_frame(entity_id_t canvas, canvas_widget_handle_t parent, const ui::layout_in_t& layout, const ui::vg_rect_paint_t& style)
-	{
-		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
-
-		if (runtime == nullptr)
-		{
-			SFG_ERR("canvas entity {0} has no runtime canvas", canvas);
-			return NULL_CANVAS_WIDGET_HANDLE;
-		}
-
-		const ui::widget_id_t parent_id = parent == NULL_CANVAS_WIDGET_HANDLE ? runtime->context->get_root() : resolve_handle(*runtime, parent);
-
-		if (parent_id == NULL_WIDGET)
-		{
-			SFG_ERR("invalid parent widget handle {0} for canvas entity {1}", parent, canvas);
-			return NULL_CANVAS_WIDGET_HANDLE;
-		}
-
-		const ui::widget_id_t id = runtime->context->allocate_widget();
-
-		runtime->widgets[id].kind = canvas_widget_kind_e::frame;
-		runtime->context->get_tree().attach(parent_id, id);
-		runtime->context->get_tree().in(id) = layout;
-		runtime->context->get_tree().mark_layout_dirty();
-		runtime->context->get_paint().set_rect(id, style);
-		return make_handle(*runtime, id);
-	}
-
-	canvas_widget_handle_t world_canvas_controller_t::create_text(entity_id_t canvas, canvas_widget_handle_t parent, const ui::layout_in_t& layout, const char* text, const ui::vg_text_style_t& style)
-	{
-		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
-
-		if (runtime == nullptr)
-		{
-			SFG_ERR("canvas entity {0} has no runtime canvas", canvas);
-			return NULL_CANVAS_WIDGET_HANDLE;
-		}
-
-		const ui::widget_id_t parent_id = parent == NULL_CANVAS_WIDGET_HANDLE ? runtime->context->get_root() : resolve_handle(*runtime, parent);
-
-		if (parent_id == NULL_WIDGET)
-		{
-			SFG_ERR("invalid parent widget handle {0} for canvas entity {1}", parent, canvas);
-			return NULL_CANVAS_WIDGET_HANDLE;
-		}
-
-		const ui::widget_id_t id = runtime->context->allocate_widget();
-
-		runtime->widgets[id].kind = canvas_widget_kind_e::text;
-		runtime->context->get_tree().attach(parent_id, id);
-		runtime->context->get_tree().in(id) = layout;
-		runtime->context->get_tree().mark_layout_dirty();
-		runtime->context->set_widget_text(id, text);
-
-		ui::vg_text_style_t resolved_style = style;
-
-		if (resolved_style.font == NULL_RESOURCE_HANDLE)
-			resolved_style.font = runtime->config.default_font;
-
-		runtime->context->get_paint().set_text(id, runtime->context->widget_text(id), runtime->context->widget_text_len(id), resolved_style);
-		return make_handle(*runtime, id);
-	}
-
-	canvas_widget_handle_t world_canvas_controller_t::create_image(entity_id_t canvas, canvas_widget_handle_t parent, const ui::layout_in_t& layout, resource_handle_t texture, const vec4f_t& tint)
-	{
-		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
-
-		if (runtime == nullptr)
-		{
-			SFG_ERR("canvas entity {0} has no runtime canvas", canvas);
-			return NULL_CANVAS_WIDGET_HANDLE;
-		}
-
-		const ui::widget_id_t parent_id = parent == NULL_CANVAS_WIDGET_HANDLE ? runtime->context->get_root() : resolve_handle(*runtime, parent);
-
-		if (parent_id == NULL_WIDGET)
-		{
-			SFG_ERR("invalid parent widget handle {0} for canvas entity {1}", parent, canvas);
-			return NULL_CANVAS_WIDGET_HANDLE;
-		}
-
-		const ui::widget_id_t id = runtime->context->allocate_widget();
-
-		runtime->widgets[id].kind = canvas_widget_kind_e::image;
-		runtime->context->get_tree().attach(parent_id, id);
-		runtime->context->get_tree().in(id) = layout;
-		runtime->context->get_tree().mark_layout_dirty();
-		set_image(canvas, make_handle(*runtime, id), texture, tint);
-		return make_handle(*runtime, id);
-	}
-
-	canvas_widget_handle_t world_canvas_controller_t::create_button(
-		entity_id_t canvas, canvas_widget_handle_t parent, const ui::layout_in_t& layout, const char* text, const ui::vg_rect_paint_t& frame_style, const ui::vg_text_style_t& text_style, const vec4f_t& hover_color, const vec4f_t& press_color)
-	{
-		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
-
-		if (runtime == nullptr)
-		{
-			SFG_ERR("canvas entity {0} has no runtime canvas", canvas);
-			return NULL_CANVAS_WIDGET_HANDLE;
-		}
-
-		const ui::widget_id_t parent_id = parent == NULL_CANVAS_WIDGET_HANDLE ? runtime->context->get_root() : resolve_handle(*runtime, parent);
-
-		if (parent_id == NULL_WIDGET)
-		{
-			SFG_ERR("invalid parent widget handle {0} for canvas entity {1}", parent, canvas);
-			return NULL_CANVAS_WIDGET_HANDLE;
-		}
-
-		const ui::widget_id_t id = runtime->context->allocate_widget();
-
-		runtime->widgets[id].kind = canvas_widget_kind_e::button;
-		runtime->context->get_tree().attach(parent_id, id);
-		runtime->context->get_tree().in(id) = layout;
-		runtime->context->get_tree().in(id).flags |= ui::wf_input | ui::wf_focusable;
-		runtime->context->get_tree().mark_layout_dirty();
-		runtime->context->get_paint().set_rect(id, frame_style);
-		runtime->context->get_paint().set_hover_color(id, hover_color);
-		runtime->context->get_paint().set_press_color(id, press_color);
-
-		const ui::listener_bundle_t listener = {
-			.on_press		 = world_canvas_events_t::on_press,
-			.on_release		 = world_canvas_events_t::on_release,
-			.on_click		 = world_canvas_events_t::on_click,
-			.on_double_click = world_canvas_events_t::on_double_click,
-			.on_hover_enter	 = world_canvas_events_t::on_hover_enter,
-			.on_hover_exit	 = world_canvas_events_t::on_hover_exit,
-			.on_hover_move	 = world_canvas_events_t::on_hover_move,
-			.on_drag_begin	 = world_canvas_events_t::on_drag_begin,
-			.on_drag		 = world_canvas_events_t::on_drag,
-			.on_drag_end	 = world_canvas_events_t::on_drag_end,
-			.on_focus_gain	 = world_canvas_events_t::on_focus_gain,
-			.on_focus_lose	 = world_canvas_events_t::on_focus_lose,
-			.on_key			 = world_canvas_events_t::on_key,
-			.on_wheel		 = world_canvas_events_t::on_wheel,
-			.user_data		 = runtime->events,
-		};
-
-		runtime->context->get_input().set_listener(id, listener);
-
-		const ui::widget_id_t label = runtime->context->allocate_widget();
-
-		runtime->widgets[label].kind = canvas_widget_kind_e::text;
-		runtime->widgets[id].label	 = label;
-		runtime->context->get_tree().attach(id, label);
-		runtime->context->get_tree().draw_order(label) = runtime->context->get_tree().draw_order_const(id);
-
-		ui::layout_in_t& label_layout = runtime->context->get_tree().in(label);
-
-		label_layout.pos_mode_x = ui::pos_mode_e::relative_in_parent;
-		label_layout.pos_mode_y = ui::pos_mode_e::relative_in_parent;
-		label_layout.pos_value	= {0.5f, 0.5f};
-		label_layout.anchor_x	= ui::anchor_e::center;
-		label_layout.anchor_y	= ui::anchor_e::center;
-		runtime->context->set_widget_text(label, text);
-
-		ui::vg_text_style_t resolved_style = text_style;
-
-		if (resolved_style.font == NULL_RESOURCE_HANDLE)
-			resolved_style.font = runtime->config.default_font;
-
-		runtime->context->get_paint().set_text(label, runtime->context->widget_text(label), runtime->context->widget_text_len(label), resolved_style);
-		return make_handle(*runtime, id);
-	}
-
-	bool world_canvas_controller_t::destroy_widget(entity_id_t canvas, canvas_widget_handle_t widget)
-	{
-		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
-
-		if (runtime == nullptr)
-		{
-			SFG_ERR("canvas entity {0} has no runtime canvas", canvas);
-			return false;
-		}
-
-		const ui::widget_id_t id = resolve_handle(*runtime, widget);
-
-		if (id == NULL_WIDGET)
-		{
-			SFG_ERR("invalid widget handle {0} for canvas entity {1}", widget, canvas);
-			return false;
-		}
-
-		invalidate_recursive(*runtime, id);
-		runtime->context->deallocate_widget(id);
-		return true;
-	}
-
-	bool world_canvas_controller_t::clear_widgets(entity_id_t canvas)
-	{
-		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
-
-		if (runtime == nullptr)
-		{
-			SFG_ERR("canvas entity {0} has no runtime canvas", canvas);
-			return false;
-		}
-
-		const ui::widget_id_t root	= runtime->context->get_root();
-		ui::widget_id_t		  child = runtime->context->get_tree().node(root).first_child;
-
-		while (child != NULL_WIDGET)
-		{
-			const ui::widget_id_t next = runtime->context->get_tree().node(child).next_sibling;
-
-			invalidate_recursive(*runtime, child);
-			runtime->context->deallocate_widget(child);
-			child = next;
-		}
-
-		return true;
-	}
-
-	bool world_canvas_controller_t::set_layout(entity_id_t canvas, canvas_widget_handle_t widget, const ui::layout_in_t& layout)
-	{
-		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
-
-		if (runtime == nullptr)
-		{
-			SFG_ERR("canvas entity {0} has no runtime canvas", canvas);
-			return false;
-		}
-
-		const ui::widget_id_t id = resolve_handle(*runtime, widget);
-
-		if (id == NULL_WIDGET)
-		{
-			SFG_ERR("invalid widget handle {0} for canvas entity {1}", widget, canvas);
-			return false;
-		}
-
-		runtime->context->get_tree().in(id) = layout;
-		runtime->context->get_tree().mark_layout_dirty();
-		return true;
-	}
-
-	bool world_canvas_controller_t::set_visible(entity_id_t canvas, canvas_widget_handle_t widget, bool visible)
-	{
-		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
-
-		if (runtime == nullptr)
-		{
-			SFG_ERR("canvas entity {0} has no runtime canvas", canvas);
-			return false;
-		}
-
-		const ui::widget_id_t id = resolve_handle(*runtime, widget);
-
-		if (id == NULL_WIDGET)
-		{
-			SFG_ERR("invalid widget handle {0} for canvas entity {1}", widget, canvas);
-			return false;
-		}
-
-		runtime->context->get_tree().set_visible(id, visible);
-		return true;
-	}
-
-	bool world_canvas_controller_t::set_enabled(entity_id_t canvas, canvas_widget_handle_t widget, bool enabled)
-	{
-		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
-
-		if (runtime == nullptr)
-		{
-			SFG_ERR("canvas entity {0} has no runtime canvas", canvas);
-			return false;
-		}
-
-		const ui::widget_id_t id = resolve_handle(*runtime, widget);
-
-		if (id == NULL_WIDGET)
-		{
-			SFG_ERR("invalid widget handle {0} for canvas entity {1}", widget, canvas);
-			return false;
-		}
-
-		ui::layout_in_t& layout = runtime->context->get_tree().in(id);
-
-		if (enabled)
-			layout.flags &= ~ui::wf_disabled;
-		else
-			layout.flags |= ui::wf_disabled;
-
-		return true;
-	}
-
-	bool world_canvas_controller_t::set_text(entity_id_t canvas, canvas_widget_handle_t widget, const char* text)
-	{
-		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
-
-		if (runtime == nullptr)
-		{
-			SFG_ERR("canvas entity {0} has no runtime canvas", canvas);
-			return false;
-		}
-
-		ui::widget_id_t id = resolve_handle(*runtime, widget);
-
-		if (id == NULL_WIDGET)
-		{
-			SFG_ERR("invalid widget handle {0} for canvas entity {1}", widget, canvas);
-			return false;
-		}
-
-		if (runtime->widgets[id].kind == canvas_widget_kind_e::button)
-			id = runtime->widgets[id].label;
-
-		if (runtime->widgets[id].kind != canvas_widget_kind_e::text)
-		{
-			SFG_ERR("widget handle {0} on canvas entity {1} is not text or a button label", widget, canvas);
-			return false;
-		}
-
-		runtime->context->set_widget_text(id, text);
-		return true;
-	}
-
-	bool world_canvas_controller_t::set_frame_style(entity_id_t canvas, canvas_widget_handle_t widget, const ui::vg_rect_paint_t& style)
-	{
-		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
-
-		if (runtime == nullptr)
-		{
-			SFG_ERR("canvas entity {0} has no runtime canvas", canvas);
-			return false;
-		}
-
-		const ui::widget_id_t id = resolve_handle(*runtime, widget);
-
-		if (id == NULL_WIDGET)
-		{
-			SFG_ERR("invalid widget handle {0} for canvas entity {1}", widget, canvas);
-			return false;
-		}
-
-		if (runtime->widgets[id].kind != canvas_widget_kind_e::frame && runtime->widgets[id].kind != canvas_widget_kind_e::button)
-		{
-			SFG_ERR("widget handle {0} on canvas entity {1} is not a frame or button", widget, canvas);
-			return false;
-		}
-
-		runtime->context->get_paint().set_rect(id, style);
-		return true;
-	}
-
-	bool world_canvas_controller_t::set_text_style(entity_id_t canvas, canvas_widget_handle_t widget, const ui::vg_text_style_t& style)
-	{
-		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
-
-		if (runtime == nullptr)
-		{
-			SFG_ERR("canvas entity {0} has no runtime canvas", canvas);
-			return false;
-		}
-
-		ui::widget_id_t id = resolve_handle(*runtime, widget);
-
-		if (id == NULL_WIDGET)
-		{
-			SFG_ERR("invalid widget handle {0} for canvas entity {1}", widget, canvas);
-			return false;
-		}
-
-		if (runtime->widgets[id].kind == canvas_widget_kind_e::button)
-			id = runtime->widgets[id].label;
-
-		if (runtime->widgets[id].kind != canvas_widget_kind_e::text)
-		{
-			SFG_ERR("widget handle {0} on canvas entity {1} is not text or a button label", widget, canvas);
-			return false;
-		}
-
-		ui::vg_text_style_t resolved_style = style;
-
-		if (resolved_style.font == NULL_RESOURCE_HANDLE)
-			resolved_style.font = runtime->config.default_font;
-
-		runtime->context->get_paint().set_text(id, runtime->context->widget_text(id), runtime->context->widget_text_len(id), resolved_style);
-		return true;
-	}
-
-	bool world_canvas_controller_t::set_image(entity_id_t canvas, canvas_widget_handle_t widget, resource_handle_t texture, const vec4f_t& tint)
-	{
-		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
-
-		if (runtime == nullptr)
-		{
-			SFG_ERR("canvas entity {0} has no runtime canvas", canvas);
-			return false;
-		}
-
-		const ui::widget_id_t id = resolve_handle(*runtime, widget);
-
-		if (id == NULL_WIDGET)
-		{
-			SFG_ERR("invalid widget handle {0} for canvas entity {1}", widget, canvas);
-			return false;
-		}
-
-		if (runtime->widgets[id].kind != canvas_widget_kind_e::image)
-		{
-			SFG_ERR("widget handle {0} on canvas entity {1} is not an image", widget, canvas);
-			return false;
-		}
-
-		ui::vg_rect_paint_t rect = {};
-
-		rect.fill_color_a = tint;
-		rect.fill_color_b = tint;
-
-		ui::ui_render_state_t state = {};
-
-		state.pipeline			  = runtime->config.texture_shader;
-		state.constants[0].handle = texture;
-		state.constants[0].type	  = ui::ui_resource_type_e::texture;
-		runtime->context->get_paint().set_rect(id, rect, state);
-		return true;
-	}
-
 }

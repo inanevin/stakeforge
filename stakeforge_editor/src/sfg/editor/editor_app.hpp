@@ -104,6 +104,11 @@ namespace sfg
 			return _debug_mode;
 		}
 
+		inline editor_renderer_t& get_renderer()
+		{
+			return _renderer;
+		}
+
 		inline editor_world_controller_t& get_world_controller()
 		{
 			return _world_controller;

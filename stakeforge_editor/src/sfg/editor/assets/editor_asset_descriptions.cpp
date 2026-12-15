@@ -66,6 +66,8 @@ namespace sfg
 			return "animation_library"_hs;
 		case resource_type_e::data_table:
 			return "data_table"_hs;
+		case resource_type_e::widget:
+			return "widget"_hs;
 		default:
 			return NULL_SID;
 		}
@@ -123,6 +125,9 @@ namespace sfg
 
 		if (descriptor == "data_table"_hs)
 			return resource_type_e::data_table;
+
+		if (descriptor == "widget"_hs)
+			return resource_type_e::widget;
 
 		return resource_type_e::invalid;
 	}

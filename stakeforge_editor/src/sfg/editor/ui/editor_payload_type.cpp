@@ -45,6 +45,8 @@ namespace sfg
 			return "entity";
 		case editor_payload_type_e::entity_multi:
 			return "entity_multi";
+		case editor_payload_type_e::widget_node:
+			return "widget_node";
 		default:
 			return "";
 		}

@@ -56,5 +56,6 @@ namespace sfg
 		static bool cook_curve(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
 		static bool cook_ragdoll(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
 		static bool cook_data_table(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
+		static bool cook_widget(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);
 	};
 }
