@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_operations.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_directories.hpp"
+#include "editor/editor_notification_controller.hpp"
 #include "editor/editor_project.hpp"
 
 #include <sfg/core/common/hashing.hpp>
@@ -43,6 +44,49 @@ namespace sfg
 	namespace
 	{
 		constexpr u32 ASSET_ACTION_LISTENER_MAX = 64;
+
+		struct batch_issue_t
+		{
+			string_t first_name = {};
+			u32		 count		= 0;
+
+			void record(const string_t& name)
+			{
+				if (count == 0)
+					first_name = name;
+
+				++count;
+			}
+		};
+
+		void push_operation_notification(editor_notification_severity_e severity, const char* fmt, const char* name)
+		{
+			char msg[256] = {};
+			std::snprintf(msg, sizeof(msg), fmt, name != nullptr && name[0] != '\0' ? name : "asset");
+
+			editor_notification_controller_t::get().push_log_notification({
+				.message  = msg,
+				.severity = severity,
+			});
+		}
+
+		void push_batch_notification(const batch_issue_t& issue, editor_notification_severity_e severity, const char* single_fmt, const char* plural_fmt)
+		{
+			if (issue.count == 0)
+				return;
+
+			char msg[256] = {};
+
+			if (issue.count == 1)
+				std::snprintf(msg, sizeof(msg), single_fmt, !issue.first_name.empty() ? issue.first_name.c_str() : "asset");
+			else
+				std::snprintf(msg, sizeof(msg), plural_fmt, issue.count);
+
+			editor_notification_controller_t::get().push_log_notification({
+				.message  = msg,
+				.severity = severity,
+			});
+		}
 
 		string_t make_relative_entry_path(const string_t& assets_path, const std::filesystem::path& entry_path)
 		{
@@ -802,12 +846,14 @@ namespace sfg
 		if (file_system_t::exists(folder_full.c_str()))
 		{
 			SFG_ERR("cannot create folder, path already exists: {0}", folder_full);
+			push_operation_notification(editor_notification_severity_e::error, "Cannot create folder '%s': already exists.", name);
 			return false;
 		}
 
 		if (!file_system_t::ensure_directory(folder_full.c_str()))
 		{
 			SFG_ERR("failed to create folder: {0}", folder_full);
+			push_operation_notification(editor_notification_severity_e::error, "Failed to create folder '%s'.", name);
 			return false;
 		}
 
@@ -866,6 +912,7 @@ namespace sfg
 		if (!desc.allow_overwrite && file_exists)
 		{
 			SFG_ERR("cannot create asset, file already exists: {0}", asset_full);
+			push_operation_notification(editor_notification_severity_e::error, "Cannot create asset '%s': file already exists.", desc.name);
 			return false;
 		}
 
@@ -914,6 +961,7 @@ namespace sfg
 					if (forced_it->second.runtime.is_engine_asset)
 					{
 						SFG_WARN("cannot overwrite read-only engine asset {0}", desc.guid);
+						push_operation_notification(editor_notification_severity_e::warning, "Cannot overwrite read-only engine asset '%s'.", desc.name);
 						return false;
 					}
 
@@ -932,6 +980,7 @@ namespace sfg
 			if (desc.source_extension == nullptr || desc.source_extension[0] == '\0' || !file_system_t::exists(desc.source_template_full_path))
 			{
 				SFG_ERR("cannot create asset, source template missing: {0}", desc.source_template_full_path);
+				push_operation_notification(editor_notification_severity_e::error, "Cannot create asset '%s': source template is missing.", desc.name);
 				return false;
 			}
 
@@ -974,6 +1023,7 @@ namespace sfg
 			if (!file_system_t::copy_file(desc.source_template_full_path, copied_source_full.c_str()))
 			{
 				SFG_ERR("failed to copy asset source template {0} to {1}", desc.source_template_full_path, copied_source_full);
+				push_operation_notification(editor_notification_severity_e::error, "Failed to copy source template for asset '%s'.", desc.name);
 				return false;
 			}
 
@@ -1016,6 +1066,7 @@ namespace sfg
 				_manager->_table_sources.erase(source_guid);
 			}
 
+			push_operation_notification(editor_notification_severity_e::error, "Failed to write asset '%s'.", desc.name);
 			return false;
 		}
 
@@ -1060,8 +1111,11 @@ namespace sfg
 		frame_vector_t<sid_t> deleted_guids = {};
 		deleted_guids.reserve(asset_guids.size);
 
-		string_t full_path	 = {};
-		bool	 all_deleted = true;
+		string_t	  full_path				= {};
+		bool		  all_deleted			= true;
+		batch_issue_t read_only_issues		= {};
+		batch_issue_t delete_failed_issues	= {};
+		batch_issue_t cleanup_failed_issues = {};
 
 		for (size_t i = 0; i < asset_guids.size; ++i)
 		{
@@ -1082,6 +1136,7 @@ namespace sfg
 			if (asset.runtime.is_engine_asset)
 			{
 				SFG_WARN("cannot delete read-only engine asset {0}", guid);
+				read_only_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 				all_deleted = false;
 				continue;
 			}
@@ -1094,6 +1149,7 @@ namespace sfg
 				if (file_system_t::exists(full_path.c_str()) && file_system_t::delete_file(full_path.c_str()))
 				{
 					SFG_ERR("failed to delete asset file {0}", full_path);
+					delete_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 					all_deleted = false;
 					continue;
 				}
@@ -1101,6 +1157,9 @@ namespace sfg
 
 			deleted_guids.push_back(guid);
 		}
+
+		push_batch_notification(read_only_issues, editor_notification_severity_e::warning, "Cannot delete read-only engine asset '%s'.", "Cannot delete %u read-only engine assets.");
+		push_batch_notification(delete_failed_issues, editor_notification_severity_e::error, "Failed to delete asset '%s'.", "Failed to delete %u assets.");
 
 		if (deleted_guids.empty())
 			return all_deleted;
@@ -1126,6 +1185,7 @@ namespace sfg
 				if (file_system_t::exists(full_path.c_str()) && file_system_t::delete_file(full_path.c_str()))
 				{
 					SFG_ERR("failed to delete asset cache {0}", full_path);
+					cleanup_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 					all_deleted = false;
 				}
 
@@ -1136,6 +1196,7 @@ namespace sfg
 					if (file_system_t::exists(full_path.c_str()) && file_system_t::delete_file(full_path.c_str()))
 					{
 						SFG_ERR("failed to delete asset thumbnail cache {0}", full_path);
+						cleanup_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 						all_deleted = false;
 					}
 				}
@@ -1166,12 +1227,15 @@ namespace sfg
 			if (file_system_t::exists(full_path.c_str()) && file_system_t::delete_file(full_path.c_str()))
 			{
 				SFG_ERR("failed to delete source file {0}", full_path);
+				cleanup_failed_issues.record(get_leaf_name(source_it->second.relative_path));
 				all_deleted = false;
 				continue;
 			}
 
 			_manager->_table_sources.erase(source_it);
 		}
+
+		push_batch_notification(cleanup_failed_issues, editor_notification_severity_e::error, "Failed to clean up cached or source files for '%s'.", "Failed to clean up %u cached or source files.");
 
 		return all_deleted;
 	}
@@ -1212,9 +1276,12 @@ namespace sfg
 		frame_vector_t<sid_t> moved_guids = {};
 		moved_guids.reserve(asset_guids.size);
 
-		string_t old_full_path = {};
-		string_t new_full_path = {};
-		bool	 all_moved	   = true;
+		string_t	  old_full_path		 = {};
+		string_t	  new_full_path		 = {};
+		bool		  all_moved			 = true;
+		batch_issue_t read_only_issues	 = {};
+		batch_issue_t exists_issues		 = {};
+		batch_issue_t move_failed_issues = {};
 
 		for (size_t i = 0; i < asset_guids.size; ++i)
 		{
@@ -1235,6 +1302,7 @@ namespace sfg
 			if (asset.runtime.is_engine_asset)
 			{
 				SFG_WARN("cannot move read-only engine asset {0}", guid);
+				read_only_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 				all_moved = false;
 				continue;
 			}
@@ -1259,6 +1327,7 @@ namespace sfg
 			if (file_system_t::exists(new_full_path.c_str()))
 			{
 				SFG_ERR("cannot move asset {0}, destination already exists: {1}", old_full_path, new_full_path);
+				exists_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 				all_moved = false;
 				continue;
 			}
@@ -1269,6 +1338,7 @@ namespace sfg
 			if (ec)
 			{
 				SFG_ERR("failed to move asset {0} to {1}: {2}", old_full_path, new_full_path, ec.message());
+				move_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 				all_moved = false;
 				continue;
 			}
@@ -1280,6 +1350,10 @@ namespace sfg
 
 		if (!moved_guids.empty())
 			on_assets_action(editor_asset_action_e::moved, {.data = moved_guids.data(), .size = moved_guids.size()});
+
+		push_batch_notification(read_only_issues, editor_notification_severity_e::warning, "Cannot move read-only engine asset '%s'.", "Cannot move %u read-only engine assets.");
+		push_batch_notification(exists_issues, editor_notification_severity_e::error, "Cannot move asset '%s': destination already exists.", "Cannot move %u assets: destination already exists.");
+		push_batch_notification(move_failed_issues, editor_notification_severity_e::error, "Failed to move asset '%s'.", "Failed to move %u assets.");
 
 		return all_moved;
 	}
@@ -1305,7 +1379,9 @@ namespace sfg
 
 		if (asset.runtime.is_engine_asset || asset.runtime.relative_path.empty())
 		{
+			const string_t asset_name = file_system_t::get_filename_from_path(asset.runtime.relative_path);
 			SFG_WARN("cannot rename read-only engine asset {0}", asset_guid);
+			push_operation_notification(editor_notification_severity_e::warning, "Cannot rename read-only engine asset '%s'.", asset_name.c_str());
 			return false;
 		}
 
@@ -1330,6 +1406,7 @@ namespace sfg
 		if (file_system_t::exists(new_full_path.c_str()))
 		{
 			SFG_ERR("cannot rename asset {0}, destination already exists: {1}", old_full_path, new_full_path);
+			push_operation_notification(editor_notification_severity_e::error, "Cannot rename asset to '%s': destination already exists.", new_name);
 			return false;
 		}
 
@@ -1339,6 +1416,7 @@ namespace sfg
 		if (ec)
 		{
 			SFG_ERR("failed to rename asset {0} to {1}: {2}", old_full_path, new_full_path, ec.message());
+			push_operation_notification(editor_notification_severity_e::error, "Failed to rename asset to '%s'.", new_name);
 			return false;
 		}
 
@@ -1366,8 +1444,10 @@ namespace sfg
 		frame_vector_t<sid_t> duplicated_guids = {};
 		duplicated_guids.reserve(asset_guids.size);
 
-		string_t old_full_path	= {};
-		bool	 all_duplicated = true;
+		string_t	  old_full_path			  = {};
+		bool		  all_duplicated		  = true;
+		batch_issue_t read_only_issues		  = {};
+		batch_issue_t duplicate_failed_issues = {};
 
 		for (size_t i = 0; i < asset_guids.size; ++i)
 		{
@@ -1386,6 +1466,7 @@ namespace sfg
 			if (asset_it->second.runtime.is_engine_asset)
 			{
 				SFG_WARN("cannot duplicate read-only engine asset {0}", guid);
+				read_only_issues.record(file_system_t::get_filename_from_path(asset_it->second.runtime.relative_path));
 				all_duplicated = false;
 				continue;
 			}
@@ -1398,6 +1479,7 @@ namespace sfg
 			if (duplicated_full_path.empty())
 			{
 				SFG_ERR("failed to duplicate asset file {0}", old_full_path);
+				duplicate_failed_issues.record(file_system_t::get_filename_from_path(asset_it->second.runtime.relative_path));
 				all_duplicated = false;
 				continue;
 			}
@@ -1418,6 +1500,7 @@ namespace sfg
 				if (file_system_t::exists(duplicated_full_path.c_str()))
 					file_system_t::delete_file(duplicated_full_path.c_str());
 
+				duplicate_failed_issues.record(file_system_t::get_filename_from_path(asset_it->second.runtime.relative_path));
 				all_duplicated = false;
 				continue;
 			}
@@ -1432,6 +1515,9 @@ namespace sfg
 			on_assets_action(editor_asset_action_e::duplicated, {.data = duplicated_guids.data(), .size = duplicated_guids.size()});
 			enqueue_cook_for_cookable({.data = duplicated_guids.data(), .size = duplicated_guids.size()});
 		}
+
+		push_batch_notification(read_only_issues, editor_notification_severity_e::warning, "Cannot duplicate read-only engine asset '%s'.", "Cannot duplicate %u read-only engine assets.");
+		push_batch_notification(duplicate_failed_issues, editor_notification_severity_e::error, "Failed to duplicate asset '%s'.", "Failed to duplicate %u assets.");
 
 		return all_duplicated;
 	}
@@ -1479,7 +1565,8 @@ namespace sfg
 		if (!assets_to_delete.empty())
 			all_deleted &= delete_assets({.data = assets_to_delete.data(), .size = assets_to_delete.size()});
 
-		string_t full_path = {};
+		string_t	  full_path			   = {};
+		batch_issue_t delete_failed_issues = {};
 
 		for (const string_t& root_rel : root_paths)
 		{
@@ -1489,6 +1576,7 @@ namespace sfg
 			if (file_system_t::exists(full_path.c_str()) && !file_system_t::delete_directory(full_path.c_str()))
 			{
 				SFG_ERR("failed to delete folder {0}", full_path);
+				delete_failed_issues.record(get_leaf_name(root_rel));
 				all_deleted = false;
 				continue;
 			}
@@ -1509,6 +1597,8 @@ namespace sfg
 					++it;
 			}
 		}
+
+		push_batch_notification(delete_failed_issues, editor_notification_severity_e::error, "Failed to delete folder '%s'.", "Failed to delete %u folders.");
 
 		return all_deleted;
 	}
@@ -1568,15 +1658,20 @@ namespace sfg
 			u32		 ref_count	   = 0;
 		};
 
-		frame_vector_t<sid_t> moved_asset_guids = {};
-		string_t			  old_full_path		= {};
-		string_t			  new_full_path		= {};
+		frame_vector_t<sid_t> moved_asset_guids	   = {};
+		string_t			  old_full_path		   = {};
+		string_t			  new_full_path		   = {};
+		batch_issue_t		  descendant_issues	   = {};
+		batch_issue_t		  exists_issues		   = {};
+		batch_issue_t		  move_failed_issues   = {};
+		batch_issue_t		  update_failed_issues = {};
 
 		for (const string_t& old_prefix : root_paths)
 		{
 			if (!target_folder_rel.empty() && is_same_or_descendant_path(target_folder_rel, old_prefix))
 			{
 				SFG_ERR("cannot move folder {0} into itself or a descendant {1}", old_prefix, target_folder_rel);
+				descendant_issues.record(get_leaf_name(old_prefix));
 				all_moved = false;
 				continue;
 			}
@@ -1598,6 +1693,7 @@ namespace sfg
 			if (file_system_t::exists(new_full_path.c_str()))
 			{
 				SFG_ERR("cannot move folder {0}, destination already exists: {1}", old_full_path, new_full_path);
+				exists_issues.record(leaf_name);
 				all_moved = false;
 				continue;
 			}
@@ -1608,6 +1704,7 @@ namespace sfg
 			if (ec)
 			{
 				SFG_ERR("failed to move folder {0} to {1}: {2}", old_full_path, new_full_path, ec.message());
+				move_failed_issues.record(leaf_name);
 				all_moved = false;
 				continue;
 			}
@@ -1694,13 +1791,21 @@ namespace sfg
 					new_full_path += asset.runtime.relative_path;
 
 					if (!write_asset_file(new_full_path.c_str(), asset))
+					{
+						update_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 						all_moved = false;
+					}
 				}
 			}
 		}
 
 		if (!moved_asset_guids.empty())
 			on_assets_action(editor_asset_action_e::moved, {.data = moved_asset_guids.data(), .size = moved_asset_guids.size()});
+
+		push_batch_notification(descendant_issues, editor_notification_severity_e::error, "Cannot move folder '%s' into itself or a subfolder.", "Cannot move %u folders into themselves or a subfolder.");
+		push_batch_notification(exists_issues, editor_notification_severity_e::error, "Cannot move folder '%s': destination already exists.", "Cannot move %u folders: destination already exists.");
+		push_batch_notification(move_failed_issues, editor_notification_severity_e::error, "Failed to move folder '%s'.", "Failed to move %u folders.");
+		push_batch_notification(update_failed_issues, editor_notification_severity_e::error, "Failed to update moved asset '%s'.", "Failed to update %u moved assets.");
 
 		return all_moved;
 	}
@@ -1748,6 +1853,7 @@ namespace sfg
 		if (file_system_t::exists(new_full_path.c_str()))
 		{
 			SFG_ERR("cannot rename folder {0}, destination already exists: {1}", old_full_path, new_full_path);
+			push_operation_notification(editor_notification_severity_e::error, "Cannot rename folder to '%s': destination already exists.", new_name);
 			return false;
 		}
 
@@ -1757,6 +1863,7 @@ namespace sfg
 		if (ec)
 		{
 			SFG_ERR("failed to rename folder {0} to {1}: {2}", old_full_path, new_full_path, ec.message());
+			push_operation_notification(editor_notification_severity_e::error, "Failed to rename folder to '%s'.", new_name);
 			return false;
 		}
 
@@ -1818,8 +1925,9 @@ namespace sfg
 		for (renamed_source_entry_t& entry : updated_sources)
 			_manager->_table_sources.emplace(entry.new_guid, editor_asset_source_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .ref_count = entry.ref_count, .is_engine_asset = false});
 
-		frame_vector_t<sid_t> moved_asset_guids = {};
-		bool				  all_updated		= true;
+		frame_vector_t<sid_t> moved_asset_guids	   = {};
+		bool				  all_updated		   = true;
+		batch_issue_t		  update_failed_issues = {};
 
 		for (auto& pair : _manager->_table_assets)
 		{
@@ -1861,7 +1969,10 @@ namespace sfg
 				new_full_path += asset.runtime.relative_path;
 
 				if (!write_asset_file(new_full_path.c_str(), asset))
+				{
+					update_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 					all_updated = false;
+				}
 			}
 		}
 
@@ -1870,6 +1981,8 @@ namespace sfg
 
 		if (!moved_asset_guids.empty())
 			on_assets_action(editor_asset_action_e::moved, {.data = moved_asset_guids.data(), .size = moved_asset_guids.size()});
+
+		push_batch_notification(update_failed_issues, editor_notification_severity_e::error, "Failed to update asset '%s' after renaming folder.", "Failed to update %u assets after renaming folder.");
 
 		return all_updated;
 	}
@@ -1910,9 +2023,11 @@ namespace sfg
 			sid_t	 parent_guid   = NULL_SID;
 		};
 
-		frame_vector_t<sid_t> duplicated_asset_guids = {};
-		string_t			  old_full_path			 = {};
-		string_t			  new_full_path			 = {};
+		frame_vector_t<sid_t> duplicated_asset_guids  = {};
+		string_t			  old_full_path			  = {};
+		string_t			  new_full_path			  = {};
+		batch_issue_t		  duplicate_failed_issues = {};
+		batch_issue_t		  write_failed_issues	  = {};
 
 		for (const string_t& old_prefix : root_paths)
 		{
@@ -1924,6 +2039,7 @@ namespace sfg
 			if (duplicated_folder_full.empty())
 			{
 				SFG_ERR("failed to duplicate folder {0}", old_full_path);
+				duplicate_failed_issues.record(get_leaf_name(old_prefix));
 				all_duplicated = false;
 				continue;
 			}
@@ -2008,6 +2124,7 @@ namespace sfg
 					if (file_system_t::exists(new_full_path.c_str()))
 						file_system_t::delete_file(new_full_path.c_str());
 
+					write_failed_issues.record(file_system_t::get_filename_from_path(duplicated_asset.runtime.relative_path));
 					all_duplicated = false;
 					continue;
 				}
@@ -2023,6 +2140,9 @@ namespace sfg
 			on_assets_action(editor_asset_action_e::duplicated, {.data = duplicated_asset_guids.data(), .size = duplicated_asset_guids.size()});
 			enqueue_cook_for_cookable({.data = duplicated_asset_guids.data(), .size = duplicated_asset_guids.size()});
 		}
+
+		push_batch_notification(duplicate_failed_issues, editor_notification_severity_e::error, "Failed to duplicate folder '%s'.", "Failed to duplicate %u folders.");
+		push_batch_notification(write_failed_issues, editor_notification_severity_e::error, "Failed to write duplicated asset '%s'.", "Failed to write %u duplicated assets.");
 
 		return all_duplicated;
 	}
@@ -2044,9 +2164,11 @@ namespace sfg
 		if (assets_path.empty())
 			return false;
 
-		bool				  all_saved	  = true;
-		string_t			  full_path	  = {};
-		frame_vector_t<sid_t> saved_guids = {};
+		bool				  all_saved			 = true;
+		string_t			  full_path			 = {};
+		frame_vector_t<sid_t> saved_guids		 = {};
+		batch_issue_t		  read_only_issues	 = {};
+		batch_issue_t		  save_failed_issues = {};
 		saved_guids.reserve(asset_guids.size);
 
 		for (size_t i = 0; i < asset_guids.size; ++i)
@@ -2057,6 +2179,7 @@ namespace sfg
 			if (it == _manager->_table_assets.end())
 			{
 				SFG_ERR("cannot save embedded source for missing asset {0}", asset_guid);
+				save_failed_issues.record("asset");
 				all_saved = false;
 				continue;
 			}
@@ -2066,6 +2189,7 @@ namespace sfg
 			if (asset.runtime.is_engine_asset)
 			{
 				SFG_WARN("cannot modify engine asset {0}", asset.runtime.relative_path);
+				read_only_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 				all_saved = false;
 				continue;
 			}
@@ -2073,6 +2197,7 @@ namespace sfg
 			if (asset.runtime.relative_path.empty())
 			{
 				SFG_ERR("cannot save embedded source for asset {0} with empty path", asset_guid);
+				save_failed_issues.record("asset");
 				all_saved = false;
 				continue;
 			}
@@ -2089,7 +2214,8 @@ namespace sfg
 			if (!write_asset_file(full_path.c_str(), asset))
 			{
 				asset.embedded_source = previous_embedded;
-				all_saved			  = false;
+				save_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
+				all_saved = false;
 				continue;
 			}
 
@@ -2098,6 +2224,9 @@ namespace sfg
 
 		if (!saved_guids.empty())
 			enqueue_cook_for_cookable({.data = saved_guids.data(), .size = saved_guids.size()});
+
+		push_batch_notification(read_only_issues, editor_notification_severity_e::warning, "Cannot modify read-only engine asset '%s'.", "Cannot modify %u read-only engine assets.");
+		push_batch_notification(save_failed_issues, editor_notification_severity_e::error, "Failed to save asset '%s'.", "Failed to save %u assets.");
 
 		return all_saved;
 	}
@@ -2119,9 +2248,11 @@ namespace sfg
 		if (assets_path.empty())
 			return false;
 
-		bool				  all_saved	  = true;
-		string_t			  full_path	  = {};
-		frame_vector_t<sid_t> saved_guids = {};
+		bool				  all_saved			 = true;
+		string_t			  full_path			 = {};
+		frame_vector_t<sid_t> saved_guids		 = {};
+		batch_issue_t		  read_only_issues	 = {};
+		batch_issue_t		  save_failed_issues = {};
 		saved_guids.reserve(asset_guids.size);
 
 		for (size_t i = 0; i < asset_guids.size; ++i)
@@ -2132,6 +2263,7 @@ namespace sfg
 			if (it == _manager->_table_assets.end())
 			{
 				SFG_ERR("cannot save cook options for missing asset {0}", asset_guid);
+				save_failed_issues.record("asset");
 				all_saved = false;
 				continue;
 			}
@@ -2141,6 +2273,7 @@ namespace sfg
 			if (asset.runtime.is_engine_asset)
 			{
 				SFG_WARN("cannot modify engine asset {0}", asset.runtime.relative_path);
+				read_only_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 				all_saved = false;
 				continue;
 			}
@@ -2148,6 +2281,7 @@ namespace sfg
 			if (asset.runtime.relative_path.empty())
 			{
 				SFG_ERR("cannot save cook options for asset {0} with empty path", asset_guid);
+				save_failed_issues.record("asset");
 				all_saved = false;
 				continue;
 			}
@@ -2164,7 +2298,8 @@ namespace sfg
 			if (!write_asset_file(full_path.c_str(), asset))
 			{
 				asset.cook_options = previous_options;
-				all_saved		   = false;
+				save_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
+				all_saved = false;
 				continue;
 			}
 
@@ -2173,6 +2308,9 @@ namespace sfg
 
 		if (!saved_guids.empty())
 			enqueue_cook_for_cookable({.data = saved_guids.data(), .size = saved_guids.size()});
+
+		push_batch_notification(read_only_issues, editor_notification_severity_e::warning, "Cannot modify read-only engine asset '%s'.", "Cannot modify %u read-only engine assets.");
+		push_batch_notification(save_failed_issues, editor_notification_severity_e::error, "Failed to save asset '%s'.", "Failed to save %u assets.");
 
 		return all_saved;
 	}
@@ -2194,8 +2332,10 @@ namespace sfg
 		if (assets_path.empty())
 			return false;
 
-		bool	 all_saved = true;
-		string_t full_path = {};
+		bool		  all_saved			 = true;
+		string_t	  full_path			 = {};
+		batch_issue_t read_only_issues	 = {};
+		batch_issue_t save_failed_issues = {};
 
 		for (size_t i = 0; i < asset_guids.size; ++i)
 		{
@@ -2205,6 +2345,7 @@ namespace sfg
 			if (it == _manager->_table_assets.end())
 			{
 				SFG_ERR("cannot save editor metadata for missing asset {0}", asset_guid);
+				save_failed_issues.record("asset");
 				all_saved = false;
 				continue;
 			}
@@ -2214,6 +2355,7 @@ namespace sfg
 			if (asset.runtime.is_engine_asset)
 			{
 				SFG_WARN("cannot modify engine asset {0}", asset.runtime.relative_path);
+				read_only_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 				all_saved = false;
 				continue;
 			}
@@ -2221,6 +2363,7 @@ namespace sfg
 			if (asset.runtime.relative_path.empty())
 			{
 				SFG_ERR("cannot save editor metadata for asset {0} with empty path", asset_guid);
+				save_failed_issues.record("asset");
 				all_saved = false;
 				continue;
 			}
@@ -2237,10 +2380,14 @@ namespace sfg
 			if (!write_asset_file(full_path.c_str(), asset))
 			{
 				asset.editor_metadata = previous_metadata;
-				all_saved			  = false;
+				save_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
+				all_saved = false;
 				continue;
 			}
 		}
+
+		push_batch_notification(read_only_issues, editor_notification_severity_e::warning, "Cannot modify read-only engine asset '%s'.", "Cannot modify %u read-only engine assets.");
+		push_batch_notification(save_failed_issues, editor_notification_severity_e::error, "Failed to save asset '%s'.", "Failed to save %u assets.");
 
 		return all_saved;
 	}

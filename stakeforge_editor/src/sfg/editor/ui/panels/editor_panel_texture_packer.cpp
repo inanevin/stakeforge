@@ -1244,7 +1244,6 @@ namespace sfg
 		if (!manager.get_operations().create_asset(create_desc))
 		{
 			file_system_t::delete_file(png_full_path.c_str());
-			push_notification("Failed to create packed texture asset.", editor_notification_severity_e::error);
 			return;
 		}
 
