@@ -37,10 +37,10 @@ namespace sfg
 
 	editor_world_folder_handle_t editor_world_edit_context_t::create_folder(const char* name)
 	{
-		return create_folder_with_guid(name, color_t::from255(245.0f, 194.0f, 82.0f, 255.0f), false, {}, _next_guid++);
+		return create_folder_with_guid(name, color_t::from255(245.0f, 194.0f, 82.0f, 255.0f), false, false, {}, _next_guid++);
 	}
 
-	editor_world_folder_handle_t editor_world_edit_context_t::create_folder_with_guid(const char* name, color_t color, bool folded, editor_world_folder_handle_t parent_handle, u64 guid)
+	editor_world_folder_handle_t editor_world_edit_context_t::create_folder_with_guid(const char* name, color_t color, bool folded, bool disabled, editor_world_folder_handle_t parent_handle, u64 guid)
 	{
 		if (guid == 0)
 			guid = _next_guid++;
@@ -53,6 +53,7 @@ namespace sfg
 		folder.guid								  = guid;
 		folder.parent_handle					  = parent_handle;
 		folder.folded							  = folded;
+		folder.disabled							  = disabled;
 		_next_guid								  = guid >= _next_guid ? guid + 1 : _next_guid;
 		return handle;
 	}
@@ -102,6 +103,12 @@ namespace sfg
 		_folders.get(handle).folded = folded;
 	}
 
+	void editor_world_edit_context_t::set_folder_disabled(editor_world_folder_handle_t handle, bool disabled)
+	{
+		SFG_ASSERT(_folders.is_valid(handle));
+		_folders.get(handle).disabled = disabled;
+	}
+
 	void editor_world_edit_context_t::set_folder_parent(editor_world_folder_handle_t handle, editor_world_folder_handle_t parent_handle)
 	{
 		SFG_ASSERT(can_assign_folder(handle, parent_handle));
@@ -148,6 +155,7 @@ namespace sfg
 				{"name", folder.name != nullptr ? folder.name : ""},
 				{"color", nlohmann::json{{"x", folder.color.x}, {"y", folder.color.y}, {"z", folder.color.z}, {"w", folder.color.w}}},
 				{"folded", folder.folded},
+				{"disabled", folder.disabled},
 				{"entities", entity_guids},
 			});
 		}
@@ -162,8 +170,13 @@ namespace sfg
 		{
 			const nlohmann::json		   color_json = folder_json.value<nlohmann::json>("color", nlohmann::json::object());
 			const nlohmann::json::string_t name		  = folder_json.value<nlohmann::json::string_t>("name", "Folder");
-			create_folder_with_guid(
-				name.c_str(), color_t(color_json.value<f32>("x", 1.0f), color_json.value<f32>("y", 1.0f), color_json.value<f32>("z", 1.0f), color_json.value<f32>("w", 1.0f)), folder_json.value<bool>("folded", false), {}, folder_json.value<u64>("guid", 0));
+
+			create_folder_with_guid(name.c_str(),
+									color_t(color_json.value<f32>("x", 1.0f), color_json.value<f32>("y", 1.0f), color_json.value<f32>("z", 1.0f), color_json.value<f32>("w", 1.0f)),
+									folder_json.value<bool>("folded", false),
+									folder_json.value<bool>("disabled", false),
+									{},
+									folder_json.value<u64>("guid", 0));
 		}
 
 		for (const nlohmann::json& folder_json : in_json)

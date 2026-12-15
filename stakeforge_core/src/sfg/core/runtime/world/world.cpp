@@ -708,6 +708,28 @@ namespace sfg
 		}
 	}
 
+	void world_t::set_entity_enabled(entity_id_t id, bool enabled, bool recurse_children)
+	{
+		SFG_ASSERT(is_alive(id));
+
+		if (enabled)
+			_engine_components.disabled_table->remove(id);
+		else
+			_engine_components.disabled_table->add(id);
+
+		if (!recurse_children)
+			return;
+
+		const component_hierarchy_t& hierarchy = _engine_components.hierarchy_table->get_as_const<component_hierarchy_t>(id);
+
+		for (entity_id_t child = hierarchy.first_child; child != NULL_ENTITY_ID;)
+		{
+			const component_hierarchy_t& child_hierarchy = _engine_components.hierarchy_table->get_as_const<component_hierarchy_t>(child);
+			set_entity_enabled(child, enabled, true);
+			child = child_hierarchy.next_sibling;
+		}
+	}
+
 	entity_id_t world_t::get_entity_parent(entity_id_t id) const
 	{
 		SFG_ASSERT(is_alive(id));
@@ -1407,6 +1429,7 @@ namespace sfg
 		_engine_components.transform_table = &get_component_table(type_id_t<component_transform_t>::value);
 		_engine_components.name_table	   = &get_component_table(type_id_t<component_name_t>::value);
 		_engine_components.alive_table	   = &get_component_table(type_id_t<component_alive_t>::value);
+		_engine_components.disabled_table  = &get_component_table(type_id_t<component_disabled_t>::value);
 		_engine_components.prefab_table	   = &get_component_table(type_id_t<component_prefab_reference_t>::value);
 		_system_components.transform_table = &get_component_table(type_id_t<component_system_transform_t>::value);
 		_system_components.aabb_table	   = &get_component_table(type_id_t<component_system_aabb_t>::value);

@@ -77,9 +77,9 @@ namespace sfg
 		vec4f_t color_button_accent_outline	 = color_utils_t::srgb_to_linear(color_t::from255(180.0f, 0.0f, 119.0f, 145.0f)).to_vector();
 		vec4f_t color_button_accent_text	 = color_utils_t::srgb_to_linear(color_t::from255(236.0f, 206.0f, 230.0f, 255.0f)).to_vector();
 		vec4f_t color_button_warm_text		 = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 198.0f, 153.0f, 255.0f)).to_vector();
-		vec4f_t color_icon_btn_accent_bg	 = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 102.0f, 0.0f, 36.0f)).to_vector();
-		vec4f_t color_icon_btn_accent_hover	 = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 102.0f, 0.0f, 68.0f)).to_vector();
-		vec4f_t color_icon_btn_accent_border = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 102.0f, 0.0f, 120.0f)).to_vector();
+		vec4f_t color_icon_btn_accent_bg	 = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 146.0f, 56.0f, 36.0f)).to_vector();
+		vec4f_t color_icon_btn_accent_hover	 = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 146.0f, 56.0f, 68.0f)).to_vector();
+		vec4f_t color_icon_btn_accent_border = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 146.0f, 56.0f, 120.0f)).to_vector();
 		vec4f_t color_playhead_fill			 = color_utils_t::srgb_to_linear(color_t::from255(26.0f, 136.0f, 82.0f, 255.0f)).to_vector();
 		vec4f_t color_playhead_tint			 = color_utils_t::srgb_to_linear(color_t::from255(90.0f, 210.0f, 125.0f, 18.0f)).to_vector();
 		vec4f_t color_accent1_subtle_bg		 = color_utils_t::srgb_to_linear(color_t::from255(7.0f, 131.0f, 214.0f, 52.0f)).to_vector();
@@ -96,9 +96,9 @@ namespace sfg
 		vec4f_t color_accent1		   = color_utils_t::srgb_to_linear(color_t::from255(90, 190, 255, 255.0f)).to_vector();
 		vec4f_t color_accent1_dim	   = color_utils_t::srgb_to_linear(color_t::from255(7, 131, 214, 200.0f)).to_vector();
 		vec4f_t color_accent_green	   = color_utils_t::srgb_to_linear(color_t::from255(90.0f, 210.0f, 125.0f, 255.0f)).to_vector();
-		vec4f_t color_accent2		   = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 102.0f, 0.0f, 255.0f)).to_vector();
-		vec4f_t color_accent2_dim	   = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 102.0f, 0.0f, 125.0f)).to_vector();
-		vec4f_t color_accent2_dark	   = color_utils_t::srgb_to_linear(color_t::from255(160.0f, 64.0f, 0.0f, 255.0f)).to_vector();
+		vec4f_t color_accent2		   = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 146.0f, 56.0f, 255.0f)).to_vector();
+		vec4f_t color_accent2_dim	   = color_utils_t::srgb_to_linear(color_t::from255(255.0f, 146.0f, 56.0f, 125.0f)).to_vector();
+		vec4f_t color_accent2_dark	   = color_utils_t::srgb_to_linear(color_t::from255(184.0f, 96.0f, 28.0f, 255.0f)).to_vector();
 		vec4f_t color_highlight		   = color_utils_t::srgb_to_linear(color_t::from255(245.0f, 194.0f, 82.0f, 255.0f)).to_vector();
 		vec4f_t color_accent_warn	   = color_utils_t::srgb_to_linear(color_t::from255(245.0f, 194.0f, 82.0f, 255.0f)).to_vector();
 		vec4f_t color_accent_err_light = color_utils_t::srgb_to_linear(color_t::from255(234.0f, 107.0f, 100.0f, 255.0f)).to_vector();

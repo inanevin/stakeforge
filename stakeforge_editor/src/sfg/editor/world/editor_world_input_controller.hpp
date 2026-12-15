@@ -35,8 +35,11 @@ namespace sfg
 	class editor_world_t;
 	struct editor_payload_t;
 	struct editor_world_camera_input_t;
+	struct editor_world_folder_tag_t;
 	struct window_event_t;
 	struct window_runtime_t;
+
+	using editor_world_folder_handle_t = pool_handle_t<u32, editor_world_folder_tag_t>;
 
 	enum class editor_world_input_pointer_button_e : u8
 	{
@@ -83,7 +86,8 @@ namespace sfg
 		bool		key_press(u16 key);
 		void		wheel(f32 delta);
 		void		hide_selection();
-		void		hide(entity_id_t entity);
+		void		toggle_entity_enabled(entity_id_t entity, bool recurse_children = true);
+		void		toggle_folder_enabled(editor_world_folder_handle_t folder);
 		void		toggle_show_alone();
 		bool		payload_drop(const editor_payload_t& payload, const vec2f_t& relative_position);
 		static bool on_window_event(window_runtime_t& runtime, const window_event_t& ev);

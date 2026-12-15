@@ -87,7 +87,7 @@ namespace sfg
 
 		u8*							data		  = reinterpret_cast<u8*>(&_search_str);
 		editor_input_field_config_t search_config = {};
-		search_config.placeholder				  = "Search";
+		search_config.placeholder				  = "Search entity name or t:<component_type>";
 		search_config.field						  = {
 			.fields = {.data = &data, .size = 1},
 			.type	= editor_input_field_field_type_e::string,
@@ -181,23 +181,29 @@ namespace sfg
 
 		_outliner_items.resize(0);
 		_outliner_rows.clear();
+		_selected_folders.clear();
 		_payload_entities.clear();
 
-		_entity_top_row		   = NULL_WIDGET;
-		_entity_list_area	   = NULL_WIDGET;
-		_footer				   = NULL_WIDGET;
-		_footer_count_label	   = NULL_WIDGET;
-		_footer_selected_label = NULL_WIDGET;
-		_command_listener	   = {};
-		_selection_listener	   = {};
-		_edit_world			   = {};
-		_action_menu_entity	   = NULL_ENTITY_ID;
-		_action_menu_folder	   = {};
-		_focused_folder		   = {};
-		_edit_folder		   = {};
-		_entity_generation	   = 0;
-		_visibility_generation = 0;
-		_visible_entity_count  = 0;
+		_entity_top_row			 = NULL_WIDGET;
+		_entity_list_area		 = NULL_WIDGET;
+		_footer					 = NULL_WIDGET;
+		_footer_count_label		 = NULL_WIDGET;
+		_footer_selected_label	 = NULL_WIDGET;
+		_command_listener		 = {};
+		_selection_listener		 = {};
+		_edit_world				 = {};
+		_action_menu_entity		 = NULL_ENTITY_ID;
+		_selection_anchor_entity = NULL_ENTITY_ID;
+		_edit_entity			 = NULL_ENTITY_ID;
+		_action_menu_folder		 = {};
+		_selection_anchor_folder = {};
+		_edit_folder			 = {};
+		_entity_generation		 = 0;
+		_visibility_generation	 = 0;
+		_visible_entity_count	 = 0;
+		_selection_anchor_type	 = editor_outliner_item_type_e::entity;
+		_focused				 = false;
+		_updating_selection		 = false;
 
 		_root = NULL_WIDGET;
 		_ui	  = nullptr;
@@ -215,7 +221,13 @@ namespace sfg
 		}
 
 		_outliner_items.resize(0);
-		_edit_world = world;
+		_selected_folders.resize(0);
+		_selection_anchor_type	 = editor_outliner_item_type_e::entity;
+		_selection_anchor_entity = NULL_ENTITY_ID;
+		_selection_anchor_folder = {};
+		_edit_entity			 = NULL_ENTITY_ID;
+		_edit_folder			 = {};
+		_edit_world				 = world;
 
 		if (!_edit_world.is_null() && _ui != nullptr)
 			_selection_listener = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context().add_selection_listener(on_selection_changed, this);
@@ -239,7 +251,7 @@ namespace sfg
 		u32 selected_count = 0;
 
 		if (!_edit_world.is_null())
-			selected_count = static_cast<u32>(editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context().get_selected_entities().size);
+			selected_count = static_cast<u32>(editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context().get_selected_entities().size + _selected_folders.size());
 
 		char count_text[32]	   = {};
 		char selected_text[32] = {};

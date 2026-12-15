@@ -252,7 +252,7 @@ namespace sfg
 		return true;
 	}
 
-	bool editor_commands_entity_info_t::edit(editor_world_handle_t world, span_t<const entity_id_t> entities, span_t<const editor_entity_info_data_t> previous_infos, span_t<const editor_entity_info_data_t> post_infos)
+	bool editor_commands_entity_info_t::edit(editor_world_handle_t world, span_t<const entity_id_t> entities, span_t<const editor_entity_info_data_t> previous_infos, span_t<const editor_entity_info_data_t> post_infos, bool apply_and_notify)
 	{
 		if (entities.size == 0 || previous_infos.size != entities.size || post_infos.size != entities.size)
 			return false;
@@ -277,8 +277,8 @@ namespace sfg
 			.debug_name = "Entity Info Edit",
 			.type		= editor_command_type_e::entity_info_edit,
 			.world		= world,
-			.run_redo	= false,
-			.notify		= false,
+			.run_redo	= apply_and_notify,
+			.notify		= apply_and_notify,
 		};
 
 		const editor_command_handle_t handle = command_system.issue_command(desc, payload);

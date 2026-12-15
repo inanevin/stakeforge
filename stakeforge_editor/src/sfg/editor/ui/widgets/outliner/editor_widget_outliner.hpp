@@ -74,6 +74,7 @@ namespace sfg
 		bool						 has_children		  = false;
 		bool						 disabled			  = false;
 		bool						 has_prefab_reference = false;
+		bool						 mutation_allowed	  = true;
 	};
 
 	struct editor_outliner_row_t
@@ -85,6 +86,7 @@ namespace sfg
 		ui::widget_id_t				 type_icon_text = NULL_WIDGET;
 		ui::widget_id_t				 label			= NULL_WIDGET;
 		editor_icon_button_t*		 disable_button = nullptr;
+		color_t						 color			= {};
 		entity_id_t					 entity			= NULL_ENTITY_ID;
 		editor_world_folder_handle_t folder_handle	= {};
 		u16							 depth			= 0;
@@ -145,21 +147,24 @@ namespace sfg
 		void				   set_outliner_row_visible(const editor_outliner_row_t& row, bool visible);
 		void				   refresh_footer();
 		void				   set_focus_state(bool focused);
-		void				   select_entity_row(entity_id_t entity, bool range_select, bool incremental_select);
-		void				   select_all_visible_entities();
+		void				   select_row(editor_outliner_item_type_e type, entity_id_t entity, editor_world_folder_handle_t folder, bool range_select, bool incremental_select);
+		void				   clear_selection();
+		void				   select_all_visible_items();
 		void				   append_selected_root_entities(frame_vector_t<entity_id_t>& out_entities) const;
+		void				   append_selected_root_folders(frame_vector_t<editor_world_folder_handle_t>& out_folders) const;
 		void				   collect_payload_entities(entity_id_t entity);
-		void				   prune_entity_selection();
+		void				   prune_selection();
 		bool				   reveal_entity(entity_id_t entity);
 		void				   toggle_entity_fold(entity_id_t entity);
-		void				   delete_folder(editor_world_folder_handle_t folder);
 		void				   start_entity_payload(entity_id_t entity);
 		void				   start_folder_payload(editor_world_folder_handle_t folder);
 		bool				   reparent_payload_entities(const vector_t<editor_entity_payload_t>& entities, entity_id_t parent);
 		void				   duplicate_selected_entities();
-		void				   destroy_selected_entities();
+		void				   destroy_selected_items();
+		void				   unassign_selected_folders();
 		void				   open_empty_action_menu(const vec2f_t& pos);
 		void				   open_entity_action_menu(const vec2f_t& pos, entity_id_t entity);
+		void				   open_entity_rename_popup(entity_id_t entity);
 		void				   open_folder_action_menu(const vec2f_t& pos, editor_world_folder_handle_t folder);
 		void				   open_folder_rename_popup(editor_world_folder_handle_t folder);
 		void				   open_folder_color_popup(const vec2f_t& pos, editor_world_folder_handle_t folder);
@@ -167,6 +172,7 @@ namespace sfg
 		bool				   deassign_payload_entities_from_folder(const vector_t<editor_entity_payload_t>& entities);
 		bool				   assign_payload_folder_to_folder(editor_world_folder_handle_t folder, editor_world_folder_handle_t parent);
 		void				   toggle_entity_disabled(entity_id_t entity);
+		void				   toggle_folder_disabled(editor_world_folder_handle_t folder);
 
 		// -----------------------------------------------------------------------------
 		// queries
@@ -174,12 +180,16 @@ namespace sfg
 
 		bool						  is_entity_expanded(entity_id_t entity) const;
 		bool						  is_entity_selected(entity_id_t entity) const;
+		bool						  is_folder_selected(editor_world_folder_handle_t folder) const;
 		bool						  is_create_enabled() const;
 		bool						  can_reparent_entities(const vector_t<editor_entity_payload_t>& entities, entity_id_t parent) const;
 		size_t						  find_visible_entity_index(entity_id_t entity) const;
+		size_t						  find_visible_folder_index(editor_world_folder_handle_t folder) const;
+		size_t						  find_visible_anchor_index() const;
 		const editor_outliner_item_t* find_outliner_item(entity_id_t entity) const;
 		const editor_outliner_row_t*  find_row_by_widget(ui::widget_id_t id, bool match_fold_icon) const;
 		const editor_outliner_row_t*  find_row_by_pos(const vec2f_t& pos) const;
+		const editor_outliner_row_t*  find_row_by_entity(entity_id_t entity) const;
 		const editor_outliner_row_t*  find_row_by_folder(editor_world_folder_handle_t folder) const;
 
 		// -----------------------------------------------------------------------------
@@ -190,8 +200,11 @@ namespace sfg
 		static void on_empty_action_menu_command(u16 command, void* user_data);
 		static void on_entity_action_menu_command(u16 command, void* user_data);
 		static void on_folder_action_menu_command(u16 command, void* user_data);
+		static void on_entity_rename_popup_submitted(const char* value, void* user_data);
+		static void on_entity_rename_popup_cancelled(void* user_data);
 		static void on_folder_rename_popup_submitted(const char* value, void* user_data);
 		static void on_folder_rename_popup_cancelled(void* user_data);
+		static void draw_outliner_folder_row(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 		static void on_folder_color_wheel_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
 		static void on_folder_color_wheel_popup_uninstall(ui::ui_context& ui, void* user_data);
 		static void on_folder_color_wheel_edit_begin(void* user_data);
@@ -220,6 +233,7 @@ namespace sfg
 		string_t										  _search_str_lower			  = {};
 		vector_t<editor_outliner_item_t>				  _outliner_items			  = {};
 		vector_t<editor_outliner_row_t>					  _outliner_rows			  = {};
+		vector_t<editor_world_folder_handle_t>			  _selected_folders			  = {};
 		pool_handle_t<u32, editor_command_listener_tag_t> _command_listener			  = {};
 		editor_selection_listener_handle_t				  _selection_listener		  = {};
 		editor_world_handle_t							  _edit_world				  = {};
@@ -231,7 +245,7 @@ namespace sfg
 		color_t											  _folder_edit_color		  = {};
 		color_t											  _folder_edit_original_color = {};
 		editor_world_folder_handle_t					  _action_menu_folder		  = {};
-		editor_world_folder_handle_t					  _focused_folder			  = {};
+		editor_world_folder_handle_t					  _selection_anchor_folder	  = {};
 		editor_world_folder_handle_t					  _edit_folder				  = {};
 		ui::widget_id_t									  _root						  = NULL_WIDGET;
 		ui::widget_id_t									  _entity_top_row			  = NULL_WIDGET;
@@ -240,9 +254,13 @@ namespace sfg
 		ui::widget_id_t									  _footer_count_label		  = NULL_WIDGET;
 		ui::widget_id_t									  _footer_selected_label	  = NULL_WIDGET;
 		entity_id_t										  _action_menu_entity		  = NULL_ENTITY_ID;
+		entity_id_t										  _selection_anchor_entity	  = NULL_ENTITY_ID;
+		entity_id_t										  _edit_entity				  = NULL_ENTITY_ID;
 		u32												  _entity_generation		  = 0;
 		u32												  _visibility_generation	  = 0;
 		u32												  _visible_entity_count		  = 0;
+		editor_outliner_item_type_e						  _selection_anchor_type	  = editor_outliner_item_type_e::entity;
 		bool											  _focused					  = false;
+		bool											  _updating_selection		  = false;
 	};
 }

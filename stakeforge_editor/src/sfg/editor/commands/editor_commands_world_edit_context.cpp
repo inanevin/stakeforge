@@ -41,6 +41,7 @@ namespace sfg
 			u32	 first_entity_guid;
 			u32	 entity_guid_count;
 			bool folded;
+			bool disabled;
 		};
 
 		struct editor_command_delete_world_folder_payload_t
@@ -107,12 +108,12 @@ namespace sfg
 			return true;
 		}
 
-		bool create_world_folder_redo(editor_command_system_t&, editor_command_t& command)
+		bool create_world_folder_redo(editor_command_system_t& system, editor_command_t& command)
 		{
-			editor_command_create_world_folder_payload_t& payload		= editor_command_system_t::get().get_payload_as<editor_command_create_world_folder_payload_t>(command);
+			editor_command_create_world_folder_payload_t& payload		= system.get_payload_as<editor_command_create_world_folder_payload_t>(command);
 			editor_world_edit_context_t&				  metadata		= editor_world_controller_t::get().get_editor_world(payload.context)->get_edit_context();
 			const editor_world_folder_handle_t			  parent_handle = get_folder_handle(metadata, payload.parent_folder_guid);
-			const editor_world_folder_handle_t			  handle		= metadata.create_folder_with_guid(payload.name, payload.color, payload.folded, parent_handle, payload.folder_guid);
+			const editor_world_folder_handle_t			  handle		= metadata.create_folder_with_guid(payload.name, payload.color, payload.folded, false, parent_handle, payload.folder_guid);
 			payload.folder_guid											= metadata.get_folder(handle).guid;
 			return true;
 		}
@@ -168,7 +169,7 @@ namespace sfg
 			{
 				const deleted_world_folder_t&	   folder = folders[i];
 				const editor_world_folder_handle_t parent = get_folder_handle(metadata, folder.parent_folder_guid);
-				metadata.create_folder_with_guid(folder.name, color_t(folder.color[0], folder.color[1], folder.color[2], folder.color[3]), folder.folded, parent, folder.folder_guid);
+				metadata.create_folder_with_guid(folder.name, color_t(folder.color[0], folder.color[1], folder.color[2], folder.color[3]), folder.folded, folder.disabled, parent, folder.folder_guid);
 			}
 
 			for (u32 i = 0; i < payload.folder_count; ++i)
@@ -391,7 +392,7 @@ namespace sfg
 		if (!metadata.is_folder_valid(handle))
 			return false;
 
-		vector_t<editor_world_folder_handle_t> folder_handles;
+		vector_t<editor_world_folder_handle_t> folder_handles = {};
 		metadata.collect_folder_tree(handle, folder_handles);
 
 		u32 entity_guid_count = 0;
@@ -426,6 +427,7 @@ namespace sfg
 			deleted.first_entity_guid  = entity_guid_offset;
 			deleted.entity_guid_count  = static_cast<u32>(folder.entity_guids.size());
 			deleted.folded			   = folder.folded;
+			deleted.disabled		   = folder.disabled;
 			for (entity_guid_t guid : folder.entity_guids)
 				entity_guids[entity_guid_offset++] = guid;
 		}

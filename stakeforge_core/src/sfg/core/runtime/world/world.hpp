@@ -102,6 +102,7 @@ namespace sfg
 		void							  destroy_entity(entity_id_t id);
 		void							  destroy_entity_tree(entity_id_t id);
 		void							  set_entity_name(entity_id_t id, const char* name);
+		void							  set_entity_enabled(entity_id_t id, bool enabled, bool recurse_children = true);
 		entity_id_t						  get_entity_parent(entity_id_t id) const;
 		entity_guid_t					  get_entity_guid(entity_id_t id) const;
 		entity_id_t						  find_by_guid(entity_guid_t guid) const;
@@ -114,7 +115,6 @@ namespace sfg
 		}
 		void attach_to(entity_id_t id, entity_id_t parent);
 		void detach(entity_id_t id);
-		void sync_entity_hierarchy(entity_id_t id);
 
 		// -----------------------------------------------------------------------------
 		// resource
@@ -197,6 +197,11 @@ namespace sfg
 		inline bool is_alive(entity_id_t id) const
 		{
 			return _engine_components.alive_table->has(id);
+		}
+
+		inline bool is_entity_enabled(entity_id_t id) const
+		{
+			return !_engine_components.disabled_table->has(id);
 		}
 
 		template <typename T> const ecs_component_table_t& get_component_table() const
@@ -376,6 +381,7 @@ namespace sfg
 			ecs_component_table_t* transform_table = nullptr;
 			ecs_component_table_t* name_table	   = nullptr;
 			ecs_component_table_t* alive_table	   = nullptr;
+			ecs_component_table_t* disabled_table  = nullptr;
 			ecs_component_table_t* prefab_table	   = nullptr;
 		};
 

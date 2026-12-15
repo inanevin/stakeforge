@@ -50,6 +50,14 @@ namespace sfg
 		return std::find(selected.data, selected.data + selected.size, entity) != selected.data + selected.size;
 	}
 
+	bool editor_widget_outliner_t::is_folder_selected(editor_world_folder_handle_t folder) const
+	{
+		if (folder.is_null())
+			return false;
+
+		return std::find(_selected_folders.begin(), _selected_folders.end(), folder) != _selected_folders.end();
+	}
+
 	bool editor_widget_outliner_t::is_create_enabled() const
 	{
 		if (_edit_world.is_null())
@@ -95,12 +103,35 @@ namespace sfg
 	size_t editor_widget_outliner_t::find_visible_entity_index(entity_id_t entity) const
 	{
 		const vector_t<editor_outliner_row_t>& rows = _outliner_rows;
+
 		for (size_t i = 0; i < _visible_entity_count && i < rows.size(); ++i)
 		{
 			if (rows[i].type == editor_outliner_item_type_e::entity && rows[i].entity == entity)
 				return i;
 		}
+
 		return SIZE_MAX;
+	}
+
+	size_t editor_widget_outliner_t::find_visible_folder_index(editor_world_folder_handle_t folder) const
+	{
+		const vector_t<editor_outliner_row_t>& rows = _outliner_rows;
+
+		for (size_t i = 0; i < _visible_entity_count && i < rows.size(); ++i)
+		{
+			if (rows[i].type == editor_outliner_item_type_e::folder && rows[i].folder_handle == folder)
+				return i;
+		}
+
+		return SIZE_MAX;
+	}
+
+	size_t editor_widget_outliner_t::find_visible_anchor_index() const
+	{
+		if (_selection_anchor_type == editor_outliner_item_type_e::folder)
+			return _selection_anchor_folder.is_null() ? SIZE_MAX : find_visible_folder_index(_selection_anchor_folder);
+
+		return _selection_anchor_entity == NULL_ENTITY_ID ? SIZE_MAX : find_visible_entity_index(_selection_anchor_entity);
 	}
 
 	const editor_outliner_item_t* editor_widget_outliner_t::find_outliner_item(entity_id_t entity) const
@@ -138,6 +169,16 @@ namespace sfg
 				return &row;
 		}
 		return nullptr;
+	}
+
+	const editor_outliner_row_t* editor_widget_outliner_t::find_row_by_entity(entity_id_t entity) const
+	{
+		const size_t row_index = find_visible_entity_index(entity);
+
+		if (row_index == SIZE_MAX)
+			return nullptr;
+
+		return &_outliner_rows[row_index];
 	}
 
 	const editor_outliner_row_t* editor_widget_outliner_t::find_row_by_folder(editor_world_folder_handle_t folder) const

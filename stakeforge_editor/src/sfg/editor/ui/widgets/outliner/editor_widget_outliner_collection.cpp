@@ -85,7 +85,17 @@ namespace sfg
 		for (auto it = folders.begin_handle(); !has_children && it != folders.end_handle(); ++it)
 			has_children = folders.get(*it).parent_handle == handle;
 
-		_outliner_items.push_back({.name = folder.name, .type_icon = ICON_FOLDER, .folder_handle = handle, .color = folder.color, .depth = depth, .type = editor_outliner_item_type_e::folder, .has_children = has_children});
+		_outliner_items.push_back({
+			.name			  = folder.name,
+			.type_icon		  = ICON_FOLDER,
+			.folder_handle	  = handle,
+			.color			  = folder.color,
+			.depth			  = depth,
+			.type			  = editor_outliner_item_type_e::folder,
+			.has_children	  = has_children,
+			.disabled		  = folder.disabled,
+			.mutation_allowed = true,
+		});
 
 		for (auto it = folders.begin_handle(); it != folders.end_handle(); ++it)
 		{
@@ -109,11 +119,13 @@ namespace sfg
 		if (id == context.get_editor_camera_entity())
 			return;
 
-		const component_hierarchy_t& hierarchy		  = tables.hierarchy->get_as_const<component_hierarchy_t>(id);
-		const component_name_t&		 name			  = tables.name->get_as_const<component_name_t>(id);
-		const entity_guid_t			 guid			  = world.get_entity_guid(id);
-		const bool					 disabled		  = tables.disabled->has(id);
-		const bool					 prefab_reference = tables.prefab->has(id);
+		const component_hierarchy_t&		hierarchy		 = tables.hierarchy->get_as_const<component_hierarchy_t>(id);
+		const component_name_t&				name			 = tables.name->get_as_const<component_name_t>(id);
+		const entity_guid_t					guid			 = world.get_entity_guid(id);
+		const bool							disabled		 = tables.disabled->has(id);
+		const component_prefab_reference_t* prefab_ref		 = tables.prefab->find_as_const<component_prefab_reference_t>(id);
+		const bool							prefab_reference = prefab_ref != nullptr;
+		const bool							mutation_allowed = !prefab_reference || prefab_ref->is_root;
 
 		_outliner_items.push_back({
 			.name				  = name.text,
@@ -124,6 +136,7 @@ namespace sfg
 			.has_children		  = hierarchy.first_child != NULL_ENTITY_ID,
 			.disabled			  = disabled,
 			.has_prefab_reference = prefab_reference,
+			.mutation_allowed	  = mutation_allowed,
 		});
 
 		if (hierarchy.first_child == NULL_ENTITY_ID)

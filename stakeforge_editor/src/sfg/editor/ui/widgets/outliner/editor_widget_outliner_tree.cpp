@@ -63,7 +63,7 @@ namespace sfg
 		_visibility_generation = editor_world->get_input_controller().get_visibility_generation();
 
 		collect_entities(editor_world->get_world(), editor_world->get_edit_context());
-		prune_entity_selection();
+		prune_selection();
 
 		const bool search_active = !_search_str_lower.empty();
 		u16		   hidden_depth	 = UINT16_MAX;
@@ -373,6 +373,7 @@ namespace sfg
 		ui::paint_layer_t&	  paint = _ui->get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
 
+		row.color		  = item.color;
 		row.entity		  = item.entity;
 		row.folder_handle = item.folder_handle;
 		row.depth		  = item.depth;
@@ -386,13 +387,16 @@ namespace sfg
 		ui::layout_in_t& row_in		  = tree.in(row.root);
 		row_in.child_margins		  = {0.0f, theme.item_height, 0.0f, theme.margin_horizontal + static_cast<f32>(item.depth) * theme.indent_horizontal * ENTITIES_INDENT_MULT};
 		ui::layout_in_t& fold_icon_in = tree.in(row.fold_icon);
+
 		if (item.has_children)
 			fold_icon_in.flags |= ui::wf_input;
 		else
 			fold_icon_in.flags &= ~ui::wf_input;
-		const vec4f_t entity_text_color = item.has_prefab_reference ? theme.color_accent2 : (item.disabled ? theme.color_text_disabled : theme.color_text0);
-		const vec4f_t label_color		= item.type == editor_outliner_item_type_e::folder ? item.color.to_vector() : entity_text_color;
-		const vec4f_t fold_icon_color	= item.type == editor_outliner_item_type_e::entity && item.has_prefab_reference ? theme.color_accent2 : (item.disabled ? theme.color_text_disabled : theme.color_text1);
+
+		const vec4f_t folder_color		= item.disabled ? theme.color_text_disabled : item.color.to_vector();
+		const vec4f_t entity_text_color = item.disabled ? theme.color_text_disabled : (item.has_prefab_reference ? theme.color_accent2 : theme.color_text0);
+		const vec4f_t label_color		= item.type == editor_outliner_item_type_e::folder ? folder_color : entity_text_color;
+		const vec4f_t fold_icon_color	= item.disabled ? theme.color_text_disabled : (item.type == editor_outliner_item_type_e::entity && item.has_prefab_reference ? theme.color_accent2 : theme.color_text1);
 
 		editor_misc_widgets_t::set_tree_fold_icon(*_ui, row.fold_icon_text, item.has_children, !is_folded, fold_icon_color);
 
@@ -412,6 +416,7 @@ namespace sfg
 		}
 
 		_ui->set_widget_text(row.label, item.name);
+
 		paint.set_text(row.label,
 					   _ui->widget_text(row.label),
 					   _ui->widget_text_len(row.label),
@@ -421,12 +426,90 @@ namespace sfg
 						.spacing	 = 0,
 						.raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
+		row.disable_button->set_disabled(!item.mutation_allowed);
 		row.disable_button->set_toggled(item.disabled);
+	}
+
+	void editor_widget_outliner_t::draw_outliner_folder_row(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+	{
+		editor_widget_outliner_t&	 panel = *static_cast<editor_widget_outliner_t*>(user_data);
+		const editor_outliner_row_t* row   = panel.find_row_by_widget(id, false);
+
+		if (row == nullptr)
+			return;
+
+		ui::ui_context&			ui	  = *panel._ui;
+		const editor_theme_t&	theme = editor_theme_t::get();
+		const ui::layout_out_t& out	  = ui.get_tree().out(id);
+
+		if (out.size.x <= 0.0f || out.size.y <= 0.0f)
+			return;
+
+		const u32					draw_order = ui.get_tree().draw_order_const(id);
+		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
+		const ui::input_router_t&	input	   = ui.get_input();
+		const bool					hovered	   = input.get_hovered() == id;
+		const bool					pressed	   = input.is_pressed(ui::mouse_button_e::left) == id;
+		const bool					selected   = panel.is_folder_selected(row->folder_handle);
+		const f32					scale	   = ui::get_valid_scale(ui.get_ui_scale());
+		const vec4f_t				base_color = row->disabled ? theme.color_text_disabled : row->color.to_vector();
+
+		if (selected && panel._focused)
+		{
+			const ui::vg_rect_paint_t row_rect{
+				.fill_color_a = hovered || pressed ? theme.color_tree_selected_hover : theme.color_tree_selected_a,
+				.fill_color_b = theme.color_tree_selected_b,
+				.gradient	  = ui::vg_gradient_e::horizontal,
+			};
+
+			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, row_rect, state, draw_order);
+		}
+		else if (selected)
+		{
+			const ui::vg_rect_paint_t row_rect{
+				.fill_color_a = theme.color_tree_unfocused_a,
+				.fill_color_b = theme.color_tree_unfocused_b,
+				.gradient	  = ui::vg_gradient_e::horizontal,
+			};
+
+			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, row_rect, state, draw_order);
+		}
+		else if (pressed || hovered || row->is_alt)
+		{
+			const vec4f_t& fill = pressed ? theme.color_light : (hovered ? theme.color_panel_light : theme.color_tree_row_alt);
+
+			const ui::vg_rect_paint_t row_rect{
+				.fill_color_a = fill,
+				.fill_color_b = fill,
+			};
+
+			canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, row_rect, state, draw_order);
+		}
+
+		const ui::vg_rect_paint_t accent_rect{
+			.fill_color_a = base_color,
+			.fill_color_b = base_color,
+		};
+
+		canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + theme.tree_accent_width * scale, out.pos.y + out.size.y}, accent_rect, state, draw_order);
+
+		const ui::vg_rect_paint_t border_rect{
+			.fill_color_a = theme.color_tree_row_border,
+			.fill_color_b = theme.color_tree_row_border,
+		};
+
+		canvas.add_rect({out.pos.x, out.pos.y + out.size.y - 1.0f}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, border_rect, state, draw_order);
 	}
 
 	void editor_widget_outliner_t::update_outliner_row_background(const editor_outliner_row_t& row)
 	{
-		const bool				selected = row.type == editor_outliner_item_type_e::entity && is_entity_selected(row.entity);
+		if (row.type == editor_outliner_item_type_e::folder)
+		{
+			_ui->get_paint().set_custom(row.root, draw_outliner_folder_row, this);
+			return;
+		}
+
+		const bool				selected = is_entity_selected(row.entity);
 		editor_tree_row_style_e style	 = row.is_alt ? editor_tree_row_style_e::odd : editor_tree_row_style_e::even;
 
 		if (selected)
@@ -439,11 +522,13 @@ namespace sfg
 	{
 		ui::layout_tree_t& tree	  = _ui->get_tree();
 		ui::layout_in_t&   row_in = tree.in(row.root);
+
 		if (visible)
 			row_in.flags |= ui::wf_visible | ui::wf_input | ui::wf_focusable;
 		else
 			row_in.flags = 0;
-		tree.set_visible(row.disable_button->get_root(), visible && row.type == editor_outliner_item_type_e::entity, visible && row.type == editor_outliner_item_type_e::entity);
+
+		tree.set_visible(row.disable_button->get_root(), visible, visible);
 	}
 
 	void editor_widget_outliner_t::set_focus_state(bool focused)

@@ -33,11 +33,13 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/commands/editor_command_prefab_spawn.hpp"
 #include "editor/commands/editor_commands_component.hpp"
 #include "editor/commands/editor_commands_entity.hpp"
+#include "editor/commands/editor_commands_entity_info.hpp"
 #include "editor/commands/editor_commands_world_edit_context.hpp"
 
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/input/input_mappings.hpp>
 #include <sfg/core/math/rectf.hpp>
+#include <sfg/core/memory/memory.hpp>
 #include <sfg/core/platform/process.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
@@ -70,7 +72,13 @@ namespace sfg
 			return;
 		}
 
-		if (command == entity_action_menu_duplicate)
+		if (command == entity_action_menu_rename)
+		{
+			editor_action_menu_controller_t* menu = editor_action_menu_controller_t::find(*panel._ui);
+			menu->close_action_menu();
+			panel.open_entity_rename_popup(panel._action_menu_entity);
+		}
+		else if (command == entity_action_menu_duplicate)
 			panel.duplicate_selected_entities();
 		else if (command == entity_action_menu_hide)
 		{
@@ -83,7 +91,7 @@ namespace sfg
 			panel.refresh_entities();
 		}
 		else if (command == entity_action_menu_delete)
-			panel.destroy_selected_entities();
+			panel.destroy_selected_items();
 	}
 
 	void editor_widget_outliner_t::on_folder_action_menu_command(u16 command, void* user_data)
@@ -109,8 +117,41 @@ namespace sfg
 			const vec2f_t pos = panel._ui->get_input().get_mouse_position();
 			panel.open_folder_color_popup(pos, panel._action_menu_folder);
 		}
+		else if (command == entity_action_menu_unassign_folder)
+			panel.unassign_selected_folders();
 		else if (command == entity_action_menu_delete_folder)
-			panel.delete_folder(panel._action_menu_folder);
+			panel.destroy_selected_items();
+	}
+
+	void editor_widget_outliner_t::on_entity_rename_popup_submitted(const char* value, void* user_data)
+	{
+		editor_widget_outliner_t& panel	 = *static_cast<editor_widget_outliner_t*>(user_data);
+		const entity_id_t		  entity = panel._edit_entity;
+		panel._edit_entity				 = NULL_ENTITY_ID;
+
+		if (entity == NULL_ENTITY_ID || panel._edit_world.is_null())
+			return;
+
+		editor_world_t* editor_world = editor_world_controller_t::get().get_editor_world(panel._edit_world);
+		world_t&		world		 = editor_world->get_world();
+
+		if (!world.is_alive(entity) || !editor_world->get_edit_context().is_entity_mutation_allowed(world, entity))
+			return;
+
+		const editor_entity_info_data_t previous_info = editor_commands_entity_info_t::read(world, entity);
+		editor_entity_info_data_t		post_info	  = previous_info;
+		const char*						text		  = value != nullptr && value[0] != '\0' ? value : "Entity";
+		const size_t					text_len	  = std::strlen(text);
+		const size_t					copy_len	  = text_len < sizeof(post_info.name) - 1 ? text_len : sizeof(post_info.name) - 1;
+		SFG_MEMCPY(post_info.name, text, copy_len);
+		post_info.name[copy_len] = '\0';
+
+		editor_commands_entity_info_t::edit(panel._edit_world, {.data = &entity, .size = 1}, {.data = &previous_info, .size = 1}, {.data = &post_info, .size = 1}, true);
+	}
+
+	void editor_widget_outliner_t::on_entity_rename_popup_cancelled(void* user_data)
+	{
+		static_cast<editor_widget_outliner_t*>(user_data)->_edit_entity = NULL_ENTITY_ID;
 	}
 
 	void editor_widget_outliner_t::on_folder_rename_popup_submitted(const char* value, void* user_data)
@@ -143,17 +184,20 @@ namespace sfg
 		}
 	}
 
-	void editor_widget_outliner_t::on_entities_body_clicked(ui::input_router_t&, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
+	void editor_widget_outliner_t::on_entities_body_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
 	{
 		if (btn != ui::mouse_button_e::left && btn != ui::mouse_button_e::right)
 			return;
 
 		editor_widget_outliner_t& panel = *static_cast<editor_widget_outliner_t*>(user_data);
-		if (btn == ui::mouse_button_e::right && panel._edit_world.is_null())
+
+		if (panel._edit_world.is_null() || id != panel._entity_list_area)
 			return;
 
-		if (btn == ui::mouse_button_e::right && id == panel._entity_list_area)
+		if (btn == ui::mouse_button_e::right)
 			panel.open_empty_action_menu(pos);
+		else
+			panel.clear_selection();
 	}
 
 	void editor_widget_outliner_t::on_entities_body_wheel(ui::input_router_t&, ui::widget_id_t, f32 delta, void* user_data)
@@ -162,31 +206,38 @@ namespace sfg
 		panel._scrollbar.scroll_y(delta);
 	}
 
-	void editor_widget_outliner_t::on_entities_key(ui::input_router_t&, ui::widget_id_t, const ui::key_event_t& ev, void* user_data)
+	void editor_widget_outliner_t::on_entities_key(ui::input_router_t& router, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data)
 	{
 		if (ev.action != ui::key_action_e::press)
 			return;
 
 		editor_widget_outliner_t& panel		   = *static_cast<editor_widget_outliner_t*>(user_data);
 		const bool				  ctrl_pressed = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+
 		if (ev.key == static_cast<u16>(input_code::key_a) && ctrl_pressed)
 		{
-			panel.select_all_visible_entities();
+			panel.select_all_visible_items();
 			return;
 		}
 
-		if (ev.key == static_cast<u16>(input_code::key_f2) && !panel._focused_folder.is_null())
+		const span_t<const entity_id_t> selected_entities = editor_world_controller_t::get().get_editor_world(panel._edit_world)->get_edit_context().get_selected_entities();
+
+		if (ev.key == static_cast<u16>(input_code::key_f2))
 		{
-			panel.open_folder_rename_popup(panel._focused_folder);
+			if (panel._selected_folders.size() == 1 && selected_entities.size == 0)
+				panel.open_folder_rename_popup(panel._selected_folders[0]);
+			else if (selected_entities.size == 1 && panel._selected_folders.empty())
+				panel.open_entity_rename_popup(selected_entities.data[0]);
+
 			return;
 		}
 
-		if (editor_world_controller_t::get().get_editor_world(panel._edit_world)->get_edit_context().get_selected_entities().size == 0)
+		if (selected_entities.size == 0 && panel._selected_folders.empty())
 			return;
 
 		if (ev.key == static_cast<u16>(input_code::key_delete) || ev.key == static_cast<u16>(input_code::key_x))
-			panel.destroy_selected_entities();
-		else if (ev.key == static_cast<u16>(input_code::key_d) && ctrl_pressed)
+			panel.destroy_selected_items();
+		else if (ev.key == static_cast<u16>(input_code::key_d) && ctrl_pressed && selected_entities.size != 0)
 			panel.duplicate_selected_entities();
 	}
 
@@ -200,15 +251,17 @@ namespace sfg
 		static_cast<editor_widget_outliner_t*>(user_data)->set_focus_state(false);
 	}
 
-	void editor_widget_outliner_t::on_entity_row_focus_gain(ui::input_router_t&, ui::widget_id_t id, bool from_nav, void* user_data)
+	void editor_widget_outliner_t::on_entity_row_focus_gain(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data)
 	{
 		editor_widget_outliner_t& panel = *static_cast<editor_widget_outliner_t*>(user_data);
 		panel.set_focus_state(true);
+
 		if (from_nav)
 		{
-			const editor_outliner_row_t* const row = panel.find_row_by_widget(id, /*match_fold_icon=*/false);
-			if (row != nullptr && row->type == editor_outliner_item_type_e::entity)
-				panel.select_entity_row(row->entity, false, false);
+			const editor_outliner_row_t* const row = panel.find_row_by_widget(id, false);
+
+			if (row != nullptr)
+				panel.select_row(row->type, row->entity, row->folder_handle, false, false);
 		}
 	}
 
@@ -229,13 +282,14 @@ namespace sfg
 			panel.refresh_entities();
 	}
 
-	void editor_widget_outliner_t::on_entity_icon_clicked(ui::input_router_t&, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
+	void editor_widget_outliner_t::on_entity_icon_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
 	{
 		if (btn != ui::mouse_button_e::left && btn != ui::mouse_button_e::right)
 			return;
 
 		editor_widget_outliner_t&		   panel = *static_cast<editor_widget_outliner_t*>(user_data);
-		const editor_outliner_row_t* const row	 = panel.find_row_by_widget(id, /*match_fold_icon=*/true);
+		const editor_outliner_row_t* const row	 = panel.find_row_by_widget(id, true);
+
 		if (row == nullptr)
 			return;
 
@@ -243,13 +297,16 @@ namespace sfg
 		{
 			if (row->type == editor_outliner_item_type_e::folder)
 			{
-				panel._focused_folder = row->folder_handle;
+				if (!panel.is_folder_selected(row->folder_handle))
+					panel.select_row(editor_outliner_item_type_e::folder, NULL_ENTITY_ID, row->folder_handle, false, false);
+
 				panel.open_folder_action_menu(pos, row->folder_handle);
 				return;
 			}
 
 			if (!panel.is_entity_selected(row->entity))
-				panel.select_entity_row(row->entity, false, false);
+				panel.select_row(editor_outliner_item_type_e::entity, row->entity, {}, false, false);
+
 			panel.open_entity_action_menu(pos, row->entity);
 		}
 		else if (row->has_children && row->type == editor_outliner_item_type_e::entity)
@@ -262,13 +319,14 @@ namespace sfg
 		}
 	}
 
-	void editor_widget_outliner_t::on_entity_row_clicked(ui::input_router_t&, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
+	void editor_widget_outliner_t::on_entity_row_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
 	{
 		if (btn != ui::mouse_button_e::left && btn != ui::mouse_button_e::right)
 			return;
 
 		editor_widget_outliner_t&		   panel = *static_cast<editor_widget_outliner_t*>(user_data);
-		const editor_outliner_row_t* const row	 = panel.find_row_by_widget(id, /*match_fold_icon=*/false);
+		const editor_outliner_row_t* const row	 = panel.find_row_by_widget(id, false);
+
 		if (row == nullptr)
 			return;
 
@@ -276,26 +334,23 @@ namespace sfg
 		{
 			if (row->type == editor_outliner_item_type_e::folder)
 			{
-				panel._focused_folder = row->folder_handle;
+				if (!panel.is_folder_selected(row->folder_handle))
+					panel.select_row(editor_outliner_item_type_e::folder, NULL_ENTITY_ID, row->folder_handle, false, false);
+
 				panel.open_folder_action_menu(pos, row->folder_handle);
 				return;
 			}
 
 			if (!panel.is_entity_selected(row->entity))
-				panel.select_entity_row(row->entity, false, false);
+				panel.select_row(editor_outliner_item_type_e::entity, row->entity, {}, false, false);
+
 			panel.open_entity_action_menu(pos, row->entity);
 		}
 		else
 		{
-			if (row->type == editor_outliner_item_type_e::folder)
-			{
-				panel._focused_folder = row->folder_handle;
-				return;
-			}
-
 			const bool shift_pressed = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift));
 			const bool ctrl_pressed	 = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
-			panel.select_entity_row(row->entity, shift_pressed, ctrl_pressed);
+			panel.select_row(row->type, row->entity, row->folder_handle, shift_pressed, ctrl_pressed);
 		}
 	}
 
@@ -303,9 +358,15 @@ namespace sfg
 	{
 		editor_widget_outliner_t&		   panel = *static_cast<editor_widget_outliner_t*>(user_data);
 		const ui::widget_id_t			   id	 = panel._ui->get_input().get_hovered();
-		const editor_outliner_row_t* const row	 = panel.find_row_by_widget(id, /*match_fold_icon=*/false);
-		if (row != nullptr && row->type == editor_outliner_item_type_e::entity)
+		const editor_outliner_row_t* const row	 = panel.find_row_by_widget(id, false);
+
+		if (row == nullptr)
+			return;
+
+		if (row->type == editor_outliner_item_type_e::entity)
 			panel.toggle_entity_disabled(row->entity);
+		else
+			panel.toggle_folder_disabled(row->folder_handle);
 	}
 
 	void editor_widget_outliner_t::on_entity_row_drag_begin(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t&, const vec2f_t&, void* user_data)
@@ -511,13 +572,23 @@ namespace sfg
 		}
 	}
 
-	void editor_widget_outliner_t::on_selection_changed(editor_world_edit_context_t&, void* user_data)
+	void editor_widget_outliner_t::on_selection_changed(editor_world_edit_context_t& controller, void* user_data)
 	{
 		editor_widget_outliner_t&		panel	 = *static_cast<editor_widget_outliner_t*>(user_data);
 		bool							changed	 = false;
-		const span_t<const entity_id_t> selected = editor_world_controller_t::get().get_editor_world(panel._edit_world)->get_edit_context().get_selected_entities();
+		const span_t<const entity_id_t> selected = controller.get_selected_entities();
+
+		if (!panel._updating_selection)
+		{
+			panel._selected_folders.resize(0);
+			panel._selection_anchor_type   = editor_outliner_item_type_e::entity;
+			panel._selection_anchor_entity = controller.get_entity_anchor();
+			panel._selection_anchor_folder = {};
+		}
+
 		for (size_t i = 0; i < selected.size; ++i)
 			changed |= panel.reveal_entity(selected.data[i]);
+
 		if (changed)
 			panel.refresh_entities();
 

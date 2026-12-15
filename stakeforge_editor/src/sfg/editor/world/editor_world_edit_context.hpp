@@ -68,6 +68,7 @@ namespace sfg
 		u64							 guid		   = 0;
 		editor_world_folder_handle_t parent_handle = {};
 		bool						 folded		   = false;
+		bool						 disabled	   = false;
 	};
 
 	struct editor_world_entity_metadata_t
@@ -101,11 +102,12 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		editor_world_folder_handle_t create_folder(const char* name);
-		editor_world_folder_handle_t create_folder_with_guid(const char* name, color_t color, bool folded, editor_world_folder_handle_t parent_handle, u64 guid);
+		editor_world_folder_handle_t create_folder_with_guid(const char* name, color_t color, bool folded, bool disabled, editor_world_folder_handle_t parent_handle, u64 guid);
 		void						 destroy_folder(editor_world_folder_handle_t handle);
 		void						 set_folder_name(editor_world_folder_handle_t handle, const char* name);
 		void						 set_folder_color(editor_world_folder_handle_t handle, color_t color);
 		void						 set_folder_folded(editor_world_folder_handle_t handle, bool folded);
+		void						 set_folder_disabled(editor_world_folder_handle_t handle, bool disabled);
 		void						 set_folder_parent(editor_world_folder_handle_t handle, editor_world_folder_handle_t parent_handle);
 		void						 assign_entities_to_folder(editor_world_folder_handle_t handle, span_t<const entity_guid_t> entity_guids);
 		void						 deassign_entities_from_folder(span_t<const entity_guid_t> entity_guids);

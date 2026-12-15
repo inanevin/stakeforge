@@ -71,6 +71,6 @@ namespace sfg
 		static void						 apply(world_t& world, entity_id_t entity, const editor_entity_info_data_t& info);
 		static bool						 paste(editor_world_handle_t world, entity_id_t entity, const editor_entity_info_data_t& info);
 		static bool						 paste(editor_world_handle_t world, const frame_vector_t<entity_id_t>& entities, const editor_entity_info_data_t& info);
-		static bool						 edit(editor_world_handle_t world, span_t<const entity_id_t> entities, span_t<const editor_entity_info_data_t> previous_infos, span_t<const editor_entity_info_data_t> post_infos);
+		static bool						 edit(editor_world_handle_t world, span_t<const entity_id_t> entities, span_t<const editor_entity_info_data_t> previous_infos, span_t<const editor_entity_info_data_t> post_infos, bool apply_and_notify = false);
 	};
 }

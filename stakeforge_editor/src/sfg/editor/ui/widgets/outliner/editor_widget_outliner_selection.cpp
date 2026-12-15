@@ -30,77 +30,161 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_widget_outliner_t::select_entity_row(entity_id_t entity, bool range_select, bool incremental_select)
+	void editor_widget_outliner_t::select_row(editor_outliner_item_type_e type, entity_id_t entity, editor_world_folder_handle_t folder, bool range_select, bool incremental_select)
 	{
 		editor_world_edit_context_t&	controller = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
 		const span_t<const entity_id_t> selected   = controller.get_selected_entities();
 
-		frame_vector_t<entity_id_t> selection;
-		selection.reserve(selected.size + _visible_entity_count);
-		for (size_t i = 0; i < selected.size; ++i)
-			selection.push_back(selected.data[i]);
+		frame_vector_t<entity_id_t>					 next_entities = {};
+		frame_vector_t<editor_world_folder_handle_t> next_folders  = {};
+		next_entities.reserve(selected.size + _visible_entity_count);
+		next_folders.reserve(_selected_folders.size() + _visible_entity_count);
 
-		entity_id_t anchor = controller.get_entity_anchor();
-		if (entity == NULL_ENTITY_ID)
-		{
-			selection.resize(0);
-			anchor = NULL_ENTITY_ID;
-		}
-		else if (range_select && anchor != NULL_ENTITY_ID)
+		for (size_t i = 0; i < selected.size; ++i)
+			next_entities.push_back(selected.data[i]);
+
+		for (editor_world_folder_handle_t selected_folder : _selected_folders)
+			next_folders.push_back(selected_folder);
+
+		const size_t anchor_index = find_visible_anchor_index();
+		const size_t target_index = type == editor_outliner_item_type_e::folder ? find_visible_folder_index(folder) : find_visible_entity_index(entity);
+
+		if (range_select && anchor_index != SIZE_MAX && target_index != SIZE_MAX)
 		{
 			if (!incremental_select)
-				selection.resize(0);
-
-			const vector_t<editor_outliner_row_t>& rows			= _outliner_rows;
-			const size_t						   anchor_index = find_visible_entity_index(anchor);
-			const size_t						   entity_index = find_visible_entity_index(entity);
-			if (anchor_index != SIZE_MAX && entity_index != SIZE_MAX)
 			{
-				const size_t first = std::min(anchor_index, entity_index);
-				const size_t last  = std::max(anchor_index, entity_index);
-				for (size_t i = first; i <= last; ++i)
-				{
-					if (rows[i].type == editor_outliner_item_type_e::entity && std::find(selection.begin(), selection.end(), rows[i].entity) == selection.end())
-						selection.push_back(rows[i].entity);
-				}
+				next_entities.resize(0);
+				next_folders.resize(0);
 			}
-			else
+
+			const vector_t<editor_outliner_row_t>& rows	 = _outliner_rows;
+			const size_t						   first = std::min(anchor_index, target_index);
+			const size_t						   last	 = std::max(anchor_index, target_index);
+
+			for (size_t i = first; i <= last; ++i)
 			{
-				selection.resize(0);
-				selection.push_back(entity);
-				anchor = entity;
+				if (rows[i].type == editor_outliner_item_type_e::entity)
+				{
+					if (std::find(next_entities.begin(), next_entities.end(), rows[i].entity) == next_entities.end())
+						next_entities.push_back(rows[i].entity);
+				}
+				else if (std::find(next_folders.begin(), next_folders.end(), rows[i].folder_handle) == next_folders.end())
+					next_folders.push_back(rows[i].folder_handle);
 			}
 		}
 		else if (incremental_select)
 		{
-			auto it = std::find(selection.begin(), selection.end(), entity);
-			if (it != selection.end())
-				selection.erase(it);
+			if (type == editor_outliner_item_type_e::entity)
+			{
+				auto it = std::find(next_entities.begin(), next_entities.end(), entity);
+
+				if (it != next_entities.end())
+					next_entities.erase(it);
+				else
+					next_entities.push_back(entity);
+			}
 			else
-				selection.push_back(entity);
-			anchor = entity;
+			{
+				auto it = std::find(next_folders.begin(), next_folders.end(), folder);
+
+				if (it != next_folders.end())
+					next_folders.erase(it);
+				else
+					next_folders.push_back(folder);
+			}
+
+			_selection_anchor_type	 = type;
+			_selection_anchor_entity = type == editor_outliner_item_type_e::entity ? entity : NULL_ENTITY_ID;
+			_selection_anchor_folder = type == editor_outliner_item_type_e::folder ? folder : editor_world_folder_handle_t{};
 		}
 		else
 		{
-			selection.resize(0);
-			selection.push_back(entity);
-			anchor = entity;
+			next_entities.resize(0);
+			next_folders.resize(0);
+
+			if (type == editor_outliner_item_type_e::entity)
+				next_entities.push_back(entity);
+			else
+				next_folders.push_back(folder);
+
+			_selection_anchor_type	 = type;
+			_selection_anchor_entity = type == editor_outliner_item_type_e::entity ? entity : NULL_ENTITY_ID;
+			_selection_anchor_folder = type == editor_outliner_item_type_e::folder ? folder : editor_world_folder_handle_t{};
 		}
 
-		controller.issue_entity_selection({.data = selection.data(), .size = selection.size()}, selection.empty() ? NULL_ENTITY_ID : anchor);
+		_selected_folders.resize(0);
+		_selected_folders.reserve(next_folders.size());
+
+		for (editor_world_folder_handle_t selected_folder : next_folders)
+			_selected_folders.push_back(selected_folder);
+
+		entity_id_t entity_anchor = NULL_ENTITY_ID;
+
+		if (!next_entities.empty())
+		{
+			if (type == editor_outliner_item_type_e::entity && std::find(next_entities.begin(), next_entities.end(), entity) != next_entities.end())
+				entity_anchor = entity;
+			else if (controller.get_entity_anchor() != NULL_ENTITY_ID && std::find(next_entities.begin(), next_entities.end(), controller.get_entity_anchor()) != next_entities.end())
+				entity_anchor = controller.get_entity_anchor();
+			else
+				entity_anchor = next_entities.back();
+		}
+
+		_updating_selection = true;
+		controller.issue_entity_selection({.data = next_entities.data(), .size = next_entities.size()}, entity_anchor);
+		_updating_selection = false;
 	}
 
-	void editor_widget_outliner_t::select_all_visible_entities()
+	void editor_widget_outliner_t::clear_selection()
 	{
-		frame_vector_t<entity_id_t> selection;
+		if (_edit_world.is_null())
+			return;
+
+		_selected_folders.resize(0);
+		_selection_anchor_type	 = editor_outliner_item_type_e::entity;
+		_selection_anchor_entity = NULL_ENTITY_ID;
+		_selection_anchor_folder = {};
+
+		editor_world_edit_context_t& controller = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
+		_updating_selection						= true;
+		controller.issue_entity_selection({}, NULL_ENTITY_ID);
+		_updating_selection = false;
+	}
+
+	void editor_widget_outliner_t::select_all_visible_items()
+	{
+		frame_vector_t<entity_id_t> selection = {};
 		selection.reserve(_visible_entity_count);
+		_selected_folders.resize(0);
+
 		const vector_t<editor_outliner_row_t>& rows = _outliner_rows;
+
 		for (u32 i = 0; i < _visible_entity_count && i < rows.size(); ++i)
 		{
 			if (rows[i].type == editor_outliner_item_type_e::entity)
 				selection.push_back(rows[i].entity);
+			else
+				_selected_folders.push_back(rows[i].folder_handle);
 		}
-		editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context().issue_entity_selection({.data = selection.data(), .size = selection.size()}, selection.empty() ? NULL_ENTITY_ID : selection.back());
+
+		if (_visible_entity_count > 0 && _visible_entity_count <= rows.size())
+		{
+			const editor_outliner_row_t& last_row = rows[_visible_entity_count - 1];
+			_selection_anchor_type				  = last_row.type;
+			_selection_anchor_entity			  = last_row.type == editor_outliner_item_type_e::entity ? last_row.entity : NULL_ENTITY_ID;
+			_selection_anchor_folder			  = last_row.type == editor_outliner_item_type_e::folder ? last_row.folder_handle : editor_world_folder_handle_t{};
+		}
+		else
+		{
+			_selection_anchor_type	 = editor_outliner_item_type_e::entity;
+			_selection_anchor_entity = NULL_ENTITY_ID;
+			_selection_anchor_folder = {};
+		}
+
+		editor_world_edit_context_t& controller = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
+		_updating_selection						= true;
+		controller.issue_entity_selection({.data = selection.data(), .size = selection.size()}, selection.empty() ? NULL_ENTITY_ID : selection.back());
+		_updating_selection = false;
 	}
 
 	void editor_widget_outliner_t::append_selected_root_entities(frame_vector_t<entity_id_t>& out_entities) const
@@ -109,6 +193,32 @@ namespace sfg
 		const span_t<const entity_id_t> selected	 = editor_world->get_edit_context().get_selected_entities();
 		out_entities.resize(selected.size);
 		out_entities.resize(editor_world->get_edit_context().collect_selected_mutable_root_entities(editor_world->get_world(), {.data = out_entities.data(), .size = out_entities.size()}));
+	}
+
+	void editor_widget_outliner_t::append_selected_root_folders(frame_vector_t<editor_world_folder_handle_t>& out_folders) const
+	{
+		const editor_world_edit_context_t& metadata = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
+		out_folders.reserve(_selected_folders.size());
+
+		for (editor_world_folder_handle_t folder : _selected_folders)
+		{
+			if (!metadata.is_folder_valid(folder))
+				continue;
+
+			bool has_selected_parent = false;
+
+			for (editor_world_folder_handle_t parent = metadata.get_folder(folder).parent_handle; !parent.is_null(); parent = metadata.get_folder(parent).parent_handle)
+			{
+				if (std::find(_selected_folders.begin(), _selected_folders.end(), parent) != _selected_folders.end())
+				{
+					has_selected_parent = true;
+					break;
+				}
+			}
+
+			if (!has_selected_parent)
+				out_folders.push_back(folder);
+		}
 	}
 
 	void editor_widget_outliner_t::collect_payload_entities(entity_id_t entity)
@@ -135,12 +245,31 @@ namespace sfg
 			_payload_entities.push_back({.world = _edit_world, .entity = entity});
 	}
 
-	void editor_widget_outliner_t::prune_entity_selection()
+	void editor_widget_outliner_t::prune_selection()
 	{
 		editor_world_edit_context_t&	controller = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
 		const span_t<const entity_id_t> selected   = controller.get_selected_entities();
-		frame_vector_t<entity_id_t>		selection;
+
+		frame_vector_t<editor_world_folder_handle_t> valid_folders = {};
+		valid_folders.reserve(_selected_folders.size());
+
+		for (editor_world_folder_handle_t folder : _selected_folders)
+		{
+			if (controller.is_folder_valid(folder))
+				valid_folders.push_back(folder);
+		}
+
+		_selected_folders.resize(0);
+
+		for (editor_world_folder_handle_t folder : valid_folders)
+			_selected_folders.push_back(folder);
+
+		if (!_selection_anchor_folder.is_null() && !controller.is_folder_valid(_selection_anchor_folder))
+			_selection_anchor_folder = _selected_folders.empty() ? editor_world_folder_handle_t{} : _selected_folders.back();
+
+		frame_vector_t<entity_id_t> selection = {};
 		selection.reserve(selected.size);
+
 		for (size_t i = 0; i < selected.size; ++i)
 		{
 			if (find_outliner_item(selected.data[i]) != nullptr)
@@ -148,16 +277,24 @@ namespace sfg
 		}
 
 		entity_id_t anchor = controller.get_entity_anchor();
+
 		if (anchor != NULL_ENTITY_ID && std::find(selection.begin(), selection.end(), anchor) == selection.end())
 			anchor = selection.empty() ? NULL_ENTITY_ID : selection.back();
 
+		if (_selection_anchor_type == editor_outliner_item_type_e::entity && _selection_anchor_entity != NULL_ENTITY_ID && std::find(selection.begin(), selection.end(), _selection_anchor_entity) == selection.end())
+			_selection_anchor_entity = anchor;
+
 		bool same_selection = selected.size == selection.size();
+
 		for (size_t i = 0; same_selection && i < selected.size; ++i)
 			same_selection = selected.data[i] == selection[i];
+
 		if (same_selection && controller.get_entity_anchor() == anchor)
 			return;
 
+		_updating_selection = true;
 		controller.apply_entity_selection({.data = selection.data(), .size = selection.size()}, anchor);
+		_updating_selection = false;
 	}
 
 	void editor_widget_outliner_t::show_entity(entity_guid_t guid)
@@ -179,7 +316,7 @@ namespace sfg
 
 		reveal_entity(entity);
 		refresh_entities();
-		select_entity_row(entity, false, false);
+		select_row(editor_outliner_item_type_e::entity, entity, {}, false, false);
 
 		const size_t entity_index = find_visible_entity_index(entity);
 		if (entity_index == SIZE_MAX)

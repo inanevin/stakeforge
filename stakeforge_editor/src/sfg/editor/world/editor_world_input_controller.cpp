@@ -340,9 +340,50 @@ namespace sfg
 		hide(_world->get_edit_context().get_selected_entities());
 	}
 
-	void editor_world_input_controller_t::hide(entity_id_t entity)
+	void editor_world_input_controller_t::toggle_entity_enabled(entity_id_t entity, bool recurse_children)
 	{
-		hide({.data = &entity, .size = 1});
+		world_t&					 world	 = _world->get_world();
+		editor_world_edit_context_t& context = _world->get_edit_context();
+
+		if (!context.is_entity_mutation_allowed(world, entity))
+			return;
+
+		world.set_entity_enabled(entity, !world.is_entity_enabled(entity), recurse_children);
+		++_visibility_generation;
+	}
+
+	void editor_world_input_controller_t::toggle_folder_enabled(editor_world_folder_handle_t folder)
+	{
+		editor_world_edit_context_t& context = _world->get_edit_context();
+		world_t&					 world	 = _world->get_world();
+
+		SFG_ASSERT(context.is_folder_valid(folder));
+
+		const bool target_disabled = !context.get_folder(folder).disabled;
+		const bool target_enabled  = !target_disabled;
+
+		vector_t<editor_world_folder_handle_t> folder_handles = {};
+		context.collect_folder_tree(folder, folder_handles);
+
+		for (editor_world_folder_handle_t folder_handle : folder_handles)
+		{
+			context.set_folder_disabled(folder_handle, target_disabled);
+
+			for (entity_guid_t guid : context.get_folder(folder_handle).entity_guids)
+			{
+				const entity_id_t entity = world.find_by_guid(guid);
+
+				if (entity == NULL_ENTITY_ID || !world.is_alive(entity))
+					continue;
+
+				if (!context.is_entity_mutation_allowed(world, entity))
+					continue;
+
+				world.set_entity_enabled(entity, target_enabled, true);
+			}
+		}
+
+		++_visibility_generation;
 	}
 
 	void editor_world_input_controller_t::toggle_show_alone()
@@ -617,19 +658,13 @@ namespace sfg
 
 		world_t&					 world			  = _world->get_world();
 		editor_world_edit_context_t& context		  = _world->get_edit_context();
-		ecs_component_table_t&		 disabled_table	  = world.get_component_table(type_id_t<component_disabled_t>::value);
 		frame_vector_t<entity_id_t>	 mutable_entities = {};
 
 		mutable_entities.resize(entities.size);
 		mutable_entities.resize(context.collect_mutable_entities(world, entities, {.data = mutable_entities.data(), .size = mutable_entities.size()}));
 
 		for (const entity_id_t entity : mutable_entities)
-		{
-			if (disabled_table.has(entity))
-				disabled_table.remove(entity);
-			else
-				disabled_table.add(entity);
-		}
+			world.set_entity_enabled(entity, !world.is_entity_enabled(entity), false);
 
 		if (!mutable_entities.empty())
 			++_visibility_generation;

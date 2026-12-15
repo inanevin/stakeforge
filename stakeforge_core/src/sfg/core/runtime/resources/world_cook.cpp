@@ -486,6 +486,12 @@ namespace sfg
 				}
 			}
 
+			for (const read_entity_t& read_entity : read_entities)
+			{
+				if (read_entity.header.prefab != NULL_RESOURCE_HANDLE && !world.is_entity_enabled(read_entity.entity))
+					world.set_entity_enabled(read_entity.entity, false, true);
+			}
+
 			load.complete = true;
 
 			return read_entities[0].entity;
