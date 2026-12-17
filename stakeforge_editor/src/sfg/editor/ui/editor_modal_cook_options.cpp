@@ -39,9 +39,9 @@ namespace sfg
 		tree.attach(parent, _root);
 
 		ui::layout_in_t& root_in = tree.in(_root);
-		root_in.size_mode_x		 = ui::axis_mode_e::fixed;
+		root_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
 		root_in.size_mode_y		 = ui::axis_mode_e::sum_children;
-		root_in.size_value.x	 = theme.item_width * 4.0f;
+		root_in.size_value.x	 = 1.0f;
 		root_in.flow			 = ui::flow_e::column;
 		root_in.child_spacing	 = theme.item_spacing;
 

@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/ui/panels/editor_panel_world.hpp"
+#include "editor/editor_surface_controller.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include <sfg/core/io/assert.hpp>
@@ -38,6 +39,9 @@ namespace sfg
 		editor_panel_t::init(ui, parent);
 		_world_view.init(ui, _root);
 
+		_panel_visible	   = false;
+		_surface_minimized = editor_surface_controller_t::get().get_surface_by_ui(ui).is_minimized;
+
 		editor_world_controller_t& worlds = editor_world_controller_t::get();
 		_world_view.set_edit_world(worlds.get_main_world_handle());
 		set_panel_name(worlds.get_main_world_handle().is_null() ? "" : worlds.get_main_world_name());
@@ -46,8 +50,18 @@ namespace sfg
 
 	void editor_panel_world_t::uninit()
 	{
+		_panel_visible	   = false;
+		_surface_minimized = false;
+		editor_world_controller_t::get().set_main_world_render_enabled(false);
 		_world_view.uninit();
 		editor_panel_t::uninit();
+	}
+
+	void editor_panel_world_t::make_visible(bool visible)
+	{
+		editor_panel_t::make_visible(visible);
+		_panel_visible = visible;
+		editor_world_controller_t::get().set_main_world_render_enabled(_panel_visible && !_surface_minimized);
 	}
 
 	void editor_panel_world_t::set_edit_world(editor_world_handle_t world)
@@ -68,5 +82,14 @@ namespace sfg
 
 		_world_dirty = dirty;
 		refresh_title(_panel_name.c_str(), nullptr, _world_dirty);
+	}
+
+	void editor_panel_world_t::set_surface_minimized(bool minimized)
+	{
+		if (_surface_minimized == minimized)
+			return;
+
+		_surface_minimized = minimized;
+		editor_world_controller_t::get().set_main_world_render_enabled(_panel_visible && !_surface_minimized);
 	}
 }

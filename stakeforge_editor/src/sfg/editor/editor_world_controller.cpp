@@ -23,9 +23,10 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_world_controller.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_app.hpp"
-#include "editor/editor_surface_controller.hpp"
 #include "editor/editor_command_system.hpp"
+#include "editor/editor_notification_controller.hpp"
 #include "editor/editor_project.hpp"
+#include "editor/editor_surface_controller.hpp"
 #include "editor/ui/editor_modal_controller.hpp"
 #include "editor/ui/panels/editor_panel_entities.hpp"
 #include "editor/ui/panels/editor_panel_world.hpp"
@@ -43,8 +44,9 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
-#include <sfg/core/platform/time.hpp>
+#include <sfg/core/platform/common_window.hpp>
 #include <sfg/core/platform/process.hpp>
+#include <sfg/core/platform/time.hpp>
 #include <sfg/core/runtime/physics/physics_world.hpp>
 #include <sfg/core/runtime/engine/engine_threads.hpp>
 #include <sfg/core/runtime/resources/world_cook.hpp>
@@ -66,6 +68,9 @@ namespace sfg
 		s_instance = this;
 
 		_worlds.reserve(8);
+		_pending_discard_action	  = {};
+		_pending_show_world_panel = false;
+		_main_world_render_enabled.store(false, std::memory_order_relaxed);
 
 		_asset_action_listener = editor_asset_manager_t::get().get_operations().add_action_listener(on_assets_action, this);
 		_command_listener	   = editor_command_system_t::get().add_listener(on_command_system_event, this);
@@ -173,8 +178,11 @@ namespace sfg
 		_main_world					   = {};
 		_main_world_asset_guid		   = NULL_SID;
 		_pending_main_world_asset_guid = NULL_SID;
+		_pending_discard_action		   = {};
 		_main_world_name.resize(0);
-		_main_world_dirty = false;
+		_main_world_render_enabled.store(false, std::memory_order_release);
+		_main_world_dirty		  = false;
+		_pending_show_world_panel = false;
 	}
 
 	void editor_world_controller_t::apply_plugin_type_schema(const plugin_type_schema_t& previous, const plugin_type_schema_t& current, const plugin_type_schema_delta_t& delta)
@@ -207,7 +215,7 @@ namespace sfg
 
 	void editor_world_controller_t::collect_timings(u8 frame_index)
 	{
-		if (_main_world.is_null())
+		if (_main_world.is_null() || !_main_world_render_enabled.load(std::memory_order_acquire))
 			return;
 
 		_worlds.get(_main_world)->get_world_renderer().collect_timings(frame_index);
@@ -222,10 +230,21 @@ namespace sfg
 		if (_worlds.empty())
 			return false;
 
-		for (editor_world_t* world : _worlds)
-			world->get_world_renderer().acquire_snapshot();
+		const bool render_main = _main_world_render_enabled.load(std::memory_order_acquire);
+		bool	   acquired	   = false;
 
-		return true;
+		for (auto it = _worlds.begin_handle(); it != _worlds.end_handle(); ++it)
+		{
+			const editor_world_handle_t handle = *it;
+
+			if (handle == _main_world && !render_main)
+				continue;
+
+			_worlds.get(handle)->get_world_renderer().acquire_snapshot();
+			acquired = true;
+		}
+
+		return acquired;
 	}
 
 	bool editor_world_controller_t::render_worlds(gfx_handle_t queue, gfx_handle_t signal, u64 signal_value, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
@@ -237,13 +256,25 @@ namespace sfg
 		if (_worlds.empty())
 			return false;
 
-		const i64 now_us = time_t::get_cpu_microseconds();
+		const bool render_main = _main_world_render_enabled.load(std::memory_order_acquire);
+		const i64  now_us	   = time_t::get_cpu_microseconds();
+		bool	   rendered	   = false;
 
-		for (editor_world_t* world : _worlds)
+		for (auto it = _worlds.begin_handle(); it != _worlds.end_handle(); ++it)
 		{
-			const f32 alpha = world->get_world_renderer().get_render_snapshot_timing().calculate_alpha(now_us);
+			const editor_world_handle_t handle = *it;
+
+			if (handle == _main_world && !render_main)
+				continue;
+
+			editor_world_t* const world = _worlds.get(handle);
+			const f32			  alpha = world->get_world_renderer().get_render_snapshot_timing().calculate_alpha(now_us);
 			world->render(alpha, frame_index, global_cbv_index, global_layout);
+			rendered = true;
 		}
+
+		if (!rendered)
+			return false;
 
 		gfx_backend& backend = gfx_backend::get();
 
@@ -299,6 +330,8 @@ namespace sfg
 		else
 			_accumulator_us = 0;
 
+		const bool render_main = _main_world_render_enabled.load(std::memory_order_relaxed);
+
 		for (auto it = _worlds.begin_handle(); it != _worlds.end_handle(); ++it)
 		{
 			const editor_world_handle_t handle			  = *it;
@@ -316,8 +349,12 @@ namespace sfg
 			world_t& world = editor_world->get_world();
 
 			world.update();
-			editor_world->draw_debug();
-			world.get_debug_draw().debug_draw_missing_resources(world);
+
+			if (handle != _main_world || render_main)
+			{
+				editor_world->draw_debug();
+				world.get_debug_draw().debug_draw_missing_resources(world);
+			}
 		}
 
 		resource_manager_t::get().flush_material_updates();
@@ -326,11 +363,16 @@ namespace sfg
 			.last_fixed_step_us = now - _accumulator_us,
 			.fixed_step_us		= fixed_us,
 		};
+
 		for (auto it = _worlds.begin_handle(); it != _worlds.end_handle(); ++it)
 		{
-			const editor_world_handle_t handle			  = *it;
-			editor_world_t* const		editor_world	  = _worlds.get(handle);
-			const bool					main_world_paused = handle == _main_world && _play_session.is_paused();
+			const editor_world_handle_t handle = *it;
+
+			if (handle == _main_world && !render_main)
+				continue;
+
+			editor_world_t* const editor_world		= _worlds.get(handle);
+			const bool			  main_world_paused = handle == _main_world && _play_session.is_paused();
 			editor_world->produce_snapshot(main_world_paused ? world_renderer_snapshot_timing_t{} : timing);
 		}
 
@@ -366,26 +408,81 @@ namespace sfg
 		}
 	}
 
-	bool editor_world_controller_t::load_main_world(sid_t asset_guid)
+	bool editor_world_controller_t::load_main_world(sid_t asset_guid, bool show_world_panel)
 	{
 		if (_play_session.is_playing() || _play_session.is_play_requested())
 			return false;
 
-		if (!_main_world.is_null() && _main_world_dirty)
+		if (asset_guid != NULL_SID && !_main_world.is_null() && asset_guid == _main_world_asset_guid)
 		{
-			_pending_main_world_asset_guid = asset_guid;
+			if (show_world_panel)
+				editor_surface_controller_t::get().show_panel(EDITOR_PANEL_TYPE_WORLD);
 
-			editor_modal_button_desc_t buttons[] = {
-				{.text = "Cancel", .callback = on_cancel_dirty_world_modal, .user_data = this, .style = editor_widget_button_style_e::normal},
-				{.text = "Don't Save", .callback = on_dont_save_dirty_world_modal, .user_data = this, .style = editor_widget_button_style_e::normal},
-				{.text = "Save", .callback = on_save_dirty_world_modal, .user_data = this, .style = editor_widget_button_style_e::accent_subtle},
-			};
-
-			editor_surface_controller_t::get().get_main_surface().modal_controller->request_modal("Save World", "Would you like to save the current world.", buttons, static_cast<u16>(sizeof(buttons) / sizeof(buttons[0])), editor_modal_severity_e::warning);
 			return true;
 		}
 
-		return load_main_world_now(asset_guid, editor_surface_controller_t::get().get_main_surface().swapchain_size);
+		if (_pending_discard_action.active)
+		{
+			process::bring_to_front(editor_surface_controller_t::get().get_main_surface().runtime->window_handle);
+			return false;
+		}
+
+		if (!_main_world.is_null() && _main_world_dirty)
+		{
+			_pending_main_world_asset_guid = asset_guid;
+			_pending_show_world_panel	   = show_world_panel;
+			confirm_main_world_discard(on_confirm_load_main_world, this, on_cancel_load_main_world);
+			return true;
+		}
+
+		const bool loaded = load_main_world_now(asset_guid, editor_surface_controller_t::get().get_main_surface().swapchain_size);
+
+		if (loaded && show_world_panel)
+			editor_surface_controller_t::get().show_panel(EDITOR_PANEL_TYPE_WORLD);
+
+		return loaded;
+	}
+
+	bool editor_world_controller_t::confirm_main_world_discard(editor_world_discard_confirm_fn on_proceed, void* user_data, editor_world_discard_confirm_fn on_cancel)
+	{
+		SFG_ASSERT(on_proceed != nullptr);
+
+		if (_pending_discard_action.active)
+		{
+			process::bring_to_front(editor_surface_controller_t::get().get_main_surface().runtime->window_handle);
+			return false;
+		}
+
+		if (_play_session.is_playing() || _play_session.is_play_requested())
+			_play_session.stop();
+
+		if (_main_world.is_null() || !_main_world_dirty)
+		{
+			on_proceed(user_data);
+			return true;
+		}
+
+		_pending_discard_action = {
+			.on_proceed = on_proceed,
+			.on_cancel	= on_cancel,
+			.user_data	= user_data,
+			.active		= true,
+		};
+
+		const char* world_name	 = _main_world_name.empty() ? "unnamed" : _main_world_name.c_str();
+		char		message[256] = {};
+		std::snprintf(message, sizeof(message), "Save changes to '%s' before continuing?", world_name);
+
+		editor_modal_button_desc_t buttons[] = {
+			{.text = "Cancel", .callback = on_cancel_dirty_world_modal, .user_data = this, .style = editor_widget_button_style_e::normal},
+			{.text = "Don't Save", .callback = on_dont_save_dirty_world_modal, .user_data = this, .style = editor_widget_button_style_e::normal},
+			{.text = "Save", .callback = on_save_dirty_world_modal, .user_data = this, .style = editor_widget_button_style_e::accent_subtle},
+		};
+
+		editor_surface_t& main_surface = editor_surface_controller_t::get().get_main_surface();
+		process::bring_to_front(main_surface.runtime->window_handle);
+		main_surface.modal_controller->request_modal("Save World", message, buttons, static_cast<u16>(sizeof(buttons) / sizeof(buttons[0])), editor_modal_severity_e::warning);
+		return false;
 	}
 
 	bool editor_world_controller_t::load_main_world_now(sid_t asset_guid, vec2u16_t render_resolution)
@@ -502,6 +599,7 @@ namespace sfg
 				if (!operations.save_embedded_source(_main_world_asset_guid, serialized_world))
 				{
 					SFG_ERR("failed to save world asset {0}", _main_world_asset_guid);
+					editor_notification_controller_t::get().push_log_notification({.message = "Failed to save world.", .severity = editor_notification_severity_e::error});
 					return false;
 				}
 
@@ -528,6 +626,7 @@ namespace sfg
 				if (assets_path.empty() || asset_path.size() <= assets_path.size() || asset_path.compare(0, assets_path.size(), assets_path) != 0)
 				{
 					SFG_ERR("world save path is outside project assets directory {0}", asset_path.c_str());
+					editor_notification_controller_t::get().push_log_notification({.message = "World must be saved inside the project assets directory.", .severity = editor_notification_severity_e::error});
 					return false;
 				}
 
@@ -563,6 +662,7 @@ namespace sfg
 				if (!operations.create_asset(create_desc, &saved_guid) || saved_guid == NULL_SID)
 				{
 					SFG_ERR("failed to save world asset {0}", asset_path.c_str());
+					editor_notification_controller_t::get().push_log_notification({.message = "Failed to save world.", .severity = editor_notification_severity_e::error});
 					return false;
 				}
 			}
@@ -572,15 +672,23 @@ namespace sfg
 			_main_world_asset_guid = saved_guid;
 			set_main_world_dirty(false);
 
+			if (editor_panel_t* panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD))
+				static_cast<editor_panel_world_t*>(panel)->set_panel_name(_main_world_name.c_str());
+
 			editor_project_t& project		 = editor_project_t::get();
 			project.settings.last_world_guid = saved_guid;
 			project.save(project._runtime.path.c_str());
+
+			char message[256] = {};
+			std::snprintf(message, sizeof(message), "Saved world '%s'.", _main_world_name.c_str());
+			editor_notification_controller_t::get().push_log_notification({.message = message, .severity = editor_notification_severity_e::success});
 
 			return true;
 		}
 		catch (const nlohmann::json::exception& error)
 		{
 			SFG_ERR("failed to serialize world asset: {0}", error.what());
+			editor_notification_controller_t::get().push_log_notification({.message = "Failed to serialize world.", .severity = editor_notification_severity_e::error});
 			return false;
 		}
 	}
@@ -623,30 +731,62 @@ namespace sfg
 			set_main_world_dirty(true);
 	}
 
+	void editor_world_controller_t::set_main_world_render_enabled(bool enabled)
+	{
+		_main_world_render_enabled.store(enabled, std::memory_order_release);
+	}
+
 	void editor_world_controller_t::on_save_dirty_world_modal(void* user_data)
 	{
-		editor_world_controller_t& controller = *static_cast<editor_world_controller_t*>(user_data);
-		const sid_t				   asset_guid = controller._pending_main_world_asset_guid;
-
-		controller._pending_main_world_asset_guid = NULL_SID;
+		editor_world_controller_t&	   controller = *static_cast<editor_world_controller_t*>(user_data);
+		const pending_discard_action_t action	  = controller._pending_discard_action;
+		controller._pending_discard_action		  = {};
 
 		if (controller.save_main_world())
-			controller.load_main_world_now(asset_guid, editor_surface_controller_t::get().get_main_surface().swapchain_size);
+			action.on_proceed(action.user_data);
+		else if (action.on_cancel != nullptr)
+			action.on_cancel(action.user_data);
 	}
 
 	void editor_world_controller_t::on_dont_save_dirty_world_modal(void* user_data)
 	{
-		editor_world_controller_t& controller = *static_cast<editor_world_controller_t*>(user_data);
-		const sid_t				   asset_guid = controller._pending_main_world_asset_guid;
+		editor_world_controller_t&	   controller = *static_cast<editor_world_controller_t*>(user_data);
+		const pending_discard_action_t action	  = controller._pending_discard_action;
+		controller._pending_discard_action		  = {};
 
-		controller._pending_main_world_asset_guid = NULL_SID;
-
-		controller.load_main_world_now(asset_guid, editor_surface_controller_t::get().get_main_surface().swapchain_size);
+		action.on_proceed(action.user_data);
 	}
 
 	void editor_world_controller_t::on_cancel_dirty_world_modal(void* user_data)
 	{
-		static_cast<editor_world_controller_t*>(user_data)->_pending_main_world_asset_guid = NULL_SID;
+		editor_world_controller_t&	   controller = *static_cast<editor_world_controller_t*>(user_data);
+		const pending_discard_action_t action	  = controller._pending_discard_action;
+		controller._pending_discard_action		  = {};
+
+		if (action.on_cancel != nullptr)
+			action.on_cancel(action.user_data);
+	}
+
+	void editor_world_controller_t::on_confirm_load_main_world(void* user_data)
+	{
+		editor_world_controller_t& controller		= *static_cast<editor_world_controller_t*>(user_data);
+		const sid_t				   asset_guid		= controller._pending_main_world_asset_guid;
+		const bool				   show_world_panel = controller._pending_show_world_panel;
+
+		controller._pending_main_world_asset_guid = NULL_SID;
+		controller._pending_show_world_panel	  = false;
+
+		const bool loaded = controller.load_main_world_now(asset_guid, editor_surface_controller_t::get().get_main_surface().swapchain_size);
+
+		if (loaded && show_world_panel)
+			editor_surface_controller_t::get().show_panel(EDITOR_PANEL_TYPE_WORLD);
+	}
+
+	void editor_world_controller_t::on_cancel_load_main_world(void* user_data)
+	{
+		editor_world_controller_t& controller	  = *static_cast<editor_world_controller_t*>(user_data);
+		controller._pending_main_world_asset_guid = NULL_SID;
+		controller._pending_show_world_panel	  = false;
 	}
 
 	void editor_world_controller_t::on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_guids, void* user_data)
@@ -671,6 +811,45 @@ namespace sfg
 				for (editor_world_t* editor_world : controller._worlds)
 					editor_world->get_world().get_canvas_controller().respawn_widget(asset_guid);
 			}
+
+			return;
+		}
+
+		if (action == editor_asset_action_e::moved)
+		{
+			if (controller._main_world.is_null() || controller._main_world_asset_guid == NULL_SID)
+				return;
+
+			bool main_world_moved = false;
+
+			for (size_t i = 0; i < asset_guids.size; ++i)
+			{
+				if (asset_guids.data[i] == controller._main_world_asset_guid)
+				{
+					main_world_moved = true;
+					break;
+				}
+			}
+
+			if (!main_world_moved)
+				return;
+
+			const editor_asset_t* asset = asset_manager.find_asset(controller._main_world_asset_guid);
+
+			if (asset == nullptr)
+				return;
+
+			const string_t asset_name = !asset->runtime.relative_path.empty() ? file_system_t::get_filename_from_path(asset->runtime.relative_path) : "unnamed";
+			const char*	   new_name	  = !asset_name.empty() ? asset_name.c_str() : "unnamed";
+
+			if (controller._main_world_name == new_name)
+				return;
+
+			controller._main_world_name = new_name;
+			controller._worlds.get(controller._main_world)->get_world().set_world_name(TO_SID(controller._main_world_name));
+
+			if (editor_panel_t* panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD))
+				static_cast<editor_panel_world_t*>(panel)->set_panel_name(controller._main_world_name.c_str());
 
 			return;
 		}
@@ -704,6 +883,9 @@ namespace sfg
 	{
 		editor_world_controller_t& controller = *static_cast<editor_world_controller_t*>(user_data);
 
+		if (controller._play_session.is_playing() || command.world != controller._main_world)
+			return;
+
 		switch (command.type)
 		{
 		case editor_command_type_e::entity_create:
@@ -724,6 +906,7 @@ namespace sfg
 		case editor_command_type_e::world_edit_context_color_folder:
 		case editor_command_type_e::world_edit_context_assign_folder:
 		case editor_command_type_e::world_edit_context_assign_folder_parent:
+		case editor_command_type_e::world_edit_context_delete_folder:
 			controller.set_main_world_dirty(true);
 			break;
 		default:

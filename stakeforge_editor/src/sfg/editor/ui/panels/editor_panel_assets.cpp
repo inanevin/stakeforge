@@ -3054,7 +3054,7 @@ namespace sfg
 		}
 		else if (asset->descriptor == "world"_hs)
 		{
-			editor_world_controller_t::get().load_main_world(asset->guid);
+			editor_world_controller_t::get().load_main_world(asset->guid, true);
 		}
 		else if (asset->descriptor == "skeleton"_hs)
 		{

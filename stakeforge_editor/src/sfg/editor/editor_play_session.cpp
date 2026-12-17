@@ -199,6 +199,8 @@ namespace sfg
 
 		if (!restored)
 			SFG_ERR("failed to restore world snapshot");
+		else
+			world.set_world_name(worlds._main_world_asset_guid == NULL_SID ? NULL_SID : TO_SID(worlds._main_world_name));
 
 		editor_command_system_t::get().end_play_history();
 
@@ -410,15 +412,17 @@ namespace sfg
 		if (!is_playing())
 			return;
 
-		editor_world_controller_t& worlds	 = editor_world_controller_t::get();
-		world_t&				   world	 = worlds.get_editor_world(_world)->get_world();
-		const sid_t				   name_hash = world.consume_requested_level_load();
+		editor_world_controller_t& worlds		= editor_world_controller_t::get();
+		editor_world_t&			   editor_world = *worlds.get_editor_world(_world);
+		world_t&				   world		= editor_world.get_world();
+		const sid_t				   name_hash	= world.consume_requested_level_load();
 
 		if (name_hash == NULL_SID)
 			return;
 
 		const editor_asset_manager_t& asset_manager = editor_asset_manager_t::get();
-		sid_t						  asset_guid	= NULL_SID;
+		const editor_asset_t*		  matched_asset = nullptr;
+		string_t					  matched_name	= {};
 
 		for (const auto& [candidate_guid, asset] : asset_manager.get_assets())
 		{
@@ -430,28 +434,120 @@ namespace sfg
 			if (TO_SID(world_name) != name_hash)
 				continue;
 
-			if (asset_guid != NULL_SID)
+			if (matched_asset != nullptr)
 			{
 				SFG_ERR("multiple world assets have the requested name hash {0}", name_hash);
 				return;
 			}
 
-			asset_guid = candidate_guid;
+			matched_asset = &asset;
+			matched_name  = world_name;
 		}
 
-		if (asset_guid == NULL_SID)
+		if (matched_asset == nullptr)
 		{
 			SFG_ERR("requested world name was not found: {0}", name_hash);
 			return;
 		}
 
-		stop();
-
-		if (!worlds.load_main_world_now(asset_guid, editor_surface_controller_t::get().get_main_surface().swapchain_size))
+		if (matched_asset->embedded_source.empty())
+		{
+			SFG_ERR("requested world asset has an empty embedded source: {0}", matched_name.c_str());
 			return;
+		}
 
-		request_play(true);
-		apply_requests();
+		const nlohmann::json embedded_source = nlohmann::json::parse(matched_asset->embedded_source, nullptr, false);
+
+		if (embedded_source.is_discarded() || !embedded_source.is_object())
+		{
+			SFG_ERR("failed to parse requested world asset: {0}", matched_name.c_str());
+			return;
+		}
+
+		editor_app_t::get().stop_render();
+		SFG_ASSERT(!SFG_IS_RENDER_RUNNING());
+
+		editor_panel_inspector_t*					inspector		= static_cast<editor_panel_inspector_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_INSPECTOR));
+		const editor_panel_inspector_reload_state_t inspector_state = inspector != nullptr ? inspector->begin_world_reload() : editor_panel_inspector_reload_state_t{};
+
+		editor_surface_controller_t::get().get_input_router().release_game_input();
+		editor_world.reset_input();
+		editor_world.get_edit_context().apply_entity_selection({}, NULL_ENTITY_ID);
+
+		nlohmann::json camera = nlohmann::json::object();
+		editor_world.serialize_camera(camera);
+
+		world.end_play();
+		world.reset_world_state();
+		editor_world.recreate_camera_entity();
+
+		bool loaded = false;
+
+		try
+		{
+			loaded = world_cooker_t::world_from_json(world, embedded_source);
+		}
+		catch (const nlohmann::json::exception& error)
+		{
+			SFG_ERR("failed to deserialize requested world asset {0}: {1}", matched_name.c_str(), error.what());
+			loaded = false;
+		}
+
+		if (!loaded)
+		{
+			SFG_ERR("failed to load requested world asset {0}; stopping play", matched_name.c_str());
+
+			_requested_state = editor_play_state_e::not_playing;
+			_pause_requested = false;
+			_step_requested	 = false;
+			_state			 = editor_play_state_e::not_playing;
+			_paused			 = false;
+
+			editor_world.update_camera_control();
+			const bool restored = restore_snapshot(editor_world);
+
+			if (restored)
+				world.set_world_name(worlds._main_world_asset_guid == NULL_SID ? NULL_SID : TO_SID(worlds._main_world_name));
+
+			editor_command_system_t::get().end_play_history();
+			resource_manager_t::get().flush_material_updates();
+			world.update();
+			editor_world.produce_snapshot({});
+			editor_surface_controller_t::get().get_input_router().reset_game_cursor();
+
+			worlds.set_main_world_dirty(_saved_world_dirty || !restored);
+			_saved_world_dirty = false;
+			_world			   = {};
+
+			refresh_panels();
+
+			if (inspector != nullptr)
+				inspector->end_world_reload(inspector_state, false);
+
+			return;
+		}
+
+		world.set_world_name(TO_SID(matched_name));
+		editor_world.deserialize_camera(camera);
+
+		editor_command_system_t::get().end_play_history();
+		editor_command_system_t::get().begin_play_history();
+
+		editor_world.update_camera_control();
+		editor_world.update_world_transforms();
+		world.begin_play();
+
+		resource_manager_t::get().flush_material_updates();
+		world.update();
+		editor_world.produce_snapshot({});
+
+		refresh_panels();
+
+		if (inspector != nullptr)
+			inspector->end_world_reload(inspector_state, false);
+
+		if (_state == editor_play_state_e::playing_game_controlled)
+			editor_surface_controller_t::get().request_focus_main_world_view();
 	}
 
 	void editor_play_session_t::refresh_panels()

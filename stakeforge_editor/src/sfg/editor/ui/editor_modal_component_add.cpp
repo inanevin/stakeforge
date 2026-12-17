@@ -37,7 +37,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-#define COMPONENT_PICKER_WIDTH			 460.0f
 #define COMPONENT_PICKER_HEIGHT			 440.0f
 #define COMPONENT_PICKER_ROW_HEIGHT		 30.0f
 #define COMPONENT_PICKER_ICON_BOX_SIZE	 22.0f
@@ -113,9 +112,9 @@ namespace sfg
 		tree.attach(parent, _root);
 
 		ui::layout_in_t& root_in = tree.in(_root);
-		root_in.size_mode_x		 = ui::axis_mode_e::fixed;
+		root_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
 		root_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		root_in.size_value		 = {COMPONENT_PICKER_WIDTH, COMPONENT_PICKER_HEIGHT};
+		root_in.size_value		 = {1.0f, COMPONENT_PICKER_HEIGHT};
 		root_in.flow			 = ui::flow_e::column;
 		root_in.child_spacing	 = theme.item_spacing;
 

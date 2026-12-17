@@ -129,6 +129,9 @@ namespace sfg
 		void uninit_normal_mode();
 		void update_texture_stream_notification(i64 now_us);
 
+		static void on_confirm_switch_project(void* user_data);
+		static void on_cancel_switch_project(void* user_data);
+
 	private:
 		editor_app_config_t			   _config = {};
 		editor_renderer_t			   _renderer;

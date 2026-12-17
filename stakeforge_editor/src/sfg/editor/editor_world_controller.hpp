@@ -28,6 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_play_session.hpp"
 #include "editor/world/editor_world_handle.hpp"
 #include <sfg/core/common/size_definitions.hpp>
+#include <sfg/core/data/atomic.hpp>
 #include <sfg/core/data/span.hpp>
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/data/vector.hpp>
@@ -51,6 +52,8 @@ namespace sfg
 	struct editor_command_t;
 	class plugin_type_schema_t;
 	struct plugin_type_schema_delta_t;
+
+	using editor_world_discard_confirm_fn = void (*)(void* user_data);
 
 	class SFG_EDITOR_API editor_world_controller_t final
 	{
@@ -81,9 +84,11 @@ namespace sfg
 		bool render_worlds(gfx_handle_t queue, gfx_handle_t signal, u64 signal_value, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout);
 		void tick(u32 world_tick_rate, u32 world_physics_rate, u32 max_sim_steps);
 		void update_physics_settings(const u64* collision_masks, u64 active_layers, u32 physics_rate, u32 max_sub_steps, bool kinematic_sensors_collide_with_non_dynamic);
-		bool load_main_world(sid_t asset_guid);
+		bool load_main_world(sid_t asset_guid, bool show_world_panel = false);
+		bool confirm_main_world_discard(editor_world_discard_confirm_fn on_proceed, void* user_data, editor_world_discard_confirm_fn on_cancel = nullptr);
 		bool save_main_world();
 		void mark_world_dirty(editor_world_handle_t handle);
+		void set_main_world_render_enabled(bool enabled);
 		void apply_plugin_type_schema(const plugin_type_schema_t& previous, const plugin_type_schema_t& current, const plugin_type_schema_delta_t& delta);
 
 		// -----------------------------------------------------------------------------
@@ -129,6 +134,16 @@ namespace sfg
 			return _main_world_dirty;
 		}
 
+		inline bool is_main_world_render_enabled() const
+		{
+			return _main_world_render_enabled.load(std::memory_order_acquire);
+		}
+
+		inline bool is_discard_confirm_pending() const
+		{
+			return _pending_discard_action.active;
+		}
+
 		static inline editor_world_controller_t& get()
 		{
 			return *s_instance;
@@ -155,13 +170,24 @@ namespace sfg
 		static void on_save_dirty_world_modal(void* user_data);
 		static void on_dont_save_dirty_world_modal(void* user_data);
 		static void on_cancel_dirty_world_modal(void* user_data);
+		static void on_confirm_load_main_world(void* user_data);
+		static void on_cancel_load_main_world(void* user_data);
 		static void on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_guids, void* user_data);
 		static void on_command_system_event(editor_command_system_t& system, const editor_command_t& command, void* user_data);
 
 	private:
+		struct pending_discard_action_t
+		{
+			editor_world_discard_confirm_fn on_proceed = nullptr;
+			editor_world_discard_confirm_fn on_cancel  = nullptr;
+			void*							user_data  = nullptr;
+			bool							active	   = false;
+		};
+
 		dynamic_gen_pool_t<editor_world_t*, u32, editor_world_handle_tag_t> _worlds;
 		editor_play_session_t												_play_session = {};
 		string_t															_main_world_name;
+		pending_discard_action_t											_pending_discard_action		   = {};
 		sid_t																_main_world_asset_guid		   = NULL_SID;
 		sid_t																_pending_main_world_asset_guid = NULL_SID;
 		i64																	_previous_time_us			   = 0;
@@ -169,7 +195,9 @@ namespace sfg
 		editor_world_handle_t												_main_world					   = {};
 		pool_handle_t<u32, editor_asset_action_listener_tag_t>				_asset_action_listener		   = {};
 		pool_handle_t<u32, editor_command_listener_tag_t>					_command_listener			   = {};
+		atomic_t<bool>														_main_world_render_enabled	   = false;
 		bool																_main_world_dirty			   = false;
+		bool																_pending_show_world_panel	   = false;
 
 		static editor_world_controller_t* s_instance;
 	};

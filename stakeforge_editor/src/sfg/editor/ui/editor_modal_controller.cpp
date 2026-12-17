@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widget_button.hpp"
 #include "editor/ui/widgets/editor_widgets_frames.hpp"
 
+#include <sfg/core/math/math.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 
 namespace sfg
@@ -55,9 +56,17 @@ namespace sfg
 		}
 	}
 
-	void editor_modal_controller_t::handle_button_click(ui::input_router_t&, ui::widget_id_t id, const vec2f_t&, ui::mouse_button_e btn, void* user_data)
+	void editor_modal_controller_t::handle_button_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
 	{
 		static_cast<editor_modal_controller_t*>(user_data)->on_button_click(id, btn);
+	}
+
+	void editor_modal_controller_t::on_foreground_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	{
+		editor_modal_controller_t& controller = *static_cast<editor_modal_controller_t*>(user_data);
+
+		if (controller._visible && controller._target_frame_width_px > 0.0f)
+			controller.update_window_width();
 	}
 
 	void editor_modal_controller_t::init(ui::ui_context& ui)
@@ -78,6 +87,7 @@ namespace sfg
 		foreground_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
 		foreground_in.size_mode_y	   = ui::axis_mode_e::parent_relative;
 		foreground_in.size_value	   = {1.0f, 1.0f};
+		ui.set_pre_layout_tick(_foreground, on_foreground_tick, this);
 
 		const ui::widget_id_t dimmer = ui.allocate_widget();
 		ui.set_widget_debug_name(dimmer, "modal_dimmer");
@@ -105,9 +115,9 @@ namespace sfg
 		window_in.pos_value		   = {0.5f, 0.5f};
 		window_in.anchor_x		   = ui::anchor_e::center;
 		window_in.anchor_y		   = ui::anchor_e::center;
-		window_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+		window_in.size_mode_x	   = ui::axis_mode_e::fixed;
 		window_in.size_mode_y	   = ui::axis_mode_e::sum_children;
-		window_in.size_value.x	   = DEFAULT_FRAME_WIDTH_X;
+		window_in.size_value.x	   = DEFAULT_FRAME_WIDTH_PX;
 		window_in.flow			   = ui::flow_e::column;
 		window_in.child_spacing	   = theme.margin_vertical * 2.0f;
 		window_in.child_margins	   = {theme.margin_vertical * 4.0f, theme.margin_horizontal * 3.0f, theme.margin_vertical * 3.0f, theme.margin_horizontal * 3.0f};
@@ -133,7 +143,7 @@ namespace sfg
 		container_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
 		container_in.pos_mode_y		  = ui::pos_mode_e::flow;
 		container_in.pos_value.x	  = 0.0f;
-		container_in.size_mode_x	  = ui::axis_mode_e::max_children;
+		container_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
 		container_in.size_mode_y	  = ui::axis_mode_e::sum_children;
 		container_in.size_value.x	  = 1.0f;
 		container_in.flow			  = ui::flow_e::column;
@@ -197,16 +207,17 @@ namespace sfg
 			}
 		}
 
-		_ui				 = nullptr;
-		_foreground		 = NULL_WIDGET;
-		_window			 = NULL_WIDGET;
-		_title			 = NULL_WIDGET;
-		_description	 = NULL_WIDGET;
-		_container		 = NULL_WIDGET;
-		_button_row		 = NULL_WIDGET;
-		_button_count	 = 0;
-		_buttons_visible = false;
-		_visible		 = false;
+		_ui					   = nullptr;
+		_foreground			   = NULL_WIDGET;
+		_window				   = NULL_WIDGET;
+		_title				   = NULL_WIDGET;
+		_description		   = NULL_WIDGET;
+		_container			   = NULL_WIDGET;
+		_button_row			   = NULL_WIDGET;
+		_target_frame_width_px = DEFAULT_FRAME_WIDTH_PX;
+		_button_count		   = 0;
+		_buttons_visible	   = false;
+		_visible			   = false;
 	}
 
 	void editor_modal_controller_t::request_modal(const char* title, const char* description, const editor_modal_button_desc_t* buttons, u16 button_count, editor_modal_severity_e severity)
@@ -251,17 +262,28 @@ namespace sfg
 			}
 		}
 
+		ui::layout_tree_t& tree		 = _ui->get_tree();
+		ui::layout_in_t&   window_in = tree.in(_window);
+
 		if (content != nullptr && content->init != nullptr)
 		{
 			_content		= *content;
 			_content_active = true;
 
-			ui::layout_tree_t& tree		 = _ui->get_tree();
-			ui::layout_in_t&   window_in = tree.in(_window);
-
-			window_in.size_mode_x			= _content.frame_width_x > 0.0f ? ui::axis_mode_e::parent_relative : ui::axis_mode_e::max_children;
-			window_in.size_value.x			= _content.frame_width_x;
-			tree.in(_container).size_mode_x = _content.fill_x ? ui::axis_mode_e::parent_relative : ui::axis_mode_e::max_children;
+			if (_content.frameless && _content.frame_width_px <= 0.0f)
+			{
+				_target_frame_width_px			= 0.0f;
+				window_in.size_mode_x			= ui::axis_mode_e::max_children;
+				window_in.size_value.x			= 0.0f;
+				tree.in(_container).size_mode_x = ui::axis_mode_e::max_children;
+			}
+			else
+			{
+				_target_frame_width_px			= _content.frame_width_px > 0.0f ? _content.frame_width_px : DEFAULT_FRAME_WIDTH_PX;
+				window_in.size_mode_x			= ui::axis_mode_e::fixed;
+				window_in.size_value.x			= _target_frame_width_px;
+				tree.in(_container).size_mode_x = _content.fill_x ? ui::axis_mode_e::parent_relative : ui::axis_mode_e::max_children;
+			}
 
 			if (_content.frameless)
 			{
@@ -272,6 +294,16 @@ namespace sfg
 
 			_content.init(*_ui, _container, _content.user_data);
 		}
+		else
+		{
+			_target_frame_width_px			= DEFAULT_FRAME_WIDTH_PX;
+			window_in.size_mode_x			= ui::axis_mode_e::fixed;
+			window_in.size_value.x			= DEFAULT_FRAME_WIDTH_PX;
+			tree.in(_container).size_mode_x = ui::axis_mode_e::parent_relative;
+		}
+
+		if (_target_frame_width_px > 0.0f)
+			update_window_width();
 
 		set_visible(true);
 
@@ -350,6 +382,24 @@ namespace sfg
 		}
 	}
 
+	void editor_modal_controller_t::update_window_width()
+	{
+		ui::layout_tree_t& tree		  = _ui->get_tree();
+		const f32		   root_width = tree.in_const(_ui->get_root()).size_value.x;
+
+		if (root_width <= 0.0f)
+			return;
+
+		const f32		 ui_scale		= _ui->get_ui_scale();
+		const f32		 viewport_width = ui_scale > 0.0f ? root_width / ui_scale : root_width;
+		const f32		 max_width		= math::max(1.0f, viewport_width - editor_theme_t::get().margin_horizontal * 4.0f);
+		const f32		 clamped_width	= math::min(_target_frame_width_px, max_width);
+		ui::layout_in_t& win_in			= tree.in(_window);
+
+		if (win_in.size_value.x != clamped_width)
+			win_in.size_value.x = clamped_width;
+	}
+
 	void editor_modal_controller_t::close_content()
 	{
 		if (!_content_active)
@@ -367,11 +417,12 @@ namespace sfg
 			ui::layout_tree_t&	  tree		= _ui->get_tree();
 			ui::layout_in_t&	  window_in = tree.in(_window);
 
-			window_in.size_mode_x			= ui::axis_mode_e::parent_relative;
-			window_in.size_value.x			= DEFAULT_FRAME_WIDTH_X;
+			_target_frame_width_px			= DEFAULT_FRAME_WIDTH_PX;
+			window_in.size_mode_x			= ui::axis_mode_e::fixed;
+			window_in.size_value.x			= DEFAULT_FRAME_WIDTH_PX;
 			window_in.child_spacing			= theme.margin_vertical * 2.0f;
 			window_in.child_margins			= {theme.margin_vertical * 4.0f, theme.margin_horizontal * 3.0f, theme.margin_vertical * 3.0f, theme.margin_horizontal * 3.0f};
-			tree.in(_container).size_mode_x = ui::axis_mode_e::max_children;
+			tree.in(_container).size_mode_x = ui::axis_mode_e::parent_relative;
 		}
 	}
 

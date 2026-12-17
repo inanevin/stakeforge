@@ -26,8 +26,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-#define PROJECT_COOK_MODAL_FRAME_WIDTH_X 0.4f
-
 	void editor_modal_project_cooker_t::request(editor_modal_controller_t& modal, const editor_project_cook_options_t& options)
 	{
 		_options = options;
@@ -38,11 +36,10 @@ namespace sfg
 		};
 
 		const editor_modal_content_desc_t content{
-			.init		   = init_content,
-			.uninit		   = uninit_content,
-			.user_data	   = this,
-			.frame_width_x = PROJECT_COOK_MODAL_FRAME_WIDTH_X,
-			.fill_x		   = true,
+			.init	   = init_content,
+			.uninit	   = uninit_content,
+			.user_data = this,
+			.fill_x	   = true,
 		};
 
 		modal.request_modal("Cook Project", "Configure the packaged worlds, resources, window, and optional executable icon.", true, buttons, static_cast<u16>(std::size(buttons)), &content);

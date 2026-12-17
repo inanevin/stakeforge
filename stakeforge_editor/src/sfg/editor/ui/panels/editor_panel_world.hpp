@@ -39,9 +39,11 @@ namespace sfg
 
 		void init(ui::ui_context& ui, ui::widget_id_t parent) override;
 		void uninit() override;
+		void make_visible(bool visible) override;
 		void set_edit_world(editor_world_handle_t world);
 		void set_panel_name(const char* name);
 		void set_world_dirty(bool dirty);
+		void set_surface_minimized(bool minimized);
 
 		inline editor_widget_world_view_t& get_world_view()
 		{
@@ -50,7 +52,9 @@ namespace sfg
 
 	private:
 		editor_widget_world_view_t _world_view;
-		string_t				   _panel_name	= {};
-		bool					   _world_dirty = false;
+		string_t				   _panel_name		  = {};
+		bool					   _world_dirty		  = false;
+		bool					   _panel_visible	  = false;
+		bool					   _surface_minimized = false;
 	};
 }

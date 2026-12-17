@@ -56,19 +56,19 @@ namespace sfg
 
 	struct editor_modal_content_desc_t
 	{
-		editor_modal_content_init_fn   init			 = nullptr;
-		editor_modal_content_uninit_fn uninit		 = nullptr;
-		void*						   user_data	 = nullptr;
-		f32							   frame_width_x = 0.0f;
-		bool						   fill_x		 = false;
-		bool						   frameless	 = false;
+		editor_modal_content_init_fn   init			  = nullptr;
+		editor_modal_content_uninit_fn uninit		  = nullptr;
+		void*						   user_data	  = nullptr;
+		f32							   frame_width_px = 0.0f;
+		bool						   fill_x		  = true;
+		bool						   frameless	  = false;
 	};
 
 	class SFG_EDITOR_API editor_modal_controller_t final
 	{
 	public:
-		static constexpr u32 MAX_CONTROLLERS	   = 16;
-		static constexpr f32 DEFAULT_FRAME_WIDTH_X = 0.4f;
+		static constexpr u32 MAX_CONTROLLERS		= 16;
+		static constexpr f32 DEFAULT_FRAME_WIDTH_PX = 540.0f;
 
 		editor_modal_controller_t()												   = default;
 		~editor_modal_controller_t()											   = default;
@@ -106,8 +106,10 @@ namespace sfg
 		static constexpr u32 MAX_BUTTONS = 4;
 
 		static void handle_button_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void on_foreground_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		void		on_button_click(ui::widget_id_t id, ui::mouse_button_e btn);
 		void		set_visible(bool visible);
+		void		update_window_width();
 		void		close_content();
 		u32			find_button_index(ui::widget_id_t id) const;
 
@@ -122,6 +124,7 @@ namespace sfg
 		ui::widget_id_t				_container					 = NULL_WIDGET;
 		ui::widget_id_t				_button_row					 = NULL_WIDGET;
 		editor_widget_button_t*		_button_widgets[MAX_BUTTONS] = {};
+		f32							_target_frame_width_px		 = DEFAULT_FRAME_WIDTH_PX;
 		u16							_button_count				 = 0;
 		bool						_buttons_visible			 = false;
 		bool						_content_active				 = false;

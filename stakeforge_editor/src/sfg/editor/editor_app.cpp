@@ -527,8 +527,28 @@ namespace sfg
 		if (path == nullptr || path[0] == '\0')
 			return;
 
+		if (_mode == editor_app_mode_e::normal)
+		{
+			if (_world_controller.is_discard_confirm_pending())
+				return;
+
+			_pending_project_path = path;
+			_world_controller.confirm_main_world_discard(on_confirm_switch_project, this, on_cancel_switch_project);
+			return;
+		}
+
 		_pending_project_path = path;
 		_pending_mode.store(editor_app_mode_e::splash, std::memory_order_release);
+	}
+
+	void editor_app_t::on_confirm_switch_project(void* user_data)
+	{
+		static_cast<editor_app_t*>(user_data)->_pending_mode.store(editor_app_mode_e::splash, std::memory_order_release);
+	}
+
+	void editor_app_t::on_cancel_switch_project(void* user_data)
+	{
+		static_cast<editor_app_t*>(user_data)->_pending_project_path.resize(0);
 	}
 
 	void editor_app_t::set_debug_mode(bool enabled)

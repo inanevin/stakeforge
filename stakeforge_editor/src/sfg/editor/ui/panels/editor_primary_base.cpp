@@ -72,6 +72,8 @@ namespace sfg
 		enum class editor_file_menu_commands_e : u16
 		{
 			none,
+			world_new,
+			world_save,
 			project_switch,
 			project_settings,
 			project_cook,
@@ -107,6 +109,27 @@ namespace sfg
 		}
 
 		const editor_action_menu_row_desc_t FILE_ROWS[] = {
+			{.text = "World", .kind = editor_action_menu_row_kind_e::title},
+			{
+				.text = "New World",
+				.disabled_query =
+					[](void* user_data) {
+						const editor_play_session_t& session = editor_world_controller_t::get().get_play_session();
+						return session.is_playing() || session.is_play_requested();
+					},
+				.command = static_cast<u16>(editor_file_menu_commands_e::world_new),
+			},
+			{
+				.text	  = "Save World",
+				.shortcut = "Ctrl+S",
+				.disabled_query =
+					[](void* user_data) {
+						const editor_world_controller_t& worlds	 = editor_world_controller_t::get();
+						const editor_play_session_t&	 session = worlds.get_play_session();
+						return worlds.get_main_world_handle().is_null() || session.is_playing() || session.is_play_requested();
+					},
+				.command = static_cast<u16>(editor_file_menu_commands_e::world_save),
+			},
 			{.text = "Project", .kind = editor_action_menu_row_kind_e::title},
 			{.text = "Switch Projects", .command = static_cast<u16>(editor_file_menu_commands_e::project_switch)},
 			{.text = "Project Settings", .command = static_cast<u16>(editor_file_menu_commands_e::project_settings)},
@@ -272,6 +295,12 @@ namespace sfg
 				if (!world.is_null())
 					editor_commands_world_view_t::snap_selection_to_camera(world);
 
+				break;
+			case editor_file_menu_commands_e::world_new:
+				editor_world_controller_t::get().load_main_world(NULL_SID, true);
+				break;
+			case editor_file_menu_commands_e::world_save:
+				editor_world_controller_t::get().save_main_world();
 				break;
 			case editor_file_menu_commands_e::project_switch:
 				static_cast<editor_primary_base_t*>(user_data)->show_project_switcher();

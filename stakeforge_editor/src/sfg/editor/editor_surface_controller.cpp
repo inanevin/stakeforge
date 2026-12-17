@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_project.hpp"
 #include "editor/editor_renderer.hpp"
 #include "editor/editor_settings.hpp"
+#include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_action_menu_controller.hpp"
 #include "editor/ui/editor_modal_controller.hpp"
 #include "editor/editor_notification_controller.hpp"
@@ -107,6 +108,7 @@ namespace sfg
 		_payload_controller = &payload_controller;
 
 		_debug_mode				= false;
+		_force_close_primary	= false;
 		_cursor_capture_surface = {};
 		_cursor_capture			= editor_cursor_capture_e::none;
 	}
@@ -121,6 +123,7 @@ namespace sfg
 		_payload_controller = nullptr;
 
 		_debug_mode				= false;
+		_force_close_primary	= false;
 		_cursor_capture_surface = {};
 		_cursor_capture			= editor_cursor_capture_e::none;
 	}
@@ -281,6 +284,13 @@ namespace sfg
 
 		if (ui.get_tree().in_const(id).child_margins != margins)
 			ui.get_tree().in(id).child_margins = margins;
+	}
+
+	void editor_surface_controller_t::on_confirm_close_primary(void* user_data)
+	{
+		editor_surface_controller_t& surfaces = *static_cast<editor_surface_controller_t*>(user_data);
+		surfaces._force_close_primary		  = true;
+		surfaces.get_main_surface().runtime->set_flag(window_runtime_flags_e::close_requested);
 	}
 
 	void editor_surface_controller_t::on_payload_unhandled(const editor_payload_t& payload, void*)
@@ -557,6 +567,8 @@ namespace sfg
 
 		for (surface_handle_t handle : payload_handles)
 			destroy_surface(handle);
+
+		_force_close_primary = false;
 	}
 
 	void editor_surface_controller_t::tick_surfaces(f32 dt)
@@ -578,15 +590,25 @@ namespace sfg
 			{
 				const bool primary = surface.type == editor_surface_type_e::primary;
 
-				destroy_surface(handle);
-
-				if (primary)
+				if (primary && editor_world_controller_t::is_initialized() && !_force_close_primary)
 				{
-					destroy_all_surfaces();
-					return;
+					surface.runtime->remove_flag(window_runtime_flags_e::close_requested);
+					editor_world_controller_t::get().confirm_main_world_discard(on_confirm_close_primary, this);
 				}
 
-				continue;
+				if (!primary || !editor_world_controller_t::is_initialized() || _force_close_primary)
+				{
+					_force_close_primary = false;
+					destroy_surface(handle);
+
+					if (primary)
+					{
+						destroy_all_surfaces();
+						return;
+					}
+
+					continue;
+				}
 			}
 
 			const bool minimized = surface.runtime->has_flag(window_runtime_flags_e::minimized);
@@ -597,6 +619,9 @@ namespace sfg
 				surface.is_minimized = minimized;
 				_renderer->end_render();
 				_renderer->set_swapchain_minimized(surface.swapchain, minimized);
+
+				if (editor_panel_t* panel = find_panel_in_surface(surface, EDITOR_PANEL_TYPE_WORLD, 0))
+					static_cast<editor_panel_world_t*>(panel)->set_surface_minimized(minimized);
 			}
 
 			if (hidden != surface.is_hidden)
