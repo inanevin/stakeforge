@@ -151,7 +151,7 @@ namespace sfg
 		for (u32 i = 0; i < _visible_entity_count && i < rows.size(); ++i)
 		{
 			const editor_outliner_row_t& row = rows[i];
-			if (row.root == id || row.label == id || row.type_icon == id || row.type_icon_text == id || row.disable_button->get_root() == id || (match_fold_icon && (row.fold_icon == id || row.fold_icon_text == id)))
+			if (row.root == id || row.label == id || row.type_icon == id || row.type_icon_text == id || row.lock_button->get_root() == id || row.disable_button->get_root() == id || (match_fold_icon && (row.fold_icon == id || row.fold_icon_text == id)))
 				return &row;
 		}
 		return nullptr;

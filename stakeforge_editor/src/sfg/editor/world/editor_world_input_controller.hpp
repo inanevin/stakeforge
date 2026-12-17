@@ -25,8 +25,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 
 #include "editor/world/editor_world_handle.hpp"
-#include <sfg/core/data/span.hpp>
-#include <sfg/core/data/vector.hpp>
 #include <sfg/core/math/vec2f.hpp>
 #include <sfg/core/runtime/world/ecs_defs.hpp>
 
@@ -55,6 +53,8 @@ namespace sfg
 		void* user_data													  = nullptr;
 	};
 
+	using editor_world_toast_fn = void (*)(const char* text, f32 hold_seconds, void* user_data);
+
 	class SFG_EDITOR_API editor_world_input_controller_t final
 	{
 	public:
@@ -82,13 +82,16 @@ namespace sfg
 		void		pointer_hover_exit();
 		void		pointer_drag(const vec2f_t& relative_position);
 		void		cancel_pointer_drag();
+		void		cancel_box_select();
 		void		focus_lost();
 		bool		key_press(u16 key);
 		void		wheel(f32 delta);
-		void		hide_selection();
 		void		toggle_entity_enabled(entity_id_t entity, bool recurse_children = true);
 		void		toggle_folder_enabled(editor_world_folder_handle_t folder);
-		void		toggle_show_alone();
+		void		toggle_entity_locked(entity_id_t entity, bool recurse_children = true);
+		void		toggle_folder_locked(editor_world_folder_handle_t folder);
+		void		payload_hover(const editor_payload_t& payload, const vec2f_t& relative_position);
+		void		payload_hover_end();
 		bool		payload_drop(const editor_payload_t& payload, const vec2f_t& relative_position);
 		static bool on_window_event(window_runtime_t& runtime, const window_event_t& ev);
 		static void reset_camera_input(window_runtime_t& runtime);
@@ -97,6 +100,14 @@ namespace sfg
 		{
 			_drag_callbacks = callbacks;
 		}
+
+		void set_toast_callback(editor_world_toast_fn fn, void* user_data)
+		{
+			_toast_fn		 = fn;
+			_toast_user_data = user_data;
+		}
+
+		void show_toast(const char* text, f32 hold_seconds = 1.4f) const;
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -107,39 +118,50 @@ namespace sfg
 			return _visibility_generation;
 		}
 
-		inline bool is_show_alone_active() const
+		inline bool is_box_select_active() const
 		{
-			return _show_alone_active;
+			return _box_select_active;
+		}
+
+		inline const vec2f_t& get_box_select_start() const
+		{
+			return _box_select_start;
+		}
+
+		inline const vec2f_t& get_box_select_current() const
+		{
+			return _box_select_current;
 		}
 
 	private:
-		struct show_alone_entity_state_t
-		{
-			entity_guid_t entity   = NULL_ENTITY_GUID;
-			bool		  disabled = false;
-		};
-
 		void begin_camera_control(window_runtime_t& runtime, bool pan);
 		void end_camera_control();
 		void pass_camera_input(const editor_world_camera_input_t& input);
 		bool pass_camera_key(const window_event_t& ev);
 		void cancel_gizmo_action();
+		void cancel_component_handle_action();
 		void focus_selection();
-		void hide(span_t<const entity_id_t> entities);
+		bool is_camera_move_input_active() const;
 
 	private:
-		vector_t<show_alone_entity_state_t>	  _show_alone_states	 = {};
-		editor_world_pointer_drag_callbacks_t _drag_callbacks		 = {};
-		editor_world_t*						  _world				 = nullptr;
-		window_runtime_t*					  _camera_runtime		 = nullptr;
-		window_runtime_t*					  _pointer_drag_runtime	 = nullptr;
-		editor_world_handle_t				  _handle				 = {};
-		u32									  _visibility_generation = 0;
-		bool								  _show_alone_active	 = false;
-		bool								  _camera_control		 = false;
-		bool								  _gizmo_press_consumed	 = false;
-		bool								  _camera_pan_control	 = false;
-		bool								  _pointer_drag_active	 = false;
+		editor_world_pointer_drag_callbacks_t _drag_callbacks				   = {};
+		editor_world_t*						  _world						   = nullptr;
+		window_runtime_t*					  _camera_runtime				   = nullptr;
+		window_runtime_t*					  _pointer_drag_runtime			   = nullptr;
+		editor_world_toast_fn				  _toast_fn						   = nullptr;
+		void*								  _toast_user_data				   = nullptr;
+		vec2f_t								  _box_select_start				   = vec2f_t::zero;
+		vec2f_t								  _box_select_current			   = vec2f_t::zero;
+		editor_world_handle_t				  _handle						   = {};
+		u32									  _visibility_generation		   = 0;
+		bool								  _camera_control				   = false;
+		bool								  _gizmo_press_consumed			   = false;
+		bool								  _component_handle_press_consumed = false;
+		bool								  _camera_pan_control			   = false;
+		bool								  _camera_speed_dirty			   = false;
+		bool								  _pointer_drag_active			   = false;
+		bool								  _box_select_pending			   = false;
+		bool								  _box_select_active			   = false;
 
 		static editor_world_input_controller_t* s_active_camera_controller;
 		static editor_world_input_controller_t* s_active_drag_controller;

@@ -111,6 +111,8 @@ namespace sfg
 
 		_debug_draw.uninit();
 		_stats_debug_type = world_stats_debug_type_e::none;
+		_debug_view		  = environment_debug_view_e::none;
+		_wireframe		  = false;
 		_stats_debug	  = {};
 
 		for (ecs_component_table_t& table : _component_tables)

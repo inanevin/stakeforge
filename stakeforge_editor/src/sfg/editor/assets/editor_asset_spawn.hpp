@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 
 #include "editor/world/editor_world_handle.hpp"
+#include <sfg/core/data/span.hpp>
 #include <sfg/core/runtime/world/ecs_defs.hpp>
 
 namespace sfg
@@ -34,10 +35,13 @@ namespace sfg
 
 	struct editor_asset_spawn_desc_t
 	{
-		const editor_payload_t* payload		   = nullptr;
-		const vec3f_t*			world_position = nullptr;
-		editor_world_handle_t	world		   = {};
-		entity_id_t				parent		   = NULL_ENTITY_ID;
+		const editor_payload_t* payload				 = nullptr;
+		const vec3f_t*			world_position		 = nullptr;
+		const vec3f_t*			surface_normal		 = nullptr;
+		editor_world_handle_t	world				 = {};
+		entity_id_t				parent				 = NULL_ENTITY_ID;
+		entity_id_t				target_entity		 = NULL_ENTITY_ID;
+		u8						target_material_slot = 0;
 	};
 
 	class SFG_EDITOR_API editor_asset_spawn_t final
@@ -49,5 +53,8 @@ namespace sfg
 		editor_asset_spawn_t& operator=(const editor_asset_spawn_t&) = delete;
 
 		static bool spawn_from_payload(const editor_asset_spawn_desc_t& desc);
+		static bool spawn_from_assets(span_t<const sid_t> asset_guids, const editor_asset_spawn_desc_t& desc);
+		static bool is_material_payload(const editor_payload_t& payload);
+		static bool resolve_material_assignment_slot(editor_world_handle_t world, entity_id_t target_entity, u8 requested_slot, u8& out_slot, bool& out_uses_slot);
 	};
 }

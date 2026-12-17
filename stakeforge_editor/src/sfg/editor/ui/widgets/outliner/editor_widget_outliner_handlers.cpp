@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/outliner/editor_widget_outliner.hpp"
 #include "editor/commands/editor_command_entity_util.hpp"
 #include "editor/world/editor_world_edit_context.hpp"
+#include "editor/world/editor_world_util.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/assets/editor_asset_spawn.hpp"
@@ -38,6 +39,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/input/input_mappings.hpp>
+#include <sfg/core/math/aabb.hpp>
 #include <sfg/core/math/rectf.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/platform/process.hpp>
@@ -80,16 +82,6 @@ namespace sfg
 		}
 		else if (command == entity_action_menu_duplicate)
 			panel.duplicate_selected_entities();
-		else if (command == entity_action_menu_hide)
-		{
-			editor_world_controller_t::get().get_editor_world(panel._edit_world)->get_input_controller().hide_selection();
-			panel.refresh_entities();
-		}
-		else if (command == entity_action_menu_show_alone)
-		{
-			editor_world_controller_t::get().get_editor_world(panel._edit_world)->get_input_controller().toggle_show_alone();
-			panel.refresh_entities();
-		}
 		else if (command == entity_action_menu_delete)
 			panel.destroy_selected_items();
 	}
@@ -369,6 +361,21 @@ namespace sfg
 			panel.toggle_folder_disabled(row->folder_handle);
 	}
 
+	void editor_widget_outliner_t::on_entity_lock_clicked(bool toggled, void* user_data)
+	{
+		editor_widget_outliner_t&		   panel = *static_cast<editor_widget_outliner_t*>(user_data);
+		const ui::widget_id_t			   id	 = panel._ui->get_input().get_hovered();
+		const editor_outliner_row_t* const row	 = panel.find_row_by_widget(id, false);
+
+		if (row == nullptr)
+			return;
+
+		if (row->type == editor_outliner_item_type_e::entity)
+			panel.toggle_entity_locked(row->entity);
+		else
+			panel.toggle_folder_locked(row->folder_handle);
+	}
+
 	void editor_widget_outliner_t::on_entity_row_drag_begin(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t&, const vec2f_t&, void* user_data)
 	{
 		if (router.is_pressed(ui::mouse_button_e::left) != id)
@@ -385,15 +392,31 @@ namespace sfg
 			panel.start_entity_payload(row->entity);
 	}
 
-	void editor_widget_outliner_t::on_entity_row_double_clicked(ui::input_router_t&, ui::widget_id_t id, const vec2f_t&, ui::mouse_button_e btn, void* user_data)
+	void editor_widget_outliner_t::on_entity_row_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
 	{
 		if (btn != ui::mouse_button_e::left)
 			return;
 
 		editor_widget_outliner_t&		   panel = *static_cast<editor_widget_outliner_t*>(user_data);
-		const editor_outliner_row_t* const row	 = panel.find_row_by_widget(id, /*match_fold_icon=*/false);
-		if (row == nullptr || !row->has_children)
+		const editor_outliner_row_t* const row	 = panel.find_row_by_widget(id, false);
+
+		if (row == nullptr)
 			return;
+
+		if (!row->has_children)
+		{
+			if (row->type == editor_outliner_item_type_e::entity && row->entity != NULL_ENTITY_ID && !panel._edit_world.is_null())
+			{
+				editor_world_t* const editor_world = editor_world_controller_t::get().get_editor_world(panel._edit_world);
+				const entity_id_t	  entity	   = row->entity;
+				const aabb_t		  bounds	   = editor_world_util_t::get_focus_bounds(editor_world->get_world(), {.data = &entity, .size = 1});
+
+				editor_world->fit_camera_to_bounds(bounds, false);
+			}
+
+			return;
+		}
+
 		if (row->type == editor_outliner_item_type_e::folder)
 		{
 			editor_world_edit_context_t& metadata = editor_world_controller_t::get().get_editor_world(panel._edit_world)->get_edit_context();

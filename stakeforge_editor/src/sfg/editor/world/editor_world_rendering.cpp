@@ -192,14 +192,23 @@ namespace sfg
 		backend.cmd_end_render_pass(cmd, {});
 		END_DEBUG_EVENT((&backend), cmd);
 
-		const barrier_t readback_barrier = {
-			.from_states = resource_state_render_target,
-			.to_states	 = resource_state_copy_source,
-			.texture	 = object_id_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+		const barrier_t readback_barriers[2] = {
+			{
+				.from_states = resource_state_render_target,
+				.to_states	 = resource_state_copy_source,
+				.texture	 = object_id_texture,
+				.flags		 = barrier_flags::baf_is_texture,
+			},
+			{
+				.from_states = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource,
+				.to_states	 = resource_state_copy_source,
+				.texture	 = depth_texture,
+				.flags		 = barrier_flags::baf_is_texture,
+			},
 		};
 
-		backend.cmd_barrier(cmd, {.barriers = &readback_barrier, .barrier_count = 1});
+		backend.cmd_barrier(cmd, {.barriers = readback_barriers, .barrier_count = 2});
+
 		backend.cmd_copy_texture_to_buffer(cmd,
 										   {
 											   .dest_buffer = ctx.get_object_id_readback(frame_index),
@@ -207,6 +216,23 @@ namespace sfg
 											   .size		= vec2u_t(size.x, size.y),
 											   .bpp			= static_cast<u8>(sizeof(u32)),
 										   });
+
+		backend.cmd_copy_texture_to_buffer(cmd,
+										   {
+											   .dest_buffer = ctx.get_depth_readback(frame_index),
+											   .src_texture = depth_texture,
+											   .size		= vec2u_t(size.x, size.y),
+											   .bpp			= static_cast<u8>(sizeof(f32)),
+										   });
+
+		const barrier_t depth_restore_barrier = {
+			.from_states = resource_state_copy_source,
+			.to_states	 = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource,
+			.texture	 = depth_texture,
+			.flags		 = barrier_flags::baf_is_texture,
+		};
+
+		backend.cmd_barrier(cmd, {.barriers = &depth_restore_barrier, .barrier_count = 1});
 	}
 
 	void editor_world_rendering_t::prep_icons(const editor_world_render_context_t& ctx, const world_renderer_view_t& view, const editor_world_snapshot_data_t& snapshot_data, f32 interpolation_alpha, u8 frame_index)
@@ -437,7 +463,7 @@ namespace sfg
 				}
 			}
 
-			if (snapshot_data.gizmo.control_type == editor_transform_control_type_e::move)
+			if (snapshot_data.gizmo.control_type == editor_transform_control_type_e::move || snapshot_data.gizmo.control_type == editor_transform_control_type_e::scale)
 			{
 				const editor_world_gizmo_mesh_t& plane_mesh	 = ctx.get_gizmo_central_mesh(1);
 				const render_mesh_allocation_t&	 plane_alloc = render_resources.get_mesh(plane_mesh.mesh_handle);

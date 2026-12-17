@@ -39,12 +39,14 @@ namespace sfg
 		editor_world_handle_t previous_selection_context = {};
 		resource_handle_t	  prefab					 = NULL_RESOURCE_HANDLE;
 		vec3f_t				  position					 = vec3f_t::zero;
+		vec3f_t				  surface_normal			 = vec3f_t::up;
 		chunk_handle32_t	  previous_selection		 = {};
 		chunk_handle32_t	  snapshot					 = {};
 		entity_guid_t		  parent_guid				 = NULL_ENTITY_GUID;
 		entity_guid_t		  root_guid					 = NULL_ENTITY_GUID;
 		entity_guid_t		  previous_anchor_guid		 = NULL_ENTITY_GUID;
 		bool				  place						 = false;
+		bool				  align_to_surface			 = false;
 	};
 
 	class SFG_EDITOR_API editor_command_prefab_spawn_t final
@@ -52,6 +54,6 @@ namespace sfg
 	public:
 		editor_command_prefab_spawn_t() = delete;
 
-		static entity_id_t spawn(editor_world_handle_t world, resource_handle_t prefab, entity_id_t parent, const vec3f_t* world_position = nullptr);
+		static entity_id_t spawn(editor_world_handle_t world, resource_handle_t prefab, entity_id_t parent, const vec3f_t* world_position = nullptr, const vec3f_t* surface_normal = nullptr);
 	};
 }

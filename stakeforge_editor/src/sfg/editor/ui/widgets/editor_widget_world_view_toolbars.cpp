@@ -32,12 +32,30 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
+#include <sfg/core/runtime/world/environment_debug_view.hpp>
+#include <sfg/core/runtime/world/world.hpp>
 
 namespace sfg
 {
 	namespace
 	{
 		constexpr f32 WORLD_VIEW_RAIL_BUTTON_SPACING = 4.0f;
+
+		const editor_dropdown_item_t WORLD_VIEW_DEBUG_VIEW_ITEMS[] = {
+			{.text = "None", .value = static_cast<u64>(environment_debug_view_e::none)},
+			{.text = "GI Diffuse", .value = static_cast<u64>(environment_debug_view_e::gi_diffuse)},
+			{.text = "GI Specular", .value = static_cast<u64>(environment_debug_view_e::gi_specular)},
+			{.text = "Cluster Heatmap", .value = static_cast<u64>(environment_debug_view_e::cluster_heatmap)},
+			{.text = "Albedo", .value = static_cast<u64>(environment_debug_view_e::albedo)},
+			{.text = "ORM", .value = static_cast<u64>(environment_debug_view_e::orm)},
+			{.text = "Occlusion", .value = static_cast<u64>(environment_debug_view_e::occlusion)},
+			{.text = "Roughness", .value = static_cast<u64>(environment_debug_view_e::roughness)},
+			{.text = "Metallic", .value = static_cast<u64>(environment_debug_view_e::metallic)},
+			{.text = "Depth", .value = static_cast<u64>(environment_debug_view_e::depth)},
+			{.text = "Normals World", .value = static_cast<u64>(environment_debug_view_e::normals_world)},
+			{.text = "Emissive", .value = static_cast<u64>(environment_debug_view_e::emissive)},
+			{.text = "Motion Vectors", .value = static_cast<u64>(environment_debug_view_e::motion_vectors)},
+		};
 	}
 
 	void editor_widget_world_view_toolbars_t::init(ui::ui_context& ui, ui::widget_id_t parent)
@@ -161,12 +179,27 @@ namespace sfg
 		toggle_config.on_clicked   = on_locality_toggled;
 		_locality_button.init(ui, _left_group, toggle_config);
 
+		toggle_config.icon		   = ICON_FILLED_CIRCLE;
+		toggle_config.toggled_icon = ICON_CUBES;
+		toggle_config.tooltip	   = "Pivot (Anchor / Center)";
+		toggle_config.toggled	   = false;
+		toggle_config.on_clicked   = on_pivot_toggled;
+		_pivot_button.init(ui, _left_group, toggle_config);
+
 		toggle_config.icon		   = ICON_MAGNET_OFF;
 		toggle_config.toggled_icon = ICON_MAGNET;
 		toggle_config.tooltip	   = "Snapping";
 		toggle_config.toggled	   = view_settings.snapping_enabled;
 		toggle_config.on_clicked   = on_snapping_toggled;
 		_snapping_button.init(ui, _left_group, toggle_config);
+
+		editor_icon_button_config_t tools_config = {};
+		tools_config.style						 = editor_icon_button_style_e::rail;
+		tools_config.icon						 = ICON_HAMMER;
+		tools_config.tooltip					 = "Transform Tools (Align / Distribute / Mirror / Randomize)";
+		tools_config.on_clicked					 = on_transform_tools_pressed;
+		tools_config.user_data					 = this;
+		_transform_tools_button.init(ui, _left_group, tools_config);
 
 		_controls_divider = editor_dividers_t::add_rail_divider(ui, _left_group, "world_view_toolbar_controls_divider");
 
@@ -193,6 +226,29 @@ namespace sfg
 			_shading_buttons[i].init(ui, _left_group, mode_config);
 		}
 
+		toggle_config.icon		   = ICON_MESH;
+		toggle_config.toggled_icon = ICON_MESH;
+		toggle_config.tooltip	   = "Wireframe";
+		toggle_config.toggled	   = false;
+		toggle_config.on_clicked   = on_wireframe_toggled;
+		_wireframe_button.init(ui, _left_group, toggle_config);
+
+		const editor_dropdown_config_t debug_view_config = {
+			.items				  = WORLD_VIEW_DEBUG_VIEW_ITEMS,
+			.title				  = "Debug View",
+			.selected			  = on_debug_view_selected,
+			.pressed			  = on_debug_view_pressed,
+			.build_title		  = on_debug_view_build_title,
+			.user_data			  = this,
+			.title_user_data	  = this,
+			.item_count			  = static_cast<u16>(std::size(WORLD_VIEW_DEBUG_VIEW_ITEMS)),
+			.width				  = editor_dropdown_width_e::sum_children,
+			.pos_y				  = editor_dropdown_pos_y_e::center,
+			.title_from_selection = true,
+		};
+
+		_debug_view_dropdown.init(ui, _left_group, debug_view_config);
+
 		_shading_divider = editor_dividers_t::add_rail_divider(ui, _left_group, "world_view_toolbar_shading_divider");
 
 		toggle_config.icon		   = ICON_FRAME;
@@ -215,6 +271,13 @@ namespace sfg
 		toggle_config.toggled	   = view_settings.physics_debug_enabled;
 		toggle_config.on_clicked   = on_physics_debug_toggled;
 		_physics_debug_button.init(ui, _left_group, toggle_config);
+
+		toggle_config.icon		   = ICON_CAMERA;
+		toggle_config.toggled_icon = ICON_CAMERA;
+		toggle_config.tooltip	   = "Game View (G)";
+		toggle_config.toggled	   = false;
+		toggle_config.on_clicked   = on_game_view_toggled;
+		_game_view_button.init(ui, _left_group, toggle_config);
 
 		_ragdoll_sim_divider = editor_dividers_t::add_rail_divider(ui, _left_group, "world_view_toolbar_ragdoll_sim_divider");
 
@@ -292,7 +355,7 @@ namespace sfg
 
 	void editor_widget_world_view_toolbars_t::uninit()
 	{
-		if (_settings_popup.is_initialized())
+		if (_settings_popup.is_initialized() || _transform_tools_popup.is_initialized())
 			editor_popup_controller_t::find(*_ui)->close_popup(false);
 
 		_ragdoll_limits_button.uninit();
@@ -301,10 +364,15 @@ namespace sfg
 		_ragdoll_mesh_button.uninit();
 		_ragdoll_reset_button.uninit();
 		_ragdoll_simulate_button.uninit();
+		_game_view_button.uninit();
 		_physics_debug_button.uninit();
 		_bounding_boxes_button.uninit();
 		_grid_button.uninit();
+		_debug_view_dropdown.uninit();
+		_wireframe_button.uninit();
+		_transform_tools_button.uninit();
 		_snapping_button.uninit();
+		_pivot_button.uninit();
 		_locality_button.uninit();
 
 		for (editor_icon_button_t& button : _transform_buttons)
@@ -352,9 +420,14 @@ namespace sfg
 		tree.set_visible(_transform_buttons[2].get_root(), gizmo_control && allow_scale);
 		tree.set_visible(_transform_divider, gizmo_control);
 		tree.set_visible(_locality_button.get_root(), gizmo_control);
+		tree.set_visible(_pivot_button.get_root(), gizmo_control && full_control);
 		tree.set_visible(_snapping_button.get_root(), gizmo_control);
+		tree.set_visible(_transform_tools_button.get_root(), gizmo_control && full_control);
 		tree.set_visible(_controls_divider, gizmo_control);
+		tree.set_visible(_wireframe_button.get_root(), _edit_type != editor_world_edit_type_e::view_only);
+		tree.set_visible(_debug_view_dropdown.get_root(), _edit_type != editor_world_edit_type_e::view_only);
 		tree.set_visible(_physics_debug_button.get_root(), full_control);
+		tree.set_visible(_game_view_button.get_root(), _edit_type != editor_world_edit_type_e::view_only);
 		tree.set_visible(_ragdoll_sim_divider, ragdoll_editor);
 		tree.set_visible(_ragdoll_simulate_button.get_root(), ragdoll_editor);
 		tree.set_visible(_ragdoll_reset_button.get_root(), ragdoll_editor);
@@ -413,6 +486,16 @@ namespace sfg
 		refresh();
 	}
 
+	void editor_widget_world_view_toolbars_t::toggle_transform_pivot()
+	{
+		editor_world_t&				 world	 = *editor_world_controller_t::get().get_editor_world(_edit_world);
+		editor_world_edit_context_t& context = world.get_edit_context();
+
+		world.cancel_gizmo_action();
+		context.set_transform_pivot(context.get_transform_pivot() == editor_transform_pivot_e::center ? editor_transform_pivot_e::anchor : editor_transform_pivot_e::center);
+		refresh();
+	}
+
 	void editor_widget_world_view_toolbars_t::toggle_transform_snapping()
 	{
 		editor_world_edit_context_t& context = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
@@ -421,12 +504,34 @@ namespace sfg
 		refresh();
 	}
 
+	void editor_widget_world_view_toolbars_t::toggle_wireframe()
+	{
+		world_t& world = editor_world_controller_t::get().get_editor_world(_edit_world)->get_world();
+		world.set_wireframe(!world.is_wireframe());
+		refresh();
+	}
+
+	void editor_widget_world_view_toolbars_t::toggle_game_view()
+	{
+		editor_world_t&				 editor_world = *editor_world_controller_t::get().get_editor_world(_edit_world);
+		editor_world_edit_context_t& context	  = editor_world.get_edit_context();
+
+		editor_world.cancel_gizmo_action();
+		editor_world.cancel_component_handle_action();
+		context.set_game_view_enabled(!context.is_game_view_enabled());
+		refresh();
+	}
+
 	void editor_widget_world_view_toolbars_t::refresh()
 	{
-		const editor_world_edit_context_t& context = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context();
+		editor_world_t* const			   editor_world = editor_world_controller_t::get().get_editor_world(_edit_world);
+		const editor_world_edit_context_t& context		= editor_world->get_edit_context();
 
 		_grid_button.set_toggled(context.is_grid_enabled());
 		_bounding_boxes_button.set_toggled(context.is_bounding_boxes_enabled());
+		_game_view_button.set_toggled(context.is_game_view_enabled());
+		_wireframe_button.set_toggled(editor_world->get_world().is_wireframe());
+		_debug_view_dropdown.refresh_title();
 
 		for (size_t i = 0; i < 3; ++i)
 			_transform_buttons[i].set_toggled(_transform_button_data[i].type == context.get_transform_control_type());
@@ -435,13 +540,14 @@ namespace sfg
 			_shading_buttons[i].set_toggled(_shading_button_data[i].view == context.get_world_view());
 
 		_locality_button.set_toggled(context.get_transform_locality() == editor_transform_locality_e::world);
+		_pivot_button.set_toggled(context.get_transform_pivot() == editor_transform_pivot_e::center);
 		_snapping_button.set_toggled(context.get_transform_snapping() == editor_transform_snapping_e::default_);
 
 		if (_edit_type != editor_world_edit_type_e::full_control)
 			return;
 
 		_physics_debug_button.set_toggled(context.is_physics_debug_enabled());
-		_perf_metrics_button.set_toggled(editor_world_controller_t::get().get_editor_world(_edit_world)->get_world().get_stats_debug_type() == world_stats_debug_type_e::detailed);
+		_perf_metrics_button.set_toggled(editor_world->get_world().get_stats_debug_type() == world_stats_debug_type_e::detailed);
 	}
 
 	void editor_widget_world_view_toolbars_t::save_editor_settings()
@@ -471,6 +577,57 @@ namespace sfg
 		data.toolbar->refresh();
 	}
 
+	void editor_widget_world_view_toolbars_t::on_wireframe_toggled(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+		editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_world().set_wireframe(toggled);
+	}
+
+	u16 editor_widget_world_view_toolbars_t::on_debug_view_selected(void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		if (toolbar._edit_world.is_null())
+			return static_cast<u16>(environment_debug_view_e::none);
+
+		return static_cast<u16>(editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_world().get_debug_view());
+	}
+
+	void editor_widget_world_view_toolbars_t::on_debug_view_pressed(u16 value, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		if (toolbar._edit_world.is_null())
+			return;
+
+		editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_world().set_debug_view(static_cast<environment_debug_view_e>(value));
+		toolbar.refresh();
+	}
+
+	const char* editor_widget_world_view_toolbars_t::on_debug_view_build_title(u64 value, void* user_data)
+	{
+		if (value == static_cast<u64>(environment_debug_view_e::none))
+			return "Debug View";
+
+		for (const editor_dropdown_item_t& item : WORLD_VIEW_DEBUG_VIEW_ITEMS)
+		{
+			if (item.value == value)
+				return item.text;
+		}
+
+		return "Debug View";
+	}
+
+	void editor_widget_world_view_toolbars_t::on_game_view_toggled(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar	  = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+		editor_world_t&						 editor_world = *editor_world_controller_t::get().get_editor_world(toolbar._edit_world);
+
+		editor_world.cancel_gizmo_action();
+		editor_world.cancel_component_handle_action();
+		editor_world.get_edit_context().set_game_view_enabled(toggled);
+	}
+
 	void editor_widget_world_view_toolbars_t::on_shading_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
@@ -478,16 +635,16 @@ namespace sfg
 		if (toolbar._edit_world.is_null())
 			return;
 
-		const editor_world_view_e view = editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_edit_context().get_world_view();
+		editor_world_t* const			   editor_world = editor_world_controller_t::get().get_editor_world(toolbar._edit_world);
+		const editor_world_edit_context_t& context		= editor_world->get_edit_context();
+		const editor_world_view_e		   view			= context.get_world_view();
+		bool							   needs_sync	= toolbar._game_view_button.is_toggled() != context.is_game_view_enabled() || toolbar._wireframe_button.is_toggled() != editor_world->get_world().is_wireframe();
 
-		for (size_t i = 0; i < std::size(toolbar._shading_buttons); ++i)
-		{
-			if (toolbar._shading_buttons[i].is_toggled() != (toolbar._shading_button_data[i].view == view))
-			{
-				toolbar.refresh();
-				break;
-			}
-		}
+		for (size_t i = 0; !needs_sync && i < std::size(toolbar._shading_buttons); ++i)
+			needs_sync = toolbar._shading_buttons[i].is_toggled() != (toolbar._shading_button_data[i].view == view);
+
+		if (needs_sync)
+			toolbar.refresh();
 	}
 
 	void editor_widget_world_view_toolbars_t::on_settings_pressed(bool toggled, void* user_data)
@@ -537,10 +694,52 @@ namespace sfg
 		toolbar._settings_popup.uninit();
 	}
 
+	void editor_widget_world_view_toolbars_t::on_transform_tools_pressed(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+		const editor_theme_t&				 theme	 = editor_theme_t::get();
+		const ui::layout_out_t&				 out	 = toolbar._ui->get_tree().out(toolbar._transform_tools_button.get_root());
+
+		editor_popup_controller_t::find(*toolbar._ui)
+			->request_custom_popup({
+				.install   = on_transform_tools_popup_install,
+				.uninstall = on_transform_tools_popup_uninstall,
+				.user_data = &toolbar,
+				.pos	   = {out.pos.x, out.pos.y + out.size.y + theme.item_spacing},
+			});
+	}
+
+	void editor_widget_world_view_toolbars_t::on_transform_tools_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		toolbar._transform_tools_popup.init(ui,
+											parent,
+											{
+												.state = &toolbar._transform_tools_state,
+												.world = toolbar._edit_world,
+											});
+	}
+
+	void editor_widget_world_view_toolbars_t::on_transform_tools_popup_uninstall(ui::ui_context& ui, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+		toolbar._transform_tools_popup.uninit();
+	}
+
 	void editor_widget_world_view_toolbars_t::on_locality_toggled(bool toggled, void* user_data)
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
 		editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_edit_context().set_transform_locality(toggled ? editor_transform_locality_e::world : editor_transform_locality_e::local);
+	}
+
+	void editor_widget_world_view_toolbars_t::on_pivot_toggled(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+		editor_world_t&						 world	 = *editor_world_controller_t::get().get_editor_world(toolbar._edit_world);
+
+		world.cancel_gizmo_action();
+		world.get_edit_context().set_transform_pivot(toggled ? editor_transform_pivot_e::center : editor_transform_pivot_e::anchor);
 	}
 
 	void editor_widget_world_view_toolbars_t::on_snapping_toggled(bool toggled, void* user_data)

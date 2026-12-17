@@ -176,9 +176,37 @@ namespace sfg
 
 	entity_id_t editor_world_render_context_t::get_object_id(u8 frame_index, vec2u16_t pixel) const
 	{
+		entity_id_t entity		  = NULL_ENTITY_ID;
+		u8			material_slot = 0;
+
+		get_object_id_and_slot(frame_index, pixel, entity, material_slot);
+		return entity;
+	}
+
+	void editor_world_render_context_t::get_object_id_and_slot(u8 frame_index, vec2u16_t pixel, entity_id_t& out_entity, u8& out_material_slot) const
+	{
 		SFG_ASSERT(pixel.x < _size.x && pixel.y < _size.y);
-		const u8* pixel_data = _pfd[frame_index].mapped_object_id_readback + _object_id_readback_row_pitch * pixel.y + sizeof(entity_id_t) * pixel.x;
-		return *reinterpret_cast<const entity_id_t*>(pixel_data);
+
+		const u8* pixel_data = _pfd[frame_index].mapped_object_id_readback + _object_id_readback_row_pitch * pixel.y + sizeof(u32) * pixel.x;
+		const u32 raw		 = *reinterpret_cast<const u32*>(pixel_data);
+
+		if (raw == NULL_ENTITY_ID)
+		{
+			out_entity		  = NULL_ENTITY_ID;
+			out_material_slot = 0;
+			return;
+		}
+
+		out_entity		  = static_cast<entity_id_t>(raw & 0x00FFFFFFu);
+		out_material_slot = static_cast<u8>((raw >> 24u) & 0xFFu);
+	}
+
+	f32 editor_world_render_context_t::get_depth(u8 frame_index, vec2u16_t pixel) const
+	{
+		SFG_ASSERT(pixel.x < _size.x && pixel.y < _size.y);
+
+		const u8* pixel_data = _pfd[frame_index].mapped_depth_readback + _depth_readback_row_pitch * pixel.y + sizeof(f32) * pixel.x;
+		return *reinterpret_cast<const f32*>(pixel_data);
 	}
 
 	void editor_world_render_context_t::create_texture(vec2u16_t size)
@@ -215,28 +243,39 @@ namespace sfg
 		object_id_desc.set_name("editor_world_object_id");
 
 		_object_id_readback_row_pitch = gfx_backend::align_texture_size_pitch(static_cast<u32>(size.x) * sizeof(entity_id_t));
+		_depth_readback_row_pitch	  = gfx_backend::align_texture_size_pitch(static_cast<u32>(size.x) * sizeof(f32));
 
 		resource_desc_t object_id_readback_desc = {};
 		object_id_readback_desc.size			= _object_id_readback_row_pitch * static_cast<u32>(size.y);
 		object_id_readback_desc.flags			= resource_flags::rf_readback;
 		object_id_readback_desc.set_name("editor_world_object_id_readback");
 
+		resource_desc_t depth_readback_desc = {};
+		depth_readback_desc.size			= _depth_readback_row_pitch * static_cast<u32>(size.y);
+		depth_readback_desc.flags			= resource_flags::rf_readback;
+		depth_readback_desc.set_name("editor_world_depth_readback");
+
 		gfx_backend& backend = gfx_backend::get();
+
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
 			SFG_ASSERT(_pfd[i].world_texture.is_null());
 			SFG_ASSERT(_pfd[i].selection_texture.is_null());
 			SFG_ASSERT(_pfd[i].object_id_texture.is_null());
 			SFG_ASSERT(_pfd[i].object_id_readback.is_null());
+			SFG_ASSERT(_pfd[i].depth_readback.is_null());
 
 			_pfd[i].world_texture	   = backend.create_texture(desc);
 			_pfd[i].selection_texture  = backend.create_texture(selection_desc);
 			_pfd[i].object_id_texture  = backend.create_texture(object_id_desc);
 			_pfd[i].object_id_readback = backend.create_resource(object_id_readback_desc);
+			_pfd[i].depth_readback	   = backend.create_resource(depth_readback_desc);
 			backend.map_resource(_pfd[i].object_id_readback, _pfd[i].mapped_object_id_readback);
+			backend.map_resource(_pfd[i].depth_readback, _pfd[i].mapped_depth_readback);
 			_pfd[i].world_texture_index		= backend.get_texture_gpu_index(_pfd[i].world_texture, 1);
 			_pfd[i].selection_texture_index = backend.get_texture_gpu_index(_pfd[i].selection_texture, 1);
 		}
+
 		_size = size;
 	}
 
@@ -249,20 +288,26 @@ namespace sfg
 			SFG_ASSERT(!_pfd[i].selection_texture.is_null());
 			SFG_ASSERT(!_pfd[i].object_id_texture.is_null());
 			SFG_ASSERT(!_pfd[i].object_id_readback.is_null());
+			SFG_ASSERT(!_pfd[i].depth_readback.is_null());
 
 			backend.destroy_texture(_pfd[i].world_texture);
 			backend.destroy_texture(_pfd[i].selection_texture);
 			backend.destroy_texture(_pfd[i].object_id_texture);
 			backend.destroy_resource(_pfd[i].object_id_readback);
+			backend.destroy_resource(_pfd[i].depth_readback);
 			_pfd[i].world_texture			  = {};
 			_pfd[i].selection_texture		  = {};
 			_pfd[i].object_id_texture		  = {};
 			_pfd[i].object_id_readback		  = {};
+			_pfd[i].depth_readback			  = {};
 			_pfd[i].mapped_object_id_readback = nullptr;
+			_pfd[i].mapped_depth_readback	  = nullptr;
 			_pfd[i].world_texture_index		  = NULL_GPU_INDEX;
 			_pfd[i].selection_texture_index	  = NULL_GPU_INDEX;
 		}
+
 		_object_id_readback_row_pitch = 0;
+		_depth_readback_row_pitch	  = 0;
 		_size						  = vec2u16_t::zero;
 	}
 }

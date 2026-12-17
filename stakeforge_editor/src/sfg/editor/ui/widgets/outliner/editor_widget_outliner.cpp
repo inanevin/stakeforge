@@ -171,6 +171,8 @@ namespace sfg
 
 		for (const editor_outliner_row_t& row : _outliner_rows)
 		{
+			row.lock_button->uninit();
+			delete row.lock_button;
 			row.disable_button->uninit();
 			delete row.disable_button;
 		}

@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 
 #include "editor/world/editor_world_camera.hpp"
+#include "editor/world/editor_world_component_handles.hpp"
 #include "editor/world/editor_world_edit_context.hpp"
 #include "editor/world/editor_world_gizmo.hpp"
 #include "editor/world/editor_world_entity_gizmo.hpp"
@@ -47,8 +48,27 @@ namespace sfg
 	struct editor_world_pick_request_t
 	{
 		vec2f_t relative_position	  = vec2f_t::zero;
+		vec2f_t box_end_position	  = vec2f_t::zero;
 		u32		id					  = 0;
 		bool	incremental_selection = false;
+		bool	is_box				  = false;
+	};
+
+	struct editor_world_surface_request_t
+	{
+		vec2f_t relative_position = vec2f_t::zero;
+		u32		id				  = 0;
+		bool	active			  = false;
+	};
+
+	struct editor_world_surface_hit_t
+	{
+		vec3f_t		world_position = vec3f_t::zero;
+		vec3f_t		world_normal   = vec3f_t::up;
+		entity_id_t entity_id	   = NULL_ENTITY_ID;
+		u8			material_slot  = 0;
+		bool		valid		   = false;
+		bool		hit_surface	   = false;
 	};
 
 	struct editor_world_gizmo_snapshot_data_t
@@ -82,11 +102,12 @@ namespace sfg
 	{
 		vector_t<editor_world_icon_t>	   icons = {};
 		vector_t<entity_id_t>			   selected_entities;
-		editor_world_gizmo_snapshot_data_t gizmo		= {};
-		editor_gizmo_snap_grid_t		   snap_grid	= {};
-		editor_world_pick_request_t		   pick_request = {};
-		editor_world_grid_snapshot_data_t  grid			= {};
-		editor_world_view_e				   world_view	= editor_world_view_e::lit;
+		editor_world_gizmo_snapshot_data_t gizmo		   = {};
+		editor_gizmo_snap_grid_t		   snap_grid	   = {};
+		editor_world_pick_request_t		   pick_request	   = {};
+		editor_world_surface_request_t	   surface_request = {};
+		editor_world_grid_snapshot_data_t  grid			   = {};
+		editor_world_view_e				   world_view	   = editor_world_view_e::lit;
 	};
 
 	class SFG_EDITOR_API editor_world_t final
@@ -130,8 +151,18 @@ namespace sfg
 		void update_gizmo_action(vec2f_t relative_position);
 		void end_gizmo_action();
 		void cancel_gizmo_action();
+		void update_component_handle_hover(vec2f_t relative_position);
+		void clear_component_handle_hover();
+		bool begin_component_handle_action(vec2f_t relative_position);
+		void update_component_handle_action(vec2f_t relative_position);
+		void end_component_handle_action();
+		void cancel_component_handle_action();
 		void set_gizmo_callbacks(const editor_gizmo_callbacks_t& callbacks);
 		void request_entity_pick(vec2f_t relative_position, bool incremental_selection);
+		void request_box_pick(vec2f_t start_relative, vec2f_t end_relative, bool incremental_selection);
+		void set_surface_probe(vec2f_t relative_position, bool active, bool is_material_payload = false);
+		void clear_surface_probe();
+		bool request_asset_drop(const editor_payload_t& payload, vec2f_t relative_position);
 		bool get_camera_ray(vec2f_t relative_position, physics_raycast_t& ray) const;
 		void reset_input();
 		void begin_frame();
@@ -218,14 +249,53 @@ namespace sfg
 			return _gizmo_callbacks.allow_scale;
 		}
 
-	private:
-		bool get_gizmo_input(editor_gizmo_input_t& input) const;
-		void build_camera_view(world_renderer_view_t& out_view) const;
-		void consume_entity_pick_result();
-		void consume_camera_axis_request();
+		inline bool is_gizmo_hovered() const
+		{
+			return _gizmo.get_hovered_axis() != editor_gizmo_axis_e::invalid;
+		}
+
+		inline bool is_component_handle_hovered() const
+		{
+			return _component_handles.is_hovered();
+		}
+
+		inline bool has_custom_gizmo() const
+		{
+			return _custom_gizmo;
+		}
+
+		inline const editor_world_surface_hit_t& get_last_surface_hit() const
+		{
+			return _last_surface_hit;
+		}
 
 	private:
-		editor_world_snapshot_data_t _snapshot_slots[world_renderer_t::SNAPSHOT_SLOT_COUNT] = {};
+		struct pending_asset_drop_t
+		{
+			vector_t<sid_t> asset_guids		  = {};
+			vec2f_t			relative_position = vec2f_t::zero;
+			u32				request_id		  = 0;
+			u8				wait_frames		  = 0;
+			bool			active			  = false;
+		};
+
+		bool					   get_gizmo_input(editor_gizmo_input_t& input) const;
+		void					   build_camera_view(world_renderer_view_t& out_view) const;
+		void					   consume_entity_pick_result();
+		void					   consume_surface_result();
+		void					   consume_camera_axis_request();
+		void					   collect_box_pick_entities(u8 frame_index, vec2f_t start_relative, vec2f_t end_relative, vector_t<entity_id_t>& out_entities);
+		editor_world_surface_hit_t sample_surface(u8 frame_index, vec2f_t relative_position) const;
+		editor_world_surface_hit_t resolve_fallback_surface_hit(vec2f_t relative_position) const;
+		void					   execute_asset_drop(const editor_world_surface_hit_t& hit);
+
+	private:
+		editor_world_snapshot_data_t _snapshot_slots[world_renderer_t::SNAPSHOT_SLOT_COUNT]	  = {};
+		editor_world_surface_hit_t	 _surface_results[world_renderer_t::SNAPSHOT_SLOT_COUNT]  = {};
+		vector_t<entity_id_t>		 _box_pick_results[world_renderer_t::SNAPSHOT_SLOT_COUNT] = {};
+		vector_t<u64>				 _box_pick_seen_bits									  = {};
+		mat4x4_t					 _readback_inv_view_proj[BACK_BUFFER_COUNT]				  = {};
+		vec3f_t						 _readback_view_pos[BACK_BUFFER_COUNT]					  = {};
 
 		world_renderer_t* _world_renderer = nullptr;
 
@@ -240,17 +310,27 @@ namespace sfg
 		editor_world_entity_gizmo_t _entity_gizmo	 = {};
 		editor_gizmo_callbacks_t	_gizmo_callbacks = {};
 
-		editor_world_gizmo_t			_gizmo										 = {};
-		editor_world_edit_context_t		_edit_context								 = {};
-		editor_world_input_controller_t _input_controller							 = {};
-		world_t							_world										 = {};
-		atomic_t<u64>					_pick_result								 = {};
-		editor_world_pick_request_t		_pending_pick_request						 = {};
-		u32								_last_render_pick_request_id				 = 0;
-		u32								_next_pick_request_id						 = 0;
-		quat_t							_view_rotation								 = quat_t::identity;
-		vec2u16_t						_render_resolution							 = vec2u16_t::zero;
-		bool							_object_id_readback_valid[BACK_BUFFER_COUNT] = {};
-		bool							_custom_gizmo								 = false;
+		editor_world_gizmo_t			 _gizmo										  = {};
+		editor_world_component_handles_t _component_handles							  = {};
+		editor_world_edit_context_t		 _edit_context								  = {};
+		editor_world_input_controller_t	 _input_controller							  = {};
+		world_t							 _world										  = {};
+		pending_asset_drop_t			 _pending_asset_drop						  = {};
+		editor_world_surface_hit_t		 _last_surface_hit							  = {};
+		atomic_t<u64>					 _pick_result								  = {};
+		atomic_t<u32>					 _box_pick_result_id						  = {};
+		atomic_t<u32>					 _surface_result_id							  = {};
+		editor_world_pick_request_t		 _pending_pick_request						  = {};
+		editor_world_surface_request_t	 _pending_surface_request					  = {};
+		u32								 _last_render_pick_request_id				  = 0;
+		u32								 _next_pick_request_id						  = 0;
+		u32								 _last_render_surface_request_id			  = 0;
+		u32								 _next_surface_request_id					  = 0;
+		u32								 _last_consumed_surface_result_id			  = 0;
+		quat_t							 _view_rotation								  = quat_t::identity;
+		vec2u16_t						 _render_resolution							  = vec2u16_t::zero;
+		bool							 _object_id_readback_valid[BACK_BUFFER_COUNT] = {};
+		bool							 _custom_gizmo								  = false;
+		bool							 _surface_probe_is_material					  = false;
 	};
 }

@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/world/editor_world_edit_context.hpp"
+#include <sfg/core/runtime/world/world.hpp>
 
 namespace sfg
 {
@@ -54,11 +55,13 @@ namespace sfg
 		_transform_control_type = editor_transform_control_type_e::move;
 		_transform_locality		= editor_transform_locality_e::local;
 		_transform_snapping		= editor_transform_snapping_e::none;
+		_transform_pivot		= editor_transform_pivot_e::anchor;
 		_world_view				= editor_world_view_e::lit;
 
 		_grid_enabled			= false;
 		_bounding_boxes_enabled = false;
 		_physics_debug_enabled	= false;
+		_game_view_enabled		= false;
 
 		_edit_type = editor_world_edit_type_e::full_control;
 	}
@@ -91,11 +94,31 @@ namespace sfg
 		get_or_create_entity_metadata(guid).folded = folded;
 	}
 
+	void editor_world_edit_context_t::set_entity_locked(entity_guid_t guid, bool locked)
+	{
+		get_or_create_entity_metadata(guid).locked = locked;
+	}
+
 	bool editor_world_edit_context_t::is_entity_expanded(entity_guid_t guid) const
 	{
 		const editor_world_entity_metadata_t* meta = find_entity_metadata(guid);
 
 		return meta != nullptr && !meta->folded;
+	}
+
+	bool editor_world_edit_context_t::is_entity_locked(entity_guid_t guid) const
+	{
+		const editor_world_entity_metadata_t* meta = find_entity_metadata(guid);
+
+		return meta != nullptr && meta->locked;
+	}
+
+	bool editor_world_edit_context_t::is_entity_locked(const world_t& world, entity_id_t entity) const
+	{
+		if (entity == NULL_ENTITY_ID || !world.is_alive(entity))
+			return false;
+
+		return is_entity_locked(world.get_entity_guid(entity));
 	}
 
 	editor_world_entity_metadata_t& editor_world_edit_context_t::get_or_create_entity_metadata(entity_guid_t guid)

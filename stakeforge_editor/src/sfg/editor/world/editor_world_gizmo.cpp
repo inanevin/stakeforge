@@ -180,7 +180,7 @@ namespace sfg
 			}
 		}
 
-		if (control_type == editor_transform_control_type_e::move)
+		if (control_type == editor_transform_control_type_e::move || control_type == editor_transform_control_type_e::scale)
 		{
 			world_ray_t ray = {};
 
@@ -343,10 +343,6 @@ namespace sfg
 		_initial_rotation_direction = hit.rotation_direction;
 		_rotation_screen_tangent	= hit.rotation_tangent;
 
-		_snap_translate = input.snap_translate;
-		_snap_rotate	= input.snap_rotate;
-		_snap_scale		= input.snap_scale;
-
 		if (axis_handle)
 		{
 			vec2f_t pivot_pixels = vec2f_t::zero;
@@ -382,15 +378,10 @@ namespace sfg
 		_callbacks	   = callbacks;
 		_action_active = true;
 
-		if (_control_type == editor_transform_control_type_e::move && _snap_translate > 0.0f)
+		if (_control_type == editor_transform_control_type_e::move)
 		{
-			_snap_grid = {
-				.origin	 = _pivot,
-				.right	 = _central_plane_right,
-				.up		 = _central_plane_up,
-				.spacing = _snap_translate,
-				.radius	 = _snap_translate * EDITOR_WORLD_GIZMO_SNAP_GRID_RADIUS_CELLS,
-			};
+			_snap_grid_right = _central_plane_right;
+			_snap_grid_up	 = _central_plane_up;
 
 			if (axis_handle)
 			{
@@ -400,12 +391,61 @@ namespace sfg
 				const f32	   facing_a	   = math::abs(vec3f_t::dot(vec3f_t::cross(_axis_world, candidate_a), to_camera));
 				const f32	   facing_b	   = math::abs(vec3f_t::dot(vec3f_t::cross(_axis_world, candidate_b), to_camera));
 
-				_snap_grid.right = _axis_world;
-				_snap_grid.up	 = facing_b > facing_a ? candidate_b : candidate_a;
+				_snap_grid_right = _axis_world;
+				_snap_grid_up	 = facing_b > facing_a ? candidate_b : candidate_a;
 			}
+
+			update_snap_grid(input.snap_translate, vec3f_t::zero);
 		}
 
 		return true;
+	}
+
+	void editor_world_gizmo_t::update_snap_grid(f32 snap_translate, const vec3f_t& translation)
+	{
+		if (_control_type != editor_transform_control_type_e::move || snap_translate <= 0.0f)
+		{
+			_snap_grid = {};
+			return;
+		}
+
+		const bool use_world_grid = _locality == editor_transform_locality_e::world && _active_axis != editor_gizmo_axis_e::central;
+		vec3f_t	   grid_origin	  = _pivot;
+
+		if (use_world_grid)
+		{
+			const f32 r_coord	= vec3f_t::dot(_pivot, _snap_grid_right);
+			const f32 u_coord	= vec3f_t::dot(_pivot, _snap_grid_up);
+			const f32 r_snapped = math::round(r_coord / snap_translate) * snap_translate;
+			const f32 u_snapped = math::round(u_coord / snap_translate) * snap_translate;
+
+			grid_origin = _pivot + _snap_grid_right * (r_snapped - r_coord) + _snap_grid_up * (u_snapped - u_coord);
+		}
+
+		if (_snap_grid.spacing != snap_translate)
+		{
+			_snap_grid = {
+				.origin	 = grid_origin,
+				.right	 = _snap_grid_right,
+				.up		 = _snap_grid_up,
+				.center	 = vec2f_t::zero,
+				.spacing = snap_translate,
+				.radius	 = snap_translate * EDITOR_WORLD_GIZMO_SNAP_GRID_RADIUS_CELLS,
+			};
+		}
+		else
+			_snap_grid.origin = grid_origin;
+
+		const vec3f_t relative	 = _pivot + translation - _snap_grid.origin;
+		const vec2f_t offset	 = {vec3f_t::dot(relative, _snap_grid.right), vec3f_t::dot(relative, _snap_grid.up)};
+		const f32	  step		 = _snap_grid.spacing * EDITOR_WORLD_GIZMO_SNAP_GRID_FOLLOW_CELLS;
+		const vec2f_t difference = offset - _snap_grid.center;
+
+		if (math::abs(difference.x) >= step)
+			_snap_grid.center.x += std::trunc(difference.x / step) * step;
+
+		if (math::abs(difference.y) >= step)
+			_snap_grid.center.y += std::trunc(difference.y / step) * step;
 	}
 
 	void editor_world_gizmo_t::update_action(const editor_gizmo_input_t& input, vec2f_t relative_position)
@@ -433,9 +473,12 @@ namespace sfg
 			relative_position.y * static_cast<f32>(resolution.y),
 		};
 
-		const vec2f_t mouse_delta = mouse_pixels - _initial_mouse_pixels;
-		world_ray_t	  ray		  = {};
-		const bool	  ray_valid	  = world_screen_t::relative_position_to_world_ray(frame.view->inv_view_proj, relative_position, ray);
+		const vec2f_t mouse_delta	 = mouse_pixels - _initial_mouse_pixels;
+		world_ray_t	  ray			 = {};
+		const bool	  ray_valid		 = world_screen_t::relative_position_to_world_ray(frame.view->inv_view_proj, relative_position, ray);
+		const f32	  snap_translate = input.snap_translate;
+		const f32	  snap_rotate	 = input.snap_rotate;
+		const f32	  snap_scale	 = input.snap_scale;
 
 		mat4x3_t delta = mat4x3_t::identity;
 
@@ -450,14 +493,29 @@ namespace sfg
 				{
 					vec3f_t translation = current_plane_point - _initial_plane_point;
 
-					if (_snap_translate > 0.0f)
+					if (snap_translate > 0.0f)
 					{
-						const f32 right = math::round(vec3f_t::dot(translation, _central_plane_right) / _snap_translate) * _snap_translate;
-						const f32 up	= math::round(vec3f_t::dot(translation, _central_plane_up) / _snap_translate) * _snap_translate;
-						translation		= _central_plane_right * right + _central_plane_up * up;
+						if (_locality == editor_transform_locality_e::world && _active_axis != editor_gizmo_axis_e::central)
+						{
+							const f32 target_right = math::round(vec3f_t::dot(_pivot + translation, _central_plane_right) / snap_translate) * snap_translate;
+							const f32 target_up	   = math::round(vec3f_t::dot(_pivot + translation, _central_plane_up) / snap_translate) * snap_translate;
+							const f32 delta_right  = target_right - vec3f_t::dot(_pivot, _central_plane_right);
+							const f32 delta_up	   = target_up - vec3f_t::dot(_pivot, _central_plane_up);
+
+							translation = _central_plane_right * delta_right + _central_plane_up * delta_up;
+						}
+						else
+						{
+							const f32 right = math::round(vec3f_t::dot(translation, _central_plane_right) / snap_translate) * snap_translate;
+							const f32 up	= math::round(vec3f_t::dot(translation, _central_plane_up) / snap_translate) * snap_translate;
+
+							translation = _central_plane_right * right + _central_plane_up * up;
+						}
 					}
 
-					delta = mat4x3_t::translation(translation);
+					_current_translation = translation;
+					_current_axis_delta	 = translation.magnitude();
+					delta				 = mat4x3_t::translation(translation);
 				}
 
 				break;
@@ -469,10 +527,22 @@ namespace sfg
 			if (_axis_parameter_valid && ray_valid && calculate_axis_parameter(ray, _pivot, _axis_world, current_axis_parameter))
 				axis_delta = current_axis_parameter - _initial_axis_parameter;
 
-			if (_snap_translate > 0.0f)
-				axis_delta = math::round(axis_delta / _snap_translate) * _snap_translate;
+			if (snap_translate > 0.0f)
+			{
+				if (_locality == editor_transform_locality_e::world)
+				{
+					const f32 pivot_coord  = vec3f_t::dot(_pivot, _axis_world);
+					const f32 target_coord = math::round((pivot_coord + axis_delta) / snap_translate) * snap_translate;
 
-			delta = mat4x3_t::translation(_axis_world * axis_delta);
+					axis_delta = target_coord - pivot_coord;
+				}
+				else
+					axis_delta = math::round(axis_delta / snap_translate) * snap_translate;
+			}
+
+			_current_axis_delta	 = axis_delta;
+			_current_translation = _axis_world * axis_delta;
+			delta				 = mat4x3_t::translation(_current_translation);
 			break;
 		}
 		case editor_transform_control_type_e::rotate: {
@@ -488,8 +558,8 @@ namespace sfg
 					angle_degrees = -angle_degrees;
 			}
 
-			if (_snap_rotate > 0.0f)
-				angle_degrees = math::round(angle_degrees / _snap_rotate) * _snap_rotate;
+			if (snap_rotate > 0.0f)
+				angle_degrees = math::round(angle_degrees / snap_rotate) * snap_rotate;
 
 			if (mouse_delta == vec2f_t::zero)
 				angle_degrees = 0.0f;
@@ -505,13 +575,59 @@ namespace sfg
 			{
 				f32 factor = 1.0f + mouse_delta.x * EDITOR_WORLD_GIZMO_UNIFORM_SCALE_PER_PIXEL;
 
-				if (_snap_scale > 0.0f)
-					factor = 1.0f + math::round((factor - 1.0f) / _snap_scale) * _snap_scale;
+				if (snap_scale > 0.0f)
+					factor = 1.0f + math::round((factor - 1.0f) / snap_scale) * snap_scale;
 
 				factor						   = math::max(EDITOR_WORLD_GIZMO_SCALE_MIN, factor);
+				_current_scale_factor		   = factor;
+				_current_scale				   = vec3f_t(factor, factor, factor);
 				const mat4x3_t pivot_to_origin = mat4x3_t::translation(-_pivot);
 				const mat4x3_t origin_to_pivot = mat4x3_t::translation(_pivot);
-				delta						   = origin_to_pivot * mat4x3_t::scale(vec3f_t(factor, factor, factor)) * pivot_to_origin;
+				delta						   = origin_to_pivot * mat4x3_t::scale(_current_scale) * pivot_to_origin;
+				break;
+			}
+
+			if (_active_axis >= editor_gizmo_axis_e::xy && _active_axis <= editor_gizmo_axis_e::zx)
+			{
+				f32		factor				= 1.0f + mouse_delta.x * EDITOR_WORLD_GIZMO_UNIFORM_SCALE_PER_PIXEL;
+				vec3f_t current_plane_point = vec3f_t::zero;
+
+				if (_central_plane_valid && ray_valid && calculate_plane_point(ray, _pivot, _central_plane_normal, current_plane_point))
+				{
+					const vec3f_t diagonal = (_central_plane_right + _central_plane_up).normalized();
+					const f32	  proj	   = vec3f_t::dot(current_plane_point - _initial_plane_point, diagonal);
+
+					factor = 1.0f + proj / _world_scale;
+				}
+
+				if (snap_scale > 0.0f)
+					factor = 1.0f + math::round((factor - 1.0f) / snap_scale) * snap_scale;
+
+				factor		  = math::max(EDITOR_WORLD_GIZMO_SCALE_MIN, factor);
+				vec3f_t scale = vec3f_t::one;
+
+				if (_active_axis == editor_gizmo_axis_e::xy)
+				{
+					scale.x = factor;
+					scale.y = factor;
+				}
+				else if (_active_axis == editor_gizmo_axis_e::yz)
+				{
+					scale.y = factor;
+					scale.z = factor;
+				}
+				else
+				{
+					scale.z = factor;
+					scale.x = factor;
+				}
+
+				_current_scale_factor		   = factor;
+				_current_scale				   = scale;
+				const mat4x3_t pivot_to_origin = mat4x3_t::translation(-_pivot);
+				const mat4x3_t origin_to_pivot = mat4x3_t::translation(_pivot);
+				const mat4x3_t basis		   = mat4x3_t::rotation(_orientation);
+				delta						   = origin_to_pivot * basis * mat4x3_t::scale(scale) * basis.inverse() * pivot_to_origin;
 				break;
 			}
 
@@ -523,8 +639,8 @@ namespace sfg
 
 			f32 factor = 1.0f + axis_delta / _world_scale;
 
-			if (_snap_scale > 0.0f)
-				factor = 1.0f + math::round((factor - 1.0f) / _snap_scale) * _snap_scale;
+			if (snap_scale > 0.0f)
+				factor = 1.0f + math::round((factor - 1.0f) / snap_scale) * snap_scale;
 
 			factor		  = math::max(EDITOR_WORLD_GIZMO_SCALE_MIN, factor);
 			vec3f_t scale = vec3f_t::one;
@@ -545,6 +661,8 @@ namespace sfg
 				break;
 			}
 
+			_current_scale_factor		   = factor;
+			_current_scale				   = scale;
 			const mat4x3_t pivot_to_origin = mat4x3_t::translation(-_pivot);
 			const mat4x3_t origin_to_pivot = mat4x3_t::translation(_pivot);
 			const mat4x3_t basis		   = mat4x3_t::rotation(_orientation);
@@ -556,37 +674,74 @@ namespace sfg
 			break;
 		}
 
-		if (_snap_grid.spacing > 0.0f)
-		{
-			const vec3f_t translation = delta.get_translation();
-			const vec2f_t offset	  = {vec3f_t::dot(translation, _snap_grid.right), vec3f_t::dot(translation, _snap_grid.up)};
-			const f32	  step		  = _snap_grid.spacing * EDITOR_WORLD_GIZMO_SNAP_GRID_FOLLOW_CELLS;
-			const vec2f_t difference  = offset - _snap_grid.center;
-
-			if (math::abs(difference.x) >= step)
-				_snap_grid.center.x += std::trunc(difference.x / step) * step;
-
-			if (math::abs(difference.y) >= step)
-				_snap_grid.center.y += std::trunc(difference.y / step) * step;
-		}
+		update_snap_grid(snap_translate, delta.get_translation());
 
 		_callbacks.update(_callbacks.user_data, delta);
 	}
 
-	void editor_world_gizmo_t::draw_rotation_visualization(world_debug_draw_t& debug_draw, const color_t& line_color, const color_t& text_color, f32 text_size_px) const
+	void editor_world_gizmo_t::draw_action_visualization(world_debug_draw_t& debug_draw, const color_t& line_color, const color_t& text_color, f32 text_size_px) const
 	{
-		if (!_action_active || _control_type != editor_transform_control_type_e::rotate)
+		if (!_action_active)
+			return;
+
+		static const char* AXIS_PREFIXES[] = {
+			"X: ",
+			"Y: ",
+			"Z: ",
+			"",
+			"XY: ",
+			"YZ: ",
+			"ZX: ",
+			"",
+		};
+
+		const char* axis_prefix = AXIS_PREFIXES[static_cast<u32>(_active_axis)];
+
+		if (_control_type == editor_transform_control_type_e::move)
+		{
+			const vec3f_t current_pos = _pivot + _current_translation;
+
+			if (_current_translation.magnitude_sqr() > MATH_EPS * MATH_EPS)
+				debug_draw.draw_line(_pivot, current_pos, line_color, 2.0f, debug_draw_depth_e::always_visible);
+
+			char  label[64] = {};
+			char* text_cur	= label;
+			char* text_end	= label + sizeof(label);
+
+			char_util::append(text_cur, text_end, axis_prefix);
+			char_util::append_double(text_cur, text_end, _current_axis_delta, 2);
+			char_util::append(text_cur, text_end, " m");
+			debug_draw.draw_text_3d(current_pos, label, text_color, text_size_px, debug_draw_depth_e::always_visible, debug_draw_text_alignment_e::bottom_left, {10.0f, -10.0f});
+			return;
+		}
+
+		if (_control_type == editor_transform_control_type_e::scale)
+		{
+			char  label[64] = {};
+			char* text_cur	= label;
+			char* text_end	= label + sizeof(label);
+
+			char_util::append(text_cur, text_end, axis_prefix);
+			char_util::append_double(text_cur, text_end, _current_scale_factor, 2);
+			char_util::append(text_cur, text_end, "x");
+			debug_draw.draw_text_3d(_pivot, label, text_color, text_size_px, debug_draw_depth_e::always_visible, debug_draw_text_alignment_e::bottom_left, {10.0f, -10.0f});
+			return;
+		}
+
+		if (_control_type != editor_transform_control_type_e::rotate)
 			return;
 
 		const vec3f_t current_direction = quat_t::angle_axis(_rotation_angle_degrees, _axis_world) * _initial_rotation_direction;
 		const vec3f_t initial_endpoint	= _pivot + _initial_rotation_direction * _world_scale;
 		const vec3f_t current_endpoint	= _pivot + current_direction * _world_scale;
+
 		debug_draw.draw_line(_pivot, initial_endpoint, line_color, 2.0f, debug_draw_depth_e::always_visible);
 		debug_draw.draw_line(_pivot, current_endpoint, line_color, 2.0f, debug_draw_depth_e::always_visible);
 
 		char  rotation_text[32] = {};
 		char* text_cur			= rotation_text;
 		char* text_end			= rotation_text + sizeof(rotation_text);
+
 		char_util::append_double(text_cur, text_end, _rotation_angle_degrees, 1);
 		char_util::append(text_cur, text_end, " deg");
 		debug_draw.draw_text_3d(current_endpoint, rotation_text, text_color, text_size_px, debug_draw_depth_e::always_visible, debug_draw_text_alignment_e::bottom_left, {6.0f, -6.0f});
@@ -630,8 +785,12 @@ namespace sfg
 		_central_plane_normal		= vec3f_t::zero;
 		_central_plane_right		= vec3f_t::zero;
 		_central_plane_up			= vec3f_t::zero;
+		_snap_grid_right			= vec3f_t::zero;
+		_snap_grid_up				= vec3f_t::zero;
 		_axis_world					= vec3f_t::zero;
 		_pivot						= vec3f_t::zero;
+		_current_translation		= vec3f_t::zero;
+		_current_scale				= vec3f_t::one;
 		_initial_mouse_pixels		= vec2f_t::zero;
 		_rotation_screen_tangent	= vec2f_t::zero;
 		_axis_screen_direction		= vec2f_t::zero;
@@ -640,9 +799,8 @@ namespace sfg
 		_axis_pixels_per_world	= 0.0f;
 		_world_scale			= 0.0f;
 		_rotation_angle_degrees = 0.0f;
-		_snap_translate			= 0.0f;
-		_snap_rotate			= 0.0f;
-		_snap_scale				= 0.0f;
+		_current_axis_delta		= 0.0f;
+		_current_scale_factor	= 1.0f;
 
 		_target_generation = 0;
 		_control_type	   = editor_transform_control_type_e::invalid;

@@ -77,14 +77,47 @@ namespace sfg
 		if (anchor == NULL_ENTITY_ID)
 			return false;
 
-		const component_system_transform_t& transform = _world->get_component_table(type_id_t<component_system_transform_t>::value).get_as_const<component_system_transform_t>(anchor);
-		vec3f_t								scale	  = vec3f_t::one;
-		mat4x3_t							matrix	  = mat4x3_t::identity;
+		const ecs_component_table_t&		transform_table = _world->get_component_table(type_id_t<component_system_transform_t>::value);
+		const component_system_transform_t& transform		= transform_table.get_as_const<component_system_transform_t>(anchor);
+		vec3f_t								scale			= vec3f_t::one;
+		mat4x3_t							matrix			= mat4x3_t::identity;
 
 		_world->calculate_entity_abs_transform(anchor, target.position, target.rotation, scale, matrix);
 		target.prev_position = transform.prev_abs_pos;
 		target.prev_rotation = transform.prev_abs_rot;
-		target.generation	 = _context->get_selection_generation();
+
+		const span_t<const entity_id_t> selected = _context->get_selected_entities();
+
+		if (_context->get_transform_pivot() == editor_transform_pivot_e::center && selected.size > 1)
+		{
+			frame_vector_t<entity_id_t> roots = {};
+			roots.resize(selected.size);
+			roots.resize(_context->collect_selected_mutable_root_entities(*_world, {.data = roots.data(), .size = roots.size()}));
+
+			if (roots.size() > 1)
+			{
+				vec3f_t pos_sum		 = vec3f_t::zero;
+				vec3f_t prev_pos_sum = vec3f_t::zero;
+
+				for (const entity_id_t entity : roots)
+				{
+					vec3f_t	 entity_pos	   = vec3f_t::zero;
+					quat_t	 entity_rot	   = quat_t::identity;
+					vec3f_t	 entity_scale  = vec3f_t::one;
+					mat4x3_t entity_matrix = mat4x3_t::identity;
+
+					_world->calculate_entity_abs_transform(entity, entity_pos, entity_rot, entity_scale, entity_matrix);
+					pos_sum += entity_pos;
+					prev_pos_sum += transform_table.get_as_const<component_system_transform_t>(entity).prev_abs_pos;
+				}
+
+				const f32 inv_count	 = 1.0f / static_cast<f32>(roots.size());
+				target.position		 = pos_sum * inv_count;
+				target.prev_position = prev_pos_sum * inv_count;
+			}
+		}
+
+		target.generation = _context->get_selection_generation();
 		return true;
 	}
 

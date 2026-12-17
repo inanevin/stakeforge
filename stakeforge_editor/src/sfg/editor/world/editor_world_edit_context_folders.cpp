@@ -109,6 +109,12 @@ namespace sfg
 		_folders.get(handle).disabled = disabled;
 	}
 
+	void editor_world_edit_context_t::set_folder_locked(editor_world_folder_handle_t handle, bool locked)
+	{
+		SFG_ASSERT(_folders.is_valid(handle));
+		_folders.get(handle).locked = locked;
+	}
+
 	void editor_world_edit_context_t::set_folder_parent(editor_world_folder_handle_t handle, editor_world_folder_handle_t parent_handle)
 	{
 		SFG_ASSERT(can_assign_folder(handle, parent_handle));
@@ -156,6 +162,7 @@ namespace sfg
 				{"color", nlohmann::json{{"x", folder.color.x}, {"y", folder.color.y}, {"z", folder.color.z}, {"w", folder.color.w}}},
 				{"folded", folder.folded},
 				{"disabled", folder.disabled},
+				{"locked", folder.locked},
 				{"entities", entity_guids},
 			});
 		}
@@ -171,12 +178,14 @@ namespace sfg
 			const nlohmann::json		   color_json = folder_json.value<nlohmann::json>("color", nlohmann::json::object());
 			const nlohmann::json::string_t name		  = folder_json.value<nlohmann::json::string_t>("name", "Folder");
 
-			create_folder_with_guid(name.c_str(),
-									color_t(color_json.value<f32>("x", 1.0f), color_json.value<f32>("y", 1.0f), color_json.value<f32>("z", 1.0f), color_json.value<f32>("w", 1.0f)),
-									folder_json.value<bool>("folded", false),
-									folder_json.value<bool>("disabled", false),
-									{},
-									folder_json.value<u64>("guid", 0));
+			const editor_world_folder_handle_t handle = create_folder_with_guid(name.c_str(),
+																				color_t(color_json.value<f32>("x", 1.0f), color_json.value<f32>("y", 1.0f), color_json.value<f32>("z", 1.0f), color_json.value<f32>("w", 1.0f)),
+																				folder_json.value<bool>("folded", false),
+																				folder_json.value<bool>("disabled", false),
+																				{},
+																				folder_json.value<u64>("guid", 0));
+
+			set_folder_locked(handle, folder_json.value<bool>("locked", false));
 		}
 
 		for (const nlohmann::json& folder_json : in_json)

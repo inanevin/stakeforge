@@ -12,6 +12,7 @@
 #include "core/runtime/resources/resource_type.hpp"
 #include "core/runtime/world/ecs_table.hpp"
 #include "core/runtime/world/ecs_defs.hpp"
+#include "core/runtime/world/environment_debug_view.hpp"
 #include "core/runtime/world/system_components.hpp"
 #include "core/runtime/animation/animation_processor.hpp"
 #include "core/runtime/world/world_audio_controller.hpp"
@@ -294,6 +295,26 @@ namespace sfg
 			_stats_debug.next_refresh_us = 0;
 		}
 
+		inline environment_debug_view_e get_debug_view() const
+		{
+			return _debug_view;
+		}
+
+		inline void set_debug_view(environment_debug_view_e debug_view)
+		{
+			_debug_view = debug_view;
+		}
+
+		inline bool is_wireframe() const
+		{
+			return _wireframe;
+		}
+
+		inline void set_wireframe(bool wireframe)
+		{
+			_wireframe = wireframe;
+		}
+
 		inline world_screen_t& get_screen()
 		{
 			return _screen;
@@ -423,6 +444,8 @@ namespace sfg
 		u32								_play_resource_count		  = 0;
 		u32								_active_component_query_count = 0;
 		world_stats_debug_type_e		_stats_debug_type			  = world_stats_debug_type_e::none;
+		environment_debug_view_e		_debug_view					  = environment_debug_view_e::none;
+		bool							_wireframe					  = false;
 		bool							_is_playing					  = false;
 	};
 

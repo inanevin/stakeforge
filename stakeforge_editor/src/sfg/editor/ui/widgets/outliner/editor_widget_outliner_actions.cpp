@@ -48,8 +48,6 @@ namespace sfg
 			{.text = "Create", .children = editor_entity_create_menu_t::get_rows(false).data, .child_count = static_cast<u16>(editor_entity_create_menu_t::get_rows(false).size)},
 			{.text = "Rename", .shortcut = "F2", .command = entity_action_menu_rename},
 			{.text = "Duplicate Entity", .shortcut = "CTRL+D", .command = entity_action_menu_duplicate},
-			{.text = "Hide / Show", .shortcut = "H", .command = entity_action_menu_hide},
-			{.text = "Show Alone", .shortcut = "CTRL+H", .command = entity_action_menu_show_alone},
 			{.text = "Delete Entity", .shortcut = "DEL", .command = entity_action_menu_delete},
 		};
 
@@ -149,6 +147,20 @@ namespace sfg
 	{
 		editor_world_t* editor_world = editor_world_controller_t::get().get_editor_world(_edit_world);
 		editor_world->get_input_controller().toggle_folder_enabled(folder);
+		refresh_entities();
+	}
+
+	void editor_widget_outliner_t::toggle_entity_locked(entity_id_t entity)
+	{
+		editor_world_t* editor_world = editor_world_controller_t::get().get_editor_world(_edit_world);
+		editor_world->get_input_controller().toggle_entity_locked(entity, true);
+		refresh_entities();
+	}
+
+	void editor_widget_outliner_t::toggle_folder_locked(editor_world_folder_handle_t folder)
+	{
+		editor_world_t* editor_world = editor_world_controller_t::get().get_editor_world(_edit_world);
+		editor_world->get_input_controller().toggle_folder_locked(folder);
 		refresh_entities();
 	}
 
@@ -531,9 +543,7 @@ namespace sfg
 		ENTITY_ROW_ACTION_MENU_ROWS[0].disabled = !is_create_enabled() || !_selected_folders.empty();
 		ENTITY_ROW_ACTION_MENU_ROWS[1].disabled = !can_rename;
 		ENTITY_ROW_ACTION_MENU_ROWS[2].disabled = mutable_entities.empty();
-		ENTITY_ROW_ACTION_MENU_ROWS[3].disabled = mutable_entities.empty();
-		ENTITY_ROW_ACTION_MENU_ROWS[4].disabled = selected.size == 0 && !editor_world->get_input_controller().is_show_alone_active();
-		ENTITY_ROW_ACTION_MENU_ROWS[5].disabled = mutable_entities.empty() && _selected_folders.empty();
+		ENTITY_ROW_ACTION_MENU_ROWS[3].disabled = mutable_entities.empty() && _selected_folders.empty();
 
 		editor_action_menu_desc_t desc = {};
 		desc.rows					   = ENTITY_ROW_ACTION_MENU_ROWS;

@@ -73,6 +73,7 @@ namespace sfg
 		editor_outliner_item_type_e	 type				  = editor_outliner_item_type_e::entity;
 		bool						 has_children		  = false;
 		bool						 disabled			  = false;
+		bool						 locked				  = false;
 		bool						 has_prefab_reference = false;
 		bool						 mutation_allowed	  = true;
 	};
@@ -85,6 +86,8 @@ namespace sfg
 		ui::widget_id_t				 type_icon		= NULL_WIDGET;
 		ui::widget_id_t				 type_icon_text = NULL_WIDGET;
 		ui::widget_id_t				 label			= NULL_WIDGET;
+		ui::widget_id_t				 actions		= NULL_WIDGET;
+		editor_icon_button_t*		 lock_button	= nullptr;
 		editor_icon_button_t*		 disable_button = nullptr;
 		color_t						 color			= {};
 		entity_id_t					 entity			= NULL_ENTITY_ID;
@@ -93,6 +96,7 @@ namespace sfg
 		editor_outliner_item_type_e	 type			= editor_outliner_item_type_e::entity;
 		bool						 has_children	= false;
 		bool						 disabled		= false;
+		bool						 locked			= false;
 		bool						 is_alt			= false;
 	};
 
@@ -173,6 +177,8 @@ namespace sfg
 		bool				   assign_payload_folder_to_folder(editor_world_folder_handle_t folder, editor_world_folder_handle_t parent);
 		void				   toggle_entity_disabled(entity_id_t entity);
 		void				   toggle_folder_disabled(editor_world_folder_handle_t folder);
+		void				   toggle_entity_locked(entity_id_t entity);
+		void				   toggle_folder_locked(editor_world_folder_handle_t folder);
 
 		// -----------------------------------------------------------------------------
 		// queries
@@ -220,6 +226,7 @@ namespace sfg
 		static void on_entity_icon_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_entity_row_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_entity_disable_clicked(bool toggled, void* user_data);
+		static void on_entity_lock_clicked(bool toggled, void* user_data);
 		static void on_entity_row_drag_begin(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 		static void on_entity_row_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static bool on_payload_drop(const editor_payload_t& payload, void* user_data);

@@ -441,11 +441,10 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_environment";
 
-		resource_handle_t		 skybox_material = NULL_RESOURCE_HANDLE;
-		color_t					 ambient_color	 = color_t::black;
-		world_gi_settings_t		 gi				 = {};
-		f32						 intensity		 = 1.0f;
-		environment_debug_view_e debug_view		 = environment_debug_view_e::none;
+		resource_handle_t	skybox_material = NULL_RESOURCE_HANDLE;
+		color_t				ambient_color	= color_t::black;
+		world_gi_settings_t gi				= {};
+		f32					intensity		= 1.0f;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_environment_t);

@@ -34,6 +34,7 @@ struct sfg_mesh_vertex_result
 	float3 world_bitangent;
 	float2 uv;
 	uint material_index;
+	uint material_slot;
 	uint entity_id;
 #if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
 	float4 previous_clip_pos;
@@ -49,7 +50,9 @@ sfg_mesh_vertex_result sfg_transform_mesh_vertex(uint vertex_id, uint instance_i
 
 	const sfg_gpu_view view_data = views[SFG_VIEW_INDEX];
 	const sfg_gpu_mesh_instance instance = instances[SFG_DRAW_ID + instance_id];
-	const sfg_gpu_entity entity = entities[instance.entity_index];
+	const uint entity_index = instance.entity_index & 0x00FFFFFF;
+	const uint material_slot = (instance.entity_index >> 24) & 0xFF;
+	const sfg_gpu_entity entity = entities[entity_index];
 	const uint vertex_index = instance.vertex_offset + vertex_id;
 
 #ifdef USE_SKINNING
@@ -131,10 +134,11 @@ sfg_mesh_vertex_result sfg_transform_mesh_vertex(uint vertex_id, uint instance_i
 	result.world_bitangent = float3(0.0, 0.0, 1.0);
 	result.uv = v.uv;
 	result.material_index = instance.material_index;
+	result.material_slot = material_slot;
 	result.entity_id = entity.entity_id;
 
 #if defined(USE_GBUFFER) && defined(SFG_GI_FEEDBACK)
-	const float3 previous_world_pos = mul(previous_entities[instance.entity_index].model, previous_obj_pos);
+	const float3 previous_world_pos = mul(previous_entities[entity_index].model, previous_obj_pos);
 	result.previous_clip_pos = scene.gi.reset_history != 0 ? clip_pos : mul(scene.gi.previous_view_proj, float4(previous_world_pos, 1.0));
 #endif
 

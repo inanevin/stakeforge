@@ -120,7 +120,7 @@ namespace sfg
 			desc.topo				   = topology::triangle_list;
 			desc.cull				   = flags.is_set(shader_variant_flags_double_sided) ? cull_mode::none : cull_mode::back;
 			desc.front				   = front_face::ccw;
-			desc.fill				   = fill_mode::solid;
+			desc.fill				   = flags.is_set(shader_variant_flags_wireframe) ? fill_mode::wireframe : fill_mode::solid;
 			desc.poly_mode			   = polygon_mode::fill;
 			desc.samples			   = 1;
 
@@ -247,7 +247,7 @@ namespace sfg
 	bool shader_cook_variants_t::cook_object_shader(const string_t& source, const vector_t<string_t>& include_paths, vector_t<cook_compile_variant_t>& out_compiles, vector_t<cook_pso_variant_t>& out_psos)
 	{
 		out_compiles.reserve(24);
-		out_psos.reserve(56);
+		out_psos.reserve(88);
 
 		if (!add_compile_variant(out_compiles, source, {}, include_paths, true))
 			return false;
@@ -334,10 +334,16 @@ namespace sfg
 
 			add_object_pso(out_psos, i, flags);
 			add_object_pso(out_psos, i, flags | shader_variant_flags_double_sided);
+			add_object_pso(out_psos, i, flags | shader_variant_flags_wireframe);
+			add_object_pso(out_psos, i, flags | shader_variant_flags_double_sided | shader_variant_flags_wireframe);
 			add_object_pso(out_psos, static_cast<u8>(4 + i), flags | shader_variant_flags_gbuffer);
 			add_object_pso(out_psos, static_cast<u8>(4 + i), flags | shader_variant_flags_gbuffer | shader_variant_flags_double_sided);
+			add_object_pso(out_psos, static_cast<u8>(4 + i), flags | shader_variant_flags_gbuffer | shader_variant_flags_wireframe);
+			add_object_pso(out_psos, static_cast<u8>(4 + i), flags | shader_variant_flags_gbuffer | shader_variant_flags_double_sided | shader_variant_flags_wireframe);
 			add_object_pso(out_psos, static_cast<u8>(20 + i), flags | shader_variant_flags_gbuffer | shader_variant_flags_gi);
 			add_object_pso(out_psos, static_cast<u8>(20 + i), flags | shader_variant_flags_gbuffer | shader_variant_flags_gi | shader_variant_flags_double_sided);
+			add_object_pso(out_psos, static_cast<u8>(20 + i), flags | shader_variant_flags_gbuffer | shader_variant_flags_gi | shader_variant_flags_wireframe);
+			add_object_pso(out_psos, static_cast<u8>(20 + i), flags | shader_variant_flags_gbuffer | shader_variant_flags_gi | shader_variant_flags_double_sided | shader_variant_flags_wireframe);
 		}
 
 		for (u8 i = 0; i < std::size(surface_flags); ++i)
@@ -347,6 +353,8 @@ namespace sfg
 
 			add_object_pso(out_psos, compile_variant, flags);
 			add_object_pso(out_psos, compile_variant, flags | shader_variant_flags_double_sided);
+			add_object_pso(out_psos, compile_variant, flags | shader_variant_flags_wireframe);
+			add_object_pso(out_psos, compile_variant, flags | shader_variant_flags_double_sided | shader_variant_flags_wireframe);
 			add_object_pso(out_psos, compile_variant, flags | shader_variant_flags_shadow_rendering);
 			add_object_pso(out_psos, compile_variant, flags | shader_variant_flags_shadow_rendering | shader_variant_flags_double_sided);
 		}

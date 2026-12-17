@@ -86,6 +86,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/reflection/reflection_icons.hpp>
 #include <sfg/core/runtime/ui/ui_common.hpp>
 
+#define ICON_LOCK ICON_COMPONENT_FIXED_CONSTRAINT
+
 namespace sfg::ui
 {
 	class ui_context;

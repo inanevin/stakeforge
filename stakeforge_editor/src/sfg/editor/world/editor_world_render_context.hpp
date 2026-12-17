@@ -134,6 +134,11 @@ namespace sfg
 			return _pfd[frame_index].object_id_readback;
 		}
 
+		inline gfx_handle_t get_depth_readback(u8 frame_index) const
+		{
+			return _pfd[frame_index].depth_readback;
+		}
+
 		inline gpu_index_t get_world_texture_index(u8 frame_index) const
 		{
 			return _pfd[frame_index].world_texture_index;
@@ -180,6 +185,8 @@ namespace sfg
 		}
 
 		entity_id_t get_object_id(u8 frame_index, vec2u16_t pixel) const;
+		void		get_object_id_and_slot(u8 frame_index, vec2u16_t pixel, entity_id_t& out_entity, u8& out_material_slot) const;
+		f32			get_depth(u8 frame_index, vec2u16_t pixel) const;
 
 		inline gfx_handle_t get_composite_shader() const
 		{
@@ -237,6 +244,7 @@ namespace sfg
 			u8*			 mapped_composite_data	   = nullptr;
 			u8*			 mapped_gizmo_data		   = nullptr;
 			u8*			 mapped_object_id_readback = nullptr;
+			u8*			 mapped_depth_readback	   = nullptr;
 			gfx_handle_t view_data				   = {};
 			gfx_handle_t icon_buffer			   = {};
 			gfx_handle_t cmd_gfx				   = {};
@@ -244,6 +252,7 @@ namespace sfg
 			gfx_handle_t selection_texture		   = {};
 			gfx_handle_t object_id_texture		   = {};
 			gfx_handle_t object_id_readback		   = {};
+			gfx_handle_t depth_readback			   = {};
 			gfx_handle_t composite_data			   = {};
 			gfx_handle_t gizmo_data				   = {};
 			gpu_index_t	 view_data_index		   = NULL_GPU_INDEX;
@@ -266,6 +275,7 @@ namespace sfg
 		gfx_handle_t _gizmo_shader	   = {};
 
 		u32		  _object_id_readback_row_pitch = 0;
+		u32		  _depth_readback_row_pitch		= 0;
 		vec2u16_t _size							= vec2u16_t::zero;
 	};
 }

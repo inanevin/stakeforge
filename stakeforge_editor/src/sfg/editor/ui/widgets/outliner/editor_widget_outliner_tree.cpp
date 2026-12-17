@@ -331,6 +331,49 @@ namespace sfg
 		label_in.size_mode_x	  = ui::axis_mode_e::fill;
 		label_in.size_mode_y	  = ui::axis_mode_e::fixed;
 
+		row.actions = ui.allocate_widget();
+		ui.set_widget_debug_name(row.actions, "outliner_row_actions");
+		tree.attach(row.root, row.actions);
+		tree.draw_order(row.actions) = tree.draw_order_const(row.root) + 1;
+
+		ui::layout_in_t& actions_in = tree.in(row.actions);
+		actions_in.pos_mode_x		= ui::pos_mode_e::relative_in_parent;
+		actions_in.pos_value.x		= 1.0f;
+		actions_in.anchor_x			= ui::anchor_e::end;
+		actions_in.size_mode_x		= ui::axis_mode_e::sum_children;
+		actions_in.size_mode_y		= ui::axis_mode_e::parent_relative;
+		actions_in.size_value		= {0.0f, 1.0f};
+		actions_in.flow				= ui::flow_e::row;
+		actions_in.child_spacing	= 0.0f;
+
+		editor_icon_button_config_t lock_button_config = {};
+		lock_button_config.frame_color				   = vec4f_t::zero;
+		lock_button_config.outline_color			   = vec4f_t::zero;
+		lock_button_config.toggled_frame_color		   = theme.color_frame_light;
+		lock_button_config.toggled_outline_color	   = theme.color_outline_light;
+		lock_button_config.hover_color				   = theme.color_panel_light;
+		lock_button_config.toggled_hover_color		   = theme.color_panel_light;
+		lock_button_config.press_color				   = theme.color_frame_light;
+		lock_button_config.icon						   = ICON_LOCK;
+		lock_button_config.toggled_icon				   = ICON_LOCK;
+		lock_button_config.icon_color				   = theme.color_text2;
+		lock_button_config.toggled_icon_color		   = theme.color_accent2;
+		lock_button_config.disabled_color			   = theme.color_text_disabled;
+		lock_button_config.tooltip					   = "Toggle Selection Lock";
+		lock_button_config.size						   = theme.item_height;
+		lock_button_config.icon_size				   = theme.icon_default_px_size;
+		lock_button_config.rounding					   = theme.item_rounding;
+		lock_button_config.toggle_enabled			   = true;
+		lock_button_config.on_clicked				   = on_entity_lock_clicked;
+		lock_button_config.user_data				   = this;
+
+		row.lock_button = new editor_icon_button_t();
+		row.lock_button->init(ui, row.actions, lock_button_config);
+		const ui::widget_id_t lock_button_root = row.lock_button->get_root();
+		ui.set_widget_debug_name(lock_button_root, "outliner_row_lock_button");
+		tree.draw_order(lock_button_root)						 = tree.draw_order_const(row.actions);
+		tree.draw_order(tree.node(lock_button_root).first_child) = tree.draw_order_const(lock_button_root) + 1;
+
 		editor_icon_button_config_t disable_button_config = {};
 		disable_button_config.frame_color				  = vec4f_t::zero;
 		disable_button_config.outline_color				  = vec4f_t::zero;
@@ -352,16 +395,11 @@ namespace sfg
 		disable_button_config.user_data					  = this;
 
 		row.disable_button = new editor_icon_button_t();
-		row.disable_button->init(ui, row.root, disable_button_config);
+		row.disable_button->init(ui, row.actions, disable_button_config);
 		const ui::widget_id_t disable_button_root = row.disable_button->get_root();
 		ui.set_widget_debug_name(disable_button_root, "outliner_row_disable_button");
-		tree.draw_order(disable_button_root)						= tree.draw_order_const(row.root) + 1;
+		tree.draw_order(disable_button_root)						= tree.draw_order_const(row.actions);
 		tree.draw_order(tree.node(disable_button_root).first_child) = tree.draw_order_const(disable_button_root) + 1;
-
-		ui::layout_in_t& disable_button_in = tree.in(disable_button_root);
-		disable_button_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
-		disable_button_in.pos_value.x	   = 1.0f;
-		disable_button_in.anchor_x		   = ui::anchor_e::end;
 
 		rows.push_back(row);
 		return rows.back();
@@ -380,12 +418,13 @@ namespace sfg
 		row.type		  = item.type;
 		row.has_children  = item.has_children;
 		row.disabled	  = item.disabled;
+		row.locked		  = item.locked;
 
 		set_outliner_row_visible(row, true);
 		update_outliner_row_background(row);
 
 		ui::layout_in_t& row_in		  = tree.in(row.root);
-		row_in.child_margins		  = {0.0f, theme.item_height, 0.0f, theme.margin_horizontal + static_cast<f32>(item.depth) * theme.indent_horizontal * ENTITIES_INDENT_MULT};
+		row_in.child_margins		  = {0.0f, theme.item_height * 2.0f, 0.0f, theme.margin_horizontal + static_cast<f32>(item.depth) * theme.indent_horizontal * ENTITIES_INDENT_MULT};
 		ui::layout_in_t& fold_icon_in = tree.in(row.fold_icon);
 
 		if (item.has_children)
@@ -426,6 +465,7 @@ namespace sfg
 						.spacing	 = 0,
 						.raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
+		row.lock_button->set_toggled(item.locked);
 		row.disable_button->set_disabled(!item.mutation_allowed);
 		row.disable_button->set_toggled(item.disabled);
 	}
@@ -528,6 +568,8 @@ namespace sfg
 		else
 			row_in.flags = 0;
 
+		tree.set_visible(row.actions, visible, false);
+		tree.set_visible(row.lock_button->get_root(), visible, visible);
 		tree.set_visible(row.disable_button->get_root(), visible, visible);
 	}
 

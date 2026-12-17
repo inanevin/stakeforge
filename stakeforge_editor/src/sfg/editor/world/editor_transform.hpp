@@ -48,4 +48,11 @@ namespace sfg
 		default_,
 	};
 
+	enum class editor_transform_pivot_e : u8
+	{
+		invalid,
+		anchor,
+		center,
+	};
+
 }

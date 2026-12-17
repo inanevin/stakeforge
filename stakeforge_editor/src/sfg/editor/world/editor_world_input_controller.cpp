@@ -30,18 +30,18 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/editor_payload_controller.hpp"
 #include "editor/world/editor_world.hpp"
 
-#include <sfg/core/data/frame_hash_map.hpp>
+#include <sfg/core/data/char_util.hpp>
 #include <sfg/core/input/input_mappings.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/math/aabb.hpp>
+#include <sfg/core/math/math.hpp>
 #include <sfg/core/platform/common_window.hpp>
 #include <sfg/core/platform/process.hpp>
-#include <sfg/core/reflection/reflection_registry.hpp>
-#include <sfg/core/runtime/physics/physics_types.hpp>
 #include <sfg/core/runtime/world/ecs.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/system_components.hpp>
+#include <cmath>
 
 namespace sfg
 {
@@ -49,14 +49,13 @@ namespace sfg
 	editor_world_input_controller_t* editor_world_input_controller_t::s_active_drag_controller	 = nullptr;
 	window_runtime_t*				 editor_world_input_controller_t::s_event_runtime			 = nullptr;
 
-#define EDITOR_WORLD_INPUT_CAMERA_BOOST_MULTIPLIER 8.0f
-#define EDITOR_WORLD_INPUT_VISIBILITY_CAPACITY	   64
-#define EDITOR_WORLD_INPUT_ASSET_DROP_DISTANCE	   5.0f
+#define EDITOR_WORLD_INPUT_CAMERA_BOOST_MULTIPLIER	8.0f
+#define EDITOR_WORLD_INPUT_CAMERA_SPEED_WHEEL_SCALE 1.15f
+#define EDITOR_WORLD_INPUT_RAW_WHEEL_DELTA			120.0f
+#define EDITOR_WORLD_INPUT_BOX_SELECT_THRESHOLD_PX	4.0f
 
 	void editor_world_input_controller_t::init(editor_world_t& world, editor_world_handle_t handle)
 	{
-		_show_alone_states.reserve(EDITOR_WORLD_INPUT_VISIBILITY_CAPACITY);
-
 		_world	= &world;
 		_handle = handle;
 	}
@@ -65,25 +64,38 @@ namespace sfg
 	{
 		deactivate();
 
-		_show_alone_states.resize(0);
 		_drag_callbacks		   = {};
+		_toast_fn			   = nullptr;
+		_toast_user_data	   = nullptr;
 		_world				   = nullptr;
 		_handle				   = {};
 		_visibility_generation = 0;
-		_show_alone_active	   = false;
+		_camera_speed_dirty	   = false;
 	}
 
 	void editor_world_input_controller_t::deactivate()
 	{
+		cancel_box_select();
 		cancel_pointer_drag();
 		cancel_gizmo_action();
+		cancel_component_handle_action();
 		end_camera_control();
+
+		if (_world != nullptr)
+			_world->clear_surface_probe();
 	}
 
 	void editor_world_input_controller_t::tick(const vec2f_t& relative_position, bool hovered)
 	{
-		if (!_pointer_drag_active && !_gizmo_press_consumed && hovered)
+		if (!_pointer_drag_active && !_gizmo_press_consumed && !_component_handle_press_consumed && !_box_select_active && hovered)
+		{
 			_world->update_gizmo_hover(relative_position);
+
+			if (_world->is_gizmo_hovered())
+				_world->clear_component_handle_hover();
+			else
+				_world->update_component_handle_hover(relative_position);
+		}
 	}
 
 	void editor_world_input_controller_t::pointer_press(const vec2f_t& relative_position, editor_world_input_pointer_button_e button)
@@ -98,14 +110,19 @@ namespace sfg
 
 		if (button == editor_world_input_pointer_button_e::right)
 		{
+			cancel_box_select();
 			cancel_pointer_drag();
+			cancel_component_handle_action();
 			begin_camera_control(*s_event_runtime, false);
 			return;
 		}
 
 		const bool shift_pressed = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift));
+
 		if (shift_pressed)
 		{
+			cancel_box_select();
+			cancel_component_handle_action();
 			begin_camera_control(*s_event_runtime, true);
 			return;
 		}
@@ -123,7 +140,45 @@ namespace sfg
 			return;
 		}
 
+		const bool alt_pressed = process::is_key_down(static_cast<u16>(input_code::key_lalt)) || process::is_key_down(static_cast<u16>(input_code::key_ralt));
+
+		if (alt_pressed && !_world->has_custom_gizmo() && _world->get_edit_context().get_edit_type() == editor_world_edit_type_e::full_control)
+		{
+			_world->update_gizmo_hover(relative_position);
+
+			if (_world->is_gizmo_hovered())
+			{
+				const span_t<const entity_id_t> selected = _world->get_edit_context().get_selected_entities();
+
+				if (selected.size != 0)
+				{
+					frame_vector_t<entity_id_t> entities = {};
+					entities.resize(selected.size);
+					entities.resize(_world->get_edit_context().collect_selected_mutable_root_entities(_world->get_world(), {.data = entities.data(), .size = entities.size()}));
+
+					if (!entities.empty())
+					{
+						frame_vector_t<entity_id_t> duplicates = {};
+
+						if (editor_commands_entity_t::duplicate(_handle, entities, duplicates))
+							_world->update_world_transforms();
+					}
+				}
+			}
+		}
+
 		_gizmo_press_consumed = _world->begin_gizmo_action(relative_position);
+
+		if (!_gizmo_press_consumed)
+			_component_handle_press_consumed = _world->begin_component_handle_action(relative_position);
+
+		if (!_gizmo_press_consumed && !_component_handle_press_consumed && _world->get_edit_context().get_edit_type() == editor_world_edit_type_e::full_control)
+		{
+			_box_select_start	= {math::clamp(relative_position.x, 0.0f, 1.0f), math::clamp(relative_position.y, 0.0f, 1.0f)};
+			_box_select_current = _box_select_start;
+			_box_select_pending = true;
+			_box_select_active	= false;
+		}
 	}
 
 	void editor_world_input_controller_t::pointer_release(const vec2f_t& relative_position, editor_world_input_pointer_button_e button, bool hovered)
@@ -163,7 +218,30 @@ namespace sfg
 			return;
 		}
 
-		if (hovered)
+		if (_component_handle_press_consumed)
+		{
+			_world->update_component_handle_action(relative_position);
+			_world->end_component_handle_action();
+			_world->update_component_handle_hover(relative_position);
+			_component_handle_press_consumed = false;
+			return;
+		}
+
+		if (_box_select_active)
+		{
+			const bool	  incremental_selection = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+			const vec2f_t start					= _box_select_start;
+			const vec2f_t end					= {math::clamp(relative_position.x, 0.0f, 1.0f), math::clamp(relative_position.y, 0.0f, 1.0f)};
+
+			cancel_box_select();
+			_world->request_box_pick(start, end, incremental_selection);
+			return;
+		}
+
+		const bool was_box_pending = _box_select_pending;
+		cancel_box_select();
+
+		if (was_box_pending && hovered)
 		{
 			const bool incremental_selection = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
 
@@ -173,13 +251,21 @@ namespace sfg
 
 	void editor_world_input_controller_t::pointer_hover_move(const vec2f_t& relative_position)
 	{
-		if (!_pointer_drag_active && !_gizmo_press_consumed)
+		if (!_pointer_drag_active && !_gizmo_press_consumed && !_component_handle_press_consumed && !_box_select_active)
+		{
 			_world->update_gizmo_hover(relative_position);
+
+			if (_world->is_gizmo_hovered())
+				_world->clear_component_handle_hover();
+			else
+				_world->update_component_handle_hover(relative_position);
+		}
 	}
 
 	void editor_world_input_controller_t::pointer_hover_exit()
 	{
 		_world->clear_gizmo_hover();
+		_world->clear_component_handle_hover();
 	}
 
 	void editor_world_input_controller_t::pointer_drag(const vec2f_t& relative_position)
@@ -191,7 +277,38 @@ namespace sfg
 		}
 
 		if (_gizmo_press_consumed)
+		{
 			_world->update_gizmo_action(relative_position);
+			return;
+		}
+
+		if (_component_handle_press_consumed)
+		{
+			_world->update_component_handle_action(relative_position);
+			return;
+		}
+
+		if (_box_select_pending)
+		{
+			_box_select_current = {math::clamp(relative_position.x, 0.0f, 1.0f), math::clamp(relative_position.y, 0.0f, 1.0f)};
+
+			if (!_box_select_active)
+			{
+				const vec2u16_t res = _world->get_render_resolution();
+
+				const vec2f_t delta_px = {
+					(_box_select_current.x - _box_select_start.x) * static_cast<f32>(res.x),
+					(_box_select_current.y - _box_select_start.y) * static_cast<f32>(res.y),
+				};
+
+				if (delta_px.magnitude_sqr() >= EDITOR_WORLD_INPUT_BOX_SELECT_THRESHOLD_PX * EDITOR_WORLD_INPUT_BOX_SELECT_THRESHOLD_PX)
+				{
+					_box_select_active = true;
+					_world->clear_gizmo_hover();
+					_world->clear_component_handle_hover();
+				}
+			}
+		}
 	}
 
 	void editor_world_input_controller_t::cancel_pointer_drag()
@@ -203,6 +320,14 @@ namespace sfg
 		_pointer_drag_runtime	 = nullptr;
 		s_active_drag_controller = nullptr;
 		_drag_callbacks.end(_drag_callbacks.user_data);
+	}
+
+	void editor_world_input_controller_t::cancel_box_select()
+	{
+		_box_select_start	= vec2f_t::zero;
+		_box_select_current = vec2f_t::zero;
+		_box_select_pending = false;
+		_box_select_active	= false;
 	}
 
 	void editor_world_input_controller_t::focus_lost()
@@ -217,10 +342,14 @@ namespace sfg
 
 		if (key == static_cast<u16>(input_code::key_escape))
 		{
+			cancel_box_select();
 			cancel_pointer_drag();
 
 			if (_gizmo_press_consumed)
 				cancel_gizmo_action();
+
+			if (_component_handle_press_consumed)
+				cancel_component_handle_action();
 
 			return true;
 		}
@@ -232,6 +361,18 @@ namespace sfg
 		if (ctrl_pressed && !shift_pressed && key == static_cast<u16>(input_code::key_g))
 		{
 			_world->align_camera_to_selection();
+			return true;
+		}
+
+		if (!ctrl_pressed && !shift_pressed && key == static_cast<u16>(input_code::key_g) && _world->get_edit_context().get_edit_type() != editor_world_edit_type_e::view_only)
+		{
+			editor_world_edit_context_t& context   = _world->get_edit_context();
+			const bool					 game_view = !context.is_game_view_enabled();
+
+			cancel_gizmo_action();
+			cancel_component_handle_action();
+			context.set_game_view_enabled(game_view);
+			show_toast(game_view ? "Game View: ON" : "Game View: OFF");
 			return true;
 		}
 
@@ -250,6 +391,7 @@ namespace sfg
 		if (key == static_cast<u16>(input_code::key_x) || (key == static_cast<u16>(input_code::key_d) && ctrl_pressed))
 		{
 			cancel_gizmo_action();
+			cancel_component_handle_action();
 
 			const span_t<const entity_id_t> selected = _world->get_edit_context().get_selected_entities();
 
@@ -281,18 +423,6 @@ namespace sfg
 			return true;
 		}
 
-		if (key == static_cast<u16>(input_code::key_h))
-		{
-			cancel_gizmo_action();
-
-			if (ctrl_pressed)
-				toggle_show_alone();
-			else
-				hide_selection();
-
-			return true;
-		}
-
 		editor_world_edit_context_t& context = _world->get_edit_context();
 
 		if (key == static_cast<u16>(input_code::key_alpha1))
@@ -321,8 +451,14 @@ namespace sfg
 
 			editor_settings_t& settings								   = editor_settings_t::get();
 			settings.configurable.world_view_settings.snapping_enabled = context.get_transform_snapping() == editor_transform_snapping_e::default_;
+
 			if (!settings.save())
 				SFG_ERR("failed to save world view settings");
+		}
+		else if (key == static_cast<u16>(input_code::key_alpha6) && context.get_edit_type() == editor_world_edit_type_e::full_control)
+		{
+			cancel_gizmo_action();
+			context.set_transform_pivot(context.get_transform_pivot() == editor_transform_pivot_e::center ? editor_transform_pivot_e::anchor : editor_transform_pivot_e::center);
 		}
 		else
 			return false;
@@ -332,12 +468,29 @@ namespace sfg
 
 	void editor_world_input_controller_t::wheel(f32 delta)
 	{
-		pass_camera_input({.wheel_delta = delta});
-	}
+		if (delta == 0.0f || !_world->is_editor_control_enabled())
+			return;
 
-	void editor_world_input_controller_t::hide_selection()
-	{
-		hide(_world->get_edit_context().get_selected_entities());
+		if (is_camera_move_input_active())
+		{
+			editor_settings_t& settings = editor_settings_t::get();
+			const f32		   factor	= std::pow(EDITOR_WORLD_INPUT_CAMERA_SPEED_WHEEL_SCALE, delta);
+			const f32		   speed	= math::clamp(settings.configurable.world_view_settings.camera_speed * factor, editor_world_view_settings_t::CAMERA_SPEED_MIN, editor_world_view_settings_t::CAMERA_SPEED_MAX);
+
+			settings.configurable.world_view_settings.camera_speed = speed;
+			_camera_speed_dirty									   = true;
+
+			char  toast[48] = {};
+			char* cur		= toast;
+			char* end		= toast + sizeof(toast);
+
+			char_util::append(cur, end, "Camera Speed: ");
+			char_util::append_double(cur, end, speed, speed < 1.0f ? 2 : 1);
+			show_toast(toast);
+			return;
+		}
+
+		pass_camera_input({.wheel_delta = delta});
 	}
 
 	void editor_world_input_controller_t::toggle_entity_enabled(entity_id_t entity, bool recurse_children)
@@ -386,103 +539,154 @@ namespace sfg
 		++_visibility_generation;
 	}
 
-	void editor_world_input_controller_t::toggle_show_alone()
+	void editor_world_input_controller_t::toggle_entity_locked(entity_id_t entity, bool recurse_children)
 	{
-		world_t&			   world		  = _world->get_world();
-		ecs_component_table_t& disabled_table = world.get_component_table(type_id_t<component_disabled_t>::value);
+		world_t&					 world	 = _world->get_world();
+		editor_world_edit_context_t& context = _world->get_edit_context();
 
-		if (_show_alone_active)
-		{
-			bool changed = false;
-
-			for (const show_alone_entity_state_t& state : _show_alone_states)
-			{
-				const entity_id_t entity = world.find_by_guid(state.entity);
-
-				if (entity == NULL_ENTITY_ID)
-					continue;
-
-				const bool disabled = disabled_table.has(entity);
-
-				if (disabled == state.disabled)
-					continue;
-
-				if (state.disabled)
-					disabled_table.add(entity);
-				else
-					disabled_table.remove(entity);
-
-				changed = true;
-			}
-
-			_show_alone_states.resize(0);
-			_show_alone_active = false;
-
-			if (changed)
-				++_visibility_generation;
-
-			return;
-		}
-
-		const span_t<const entity_id_t> selected = _world->get_edit_context().get_selected_entities();
-
-		if (selected.size == 0)
+		if (entity == NULL_ENTITY_ID || !world.is_alive(entity))
 			return;
 
-		frame_hash_map_t<entity_id_t, bool> selection_states = {};
-		frame_vector_t<entity_id_t>			entities		 = {};
+		const bool					 target_locked	 = !context.is_entity_locked(world.get_entity_guid(entity));
+		const ecs_component_table_t& hierarchy_table = world.get_component_table(type_id_t<component_hierarchy_t>::value);
+		frame_vector_t<entity_id_t>	 pending		 = {};
 
-		selection_states.reserve(selected.size);
-		entities.reserve(selected.size);
+		pending.reserve(16);
+		pending.push_back(entity);
 
-		for (size_t i = 0; i < selected.size; ++i)
+		while (!pending.empty())
 		{
-			if (selection_states.emplace(selected.data[i], true).second)
-				entities.push_back(selected.data[i]);
-		}
+			const entity_id_t current = pending.back();
+			pending.pop_back();
 
-		for (const ecs_component_table_t& component_table : world.get_component_tables())
-		{
-			const reflected_type_t& type = *reflection_registry_t::get().find_type(component_table.get_type_id());
-
-			if (!type.flags.is_set(reflected_type_flag_renderable))
+			if (!world.is_alive(current))
 				continue;
 
-			const ecs_component_table_ref_t table_refs[] = {component_table.ref()};
+			context.set_entity_locked(world.get_entity_guid(current), target_locked);
 
-			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+			if (!recurse_children)
+				continue;
+
+			const component_hierarchy_t& hierarchy = hierarchy_table.get_as_const<component_hierarchy_t>(current);
+
+			for (entity_id_t child = hierarchy.first_child; child != NULL_ENTITY_ID; child = hierarchy_table.get_as_const<component_hierarchy_t>(child).next_sibling)
+				pending.push_back(child);
+		}
+
+		if (target_locked)
+		{
+			const span_t<const entity_id_t> selected = context.get_selected_entities();
+
+			if (selected.size != 0)
 			{
-				if (selection_states.emplace(row.id, false).second)
-					entities.push_back(row.id);
+				frame_vector_t<entity_id_t> remaining = {};
+				remaining.reserve(selected.size);
+
+				for (size_t i = 0; i < selected.size; ++i)
+				{
+					if (!context.is_entity_locked(world, selected.data[i]))
+						remaining.push_back(selected.data[i]);
+				}
+
+				if (remaining.size() != selected.size)
+				{
+					cancel_gizmo_action();
+					cancel_component_handle_action();
+					const entity_id_t anchor = !remaining.empty() && !context.is_entity_locked(world, context.get_entity_anchor()) ? context.get_entity_anchor() : (remaining.empty() ? NULL_ENTITY_ID : remaining.back());
+					context.apply_entity_selection({.data = remaining.data(), .size = remaining.size()}, anchor);
+				}
 			}
 		}
 
-		_show_alone_states.resize(0);
-		_show_alone_states.reserve(entities.size());
+		++_visibility_generation;
+	}
 
-		for (const entity_id_t entity : entities)
+	void editor_world_input_controller_t::toggle_folder_locked(editor_world_folder_handle_t folder)
+	{
+		editor_world_edit_context_t& context = _world->get_edit_context();
+		world_t&					 world	 = _world->get_world();
+
+		SFG_ASSERT(context.is_folder_valid(folder));
+
+		const bool							   target_locked   = !context.get_folder(folder).locked;
+		const ecs_component_table_t&		   hierarchy_table = world.get_component_table(type_id_t<component_hierarchy_t>::value);
+		vector_t<editor_world_folder_handle_t> folder_handles  = {};
+		frame_vector_t<entity_id_t>			   pending		   = {};
+
+		context.collect_folder_tree(folder, folder_handles);
+		pending.reserve(32);
+
+		for (editor_world_folder_handle_t folder_handle : folder_handles)
 		{
-			const bool disabled		   = disabled_table.has(entity);
-			const bool target_disabled = !selection_states.find(entity)->second;
+			context.set_folder_locked(folder_handle, target_locked);
 
-			if (disabled == target_disabled)
-				continue;
+			for (entity_guid_t guid : context.get_folder(folder_handle).entity_guids)
+			{
+				const entity_id_t entity = world.find_by_guid(guid);
 
-			_show_alone_states.push_back({
-				.entity	  = world.get_entity_guid(entity),
-				.disabled = disabled,
-			});
-
-			if (target_disabled)
-				disabled_table.add(entity);
-			else
-				disabled_table.remove(entity);
+				if (entity != NULL_ENTITY_ID && world.is_alive(entity))
+					pending.push_back(entity);
+			}
 		}
 
-		_show_alone_active = true;
+		while (!pending.empty())
+		{
+			const entity_id_t current = pending.back();
+			pending.pop_back();
 
-		if (!_show_alone_states.empty())
-			++_visibility_generation;
+			if (!world.is_alive(current))
+				continue;
+
+			context.set_entity_locked(world.get_entity_guid(current), target_locked);
+
+			const component_hierarchy_t& hierarchy = hierarchy_table.get_as_const<component_hierarchy_t>(current);
+
+			for (entity_id_t child = hierarchy.first_child; child != NULL_ENTITY_ID; child = hierarchy_table.get_as_const<component_hierarchy_t>(child).next_sibling)
+				pending.push_back(child);
+		}
+
+		if (target_locked)
+		{
+			const span_t<const entity_id_t> selected = context.get_selected_entities();
+
+			if (selected.size != 0)
+			{
+				frame_vector_t<entity_id_t> remaining = {};
+				remaining.reserve(selected.size);
+
+				for (size_t i = 0; i < selected.size; ++i)
+				{
+					if (!context.is_entity_locked(world, selected.data[i]))
+						remaining.push_back(selected.data[i]);
+				}
+
+				if (remaining.size() != selected.size)
+				{
+					cancel_gizmo_action();
+					cancel_component_handle_action();
+					const entity_id_t anchor = !remaining.empty() && !context.is_entity_locked(world, context.get_entity_anchor()) ? context.get_entity_anchor() : (remaining.empty() ? NULL_ENTITY_ID : remaining.back());
+					context.apply_entity_selection({.data = remaining.data(), .size = remaining.size()}, anchor);
+				}
+			}
+		}
+
+		++_visibility_generation;
+	}
+
+	void editor_world_input_controller_t::payload_hover(const editor_payload_t& payload, const vec2f_t& relative_position)
+	{
+		if (payload.type != editor_payload_type_e::asset && payload.type != editor_payload_type_e::asset_multi)
+		{
+			_world->clear_surface_probe();
+			return;
+		}
+
+		_world->set_surface_probe(relative_position, true, editor_asset_spawn_t::is_material_payload(payload));
+	}
+
+	void editor_world_input_controller_t::payload_hover_end()
+	{
+		_world->clear_surface_probe();
 	}
 
 	bool editor_world_input_controller_t::payload_drop(const editor_payload_t& payload, const vec2f_t& relative_position)
@@ -490,19 +694,7 @@ namespace sfg
 		if (payload.type != editor_payload_type_e::asset && payload.type != editor_payload_type_e::asset_multi)
 			return false;
 
-		physics_raycast_t ray = {};
-
-		if (!_world->get_camera_ray(relative_position, ray))
-			return false;
-
-		const vec3f_t position = ray.origin + ray.direction * EDITOR_WORLD_INPUT_ASSET_DROP_DISTANCE;
-
-		return editor_asset_spawn_t::spawn_from_payload({
-			.payload		= &payload,
-			.world_position = &position,
-			.world			= _handle,
-			.parent			= NULL_ENTITY_ID,
-		});
+		return _world->request_asset_drop(payload, relative_position);
 	}
 
 	bool editor_world_input_controller_t::on_window_event(window_runtime_t& runtime, const window_event_t& ev)
@@ -533,6 +725,13 @@ namespace sfg
 			}
 
 			active->pass_camera_input({.mouse_delta = {static_cast<f32>(ev.value.x), static_cast<f32>(ev.value.y)}, .pan = active->_camera_pan_control});
+			return true;
+		}
+
+		if (ev.type == window_event_type_e::wheel)
+		{
+			const f32 delta = ev.flags.is_set(static_cast<u8>(wef_high_freq)) ? static_cast<f32>(ev.value.y) / EDITOR_WORLD_INPUT_RAW_WHEEL_DELTA : static_cast<f32>(ev.value.y);
+			active->wheel(delta);
 			return true;
 		}
 
@@ -579,6 +778,14 @@ namespace sfg
 
 		if (s_active_camera_controller == this)
 			s_active_camera_controller = nullptr;
+
+		if (_camera_speed_dirty)
+		{
+			_camera_speed_dirty = false;
+
+			if (!editor_settings_t::get().save())
+				SFG_ERR("failed to save world view settings");
+		}
 	}
 
 	void editor_world_input_controller_t::pass_camera_input(const editor_world_camera_input_t& input)
@@ -645,28 +852,32 @@ namespace sfg
 		_gizmo_press_consumed = false;
 	}
 
+	void editor_world_input_controller_t::cancel_component_handle_action()
+	{
+		_world->cancel_component_handle_action();
+		_world->clear_component_handle_hover();
+
+		_component_handle_press_consumed = false;
+	}
+
 	void editor_world_input_controller_t::focus_selection()
 	{
 		const aabb_t bounds = editor_world_util_t::get_focus_bounds(_world->get_world(), _world->get_edit_context().get_selected_entities());
 		_world->fit_camera_to_bounds(bounds, false);
 	}
 
-	void editor_world_input_controller_t::hide(span_t<const entity_id_t> entities)
+	bool editor_world_input_controller_t::is_camera_move_input_active() const
 	{
-		if (entities.size == 0)
-			return;
+		if (!_camera_control || _camera_pan_control || _world->get_camera_type() != editor_world_camera_type_e::fly)
+			return false;
 
-		world_t&					 world			  = _world->get_world();
-		editor_world_edit_context_t& context		  = _world->get_edit_context();
-		frame_vector_t<entity_id_t>	 mutable_entities = {};
+		return process::is_key_down(static_cast<u16>(input_code::key_w)) || process::is_key_down(static_cast<u16>(input_code::key_a)) || process::is_key_down(static_cast<u16>(input_code::key_s)) || process::is_key_down(static_cast<u16>(input_code::key_d)) ||
+			   process::is_key_down(static_cast<u16>(input_code::key_q)) || process::is_key_down(static_cast<u16>(input_code::key_e));
+	}
 
-		mutable_entities.resize(entities.size);
-		mutable_entities.resize(context.collect_mutable_entities(world, entities, {.data = mutable_entities.data(), .size = mutable_entities.size()}));
-
-		for (const entity_id_t entity : mutable_entities)
-			world.set_entity_enabled(entity, !world.is_entity_enabled(entity), false);
-
-		if (!mutable_entities.empty())
-			++_visibility_generation;
+	void editor_world_input_controller_t::show_toast(const char* text, f32 hold_seconds) const
+	{
+		if (_toast_fn != nullptr)
+			_toast_fn(text, hold_seconds, _toast_user_data);
 	}
 }

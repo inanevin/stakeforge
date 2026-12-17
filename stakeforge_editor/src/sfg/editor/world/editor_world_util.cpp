@@ -208,6 +208,90 @@ namespace sfg
 		return aabb_t(bounds_min, bounds_max);
 	}
 
+	bool editor_world_util_t::get_entity_tree_mesh_bounds(const world_t& world, entity_id_t root, aabb_t& out_bounds)
+	{
+		if (root == NULL_ENTITY_ID || !world.is_alive(root))
+			return false;
+
+		const ecs_component_table_t& hierarchy_table		= world.get_component_table(type_id_t<component_hierarchy_t>::value);
+		const ecs_component_table_t& transform_table		= world.get_component_table(type_id_t<component_system_transform_t>::value);
+		const ecs_component_table_t& mesh_renderer_table	= world.get_component_table(type_id_t<component_mesh_renderer_t>::value);
+		const ecs_component_table_t& skinned_renderer_table = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value);
+		resource_manager_t&			 resource_manager		= resource_manager_t::get();
+
+		frame_vector_t<entity_id_t> pending = {};
+		pending.reserve(16);
+		pending.push_back(root);
+
+		vec3f_t bounds_min = vec3f_t::zero;
+		vec3f_t bounds_max = vec3f_t::zero;
+		bool	has_bounds = false;
+
+		while (!pending.empty())
+		{
+			const entity_id_t entity = pending.back();
+			pending.pop_back();
+
+			const component_hierarchy_t& hierarchy = hierarchy_table.get_as_const<component_hierarchy_t>(entity);
+
+			for (entity_id_t child = hierarchy.first_child; child != NULL_ENTITY_ID; child = hierarchy_table.get_as_const<component_hierarchy_t>(child).next_sibling)
+				pending.push_back(child);
+
+			resource_handle_t mesh = NULL_RESOURCE_HANDLE;
+
+			if (const component_mesh_renderer_t* renderer = mesh_renderer_table.find_as_const<component_mesh_renderer_t>(entity))
+				mesh = renderer->mesh;
+			else if (const component_skinned_mesh_renderer_t* renderer = skinned_renderer_table.find_as_const<component_skinned_mesh_renderer_t>(entity))
+				mesh = renderer->mesh;
+
+			const mesh_internals_t* mesh_internals = mesh == NULL_RESOURCE_HANDLE ? nullptr : resource_manager.find_internals<mesh_internals_t>(mesh);
+
+			if (mesh_internals == nullptr)
+				continue;
+
+			const component_system_transform_t& transform = transform_table.get_as_const<component_system_transform_t>(entity);
+
+			for (u8 corner_index = 0; corner_index < 8; ++corner_index)
+			{
+				const vec3f_t local_corner{
+					(corner_index & 1) != 0 ? mesh_internals->local_bounds.bounds_max.x : mesh_internals->local_bounds.bounds_min.x,
+					(corner_index & 2) != 0 ? mesh_internals->local_bounds.bounds_max.y : mesh_internals->local_bounds.bounds_min.y,
+					(corner_index & 4) != 0 ? mesh_internals->local_bounds.bounds_max.z : mesh_internals->local_bounds.bounds_min.z,
+				};
+
+				const vec3f_t world_corner = transform.abs_mat * local_corner;
+
+				if (!has_bounds)
+				{
+					bounds_min = world_corner;
+					bounds_max = world_corner;
+					has_bounds = true;
+				}
+				else
+				{
+					bounds_min = vec3f_t::min(bounds_min, world_corner);
+					bounds_max = vec3f_t::max(bounds_max, world_corner);
+				}
+			}
+		}
+
+		if (!has_bounds)
+			return false;
+
+		out_bounds = aabb_t(bounds_min, bounds_max);
+		return true;
+	}
+
+	vec3f_t editor_world_util_t::calculate_surface_offset(const aabb_t& world_bounds, const vec3f_t& pivot, const vec3f_t& surface_normal)
+	{
+		const vec3f_t normal   = surface_normal.is_zero() ? vec3f_t::up : surface_normal.normalized();
+		const vec3f_t center   = (world_bounds.bounds_min + world_bounds.bounds_max) * 0.5f - pivot;
+		const vec3f_t extent   = (world_bounds.bounds_max - world_bounds.bounds_min) * 0.5f;
+		const f32	  min_proj = vec3f_t::dot(center, normal) - vec3f_t::dot(vec3f_t::abs(normal), extent);
+
+		return normal * (-min_proj);
+	}
+
 	entity_id_t editor_world_util_t::install_default_scene_light(world_t& world)
 	{
 		const entity_id_t environment = world.create_entity("environment");

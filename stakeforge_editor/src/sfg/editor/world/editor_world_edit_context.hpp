@@ -69,6 +69,7 @@ namespace sfg
 		editor_world_folder_handle_t parent_handle = {};
 		bool						 folded		   = false;
 		bool						 disabled	   = false;
+		bool						 locked		   = false;
 	};
 
 	struct editor_world_entity_metadata_t
@@ -76,6 +77,7 @@ namespace sfg
 		editor_world_folder_handle_t folder_handle = {};
 		entity_guid_t				 guid		   = NULL_ENTITY_GUID;
 		bool						 folded		   = true;
+		bool						 locked		   = false;
 	};
 
 	class SFG_EDITOR_API editor_world_edit_context_t final
@@ -108,6 +110,7 @@ namespace sfg
 		void						 set_folder_color(editor_world_folder_handle_t handle, color_t color);
 		void						 set_folder_folded(editor_world_folder_handle_t handle, bool folded);
 		void						 set_folder_disabled(editor_world_folder_handle_t handle, bool disabled);
+		void						 set_folder_locked(editor_world_folder_handle_t handle, bool locked);
 		void						 set_folder_parent(editor_world_folder_handle_t handle, editor_world_folder_handle_t parent_handle);
 		void						 assign_entities_to_folder(editor_world_folder_handle_t handle, span_t<const entity_guid_t> entity_guids);
 		void						 deassign_entities_from_folder(span_t<const entity_guid_t> entity_guids);
@@ -119,6 +122,7 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		void set_entity_folded(entity_guid_t guid, bool folded);
+		void set_entity_locked(entity_guid_t guid, bool locked);
 
 		// -----------------------------------------------------------------------------
 		// transform
@@ -152,6 +156,16 @@ namespace sfg
 		inline editor_transform_snapping_e get_transform_snapping() const
 		{
 			return _transform_snapping;
+		}
+
+		inline void set_transform_pivot(editor_transform_pivot_e pivot)
+		{
+			_transform_pivot = pivot;
+		}
+
+		inline editor_transform_pivot_e get_transform_pivot() const
+		{
+			return _transform_pivot;
 		}
 
 		// -----------------------------------------------------------------------------
@@ -198,6 +212,16 @@ namespace sfg
 			return _world_view;
 		}
 
+		inline void set_game_view_enabled(bool enabled)
+		{
+			_game_view_enabled = enabled;
+		}
+
+		inline bool is_game_view_enabled() const
+		{
+			return _game_view_enabled;
+		}
+
 		// -----------------------------------------------------------------------------
 		// editor camera
 		// -----------------------------------------------------------------------------
@@ -240,6 +264,8 @@ namespace sfg
 		bool						 is_entity_child_insertion_allowed(const world_t& world, entity_id_t entity) const;
 		bool						 is_entity_mutation_allowed(const world_t& world, entity_id_t entity) const;
 		bool						 is_entity_expanded(entity_guid_t guid) const;
+		bool						 is_entity_locked(entity_guid_t guid) const;
+		bool						 is_entity_locked(const world_t& world, entity_id_t entity) const;
 		void						 collect_folder_tree(editor_world_folder_handle_t handle, vector_t<editor_world_folder_handle_t>& out_handles) const;
 
 		inline editor_world_folder_t& get_folder(editor_world_folder_handle_t handle)
@@ -304,10 +330,12 @@ namespace sfg
 		editor_transform_control_type_e												  _transform_control_type = editor_transform_control_type_e::move;
 		editor_transform_locality_e													  _transform_locality	  = editor_transform_locality_e::local;
 		editor_transform_snapping_e													  _transform_snapping	  = editor_transform_snapping_e::none;
+		editor_transform_pivot_e													  _transform_pivot		  = editor_transform_pivot_e::anchor;
 		editor_world_view_e															  _world_view			  = editor_world_view_e::lit;
 		bool																		  _grid_enabled			  = false;
 		bool																		  _bounding_boxes_enabled = false;
 		bool																		  _physics_debug_enabled  = false;
+		bool																		  _game_view_enabled	  = false;
 		editor_world_edit_type_e													  _edit_type			  = editor_world_edit_type_e::full_control;
 	};
 }

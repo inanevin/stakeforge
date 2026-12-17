@@ -594,7 +594,7 @@ namespace sfg
 		depth_desc.depth_stencil_format = format_e::d32_sfloat;
 		depth_desc.initial_states		= resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource;
 		depth_desc.size					= size;
-		depth_desc.flags				= texture_flags::tf_depth_texture | texture_flags::tf_typeless | texture_flags::tf_is_2d | texture_flags::tf_sampled;
+		depth_desc.flags				= texture_flags::tf_depth_texture | texture_flags::tf_typeless | texture_flags::tf_is_2d | texture_flags::tf_sampled | texture_flags::tf_transfer_source;
 		depth_desc.view_count			= 3;
 		depth_desc.views[0]				= {.type = view_type::depth_stencil};
 		depth_desc.views[1]				= {.type = view_type::depth_stencil, .read_only = 1};

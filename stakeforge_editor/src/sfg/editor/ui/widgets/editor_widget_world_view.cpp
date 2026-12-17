@@ -45,6 +45,12 @@ namespace sfg
 #define EDITOR_WORLD_VIEW_AXIS_LABEL_SCALE			 1.0f
 #define EDITOR_WORLD_VIEW_AXIS_LABEL_OFFSET			 9.0f
 #define EDITOR_WORLD_VIEW_AXIS_LINE_THICKNESS		 1.0f
+#define EDITOR_WORLD_VIEW_TOAST_FADE_IN_SECONDS		 0.12f
+#define EDITOR_WORLD_VIEW_TOAST_FADE_OUT_SECONDS	 0.35f
+#define EDITOR_WORLD_VIEW_TOAST_PADDING_X			 14.0f
+#define EDITOR_WORLD_VIEW_TOAST_PADDING_Y			 6.0f
+#define EDITOR_WORLD_VIEW_TOAST_TOP_MARGIN			 14.0f
+#define EDITOR_WORLD_VIEW_TOAST_SLIDE_OFFSET		 6.0f
 
 	namespace
 	{
@@ -103,6 +109,67 @@ namespace sfg
 
 		paint.set_rect(_world_view, rect, state);
 		ui.set_pre_layout_tick(_world_view, on_world_view_tick, this);
+
+		_box_select_overlay = ui.allocate_widget();
+		ui.set_widget_debug_name(_box_select_overlay, "world_view_box_select");
+		tree.attach(_world_view, _box_select_overlay);
+		tree.draw_order(_box_select_overlay) = tree.draw_order_const(_world_view) + 1;
+
+		ui::layout_in_t& box_in = tree.in(_box_select_overlay);
+		box_in.pos_mode_x		= ui::pos_mode_e::relative_in_parent;
+		box_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
+		box_in.pos_value		= {0.0f, 0.0f};
+		box_in.size_mode_x		= ui::axis_mode_e::parent_relative;
+		box_in.size_mode_y		= ui::axis_mode_e::parent_relative;
+		box_in.size_value		= {1.0f, 1.0f};
+		box_in.flags |= ui::wf_overlay;
+
+		paint.set_custom(_box_select_overlay, draw_box_select_overlay, this);
+		tree.set_visible(_box_select_overlay, false);
+
+		_toast_frame = ui.allocate_widget();
+		ui.set_widget_debug_name(_toast_frame, "world_view_toast");
+		tree.attach(_world_view, _toast_frame);
+		tree.draw_order(_toast_frame) = tree.draw_order_const(_world_view) + 2;
+
+		ui::layout_in_t& toast_in = tree.in(_toast_frame);
+		toast_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
+		toast_in.pos_mode_y		  = ui::pos_mode_e::offset_in_parent;
+		toast_in.pos_value		  = {0.5f, EDITOR_WORLD_VIEW_TOAST_TOP_MARGIN};
+		toast_in.anchor_x		  = ui::anchor_e::center;
+		toast_in.size_mode_x	  = ui::axis_mode_e::max_children;
+		toast_in.size_mode_y	  = ui::axis_mode_e::max_children;
+		toast_in.child_margins	  = {EDITOR_WORLD_VIEW_TOAST_PADDING_Y, EDITOR_WORLD_VIEW_TOAST_PADDING_X, EDITOR_WORLD_VIEW_TOAST_PADDING_Y, EDITOR_WORLD_VIEW_TOAST_PADDING_X};
+		toast_in.flags |= ui::wf_overlay;
+
+		const ui::vg_rect_paint_t toast_rect = {
+			.fill_color_a	   = theme.color_frame,
+			.fill_color_b	   = theme.color_frame,
+			.outline_color	   = theme.color_accent0,
+			.rounding		   = theme.item_rounding * 2.0f,
+			.outline_thickness = theme.outline_thickness,
+			.aa_thickness	   = theme.aa_thickness,
+			.filled			   = true,
+		};
+
+		paint.set_rect(_toast_frame, toast_rect);
+
+		_toast_label = ui.allocate_widget();
+		ui.set_widget_debug_name(_toast_label, "world_view_toast_label");
+		tree.attach(_toast_frame, _toast_label);
+		tree.draw_order(_toast_label) = tree.draw_order_const(_toast_frame) + 1;
+
+		ui::layout_in_t& toast_label_in = tree.in(_toast_label);
+		toast_label_in.pos_mode_x		= ui::pos_mode_e::flow;
+		toast_label_in.pos_mode_y		= ui::pos_mode_e::flow;
+
+		ui.set_widget_text(_toast_label, "");
+		paint.set_text(_toast_label,
+					   ui.widget_text(_toast_label),
+					   ui.widget_text_len(_toast_label),
+					   {.font = theme.font_title_bold, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
+		tree.set_visible(_toast_frame, false);
 
 		_world_axes = ui.allocate_widget();
 		ui.set_widget_debug_name(_world_axes, "world_view_axes");
@@ -202,41 +269,61 @@ namespace sfg
 					   ui.widget_text_len(_empty_label),
 					   {.font = theme.font_title_bold, .color = theme.color_text2, .point_size = theme.text_big_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
-		editor_payload_controller_t::get().register_listener(on_payload_drop, nullptr, nullptr, this);
+		editor_payload_controller_t::get().register_listener(on_payload_drop, on_payload_tick, on_payload_end, this);
 		clear_world();
 	}
 
 	void editor_widget_world_view_t::uninit()
 	{
 		if (!_edit_world.is_null())
-			editor_world_controller_t::get().get_editor_world(_edit_world)->get_input_controller().deactivate();
+		{
+			editor_world_input_controller_t& input = editor_world_controller_t::get().get_editor_world(_edit_world)->get_input_controller();
+			input.set_toast_callback(nullptr, nullptr);
+			input.deactivate();
+		}
 
 		editor_payload_controller_t::get().unregister_listener(this);
 		_toolbars.uninit();
 
 		_ui->deallocate_widget(_empty_label);
 		_ui->deallocate_widget(_world_axes);
+		_ui->deallocate_widget(_toast_frame);
+		_ui->deallocate_widget(_box_select_overlay);
 		_ui->deallocate_widget(_world_view);
 		_ui->deallocate_widget(_container);
 
 		for (ui::widget_id_t& frame : _axis_frames)
 			frame = NULL_WIDGET;
 
+		_toast_text.clear();
 		_edit_world			 = {};
+		_toast_elapsed		 = 0.0f;
+		_toast_hold_duration = 0.0f;
+		_toast_alpha		 = 0.0f;
 		_last_resize_request = vec2u16_t::zero;
 		_empty_label		 = NULL_WIDGET;
 		_world_axes			 = NULL_WIDGET;
+		_toast_frame		 = NULL_WIDGET;
+		_toast_label		 = NULL_WIDGET;
+		_box_select_overlay	 = NULL_WIDGET;
 		_world_view			 = NULL_WIDGET;
 		_container			 = NULL_WIDGET;
 		_root				 = NULL_WIDGET;
 		_resize_ticks		 = 0;
+		_toast_active		 = false;
 		_ui					 = nullptr;
 	}
 
 	void editor_widget_world_view_t::set_edit_world(editor_world_handle_t world)
 	{
 		if (!_edit_world.is_null())
-			editor_world_controller_t::get().get_editor_world(_edit_world)->get_input_controller().deactivate();
+		{
+			editor_world_input_controller_t& input = editor_world_controller_t::get().get_editor_world(_edit_world)->get_input_controller();
+			input.set_toast_callback(nullptr, nullptr);
+			input.deactivate();
+		}
+
+		clear_toast();
 
 		if (world.is_null())
 		{
@@ -248,7 +335,10 @@ namespace sfg
 
 		_edit_world = world;
 
-		const editor_world_edit_type_e edit_type = editor_world_controller_t::get().get_editor_world(world)->get_edit_context().get_edit_type();
+		editor_world_t* const editor_world = editor_world_controller_t::get().get_editor_world(world);
+		editor_world->get_input_controller().set_toast_callback(on_world_toast, this);
+
+		const editor_world_edit_type_e edit_type = editor_world->get_edit_context().get_edit_type();
 
 		_toolbars.set_edit_world(world, edit_type);
 
@@ -259,6 +349,49 @@ namespace sfg
 
 		tree.set_visible(_container, true);
 		tree.set_visible(_empty_label, false);
+	}
+
+	void editor_widget_world_view_t::show_toast(const char* text, f32 hold_seconds)
+	{
+		if (_ui == nullptr || _toast_frame == NULL_WIDGET || text == nullptr || text[0] == '\0')
+			return;
+
+		_toast_text			 = text;
+		_toast_hold_duration = math::max(0.2f, hold_seconds);
+
+		if (_toast_active)
+			_toast_elapsed = EDITOR_WORLD_VIEW_TOAST_FADE_IN_SECONDS;
+		else
+		{
+			_toast_elapsed = 0.0f;
+			_toast_alpha   = 0.0f;
+			_toast_active  = true;
+		}
+
+		_ui->set_widget_text(_toast_label, _toast_text.c_str());
+
+		ui::paint_layer_t&	  paint = _ui->get_paint();
+		const editor_theme_t& theme = editor_theme_t::get();
+
+		paint.set_text(_toast_label,
+					   _ui->widget_text(_toast_label),
+					   _ui->widget_text_len(_toast_label),
+					   {.font = theme.font_title_bold, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
+
+		apply_toast_visuals(_toast_active && _toast_elapsed >= EDITOR_WORLD_VIEW_TOAST_FADE_IN_SECONDS ? 1.0f : _toast_alpha);
+		_ui->get_tree().set_visible(_toast_frame, true);
+	}
+
+	void editor_widget_world_view_t::clear_toast()
+	{
+		_toast_active		 = false;
+		_toast_elapsed		 = 0.0f;
+		_toast_hold_duration = 0.0f;
+		_toast_alpha		 = 0.0f;
+		_toast_text.resize(0);
+
+		if (_ui != nullptr && _toast_frame != NULL_WIDGET)
+			_ui->get_tree().set_visible(_toast_frame, false);
 	}
 
 	vec2i16_t editor_widget_world_view_t::get_center() const
@@ -357,11 +490,16 @@ namespace sfg
 		const ui::layout_out_t& out				  = widget._ui->get_tree().out(widget._world_view);
 		editor_world_t* const	editor_world	  = editor_world_controller_t::get().get_editor_world(widget._edit_world);
 		const bool				editor_controls	  = editor_world->is_editor_control_enabled();
+		const bool				game_view		  = editor_world->get_edit_context().is_game_view_enabled();
 		ui::layout_tree_t&		tree			  = widget._ui->get_tree();
 
-		tree.set_visible(widget._world_axes, editor_controls);
-		if (editor_controls)
+		tree.set_visible(widget._box_select_overlay, editor_controls && editor_world->get_input_controller().is_box_select_active());
+		tree.set_visible(widget._world_axes, editor_controls && !game_view);
+
+		if (editor_controls && !game_view)
 			widget.update_world_axes();
+
+		widget.tick_toast(dt_seconds);
 		tree.set_visible(widget._toolbars.get_root(), editor_controls && editor_world->get_edit_context().get_edit_type() != editor_world_edit_type_e::view_only);
 
 		if (out.size.x > 0.0f && out.size.y > 0.0f)
@@ -481,6 +619,61 @@ namespace sfg
 			editor_world_controller_t::get().get_editor_world(widget._edit_world)->get_input_controller().wheel(delta);
 	}
 
+	void editor_widget_world_view_t::tick_toast(f32 dt_seconds)
+	{
+		if (!_toast_active)
+			return;
+
+		_toast_elapsed += dt_seconds;
+
+		const f32 fade_in_end  = EDITOR_WORLD_VIEW_TOAST_FADE_IN_SECONDS;
+		const f32 hold_end	   = fade_in_end + _toast_hold_duration;
+		const f32 fade_out_end = hold_end + EDITOR_WORLD_VIEW_TOAST_FADE_OUT_SECONDS;
+
+		if (_toast_elapsed < fade_in_end)
+		{
+			const f32 t	 = math::clamp(_toast_elapsed / fade_in_end, 0.0f, 1.0f);
+			_toast_alpha = t * t * (3.0f - 2.0f * t);
+		}
+		else if (_toast_elapsed < hold_end)
+			_toast_alpha = 1.0f;
+		else if (_toast_elapsed < fade_out_end)
+		{
+			const f32 t	 = math::clamp(1.0f - (_toast_elapsed - hold_end) / EDITOR_WORLD_VIEW_TOAST_FADE_OUT_SECONDS, 0.0f, 1.0f);
+			_toast_alpha = t * t * (3.0f - 2.0f * t);
+		}
+		else
+		{
+			clear_toast();
+			return;
+		}
+
+		apply_toast_visuals(_toast_alpha);
+		_ui->get_tree().set_visible(_toast_frame, _toast_alpha > 0.001f);
+	}
+
+	void editor_widget_world_view_t::apply_toast_visuals(f32 alpha)
+	{
+		const editor_theme_t& theme = editor_theme_t::get();
+		ui::paint_layer_t&	  paint = _ui->get_paint();
+		ui::layout_tree_t&	  tree	= _ui->get_tree();
+
+		ui::paint_def_t& frame_def	 = paint.def(_toast_frame);
+		frame_def.rect.fill_color_a	 = {theme.color_frame.x, theme.color_frame.y, theme.color_frame.z, 0.92f * alpha};
+		frame_def.rect.fill_color_b	 = frame_def.rect.fill_color_a;
+		frame_def.rect.outline_color = {theme.color_accent0.x, theme.color_accent0.y, theme.color_accent0.z, 0.80f * alpha};
+
+		ui::paint_def_t& label_def = paint.def(_toast_label);
+		label_def.text.color	   = {theme.color_text0.x, theme.color_text0.y, theme.color_text0.z, alpha};
+
+		tree.in(_toast_frame).pos_value.y = EDITOR_WORLD_VIEW_TOAST_TOP_MARGIN - (1.0f - alpha) * EDITOR_WORLD_VIEW_TOAST_SLIDE_OFFSET;
+	}
+
+	void editor_widget_world_view_t::on_world_toast(const char* text, f32 hold_seconds, void* user_data)
+	{
+		static_cast<editor_widget_world_view_t*>(user_data)->show_toast(text, hold_seconds);
+	}
+
 	void editor_widget_world_view_t::update_world_axes()
 	{
 		const editor_world_t& world	  = *editor_world_controller_t::get().get_editor_world(_edit_world);
@@ -556,6 +749,59 @@ namespace sfg
 		}
 	}
 
+	void editor_widget_world_view_t::draw_box_select_overlay(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+	{
+		const editor_widget_world_view_t& widget = *static_cast<editor_widget_world_view_t*>(user_data);
+
+		if (widget._edit_world.is_null())
+			return;
+
+		const editor_world_t* const editor_world = editor_world_controller_t::get().get_editor_world(widget._edit_world);
+
+		if (!editor_world->is_editor_control_enabled())
+			return;
+
+		const editor_world_input_controller_t& input = editor_world->get_input_controller();
+
+		if (!input.is_box_select_active())
+			return;
+
+		const ui::layout_out_t& out		= widget._ui->get_tree().out(id);
+		const vec2f_t&			start	= input.get_box_select_start();
+		const vec2f_t&			end		= input.get_box_select_current();
+		const vec2f_t			min_rel = {math::min(start.x, end.x), math::min(start.y, end.y)};
+		const vec2f_t			max_rel = {math::max(start.x, end.x), math::max(start.y, end.y)};
+		const vec2f_t			min_pt	= {out.pos.x + min_rel.x * out.size.x, out.pos.y + min_rel.y * out.size.y};
+		const vec2f_t			max_pt	= {out.pos.x + max_rel.x * out.size.x, out.pos.y + max_rel.y * out.size.y};
+
+		if (max_pt.x - min_pt.x < 1.0f || max_pt.y - min_pt.y < 1.0f)
+			return;
+
+		const editor_theme_t& theme		 = editor_theme_t::get();
+		const f32			  scale		 = ui::get_valid_scale(widget._ui->get_ui_scale());
+		const u32			  draw_order = widget._ui->get_tree().draw_order_const(id);
+
+		vec4f_t fill_color	  = theme.color_accent0;
+		fill_color.w		  = 0.16f;
+		vec4f_t outline_color = theme.color_accent0;
+		outline_color.w		  = 0.9f;
+
+		const ui::vg_rect_paint_t rect_paint = {
+			.fill_color_a	   = fill_color,
+			.fill_color_b	   = fill_color,
+			.outline_color	   = outline_color,
+			.rounding		   = 0.0f,
+			.outline_thickness = 1.5f * scale,
+			.aa_thickness	   = theme.aa_thickness * scale,
+			.filled			   = true,
+		};
+
+		ui::ui_render_state_t state = {};
+		state.pipeline				= paint.get_pipelines().default_pipeline;
+
+		canvas.add_rect(min_pt, max_pt, rect_paint, state, draw_order);
+	}
+
 	bool editor_widget_world_view_t::on_payload_drop(const editor_payload_t& payload, void* user_data)
 	{
 		editor_widget_world_view_t& widget = *static_cast<editor_widget_world_view_t*>(user_data);
@@ -573,5 +819,42 @@ namespace sfg
 			return false;
 
 		return editor_world_controller_t::get().get_editor_world(widget._edit_world)->get_input_controller().payload_drop(payload, widget.calculate_relative_position(mouse));
+	}
+
+	void editor_widget_world_view_t::on_payload_tick(const editor_payload_t& payload, const vec2i16_t& abs_mouse_pos, void* user_data)
+	{
+		editor_widget_world_view_t& widget = *static_cast<editor_widget_world_view_t*>(user_data);
+
+		if (widget._edit_world.is_null())
+			return;
+
+		editor_world_input_controller_t& input = editor_world_controller_t::get().get_editor_world(widget._edit_world)->get_input_controller();
+
+		if (widget._edit_world != editor_world_controller_t::get().get_main_world_handle() || widget._ui->get_input().get_hovered() != widget._world_view)
+		{
+			input.payload_hover_end();
+			return;
+		}
+
+		const ui::layout_out_t& out	  = widget._ui->get_tree().out(widget._world_view);
+		const vec2f_t&			mouse = widget._ui->get_input().get_mouse_position();
+
+		if (!rectf_t{out.pos.x, out.pos.y, out.size.x, out.size.y}.contains(mouse))
+		{
+			input.payload_hover_end();
+			return;
+		}
+
+		input.payload_hover(payload, widget.calculate_relative_position(mouse));
+	}
+
+	void editor_widget_world_view_t::on_payload_end(const editor_payload_t& payload, void* user_data)
+	{
+		editor_widget_world_view_t& widget = *static_cast<editor_widget_world_view_t*>(user_data);
+
+		if (widget._edit_world.is_null())
+			return;
+
+		editor_world_controller_t::get().get_editor_world(widget._edit_world)->get_input_controller().payload_hover_end();
 	}
 }

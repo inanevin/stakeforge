@@ -34,9 +34,9 @@ namespace sfg
 		static constexpr f32 CAMERA_SPEED_MAX	  = 100.0f;
 
 		f32	 grid_scale			   = 1.0f;
-		f32	 snap_translate		   = 0.0f;
-		f32	 snap_rotate		   = 0.0f;
-		f32	 snap_scale			   = 0.0f;
+		f32	 snap_translate		   = 0.5f;
+		f32	 snap_rotate		   = 15.0f;
+		f32	 snap_scale			   = 10.0f;
 		f32	 camera_speed		   = CAMERA_SPEED_DEFAULT;
 		f32	 camera_pan_multiplier = 1.0f;
 		f32	 camera_wheel_speed	   = 1.0f;

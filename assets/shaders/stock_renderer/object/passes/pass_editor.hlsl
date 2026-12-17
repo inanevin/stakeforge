@@ -41,7 +41,7 @@ vs_output VSMain(uint vertex_id : SV_VertexID, uint instance_id : SV_InstanceID)
 	OUT.uv = v.uv;
 	OUT.material_index = v.material_index;
 #ifdef WRITE_ID
-	OUT.entity_id = v.entity_id;
+	OUT.entity_id = (v.material_slot << 24) | (v.entity_id & 0x00FFFFFF);
 #endif
 	return OUT;
 }

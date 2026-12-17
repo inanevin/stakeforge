@@ -572,7 +572,7 @@ namespace sfg
 				const stock_world_renderer_mesh_draw_t& draw = snapshot.mesh_draws[item.draw_index];
 
 				gpu_instances[instance_cursor] = {
-					.entity_index	= draw.entity_index,
+					.entity_index	= (static_cast<u32>(draw.material_slot) << 24u) | (draw.entity_index & 0x00FFFFFFu),
 					.material_index = draw.material_index,
 					.vertex_offset	= item.vertex_offset,
 					.skinning_index = draw.skinning_index,
@@ -842,7 +842,7 @@ namespace sfg
 					const stock_world_renderer_mesh_draw_t& draw = snapshot.mesh_draws[item.draw_index];
 					draw_id										 = mesh_cursor++;
 					gpu_meshes[draw_id]							 = {
-						.entity_index	= draw.entity_index,
+						.entity_index	= (static_cast<u32>(draw.material_slot) << 24u) | (draw.entity_index & 0x00FFFFFFu),
 						.material_index = draw.material_index,
 						.vertex_offset	= item.vertex_offset,
 						.skinning_index = draw.skinning_index,
@@ -1951,6 +1951,7 @@ namespace sfg
 		const bool				  has_shadows		   = !_shadow_light_groups.empty();
 		const bool				  has_reflection_scene = _reflection_capture.allocation != nullptr && _reflection_capture.skybox_only == 0;
 		const u32				  gbuffer_gi_flag	   = gi_active ? shader_variant_flags_gi : 0u;
+		const u32				  wireframe_flag	   = snapshot.environment.wireframe ? shader_variant_flags_wireframe : 0u;
 
 		const auto* gpu_views = reinterpret_cast<const stock_world_renderer_gpu_view_t*>(core.get_views_buffer(frame_index).get_mapped());
 
@@ -2059,7 +2060,7 @@ namespace sfg
 
 				if (wants_depth)
 				{
-					const render_resource_handle_t pso_handle = shader.find_pso(surface_flags.value() | shader_variant_flags_z_prepass);
+					const render_resource_handle_t pso_handle = shader.find_pso(surface_flags.value() | shader_variant_flags_z_prepass | wireframe_flag);
 					const gfx_handle_t			   pipeline	  = pso_handle.is_null() ? gfx_handle_t{} : render_resources.get_shader_hw(pso_handle);
 
 					if (!pipeline.is_null())
@@ -2077,7 +2078,7 @@ namespace sfg
 					}
 				}
 
-				const render_resource_handle_t fwd_handle = shader.find_pso(surface_flags.value());
+				const render_resource_handle_t fwd_handle = shader.find_pso(surface_flags.value() | wireframe_flag);
 				const gfx_handle_t			   fwd_pso	  = fwd_handle.is_null() ? gfx_handle_t{} : render_resources.get_shader_hw(fwd_handle);
 
 				if (!fwd_pso.is_null())
@@ -2101,17 +2102,22 @@ namespace sfg
 
 				if (wants_depth)
 				{
-					depth_pso_resolved						  = true;
-					const render_resource_handle_t pso_handle = shader.find_pso(surface_flags.value() | shader_variant_flags_z_prepass);
-					depth_pipeline							  = pso_handle.is_null() ? gfx_handle_t{} : render_resources.get_shader_hw(pso_handle);
+					const render_resource_handle_t pso_handle		   = shader.find_pso(surface_flags.value() | shader_variant_flags_z_prepass | wireframe_flag);
+					const gfx_handle_t			   main_depth_pipeline = pso_handle.is_null() ? gfx_handle_t{} : render_resources.get_shader_hw(pso_handle);
 
-					if (!depth_pipeline.is_null())
+					if (wireframe_flag == 0u)
+					{
+						depth_pso_resolved = true;
+						depth_pipeline	   = main_depth_pipeline;
+					}
+
+					if (!main_depth_pipeline.is_null())
 					{
 						const u32 depth_bucket = is_alpha_cutoff ? 0u : quantize_depth_bucket(view_depth, safe_near, safe_far, near_bits);
 
 						depth_items.push_back({
-							.sort_key	   = make_depth_sort_key(is_alpha_cutoff, depth_bucket, depth_pipeline, start_index),
-							.pipeline	   = depth_pipeline,
+							.sort_key	   = make_depth_sort_key(is_alpha_cutoff, depth_bucket, main_depth_pipeline, start_index),
+							.pipeline	   = main_depth_pipeline,
 							.start_index   = start_index,
 							.vertex_offset = vertex_offset,
 							.index_count   = draw.index_count,
@@ -2122,7 +2128,7 @@ namespace sfg
 
 				if (wants_gbuffer)
 				{
-					const render_resource_handle_t pso_handle = shader.find_pso(surface_flags.value() | shader_variant_flags_gbuffer | gbuffer_gi_flag);
+					const render_resource_handle_t pso_handle = shader.find_pso(surface_flags.value() | shader_variant_flags_gbuffer | gbuffer_gi_flag | wireframe_flag);
 					const gfx_handle_t			   pipeline	  = pso_handle.is_null() ? gfx_handle_t{} : render_resources.get_shader_hw(pso_handle);
 
 					if (!pipeline.is_null())
@@ -2140,7 +2146,7 @@ namespace sfg
 
 				if (wants_forward)
 				{
-					const render_resource_handle_t pso_handle = shader.find_pso(surface_flags.value());
+					const render_resource_handle_t pso_handle = shader.find_pso(surface_flags.value() | wireframe_flag);
 					const gfx_handle_t			   pipeline	  = pso_handle.is_null() ? gfx_handle_t{} : render_resources.get_shader_hw(pso_handle);
 
 					if (!pipeline.is_null())

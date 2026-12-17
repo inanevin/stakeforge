@@ -24,7 +24,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include "editor/ui/widgets/popups/editor_popup_transform_tools.hpp"
 #include "editor/ui/widgets/popups/editor_popup_world_view_settings.hpp"
+#include "editor/ui/widgets/editor_widgets_dropdown.hpp"
 #include "editor/ui/widgets/editor_widgets_icon_button.hpp"
 #include "editor/world/editor_world_handle.hpp"
 
@@ -78,7 +80,10 @@ namespace sfg
 		void set_ragdoll_state(const editor_world_view_ragdoll_state_t& state);
 		void set_transform_control_type(editor_transform_control_type_e type);
 		void toggle_transform_locality();
+		void toggle_transform_pivot();
 		void toggle_transform_snapping();
+		void toggle_wireframe();
+		void toggle_game_view();
 		void refresh();
 
 		// -----------------------------------------------------------------------------
@@ -105,37 +110,53 @@ namespace sfg
 
 		void save_editor_settings();
 
-		static void on_transform_control_toggled(bool toggled, void* user_data);
-		static void on_shading_toggled(bool toggled, void* user_data);
-		static void on_shading_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
-		static void on_settings_pressed(bool toggled, void* user_data);
-		static void on_settings_edit_submitted(void* user_data);
-		static void on_settings_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
-		static void on_settings_popup_uninstall(ui::ui_context& ui, void* user_data);
-		static void on_locality_toggled(bool toggled, void* user_data);
-		static void on_snapping_toggled(bool toggled, void* user_data);
-		static void on_grid_toggled(bool toggled, void* user_data);
-		static void on_bounding_boxes_toggled(bool toggled, void* user_data);
-		static void on_physics_debug_toggled(bool toggled, void* user_data);
-		static void on_perf_metrics_toggled(bool toggled, void* user_data);
-		static void on_ragdoll_simulate_pressed(bool toggled, void* user_data);
-		static void on_ragdoll_reset_pressed(bool toggled, void* user_data);
-		static void on_ragdoll_mesh_toggled(bool toggled, void* user_data);
-		static void on_ragdoll_skeleton_toggled(bool toggled, void* user_data);
-		static void on_ragdoll_capsules_toggled(bool toggled, void* user_data);
-		static void on_ragdoll_limits_toggled(bool toggled, void* user_data);
+		static void		   on_transform_control_toggled(bool toggled, void* user_data);
+		static void		   on_shading_toggled(bool toggled, void* user_data);
+		static void		   on_wireframe_toggled(bool toggled, void* user_data);
+		static u16		   on_debug_view_selected(void* user_data);
+		static void		   on_debug_view_pressed(u16 value, void* user_data);
+		static const char* on_debug_view_build_title(u64 value, void* user_data);
+		static void		   on_game_view_toggled(bool toggled, void* user_data);
+		static void		   on_shading_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void		   on_settings_pressed(bool toggled, void* user_data);
+		static void		   on_settings_edit_submitted(void* user_data);
+		static void		   on_settings_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
+		static void		   on_settings_popup_uninstall(ui::ui_context& ui, void* user_data);
+		static void		   on_transform_tools_pressed(bool toggled, void* user_data);
+		static void		   on_transform_tools_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
+		static void		   on_transform_tools_popup_uninstall(ui::ui_context& ui, void* user_data);
+		static void		   on_locality_toggled(bool toggled, void* user_data);
+		static void		   on_pivot_toggled(bool toggled, void* user_data);
+		static void		   on_snapping_toggled(bool toggled, void* user_data);
+		static void		   on_grid_toggled(bool toggled, void* user_data);
+		static void		   on_bounding_boxes_toggled(bool toggled, void* user_data);
+		static void		   on_physics_debug_toggled(bool toggled, void* user_data);
+		static void		   on_perf_metrics_toggled(bool toggled, void* user_data);
+		static void		   on_ragdoll_simulate_pressed(bool toggled, void* user_data);
+		static void		   on_ragdoll_reset_pressed(bool toggled, void* user_data);
+		static void		   on_ragdoll_mesh_toggled(bool toggled, void* user_data);
+		static void		   on_ragdoll_skeleton_toggled(bool toggled, void* user_data);
+		static void		   on_ragdoll_capsules_toggled(bool toggled, void* user_data);
+		static void		   on_ragdoll_limits_toggled(bool toggled, void* user_data);
 
 	private:
 		editor_popup_world_view_settings_t	  _settings_popup			= {};
+		editor_popup_transform_tools_t		  _transform_tools_popup	= {};
+		editor_transform_tools_state_t		  _transform_tools_state	= {};
+		editor_dropdown_t					  _debug_view_dropdown		= {};
 		editor_icon_button_t				  _transform_buttons[3]		= {};
 		editor_icon_button_t				  _shading_buttons[2]		= {};
+		editor_icon_button_t				  _wireframe_button			= {};
 		editor_icon_button_t				  _settings_button			= {};
 		editor_icon_button_t				  _perf_metrics_button		= {};
 		editor_icon_button_t				  _locality_button			= {};
+		editor_icon_button_t				  _pivot_button				= {};
 		editor_icon_button_t				  _snapping_button			= {};
+		editor_icon_button_t				  _transform_tools_button	= {};
 		editor_icon_button_t				  _grid_button				= {};
 		editor_icon_button_t				  _bounding_boxes_button	= {};
 		editor_icon_button_t				  _physics_debug_button		= {};
+		editor_icon_button_t				  _game_view_button			= {};
 		editor_icon_button_t				  _ragdoll_simulate_button	= {};
 		editor_icon_button_t				  _ragdoll_reset_button		= {};
 		editor_icon_button_t				  _ragdoll_mesh_button		= {};

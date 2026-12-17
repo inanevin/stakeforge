@@ -22,22 +22,32 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/assets/editor_asset_spawn.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
+#include "editor/commands/editor_command_component_edit.hpp"
 #include "editor/commands/editor_command_entity_util.hpp"
 #include "editor/commands/editor_command_prefab_spawn.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
 #include "editor/world/editor_world.hpp"
+#include "editor/world/editor_world_util.hpp"
 #include <sfg/core/common/hashing.hpp>
+#include <sfg/core/data/ostream.hpp>
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
+#include <sfg/core/math/aabb.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/animation_def.hpp>
 #include <sfg/core/runtime/resources/animation_library_def.hpp>
+#include <sfg/core/runtime/resources/material.hpp>
+#include <sfg/core/runtime/resources/material_def.hpp>
 #include <sfg/core/runtime/resources/mesh_def.hpp>
 #include <sfg/core/runtime/resources/ragdoll_def.hpp>
+#include <sfg/core/runtime/resources/resource_manager.hpp>
+#include <sfg/core/runtime/resources/shader.hpp>
+#include <sfg/core/runtime/resources/shader_types.hpp>
 #include <sfg/core/runtime/resources/skeleton_def.hpp>
+#include <sfg/core/runtime/world/ecs.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
@@ -54,6 +64,7 @@ namespace sfg
 			sid_t				  descriptor														  = NULL_SID;
 			entity_guid_t		  guid																  = NULL_ENTITY_GUID;
 			vec3f_t				  position															  = vec3f_t::zero;
+			vec3f_t				  surface_normal													  = vec3f_t::up;
 			chunk_handle32_t	  name																  = {};
 			chunk_handle32_t	  previous_selection												  = {};
 			editor_world_handle_t world																  = {};
@@ -62,10 +73,198 @@ namespace sfg
 			u32					  material_count													  = 0;
 			bool				  skinned															  = false;
 			bool				  place																  = false;
+			bool				  align_to_surface													  = false;
+			bool				  surface_offset_applied											  = false;
 		};
 
 		static_assert(std::is_trivially_copyable_v<asset_spawn_payload_t>);
 		static_assert(decltype(component_mesh_renderer_t::materials)::capacity == decltype(component_skinned_mesh_renderer_t::materials)::capacity);
+
+		shader_type_e resolve_material_shader_type(const editor_asset_t& asset)
+		{
+			sid_t shader_guid = NULL_SID;
+
+			if (const material_runtime_t* runtime = resource_manager_t::get().find_runtime<material_runtime_t>(asset.guid))
+				shader_guid = runtime->shader_guid;
+			else if (!asset.embedded_source.empty())
+			{
+				const nlohmann::json source = nlohmann::json::parse(asset.embedded_source, nullptr, false);
+
+				if (!source.is_discarded() && source.is_object())
+				{
+					material_def_t def = {};
+
+					try
+					{
+						source.get_to(def);
+						shader_guid = def.shader;
+					}
+					catch (const nlohmann::json::exception& err)
+					{
+					}
+				}
+			}
+
+			if (shader_guid == NULL_SID)
+				return shader_type_e::invalid;
+
+			if (const shader_runtime_t* shader_runtime = resource_manager_t::get().find_runtime<shader_runtime_t>(shader_guid))
+				return shader_runtime->type;
+
+			const editor_asset_t* shader_asset = editor_asset_manager_t::get().find_asset(shader_guid);
+
+			if (shader_asset == nullptr || shader_asset->cook_options.empty())
+				return shader_type_e::invalid;
+
+			const nlohmann::json options = nlohmann::json::parse(shader_asset->cook_options, nullptr, false);
+
+			if (options.is_discarded() || !options.is_object())
+				return shader_type_e::invalid;
+
+			return static_cast<shader_type_e>(options.value<u8>("type", static_cast<u8>(shader_type_e::invalid)));
+		}
+
+		template <typename component_t, typename mutate_fn_t> bool edit_single_component(editor_world_handle_t world_handle, world_t& world, entity_id_t entity, mutate_fn_t&& mutate)
+		{
+			ecs_component_table_t& table	 = world.get_component_table(type_id_t<component_t>::value);
+			component_t*		   component = table.find_as<component_t>(entity);
+
+			if (component == nullptr)
+				return false;
+
+			ostream_t previous_stream = {};
+
+			if (!reflection_registry_t::get().type_to_stream(type_id_t<component_t>::value, component, nullptr, previous_stream))
+			{
+				SFG_ERR("failed to serialize previous component state for entity {0}", entity);
+				return false;
+			}
+
+			const component_t backup = *component;
+
+			if (!mutate(*component))
+				return true;
+
+			ostream_t post_stream = {};
+
+			if (!reflection_registry_t::get().type_to_stream(type_id_t<component_t>::value, component, nullptr, post_stream))
+			{
+				*component = backup;
+				SFG_ERR("failed to serialize updated component state for entity {0}", entity);
+				return false;
+			}
+
+			const bool edited = editor_command_component_edit_t::edit(world_handle, {.data = &entity, .size = 1}, type_id_t<component_t>::value, {.data = &previous_stream, .size = 1}, {.data = &post_stream, .size = 1});
+
+			if (!edited)
+			{
+				*component = backup;
+				return false;
+			}
+
+			return true;
+		}
+
+		bool assign_material_to_entity(editor_world_handle_t world_handle, entity_id_t target_entity, const editor_asset_t& asset, u8 material_slot)
+		{
+			editor_world_t&				 editor_world = *editor_world_controller_t::get().get_editor_world(world_handle);
+			world_t&					 world		  = editor_world.get_world();
+			editor_world_edit_context_t& context	  = editor_world.get_edit_context();
+
+			if (target_entity == NULL_ENTITY_ID || !world.is_alive(target_entity) || !context.is_entity_mutation_allowed(world, target_entity))
+				return false;
+
+			const shader_type_e shader_type = resolve_material_shader_type(asset);
+
+			if (shader_type == shader_type_e::object_shader)
+			{
+				if (world.get_component_table<component_mesh_renderer_t>().has(target_entity))
+				{
+					return edit_single_component<component_mesh_renderer_t>(world_handle, world, target_entity, [material = asset.guid, material_slot](component_mesh_renderer_t& renderer) -> bool {
+						if (renderer.materials.empty())
+						{
+							renderer.materials.push_back(material);
+							return true;
+						}
+
+						const u32 slot = material_slot < renderer.materials.size() ? static_cast<u32>(material_slot) : 0u;
+
+						if (renderer.materials[slot] == material)
+							return false;
+
+						renderer.materials[slot] = material;
+						return true;
+					});
+				}
+
+				if (world.get_component_table<component_skinned_mesh_renderer_t>().has(target_entity))
+				{
+					return edit_single_component<component_skinned_mesh_renderer_t>(world_handle, world, target_entity, [material = asset.guid, material_slot](component_skinned_mesh_renderer_t& renderer) -> bool {
+						if (renderer.materials.empty())
+						{
+							renderer.materials.push_back(material);
+							return true;
+						}
+
+						const u32 slot = material_slot < renderer.materials.size() ? static_cast<u32>(material_slot) : 0u;
+
+						if (renderer.materials[slot] == material)
+							return false;
+
+						renderer.materials[slot] = material;
+						return true;
+					});
+				}
+
+				return false;
+			}
+
+			if (shader_type == shader_type_e::sprite_lit_shader || shader_type == shader_type_e::sprite_unlit_shader)
+			{
+				return edit_single_component<component_sprite_renderer_t>(world_handle, world, target_entity, [material = asset.guid](component_sprite_renderer_t& renderer) -> bool {
+					if (renderer.material == material)
+						return false;
+
+					renderer.material = material;
+					return true;
+				});
+			}
+
+			if (shader_type == shader_type_e::decal_shader)
+			{
+				return edit_single_component<component_decal_renderer_t>(world_handle, world, target_entity, [material = asset.guid](component_decal_renderer_t& renderer) -> bool {
+					if (renderer.material == material)
+						return false;
+
+					renderer.material = material;
+					return true;
+				});
+			}
+
+			if (shader_type == shader_type_e::line_shader)
+			{
+				return edit_single_component<component_line_renderer_t>(world_handle, world, target_entity, [material = asset.guid](component_line_renderer_t& renderer) -> bool {
+					if (renderer.material == material)
+						return false;
+
+					renderer.material = material;
+					return true;
+				});
+			}
+
+			if (shader_type == shader_type_e::particle_shader)
+			{
+				return edit_single_component<component_particle_emitter_t>(world_handle, world, target_entity, [material = asset.guid](component_particle_emitter_t& emitter) -> bool {
+					if (emitter.material == material)
+						return false;
+
+					emitter.material = material;
+					return true;
+				});
+			}
+
+			return false;
+		}
 
 		bool asset_spawn_undo(editor_command_system_t& system, editor_command_t& command)
 		{
@@ -116,7 +315,6 @@ namespace sfg
 				for (u32 i = 0; i < payload.material_count; ++i)
 					renderer.materials.push_back(payload.materials[i]);
 			}
-
 			else
 			{
 				component_mesh_renderer_t& renderer = world.get_component_table<component_mesh_renderer_t>().add_or_get_as<component_mesh_renderer_t>(entity);
@@ -134,6 +332,25 @@ namespace sfg
 				world.get_component_table<component_ragdoll_t>().add_or_get_as<component_ragdoll_t>(entity).ragdoll = payload.asset;
 
 			world.scan_for_resources(entity, true);
+
+			if (payload.place && payload.align_to_surface && !payload.surface_offset_applied)
+			{
+				world.update_world_transforms();
+
+				aabb_t mesh_bounds = {};
+
+				if (editor_world_util_t::get_entity_tree_mesh_bounds(world, entity, mesh_bounds))
+				{
+					payload.position += editor_world_util_t::calculate_surface_offset(mesh_bounds, payload.position, payload.surface_normal);
+
+					const mat4x3_t parent_matrix = world.calculate_entity_parent_abs_matrix(entity);
+					world.set_entity_pos_local(entity, world_t::abs_pos_to_local(payload.position, parent_matrix));
+					world.update_world_transforms();
+				}
+
+				payload.surface_offset_applied = true;
+			}
+
 			payload.guid = world.get_entity_guid(entity);
 			editor_world.get_edit_context().apply_entity_selection({.data = &entity, .size = 1}, entity);
 
@@ -158,10 +375,13 @@ namespace sfg
 			asset_spawn_payload_t		  payload{.asset = asset.guid, .descriptor = asset.descriptor, .world = desc.world, .parent_guid = world.get_entity_guid(desc.parent)};
 
 			if (asset.descriptor == "prefab"_hs)
-				return editor_command_prefab_spawn_t::spawn(desc.world, asset.guid, desc.parent, desc.world_position) != NULL_ENTITY_ID;
+				return editor_command_prefab_spawn_t::spawn(desc.world, asset.guid, desc.parent, desc.world_position, desc.surface_normal) != NULL_ENTITY_ID;
 
 			if (asset.descriptor == "material"_hs)
 			{
+				if (desc.target_entity != NULL_ENTITY_ID && assign_material_to_entity(desc.world, desc.target_entity, asset, desc.target_material_slot))
+					return true;
+
 				payload.mesh		   = DEFAULT_MESH_SPHERE_GUID;
 				payload.materials[0]   = asset.guid;
 				payload.material_count = 1;
@@ -280,6 +500,12 @@ namespace sfg
 			{
 				payload.position = *desc.world_position;
 				payload.place	 = true;
+
+				if (desc.surface_normal != nullptr)
+				{
+					payload.surface_normal	 = *desc.surface_normal;
+					payload.align_to_surface = true;
+				}
 			}
 
 			editor_world_edit_context_t&	context	  = editor_world_controller_t::get().get_editor_world(desc.world)->get_edit_context();
@@ -312,6 +538,26 @@ namespace sfg
 		if (desc.payload == nullptr || desc.payload->user_ptr == nullptr)
 			return false;
 
+		if (desc.payload->type == editor_payload_type_e::asset)
+		{
+			const sid_t asset_guid = *static_cast<const sid_t*>(desc.payload->user_ptr);
+			return spawn_from_assets({.data = &asset_guid, .size = 1}, desc);
+		}
+
+		if (desc.payload->type == editor_payload_type_e::asset_multi)
+		{
+			const vector_t<sid_t>& guids = *static_cast<const vector_t<sid_t>*>(desc.payload->user_ptr);
+			return spawn_from_assets({.data = guids.data(), .size = guids.size()}, desc);
+		}
+
+		return false;
+	}
+
+	bool editor_asset_spawn_t::spawn_from_assets(span_t<const sid_t> asset_guids, const editor_asset_spawn_desc_t& desc)
+	{
+		if (asset_guids.size == 0)
+			return false;
+
 		editor_world_controller_t& controller = editor_world_controller_t::get();
 
 		if (desc.world.is_null() || desc.world != controller.get_main_world_handle())
@@ -325,31 +571,74 @@ namespace sfg
 		if (desc.parent != NULL_ENTITY_ID && !world.get_edit_context().is_entity_child_insertion_allowed(world.get_world(), desc.parent))
 			return false;
 
-		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
+		const editor_asset_manager_t& assets  = editor_asset_manager_t::get();
+		bool						  spawned = false;
 
-		if (desc.payload->type == editor_payload_type_e::asset)
+		for (size_t i = 0; i < asset_guids.size; ++i)
 		{
-			const sid_t			  asset_guid = *static_cast<const sid_t*>(desc.payload->user_ptr);
-			const editor_asset_t* asset		 = assets.find_asset(asset_guid);
+			const editor_asset_t* asset = assets.find_asset(asset_guids.data[i]);
 
-			return asset != nullptr && spawn_asset(desc, *asset);
-		}
-
-		bool spawned = false;
-
-		if (desc.payload->type == editor_payload_type_e::asset_multi)
-		{
-			const vector_t<sid_t>& guids = *static_cast<const vector_t<sid_t>*>(desc.payload->user_ptr);
-
-			for (const sid_t guid : guids)
-			{
-				const editor_asset_t* asset = assets.find_asset(guid);
-
-				if (asset != nullptr)
-					spawned = spawn_asset(desc, *asset) || spawned;
-			}
+			if (asset != nullptr)
+				spawned = spawn_asset(desc, *asset) || spawned;
 		}
 
 		return spawned;
+	}
+
+	bool editor_asset_spawn_t::is_material_payload(const editor_payload_t& payload)
+	{
+		if (payload.user_ptr == nullptr)
+			return false;
+
+		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
+
+		if (payload.type == editor_payload_type_e::asset)
+		{
+			const sid_t			  guid	= *static_cast<const sid_t*>(payload.user_ptr);
+			const editor_asset_t* asset = assets.find_asset(guid);
+			return asset != nullptr && asset->descriptor == "material"_hs;
+		}
+
+		if (payload.type == editor_payload_type_e::asset_multi)
+		{
+			const vector_t<sid_t>& guids = *static_cast<const vector_t<sid_t>*>(payload.user_ptr);
+
+			if (guids.empty())
+				return false;
+
+			const editor_asset_t* asset = assets.find_asset(guids.front());
+			return asset != nullptr && asset->descriptor == "material"_hs;
+		}
+
+		return false;
+	}
+
+	bool editor_asset_spawn_t::resolve_material_assignment_slot(editor_world_handle_t world_handle, entity_id_t target_entity, u8 requested_slot, u8& out_slot, bool& out_uses_slot)
+	{
+		out_slot	  = 0;
+		out_uses_slot = false;
+
+		editor_world_t* const editor_world = editor_world_controller_t::get().get_editor_world(world_handle);
+		const world_t&		  world		   = editor_world->get_world();
+
+		if (target_entity == NULL_ENTITY_ID || !world.is_alive(target_entity) || !editor_world->get_edit_context().is_entity_mutation_allowed(world, target_entity))
+			return false;
+
+		if (const component_mesh_renderer_t* mesh_renderer = world.get_component_table<component_mesh_renderer_t>().find_as_const<component_mesh_renderer_t>(target_entity))
+		{
+			out_slot	  = requested_slot < mesh_renderer->materials.size() ? requested_slot : 0;
+			out_uses_slot = mesh_renderer->materials.size() > 1;
+			return true;
+		}
+
+		if (const component_skinned_mesh_renderer_t* skinned_renderer = world.get_component_table<component_skinned_mesh_renderer_t>().find_as_const<component_skinned_mesh_renderer_t>(target_entity))
+		{
+			out_slot	  = requested_slot < skinned_renderer->materials.size() ? requested_slot : 0;
+			out_uses_slot = skinned_renderer->materials.size() > 1;
+			return true;
+		}
+
+		return world.get_component_table<component_sprite_renderer_t>().has(target_entity) || world.get_component_table<component_decal_renderer_t>().has(target_entity) || world.get_component_table<component_line_renderer_t>().has(target_entity) ||
+			   world.get_component_table<component_particle_emitter_t>().has(target_entity);
 	}
 }

@@ -124,7 +124,7 @@ namespace sfg
 		void update_action(const editor_gizmo_input_t& input, vec2f_t relative_position);
 		void end_action(const editor_gizmo_input_t& input);
 		void cancel_action();
-		void draw_rotation_visualization(world_debug_draw_t& debug_draw, const color_t& line_color, const color_t& text_color, f32 text_size_px) const;
+		void draw_action_visualization(world_debug_draw_t& debug_draw, const color_t& line_color, const color_t& text_color, f32 text_size_px) const;
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -160,6 +160,7 @@ namespace sfg
 		bool  calculate_axis_parameter(const world_ray_t& ray, const vec3f_t& pivot, const vec3f_t& axis, f32& out_parameter) const;
 		bool  calculate_rotation_direction(const world_ray_t& ray, const vec3f_t& pivot, const vec3f_t& axis, vec3f_t& out_direction) const;
 		bool  calculate_plane_point(const world_ray_t& ray, const vec3f_t& pivot, const vec3f_t& normal, vec3f_t& out_point) const;
+		void  update_snap_grid(f32 snap_translate, const vec3f_t& translation);
 		void  clear_action();
 
 	private:
@@ -171,8 +172,12 @@ namespace sfg
 		vec3f_t							_central_plane_normal		= vec3f_t::zero;
 		vec3f_t							_central_plane_right		= vec3f_t::zero;
 		vec3f_t							_central_plane_up			= vec3f_t::zero;
+		vec3f_t							_snap_grid_right			= vec3f_t::zero;
+		vec3f_t							_snap_grid_up				= vec3f_t::zero;
 		vec3f_t							_axis_world					= vec3f_t::zero;
 		vec3f_t							_pivot						= vec3f_t::zero;
+		vec3f_t							_current_translation		= vec3f_t::zero;
+		vec3f_t							_current_scale				= vec3f_t::one;
 		vec2f_t							_initial_mouse_pixels		= vec2f_t::zero;
 		vec2f_t							_rotation_screen_tangent	= vec2f_t::zero;
 		vec2f_t							_axis_screen_direction		= vec2f_t::zero;
@@ -180,9 +185,8 @@ namespace sfg
 		f32								_axis_pixels_per_world		= 0.0f;
 		f32								_world_scale				= 0.0f;
 		f32								_rotation_angle_degrees		= 0.0f;
-		f32								_snap_translate				= 0.0f;
-		f32								_snap_rotate				= 0.0f;
-		f32								_snap_scale					= 0.0f;
+		f32								_current_axis_delta			= 0.0f;
+		f32								_current_scale_factor		= 1.0f;
 		u32								_target_generation			= 0;
 		editor_transform_control_type_e _control_type				= {};
 		editor_transform_locality_e		_locality					= {};

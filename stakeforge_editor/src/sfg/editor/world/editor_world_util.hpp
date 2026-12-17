@@ -35,6 +35,7 @@ namespace sfg
 	struct component_system_transform_t;
 	struct vec2u16_t;
 	struct aabb_t;
+	struct vec3f_t;
 	enum class debug_draw_depth_e : u8;
 
 	class SFG_EDITOR_API editor_world_util_t final
@@ -47,6 +48,8 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		static aabb_t	   get_focus_bounds(const world_t& world, span_t<const entity_id_t> selected);
+		static bool		   get_entity_tree_mesh_bounds(const world_t& world, entity_id_t root, aabb_t& out_bounds);
+		static vec3f_t	   calculate_surface_offset(const aabb_t& world_bounds, const vec3f_t& pivot, const vec3f_t& surface_normal);
 		static entity_id_t install_default_scene_light(world_t& world);
 		static entity_id_t install_default_scene_dark(world_t& world, f32 spotlight_y = 5.0f);
 		static entity_id_t install_default_scene_dark_ambient(world_t& world);

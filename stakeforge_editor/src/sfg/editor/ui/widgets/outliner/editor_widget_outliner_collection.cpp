@@ -94,6 +94,7 @@ namespace sfg
 			.type			  = editor_outliner_item_type_e::folder,
 			.has_children	  = has_children,
 			.disabled		  = folder.disabled,
+			.locked			  = folder.locked,
 			.mutation_allowed = true,
 		});
 
@@ -135,6 +136,7 @@ namespace sfg
 			.type				  = editor_outliner_item_type_e::entity,
 			.has_children		  = hierarchy.first_child != NULL_ENTITY_ID,
 			.disabled			  = disabled,
+			.locked				  = context.is_entity_locked(guid),
 			.has_prefab_reference = prefab_reference,
 			.mutation_allowed	  = mutation_allowed,
 		});

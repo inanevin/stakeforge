@@ -103,6 +103,7 @@ namespace sfg
 		u32						 material_index			 = UINT32_MAX;
 		f32						 intensity				 = 1.0f;
 		environment_debug_view_e debug_view				 = environment_debug_view_e::none;
+		bool					 wireframe				 = false;
 	};
 
 	struct stock_world_renderer_ssao_t
@@ -295,6 +296,7 @@ namespace sfg
 		u32						 start_vertex	= 0;
 		u8						 pass_mask		= stock_world_renderer_pass_flag_none;
 		u8						 flags			= stock_world_renderer_renderable_flag_none;
+		u8						 material_slot	= 0;
 	};
 
 	struct stock_world_renderer_sprite_draw_t

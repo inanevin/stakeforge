@@ -518,6 +518,9 @@ namespace sfg
 			}
 		}
 
+		snapshot.environment.debug_view = world.get_debug_view();
+		snapshot.environment.wireframe	= world.is_wireframe();
+
 		{
 			const ecs_component_table_ref_t table_refs[] = {
 				alive_table.ref(),
@@ -531,7 +534,6 @@ namespace sfg
 
 				snapshot.environment.intensity	   = environment.intensity;
 				snapshot.environment.ambient_color = environment.ambient_color.to_vector();
-				snapshot.environment.debug_view	   = environment.debug_view;
 				snapshot.environment.gi			   = environment.gi;
 
 				const resource_entry_t* material_entry = rm.find_entry(environment.skybox_material);
@@ -758,6 +760,7 @@ namespace sfg
 						.start_vertex	= prim.start_vertex,
 						.pass_mask		= pass_mask,
 						.flags			= renderable_flags,
+						.material_slot	= static_cast<u8>(prim.material_index),
 					});
 				}
 			}
@@ -863,6 +866,7 @@ namespace sfg
 						.start_vertex	= prim.start_vertex,
 						.pass_mask		= pass_mask,
 						.flags			= renderable_flags,
+						.material_slot	= static_cast<u8>(prim.material_index),
 					});
 				}
 			}
