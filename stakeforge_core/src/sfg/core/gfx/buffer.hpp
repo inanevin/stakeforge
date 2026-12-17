@@ -31,18 +31,29 @@ namespace sfg
 {
 	struct resource_desc_t;
 
+	/// <summary>
+	/// Single persistently mapped CPU-visible GPU buffer with a bindless descriptor index.
+	/// Caller must invoke <see cref="destroy"/> before discarding an initialized buffer.
+	/// </summary>
 	class SFG_API buffer_gpu_t
 	{
 	public:
+		/// <summary>Creates the GPU resource, maps it for CPU writes, and caches its bindless index. Asserts <c>rf_cpu_visible</c> is set in <paramref name="desc"/>.</summary>
 		void create(const resource_desc_t& desc);
+
+		/// <summary>Destroys the underlying GPU resource and resets handles. Asserts the buffer was created.</summary>
 		void destroy();
+
+		/// <summary>Copies <paramref name="size"/> bytes from <paramref name="data"/> into the mapped buffer at byte offset <paramref name="padding"/>.</summary>
 		void buffer_data(size_t padding, const void* data, size_t size);
 
+		/// <summary>Returns the underlying GPU buffer handle.</summary>
 		inline gfx_handle_t get_gpu() const
 		{
 			return _hw;
 		}
 
+		/// <summary>Returns the bindless descriptor heap index for shader access.</summary>
 		inline gpu_index_t get_index() const
 		{
 			return _index;
@@ -59,25 +70,41 @@ namespace sfg
 		gfx_handle_t _hw = {};
 	};
 
+	/// <summary>
+	/// Paired CPU-visible staging buffer and device-local GPU buffer without bindless descriptor tracking (typical for vertex/index buffers).
+	/// Caller must invoke <see cref="destroy"/> before discarding an initialized buffer.
+	/// </summary>
 	class SFG_API buffer_cpu_gpu_t
 	{
 	public:
+		/// <summary>Creates the staging and device-local buffers and persistently maps the staging buffer. Asserts <c>desc_cpu.size == desc_gpu.size</c>.</summary>
 		void create(const resource_desc_t& desc_cpu, const resource_desc_t& desc_gpu);
+
+		/// <summary>Destroys both staging and device-local GPU buffers. Asserts both handles are valid.</summary>
 		void destroy();
+
+		/// <summary>Copies <paramref name="size"/> bytes from <paramref name="data"/> into the mapped staging buffer at byte offset <paramref name="padding"/>.</summary>
 		void buffer_data(size_t padding, const void* data, size_t size);
+
+		/// <summary>Records a full-buffer copy command from the staging buffer to the device-local GPU buffer on <paramref name="cmd_buffer"/>.</summary>
 		void copy(gfx_handle_t cmd_buffer);
+
+		/// <summary>Records a subrange copy of <paramref name="size"/> bytes at byte offset <paramref name="padding"/> from staging to GPU on <paramref name="cmd_buffer"/>.</summary>
 		void copy_region(gfx_handle_t cmd_buffer, size_t padding, size_t size);
 
+		/// <summary>Returns the CPU-visible staging buffer handle.</summary>
 		inline gfx_handle_t get_staging() const
 		{
 			return _hw_staging;
 		}
 
+		/// <summary>Returns the device-local GPU buffer handle.</summary>
 		inline gfx_handle_t get_gpu() const
 		{
 			return _hw_gpu;
 		}
 
+		/// <summary>Returns the persistently mapped CPU write pointer for the staging buffer.</summary>
 		inline u8* get_mapped() const
 		{
 			return _mapped;
@@ -93,34 +120,56 @@ namespace sfg
 		gfx_handle_t _hw_gpu	 = {};
 	};
 
+	/// <summary>
+	/// Paired CPU-visible staging buffer and device-local GPU buffer with cached bindless SRV/CBV (and optional secondary UAV) descriptor indices.
+	/// Caller must invoke <see cref="destroy"/> before discarding an initialized buffer.
+	/// </summary>
 	class SFG_API buffer_t
 	{
 	public:
+		/// <summary>
+		/// Creates the staging and device-local buffers, persistently maps the staging buffer, and caches primary (and secondary UAV when <c>rf_storage_buffer | rf_gpu_write</c> are both set) bindless indices.
+		/// Asserts <c>staging.size == hw.size</c>.
+		/// </summary>
 		void create(const resource_desc_t& staging, const resource_desc_t& hw);
+
+		/// <summary>Destroys both staging and device-local GPU buffers and resets cached indices. Asserts both handles are valid.</summary>
 		void destroy();
+
+		/// <summary>Copies <paramref name="size"/> bytes from <paramref name="data"/> into the mapped staging buffer at byte offset <paramref name="padding"/>.</summary>
 		void buffer_data(size_t padding, const void* data, size_t size);
+
+		/// <summary>Records a full-buffer copy command from the staging buffer to the device-local GPU buffer on <paramref name="cmd_buffer"/>.</summary>
 		void copy(gfx_handle_t cmd_buffer);
+
+		/// <summary>Records a non-empty subrange copy of <paramref name="size"/> bytes at byte offset <paramref name="padding"/> from staging to GPU on <paramref name="cmd_buffer"/>. Asserts <c>size != 0</c>.</summary>
 		void copy_region(gfx_handle_t cmd_buffer, size_t padding, size_t size);
 
+		/// <summary>Returns the CPU-visible staging buffer handle.</summary>
 		inline gfx_handle_t get_staging() const
 		{
 			return _hw_staging;
 		}
+
+		/// <summary>Returns the device-local GPU buffer handle.</summary>
 		inline gfx_handle_t get_gpu() const
 		{
 			return _hw_gpu;
 		}
 
+		/// <summary>Returns the primary bindless descriptor index (SRV or CBV) for the GPU buffer.</summary>
 		inline u32 get_index() const
 		{
 			return _index;
 		}
 
+		/// <summary>Returns the secondary bindless UAV descriptor index when created with <c>rf_storage_buffer | rf_gpu_write</c>, or <c>NULL_GPU_INDEX</c> otherwise.</summary>
 		inline u32 get_index_secondary() const
 		{
 			return _index_secondary;
 		}
 
+		/// <summary>Returns the persistently mapped CPU write pointer for the staging buffer.</summary>
 		inline u8* get_mapped() const
 		{
 			return _mapped;

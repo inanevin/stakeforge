@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Pairs a timeline GPU semaphore handle with its current monotonically increasing fence value.</summary>
 	struct semaphore_data_t
 	{
 		gfx_handle_t sem   = {};

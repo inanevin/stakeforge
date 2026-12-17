@@ -30,9 +30,13 @@ namespace sfg
 	class ostream_t;
 	class istream_t;
 
+	/// <summary>4D 16-bit signed integer vector.</summary>
 	struct SFG_API vec4i16_t
 	{
+		/// <summary>Writes <c>x, y, z, w</c> to <paramref name="stream"/>.</summary>
 		void serialize(ostream_t& stream) const;
+
+		/// <summary>Reads <c>x, y, z, w</c> from <paramref name="stream"/>.</summary>
 		void deserialize(istream_t& stream);
 
 		static vec4i16_t zero;

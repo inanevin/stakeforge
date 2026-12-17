@@ -25,8 +25,14 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Strongly typed generational handle referencing an element in a generational pool.
+	/// <typeparamref name="TAG"/> prevents handles from different resource or pool domains from mixing at compile time.
+	/// A handle with <c>generation == 0</c> is null.
+	/// </summary>
 	template <typename SIZE_TYPE, typename TAG = void> struct pool_handle_t
 	{
+		/// <summary>Non-zero generation counter; <c>0</c> denotes a null handle.</summary>
 		SIZE_TYPE generation = 0;
 		SIZE_TYPE index		 = 0;
 
@@ -35,6 +41,7 @@ namespace sfg
 			return generation == other.generation && index == other.index;
 		}
 
+		/// <summary>Returns <c>true</c> if this handle is unset (<c>generation == 0</c>). Does not check whether a non-null handle is still alive in a pool.</summary>
 		bool is_null() const
 		{
 			return generation == 0;

@@ -35,6 +35,10 @@ namespace sfg
 	class ostream_t;
 	class istream_t;
 
+	/// <summary>
+	/// Column-major 4x4 matrix (<c>m[col * 4 + row]</c>) for right-handed 3D transforms and DX12 [0, 1] clip-space projections.
+	/// Transforms column vectors on the right (<c>M * v</c>); <c>M * vec3f_t</c> treats the vector as a point (<c>w = 1</c>) with perspective divide.
+	/// </summary>
 	class SFG_API mat4x4_t
 	{
 	public:
@@ -60,26 +64,61 @@ namespace sfg
 
 		static const mat4x4_t identity;
 
+		/// <summary>Computes the inverse-transpose normal transform matrix for transforming surface normals under non-uniform scale.</summary>
 		mat4x4_t get_normal_matrix() const;
-		mat4x4_t transpose() const;
-		f32		 determinant() const;
-		mat4x4_t inverse() const;
-		vec3f_t	 get_scale() const;
-		vec3f_t	 get_translation() const;
-		bool	 equals(const mat4x4_t& other, f32 epsilon = MATH_EPS) const;
 
+		/// <summary>Returns the transpose of this matrix.</summary>
+		mat4x4_t transpose() const;
+
+		/// <summary>Returns the determinant of this matrix.</summary>
+		f32 determinant() const;
+
+		/// <summary>Returns the inverse of this matrix.</summary>
+		mat4x4_t inverse() const;
+
+		/// <summary>Extracts per-axis scale magnitudes from columns 0..2.</summary>
+		vec3f_t get_scale() const;
+
+		/// <summary>Returns the translation vector stored in column 3.</summary>
+		vec3f_t get_translation() const;
+
+		/// <summary>Returns <c>true</c> if all 16 elements differ by less than <paramref name="epsilon"/>.</summary>
+		bool equals(const mat4x4_t& other, f32 epsilon = MATH_EPS) const;
+
+		/// <summary>Writes all 16 matrix elements to <paramref name="stream"/>.</summary>
 		void serialize(ostream_t& stream) const;
+
+		/// <summary>Reads all 16 matrix elements from <paramref name="stream"/>.</summary>
 		void deserialize(istream_t& stream);
 
+		/// <summary>Builds a pure translation matrix.</summary>
 		static mat4x4_t translation(const vec3f_t& t);
+
+		/// <summary>Builds a pure scale matrix.</summary>
 		static mat4x4_t scale(const vec3f_t& s);
+
+		/// <summary>Builds a pure rotation matrix from unit quaternion <paramref name="q"/>.</summary>
 		static mat4x4_t rotation(const quat_t& q);
+
+		/// <summary>Builds a right-handed reverse-Z orthographic projection mapping <paramref name="near_plane"/> to <c>z = 1</c> and <paramref name="far_plane"/> to <c>z = 0</c>.</summary>
 		static mat4x4_t ortho_reverse_z(f32 left, f32 right, f32 top, f32 bottom, f32 near_plane, f32 far_plane);
+
+		/// <summary>Builds a right-handed orthographic projection mapping <paramref name="near_plane"/> to <c>z = 0</c> and <paramref name="far_plane"/> to <c>z = 1</c>.</summary>
 		static mat4x4_t ortho(f32 left, f32 right, f32 top, f32 bottom, f32 near_plane, f32 far_plane);
+
+		/// <summary>Builds a right-handed reverse-Z perspective projection (<paramref name="fov_y_degrees"/> vertical FOV) mapping <paramref name="near_plane"/> to <c>z = 1</c> and <paramref name="far_plane"/> to <c>z = 0</c>.</summary>
 		static mat4x4_t perspective_reverse_z(f32 fov_y_degrees, f32 aspect_ratio, f32 near_plane, f32 far_plane);
+
+		/// <summary>Builds a right-handed perspective projection (<paramref name="fov_y_degrees"/> vertical FOV) mapping <paramref name="near_plane"/> to <c>z = 0</c> and <paramref name="far_plane"/> to <c>z = 1</c>.</summary>
 		static mat4x4_t perspective(f32 fov_y_degrees, f32 aspect_ratio, f32 near_plane, f32 far_plane);
+
+		/// <summary>Builds a TRS transform matrix (<c>T * R * S</c>) from <paramref name="position"/>, <paramref name="rotation"/>, and <paramref name="scale"/>.</summary>
 		static mat4x4_t transform(const vec3f_t& position, const quat_t& rotation, const vec3f_t& scale);
+
+		/// <summary>Builds a right-handed view matrix looking from <paramref name="eye"/> toward <paramref name="target"/> (<c>-Z</c> forward).</summary>
 		static mat4x4_t look_at(const vec3f_t& eye, const vec3f_t& target, const vec3f_t& up);
+
+		/// <summary>Builds a view matrix from camera world rotation <paramref name="rot"/> and world position <paramref name="pos"/>.</summary>
 		static mat4x4_t view(const quat_t& rot, const vec3f_t& pos);
 
 		inline f32 operator[](int index) const

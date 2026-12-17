@@ -34,12 +34,20 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Controls whether empty pages in a <see cref="chunk_allocator_t"/> are retained for reuse or immediately freed back to the heap.
+	/// </summary>
 	enum class chunk_page_policy_e : u8
 	{
 		keep,
 		release,
 	};
 
+	/// <summary>
+	/// Paged variable-size allocator with sorted coalescing free lists returning <see cref="chunk_handle32_t"/> handles.
+	/// Pointers returned by <see cref="get"/> remain stable while the chunk is live (pages never reallocate).
+	/// Caller must call <see cref="uninit"/> before destruction.
+	/// </summary>
 	class SFG_API chunk_allocator_t final
 	{
 	public:
@@ -48,14 +56,32 @@ namespace sfg
 		chunk_allocator_t(const chunk_allocator_t& other)			 = delete;
 		chunk_allocator_t& operator=(const chunk_allocator_t& other) = delete;
 
-		void			 init(size_t page_size, chunk_page_policy_e policy = chunk_page_policy_e::keep);
-		void			 uninit();
-		void			 reset();
-		chunk_handle32_t allocate_bytes(size_t size, size_t alignment);
-		chunk_handle32_t allocate_text(const char* src);
-		const char*		 get_text(chunk_handle32_t handle);
-		void			 free(chunk_handle32_t handle);
+		/// <summary>
+		/// Initializes the allocator with a base page size (rounded up to <c>alignof(std::max_align_t)</c>) and allocates the first page.
+		/// </summary>
+		void init(size_t page_size, chunk_page_policy_e policy = chunk_page_policy_e::keep);
 
+		/// <summary>Releases all pages and resets allocator state. Asserts if not initialized.</summary>
+		void uninit();
+
+		/// <summary>Invalidates all live handles, either resetting pages in place or releasing them according to the configured <see cref="chunk_page_policy_e"/>.</summary>
+		void reset();
+
+		/// <summary>
+		/// Allocates <paramref name="size"/> bytes aligned to power-of-two <paramref name="alignment"/> (&lt;= <c>alignof(std::max_align_t)</c>), allocating a new page if needed.
+		/// </summary>
+		chunk_handle32_t allocate_bytes(size_t size, size_t alignment);
+
+		/// <summary>Copies null-terminated string <paramref name="src"/> into a newly allocated chunk.</summary>
+		chunk_handle32_t allocate_text(const char* src);
+
+		/// <summary>Returns the null-terminated string stored at <paramref name="handle"/>, or <c>nullptr</c> if <paramref name="handle"/> is null.</summary>
+		const char* get_text(chunk_handle32_t handle);
+
+		/// <summary>Frees <paramref name="handle"/>, zero-fills its bytes, coalesces adjacent free blocks, and reclaims the page if it becomes empty.</summary>
+		void free(chunk_handle32_t handle);
+
+		/// <summary>Allocates and default-constructs <paramref name="count"/> trivially copyable, trivially destructible elements of type <typeparamref name="T"/>.</summary>
 		template <typename T> inline chunk_handle32_t allocate(size_t count)
 		{
 			static_assert(std::is_trivially_copyable_v<T>, "chunk_allocator_t typed allocation only supports trivially copyable types");
@@ -74,6 +100,7 @@ namespace sfg
 			return ret;
 		}
 
+		/// <summary>Allocates and default-constructs <paramref name="count"/> elements of <typeparamref name="T"/> and writes the resolved pointer to <paramref name="out"/>.</summary>
 		template <typename T> inline chunk_handle32_t allocate(size_t count, T*& out)
 		{
 			const chunk_handle32_t ret = allocate<T>(count);
@@ -83,6 +110,7 @@ namespace sfg
 			return ret;
 		}
 
+		/// <summary>Resolves a live non-null <paramref name="handle"/> to a typed pointer. Asserts that <paramref name="handle"/> is non-null.</summary>
 		template <typename T> T* get(chunk_handle32_t handle)
 		{
 			SFG_ASSERT(handle.size != 0);
@@ -90,6 +118,7 @@ namespace sfg
 			return reinterpret_cast<T*>(_pages[handle.page].raw + handle.head);
 		}
 
+		/// <summary>Resolves a live non-null <paramref name="handle"/> to a typed pointer. Asserts that <paramref name="handle"/> is non-null.</summary>
 		template <typename T> T* get(chunk_handle32_t handle) const
 		{
 			SFG_ASSERT(handle.size != 0);
@@ -97,6 +126,7 @@ namespace sfg
 			return reinterpret_cast<T*>(_pages[handle.page].raw + handle.head);
 		}
 
+		/// <summary>Returns total currently allocated page capacity across all active pages in bytes.</summary>
 		inline size_t get_capacity() const
 		{
 			return _capacity;

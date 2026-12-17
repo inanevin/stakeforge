@@ -37,6 +37,7 @@ namespace sfg
 {
 	namespace endianness
 	{
+		/// <summary>Reverses the byte order of arithmetic value <paramref name="val"/> in place.</summary>
 		template <typename T> static inline void swap_endian(T& val, typename std::enable_if<std::is_arithmetic<T>::value, std::nullptr_t>::type = nullptr)
 		{
 			union U {
@@ -55,6 +56,7 @@ namespace sfg
 			val = dst.val;
 		}
 
+		/// <summary>Returns <c>true</c> on big-endian hosts (engine binary formats are little-endian).</summary>
 		static inline bool should_swap()
 		{
 			return std::endian::native == std::endian::big;

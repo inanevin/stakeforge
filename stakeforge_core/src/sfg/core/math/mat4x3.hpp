@@ -36,6 +36,10 @@ namespace sfg
 	class ostream_t;
 	class istream_t;
 
+	/// <summary>
+	/// Compact column-major 4x3 affine transform matrix (<c>m[col * 3 + row]</c>; columns 0..2 are the 3x3 linear basis and column 3 is translation, with an implicit <c>(0, 0, 0, 1)</c> bottom row).
+	/// Transforms 3D points on the right (<c>M * v</c>).
+	/// </summary>
 	class SFG_API mat4x3_t
 	{
 	public:
@@ -57,25 +61,46 @@ namespace sfg
 
 		static const mat4x3_t identity;
 
+		/// <summary>Returns the translation vector stored in column 3.</summary>
 		inline vec3f_t get_translation() const
 		{
 			return vec3f_t(m[9], m[10], m[11]);
 		}
 
+		/// <summary>Extracts per-axis scale magnitudes from columns 0..2.</summary>
 		vec3f_t get_scale() const;
 
+		/// <summary>Builds a pure translation affine matrix.</summary>
 		static mat4x3_t translation(const vec3f_t& t);
+
+		/// <summary>Builds a pure scale affine matrix.</summary>
 		static mat4x3_t scale(const vec3f_t& s);
+
+		/// <summary>Builds a pure rotation affine matrix from unit quaternion <paramref name="q"/>.</summary>
 		static mat4x3_t rotation(const quat_t& q);
+
+		/// <summary>Builds a TRS affine matrix (<c>T * R * S</c>) from <paramref name="position"/>, <paramref name="rotation"/>, and <paramref name="scale"/>.</summary>
 		static mat4x3_t transform(const vec3f_t& position, const quat_t& rotation, const vec3f_t& scale);
+
+		/// <summary>Extracts the upper 4x3 affine rows from a <see cref="mat4x4_t"/>.</summary>
 		static mat4x3_t from_matrix4x4(const mat4x4_t& mat);
 
+		/// <summary>Returns the affine inverse of this matrix.</summary>
 		mat4x3_t inverse() const;
-		void	 decompose(vec3f_t& position, quat_t& rotation, vec3f_t& scale) const;
-		void	 serialize(ostream_t& stream) const;
-		void	 deserialize(istream_t& stream);
 
+		/// <summary>Decomposes this affine matrix into <paramref name="position"/>, <paramref name="rotation"/>, and <paramref name="scale"/>.</summary>
+		void decompose(vec3f_t& position, quat_t& rotation, vec3f_t& scale) const;
+
+		/// <summary>Writes all 12 matrix elements to <paramref name="stream"/>.</summary>
+		void serialize(ostream_t& stream) const;
+
+		/// <summary>Reads all 12 matrix elements from <paramref name="stream"/>.</summary>
+		void deserialize(istream_t& stream);
+
+		/// <summary>Expands this affine matrix to a full <see cref="mat4x4_t"/> with bottom row <c>(0, 0, 0, 1)</c>.</summary>
 		mat4x4_t to_matrix4x4() const;
+
+		/// <summary>Extracts the upper-left 3x3 linear basis matrix (dropping translation).</summary>
 		mat3x3_t to_linear3x3() const;
 
 		inline f32 operator[](int index) const

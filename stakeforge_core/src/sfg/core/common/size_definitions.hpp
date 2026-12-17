@@ -38,7 +38,11 @@ typedef float			   f32;
 
 namespace sfg
 {
+	/// <summary>
+	/// 64-bit hashed string identifier produced by <see cref="hashing_t::to_sid"/> or the <c>_hs</c> literal.
+	/// </summary>
 	using sid_t = u64;
 }
 
+/// <summary>Sentinel value representing an unset or invalid <see cref="sfg::sid_t"/>.</summary>
 #define NULL_SID UINT64_MAX

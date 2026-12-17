@@ -26,6 +26,9 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 
+	/// <summary>
+	/// Lightweight typed integer bitmask wrapper for setting, clearing, and testing bit flags.
+	/// </summary>
 	template <typename T> class bitmask_t
 	{
 	public:
@@ -34,21 +37,25 @@ namespace sfg
 
 		bitmask_t(T m) : _mask(m) {};
 
+		/// <summary>Returns <c>true</c> if any bit in <paramref name="m"/> is set.</summary>
 		inline bool is_set(T m) const
 		{
 			return (_mask & m) != 0;
 		}
 
+		/// <summary>Returns <c>true</c> if every bit in <paramref name="bits"/> is set.</summary>
 		inline bool is_all_set(T bits) const
 		{
 			return (_mask & bits) == bits;
 		}
 
+		/// <summary>Sets all bits present in <paramref name="m"/>.</summary>
 		inline void set(T m)
 		{
 			_mask |= m;
 		}
 
+		/// <summary>Sets or clears all bits in <paramref name="m"/> according to <paramref name="isSet"/>.</summary>
 		inline void set(T m, bool isSet)
 		{
 			if (isSet)
@@ -57,11 +64,13 @@ namespace sfg
 				_mask &= ~m;
 		}
 
+		/// <summary>Clears all bits present in <paramref name="m"/>.</summary>
 		inline void remove(T m)
 		{
 			_mask &= ~m;
 		}
 
+		/// <summary>Returns the underlying raw integer mask.</summary>
 		inline T value() const
 		{
 			return _mask;

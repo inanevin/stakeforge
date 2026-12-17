@@ -31,17 +31,29 @@ namespace sfg
 	class ostream_t;
 	class istream_t;
 
+	/// <summary>
+	/// Four-channel floating-point RGBA color stored as <c>(x=r, y=g, z=b, w=a)</c> in normalized <c>[0, 1]</c> range (HDR values &gt; 1 supported).
+	/// </summary>
 	class SFG_API color_t
 	{
 
 	public:
 		color_t(f32 rv = 1.0f, f32 gv = 1.0f, f32 bv = 1.0f, f32 av = 1.0f) : x(rv), y(gv), z(bv), w(av) {};
+
+		/// <summary>Constructs a normalized <c>[0, 1]</c> color from 0..255 channel values.</summary>
 		static color_t from255(f32 r, f32 g, f32 b, f32 a);
 
+		/// <summary>Returns this color as a <see cref="vec4f_t"/> <c>(r, g, b, a)</c>.</summary>
 		vec4f_t to_vector() const;
-		void	round();
-		void	serialize(ostream_t& stream) const;
-		void	deserialize(istream_t& stream);
+
+		/// <summary>Rounds each RGBA channel to the nearest integer in place.</summary>
+		void round();
+
+		/// <summary>Writes <c>r, g, b, a</c> to <paramref name="stream"/>.</summary>
+		void serialize(ostream_t& stream) const;
+
+		/// <summary>Reads <c>r, g, b, a</c> from <paramref name="stream"/>.</summary>
+		void deserialize(istream_t& stream);
 
 		bool operator!=(const color_t& rhs) const
 		{

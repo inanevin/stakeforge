@@ -26,6 +26,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Stack/inline-storage contiguous vector with compile-time maximum capacity <typeparamref name="N"/> and zero heap allocations.
+	/// Elements are constructed and destroyed lazily up to <see cref="size"/>; pushing past <typeparamref name="N"/> asserts.
+	/// </summary>
 	template <typename T, int N> class inplace_vector_t
 	{
 		static_assert(N >= 0);

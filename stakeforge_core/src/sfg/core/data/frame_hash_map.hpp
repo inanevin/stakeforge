@@ -27,5 +27,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Flat hash map backed by the calling thread's <see cref="frame_allocator_tls_t"/> scratch arena.
+	/// Valid only for the current frame; never store across frame boundaries.
+	/// </summary>
 	template <typename T, typename U, typename Hash = phmap::priv::hash_default_hash<T>, typename Eq = phmap::priv::hash_default_eq<T>> using frame_hash_map_t = phmap::flat_hash_map<T, U, Hash, Eq, frame_allocator_t<pair_t<const T, U>>>;
 }

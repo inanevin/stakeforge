@@ -26,19 +26,30 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Pseudo-random number generation helpers providing both a shared <c>std::mt19937</c> generator and fast stateless/explicit-state 32-bit PRNG functions.
+	/// </summary>
 	namespace random_t
 	{
+		/// <summary>Returns the shared Mersenne Twister engine.</summary>
 		SFG_API std::mt19937& rng();
-		SFG_API void		  seed_rng(uint64_t seed);
 
-		// Uniform real in [0, 1).
+		/// <summary>Reseeds the shared <see cref="rng"/> engine.</summary>
+		SFG_API void seed_rng(uint64_t seed);
+
+		/// <summary>Returns a uniform random float in <c>[0, 1)</c> from the shared generator.</summary>
 		SFG_API f32 random_01();
 
-		// [min_inclusive, max_inclusive].
+		/// <summary>Returns a uniform random integer in the inclusive range <c>[min_inclusive, max_inclusive]</c> from the shared generator.</summary>
 		SFG_API int random_int(int min_inclusive, int max_inclusive);
 
+		/// <summary>Advances explicit PRNG <paramref name="state"/> and returns the next 32-bit unsigned value (thread-safe when callers own <paramref name="state"/>).</summary>
 		SFG_API u32 next_u32(u32& state);
+
+		/// <summary>Advances explicit PRNG <paramref name="state"/> and returns a uniform float in <c>[0, 1)</c>.</summary>
 		SFG_API f32 random_01(u32& state);
+
+		/// <summary>Advances explicit PRNG <paramref name="state"/> and returns a uniform float in <c>[minimum, maximum)</c>.</summary>
 		SFG_API f32 random_range(u32& state, f32 minimum, f32 maximum);
 	}
 

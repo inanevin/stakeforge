@@ -27,23 +27,38 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Number of swapchain back buffers allocated per swapchain.</summary>
 #define BACK_BUFFER_COUNT 3
-#define FRAME_LATENCY	  2
+
+	/// <summary>Maximum number of frames that may be in flight simultaneously on the GPU.</summary>
+#define FRAME_LATENCY 2
+
+	/// <summary>Maximum number of resource views (SRV/RTV/DSV/UAV) that can be attached to a single texture.</summary>
 	inline constexpr u8 TEXTURE_MAX_VIEWS = 16;
 
 	// 0 discrete, 1 integratd
 #define GPU_DEVICE 0
 
+	/// <summary>Underlying 16-bit pool slot index used for GPU resource handles.</summary>
 	typedef unsigned short gfx_id_t;
-	typedef u32			   primitive_index;
-	typedef unsigned int   gpu_index_t;
 
+	/// <summary>Mesh triangle/primitive index type used across geometry buffers.</summary>
+	typedef u32 primitive_index;
+
+	/// <summary>Bindless descriptor heap index passed to shaders to reference a GPU resource.</summary>
+	typedef unsigned int gpu_index_t;
+
+	/// <summary>[Engine Internal] Type tag distinguishing <see cref="gfx_handle_t"/> from other pool handles.</summary>
 	struct gfx_handle_tag
 	{
 	};
 
+	/// <summary>Opaque generational handle referencing a graphics backend resource (buffer, texture, pipeline, etc.).</summary>
 	typedef pool_handle_t<gfx_id_t, gfx_handle_tag> gfx_handle_t;
 
-#define NULL_GFX_ID	   (unsigned short)0xFFFF
+	/// <summary>Sentinel value representing an invalid or unassigned raw <see cref="gfx_id_t"/>.</summary>
+#define NULL_GFX_ID (unsigned short)0xFFFF
+
+	/// <summary>Sentinel value representing an invalid or unassigned bindless <see cref="gpu_index_t"/>.</summary>
 #define NULL_GPU_INDEX (unsigned int)0xFFFFFFFF
 }

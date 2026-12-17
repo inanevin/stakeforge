@@ -28,11 +28,13 @@ namespace sfg
 {
 	class vec2u_t;
 
+	/// <summary>2D 32-bit signed integer vector.</summary>
 	struct SFG_API vec2i_t
 	{
 		static vec2i_t zero;
 		static vec2i_t one;
 
+		/// <summary>Clamps each component of <paramref name="v"/> independently between <paramref name="min"/> and <paramref name="max"/>.</summary>
 		static vec2i_t clamp(const vec2i_t& v, const vec2i_t& min, const vec2i_t& max);
 
 		vec2i_t operator-(const vec2i_t& other) const

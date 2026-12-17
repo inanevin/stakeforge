@@ -27,6 +27,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Intrusive handle-based forest/tree backed by <see cref="dynamic_gen_pool_t"/>.
+	/// Handles remain valid across growth, while pointers/references to node values may be invalidated when the underlying pool grows.
+	/// </summary>
 	template <typename T, typename SIZE_TYPE = u32, typename TAG = T> class tree_t final
 	{
 	public:
@@ -58,16 +62,19 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Pre-allocates node pool storage for at least <paramref name="capacity"/> nodes.</summary>
 		inline void reserve(SIZE_TYPE capacity)
 		{
 			_nodes.reserve(capacity);
 		}
 
+		/// <summary>Destroys all nodes and frees backing pool memory.</summary>
 		inline void clear()
 		{
 			_nodes.clear();
 		}
 
+		/// <summary>Destroys all nodes and invalidates handles while keeping allocated storage for reuse.</summary>
 		inline void resize_zero()
 		{
 			_nodes.resize_zero();
@@ -77,11 +84,13 @@ namespace sfg
 		// nodes
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Constructs a new detached root node in place and returns its handle.</summary>
 		template <typename... Args> inline handle_t emplace(Args&&... args)
 		{
 			return _nodes.emplace(node_t{.value = T(std::forward<Args>(args)...)});
 		}
 
+		/// <summary>Detaches and removes a leaf node. Asserts that <paramref name="handle"/> is valid and has no children (use <see cref="remove_subtree"/> to remove nodes with descendants).</summary>
 		inline void remove(handle_t handle)
 		{
 			node_t& n = _nodes.get(handle);
@@ -90,6 +99,7 @@ namespace sfg
 			_nodes.remove(handle);
 		}
 
+		/// <summary>Iteratively detaches and destroys <paramref name="handle"/> and all of its descendants in post-order.</summary>
 		inline void remove_subtree(handle_t handle)
 		{
 			SFG_ASSERT(_nodes.is_valid(handle));
@@ -117,6 +127,10 @@ namespace sfg
 			}
 		}
 
+		/// <summary>
+		/// Appends <paramref name="child"/> as the last child of <paramref name="parent"/>, detaching it from any previous parent first.
+		/// Asserts that both handles are valid, distinct, and that <paramref name="child"/> is not an ancestor of <paramref name="parent"/>.
+		/// </summary>
 		inline void attach(handle_t parent, handle_t child)
 		{
 			SFG_ASSERT(_nodes.is_valid(parent));
@@ -142,6 +156,7 @@ namespace sfg
 			p.child_count++;
 		}
 
+		/// <summary>Unlinks <paramref name="child"/> from its current parent (no-op if already detached).</summary>
 		inline void detach(handle_t child)
 		{
 			node_t& c = _nodes.get(child);
@@ -169,7 +184,7 @@ namespace sfg
 		// traversal
 		// -----------------------------------------------------------------------------
 
-		// Visits only the direct children of parent, from first child to last child.
+		/// <summary>Invokes <c>fn(handle_t child)</c> for each direct child of <paramref name="parent"/> in order from first to last.</summary>
 		template <typename FN> inline void for_each_child(handle_t parent, FN&& fn) const
 		{
 			SFG_ASSERT(_nodes.is_valid(parent));
@@ -182,7 +197,7 @@ namespace sfg
 			}
 		}
 
-		// Visits root first, then each descendant before moving to the next sibling.
+		/// <summary>Traverses the subtree rooted at <paramref name="root"/> in pre-order (parent before children), invoking <c>fn(handle_t node, SIZE_TYPE depth)</c> with depth 0 at <paramref name="root"/>.</summary>
 		template <typename FN> inline void for_each_depth_first(handle_t root, FN&& fn) const
 		{
 			SFG_ASSERT(_nodes.is_valid(root));
@@ -219,7 +234,7 @@ namespace sfg
 			}
 		}
 
-		// Visits descendants before their parent, useful for bottom-up work.
+		/// <summary>Traverses the subtree rooted at <paramref name="root"/> in post-order (children before parent), invoking <c>fn(handle_t node, SIZE_TYPE depth)</c>.</summary>
 		template <typename FN> inline void for_each_depth_first_post_order(handle_t root, FN&& fn) const
 		{
 			SFG_ASSERT(_nodes.is_valid(root));
@@ -260,11 +275,13 @@ namespace sfg
 		// queries
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Returns <c>true</c> if <paramref name="handle"/> refers to a live node in this tree.</summary>
 		inline bool is_valid(handle_t handle) const
 		{
 			return _nodes.is_valid(handle);
 		}
 
+		/// <summary>Returns <c>true</c> if <paramref name="ancestor"/> is a strict ancestor of <paramref name="handle"/>.</summary>
 		inline bool is_ancestor(handle_t ancestor, handle_t handle) const
 		{
 			SFG_ASSERT(_nodes.is_valid(ancestor));

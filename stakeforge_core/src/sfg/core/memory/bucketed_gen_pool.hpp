@@ -28,6 +28,10 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 
+	/// <summary>
+	/// Pointer-stable generational pool backed by up to <see cref="MAX_BUCKETS"/> (254) fixed-size buckets allocated on demand and freed when empty.
+	/// Encodes the bucket index in the upper 8 bits of <c>handle.generation</c> and a 24-bit generation counter in the lower 24 bits.
+	/// </summary>
 	template <typename T, typename TAG = T> class bucketed_gen_pool_t final
 	{
 
@@ -57,6 +61,7 @@ namespace sfg
 		bucketed_gen_pool_t& operator=(const bucketed_gen_pool_t& other) = delete;
 		bucketed_gen_pool_t& operator=(bucketed_gen_pool_t&& other)		 = delete;
 
+		/// <summary>Initializes bucket metadata with <paramref name="bucket_size"/> elements per bucket and pre-allocates the first bucket.</summary>
 		inline void init(u32 bucket_size)
 		{
 			SFG_ASSERT(bucket_size != 0 && _buckets == nullptr);
@@ -76,6 +81,7 @@ namespace sfg
 			alloc_bucket();
 		}
 
+		/// <summary>Destroys all live elements and frees all buckets and metadata. Safe to call when uninitialized.</summary>
 		inline void uninit()
 		{
 			if (_buckets == nullptr)
@@ -102,6 +108,7 @@ namespace sfg
 			_bucket_cap		   = 0;
 		}
 
+		/// <summary>Constructs a new element in place, allocating a new bucket if needed. Returns a null handle if all buckets are full or allocation fails.</summary>
 		template <typename... Args> inline pool_handle_t<u32, TAG> emplace(Args&&... args)
 		{
 			bucket_t* bucket	 = nullptr;
@@ -141,6 +148,7 @@ namespace sfg
 			return {.generation = bucket->generations[idx], .index = idx};
 		}
 
+		/// <summary>Destroys the element at <paramref name="handle"/>, advances its generation, and frees its bucket if no live entries remain. Asserts that <paramref name="handle"/> is valid.</summary>
 		inline void remove(pool_handle_t<u32, TAG> handle)
 		{
 			SFG_ASSERT(is_valid(handle));
@@ -168,6 +176,7 @@ namespace sfg
 			}
 		}
 
+		/// <summary>Returns <c>true</c> if <paramref name="handle"/> refers to a currently live element.</summary>
 		inline bool is_valid(pool_handle_t<u32, TAG> handle) const
 		{
 			if (handle.is_null())
@@ -192,6 +201,7 @@ namespace sfg
 			return true;
 		}
 
+		/// <summary>Returns a reference to the live element at <paramref name="handle"/>. Asserts that <paramref name="handle"/> is valid.</summary>
 		inline T& get(pool_handle_t<u32, TAG> handle)
 		{
 			SFG_ASSERT(is_valid(handle));
@@ -199,6 +209,7 @@ namespace sfg
 			return _buckets[bucket_idx].objects[handle.index];
 		}
 
+		/// <summary>Returns a const reference to the live element at <paramref name="handle"/>. Asserts that <paramref name="handle"/> is valid.</summary>
 		inline const T& get(pool_handle_t<u32, TAG> handle) const
 		{
 			SFG_ASSERT(is_valid(handle));

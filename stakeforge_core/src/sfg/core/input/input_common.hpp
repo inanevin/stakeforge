@@ -23,6 +23,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// State transition delivered to keyboard and mouse button input callbacks.
+	/// </summary>
 	enum class input_action
 	{
 		pressed,

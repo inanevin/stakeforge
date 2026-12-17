@@ -29,6 +29,7 @@ namespace sfg
 {
 	class vec2i_t;
 
+	/// <summary>2D 32-bit unsigned integer vector.</summary>
 	struct SFG_API vec2u_t
 	{
 		static vec2u_t zero;
@@ -40,6 +41,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(vec2u_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="vec2u_t"/>.</summary>
 	struct vec2u_reflection_t
 	{
 		vec2u_reflection_t();

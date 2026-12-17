@@ -28,6 +28,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Compile-time fixed-capacity generational pool backed by inline storage (no heap allocations).
+	/// Elements are constructed on demand and destroyed on <see cref="remove"/>, <see cref="reset"/>, or pool destruction.
+	/// </summary>
 	template <typename T, typename SIZE_TYPE, int N, typename TAG = T> struct inplace_gen_pool_t
 	{
 		using HANDLE   = pool_handle_t<SIZE_TYPE, TAG>;
@@ -60,11 +64,13 @@ namespace sfg
 		// lifecycle
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Default-constructs a new element and returns its handle. Asserts if full.</summary>
 		inline HANDLE add()
 		{
 			return emplace();
 		}
 
+		/// <summary>Constructs a new element in place from <paramref name="args"/> and returns its handle. Asserts if full.</summary>
 		template <typename... Args> inline HANDLE emplace(Args&&... args)
 		{
 			if (_free_count > 0)
@@ -93,11 +99,13 @@ namespace sfg
 			};
 		}
 
+		/// <summary>Returns <c>true</c> when all <typeparamref name="N"/> slots are occupied.</summary>
 		inline bool is_full() const
 		{
 			return _free_count == 0 && _head >= N;
 		}
 
+		/// <summary>Destroys the element at <paramref name="handle"/>, advances its generation, and recycles the slot. Asserts that <paramref name="handle"/> is valid.</summary>
 		void remove(HANDLE handle)
 		{
 			SFG_ASSERT(is_valid(handle));
@@ -109,11 +117,13 @@ namespace sfg
 			_size--;
 		}
 
+		/// <summary>Returns <c>true</c> if <paramref name="handle"/> refers to a currently live element.</summary>
 		inline bool is_valid(HANDLE handle) const
 		{
 			return handle.generation != 0 && handle.index < _head && _actives[handle.index] != 0 && _generations[handle.index] == handle.generation;
 		}
 
+		/// <summary>Destroys all live elements and bumps their generations.</summary>
 		void reset()
 		{
 			for (SIZE_TYPE i = 0; i < _head; i++)
@@ -137,18 +147,21 @@ namespace sfg
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Returns a reference to the live element at <paramref name="handle"/>. Asserts that <paramref name="handle"/> is valid.</summary>
 		T& get(HANDLE handle)
 		{
 			SFG_ASSERT(is_valid(handle));
 			return *ptr(handle.index);
 		}
 
+		/// <summary>Returns a const reference to the live element at <paramref name="handle"/>. Asserts that <paramref name="handle"/> is valid.</summary>
 		const T& get(HANDLE handle) const
 		{
 			SFG_ASSERT(is_valid(handle));
 			return *ptr(handle.index);
 		}
 
+		/// <summary>Returns the current generation counter stored at raw slot <paramref name="index"/>. Asserts <paramref name="index"/> &lt; <typeparamref name="N"/>.</summary>
 		inline SIZE_TYPE get_generation(SIZE_TYPE index) const
 		{
 			SFG_ASSERT(index < N);

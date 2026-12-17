@@ -33,6 +33,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Move-only growable binary output stream backed by a heap-allocated <c>u8[]</c> buffer.
+	/// Automatically grows on writes and frees its storage on destruction.
+	/// </summary>
 	class SFG_API ostream_t
 	{
 	public:
@@ -60,12 +64,22 @@ namespace sfg
 			return *this;
 		}
 
+		/// <summary>Allocates a fresh backing buffer with initial capacity <paramref name="size"/> bytes (clamped up to at least 1 byte), discarding any previous contents.</summary>
 		void create(size_t size);
+
+		/// <summary>Frees the backing buffer and resets written size and capacity to 0.</summary>
 		void destroy();
+
+		/// <summary>Writes all <see cref="get_size"/> currently buffered bytes to <paramref name="stream"/>.</summary>
 		void write_to_ofstream(std::ofstream& stream);
+
+		/// <summary>Appends <paramref name="size"/> bytes from <paramref name="ptr"/>, reversing byte order on big-endian hosts.</summary>
 		void write_raw_endian_safe(const u8* ptr, size_t size);
+
+		/// <summary>Appends <paramref name="size"/> raw bytes from <paramref name="ptr"/> without endianness swapping.</summary>
 		void write_raw(const u8* ptr, size_t size);
 
+		/// <summary>Appends <c>sizeof(T)</c> raw bytes of trivially copyable <paramref name="t"/> without endianness swapping.</summary>
 		template <typename T> std::enable_if_t<std::is_trivially_copyable_v<T>, void> write(const T& t)
 		{
 			if (_data == nullptr)
@@ -89,18 +103,24 @@ namespace sfg
 			return _data;
 		}
 
+		/// <summary>Sets the current written byte length to <paramref name="size"/> (must be &lt;= allocated capacity) without reallocating.</summary>
 		inline void shrink(size_t size)
 		{
 			SFG_ASSERT(size <= _total_size);
 			_current_size = size;
 		}
 
+		/// <summary>Fills <paramref name="sz"/> bytes starting at byte offset <paramref name="pad"/> with <paramref name="val"/> inside the allocated buffer.</summary>
 		inline void set(size_t pad, size_t sz, u8 val)
 		{
 			SFG_ASSERT(pad <= _total_size && sz <= _total_size - pad);
 			SFG_MEMSET(_data + pad, val, sz);
 		}
 
+		/// <summary>
+		/// Detaches and transfers ownership of the backing buffer to the caller, resetting this stream to empty.
+		/// Caller must free <c>data</c> with <c>delete[]</c>. Note: the returned <c>size</c> is the total allocated capacity, not <see cref="get_size"/>.
+		/// </summary>
 		inline span_t<u8> evict()
 		{
 			span_t<u8> sp = {_data, _total_size};
@@ -119,7 +139,7 @@ namespace sfg
 		size_t _total_size	 = 0;
 	};
 
-	// arithmetic
+	/// <summary>Writes a little-endian arithmetic value to <paramref name="stream"/>.</summary>
 	template <typename T> std::enable_if_t<std::is_arithmetic_v<std::remove_reference_t<T>>, ostream_t&> operator<<(ostream_t& stream, T&& val)
 	{
 		using U = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -130,7 +150,7 @@ namespace sfg
 		return stream;
 	}
 
-	// string
+	/// <summary>Writes a <c>u32</c>-length-prefixed string to <paramref name="stream"/>.</summary>
 	inline ostream_t& operator<<(ostream_t& stream, const string_t& val)
 	{
 		const u32 sz = static_cast<u32>(val.size());
@@ -139,7 +159,7 @@ namespace sfg
 		return stream;
 	}
 
-	// enums
+	/// <summary>Writes an enum value truncated to 1 byte (<c>u8</c>) to <paramref name="stream"/>.</summary>
 	template <typename T> std::enable_if_t<std::is_enum_v<std::remove_reference_t<T>>, ostream_t&> operator<<(ostream_t& stream, T&& val)
 	{
 		const u8 u = static_cast<u8>(val);

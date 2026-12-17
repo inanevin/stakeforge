@@ -30,6 +30,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Heap-backed non-growing contiguous vector whose capacity is fixed once via <see cref="init"/>.
+	/// Never reallocates, so element pointers/iterators remain stable until removed or cleared. Destructor automatically calls <see cref="uninit"/>.
+	/// </summary>
 	template <typename T> class fixed_vector_t
 	{
 	public:
@@ -49,6 +53,7 @@ namespace sfg
 		fixed_vector_t(const fixed_vector_t&)			 = delete;
 		fixed_vector_t& operator=(const fixed_vector_t&) = delete;
 
+		/// <summary>Allocates aligned storage for up to <paramref name="capacity"/> elements. Asserts if already initialized.</summary>
 		inline void init(size_type capacity)
 		{
 			SFG_ASSERT(_data == nullptr);
@@ -62,6 +67,7 @@ namespace sfg
 			SFG_FAIL(_data != nullptr, "failed to allocate fixed vector storage");
 		}
 
+		/// <summary>Destroys all elements and frees the backing allocation. Safe to call when uninitialized.</summary>
 		inline void uninit()
 		{
 			clear();

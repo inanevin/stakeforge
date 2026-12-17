@@ -328,6 +328,10 @@ namespace sfg
 
 #endif
 
+	/// <summary>
+	/// Platform-mapped keyboard key, mouse button, and gamepad button identifiers delivered to input callbacks and polling helpers.
+	/// Underlying numeric values are platform-specific (Win32 virtual-key / XInput codes on Windows); always compare using enum names rather than raw integer values.
+	/// </summary>
 	enum input_code : unsigned short
 	{
 		key_unknown		  = SFG_KEY_UNKNOWN,

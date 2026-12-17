@@ -39,8 +39,18 @@ namespace std
 namespace sfg
 {
 
+	/// <summary>
+	/// Callback invoked by <see cref="simple_file_watcher_t::tick"/> when a watched path's last-modified timestamp changes.
+	/// </summary>
+	/// <param name="p">Watched path string originally passed to <see cref="simple_file_watcher_t::add_path"/>.</param>
+	/// <param name="last_modified">New last-modified timestamp in ticks (0 if the file became unavailable).</param>
+	/// <param name="id">Optional caller-supplied identifier associated with the entry.</param>
+	/// <param name="user_data">Opaque pointer passed to <see cref="simple_file_watcher_t::set_callback"/>.</param>
 	typedef void (*simple_file_watcher_callback)(const char* p, u64 last_modified, u16 id, void* user_data);
 
+	/// <summary>
+	/// Polling-based file modification watcher that checks last-write timestamps every N calls to <see cref="tick"/>.
+	/// </summary>
 	class SFG_API simple_file_watcher_t final
 	{
 	public:
@@ -62,22 +72,48 @@ namespace sfg
 		};
 
 	public:
+		/// <summary>
+		/// Begins watching <paramref name="path"/> if it currently exists on disk. Logs an error and ignores non-existent paths.
+		/// </summary>
+		/// <param name="path">Path to an existing file to watch.</param>
+		/// <param name="optional_id">Optional identifier forwarded to the change callback.</param>
 		void add_path(const char* path, u16 optional_id = 0);
+
+		/// <summary>
+		/// Stops watching the first registered entry whose path matches <paramref name="path"/> exactly.
+		/// </summary>
 		void remove_path(const char* path);
+
+		/// <summary>
+		/// Removes all watched paths and resets the tick counter.
+		/// </summary>
 		void clear();
+
+		/// <summary>
+		/// Advances the internal poll counter and inspects all watched paths once the counter exceeds the configured tick interval.
+		/// </summary>
 		void tick();
 
+		/// <summary>
+		/// Sets the number of <see cref="tick"/> calls skipped between filesystem polls (default is 1, polling every 2nd tick).
+		/// </summary>
 		inline void set_tick_interval(u16 interval)
 		{
 			_tick_interval = interval;
 		}
 
+		/// <summary>
+		/// Sets the callback and user-data pointer invoked when a watched file's modification timestamp changes.
+		/// </summary>
 		inline void set_callback(simple_file_watcher_callback cb, void* user_data)
 		{
 			_callback	 = cb;
 			_callback_ud = user_data;
 		}
 
+		/// <summary>
+		/// Pre-allocates storage for at least <paramref name="count"/> watched paths.
+		/// </summary>
 		inline void reserve(int count)
 		{
 			_paths.reserve(count);

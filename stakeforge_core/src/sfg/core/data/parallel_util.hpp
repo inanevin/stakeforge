@@ -29,6 +29,10 @@ namespace sfg::parallel_util
 {
 #define PARALLEL_RANGE_MAX_CHUNKS 128
 
+	/// <summary>
+	/// Splits <c>[0, count)</c> into at most <c>PARALLEL_RANGE_MAX_CHUNKS</c> contiguous chunks of at least <paramref name="min_items_per_chunk"/> items and invokes <c>fn(u32 begin, u32 end)</c> in parallel via <c>std::execution::par</c>.
+	/// Runs inline on the calling thread when fewer than 2 chunks are produced.
+	/// </summary>
 	template <typename F> void for_each_range(u32 count, u32 min_items_per_chunk, const F& fn)
 	{
 		const u32 available_chunks = count / min_items_per_chunk;

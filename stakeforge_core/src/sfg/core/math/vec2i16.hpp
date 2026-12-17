@@ -26,11 +26,13 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>2D 16-bit signed integer vector (commonly used for screen/window pixel positions).</summary>
 	struct SFG_API vec2i16_t
 	{
 		static vec2i16_t zero;
 		static vec2i16_t one;
 
+		/// <summary>Clamps each component of <paramref name="v"/> independently between <paramref name="min"/> and <paramref name="max"/>.</summary>
 		static vec2i16_t clamp(const vec2i16_t& v, const vec2i16_t& min, const vec2i16_t& max);
 
 		vec2i16_t operator-(const vec2i16_t& other) const

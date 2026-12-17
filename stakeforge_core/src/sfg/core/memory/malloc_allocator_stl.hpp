@@ -30,6 +30,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// [Engine Internal] Raw <c>std::malloc</c>/<c>std::free</c> STL allocator bypassing <see cref="memory_tracer_t"/> for internal containers (e.g., logger listener list).
+	/// </summary>
 	template <class T> struct malloc_allocator_stl_t
 	{
 		typedef T value_type;

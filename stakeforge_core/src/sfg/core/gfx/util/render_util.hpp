@@ -27,9 +27,11 @@ namespace sfg
 {
 	struct vec2u16_t;
 
+	/// <summary>Small rendering utility helpers.</summary>
 	class SFG_API render_util_t final
 	{
 	public:
+		/// <summary>Clamps both components of <paramref name="resolution"/> in place to the supported world render target range [64, 8192] pixels.</summary>
 		static void ensure_world_resolution(vec2u16_t& resolution);
 	};
 }

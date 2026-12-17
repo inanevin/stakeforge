@@ -32,6 +32,11 @@ namespace sfg
 	enum class log_source_e : u8;
 	enum class log_level;
 
+	/// <summary>
+	/// [Engine Internal] Process-wide crash handler and warning/error log file writer.
+	/// Installs OS/CRT crash hooks and persists warnings, errors, and fatal crashes under the user's <c>AppData/Stakeforge/&lt;project&gt;/Logs/</c> directory.
+	/// Managed by the host executable/editor; game plugins should not call lifecycle methods directly.
+	/// </summary>
 	class SFG_API error_reporting_t final
 	{
 	public:
@@ -44,20 +49,44 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>
+		/// [Engine Internal] Opens the session log file, registers a <see cref="log_t"/> listener for warnings/errors, and installs unhandled-exception, terminate, abort, and CRT invalid-parameter handlers.
+		/// Asserts if already initialized.
+		/// </summary>
+		/// <param name="application">Application name used as the initial log subfolder and filename prefix.</param>
+		/// <returns><c>true</c> if the log file was created and handlers were installed; <c>false</c> on I/O failure.</returns>
 		bool init(const char* application);
+
+		/// <summary>
+		/// [Engine Internal] Logs graceful shutdown, flushes and closes the log file, removes the log listener, and restores previous crash handlers.
+		/// </summary>
 		void uninit();
 
 		// -----------------------------------------------------------------------------
 		// impl
 		// -----------------------------------------------------------------------------
 
-		bool			  set_project_name(const char* project_name);
+		/// <summary>
+		/// [Engine Internal] Redirects subsequent error log writes to <c>Stakeforge/&lt;project_name&gt;/Logs/</c> under the user directory.
+		/// </summary>
+		/// <param name="project_name">Project folder name used under the user directory.</param>
+		/// <returns><c>true</c> on success or if the resolved path is unchanged; <c>false</c> if the directory or file could not be opened.</returns>
+		bool set_project_name(const char* project_name);
+
+		/// <summary>
+		/// [Engine Internal] Records a crash reason to the error log, displays a modal crash dialog, and immediately terminates the process.
+		/// Thread-safe against concurrent crash invocations; does not return.
+		/// </summary>
+		/// <param name="reason">Null-terminated human-readable crash description.</param>
 		[[noreturn]] void report_crash(const char* reason) noexcept;
 
 		// -----------------------------------------------------------------------------
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>
+		/// [Engine Internal] Returns the process-wide <see cref="error_reporting_t"/> singleton.
+		/// </summary>
 		static error_reporting_t& get()
 		{
 			static error_reporting_t instance = {};
@@ -65,6 +94,9 @@ namespace sfg
 			return instance;
 		}
 
+		/// <summary>
+		/// Returns the full filesystem path to the currently active error log file, or an empty string if uninitialized.
+		/// </summary>
 		const string_t& get_log_path() const
 		{
 			return _log_path;

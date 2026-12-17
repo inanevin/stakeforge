@@ -28,6 +28,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Fixed-capacity contiguous string pool with a coalescing free list.
+	/// Each allocation is preceded internally by a 4-byte size header and is guaranteed null-terminated.
+	/// </summary>
 	class SFG_API text_allocator_t
 	{
 
@@ -45,37 +49,57 @@ namespace sfg
 		// lifecycle
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Allocates a zero-initialized backing buffer of <paramref name="capacity"/> bytes.</summary>
 		void init(u32 capacity);
+
+		/// <summary>Releases the backing buffer and clears the free list.</summary>
 		void uninit();
 
 		// -----------------------------------------------------------------------------
 		// memory api
 		// -----------------------------------------------------------------------------
 
+		/// <summary>
+		/// Allocates a writable buffer for <paramref name="len"/> characters plus a trailing null terminator.
+		/// Returns <c>nullptr</c> if capacity is exhausted.
+		/// </summary>
 		const char* allocate(size_t len);
+
+		/// <summary>
+		/// Copies null-terminated <paramref name="text"/> into the pool, reserving at least <c>max(strlen(text) + 1, len)</c> payload bytes (zero-padded if <paramref name="len"/> is larger).
+		/// Returns <c>nullptr</c> if <paramref name="text"/> is null or capacity is exhausted.
+		/// </summary>
 		const char* allocate(const char* text, size_t len = 0);
-		void		deallocate(char* ptr);
-		void		deallocate(const char* ptr);
+
+		/// <summary>Returns a string previously allocated from this pool to the coalescing free list. Safe to call with <c>nullptr</c>.</summary>
+		void deallocate(char* ptr);
+
+		/// <summary>Returns a string previously allocated from this pool to the coalescing free list. Safe to call with <c>nullptr</c>.</summary>
+		void deallocate(const char* ptr);
 
 		// -----------------------------------------------------------------------------
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Returns total backing buffer capacity in bytes.</summary>
 		inline constexpr size_t get_capacity() const
 		{
 			return _capacity;
 		}
 
+		/// <summary>Returns the current bump watermark offset in bytes.</summary>
 		inline constexpr size_t get_head() const
 		{
 			return _head;
 		}
 
+		/// <summary>Returns the raw backing buffer pointer.</summary>
 		inline char* get_raw() const
 		{
 			return _raw;
 		}
 
+		/// <summary>Invalidates all active string allocations without releasing the backing buffer.</summary>
 		inline void reset()
 		{
 			_free_list.resize(0);

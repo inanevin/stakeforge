@@ -30,11 +30,21 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Fixed-capacity linear bump allocator supporting owned or externally borrowed backing buffers.
+	/// Individual allocations cannot be freed; call <see cref="reset"/> to reclaim the entire buffer at once.
+	/// Owning instances assert that <see cref="uninit"/> is called before destruction.
+	/// </summary>
 	class SFG_API bump_allocator_t
 	{
 	public:
+		/// <summary>Allocates an owned backing buffer of <paramref name="sz"/> bytes aligned to <paramref name="alignment"/>.</summary>
 		void init(size_t sz, size_t alignment);
+
+		/// <summary>Initializes the allocator over caller-owned memory <paramref name="existing"/> of length <paramref name="sz"/> bytes.</summary>
 		void init(u8* existing, size_t sz);
+
+		/// <summary>Releases the backing buffer if owned and clears the raw pointer.</summary>
 		void uninit();
 
 		bump_allocator_t()										   = default;
@@ -45,13 +55,22 @@ namespace sfg
 			SFG_ASSERT(!_owns || _raw == nullptr);
 		}
 
+		/// <summary>
+		/// Allocates <paramref name="size"/> raw bytes aligned to <paramref name="alignment"/>.
+		/// Asserts that <paramref name="size"/> fits in the remaining capacity; returns <c>nullptr</c> if alignment padding exceeds remaining space.
+		/// </summary>
 		void* allocate(size_t size, size_t alignment = 1);
 
+		/// <summary>Resets the bump cursor to zero without releasing the backing buffer.</summary>
 		inline void reset()
 		{
 			_head = 0;
 		}
 
+		/// <summary>
+		/// Allocates uninitialized aligned storage for <paramref name="count"/> trivially copyable and trivially destructible elements.
+		/// Returns <c>nullptr</c> if <paramref name="count"/> is 0.
+		/// </summary>
 		template <typename T, typename... Args> T* allocate(size_t count, Args&&... args)
 		{
 			static_assert(std::is_trivially_copyable_v<T>, "bump_allocator_t typed allocation only supports trivially copyable types");
@@ -66,6 +85,9 @@ namespace sfg
 			return arrayPtr;
 		}
 
+		/// <summary>
+		/// Copies one or more trivially copyable values sequentially at the current head without alignment padding.
+		/// </summary>
 		template <typename T, typename... Args> T* emplace_aux(T firstValue, Args&&... remainingValues)
 		{
 			static_assert(std::is_trivially_copyable_v<T>, "bump_allocator_t::emplace_aux only supports trivially copyable types");
@@ -85,11 +107,13 @@ namespace sfg
 			return reinterpret_cast<T*>(initial_head);
 		}
 
+		/// <summary>Returns total backing buffer capacity in bytes.</summary>
 		inline size_t get_size() const
 		{
 			return _size;
 		}
 
+		/// <summary>Returns the current allocated offset in bytes.</summary>
 		inline size_t get_head() const
 		{
 			return _head;

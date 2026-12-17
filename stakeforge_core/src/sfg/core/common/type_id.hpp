@@ -25,9 +25,17 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Compile-time type identifier trait specialized via <see cref="SFG_DEFINE_TYPE_ID"/>.
+	/// Exposes <c>type_id_t&lt;T&gt;::value</c> as a stable <see cref="sid_t"/> hash of the type name.
+	/// </summary>
 	template <typename T> struct type_id_t;
 }
 
+/// <summary>
+/// Specializes <see cref="sfg::type_id_t"/> for <paramref name="Type"/> using the compile-time hash of its spelling.
+/// Invoke inside <c>namespace sfg</c>.
+/// </summary>
 #define SFG_DEFINE_TYPE_ID(Type)                                                                                                                                                                                                                                   \
 	template <> struct type_id_t<Type>                                                                                                                                                                                                                             \
 	{                                                                                                                                                                                                                                                              \

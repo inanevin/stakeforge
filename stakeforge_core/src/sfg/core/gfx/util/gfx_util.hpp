@@ -28,6 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Slots for inline 32-bit root constants exposed by the engine's global bindless layout.</summary>
 	enum gpu_constant_e : u8
 	{
 		constant_global0 = 0,
@@ -41,14 +42,29 @@ namespace sfg
 		constant_max,
 	};
 
+	/// <summary>Factory helpers for creating the global bindless root layout and standard sampler descriptors.</summary>
 	class SFG_API gfx_util_t
 	{
 	public:
-		static gfx_handle_t	  create_bind_layout_global(bool is_compute);
+		/// <summary>
+		/// Creates and finalizes the engine's standard bindless root layout containing <c>constant_max</c> root constants and immutable samplers (linear, nearest, nearest-repeat, plus 2D/cube shadow comparison samplers for graphics layouts).
+		/// Caller owns the returned handle and must destroy it with <see cref="dx12_backend_t::destroy_bind_layout"/>.
+		/// </summary>
+		static gfx_handle_t create_bind_layout_global(bool is_compute);
+
+		/// <summary>Returns a clamped trilinear sampler descriptor (LOD 0..16).</summary>
 		static sampler_desc_t get_sampler_desc_linear();
+
+		/// <summary>Returns a clamped point/nearest sampler descriptor (LOD 0..16).</summary>
 		static sampler_desc_t get_sampler_desc_nearest();
+
+		/// <summary>Returns a repeating point/nearest sampler descriptor (LOD 0..16).</summary>
 		static sampler_desc_t get_sampler_desc_nearest_repeat();
+
+		/// <summary>Returns a clamped linear comparison sampler (<c>compare_op::lequal</c>, white border) for 2D shadow maps.</summary>
 		static sampler_desc_t get_sampler_desc_shadow_2d();
+
+		/// <summary>Returns a clamped linear comparison sampler (<c>compare_op::lequal</c>, white border) for cubemap shadow maps.</summary>
 		static sampler_desc_t get_sampler_desc_shadow_cube();
 	};
 }

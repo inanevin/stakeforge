@@ -29,6 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 #ifdef SFG_PLATFORM_WINDOWS
+	/// <summary>[Engine Internal] Platform alias resolving to the active graphics backend initialization configuration (<see cref="dx12_backend_config_t"/> on Windows).</summary>
 	typedef dx12_backend_config_t gfx_backend_config_t;
 #endif
 }

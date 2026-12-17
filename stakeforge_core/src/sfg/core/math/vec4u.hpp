@@ -28,6 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>4D 32-bit unsigned integer vector.</summary>
 	struct SFG_API vec4u_t
 	{
 		static vec4u_t zero;
@@ -41,6 +42,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(vec4u_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="vec4u_t"/>.</summary>
 	struct vec4u_reflection_t
 	{
 		vec4u_reflection_t();

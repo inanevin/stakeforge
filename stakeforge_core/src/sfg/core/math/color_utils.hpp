@@ -31,20 +31,44 @@ namespace sfg
 {
 	class color_t;
 
+	/// <summary>
+	/// Color space conversions (sRGB, linear, HSV), hex parsing/formatting, and perceptual brightness helpers.
+	/// </summary>
 	class SFG_API color_utils_t final
 	{
 	public:
-		static color_t	lerp(const color_t& c1, const color_t& c2, f32 a);
-		static color_t	from_hex(const string_t& hex);
+		/// <summary>Component-wise linear interpolation between <paramref name="c1"/> and <paramref name="c2"/> by <paramref name="a"/>.</summary>
+		static color_t lerp(const color_t& c1, const color_t& c2, f32 a);
+
+		/// <summary>Parses a 7-character <c>"#RRGGBB"</c> hex string into an opaque color (returns <c>color_t::black</c> if malformed).</summary>
+		static color_t from_hex(const string_t& hex);
+
+		/// <summary>Formats RGB channels clamped to <c>[0, 1]</c> as an uppercase <c>"#RRGGBB"</c> string (alpha is omitted).</summary>
 		static string_t to_hex(const color_t& color_t);
-		static void		to_hex(const color_t& color_t, char* out, size_t capacity);
-		static color_t	hs_to_srgb(const color_t& color_t);
-		static color_t	srgb_to_hsv(const color_t& color_t);
-		static color_t	hsv_to_srgb(const color_t& color_t);
-		static color_t	srgb_to_linear(const color_t& color_t);
-		static color_t	linear_to_srgb(const color_t& color_t);
-		static color_t	brighten(const color_t& color_t, f32 amt);
-		static color_t	darken(const color_t& color_t, f32 amt);
+
+		/// <summary>Formats RGB channels as uppercase <c>"#RRGGBB"</c> into caller buffer <paramref name="out"/> of <paramref name="capacity"/> bytes.</summary>
+		static void to_hex(const color_t& color_t, char* out, size_t capacity);
+
+		/// <summary>Converts hue (<c>x</c>) and saturation (<c>y</c>) in <c>[0, 1]</c> at full value (1.0) to sRGB.</summary>
+		static color_t hs_to_srgb(const color_t& color_t);
+
+		/// <summary>Converts an sRGB color to HSV stored as <c>(x=H, y=S, z=V, w=A)</c> in <c>[0, 1]</c>.</summary>
+		static color_t srgb_to_hsv(const color_t& color_t);
+
+		/// <summary>Converts an HSV color stored as <c>(x=H, y=S, z=V, w=A)</c> in <c>[0, 1]</c> to sRGB.</summary>
+		static color_t hsv_to_srgb(const color_t& color_t);
+
+		/// <summary>Converts an sRGB color to linear space, preserving alpha.</summary>
+		static color_t srgb_to_linear(const color_t& color_t);
+
+		/// <summary>Converts a linear-space color to sRGB, preserving alpha.</summary>
+		static color_t linear_to_srgb(const color_t& color_t);
+
+		/// <summary>Returns a lighter copy of <paramref name="color_t"/> blended toward white by <paramref name="amt"/>.</summary>
+		static color_t brighten(const color_t& color_t, f32 amt);
+
+		/// <summary>Returns a darker copy of <paramref name="color_t"/> scaled toward black by <paramref name="amt"/>.</summary>
+		static color_t darken(const color_t& color_t, f32 amt);
 	};
 
 } // namespace sfg

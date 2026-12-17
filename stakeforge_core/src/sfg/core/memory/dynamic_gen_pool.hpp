@@ -29,6 +29,10 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 
+	/// <summary>
+	/// Growable contiguous generational object pool returning strongly typed <see cref="pool_handle_t"/> handles.
+	/// Handles remain valid across growth, but raw pointers/references to elements are invalidated when the backing array reallocates.
+	/// </summary>
 	template <typename T, typename SIZE_TYPE = u32, typename TAG = T> class dynamic_gen_pool_t
 	{
 
@@ -65,11 +69,13 @@ namespace sfg
 			return *this;
 		}
 
+		/// <summary>Default-constructs a new element, growing capacity if needed, and returns its handle.</summary>
 		inline HANDLE add()
 		{
 			return emplace();
 		}
 
+		/// <summary>Constructs a new element in place from <paramref name="args"/>, growing capacity if needed, and returns its handle.</summary>
 		template <typename... Args> inline HANDLE emplace(Args&&... args)
 		{
 			if (_free_list_head != 0)
@@ -93,47 +99,55 @@ namespace sfg
 			return {.generation = _generations[idx], .index = idx};
 		}
 
+		/// <summary>Accesses an active element by raw slot index. Asserts index is in range and active.</summary>
 		inline const T& get(SIZE_TYPE index) const
 		{
 			SFG_ASSERT(index < _head && _actives[index] != 0);
 			return _data[index];
 		}
 
+		/// <summary>Accesses a live element by handle. Asserts that <paramref name="handle"/> is valid.</summary>
 		inline const T& get(HANDLE handle) const
 		{
 			SFG_ASSERT(is_valid(handle));
 			return _data[handle.index];
 		}
 
+		/// <summary>Accesses an active element by raw slot index. Asserts index is in range and active.</summary>
 		inline T& get(SIZE_TYPE index)
 		{
 			SFG_ASSERT(index < _head && _actives[index] != 0);
 			return _data[index];
 		}
 
+		/// <summary>Accesses a live element by handle. Asserts that <paramref name="handle"/> is valid.</summary>
 		inline T& get(HANDLE handle)
 		{
 			SFG_ASSERT(is_valid(handle));
 			return _data[handle.index];
 		}
 
+		/// <summary>Returns <c>true</c> if <paramref name="handle"/> refers to a currently live element.</summary>
 		inline bool is_valid(HANDLE handle) const
 		{
 			return handle.generation != 0 && handle.index < _head && _actives[handle.index] != 0 && handle.generation == _generations[handle.index];
 		}
 
+		/// <summary>Returns <c>true</c> if raw slot <paramref name="index"/> is currently occupied. Asserts <paramref name="index"/> &lt; <see cref="head"/>.</summary>
 		inline bool is_active(SIZE_TYPE index) const
 		{
 			SFG_ASSERT(index < _head);
 			return _actives[index] != 0;
 		}
 
+		/// <summary>Builds a live handle for active slot <paramref name="index"/>. Asserts that the slot is active.</summary>
 		inline HANDLE get_handle(SIZE_TYPE index) const
 		{
 			SFG_ASSERT(index < _head && _actives[index] != 0);
 			return {.generation = _generations[index], .index = index};
 		}
 
+		/// <summary>Destroys the element at <paramref name="handle"/>, advances its generation, and recycles its slot. Asserts that <paramref name="handle"/> is valid.</summary>
 		inline bool remove(HANDLE handle)
 		{
 			SFG_ASSERT(is_valid(handle));
@@ -147,6 +161,7 @@ namespace sfg
 			return true;
 		}
 
+		/// <summary>Ensures capacity for at least <paramref name="desired_cap"/> elements without shrinking.</summary>
 		inline void reserve(SIZE_TYPE desired_cap)
 		{
 			if (desired_cap <= _capacity)
@@ -175,11 +190,13 @@ namespace sfg
 			return _size == 0;
 		}
 
+		/// <summary>Returns <c>true</c> if any freed slots exist below <see cref="head"/>.</summary>
 		inline bool contains_holes() const
 		{
 			return _size != _head;
 		}
 
+		/// <summary>Destroys all live elements and bumps their generations while keeping allocated memory for reuse.</summary>
 		inline void resize_zero()
 		{
 			for (SIZE_TYPE i = 0; i < _head; i++)
@@ -198,6 +215,7 @@ namespace sfg
 			_free_list_head = 0;
 		}
 
+		/// <summary>Destroys all live elements and releases all backing heap allocations.</summary>
 		inline void clear()
 		{
 			if (_data)

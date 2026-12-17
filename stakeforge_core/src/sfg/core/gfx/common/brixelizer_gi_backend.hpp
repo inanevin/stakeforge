@@ -33,6 +33,7 @@ namespace sfg
 	struct brixelizer_gi_settings_t;
 	struct brixelizer_gi_backend_state_t;
 
+	/// <summary>[Engine Internal] Handle tracking a mesh instance registered with the FidelityFX Brixelizer GI backend.</summary>
 	struct brixelizer_gi_instance_t
 	{
 		static inline constexpr u32 INVALID_ID = UINT32_MAX;
@@ -41,12 +42,14 @@ namespace sfg
 		gfx_handle_t index_buffer  = {};
 		u32			 id			   = INVALID_ID;
 
+		/// <summary>[Engine Internal] Returns true if this handle refers to a registered Brixelizer GI instance.</summary>
 		bool is_valid() const
 		{
 			return id != INVALID_ID;
 		}
 	};
 
+	/// <summary>[Engine Internal] Geometry and transform descriptor used to register a mesh instance with <see cref="brixelizer_gi_backend_t"/>.</summary>
 	struct brixelizer_gi_instance_desc_t
 	{
 		const mat4x4_t& transform;
@@ -61,6 +64,7 @@ namespace sfg
 		bool			dynamic		  = false;
 	};
 
+	/// <summary>[Engine Internal] Per-frame camera, G-buffer, history, and ray-tracing inputs for dispatching Brixelizer GI.</summary>
 	struct brixelizer_gi_dispatch_t
 	{
 		const mat4x4_t& view;
@@ -85,6 +89,10 @@ namespace sfg
 		f32				specular_roughness_threshold = 0.9f;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Wrapper around the FidelityFX Brixelizer GI SDK context owned by the stock world renderer.
+	/// Callers must call <see cref="uninit"/> before destruction.
+	/// </summary>
 	class brixelizer_gi_backend_t final
 	{
 	public:
@@ -97,16 +105,26 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Creates the underlying Brixelizer GI context for the given output <paramref name="resolution"/> and settings.</summary>
 		bool init(vec2u16_t resolution, const brixelizer_gi_settings_t& config);
+
+		/// <summary>[Engine Internal] Destroys the underlying Brixelizer GI context and frees its GPU resources.</summary>
 		void uninit();
 
 		// -----------------------------------------------------------------------------
 		// impl
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Advances per-frame internal state before registering/destroying instances or dispatching GI.</summary>
 		bool begin_frame(u32 frame);
+
+		/// <summary>[Engine Internal] Registers a mesh instance and writes its handle into <paramref name="instance"/>.</summary>
 		bool create_instance(const brixelizer_gi_instance_desc_t& desc, brixelizer_gi_instance_t& instance);
+
+		/// <summary>[Engine Internal] Queues removal of a previously created <paramref name="instance"/> and resets its ID to invalid.</summary>
 		bool destroy_instance(brixelizer_gi_instance_t& instance);
+
+		/// <summary>[Engine Internal] Records Brixelizer GI update and ray-marching passes into <paramref name="command"/>.</summary>
 		bool dispatch(gfx_handle_t command, const brixelizer_gi_dispatch_t& desc);
 
 	private:

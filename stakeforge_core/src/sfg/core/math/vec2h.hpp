@@ -34,6 +34,7 @@ namespace sfg
 	class istream_t;
 	class ostream_t;
 
+	/// <summary>2D 16-bit half-precision floating-point vector for compact GPU/vertex storage.</summary>
 	struct SFG_API vec2h_t
 	{
 		half x;

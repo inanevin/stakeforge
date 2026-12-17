@@ -29,6 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 
+	/// <summary>3D 16-bit half-precision floating-point vector for compact GPU/vertex storage.</summary>
 	struct SFG_API vec3h_t
 	{
 		half x;

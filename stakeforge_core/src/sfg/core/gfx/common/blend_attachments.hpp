@@ -27,15 +27,29 @@ namespace sfg
 {
 	struct color_blend_attachment_t;
 
+	/// <summary>Factory helpers producing common <see cref="color_blend_attachment_t"/> preset configurations.</summary>
 	class SFG_API blend_attachments_t
 	{
 	public:
+		/// <summary>Returns an opaque blend state with blending disabled and all RGBA channels enabled for writes.</summary>
 		static color_blend_attachment_t get_none();
+
+		/// <summary>Returns standard straight-alpha blending (src * srcAlpha + dst * (1 - srcAlpha)).</summary>
 		static color_blend_attachment_t get_alpha_blend();
+
+		/// <summary>Returns blending state configured for LCD/glyph text compositing (premultiplied source over destination).</summary>
 		static color_blend_attachment_t get_lcd_text();
+
+		/// <summary>Returns premultiplied-alpha blending (src * 1 + dst * (1 - srcAlpha)).</summary>
 		static color_blend_attachment_t get_premultiplied_alpha();
+
+		/// <summary>Returns additive blending (src * srcAlpha + dst * 1), preserving destination alpha.</summary>
 		static color_blend_attachment_t get_additive();
+
+		/// <summary>Returns multiplicative blending (src * dst).</summary>
 		static color_blend_attachment_t get_multiply();
+
+		/// <summary>Returns screen blending (src + dst * (1 - src)).</summary>
 		static color_blend_attachment_t get_screen();
 	};
 }

@@ -26,14 +26,17 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Bitflags identifying the target resource kind and synchronization mode of a <see cref="barrier_t"/>.</summary>
 	enum barrier_flags
 	{
 		baf_is_resource	 = 1 << 0,
 		baf_is_texture	 = 1 << 1,
 		baf_is_swapchain = 1 << 2,
-		baf_is_uav		 = 1 << 3,
+		/// <summary>Emits a UAV execution/memory barrier without transitioning resource states.</summary>
+		baf_is_uav = 1 << 3,
 	};
 
+	/// <summary>Bitflags describing GPU resource usage states for pipeline transitions.</summary>
 	enum resource_state : u32
 	{
 		resource_state_common		   = 1 << 0,
@@ -54,16 +57,24 @@ namespace sfg
 		resource_state_present		   = 1 << 15,
 	};
 
+	/// <summary>
+	/// Describes a single GPU resource state transition or UAV barrier submitted via <see cref="command_barrier_t"/>.
+	/// Set the handle matching the active flag in <see cref="flags"/> (<see cref="barrier_flags"/>).
+	/// </summary>
 	struct barrier_t
 	{
-		u32			  from_states	 = 0;
-		u32			  to_states		 = 0;
-		gfx_handle_t  resource_t	 = {};
-		gfx_handle_t  texture		 = {};
-		gfx_handle_t  swapchain_t	 = {};
+		/// <summary>Bitmask of <see cref="resource_state"/> flags the resource is transitioning out of.</summary>
+		u32 from_states = 0;
+		/// <summary>Bitmask of <see cref="resource_state"/> flags the resource is transitioning into.</summary>
+		u32			 to_states	 = 0;
+		gfx_handle_t resource_t	 = {};
+		gfx_handle_t texture	 = {};
+		gfx_handle_t swapchain_t = {};
+		/// <summary>Bitmask of <see cref="barrier_flags"/> selecting the target handle and barrier kind.</summary>
 		bitmask_t<u8> flags			 = 0;
 		u8			  base_mip_level = 0;
-		u8			  mip_count		 = 0;
+		/// <summary>Number of mip levels to transition; 0 transitions all subresources.</summary>
+		u8 mip_count = 0;
 	};
 
 }

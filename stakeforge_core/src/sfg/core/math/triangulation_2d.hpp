@@ -32,6 +32,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Three vertex indices forming a triangle produced by <see cref="math::triangulate_2d"/>.
+	/// </summary>
 	struct triangle_indices_t
 	{
 		u32 indices[3] = {};
@@ -39,8 +42,21 @@ namespace sfg
 
 	namespace math
 	{
-		SFG_API bool	triangulate_2d(span_t<const vec2f_t> points, vector_t<triangle_indices_t>& out_triangles);
-		SFG_API bool	triangle_barycentric_2d(const vec2f_t& point, const vec2f_t& a, const vec2f_t& b, const vec2f_t& c, vec3f_t& out_weights);
+		/// <summary>
+		/// Triangulates a simple 2D polygon or point set into indexed triangles appended to <paramref name="out_triangles"/>.
+		/// </summary>
+		/// <returns><c>true</c> if triangulation succeeded; <c>false</c> for degenerate input.</returns>
+		SFG_API bool triangulate_2d(span_t<const vec2f_t> points, vector_t<triangle_indices_t>& out_triangles);
+
+		/// <summary>
+		/// Computes barycentric coordinates <paramref name="out_weights"/> of <paramref name="point"/> relative to triangle <c>(a, b, c)</c>.
+		/// </summary>
+		/// <returns><c>false</c> if the triangle is degenerate (zero area).</returns>
+		SFG_API bool triangle_barycentric_2d(const vec2f_t& point, const vec2f_t& a, const vec2f_t& b, const vec2f_t& c, vec3f_t& out_weights);
+
+		/// <summary>
+		/// Computes barycentric coordinates of the closest point on triangle <c>(a, b, c)</c> to <paramref name="point"/> (clamped to the triangle).
+		/// </summary>
 		SFG_API vec3f_t closest_triangle_barycentric_2d(const vec2f_t& point, const vec2f_t& a, const vec2f_t& b, const vec2f_t& c);
 	}
 }

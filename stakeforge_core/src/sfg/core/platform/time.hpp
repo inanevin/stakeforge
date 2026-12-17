@@ -31,25 +31,55 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// High-resolution monotonic CPU clock and thread-sleep utilities.
+	/// Requires <see cref="init"/> to have been called by the engine runtime before querying timestamps or deltas.
+	/// </summary>
 	class SFG_API time_t
 	{
 	public:
-		static void	  init();
-		static void	  uninit();
-		static i64	  get_cpu_microseconds();
-		static i64	  get_cpu_cycles();
-		static double get_cpu_seconds();
-		static double get_delta_seconds(i64 fromCycles, i64 toCycles);
-		static i64	  get_delta_microseconds(i64 fromCycles, i64 toCycles);
-		static void	  throttle(i64 microseconds);
-		static void	  go_to_sleep(u32 milliseconds);
-		static void	  yield_thread();
+		/// <summary>[Engine Internal] Initializes high-resolution timer frequency and OS timer resolution (1 ms on Windows). Managed by the engine runtime.</summary>
+		static void init();
 
+		/// <summary>[Engine Internal] Restores OS timer resolution set by <see cref="init"/>. Managed by the engine runtime.</summary>
+		static void uninit();
+
+		/// <summary>Returns the current monotonic high-resolution clock timestamp in microseconds.</summary>
+		static i64 get_cpu_microseconds();
+
+		/// <summary>Returns the raw monotonic platform performance counter value (convert spans via <see cref="get_delta_seconds"/> or <see cref="get_delta_microseconds"/>).</summary>
+		static i64 get_cpu_cycles();
+
+		/// <summary>Returns the current monotonic high-resolution clock timestamp in seconds.</summary>
+		static double get_cpu_seconds();
+
+		/// <summary>Computes the elapsed time in seconds between two raw cycle counts returned by <see cref="get_cpu_cycles"/>.</summary>
+		static double get_delta_seconds(i64 fromCycles, i64 toCycles);
+
+		/// <summary>Computes the elapsed time in microseconds between two raw cycle counts returned by <see cref="get_cpu_cycles"/>.</summary>
+		static i64 get_delta_microseconds(i64 fromCycles, i64 toCycles);
+
+		/// <summary>
+		/// Blocks the calling thread for <paramref name="microseconds"/> using OS sleep for coarse intervals (&gt;2 ms) followed by a spin-yield loop for precision.
+		/// Returns immediately if <paramref name="microseconds"/> &lt; 0.
+		/// </summary>
+		static void throttle(i64 microseconds);
+
+		/// <summary>
+		/// Sleeps the calling thread for <paramref name="milliseconds"/>, or hints a processor pause/yield when <c>0</c>.
+		/// </summary>
+		static void go_to_sleep(u32 milliseconds);
+
+		/// <summary>Emits a CPU pause/yield hint for spin-wait loops.</summary>
+		static void yield_thread();
+
+		/// <summary>Converts a duration in microseconds to milliseconds.</summary>
 		static inline double micro_to_ms(i64 microseconds)
 		{
 			return static_cast<double>(microseconds) * 0.001;
 		}
 
+		/// <summary>Converts a duration in microseconds to seconds.</summary>
 		static inline double micro_to_s(i64 microseconds)
 		{
 			return static_cast<double>(microseconds) * 0.000001;

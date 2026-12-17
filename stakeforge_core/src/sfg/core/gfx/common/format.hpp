@@ -29,6 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Pixel, depth-stencil, vertex attribute, and block-compressed texture formats supported by the graphics backend.</summary>
 	enum class format_e : u8
 	{
 		undefined = 0,
@@ -106,16 +107,36 @@ namespace sfg
 		format_max,
 	};
 
-	SFG_API u8	 format_get_bpp(format_e fmt);
-	SFG_API u8	 format_get_channels(format_e fmt);
+	/// <summary>
+	/// Returns bytes per pixel for common uncompressed texture formats.
+	/// Asserts and returns 0 for block-compressed or unhandled formats.
+	/// </summary>
+	SFG_API u8 format_get_bpp(format_e fmt);
+
+	/// <summary>
+	/// Returns the color channel count (1–4) for supported texture formats.
+	/// Asserts and returns 0 for unhandled formats.
+	/// </summary>
+	SFG_API u8 format_get_channels(format_e fmt);
+
+	/// <summary>Returns true if <paramref name="fmt"/> is a 4x4 BC block-compressed format (BC3, BC6H, or BC7).</summary>
 	SFG_API bool format_is_block_compressed(format_e fmt);
+
+	/// <summary>Returns true if <paramref name="fmt"/> is stored in linear space (false for sRGB formats).</summary>
 	SFG_API bool format_is_linear(format_e fmt);
-	SFG_API u32	 format_get_row_pitch(format_e fmt, u16 width);
-	SFG_API u32	 format_get_row_count(format_e fmt, u16 height);
-	SFG_API u32	 format_get_data_size(format_e fmt, u16 width, u16 height);
+
+	/// <summary>Returns the tight byte stride of a single pixel row (or 16-byte 4x4 block row for BC formats) for the given <paramref name="width"/>.</summary>
+	SFG_API u32 format_get_row_pitch(format_e fmt, u16 width);
+
+	/// <summary>Returns the number of pixel rows (or ceil(height / 4) block rows for BC formats) for the given <paramref name="height"/>.</summary>
+	SFG_API u32 format_get_row_count(format_e fmt, u16 height);
+
+	/// <summary>Returns the tightly packed byte size of a 2D image with dimensions <paramref name="width"/> x <paramref name="height"/>.</summary>
+	SFG_API u32 format_get_data_size(format_e fmt, u16 width, u16 height);
 
 	SFG_DEFINE_TYPE_ID(format_e);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="format_e"/>.</summary>
 	struct format_reflection_t
 	{
 		format_reflection_t();

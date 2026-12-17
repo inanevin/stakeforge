@@ -27,6 +27,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// 3D plane defined by the implicit equation <c>dot(normal, point) + distance = 0</c>.
+	/// </summary>
 	struct SFG_API plane_t
 	{
 		plane_t()  = default;
@@ -34,8 +37,11 @@ namespace sfg
 		plane_t(f32 x, f32 y, f32 z, f32 dist) : normal(vec3f_t(x, y, z)), distance(dist) {};
 		plane_t(const vec3f_t& n, f32 dist) : normal(n), distance(dist) {};
 
+		/// <summary>Normalizes <see cref="normal"/> to unit length and scales <see cref="distance"/> accordingly.</summary>
 		void normalize();
-		f32	 get_signed_distance(const vec3f_t& point) const;
+
+		/// <summary>Returns <c>dot(normal, point) + distance</c> (exact signed Euclidean distance when <see cref="normal"/> is unit length).</summary>
+		f32 get_signed_distance(const vec3f_t& point) const;
 
 		vec3f_t normal	 = vec3f_t::zero;
 		f32		distance = 0.0f;

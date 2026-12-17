@@ -23,6 +23,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Non-owning contiguous pointer-and-count view over an array of <typeparamref name="T"/>.
+	/// </summary>
 	template <typename T> struct span_t
 	{
 		T*	   data = nullptr;

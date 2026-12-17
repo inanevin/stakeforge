@@ -25,6 +25,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Non-generational page/offset/size handle identifying a variable-size allocation inside <see cref="chunk_allocator_t"/>.
+	/// Evaluates to <c>false</c> when <c>size == 0</c> (null handle).
+	/// </summary>
 	struct chunk_handle32_t
 	{
 		u32 page = 0;

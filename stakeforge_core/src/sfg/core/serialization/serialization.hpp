@@ -32,22 +32,68 @@ namespace sfg
 	class ostream_t;
 	class istream_t;
 
+	/// <summary>
+	/// Target path and byte view pair passed to <see cref="serializer_t::write_files_transactional"/>.
+	/// </summary>
 	struct serialized_file_t
 	{
 		string_view_t contents = {};
 		const char*	  path	   = nullptr;
 	};
 
+	/// <summary>
+	/// File-level binary and text serialization helpers supporting atomic saves, transactional multi-file writes, sliced reads, and LZ4-compressed streams.
+	/// </summary>
 	class SFG_API serializer_t
 	{
 	public:
-		static bool		 write_to_file(string_view_t file_input, const char* target_path);
-		static bool		 write_files_transactional(span_t<const serialized_file_t> files);
-		static bool		 save_to_file(const char* path, const ostream_t& stream);
-		static bool		 save_to_file_atomic(const char* path, const ostream_t& stream);
-		static bool		 save_to_file_compressed(const char* path, const ostream_t& stream);
+		/// <summary>
+		/// Writes raw bytes <paramref name="file_input"/> directly to <paramref name="target_path"/>, overwriting any existing file.
+		/// </summary>
+		/// <returns><c>true</c> on success; <c>false</c> on open or write failure.</returns>
+		static bool write_to_file(string_view_t file_input, const char* target_path);
+
+		/// <summary>
+		/// Stages all entries in <paramref name="files"/> to temporary files, backs up existing targets, and replaces them atomically; rolls back already-committed files if any step fails.
+		/// </summary>
+		/// <returns><c>true</c> if all files were committed; <c>false</c> if any stage or commit step failed.</returns>
+		static bool write_files_transactional(span_t<const serialized_file_t> files);
+
+		/// <summary>
+		/// Saves <paramref name="stream"/> to <paramref name="path"/> (deleting any existing file first).
+		/// Prefer <see cref="save_to_file_atomic"/> when partial writes on crash would corrupt persistent data.
+		/// </summary>
+		/// <returns><c>true</c> on success; <c>false</c> on I/O failure.</returns>
+		static bool save_to_file(const char* path, const ostream_t& stream);
+
+		/// <summary>
+		/// Writes <paramref name="stream"/> to a unique sibling temporary file and atomically replaces <paramref name="path"/>.
+		/// </summary>
+		/// <returns><c>true</c> on success; <c>false</c> on write or replace failure.</returns>
+		static bool save_to_file_atomic(const char* path, const ostream_t& stream);
+
+		/// <summary>
+		/// Compresses <paramref name="stream"/> via <see cref="compressor_t::compress"/> and writes it to <paramref name="path"/>.
+		/// </summary>
+		/// <returns><c>true</c> on success; <c>false</c> if compression or writing fails.</returns>
+		static bool save_to_file_compressed(const char* path, const ostream_t& stream);
+
+		/// <summary>
+		/// Loads the entire binary contents of <paramref name="path"/> into a newly owned <see cref="istream_t"/>.
+		/// </summary>
+		/// <returns>Populated stream, or an empty stream if the file does not exist or reading fails.</returns>
 		static istream_t load_from_file(const char* path);
+
+		/// <summary>
+		/// Loads <paramref name="size"/> bytes starting at byte <paramref name="offset"/> from <paramref name="path"/>.
+		/// </summary>
+		/// <returns>Populated stream, or an empty stream if the file is missing, the slice is out of bounds, <paramref name="size"/> is 0, or reading fails.</returns>
 		static istream_t load_from_file_slice(const char* path, u64 offset, u64 size);
+
+		/// <summary>
+		/// Loads <paramref name="path"/> and decompresses it via <see cref="compressor_t::decompress"/>.
+		/// </summary>
+		/// <returns>Decompressed stream, or an empty stream on read or decompression failure.</returns>
 		static istream_t load_from_file_compressed(const char* path);
 	};
 

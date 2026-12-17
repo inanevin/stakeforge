@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>[Engine Internal] Backend descriptor heap allocation pairing CPU/GPU descriptor addresses with its base slot index and count.</summary>
 	struct descriptor_handle_t
 	{
 		size_t cpu	 = 0;

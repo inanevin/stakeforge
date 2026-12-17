@@ -30,18 +30,36 @@ in GAME-LINKING-EXCEPTION.md.
 #endif
 
 #include <memory>
-#define SFG_MEMCPY(...)	 memcpy(__VA_ARGS__)
+/// <summary>Engine wrapper for <c>memcpy</c>; use instead of calling <c>std::memcpy</c> directly.</summary>
+#define SFG_MEMCPY(...) memcpy(__VA_ARGS__)
+
+/// <summary>Engine wrapper for <c>memmove</c>; use instead of calling <c>std::memmove</c> directly.</summary>
 #define SFG_MEMMOVE(...) memmove(__VA_ARGS__)
-#define SFG_MEMSET(...)	 memset(__VA_ARGS__)
-#define SFG_MEMCMP(...)	 memcmp(__VA_ARGS__)
+
+/// <summary>Engine wrapper for <c>memset</c>; use instead of calling <c>std::memset</c> directly.</summary>
+#define SFG_MEMSET(...) memset(__VA_ARGS__)
+
+/// <summary>Engine wrapper for <c>memcmp</c>; use instead of calling <c>std::memcmp</c> directly.</summary>
+#define SFG_MEMCMP(...) memcmp(__VA_ARGS__)
 
 namespace sfg
 {
+	/// <summary>Allocates <paramref name="size"/> uninitialized bytes and records the allocation with the debug memory tracer. Free with <see cref="free_traced"/>.</summary>
 	SFG_API void* malloc_traced(size_t size);
-	SFG_API void  free_traced(void* ptr);
-	SFG_API void* aligned_malloc_traced(size_t alignment, size_t size);
-	SFG_API void  aligned_free_traced(void* ptr);
 
+	/// <summary>Frees a block returned by <see cref="malloc_traced"/> and notifies the debug memory tracer.</summary>
+	SFG_API void free_traced(void* ptr);
+
+	/// <summary>Allocates <paramref name="size"/> bytes aligned to <paramref name="alignment"/> (power of two) and records it with the debug memory tracer. Must be freed with <see cref="aligned_free_traced"/>, not <see cref="free_traced"/>.</summary>
+	SFG_API void* aligned_malloc_traced(size_t alignment, size_t size);
+
+	/// <summary>Frees an aligned block returned by <see cref="aligned_malloc_traced"/> and notifies the debug memory tracer.</summary>
+	SFG_API void aligned_free_traced(void* ptr);
+
+	/// <summary>
+	/// Allocates aligned traced memory and constructs a single <typeparamref name="T"/> in place.
+	/// Throws <c>std::bad_alloc</c> on allocation failure; free with <see cref="sfg_delete"/>.
+	/// </summary>
 	template <typename T, typename... Args> T* sfg_new(Args&&... args)
 	{
 		static_assert(!std::is_array_v<T>);
@@ -63,6 +81,9 @@ namespace sfg
 		}
 	}
 
+	/// <summary>
+	/// Destroys and frees an object created with <see cref="sfg_new"/>. Safe to call with <c>nullptr</c>.
+	/// </summary>
 	template <typename T> void sfg_delete(T* object)
 	{
 		static_assert(!std::is_array_v<T>);
@@ -75,7 +96,14 @@ namespace sfg
 	}
 }
 
-#define SFG_MALLOC(SIZE)					sfg::malloc_traced(SIZE)
-#define SFG_FREE(PTR)						sfg::free_traced(PTR)
+/// <summary>Allocates <paramref name="SIZE"/> traced bytes; pair with <see cref="SFG_FREE"/>.</summary>
+#define SFG_MALLOC(SIZE) sfg::malloc_traced(SIZE)
+
+/// <summary>Frees memory allocated with <see cref="SFG_MALLOC"/>.</summary>
+#define SFG_FREE(PTR) sfg::free_traced(PTR)
+
+/// <summary>Allocates <paramref name="SIZE"/> traced bytes aligned to <paramref name="ALIGNMENT"/>; pair with <see cref="SFG_ALIGNED_FREE"/>.</summary>
 #define SFG_ALIGNED_MALLOC(ALIGNMENT, SIZE) sfg::aligned_malloc_traced(ALIGNMENT, SIZE)
-#define SFG_ALIGNED_FREE(PTR)				sfg::aligned_free_traced(PTR)
+
+/// <summary>Frees memory allocated with <see cref="SFG_ALIGNED_MALLOC"/>.</summary>
+#define SFG_ALIGNED_FREE(PTR) sfg::aligned_free_traced(PTR)

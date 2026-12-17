@@ -26,9 +26,13 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Convenience search, index, and erase algorithms for <see cref="vector_t"/>.
+	/// </summary>
 	namespace vector_util
 	{
 
+		/// <summary>Finds the first element matching <paramref name="pred"/>, copies it to <paramref name="outValue"/>, and returns <c>true</c>; otherwise returns <c>false</c>.</summary>
 		template <typename T, class Predicate> inline bool find(const vector_t<T>& vec, T& outValue, Predicate pred)
 		{
 			auto it = std::find_if(vec.begin(), vec.end(), pred);
@@ -41,26 +45,31 @@ namespace sfg
 			return false;
 		}
 
+		/// <summary>Returns a const iterator to the first element matching <paramref name="pred"/>, or <c>vec.cend()</c>.</summary>
 		template <typename T, class Predicate> inline typename vector_t<T>::const_iterator find_if(const vector_t<T>& vec, Predicate pred)
 		{
 			return std::find_if(vec.cbegin(), vec.cend(), pred);
 		}
 
+		/// <summary>Returns an iterator to the first element matching <paramref name="pred"/>, or <c>vec.end()</c>.</summary>
 		template <typename T, class Predicate> inline typename vector_t<T>::iterator find_if(vector_t<T>& vec, Predicate pred)
 		{
 			return std::find_if(vec.begin(), vec.end(), pred);
 		}
 
+		/// <summary>Erases all elements matching <paramref name="pred"/> and returns the number of elements removed.</summary>
 		template <typename T, class Predicate> inline u32 erase_if(vector_t<T>& vec, Predicate pred)
 		{
 			return static_cast<u32>(std::erase_if(vec, pred));
 		}
 
+		/// <summary>Erases all elements equal to <paramref name="value"/> using erase-remove and returns the new <c>end()</c> iterator.</summary>
 		template <typename T> inline typename vector_t<T>::iterator remove(vector_t<T>& vec, T& value)
 		{
 			return vec.erase(std::remove(vec.begin(), vec.end(), value), vec.end());
 		}
 
+		/// <summary>Returns the zero-based index of the first element equal to <paramref name="value"/>, or <c>-1</c> if not found.</summary>
 		template <typename T> inline i32 index_of(const vector_t<T>& vec, const T& value)
 		{
 			const i32 sz = static_cast<i32>(vec.size());
@@ -74,6 +83,7 @@ namespace sfg
 			return -1;
 		}
 
+		/// <summary>Returns the index to select after removing <paramref name="value"/> from <paramref name="vec"/>, or <c>-1</c> if the vector would become empty.</summary>
 		template <typename T> inline i32 find_next_index_if_removed(const vector_t<T>& vec, const T& value)
 		{
 			const i32 currentIndex = index_of(vec, value);
@@ -89,6 +99,7 @@ namespace sfg
 			return currentIndex - 1;
 		}
 
+		/// <summary>Moves <paramref name="src"/> directly after <paramref name="target"/> in <paramref name="vec"/>.</summary>
 		template <typename T> inline void place_after(vector_t<T>& vec, T& src, T& target)
 		{
 			auto itSrc	  = std::find_if(vec.begin(), vec.end(), [src](const T& child) { return child == src; });
@@ -97,6 +108,7 @@ namespace sfg
 			vec.insert(itTarget + 1, *itSrc);
 		}
 
+		/// <summary>Moves <paramref name="src"/> directly before <paramref name="target"/> in <paramref name="vec"/>.</summary>
 		template <typename T> inline void place_before(vector_t<T>& vec, const T& src, const T& target)
 		{
 			auto itSrc	  = std::find_if(vec.begin(), vec.end(), [src](const T& child) { return child == src; });
@@ -109,6 +121,7 @@ namespace sfg
 				vec.erase(itSrc + 1);
 		}
 
+		/// <summary>Returns <c>true</c> if <paramref name="vec"/> contains an element equal to <paramref name="data"/>.</summary>
 		template <typename T> inline bool contains(const vector_t<T>& vec, const T& data)
 		{
 			for (const auto& v : vec)

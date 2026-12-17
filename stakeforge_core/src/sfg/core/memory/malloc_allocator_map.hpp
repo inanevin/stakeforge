@@ -29,6 +29,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// [Engine Internal] Raw <c>malloc</c>/<c>free</c> allocator bypassing <see cref="memory_tracer_t"/> to prevent recursive tracking inside internal hash maps.
+	/// </summary>
 	template <class T> struct malloc_allocator_map_t
 	{
 		typedef size_t	  size_type;

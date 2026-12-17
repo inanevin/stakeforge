@@ -29,6 +29,11 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Fixed-capacity generational object pool returning strongly typed <see cref="pool_handle_t"/> handles.
+	/// Element addresses remain stable for the lifetime of each entry. Call <see cref="init"/> before inserting; destructor automatically calls <see cref="uninit"/>.
+	/// Range-based <c>for</c> iterates active objects; <see cref="begin_handle"/>/<see cref="end_handle"/> iterate active handles.
+	/// </summary>
 	template <typename T, typename SIZE_TYPE = u32, typename TAG = T> class gen_pool_t
 	{
 	public:
@@ -70,6 +75,7 @@ namespace sfg
 		// lifecycle
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Allocates storage for up to <paramref name="capacity"/> elements (must be &gt; 0). Asserts if already initialized.</summary>
 		void init(SIZE_TYPE capacity)
 		{
 			SFG_ASSERT(_items == nullptr);
@@ -89,6 +95,7 @@ namespace sfg
 			}
 		}
 
+		/// <summary>Destroys all live elements and releases backing storage. Safe to call when uninitialized.</summary>
 		void uninit()
 		{
 			if (_items == nullptr)
@@ -115,11 +122,13 @@ namespace sfg
 			_capacity	 = 0;
 		}
 
+		/// <summary>Default-constructs a new element in the pool and returns its handle. Asserts if the pool is full.</summary>
 		inline HANDLE add()
 		{
 			return emplace();
 		}
 
+		/// <summary>Constructs a new element in place from <paramref name="args"/> and returns its handle. Asserts if the pool is full.</summary>
 		template <typename... Args> inline HANDLE emplace(Args&&... args)
 		{
 			if (_free_count > 0)
@@ -148,11 +157,13 @@ namespace sfg
 			};
 		}
 
+		/// <summary>Returns <c>true</c> when no free slots remain and capacity is reached.</summary>
 		inline bool is_full() const
 		{
 			return _free_count == 0 && _head >= _capacity;
 		}
 
+		/// <summary>Destroys the element at <paramref name="handle"/>, advances its slot generation (invalidating stale handles), and recycles the slot. Asserts that <paramref name="handle"/> is valid.</summary>
 		void remove(HANDLE handle)
 		{
 			SFG_ASSERT(is_valid(handle));
@@ -164,11 +175,13 @@ namespace sfg
 			_size--;
 		}
 
+		/// <summary>Returns <c>true</c> if <paramref name="handle"/> refers to a currently live element.</summary>
 		inline bool is_valid(HANDLE handle) const
 		{
 			return handle.generation != 0 && handle.index < _head && _actives[handle.index] != 0 && _generations[handle.index] == handle.generation;
 		}
 
+		/// <summary>Destroys all live elements and bumps their generations while retaining allocated capacity.</summary>
 		void reset()
 		{
 			for (SIZE_TYPE i = 0; i < _head; i++)
@@ -192,18 +205,21 @@ namespace sfg
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Returns a reference to the element at <paramref name="handle"/>. Asserts that <paramref name="handle"/> is valid.</summary>
 		T& get(HANDLE handle)
 		{
 			SFG_ASSERT(is_valid(handle));
 			return *ptr(handle.index);
 		}
 
+		/// <summary>Returns a const reference to the element at <paramref name="handle"/>. Asserts that <paramref name="handle"/> is valid.</summary>
 		const T& get(HANDLE handle) const
 		{
 			SFG_ASSERT(is_valid(handle));
 			return *ptr(handle.index);
 		}
 
+		/// <summary>Returns the current generation counter stored for raw slot <paramref name="index"/>. Asserts <paramref name="index"/> &lt; capacity.</summary>
 		inline SIZE_TYPE get_generation(SIZE_TYPE index) const
 		{
 			SFG_ASSERT(index < _capacity);

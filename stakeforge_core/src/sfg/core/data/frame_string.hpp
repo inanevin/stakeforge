@@ -26,5 +26,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// String backed by the calling thread's <see cref="frame_allocator_tls_t"/> scratch arena.
+	/// Valid only for the current frame; never store across frame boundaries.
+	/// </summary>
 	template <typename T> using frame_string_t = basic_string_t<T, frame_allocator_t<T>>;
 }

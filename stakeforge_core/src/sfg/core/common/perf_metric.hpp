@@ -26,6 +26,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Display unit for a <see cref="perf_metric_t"/> sample.
+	/// </summary>
 	enum class perf_metric_unit_e : u8
 	{
 		microseconds,
@@ -35,8 +38,14 @@ namespace sfg
 		megabyte,
 	};
 
+	/// <summary>
+	/// Short suffix strings indexed by <see cref="perf_metric_unit_e"/>.
+	/// </summary>
 	inline constexpr const char* PERF_METRIC_UNIT_LABELS[] = {"us", "ms", "", "B", "MB"};
 
+	/// <summary>
+	/// Subsystem grouping for a <see cref="perf_metric_t"/> entry.
+	/// </summary>
 	enum class perf_metric_category_e : u8
 	{
 		main_thread,
@@ -47,12 +56,18 @@ namespace sfg
 		other,
 	};
 
+	/// <summary>
+	/// Visibility level controlling whether a metric appears in summary or detailed profiling views.
+	/// </summary>
 	enum class perf_metric_detail_type_e : u8
 	{
 		light,
 		detailed,
 	};
 
+	/// <summary>
+	/// GPU command queue associated with a GPU timing metric.
+	/// </summary>
 	enum class gpu_timing_queue_e : u8
 	{
 		none,
@@ -61,10 +76,14 @@ namespace sfg
 		transfer,
 	};
 
+	/// <summary>
+	/// Fixed-size (128-byte) performance counter or timing sample published by engine subsystems and renderers.
+	/// </summary>
 	struct perf_metric_t
 	{
-		char					  name[100]						= {};
-		i64						  value							= 0;
+		char name[100] = {};
+		i64	 value	   = 0;
+		/// <summary>[Engine Internal] CPU timestamp in microseconds when this metric was last updated.</summary>
 		i64						  _last_update_cpu_microseconds = 0;
 		gpu_timing_queue_e		  queue							= gpu_timing_queue_e::none;
 		perf_metric_unit_e		  unit							= perf_metric_unit_e::count;

@@ -31,20 +31,31 @@ namespace sfg
 {
 	struct window_event_t;
 	struct window_runtime_t;
+	/// <summary>[Engine Internal] Callback invoked on OS window/input events.</summary>
 	typedef void (*window_event_callback)(void* hwnd, const window_event_t& ev, void* user_data);
+
+	/// <summary>[Engine Internal] Hit-test callback for borderless windows returning <c>true</c> if <paramref name="pos"/> is draggable caption/chrome or client area as handled by the host.</summary>
 	typedef bool (*window_client_hit_test_callback)(window_runtime_t& runtime, const vec2i16_t& pos, void* user_data);
 
+	/// <summary>
+	/// Physical display geometry (pixels) and DPI metrics queried from the OS.
+	/// </summary>
 	struct monitor_info_t
 	{
-		vec2i16_t position	  = vec2i16_t::zero;
-		vec2u16_t size		  = vec2u16_t::zero;
+		vec2i16_t position = vec2i16_t::zero;
+		vec2u16_t size	   = vec2u16_t::zero;
+		/// <summary>Usable work area excluding taskbar/dock, in physical pixels.</summary>
 		vec2u16_t work_size	  = vec2u16_t::zero;
 		u64		  device_hash = 0;
 		u32		  dpi		  = 0;
-		f32		  dpi_scale	  = 0.0f;
-		bool	  is_primary  = false;
+		/// <summary>Normalized DPI scale factor (<c>dpi / 96.0f</c>).</summary>
+		f32	 dpi_scale	= 0.0f;
+		bool is_primary = false;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Native window chrome and compositing style.
+	/// </summary>
 	enum class window_style_e : u8
 	{
 		app_window,
@@ -52,20 +63,31 @@ namespace sfg
 		alpha,
 	};
 
+	/// <summary>
+	/// Cursor clipping/locking behavior applied to a native window.
+	/// </summary>
 	enum class window_cursor_confinement_e : u8
 	{
 		none,
 		window,
+		/// <summary>Locks the cursor to its current screen pixel.</summary>
 		pointer,
+		/// <summary>Locks the cursor to <see cref="window_runtime_t::cursor_confinement_position"/> (client coordinates).</summary>
 		position,
 		center,
 	};
 
+	/// <summary>
+	/// [Engine Internal] Bit flags attached to <see cref="window_event_t::flags"/>.
+	/// </summary>
 	enum window_event_flags
 	{
 		wef_high_freq = 1 << 0,
 	};
 
+	/// <summary>
+	/// Standard OS cursor icon shapes.
+	/// </summary>
 	enum class window_cursor_state_e : u8
 	{
 		arrow,
@@ -76,6 +98,10 @@ namespace sfg
 		resize_nesw,
 		caret,
 	};
+
+	/// <summary>
+	/// [Engine Internal] Category of native window/input event delivered via <see cref="window_event_callback"/>.
+	/// </summary>
 	enum class window_event_type_e : u8
 	{
 		key = 0,
@@ -88,6 +114,9 @@ namespace sfg
 		repos,
 	};
 
+	/// <summary>
+	/// [Engine Internal] Action subtype for key and mouse button window events.
+	/// </summary>
 	enum class window_event_sub_type_e : u8
 	{
 		press,
@@ -95,6 +124,9 @@ namespace sfg
 		repeat,
 	};
 
+	/// <summary>
+	/// [Engine Internal] Platform-neutral event payload emitted by the native window message loop.
+	/// </summary>
 	struct window_event_t
 	{
 		vec2i16_t				value = vec2i16_t::zero;
@@ -104,6 +136,9 @@ namespace sfg
 		bitmask_t<u8>			flags	 = 0;
 	};
 
+	/// <summary>
+	/// [Engine Internal] State flags stored on <see cref="window_runtime_t::flags"/>.
+	/// </summary>
 	enum class window_runtime_flags_e : u8
 	{
 		has_focus			 = 1 << 0,
@@ -113,6 +148,10 @@ namespace sfg
 		maximized			 = 1 << 4,
 	};
 
+	/// <summary>
+	/// [Engine Internal] Mutable per-window runtime state owned by the host application and updated by the platform message loop.
+	/// Must remain alive at a stable address while associated with an OS window handle.
+	/// </summary>
 	struct window_runtime_t
 	{
 		monitor_info_t					monitor_info				= {};
@@ -137,16 +176,19 @@ namespace sfg
 
 		u16 resize_border_width = 1; // physical pixels inside a borderless window
 
+		/// <summary>[Engine Internal] Returns <c>true</c> if <paramref name="flag"/> is set on this window.</summary>
 		inline bool has_flag(window_runtime_flags_e flag) const
 		{
 			return flags.is_set(static_cast<u8>(flag));
 		}
 
+		/// <summary>[Engine Internal] Sets or clears <paramref name="flag"/> on this window.</summary>
 		inline void set_flag(window_runtime_flags_e flag, bool is_set = true)
 		{
 			flags.set(static_cast<u8>(flag), is_set);
 		}
 
+		/// <summary>[Engine Internal] Clears <paramref name="flag"/> on this window.</summary>
 		inline void remove_flag(window_runtime_flags_e flag)
 		{
 			flags.remove(static_cast<u8>(flag));

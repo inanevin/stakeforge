@@ -27,6 +27,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Fixed-size inline array wrapper with bounds-asserted <see cref="get"/> access and explicit <see cref="reset"/> helpers.
+	/// </summary>
 	template <typename T, int N> struct static_array_t
 	{
 		~static_array_t()
@@ -40,12 +43,15 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 		// lifecycle
 		// -----------------------------------------------------------------------------
+
+		/// <summary>Value-resets all <typeparamref name="N"/> elements to <c>T()</c>.</summary>
 		inline void reset()
 		{
 			for (u32 i = 0; i < N; i++)
 				_items[i] = T();
 		}
 
+		/// <summary>Value-resets element <paramref name="idx"/> to <c>T()</c>. Asserts <paramref name="idx"/> &lt; <typeparamref name="N"/>.</summary>
 		inline void reset(u32 idx)
 		{
 			SFG_ASSERT(idx < N);
@@ -56,12 +62,14 @@ namespace sfg
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Returns a reference to element <paramref name="idx"/>. Asserts <paramref name="idx"/> &lt; <typeparamref name="N"/>.</summary>
 		T& get(u32 idx)
 		{
 			SFG_ASSERT(idx < N);
 			return _items[idx];
 		}
 
+		/// <summary>Returns a const reference to element <paramref name="idx"/>. Asserts <paramref name="idx"/> &lt; <typeparamref name="N"/>.</summary>
 		const T& get(u32 idx) const
 		{
 			SFG_ASSERT(idx < N);

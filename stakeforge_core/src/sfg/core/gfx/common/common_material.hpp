@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Identifies which render pipeline pass a material targets.</summary>
 	enum class material_pass_mode
 	{
 		gbuffer,

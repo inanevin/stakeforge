@@ -31,6 +31,10 @@ namespace sfg
 	class ostream_t;
 	class istream_t;
 
+	/// <summary>
+	/// Owning, move-only heap byte buffer (<c>u8[]</c>) that can be serialized to/from <see cref="ostream_t"/> and <see cref="istream_t"/> with a 32-bit length prefix.
+	/// Automatically frees its storage on destruction.
+	/// </summary>
 	class SFG_API raw_stream_t
 	{
 	public:
@@ -58,10 +62,19 @@ namespace sfg
 			return *this;
 		}
 
+		/// <summary>Replaces any existing buffer with a copy of the bytes currently written to <paramref name="stream"/>.</summary>
 		void create(ostream_t& stream);
+
+		/// <summary>Replaces any existing buffer with a copy of <paramref name="size"/> bytes from <paramref name="data"/>.</summary>
 		void create(u8* data, size_t size);
+
+		/// <summary>Frees the owned byte buffer and resets size to 0. Safe to call when empty.</summary>
 		void destroy();
+
+		/// <summary>Writes a <c>u32</c> byte-length prefix followed by the raw buffer bytes to <paramref name="stream"/>.</summary>
 		void serialize(ostream_t& stream) const;
+
+		/// <summary>Reads a <c>u32</c> byte-length prefix and raw bytes from <paramref name="stream"/>, replacing any existing contents.</summary>
 		void deserialize(istream_t& stream);
 
 		inline span_t<u8> get_span()

@@ -30,9 +30,13 @@ namespace sfg
 	class istream_t;
 	class ostream_t;
 
+	/// <summary>4D 16-bit unsigned integer vector (commonly used for skinned mesh joint indices).</summary>
 	struct SFG_API vec4u16_t
 	{
+		/// <summary>Writes <c>x, y, z, w</c> to <paramref name="stream"/>.</summary>
 		void serialize(ostream_t& stream) const;
+
+		/// <summary>Reads <c>x, y, z, w</c> from <paramref name="stream"/>.</summary>
 		void deserialize(istream_t& stream);
 
 		static vec4u16_t zero;

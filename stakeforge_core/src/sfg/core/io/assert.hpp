@@ -28,12 +28,17 @@ namespace sfg
 {
 
 #ifdef SFG_PLATFORM_WINDOWS
+/// <summary>Triggers a hardware debugger breakpoint trap.</summary>
 #define DBG_BRK __debugbreak();
 #else
+/// <summary>Triggers a hardware debugger breakpoint trap.</summary>
 #define DBG_BRK __builtin_trap();
 #endif
 
 #ifdef SFG_DEBUG
+/// <summary>
+/// Debug-only contract assertion. Triggers <see cref="DBG_BRK"/> when <paramref name="x"/> evaluates to false in debug builds; compiled out in non-debug builds.
+/// </summary>
 #define SFG_ASSERT(x, ...)                                                                                                                                                                                                                                         \
 	if (!(x))                                                                                                                                                                                                                                                      \
 	{                                                                                                                                                                                                                                                              \
@@ -41,9 +46,16 @@ namespace sfg
 	}
 
 #else
+/// <summary>
+/// Debug-only contract assertion. Triggers <see cref="DBG_BRK"/> when <paramref name="x"/> evaluates to false in debug builds; compiled out in non-debug builds.
+/// </summary>
 #define SFG_ASSERT(x, ...)
 #endif
 
+/// <summary>
+/// Unconditional fatal check active in all build configurations.
+/// When <paramref name="condition"/> is false, breaks in debug builds, writes <paramref name="message"/> with file/line to <c>stderr</c>, and terminates the process with <c>EXIT_FAILURE</c>.
+/// </summary>
 #define SFG_FAIL(condition, message)                                                                                                                                                                                                                               \
 	do                                                                                                                                                                                                                                                             \
 	{                                                                                                                                                                                                                                                              \
@@ -56,6 +68,7 @@ namespace sfg
 		}                                                                                                                                                                                                                                                          \
 	} while (0)
 
+/// <summary>Triggers a compile-time error marking an unimplemented code path.</summary>
 #define SFG_NOTIMPLEMENTED static_assert(false, "Implementation missing!")
 
 }

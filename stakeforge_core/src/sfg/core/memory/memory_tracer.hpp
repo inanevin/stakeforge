@@ -39,6 +39,7 @@ namespace sfg
 {
 #define MEMORY_STACK_TRACE_SIZE 50
 
+	/// <summary>[Engine Internal] Debug allocation record capturing pointer, byte size, and call stack.</summary>
 	struct memory_track_t
 	{
 		void*		   ptr							  = nullptr;
@@ -49,6 +50,9 @@ namespace sfg
 
 	typedef phmap::flat_hash_map<void*, memory_track_t, phmap::priv::hash_default_hash<void*>, phmap::priv::hash_default_eq<void*>, malloc_allocator_map_t<void*>> alloc_map;
 
+	/// <summary>
+	/// [Engine Internal] Debug-build allocation tracker that records live allocations with stack traces and reports leaks at process exit.
+	/// </summary>
 	class SFG_API memory_tracer_t final
 	{
 		memory_tracer_t() = default;
@@ -57,6 +61,7 @@ namespace sfg
 		memory_tracer_t& operator=(const memory_tracer_t& other) = delete;
 
 	public:
+		/// <summary>[Engine Internal] Returns the process-wide <see cref="memory_tracer_t"/> singleton.</summary>
 		static memory_tracer_t& get()
 		{
 			static memory_tracer_t instance = {};
@@ -64,7 +69,10 @@ namespace sfg
 			return instance;
 		}
 
+		/// <summary>[Engine Internal] Records a live allocation of <paramref name="sz"/> bytes at <paramref name="ptr"/>. Thread-safe.</summary>
 		void on_allocation(void* ptr, size_t sz);
+
+		/// <summary>[Engine Internal] Removes a tracked allocation at <paramref name="ptr"/>. Thread-safe.</summary>
 		void on_free(void* ptr);
 
 	private:

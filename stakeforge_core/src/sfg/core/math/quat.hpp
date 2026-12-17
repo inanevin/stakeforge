@@ -32,6 +32,10 @@ namespace sfg
 	class ostrem;
 	class istream_t;
 
+	/// <summary>
+	/// Unit quaternion <c>(x, y, z, w)</c> representing a 3D rotation in Stakeforge's right-handed coordinate system (<c>-Z</c> forward, <c>+Y</c> up, <c>+X</c> right).
+	/// Euler and angle-axis helpers use degrees; composition <c>a * b</c> applies <c>b</c> then <c>a</c>.
+	/// </summary>
 	class SFG_API quat_t
 	{
 	public:
@@ -47,28 +51,65 @@ namespace sfg
 
 		static const quat_t identity;
 
+		/// <summary>Returns this rotation's local right axis (<c>*this * vec3f_t::right</c>).</summary>
 		vec3f_t get_right() const;
-		vec3f_t get_up() const;
-		vec3f_t get_forward() const;
-		quat_t	conjugate() const;
-		quat_t	inverse() const;
-		quat_t	normalized() const;
-		f32		dot(const quat_t& other) const;
-		f32		magnitude() const;
-		f32		sqr_magnitude() const;
-		void	normalize();
-		bool	equals(const quat_t& other, f32 epsilon = MATH_EPS) const;
 
+		/// <summary>Returns this rotation's local up axis (<c>*this * vec3f_t::up</c>).</summary>
+		vec3f_t get_up() const;
+
+		/// <summary>Returns this rotation's local forward axis (<c>*this * vec3f_t::forward</c>).</summary>
+		vec3f_t get_forward() const;
+
+		/// <summary>Returns the conjugate <c>(-x, -y, -z, w)</c>, equal to the inverse for unit quaternions.</summary>
+		quat_t conjugate() const;
+
+		/// <summary>Returns the multiplicative inverse of this quaternion.</summary>
+		quat_t inverse() const;
+
+		/// <summary>Returns a unit-length copy of this quaternion.</summary>
+		quat_t normalized() const;
+
+		/// <summary>Returns the 4D dot product between this quaternion and <paramref name="other"/>.</summary>
+		f32 dot(const quat_t& other) const;
+
+		/// <summary>Returns the quaternion norm (length).</summary>
+		f32 magnitude() const;
+
+		/// <summary>Returns the squared quaternion norm.</summary>
+		f32 sqr_magnitude() const;
+
+		/// <summary>Normalizes this quaternion to unit length in place.</summary>
+		void normalize();
+
+		/// <summary>Returns <c>true</c> if all four components differ by less than <paramref name="epsilon"/>.</summary>
+		bool equals(const quat_t& other, f32 epsilon = MATH_EPS) const;
+
+		/// <summary>Writes <c>x, y, z, w</c> to <paramref name="stream"/>.</summary>
 		void serialize(ostream_t& stream) const;
+
+		/// <summary>Reads <c>x, y, z, w</c> from <paramref name="stream"/>.</summary>
 		void deserialize(istream_t& stream);
 
-		static quat_t  from_euler(f32 pitch_degrees, f32 yaw_degrees, f32 roll_degrees);
+		/// <summary>Constructs a quaternion from Euler angles in degrees applied in Z-Y-X order (<c>Q_z * Q_y * Q_x</c>: pitch=X, yaw=Y, roll=Z).</summary>
+		static quat_t from_euler(f32 pitch_degrees, f32 yaw_degrees, f32 roll_degrees);
+
+		/// <summary>Extracts Euler angles <c>(pitch_x, yaw_y, roll_z)</c> in degrees matching <see cref="from_euler"/>'s Z-Y-X convention.</summary>
 		static vec3f_t to_euler(const quat_t& q);
-		static quat_t  angle_axis(f32 angle_degrees, const vec3f_t& axis);
-		static quat_t  lerp(const quat_t& a, const quat_t& b, f32 t);
-		static quat_t  slerp(const quat_t& a, const quat_t& b, f32 t);
-		static quat_t  look_at(const vec3f_t& source_point, const vec3f_t& target_point, const vec3f_t& up_vector);
-		static quat_t  from_rotation_matrix3x3(const f32 R_m[9]);
+
+		/// <summary>Constructs a rotation of <paramref name="angle_degrees"/> around <paramref name="axis"/> (normalized internally).</summary>
+		static quat_t angle_axis(f32 angle_degrees, const vec3f_t& axis);
+
+		/// <summary>Shortest-path normalized linear interpolation (nlerp) between <paramref name="a"/> and <paramref name="b"/>.</summary>
+		static quat_t lerp(const quat_t& a, const quat_t& b, f32 t);
+
+		/// <summary>Shortest-path spherical linear interpolation between unit quaternions <paramref name="a"/> and <paramref name="b"/>.</summary>
+		static quat_t slerp(const quat_t& a, const quat_t& b, f32 t);
+
+		/// <summary>Builds a right-handed orientation looking from <paramref name="source_point"/> toward <paramref name="target_point"/> (<c>-Z</c> forward) with <paramref name="up_vector"/> reference.</summary>
+		static quat_t look_at(const vec3f_t& source_point, const vec3f_t& target_point, const vec3f_t& up_vector);
+
+		/// <summary>Extracts a rotation quaternion from a 9-float column-major 3x3 rotation matrix.</summary>
+		static quat_t from_rotation_matrix3x3(const f32 R_m[9]);
 
 		inline bool is_identity(f32 epsilon = MATH_EPS) const
 		{

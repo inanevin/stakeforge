@@ -28,10 +28,22 @@ namespace sfg
 	class ostream_t;
 	class istream_t;
 
+	/// <summary>
+	/// LZ4 stream compression and decompression helpers for binary <see cref="ostream_t"/> / <see cref="istream_t"/> payloads.
+	/// </summary>
 	class SFG_API compressor_t
 	{
 	public:
+		/// <summary>
+		/// Wraps <paramref name="stream"/> with a 5-byte header (<c>u8 compressed_flag</c>, <c>u32 uncompressed_size</c>) and LZ4-compresses payloads strictly between 750 KB and 150 MB (other sizes are stored uncompressed behind the header).
+		/// </summary>
+		/// <returns>Header-prefixed output stream, or an empty stream if LZ4 compression fails.</returns>
 		static ostream_t compress(const ostream_t& stream);
+
+		/// <summary>
+		/// Reads the 5-byte compression header at <paramref name="stream"/>'s current cursor and returns the decompressed (or copied) payload.
+		/// </summary>
+		/// <returns>Decompressed input stream, or an empty stream if LZ4 decompression fails.</returns>
 		static istream_t decompress(istream_t& stream);
 	};
 }
