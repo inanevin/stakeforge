@@ -90,6 +90,10 @@ namespace game
 	{
 	}
 
+	void game_world_t::sequence_event(sfg::world_t& world, sfg::entity_id_t entity, sfg::sid_t event)
+	{
+	}
+
 	void game_world_t::canvas_event(sfg::world_t& world, const sfg::canvas_event_t& event)
 	{
 	}

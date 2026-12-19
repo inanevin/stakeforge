@@ -134,6 +134,9 @@ namespace sfg
 		/// <summary>[Engine Internal] Forwards an animation notify event from <see cref="animation_processor_t"/> to the active game plugin.</summary>
 		void on_animation_callback(entity_id_t entity, sid_t event);
 
+		/// <summary>[Engine Internal] Forwards a custom sequence event from <see cref="world_sequence_controller_t"/> to the active game plugin.</summary>
+		void on_sequence_callback(entity_id_t entity, sid_t event);
+
 		/// <summary>[Engine Internal] Advances fixed-step gameplay logic, audio, particles, destroyers, and UI canvases by <paramref name="dt"/> seconds.</summary>
 		void tick_logic(f32 dt);
 
@@ -571,6 +574,7 @@ namespace sfg
 		void update_entity_transform_for_tick(entity_id_t id, const component_hierarchy_t& own_hierarchy, const quat_t& parent_abs_rot, const vec3f_t& parent_abs_scale, const mat4x3_t& parent_abs_mat, bool parent_dirty);
 		void update_entity_transform_from_physics(entity_id_t id, const component_hierarchy_t& own_hierarchy, const quat_t& parent_abs_rot, const vec3f_t& parent_abs_scale, const mat4x3_t& parent_abs_mat, bool parent_dirty);
 		void set_entity_snap_interpolation_recursive(entity_id_t id);
+		void scan_sequence_resources(resource_handle_t sequence_handle);
 
 	private:
 		struct stats_debug_state_t

@@ -47,7 +47,7 @@ namespace sfg
 	enum class world_config_type_e : u8;
 
 	/// <summary>ABI version passed to <see cref="game_plugin_entry_fn"/>; plugins must verify an exact match and return false on mismatch.</summary>
-	inline constexpr u32 GAME_PLUGIN_API_VERSION = 23;
+	inline constexpr u32 GAME_PLUGIN_API_VERSION = 24;
 
 	/// <summary>
 	/// Callback table populated by a game plugin DLL's exported <c>sfg_get_game_plugin_callbacks</c> entry point.
@@ -102,6 +102,7 @@ namespace sfg
 		void (*focus_event)(world_t& world, bool focused)																	   = nullptr;
 		void (*physics_contact)(world_t& world, const physics_contact_event_t& contact)										   = nullptr;
 		void (*animation_event)(world_t& world, entity_id_t entity, sid_t event)											   = nullptr;
+		void (*sequence_event)(world_t& world, entity_id_t entity, sid_t event)												   = nullptr;
 		void (*canvas_event)(world_t& world, const canvas_event_t& event)													   = nullptr;
 
 		/// <summary>Late fixed-step tick run after animation and events; <paramref name="dt"/> is in seconds.</summary>

@@ -230,6 +230,21 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_animation_slot_t);
 
+	/// <summary>[Engine Internal] Runtime playback cursor and controller index owned by <see cref="world_sequence_controller_t"/>.</summary>
+	struct component_system_sequence_player_t
+	{
+		static inline constexpr const char* DEBUG_NAME = "component_system_sequence_player";
+
+		resource_handle_t sequence		 = NULL_RESOURCE_HANDLE;
+		u32				  runtime_index	 = UINT32_MAX;
+		f32				  current_time	 = 0.0f;
+		f32				  previous_time	 = -1.0f;
+		bool			  playing		 = false;
+		bool			  bindings_dirty = true;
+	};
+
+	SFG_DEFINE_TYPE_ID(component_system_sequence_player_t);
+
 	/// <summary>[Engine Internal] Live <see cref="audio_voice_handle_t"/> and playback sync state owned by <see cref="world_audio_controller_t"/>.</summary>
 	struct component_system_audio_source_t
 	{

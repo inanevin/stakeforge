@@ -47,6 +47,9 @@ namespace sfg
 	/// <summary>Maximum number of submesh material override slots on a mesh or skinned mesh renderer.</summary>
 #define SFG_MESH_RENDERER_MAX_MATERIALS 128
 
+	/// <summary>Maximum number of actor slot bindings stored on a <see cref="component_sequence_player_t"/>.</summary>
+#define SFG_SEQUENCE_PLAYER_MAX_BINDINGS 64
+
 	/// <summary>Intrusive scene-graph hierarchy links (parent, first child, and sibling list) maintained by <see cref="world_t::attach_to"/> and <see cref="world_t::detach"/>.</summary>
 	struct component_hierarchy_t
 	{
@@ -315,6 +318,32 @@ namespace sfg
 	};
 
 	SFG_DEFINE_TYPE_ID(component_animation_library_t);
+
+	/// <summary>Binds a named sequence actor slot (<see cref="slot_id"/>) to a target entity in the world via persistent <see cref="entity_guid_t"/>.</summary>
+	struct sequence_slot_binding_t
+	{
+		sid_t		  slot_id		= NULL_SID;
+		entity_guid_t target_entity = NULL_ENTITY_GUID;
+
+		bool operator==(const sequence_slot_binding_t&) const = default;
+	};
+
+	SFG_DEFINE_TYPE_ID(sequence_slot_binding_t);
+
+	/// <summary>Plays a <see cref="resource_type_e::sequence"/> asset driving transforms, reflected component properties, entity enabled state, audio/particle triggers, camera cuts, and custom game events.</summary>
+	struct component_sequence_player_t
+	{
+		static inline constexpr const char* DEBUG_NAME = "component_sequence_player";
+
+		inplace_vector_t<sequence_slot_binding_t, SFG_SEQUENCE_PLAYER_MAX_BINDINGS> bindings		= {};
+		resource_handle_t															sequence		= NULL_RESOURCE_HANDLE;
+		f32																			speed			= 1.0f;
+		bool																		play_on_start	= false;
+		bool																		loop			= false;
+		bool																		restore_on_stop = false;
+	};
+
+	SFG_DEFINE_TYPE_ID(component_sequence_player_t);
 
 	/// <summary>Audio emitter playing an audio resource on a mixer bus with optional 3D spatialization, attenuation, and Doppler shift.</summary>
 	struct component_audio_source_t

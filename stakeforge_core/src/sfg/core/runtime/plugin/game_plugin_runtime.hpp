@@ -126,6 +126,9 @@ namespace sfg
 		/// <summary>[Engine Internal] Dispatches an animation notify event to the active plugin.</summary>
 		void animation_event(world_t& world, entity_id_t entity, sid_t event);
 
+		/// <summary>[Engine Internal] Dispatches a custom sequence event to the active plugin.</summary>
+		void sequence_event(world_t& world, entity_id_t entity, sid_t event);
+
 		/// <summary>[Engine Internal] Dispatches a UI canvas event to the active plugin.</summary>
 		void canvas_event(world_t& world, const canvas_event_t& event);
 

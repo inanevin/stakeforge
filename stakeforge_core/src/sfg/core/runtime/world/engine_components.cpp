@@ -4663,6 +4663,109 @@ namespace sfg
 				.flags			 = reflected_type_flag_tag_component | reflected_type_flag_no_ui | reflected_type_flag_no_serialization,
 			});
 		}
+
+		void register_component_sequence_player_reflection(reflection_registry_t& registry)
+		{
+			registry.register_type({
+				.name			 = "sequence_slot_binding",
+				.display_name	 = "Sequence Slot Binding",
+				.tooltip		 = "Maps a sequence actor slot to a world entity by persistent GUID.",
+				.default_init_fn = [](void* ptr) { std::construct_at(static_cast<sequence_slot_binding_t*>(ptr), sequence_slot_binding_t{}); },
+				.fields =
+					{
+						{
+							.name		  = "slot_id",
+							.display_name = "Slot ID",
+							.tooltip	  = "Hashed identifier of the actor slot inside the sequence asset.",
+							.offset		  = offsetof(sequence_slot_binding_t, slot_id),
+							.size		  = sizeof(sid_t),
+							.type		  = reflected_value_type_e::u64,
+						},
+						{
+							.name		  = "target_entity",
+							.display_name = "Target Entity",
+							.tooltip	  = "Persistent GUID of the entity bound to this sequence slot.",
+							.sub_type_id  = REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID,
+							.offset		  = offsetof(sequence_slot_binding_t, target_entity),
+							.size		  = sizeof(entity_guid_t),
+							.type		  = reflected_value_type_e::u64,
+						},
+					},
+				.type_id   = type_id_t<sequence_slot_binding_t>::value,
+				.size	   = sizeof(sequence_slot_binding_t),
+				.alignment = alignof(sequence_slot_binding_t),
+			});
+
+			registry.register_type({
+				.name			 = "component_sequence_player",
+				.display_name	 = "Sequence Player",
+				.category		 = "Animation",
+				.tooltip		 = "Plays a sequence asset driving transforms, reflected properties, triggers, camera cuts, and custom events.",
+				.icon			 = ICON_COMPONENT_ANIMATION_PLAYER,
+				.default_init_fn = [](void* ptr) { std::construct_at(static_cast<component_sequence_player_t*>(ptr), component_sequence_player_t{}); },
+				.fields =
+					{
+						{
+							.name		  = "sequence",
+							.display_name = "Sequence",
+							.tooltip	  = "Sequence asset to play.",
+							.sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_SEQUENCE,
+							.offset		  = offsetof(component_sequence_player_t, sequence),
+							.size		  = sizeof(resource_handle_t),
+							.type		  = reflected_value_type_e::u64,
+						},
+						{
+							.name			   = "speed",
+							.display_name	   = "Speed",
+							.tooltip		   = "Playback speed multiplier applied to sequence time.",
+							.offset			   = offsetof(component_sequence_player_t, speed),
+							.size			   = sizeof(f32),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.0f,
+							.max_clamp		   = 10.0f,
+							.clamp_granularity = 0.05f,
+							.type			   = reflected_value_type_e::f32,
+						},
+						{
+							.name		  = "play_on_start",
+							.display_name = "Play On Start",
+							.tooltip	  = "Starts playing automatically when the world enters play mode.",
+							.offset		  = offsetof(component_sequence_player_t, play_on_start),
+							.size		  = sizeof(bool),
+							.type		  = reflected_value_type_e::boolean,
+						},
+						{
+							.name		  = "loop",
+							.display_name = "Loop",
+							.tooltip	  = "Wraps playback back to the start when reaching sequence duration.",
+							.offset		  = offsetof(component_sequence_player_t, loop),
+							.size		  = sizeof(bool),
+							.type		  = reflected_value_type_e::boolean,
+						},
+						{
+							.name		  = "restore_on_stop",
+							.display_name = "Restore On Stop",
+							.tooltip	  = "Restores captured initial property values when playback stops.",
+							.offset		  = offsetof(component_sequence_player_t, restore_on_stop),
+							.size		  = sizeof(bool),
+							.type		  = reflected_value_type_e::boolean,
+						},
+						{
+							.container_ops = reflection_container_ops_t::inplace_vector_ops<sequence_slot_binding_t, SFG_SEQUENCE_PLAYER_MAX_BINDINGS>(reflected_value_type_e::object, type_id_t<sequence_slot_binding_t>::value),
+							.name		   = "bindings",
+							.display_name  = "Bindings",
+							.tooltip	   = "Maps named sequence actor slots to target entities in the world.",
+							.offset		   = offsetof(component_sequence_player_t, bindings),
+							.size		   = sizeof(component_sequence_player_t::bindings),
+							.type		   = reflected_value_type_e::container,
+						},
+					},
+				.type_id   = type_id_t<component_sequence_player_t>::value,
+				.size	   = sizeof(component_sequence_player_t),
+				.alignment = alignof(component_sequence_player_t),
+				.flags	   = reflected_type_flag_component,
+			});
+		}
 	}
 
 	engine_component_reflection_t::engine_component_reflection_t()
@@ -4684,6 +4787,7 @@ namespace sfg
 		register_component_ragdoll_reflection(registry);
 		register_component_animation_player_reflection(registry);
 		register_component_animation_library_reflection(registry);
+		register_component_sequence_player_reflection(registry);
 		register_audio_component_reflection(registry);
 		register_component_camera_reflection(registry);
 		register_component_light_reflection(registry);

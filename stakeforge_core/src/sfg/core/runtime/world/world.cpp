@@ -40,6 +40,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/reflection/reflection_registry.hpp"
 #include "core/runtime/resources/prefab.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
+#include "core/runtime/resources/sequence.hpp"
 #include "core/runtime/resources/world_cook.hpp"
 #include "core/runtime/resources/world_cook_entity_header.hpp"
 #include "core/runtime/plugin/game_plugin_runtime.hpp"
@@ -412,6 +413,12 @@ namespace sfg
 	{
 		if (_is_playing)
 			game_plugin_runtime_t::get().animation_event(*this, entity, event);
+	}
+
+	void world_t::on_sequence_callback(entity_id_t entity, sid_t event)
+	{
+		if (_is_playing)
+			game_plugin_runtime_t::get().sequence_event(*this, entity, event);
 	}
 
 	void world_t::tick_logic(f32 dt)
@@ -1232,15 +1239,58 @@ namespace sfg
 			load_all_used_resources();
 	}
 
+	void world_t::scan_sequence_resources(resource_handle_t sequence_handle)
+	{
+		const sequence_runtime_t* sequence = resource_manager_t::get().find_runtime<sequence_runtime_t>(sequence_handle);
+
+		if (sequence == nullptr)
+			return;
+
+		for (u32 track_index = 0; track_index < sequence->track_count; ++track_index)
+		{
+			const sequence_track_runtime_t& track = sequence->tracks[track_index];
+
+			if (track.key_count == 0)
+				continue;
+
+			resource_type_e resource_type = resource_type_e::invalid;
+
+			if (track.kind == sequence_track_kind_e::audio_trigger)
+				resource_type = resource_type_e::audio;
+			else if (track.value_type == sequence_value_type_e::resource_handle)
+				resource_type = resource_type_from_reflection_sub_type_id(track.resource_sub_type_id);
+
+			if (resource_type == resource_type_e::invalid)
+				continue;
+
+			const span_t<const sequence_key_t> keys = sequence->get_track_keys(track);
+
+			for (size_t key_index = 0; key_index < keys.size; ++key_index)
+			{
+				const resource_handle_t handle = static_cast<resource_handle_t>(keys.data[key_index].raw_value);
+
+				if (handle != NULL_RESOURCE_HANDLE)
+					add_resource(resource_type, handle);
+			}
+		}
+	}
+
 	void world_t::load_all_used_resources()
 	{
 		resource_manager_t& rm = resource_manager_t::get();
-		for (world_resource_t& res : _used_resources)
+
+		for (size_t i = 0; i < _used_resources.size(); ++i)
 		{
-			if (res.loaded)
+			if (_used_resources[i].loaded)
 				continue;
 
-			res.loaded = rm.load_resource(res.handle, res.type) != resource_state_e::failed;
+			const resource_handle_t handle = _used_resources[i].handle;
+			const resource_type_e	type   = _used_resources[i].type;
+			const bool				loaded = rm.load_resource(handle, type) != resource_state_e::failed;
+			_used_resources[i].loaded	   = loaded;
+
+			if (loaded && type == resource_type_e::sequence)
+				scan_sequence_resources(handle);
 		}
 	}
 

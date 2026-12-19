@@ -75,7 +75,7 @@ namespace sfg
 		const bool update_complete	  = callbacks.update != nullptr;
 		const bool keyboard_complete  = callbacks.key_event != nullptr && callbacks.focus_event != nullptr;
 		const bool mouse_complete	  = callbacks.mouse_button_event != nullptr && callbacks.mouse_move_event != nullptr && callbacks.mouse_wheel_event != nullptr;
-		const bool events_complete	  = callbacks.physics_contact != nullptr && callbacks.animation_event != nullptr && callbacks.canvas_event != nullptr;
+		const bool events_complete	  = callbacks.physics_contact != nullptr && callbacks.animation_event != nullptr && callbacks.sequence_event != nullptr && callbacks.canvas_event != nullptr;
 		const bool renderer_complete  = (callbacks.create_world_renderer == nullptr) == (callbacks.destroy_world_renderer == nullptr);
 		const bool complete			  = lifecycle_complete && play_complete && ticks_complete && update_complete && keyboard_complete && mouse_complete && events_complete && renderer_complete;
 
@@ -362,6 +362,12 @@ namespace sfg
 	{
 		if (_callbacks.animation_event != nullptr)
 			_callbacks.animation_event(world, entity, event);
+	}
+
+	void game_plugin_runtime_t::sequence_event(world_t& world, entity_id_t entity, sid_t event)
+	{
+		if (_callbacks.sequence_event != nullptr)
+			_callbacks.sequence_event(world, entity, event);
 	}
 
 	void game_plugin_runtime_t::canvas_event(world_t& world, const canvas_event_t& event)

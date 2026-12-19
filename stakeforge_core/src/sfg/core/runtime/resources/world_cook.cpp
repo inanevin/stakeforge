@@ -69,24 +69,57 @@ namespace sfg
 
 		void fix_entity_guid_references(void* component, reflected_field_span_t fields, const frame_vector_t<read_entity_t>& read_entities)
 		{
+			reflection_registry_t& registry = reflection_registry_t::get();
+
 			for (u32 i = fields.start; i < fields.end; i++)
 			{
-				const reflected_field_t* field = reflection_registry_t::get().get_field(i);
+				const reflected_field_t* field = registry.get_field(i);
+
 				if (field == nullptr)
 					continue;
 
+				u8* field_ptr = reinterpret_cast<u8*>(component) + field->offset;
+
 				if (field->value_type == reflected_value_type_e::object)
 				{
-					const reflected_type_t* type = reflection_registry_t::get().find_type(field->sub_type_id);
-					fix_entity_guid_references(reinterpret_cast<u8*>(component) + field->offset, type->fields, read_entities);
+					const reflected_type_t* type = registry.find_type(field->sub_type_id);
+					fix_entity_guid_references(field_ptr, type->fields, read_entities);
+					continue;
+				}
+
+				if (field->value_type == reflected_value_type_e::container)
+				{
+					const reflected_value_type_e element_type = field->container_ops.element_value_type;
+					const u32					 element_size = static_cast<u32>(field->container_ops.get_element_size_fn(field_ptr));
+
+					if (element_type == reflected_value_type_e::u64 && field->container_ops.element_sub_type_id == REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID)
+					{
+						for (u32 elem_index = 0; elem_index < element_size; ++elem_index)
+						{
+							u64& entity_ref_guid = *reinterpret_cast<u64*>(field->container_ops.get_element_ptr_fn(field_ptr, elem_index));
+							auto it				 = std::find_if(read_entities.begin(), read_entities.end(), [entity_ref_guid](const read_entity_t& e) -> bool { return e.header.guid == entity_ref_guid; });
+
+							if (it != read_entities.end())
+								entity_ref_guid = it->new_guid;
+						}
+					}
+					else if (element_type == reflected_value_type_e::object)
+					{
+						const reflected_type_t* nested_type = registry.find_type(field->container_ops.element_sub_type_id);
+
+						for (u32 elem_index = 0; elem_index < element_size; ++elem_index)
+							fix_entity_guid_references(field->container_ops.get_element_ptr_fn(field_ptr, elem_index), nested_type->fields, read_entities);
+					}
+
 					continue;
 				}
 
 				if (field->value_type != reflected_value_type_e::u64 || field->sub_type_id != REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID)
 					continue;
 
-				u64& entity_ref_guid = *reinterpret_cast<u64*>(reinterpret_cast<u8*>(component) + field->offset);
+				u64& entity_ref_guid = *reinterpret_cast<u64*>(field_ptr);
 				auto it				 = std::find_if(read_entities.begin(), read_entities.end(), [entity_ref_guid](const read_entity_t& e) -> bool { return e.header.guid == entity_ref_guid; });
+
 				if (it != read_entities.end())
 					entity_ref_guid = it->new_guid;
 			}

@@ -98,6 +98,9 @@ namespace game
 		// handle an animation event from an entity.
 		static void animation_event(sfg::world_t& world, sfg::entity_id_t entity, sfg::sid_t event);
 
+		// handle a custom sequence event from a sequence player entity.
+		static void sequence_event(sfg::world_t& world, sfg::entity_id_t entity, sfg::sid_t event);
+
 		// handle an event from a world canvas.
 		static void canvas_event(sfg::world_t& world, const sfg::canvas_event_t& event);
 	};
