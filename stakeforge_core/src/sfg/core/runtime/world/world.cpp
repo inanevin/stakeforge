@@ -91,6 +91,7 @@ namespace sfg
 		_audio_controller.init(*this);
 		_canvas_controller.init(*this);
 		_particle_simulation.init(*this, config.particle_simulation);
+		_sequence_controller.init(*this);
 
 		if (config.physics.physics_enabled)
 			_physics_world.init(*this, config.physics);
@@ -101,6 +102,7 @@ namespace sfg
 		SFG_ASSERT(!_is_playing);
 		SFG_ASSERT(_active_component_query_count == 0);
 
+		_sequence_controller.uninit();
 		_particle_simulation.uninit();
 		_canvas_controller.uninit();
 		_screen.uninit();
@@ -256,6 +258,7 @@ namespace sfg
 		_audio_controller.set_time_scale(_time_scale);
 		_audio_controller.begin_play();
 		_particle_simulation.begin_play();
+		_sequence_controller.begin_play();
 		_canvas_controller.sync_create_destroy_canvases();
 
 		if (_physics_world.is_init())
@@ -273,6 +276,7 @@ namespace sfg
 		_screen.reset_cursor();
 		_canvas_controller.clear_widgets();
 
+		_sequence_controller.end_play();
 		_audio_controller.end_play();
 		_particle_simulation.end_play();
 
@@ -343,6 +347,7 @@ namespace sfg
 		if (_physics_world.is_init())
 			_physics_world.clear();
 
+		_sequence_controller.clear();
 		_particle_simulation.clear();
 		_animation_processor.clear();
 		_audio_controller.clear();
@@ -404,6 +409,7 @@ namespace sfg
 		_animation_processor.tick(scaled_dt);
 		_animation_processor.calculate_skinning_matrices(scaled_dt);
 		_animation_processor.sync_slot_attachments();
+		_sequence_controller.tick(scaled_dt);
 
 		if (_is_playing)
 			game_plugin_runtime_t::get().tick_post_animation(*this, scaled_dt);
@@ -562,21 +568,28 @@ namespace sfg
 
 	bool world_t::refresh_main_camera(world_renderer_camera_t& out_view)
 	{
-		_main_camera_entity = world_util_t::get_active_camera(*this);
+		const entity_id_t			 previous_camera = _main_camera_entity;
+		const entity_id_t			 override_camera = _sequence_controller.get_camera_override();
+		const ecs_component_table_t& camera_table	 = get_component_table(type_id_t<component_camera_t>::value);
+
+		if (override_camera != NULL_ENTITY_ID && is_alive(override_camera) && is_entity_enabled(override_camera) && camera_table.has(override_camera))
+			_main_camera_entity = override_camera;
+		else
+			_main_camera_entity = world_util_t::get_active_camera(*this);
 
 		if (_main_camera_entity == NULL_ENTITY_ID)
 			return false;
 
-		const ecs_component_table_t&		camera_table	= get_component_table(type_id_t<component_camera_t>::value);
 		const ecs_component_table_t&		transform_table = get_component_table(type_id_t<component_system_transform_t>::value);
 		const component_camera_t&			camera			= camera_table.get_as_const<component_camera_t>(_main_camera_entity);
 		const component_system_transform_t& transform		= transform_table.get_as_const<component_system_transform_t>(_main_camera_entity);
+		const bool							camera_cut		= previous_camera != NULL_ENTITY_ID && previous_camera != _main_camera_entity;
 
 		out_view = {
 			.pos		 = transform.abs_pos,
 			.rot		 = transform.abs_rot,
-			.prev_pos	 = transform.prev_abs_pos,
-			.prev_rot	 = transform.prev_abs_rot,
+			.prev_pos	 = camera_cut ? transform.abs_pos : transform.prev_abs_pos,
+			.prev_rot	 = camera_cut ? transform.abs_rot : transform.prev_abs_rot,
 			.near_plane	 = camera.near_plane,
 			.far_plane	 = camera.far_plane,
 			.fov_degrees = camera.fov_degrees,
@@ -651,6 +664,7 @@ namespace sfg
 	{
 		SFG_ASSERT(is_alive(id));
 
+		_sequence_controller.destroy_entity(id);
 		_particle_simulation.destroy_entity(id);
 
 		if (_physics_world.is_init())

@@ -50,10 +50,10 @@ namespace sfg
 
 		for (sid_t type_id : delta.layout_changed)
 		{
-			const reflected_type_descriptor_t& type			   = *current.find_type(type_id);
+			const reflected_type_descriptor_t& type = *current.find_type(type_id);
 
 			const bool was_component = previous.find_type(type_id)->flags.is_set(reflected_type_flag_component | reflected_type_flag_system_component | reflected_type_flag_tag_component);
-			const bool is_component = type.flags.is_set(reflected_type_flag_component | reflected_type_flag_system_component | reflected_type_flag_tag_component);
+			const bool is_component	 = type.flags.is_set(reflected_type_flag_component | reflected_type_flag_system_component | reflected_type_flag_tag_component);
 
 			if (!is_component)
 			{
@@ -69,7 +69,7 @@ namespace sfg
 				continue;
 			}
 
-			const bool						   tag			   = type.flags.is_set(reflected_type_flag_tag_component);
+			const bool tag = type.flags.is_set(reflected_type_flag_tag_component);
 
 			if (!was_component)
 			{
@@ -77,8 +77,8 @@ namespace sfg
 				continue;
 			}
 
-			ecs_component_table_t&			   previous_table  = world.get_component_table(type_id);
-			ecs_component_table_t			   candidate_table = {};
+			ecs_component_table_t& previous_table  = world.get_component_table(type_id);
+			ecs_component_table_t  candidate_table = {};
 			candidate_table.init(ecs_component_table_t::make_component_desc(type_id, tag ? 0 : type.size, tag ? 1 : type.alignment, tag ? ecs_component_type_flags_tag : ecs_component_type_flags_none, type.name));
 
 			const ecs_component_table_ref_t refs[] = {previous_table.ref()};
@@ -107,7 +107,7 @@ namespace sfg
 			if (!type.flags.is_set(reflected_type_flag_component | reflected_type_flag_system_component | reflected_type_flag_tag_component))
 				continue;
 
-			const bool						   tag	= type.flags.is_set(reflected_type_flag_tag_component);
+			const bool tag = type.flags.is_set(reflected_type_flag_tag_component);
 
 			world.add_component_table(ecs_component_table_t::make_component_desc(type_id, tag ? 0 : type.size, tag ? 1 : type.alignment, tag ? ecs_component_type_flags_tag : ecs_component_type_flags_none, type.name));
 		}
@@ -123,5 +123,6 @@ namespace sfg
 		}
 
 		world.refresh_component_table_cache();
+		world.get_sequence_controller().invalidate_bindings();
 	}
 }

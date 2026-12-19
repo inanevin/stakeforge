@@ -40,6 +40,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/world/world_debug_draw.hpp"
 #include "core/runtime/world/world_particle_simulation.hpp"
 #include "core/runtime/world/world_screen.hpp"
+#include "core/runtime/world/world_sequence_controller.hpp"
 #include "core/runtime/physics/physics_world.hpp"
 
 namespace sfg
@@ -518,6 +519,18 @@ namespace sfg
 			return _particle_simulation;
 		}
 
+		/// <summary>Returns the world's <see cref="world_sequence_controller_t"/> managing sequence playback and camera cut overrides.</summary>
+		inline world_sequence_controller_t& get_sequence_controller()
+		{
+			return _sequence_controller;
+		}
+
+		/// <summary>Returns a const reference to the world's <see cref="world_sequence_controller_t"/>.</summary>
+		inline const world_sequence_controller_t& get_sequence_controller() const
+		{
+			return _sequence_controller;
+		}
+
 		/// <summary>Returns the entity ID of the currently active main camera, or <c>NULL_ENTITY_ID</c> if none.</summary>
 		inline entity_id_t get_main_camera_entity() const
 		{
@@ -618,6 +631,7 @@ namespace sfg
 		world_audio_controller_t		_audio_controller			  = {};
 		world_canvas_controller_t		_canvas_controller			  = {};
 		world_particle_simulation_t		_particle_simulation		  = {};
+		world_sequence_controller_t		_sequence_controller		  = {};
 		engine_components_t				_engine_components			  = {};
 		system_components_t				_system_components			  = {};
 		key_state_t						_key_states[256]			  = {};
