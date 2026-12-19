@@ -48,6 +48,7 @@ namespace sfg
 #define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_ANIMATION_LIBRARY "reflection_resource_subtype_animation_library"_hs
 #define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_DATA_TABLE		  "reflection_resource_subtype_data_table"_hs
 #define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_WIDGET			  "reflection_resource_subtype_widget"_hs
+#define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_SEQUENCE		  "reflection_resource_subtype_sequence"_hs
 
 	/// <summary>
 	/// Discriminator identifying the asset type managed by <see cref="resource_manager_t"/>.
@@ -73,6 +74,7 @@ namespace sfg
 		animation_library,
 		data_table,
 		widget,
+		sequence,
 		count,
 	};
 
@@ -135,6 +137,9 @@ namespace sfg
 
 		if (sub_type_id == SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_WIDGET)
 			return resource_type_e::widget;
+
+		if (sub_type_id == SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_SEQUENCE)
+			return resource_type_e::sequence;
 
 		return resource_type_e::invalid;
 	}

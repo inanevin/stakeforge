@@ -49,6 +49,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/resources/texture.hpp"
 #include "core/runtime/resources/texture_sampler.hpp"
 #include "core/runtime/resources/widget.hpp"
+#include "core/runtime/resources/sequence.hpp"
 #include "core/vendor/nhlohmann/json.hpp"
 
 namespace sfg
@@ -124,6 +125,7 @@ namespace sfg
 		&animation_library_resource_desc,
 		&data_table_resource_desc,
 		&widget_resource_desc,
+		&sequence_resource_desc,
 	};
 
 	const char* resource_state_to_string(resource_state_e state)
@@ -179,6 +181,8 @@ namespace sfg
 			return "Data Table";
 		case resource_type_e::widget:
 			return "Widget";
+		case resource_type_e::sequence:
+			return "Sequence";
 		default:
 			return "Invalid";
 		}
@@ -242,6 +246,9 @@ namespace sfg
 		case resource_type_e::widget:
 			j = "widget";
 			return;
+		case resource_type_e::sequence:
+			j = "sequence";
+			return;
 		default:
 			j = "invalid";
 			return;
@@ -294,6 +301,8 @@ namespace sfg
 			value = resource_type_e::data_table;
 		else if (text == "widget")
 			value = resource_type_e::widget;
+		else if (text == "sequence")
+			value = resource_type_e::sequence;
 		else
 			value = resource_type_e::invalid;
 	}
@@ -345,6 +354,10 @@ namespace sfg
 					{
 						.name		  = "widget",
 						.display_name = "Widget",
+					},
+					{
+						.name		  = "sequence",
+						.display_name = "Sequence",
 					},
 				},
 			.type_id   = type_id_t<resource_type_e>::value,
