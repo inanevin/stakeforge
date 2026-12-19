@@ -26,8 +26,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Maximum number of project-defined entity tag bits supported per entity.</summary>
 	static inline constexpr u32 ENTITY_TAG_MAX = 64;
 
+	/// <summary>64-bit bitmask representing a set of project-defined entity tags.</summary>
 	struct entity_tag_mask_t
 	{
 		u64 bits = 0;

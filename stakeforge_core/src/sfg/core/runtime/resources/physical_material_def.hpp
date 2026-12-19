@@ -30,6 +30,9 @@ namespace sfg
 	class istream_t;
 	class ostream_t;
 
+	/// <summary>
+	/// Authored physics surface properties cooked into a <see cref="physical_material_runtime_t"/>.
+	/// </summary>
 	struct physical_material_def_t
 	{
 		f32 restitution		= 0.0f;
@@ -40,6 +43,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(physical_material_def_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="physical_material_def_t"/>.</summary>
 	struct physical_material_reflection_t
 	{
 		physical_material_reflection_t();

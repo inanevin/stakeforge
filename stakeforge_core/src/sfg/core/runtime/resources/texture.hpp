@@ -34,6 +34,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// [Engine Internal] Loader callbacks and wire format constants for <see cref="resource_type_e::texture"/> assets.
+	/// </summary>
 	class SFG_API texture_loader_t final
 	{
 	public:
@@ -41,10 +44,16 @@ namespace sfg
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('T', 'E', 'X', 'R');
 		static constexpr u32 WIRE_VERSION = 0;
 
+		/// <summary>[Engine Internal] Loads a cooked texture header (and either streams or immediately uploads mips to the GPU).</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
+
+		/// <summary>[Engine Internal] Releases CPU mip buffers and queues GPU texture destruction for <paramref name="entry"/>.</summary>
 		static void unload(resource_entry_t& entry, resource_context_t& ctx);
 	};
 
+	/// <summary>
+	/// Serialized byte layout metadata for a single mip level inside a cooked texture resource.
+	/// </summary>
 	struct SFG_API texture_mip_header_t
 	{
 		u32		  byte_offset = 0;
@@ -53,10 +62,16 @@ namespace sfg
 		vec2u16_t size		  = vec2u16_t::zero;
 		u8		  bpp		  = 0;
 
+		/// <summary>[Engine Internal] Writes this mip header to <paramref name="stream"/>.</summary>
 		void serialize(ostream_t& stream) const;
+
+		/// <summary>[Engine Internal] Reads this mip header from <paramref name="stream"/>.</summary>
 		void deserialize(istream_t& stream);
 	};
 
+	/// <summary>
+	/// Serialized metadata header describing a cooked 2D texture's dimensions, format, compression, mip table, and average color.
+	/// </summary>
 	struct SFG_API texture_header_t
 	{
 		texture_mip_header_t  mips[texture_loader_t::MAX_MIPS] = {};
@@ -69,10 +84,16 @@ namespace sfg
 		u8					  is_linear						   = 0;
 		u8					  use_streaming					   = 1;
 
+		/// <summary>[Engine Internal] Writes this texture header to <paramref name="stream"/>.</summary>
 		void serialize(ostream_t& stream) const;
+
+		/// <summary>[Engine Internal] Reads this texture header from <paramref name="stream"/>.</summary>
 		void deserialize(istream_t& stream);
 	};
 
+	/// <summary>
+	/// Current streaming/upload residency state of a loaded <see cref="texture_runtime_t"/>.
+	/// </summary>
 	enum class texture_residency_e : u8
 	{
 		placeholder,
@@ -81,6 +102,9 @@ namespace sfg
 		failed,
 	};
 
+	/// <summary>
+	/// Runtime payload for a loaded <see cref="resource_type_e::texture"/> asset.
+	/// </summary>
 	struct texture_runtime_t
 	{
 		texture_buffer_t	mips[texture_loader_t::MAX_MIPS] = {};
@@ -89,10 +113,14 @@ namespace sfg
 		texture_residency_e residency						 = texture_residency_e::placeholder;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Render-thread GPU texture handle owned by a loaded texture resource.
+	/// </summary>
 	struct texture_internals_t
 	{
 		render_resource_handle_t texture = {};
 	};
 
+	/// <summary>[Engine Internal] Static <see cref="resource_type_desc_t"/> descriptor for texture resources.</summary>
 	extern SFG_API const resource_type_desc_t texture_resource_desc;
 }

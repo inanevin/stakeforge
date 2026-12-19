@@ -9,6 +9,9 @@
 
 namespace sfg
 {
+	/// <summary>
+	/// Runtime translation or scale animation track targeting a single skeleton joint.
+	/// </summary>
 	struct animation_channel_v3_runtime_t
 	{
 		const animation_keyframe_v3_t*		  keyframes		   = nullptr;
@@ -19,6 +22,9 @@ namespace sfg
 		animation_interpolation_e			  interpolation	   = animation_interpolation_e::linear;
 	};
 
+	/// <summary>
+	/// Runtime quaternion rotation animation track targeting a single skeleton joint.
+	/// </summary>
 	struct animation_channel_q_runtime_t
 	{
 		const animation_keyframe_q_t*		 keyframes		  = nullptr;
@@ -29,12 +35,20 @@ namespace sfg
 		animation_interpolation_e			 interpolation	  = animation_interpolation_e::linear;
 	};
 
+	/// <summary>
+	/// Runtime animation clip event trigger sorted chronologically inside <see cref="animation_runtime_t::events"/>.
+	/// </summary>
 	struct animation_event_t
 	{
 		sid_t name_hash = NULL_SID;
-		u32	  time		= 0;
+
+		/// <summary>Trigger timestamp quantized in animation ticks (<c>seconds * ANIMATION_TICKS_PER_SECOND</c>).</summary>
+		u32 time = 0;
 	};
 
+	/// <summary>
+	/// Runtime payload for a loaded <see cref="resource_type_e::animation"/> clip storing joint channels, events, and duration.
+	/// </summary>
 	struct animation_runtime_t
 	{
 		animation_event_t					  events[MAX_CLIP_EVENTS] = {};
@@ -48,23 +62,35 @@ namespace sfg
 		u32									  position_count		  = 0;
 		u32									  rotation_count		  = 0;
 		u32									  scale_count			  = 0;
-		f32									  duration				  = 0.0f;
+
+		/// <summary>Total clip duration in seconds.</summary>
+		f32 duration = 0.0f;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Reserved loader internals struct for animation clip resources.
+	/// </summary>
 	struct animation_internals_t
 	{
 		u32 reserved = 0;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Loader callbacks for <see cref="resource_type_e::animation"/> assets.
+	/// </summary>
 	class SFG_API animation_loader_t
 	{
 	public:
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('A', 'N', 'I', 'M');
 		static constexpr u32 WIRE_VERSION = 0;
 
+		/// <summary>[Engine Internal] Decompresses and loads a cooked animation clip into a contiguous runtime chunk.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
+
+		/// <summary>[Engine Internal] Releases animation channel memory chunks owned by <paramref name="entry"/>.</summary>
 		static void unload(resource_entry_t& entry, resource_context_t& ctx);
 	};
 
+	/// <summary>[Engine Internal] Static <see cref="resource_type_desc_t"/> descriptor for animation clip resources.</summary>
 	extern SFG_API const resource_type_desc_t animation_resource_desc;
 }

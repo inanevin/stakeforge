@@ -26,19 +26,22 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Per-world global illumination ray-marching, intensity, and fallback ambient/probe parameters.</summary>
 	struct world_gi_settings_t
 	{
-		entity_guid_t environment_probe			   = NULL_ENTITY_GUID;
-		color_t		  ambient_color				   = color_t::white;
-		f32			  diffuse_intensity			   = 1.0f;
-		f32			  specular_intensity		   = 1.0f;
-		f32			  environment_map_intensity	   = 1.0f;
-		f32			  probe_contribution		   = 1.0f;
-		f32			  max_ray_distance			   = 100.0f;
-		f32			  diffuse_ray_pushoff		   = 0.5f;
-		f32			  specular_ray_pushoff		   = 0.5f;
-		f32			  specular_roughness_threshold = 0.9f;
-		bool		  use_separate_ambient		   = false;
-		bool		  enabled					   = false;
+		/// <summary>Optional GUID of a reflection probe entity used as the distant environment map fallback for GI rays.</summary>
+		entity_guid_t environment_probe = NULL_ENTITY_GUID;
+
+		color_t ambient_color				 = color_t::white;
+		f32		diffuse_intensity			 = 1.0f;
+		f32		specular_intensity			 = 1.0f;
+		f32		environment_map_intensity	 = 1.0f;
+		f32		probe_contribution			 = 1.0f;
+		f32		max_ray_distance			 = 100.0f;
+		f32		diffuse_ray_pushoff			 = 0.5f;
+		f32		specular_ray_pushoff		 = 0.5f;
+		f32		specular_roughness_threshold = 0.9f;
+		bool	use_separate_ambient		 = false;
+		bool	enabled						 = false;
 	};
 }

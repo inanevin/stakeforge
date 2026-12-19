@@ -30,6 +30,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Determines when a world UI canvas is composited relative to post-processing.
+	/// </summary>
 	enum class canvas_render_stage_e : u8
 	{
 		before_post_process,
@@ -38,18 +41,28 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(canvas_render_stage_e);
 
+	/// <summary>
+	/// ECS component that hosts a 2D screen-space or 3D world-space UI canvas on an entity.
+	/// </summary>
 	struct component_canvas_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_canvas";
 
-		resource_handle_t	  widget				= NULL_RESOURCE_HANDLE;
-		resource_handle_t	  default_font			= DEFAULT_FONT_ASSET_GUID;
-		resource_handle_t	  default_shader		= DEFAULT_CANVAS_UI_SHADER_ASSET_GUID;
-		resource_handle_t	  text_shader			= DEFAULT_CANVAS_UI_TEXT_SHADER_ASSET_GUID;
-		resource_handle_t	  texture_shader		= DEFAULT_CANVAS_UI_TEXTURE_SHADER_ASSET_GUID;
-		vec2f_t				  canvas_size			= {1000.0f, 600.0f};
-		vec2f_t				  pivot					= {0.5f, 0.5f};
-		f32					  pixels_per_unit		= 500.0f;
+		resource_handle_t widget		 = NULL_RESOURCE_HANDLE;
+		resource_handle_t default_font	 = DEFAULT_FONT_ASSET_GUID;
+		resource_handle_t default_shader = DEFAULT_CANVAS_UI_SHADER_ASSET_GUID;
+		resource_handle_t text_shader	 = DEFAULT_CANVAS_UI_TEXT_SHADER_ASSET_GUID;
+		resource_handle_t texture_shader = DEFAULT_CANVAS_UI_TEXTURE_SHADER_ASSET_GUID;
+
+		/// <summary>Virtual canvas dimensions in UI pixels (used directly for 3D canvases and as layout reference).</summary>
+		vec2f_t canvas_size = {1000.0f, 600.0f};
+
+		/// <summary>Normalized pivot point in <c>[0, 1]</c> used to anchor a 3D canvas around the entity transform.</summary>
+		vec2f_t pivot = {0.5f, 0.5f};
+
+		/// <summary>UI pixels per world unit when <see cref="is_3d"/> is <c>true</c>.</summary>
+		f32 pixels_per_unit = 500.0f;
+
 		f32					  text_pool_budget_mb	= 16.0f / 1024.0f;
 		f32					  vertex_pool_budget_mb = 128.0f / 1024.0f;
 		f32					  index_pool_budget_mb	= 64.0f / 1024.0f;
@@ -63,6 +76,9 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_canvas_t);
 
+	/// <summary>
+	/// Identifies the kind of UI interaction reported in a <see cref="canvas_event_t"/>.
+	/// </summary>
 	enum class canvas_event_type_e : u8
 	{
 		press,
@@ -81,6 +97,9 @@ namespace sfg
 		wheel,
 	};
 
+	/// <summary>
+	/// UI interaction event emitted by a world canvas and dispatched to the game plugin.
+	/// </summary>
 	struct canvas_event_t
 	{
 		vec2f_t				position	= vec2f_t::zero;
@@ -94,7 +113,9 @@ namespace sfg
 		canvas_event_type_e type		= canvas_event_type_e::click;
 		u8					button		= UINT8_MAX;
 		u8					action		= 0;
-		u8					from_nav	= 0;
+
+		/// <summary>Non-zero if the focus change originated from keyboard/gamepad navigation rather than pointer input.</summary>
+		u8 from_nav = 0;
 	};
 
 }

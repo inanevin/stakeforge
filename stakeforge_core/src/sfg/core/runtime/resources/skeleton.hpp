@@ -8,16 +8,25 @@
 
 namespace sfg
 {
+	/// <summary>
+	/// [Engine Internal] Loader callbacks for <see cref="resource_type_e::skeleton"/> assets.
+	/// </summary>
 	class SFG_API skeleton_loader_t
 	{
 	public:
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('S', 'K', 'E', 'L');
 		static constexpr u32 WIRE_VERSION = 0;
 
+		/// <summary>[Engine Internal] Loads cooked skeleton joints, evaluation order, masks, and slots from <paramref name="rfs"/>.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
+
+		/// <summary>[Engine Internal] Releases all skeleton memory chunks owned by <paramref name="entry"/>.</summary>
 		static void unload(resource_entry_t& entry, resource_context_t& ctx);
 	};
 
+	/// <summary>
+	/// Runtime bind-pose and hierarchy record for a single joint inside a <see cref="skeleton_runtime_t"/>.
+	/// </summary>
 	struct skeleton_joint_runtime_t
 	{
 		mat4x3_t		 local		  = mat4x3_t::identity;
@@ -28,6 +37,9 @@ namespace sfg
 		u32				 parent_index = SKELETON_JOINT_NO_PARENT;
 	};
 
+	/// <summary>
+	/// Runtime attachment socket anchored to a joint with a local position and rotation offset.
+	/// </summary>
 	struct skeleton_slot_runtime_t
 	{
 		sid_t			 slot_name_hash	  = NULL_SID;
@@ -37,12 +49,18 @@ namespace sfg
 		u32				 slot_joint_index = SKELETON_JOINT_NO_PARENT;
 	};
 
+	/// <summary>
+	/// Runtime named joint-filter mask inside a <see cref="skeleton_runtime_t"/>.
+	/// </summary>
 	struct skeleton_mask_runtime_t
 	{
 		skeleton_mask_t value	  = {};
 		sid_t			name_hash = NULL_SID;
 	};
 
+	/// <summary>
+	/// Runtime payload for a loaded <see cref="resource_type_e::skeleton"/> asset containing joints, topological evaluation order, masks, and attachment slots.
+	/// </summary>
 	struct skeleton_runtime_t
 	{
 		chunk_handle32_t masks				= {};
@@ -52,16 +70,23 @@ namespace sfg
 		mat4x3_t		 skinning_transform = mat4x3_t::identity;
 		aabb_t			 local_bounds		= {};
 		u32				 root_joint_index	= SKELETON_JOINT_NO_PARENT;
-		u32				 motion_joint_index = SKELETON_JOINT_NO_PARENT;
-		u32				 joint_count		= 0;
-		u32				 mask_count			= 0;
-		u32				 slot_count			= 0;
+
+		/// <summary>Optional joint index used for root-motion extraction, or <see cref="SKELETON_JOINT_NO_PARENT"/> if unset.</summary>
+		u32 motion_joint_index = SKELETON_JOINT_NO_PARENT;
+
+		u32 joint_count = 0;
+		u32 mask_count	= 0;
+		u32 slot_count	= 0;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Reserved loader internals struct for skeleton resources.
+	/// </summary>
 	struct skeleton_internals_t
 	{
 		u32 reserved = 0;
 	};
 
+	/// <summary>[Engine Internal] Static <see cref="resource_type_desc_t"/> descriptor for skeleton resources.</summary>
 	extern SFG_API const resource_type_desc_t skeleton_resource_desc;
 }

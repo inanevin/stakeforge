@@ -36,6 +36,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Surface blending mode controlling whether a material renders in the deferred opaque pass or the sorted forward pass.
+	/// </summary>
 	enum class material_blend_mode_e : u8
 	{
 		opaque,
@@ -49,6 +52,9 @@ namespace sfg
 	class istream_t;
 	class ostream_t;
 
+	/// <summary>
+	/// Authored texture slot binding inside a <see cref="material_def_t"/>.
+	/// </summary>
 	struct material_texture_value_t
 	{
 		string_t			  name		= {};
@@ -57,6 +63,9 @@ namespace sfg
 		shader_texture_type_e type		= shader_texture_type_e::texture2d;
 	};
 
+	/// <summary>
+	/// Authored sampler slot binding inside a <see cref="material_def_t"/>.
+	/// </summary>
 	struct material_sampler_value_t
 	{
 		string_t		  name		= {};
@@ -64,6 +73,9 @@ namespace sfg
 		sid_t			  name_hash = NULL_SID;
 	};
 
+	/// <summary>
+	/// Authored scalar/vector parameter value and editor UI range inside a <see cref="material_def_t"/>.
+	/// </summary>
 	struct material_param_value_t
 	{
 		string_t name	   = {};
@@ -84,6 +96,9 @@ namespace sfg
 		shader_param_hint_e hint = shader_param_hint_e::none;
 	};
 
+	/// <summary>
+	/// Authored material definition describing shader reference, render state flags, and texture/sampler/parameter values.
+	/// </summary>
 	struct SFG_API material_def_t
 	{
 		inplace_vector_t<material_texture_value_t, SFG_MATERIAL_MAX_TEXTURES> textures			= {};
@@ -96,22 +111,45 @@ namespace sfg
 		bool																  double_sided		= false;
 		bool																  use_alpha_cutoff	= false;
 
+		/// <summary>[Engine Internal] Writes this material definition to binary <paramref name="stream"/>.</summary>
 		void serialize(ostream_t& stream) const;
+
+		/// <summary>[Engine Internal] Reads this material definition from binary <paramref name="stream"/>.</summary>
 		void deserialize(istream_t& stream);
 	};
 
 	SFG_DEFINE_TYPE_ID(material_def_t);
 
+	/// <summary>Constructs a default <see cref="material_def_t"/> populated with every texture, sampler, and parameter declared in <paramref name="shader_def"/>.</summary>
 	SFG_API material_def_t material_def_from_shader_def(const shader_data_definition_t& shader_def, resource_handle_t shader);
 
+	/// <summary>[Engine Internal] Serializes <paramref name="value"/> to JSON.</summary>
 	SFG_API void to_json(nlohmann::json& j, const material_texture_value_t& value);
+
+	/// <summary>[Engine Internal] Deserializes <paramref name="value"/> from JSON.</summary>
 	SFG_API void from_json(const nlohmann::json& j, material_texture_value_t& value);
+
+	/// <summary>[Engine Internal] Serializes <paramref name="value"/> to JSON.</summary>
 	SFG_API void to_json(nlohmann::json& j, const material_sampler_value_t& value);
+
+	/// <summary>[Engine Internal] Deserializes <paramref name="value"/> from JSON.</summary>
 	SFG_API void from_json(const nlohmann::json& j, material_sampler_value_t& value);
+
+	/// <summary>[Engine Internal] Serializes <paramref name="value"/> to JSON.</summary>
 	SFG_API void to_json(nlohmann::json& j, const material_param_value_t& value);
+
+	/// <summary>[Engine Internal] Deserializes <paramref name="value"/> from JSON.</summary>
 	SFG_API void from_json(const nlohmann::json& j, material_param_value_t& value);
+
+	/// <summary>[Engine Internal] Serializes <paramref name="value"/> to JSON.</summary>
 	SFG_API void to_json(nlohmann::json& j, material_blend_mode_e value);
+
+	/// <summary>[Engine Internal] Deserializes <paramref name="value"/> from JSON.</summary>
 	SFG_API void from_json(const nlohmann::json& j, material_blend_mode_e& value);
+
+	/// <summary>[Engine Internal] Serializes <paramref name="value"/> to JSON.</summary>
 	SFG_API void to_json(nlohmann::json& j, const material_def_t& value);
+
+	/// <summary>[Engine Internal] Deserializes <paramref name="value"/> from JSON.</summary>
 	SFG_API void from_json(const nlohmann::json& j, material_def_t& value);
 }

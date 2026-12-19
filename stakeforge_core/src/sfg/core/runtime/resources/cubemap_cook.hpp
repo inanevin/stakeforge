@@ -32,6 +32,9 @@ namespace sfg
 	class ostream_t;
 	struct resource_header_t;
 
+	/// <summary>
+	/// Compression encoding stored in a cooked cubemap asset.
+	/// </summary>
 	enum class cubemap_compression_e : u8
 	{
 		block,
@@ -39,22 +42,32 @@ namespace sfg
 		raw,
 	};
 
+	/// <summary>
+	/// Asset cooking options controlling face resolution, compression, and mipmap generation for a cubemap.
+	/// </summary>
 	struct cubemap_cook_config_t
 	{
-		f32					  resolution	   = 512.0f;
+		/// <summary>Per-face width and height in pixels.</summary>
+		f32 resolution = 512.0f;
+
 		cubemap_compression_e compression	   = cubemap_compression_e::block;
 		bool				  generate_mipmaps = true;
 	};
 
+	/// <summary>
+	/// Cooks HDR/equirectangular environment images into 6-face mipmapped binary cubemap resources.
+	/// </summary>
 	class SFG_API cubemap_cooker final
 	{
 	public:
+		/// <summary>Cooks the environment image at <paramref name="full_path"/> using <paramref name="config"/> into <paramref name="out_header"/> and <paramref name="stream"/>.</summary>
 		static bool cook_from_file(const cubemap_cook_config_t& config, const char* full_path, resource_header_t& out_header, ostream_t& stream);
 	};
 
 	SFG_DEFINE_TYPE_ID(cubemap_cook_config_t);
 	SFG_DEFINE_TYPE_ID(cubemap_compression_e);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="cubemap_cook_config_t"/> and <see cref="cubemap_compression_e"/>.</summary>
 	struct cubemap_cook_config_reflection_t
 	{
 		cubemap_cook_config_reflection_t();

@@ -52,6 +52,7 @@ namespace sfg
 
 	struct world_canvas_events_t;
 
+	/// <summary>[Engine Internal] Enumerates the constraint slot indices tracked inside <see cref="component_system_constraints_t"/>.</summary>
 	enum class system_constraint_type_e : u8
 	{
 		fixed,
@@ -67,12 +68,14 @@ namespace sfg
 		count,
 	};
 
+	/// <summary>[Engine Internal] Live Jolt constraint pointer and target entity reference for a single constraint slot.</summary>
 	struct system_constraint_slot_t
 	{
 		JPH::Constraint* constraint	   = nullptr;
 		entity_id_t		 target_entity = NULL_ENTITY_ID;
 	};
 
+	/// <summary>[Engine Internal] Dirty, interpolation-snap, and physics-sync flags on <see cref="component_system_transform_t"/>.</summary>
 	enum system_transform_flags_e : u16
 	{
 		system_transform_flag_dirty				   = 1 << 0,
@@ -80,6 +83,7 @@ namespace sfg
 		system_transform_flag_physics_pose_pending = 1 << 2,
 	};
 
+	/// <summary>[Engine Internal] Cached previous and current world-space transforms maintained by <see cref="world_t"/> for rendering, physics, and interpolation.</summary>
 	struct component_system_transform_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_transform";
@@ -97,6 +101,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_transform_t);
 
+	/// <summary>[Engine Internal] Cached local or world-space bounding box synchronized for culling and picking.</summary>
 	struct component_system_aabb_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_aabb";
@@ -107,6 +112,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_aabb_t);
 
+	/// <summary>[Engine Internal] Runtime skinning bone allocation and root-motion state owned by <see cref="animation_processor_t"/>.</summary>
 	struct component_system_skinned_mesh_renderer_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_skinned_mesh_renderer";
@@ -121,6 +127,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_skinned_mesh_renderer_t);
 
+	/// <summary>[Engine Internal] Live Jolt ragdoll handle and joint pose buffers owned by <see cref="physics_world_t"/>.</summary>
 	struct component_system_ragdoll_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_ragdoll";
@@ -140,6 +147,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_ragdoll_t);
 
+	/// <summary>[Engine Internal] Runtime particle buffer chunk handle and emitter playback counters owned by <see cref="world_particle_simulation_t"/>.</summary>
 	struct component_system_particle_emitter_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_particle_emitter";
@@ -158,6 +166,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_particle_emitter_t);
 
+	/// <summary>[Engine Internal] Resolved GPU texture handle and UV subrect cached for a sprite renderer.</summary>
 	struct component_system_sprite_renderer_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_sprite_renderer";
@@ -170,6 +179,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_sprite_renderer_t);
 
+	/// <summary>[Engine Internal] Runtime playback cursor and scratch pose chunk owned by <see cref="animation_processor_t"/> for single-clip players.</summary>
 	struct component_system_animation_player_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_animation_player";
@@ -185,6 +195,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_animation_player_t);
 
+	/// <summary>[Engine Internal] Runtime animation library handle, pose chunks, and distance-throttling state owned by <see cref="animation_processor_t"/>.</summary>
 	struct component_system_animation_library_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_animation_library";
@@ -202,6 +213,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_animation_library_t);
 
+	/// <summary>[Engine Internal] Resolved bone-socket attachment binding an entity to an animated skeleton joint.</summary>
 	struct component_system_animation_slot_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_animation_slot";
@@ -218,6 +230,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_animation_slot_t);
 
+	/// <summary>[Engine Internal] Live <see cref="audio_voice_handle_t"/> and playback sync state owned by <see cref="world_audio_controller_t"/>.</summary>
 	struct component_system_audio_source_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_audio_source";
@@ -231,6 +244,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_audio_source_t);
 
+	/// <summary>[Engine Internal] Live <see cref="ui::ui_context"/> and event queue owned by <see cref="world_canvas_controller_t"/> for a UI canvas entity.</summary>
 	struct component_system_canvas_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_canvas";
@@ -245,6 +259,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_canvas_t);
 
+	/// <summary>[Engine Internal] Live Jolt rigid body ID or virtual character controller state owned by <see cref="physics_world_t"/>.</summary>
 	struct component_system_physics_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_physics";
@@ -271,6 +286,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_physics_t);
 
+	/// <summary>[Engine Internal] Active Jolt constraint slots attached to an entity, owned by <see cref="physics_world_t"/>.</summary>
 	struct component_system_constraints_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_constraints";
@@ -281,6 +297,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_constraints_t);
 
+	/// <summary>[Engine Internal] Countdown timer state tracking pending entity auto-destruction from <see cref="component_destroyer_t"/>.</summary>
 	struct component_system_destroyer_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_destroyer";
@@ -291,6 +308,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_destroyer_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for system runtime components.</summary>
 	struct system_component_reflection_t
 	{
 		system_component_reflection_t();

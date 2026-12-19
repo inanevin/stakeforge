@@ -30,9 +30,13 @@ namespace sfg
 	class plugin_type_schema_t;
 	struct plugin_type_schema_delta_t;
 
+	/// <summary>
+	/// [Engine Internal] Utilities for migrating world component storage across game plugin hot-reloads.
+	/// </summary>
 	class SFG_API world_component_util_t final
 	{
 	public:
+		/// <summary>[Engine Internal] Migrates plugin-defined component tables in <paramref name="world"/> from <paramref name="previous"/> to <paramref name="current"/> according to <paramref name="delta"/>.</summary>
 		static void apply_plugin_type_schema(world_t& world, const plugin_type_schema_t& previous, const plugin_type_schema_t& current, const plugin_type_schema_delta_t& delta);
 	};
 }

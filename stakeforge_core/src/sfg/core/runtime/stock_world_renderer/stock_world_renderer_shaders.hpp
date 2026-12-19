@@ -29,6 +29,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Identifiers for the built-in pipeline states owned by <see cref="stock_world_renderer_shaders_t"/>.
+	/// </summary>
 	enum class stock_world_renderer_shader_e : u8
 	{
 		deferred_lighting = 0,
@@ -56,6 +59,9 @@ namespace sfg
 		count,
 	};
 
+	/// <summary>
+	/// Owns and indexes the built-in graphics and compute pipeline states used by <see cref="stock_world_renderer_t"/>.
+	/// </summary>
 	class SFG_API stock_world_renderer_shaders_t final
 	{
 	public:
@@ -70,13 +76,17 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Loads and compiles all built-in stock renderer pipeline states.</summary>
 		void init();
+
+		/// <summary>Destroys all loaded stock renderer pipeline states.</summary>
 		void uninit();
 
 		// -----------------------------------------------------------------------------
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Returns the backend pipeline handle for <paramref name="shader"/>.</summary>
 		inline gfx_handle_t get(stock_world_renderer_shader_e shader) const
 		{
 			const u8 index = static_cast<u8>(shader);
@@ -84,6 +94,7 @@ namespace sfg
 			return _shaders[index];
 		}
 
+		/// <summary>Shorthand for <see cref="get"/>.</summary>
 		inline gfx_handle_t operator[](stock_world_renderer_shader_e shader) const
 		{
 			return get(shader);

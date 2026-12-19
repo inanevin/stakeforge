@@ -31,6 +31,9 @@ namespace sfg
 {
 	class world_t;
 
+	/// <summary>
+	/// Static helper queries and per-tick synchronization routines operating on a <see cref="world_t"/>.
+	/// </summary>
 	class SFG_API world_util_t final
 	{
 	public:
@@ -44,10 +47,19 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		static void		   sync_destroyers(world_t& world, f32 dt);
-		static void		   sync_sprite_renderers(world_t& world);
-		static void		   sync_reflection_probes(world_t& world, u64 tick_count);
+		/// <summary>[Engine Internal] Advances <see cref="component_destroyer_t"/> countdowns and destroys expired entities.</summary>
+		static void sync_destroyers(world_t& world, f32 dt);
+
+		/// <summary>[Engine Internal] Synchronizes runtime sprite renderer data with <see cref="component_sprite_renderer_t"/> state.</summary>
+		static void sync_sprite_renderers(world_t& world);
+
+		/// <summary>[Engine Internal] Updates reflection probe capture schedules and dirty flags for the current tick.</summary>
+		static void sync_reflection_probes(world_t& world, u64 tick_count);
+
+		/// <summary>Returns the entity ID of the currently active camera in <paramref name="world"/>, or <see cref="NULL_ENTITY_ID"/> if none is active.</summary>
 		static entity_id_t get_active_camera(const world_t& world);
-		static void		   sync_aabbs(world_t& world);
+
+		/// <summary>[Engine Internal] Recomputes world-space <see cref="component_system_aabb_t"/> bounds for renderable entities.</summary>
+		static void sync_aabbs(world_t& world);
 	};
 }

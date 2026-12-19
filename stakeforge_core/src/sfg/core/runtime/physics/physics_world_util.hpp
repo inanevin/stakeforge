@@ -58,6 +58,7 @@ namespace sfg
 	struct component_swing_twist_constraint_t;
 	struct component_vehicle_constraint_t;
 
+	/// <summary>[Engine Internal] Jolt shape builders, constraint builders, and math/layer conversion helpers used internally by <see cref="physics_world_t"/>.</summary>
 	class SFG_API physics_world_util_t final
 	{
 	public:
@@ -67,29 +68,52 @@ namespace sfg
 		// shapes
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Constructs a Jolt collider shape (primitive, mesh, or compound) for <paramref name="entity"/> scaled by <paramref name="scale"/>.</summary>
 		static JPH::RefConst<JPH::Shape> create_shape(world_t& world, entity_id_t entity, const component_physical_t& physical, const vec3f_t& scale);
 
 		// -----------------------------------------------------------------------------
 		// constraints
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Creates Jolt constraints for all constraint components attached to <paramref name="entity"/>.</summary>
 		static bool create_constraints(world_t& world, JPH::PhysicsSystem& system, entity_id_t entity, component_system_constraints_t& system_constraints);
+
+		/// <summary>[Engine Internal] Removes and releases all Jolt constraints tracked in <paramref name="system_constraints"/>.</summary>
 		static void destroy_constraints(JPH::PhysicsSystem& system, component_system_constraints_t& system_constraints);
+
+		/// <summary>[Engine Internal] Synchronizes live ECS constraint motor/limit properties onto their active Jolt constraints.</summary>
 		static void sync_constraint_properties(world_t& world, JPH::PhysicsSystem& system, entity_id_t entity, const component_system_constraints_t& system_constraints);
 
 		// -----------------------------------------------------------------------------
 		// conversions
 		// -----------------------------------------------------------------------------
 
-		static JPH::Vec3		to_jolt(const vec3f_t& value);
-		static JPH::RVec3		to_jolt_position(const vec3f_t& value);
-		static JPH::Quat		to_jolt(const quat_t& value);
+		/// <summary>[Engine Internal] Converts a Stakeforge <see cref="vec3f_t"/> to a Jolt <c>Vec3</c>.</summary>
+		static JPH::Vec3 to_jolt(const vec3f_t& value);
+
+		/// <summary>[Engine Internal] Converts a Stakeforge world position <see cref="vec3f_t"/> to a Jolt <c>RVec3</c>.</summary>
+		static JPH::RVec3 to_jolt_position(const vec3f_t& value);
+
+		/// <summary>[Engine Internal] Converts a Stakeforge <see cref="quat_t"/> to a Jolt <c>Quat</c>.</summary>
+		static JPH::Quat to_jolt(const quat_t& value);
+
+		/// <summary>[Engine Internal] Converts a Stakeforge <see cref="physics_motion_type_e"/> to a Jolt <c>EMotionType</c>.</summary>
 		static JPH::EMotionType to_jolt(physics_motion_type_e motion_type);
-		static vec3f_t			from_jolt(JPH::Vec3Arg value);
-		static quat_t			from_jolt(JPH::QuatArg value);
+
+		/// <summary>[Engine Internal] Converts a Jolt <c>Vec3</c> back to a Stakeforge <see cref="vec3f_t"/>.</summary>
+		static vec3f_t from_jolt(JPH::Vec3Arg value);
+
+		/// <summary>[Engine Internal] Converts a Jolt <c>Quat</c> back to a Stakeforge <see cref="quat_t"/>.</summary>
+		static quat_t from_jolt(JPH::QuatArg value);
+
+		/// <summary>[Engine Internal] Encodes a project collision layer index and motion type into a Jolt <c>ObjectLayer</c>.</summary>
 		static JPH::ObjectLayer make_object_layer(u8 project_layer, physics_motion_type_e motion_type);
-		static u8				get_project_layer(JPH::ObjectLayer layer);
-		static bool				is_moving_layer(JPH::ObjectLayer layer);
+
+		/// <summary>[Engine Internal] Extracts the project collision layer index from a Jolt <c>ObjectLayer</c>.</summary>
+		static u8 get_project_layer(JPH::ObjectLayer layer);
+
+		/// <summary>[Engine Internal] Returns true if <paramref name="layer"/> encodes a moving (dynamic or kinematic) broad-phase layer.</summary>
+		static bool is_moving_layer(JPH::ObjectLayer layer);
 
 	private:
 		struct constraint_create_context_t

@@ -32,9 +32,13 @@ namespace sfg
 	struct resource_header_t;
 	class ostream_t;
 
+	/// <summary>
+	/// Cooks an authored <see cref="data_table_def_t"/> into a sorted binary lookup table and string blob.
+	/// </summary>
 	class SFG_API data_table_cooker final
 	{
 	public:
+		/// <summary>Cooks <paramref name="def"/> into <paramref name="out_header"/> and binary payload <paramref name="stream"/>.</summary>
 		static bool cook_from_def(const data_table_def_t& def, resource_header_t& out_header, ostream_t& stream);
 	};
 }

@@ -32,6 +32,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Authored static submesh primitive containing unpacked <see cref="vertex_static_t"/> geometry and triangle indices.
+	/// </summary>
 	struct primitive_static_def_t
 	{
 		vector_t<vertex_static_t> vertices		 = {};
@@ -39,6 +42,9 @@ namespace sfg
 		u32						  material_index = UINT32_MAX;
 	};
 
+	/// <summary>
+	/// Authored skinned submesh primitive containing unpacked <see cref="vertex_skinned_t"/> geometry and triangle indices.
+	/// </summary>
 	struct primitive_skinned_def_t
 	{
 		vector_t<vertex_skinned_t> vertices		  = {};
@@ -46,6 +52,9 @@ namespace sfg
 		u32						   material_index = UINT32_MAX;
 	};
 
+	/// <summary>
+	/// Authored CPU mesh definition consumed by <see cref="mesh_cooker"/> to produce a cooked GPU mesh resource.
+	/// </summary>
 	struct mesh_def_t
 	{
 		aabb_t							  local_bounds		 = {};
@@ -59,16 +68,19 @@ namespace sfg
 	SFG_DEFINE_TYPE_ID(primitive_skinned_def_t);
 	SFG_DEFINE_TYPE_ID(mesh_def_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="primitive_static_def_t"/>.</summary>
 	struct primitive_static_def_reflection_t
 	{
 		primitive_static_def_reflection_t();
 	};
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="primitive_skinned_def_t"/>.</summary>
 	struct primitive_skinned_def_reflection_t
 	{
 		primitive_skinned_def_reflection_t();
 	};
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="mesh_def_t"/>.</summary>
 	struct mesh_def_reflection_t
 	{
 		mesh_def_reflection_t();

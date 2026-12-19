@@ -27,11 +27,19 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-#define MAX_ANIMATION_LIBRARY_LAYERS	  6
-#define MAX_ANIMATION_LIBRARY_STATE_CLIPS 8
-#define MAX_CLIP_EVENTS					  8
-#define ANIMATION_TICKS_PER_SECOND		  1000.0f
+	/// <summary>Maximum number of concurrent animation layers supported by an animation library.</summary>
+#define MAX_ANIMATION_LIBRARY_LAYERS 6
 
+	/// <summary>Maximum number of clips contained in a single animation library state.</summary>
+#define MAX_ANIMATION_LIBRARY_STATE_CLIPS 8
+
+	/// <summary>Maximum number of notify events attached to an animation clip.</summary>
+#define MAX_CLIP_EVENTS 8
+
+	/// <summary>Fixed internal animation sampling resolution in ticks per second.</summary>
+#define ANIMATION_TICKS_PER_SECOND 1000.0f
+
+	/// <summary>Blend-space dimensionality used to mix clips within an animation state.</summary>
 	enum class animation_library_blend_type_e : u8
 	{
 		no_blend,
@@ -39,6 +47,7 @@ namespace sfg
 		blend_2d,
 	};
 
+	/// <summary>Local TRS (translation, rotation, scale) pose of a single skeleton bone prior to matrix recomposition.</summary>
 	struct decomposed_bone_t
 	{
 		vec3f_t position = vec3f_t::zero;

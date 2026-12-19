@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Resolution scale factor used for screen-space Brixelizer global illumination tracing.</summary>
 	enum class gi_resolution_e : u8
 	{
 		native,
@@ -34,11 +35,13 @@ namespace sfg
 		count,
 	};
 
+	/// <summary>Project-wide FidelityFX Brixelizer global illumination voxel-cascade and memory settings.</summary>
 	struct brixelizer_gi_settings_t
 	{
 		static inline constexpr u8 MAX_CASCADES = 8;
 
-		f32				voxel_size				= 0.125f; // world units at the finest cascade; doubles at each level
+		/// <summary>Voxel edge length in world units at the finest cascade (doubles at each subsequent cascade level).</summary>
+		f32				voxel_size				= 0.125f;
 		u32				max_bricks_per_bake		= 4096;
 		u32				max_triangle_references = 4u << 20;
 		u32				triangle_swap_size_mb	= 32;
@@ -48,6 +51,7 @@ namespace sfg
 		bool operator==(const brixelizer_gi_settings_t& other) const = default;
 	};
 
+	/// <summary>Top-level project rendering settings container.</summary>
 	struct rendering_project_settings_t
 	{
 		brixelizer_gi_settings_t gi = {};

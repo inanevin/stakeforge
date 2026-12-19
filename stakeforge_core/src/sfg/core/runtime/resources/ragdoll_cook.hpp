@@ -31,9 +31,13 @@ namespace sfg
 	class ostream_t;
 	struct ragdoll_def_t;
 
+	/// <summary>
+	/// Cooks an authored <see cref="ragdoll_def_t"/> into a binary ragdoll resource.
+	/// </summary>
 	class SFG_API ragdoll_cooker
 	{
 	public:
+		/// <summary>Cooks <paramref name="def"/> into <paramref name="out_header"/> and binary payload <paramref name="stream"/>.</summary>
 		static bool cook_from_def(const ragdoll_def_t& def, resource_header_t& out_header, ostream_t& stream);
 	};
 }

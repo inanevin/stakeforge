@@ -36,13 +36,21 @@ namespace sfg
 	class resource_manager_t;
 	struct resource_entry_t;
 
+	/// <summary>
+	/// Snapshot of background texture streaming queue progress (useful for loading screens and diagnostics).
+	/// </summary>
 	struct texture_stream_progress_t
 	{
+		/// <summary>Timestamp (in microseconds) when the current batch of streaming requests started.</summary>
 		i64 started_us = 0;
-		u32 requested  = 0;
-		u32 completed  = 0;
+
+		u32 requested = 0;
+		u32 completed = 0;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Decoded texture header and mip buffers produced by the streaming worker thread.
+	/// </summary>
 	struct texture_stream_result_t
 	{
 		sid_t			 hash							  = 0;
@@ -52,6 +60,9 @@ namespace sfg
 		bool			 success						  = false;
 	};
 
+	/// <summary>
+	/// Background worker thread that asynchronously reads and decodes streamed texture mips for <see cref="resource_manager_t"/>.
+	/// </summary>
 	class SFG_API texture_streamer_t final
 	{
 	public:
@@ -60,13 +71,25 @@ namespace sfg
 		texture_streamer_t(const texture_streamer_t&)			 = delete;
 		texture_streamer_t& operator=(const texture_streamer_t&) = delete;
 
-		void						   init(resource_file_system_t& resource_file_system);
-		void						   uninit();
-		void						   enqueue(resource_entry_t& entry, size_t payload_offset);
-		void						   flush_completed(resource_manager_t& resource_manager);
-		static texture_stream_result_t load_result(sid_t hash, u64 fingerprint, resource_file_system_t& rfs, size_t payload_offset);
-		static void					   release_result(texture_stream_result_t& result);
+		/// <summary>[Engine Internal] Binds <paramref name="resource_file_system"/> and spawns the texture streaming worker thread.</summary>
+		void init(resource_file_system_t& resource_file_system);
 
+		/// <summary>[Engine Internal] Stops and joins the worker thread and releases any unclaimed stream results.</summary>
+		void uninit();
+
+		/// <summary>[Engine Internal] Queues <paramref name="entry"/> for asynchronous mip loading from <paramref name="payload_offset"/>.</summary>
+		void enqueue(resource_entry_t& entry, size_t payload_offset);
+
+		/// <summary>[Engine Internal] Drains completed worker results on the main thread and promotes matching textures to resident GPU storage.</summary>
+		void flush_completed(resource_manager_t& resource_manager);
+
+		/// <summary>[Engine Internal] Synchronously reads and decodes all mip levels for <paramref name="hash"/> from <paramref name="rfs"/>.</summary>
+		static texture_stream_result_t load_result(sid_t hash, u64 fingerprint, resource_file_system_t& rfs, size_t payload_offset);
+
+		/// <summary>[Engine Internal] Frees CPU mip buffers owned by <paramref name="result"/>.</summary>
+		static void release_result(texture_stream_result_t& result);
+
+		/// <summary>Returns the current background streaming progress counters.</summary>
 		inline texture_stream_progress_t get_progress() const
 		{
 			return _progress;

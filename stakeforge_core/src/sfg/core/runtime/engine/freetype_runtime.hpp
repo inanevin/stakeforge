@@ -5,11 +5,17 @@
 
 namespace sfg
 {
+	/// <summary>[Engine Internal] Process-wide FreeType library lifecycle wrapper managed by <see cref="engine_runtime_t"/>.</summary>
 	class SFG_API freetype_runtime_t
 	{
 	public:
-		static bool	 init();
-		static void	 uninit();
+		/// <summary>[Engine Internal] Initializes the FreeType library instance and default LCD filter. Asserts not already initialized.</summary>
+		static bool init();
+
+		/// <summary>[Engine Internal] Releases the FreeType library instance. Asserts currently initialized.</summary>
+		static void uninit();
+
+		/// <summary>[Engine Internal] Returns the opaque <c>FT_Library</c> handle. Asserts currently initialized.</summary>
 		static void* get_library();
 
 	private:

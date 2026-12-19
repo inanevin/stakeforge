@@ -44,18 +44,23 @@ namespace sfg
 	struct component_system_skinned_mesh_renderer_t;
 	struct component_system_animation_slot_t;
 
-	// tags
+	/// <summary>[Engine Internal] Type tag distinguishing <see cref="animator_state_handle_t"/> from other pool handles.</summary>
 	struct animator_state_tag_t
 	{
 	};
 
+	/// <summary>[Engine Internal] Type tag distinguishing <see cref="animator_library_handle_t"/> from other pool handles.</summary>
 	struct animator_library_tag_t
 	{
 	};
 
-	typedef pool_handle_t<u32, animator_state_tag_t>   animator_state_handle_t;
+	/// <summary>Opaque generational handle referencing a runtime animation state inside <see cref="animation_processor_t"/>.</summary>
+	typedef pool_handle_t<u32, animator_state_tag_t> animator_state_handle_t;
+
+	/// <summary>Opaque generational handle referencing a runtime animation library instance inside <see cref="animation_processor_t"/>.</summary>
 	typedef pool_handle_t<u32, animator_library_tag_t> animator_library_handle_t;
 
+	/// <summary>[Engine Internal] Runtime playback state for a single clip entry inside an <see cref="animator_state_t"/>.</summary>
 	struct animator_clip_t
 	{
 		resource_handle_t clip_handle	 = NULL_RESOURCE_HANDLE;
@@ -65,6 +70,7 @@ namespace sfg
 		u32				  last_sample	 = UINT32_MAX;
 	};
 
+	/// <summary>[Engine Internal] Active cross-fade transition state between animation states on a layer.</summary>
 	struct animator_state_switch_t
 	{
 		animator_state_handle_t target_state = {};
@@ -73,6 +79,7 @@ namespace sfg
 		bool					active		 = false;
 	};
 
+	/// <summary>[Engine Internal] Runtime state node holding blend-space clips, Delaunay triangulation handle, and current normalized phase.</summary>
 	struct animator_state_t
 	{
 		animator_clip_t				   clips[MAX_ANIMATION_LIBRARY_STATE_CLIPS];
@@ -88,12 +95,14 @@ namespace sfg
 		bool						   loop					= false;
 	};
 
+	/// <summary>[Engine Internal] Scratch pose buffer holding skinning matrices and their bone write mask.</summary>
 	struct animator_pose_t
 	{
 		mat4x3_t		bone[MAX_SKELETON_BONES];
 		skeleton_mask_t write_mask = {};
 	};
 
+	/// <summary>[Engine Internal] Runtime animation layer holding its bone mask, active state, transition switch, and blend weight.</summary>
 	struct animator_layer_t
 	{
 		animator_state_switch_t current_switch = {};
@@ -105,6 +114,7 @@ namespace sfg
 		f32						weight		   = 0.0f;
 	};
 
+	/// <summary>[Engine Internal] Runtime animation library instance bound to a skeleton and up to 6 blend layers.</summary>
 	struct animator_library_t
 	{
 		resource_handle_t skeleton_handle = NULL_RESOURCE_HANDLE;
@@ -112,6 +122,9 @@ namespace sfg
 		u32				  layer_count	  = 0;
 	};
 
+	/// <summary>
+	/// Evaluates skeletal animation players, layered blend-space state machines, skinning matrices, notify events, and bone-slot attachments for a <see cref="world_t"/>.
+	/// </summary>
 	class SFG_API animation_processor_t final
 	{
 	public:
@@ -124,26 +137,53 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Binds this processor to <paramref name="world"/>, registers resource reload listening, and initializes bone/aux chunk allocators.</summary>
 		void init(world_t& world, size_t animation_processor_page_size);
+
+		/// <summary>[Engine Internal] Releases all pools, chunk allocators, and reload listener registrations.</summary>
 		void uninit();
+
+		/// <summary>[Engine Internal] Resets all allocated runtime libraries, states, and bone pose buffers without tearing down allocators.</summary>
 		void clear();
 
 		// -----------------------------------------------------------------------------
 		// impl
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Advances animation library state machines and single-clip players by <paramref name="dt"/> seconds and dispatches animation events.</summary>
 		void tick(f32 dt);
+
+		/// <summary>[Engine Internal] Computes final GPU skinning matrices for all skinned mesh renderers (integrating active ragdolls when present).</summary>
 		void calculate_skinning_matrices(f32 dt);
+
+		/// <summary>Resets the skinned mesh renderer on <paramref name="entity"/> back to its skeleton's bind pose.</summary>
 		void reset_skinning_pose(entity_id_t entity);
+
+		/// <summary>[Engine Internal] Detaches any slot attachments and frees animation allocations associated with <paramref name="id"/>.</summary>
 		void destroy_entity(entity_id_t id);
+
+		/// <summary>
+		/// Attaches <paramref name="attached_entity"/> to the named skeleton socket/slot <paramref name="slot_name"/> on <paramref name="animated_entity"/>.
+		/// Returns false if <paramref name="animated_entity"/> has no animation library/player or the slot cannot be resolved.
+		/// </summary>
 		bool attach_entity_to_slot(entity_id_t animated_entity, sid_t slot_name, entity_id_t attached_entity);
+
+		/// <summary>Detaches <paramref name="attached_entity"/> from any skeleton slot it is currently following.</summary>
 		void detach_entity_from_slot(entity_id_t attached_entity);
+
+		/// <summary>[Engine Internal] Updates world transforms of all slot-attached entities from their parent animated skeletons.</summary>
 		void sync_slot_attachments();
 
-		void					switch_layer_state(animator_library_handle_t library, u32 layer_index, animator_state_handle_t state, f32 transition_duration);
+		/// <summary>Transitions <paramref name="layer_index"/> of <paramref name="library"/> to <paramref name="state"/> over <paramref name="transition_duration"/> seconds (0 switches immediately).</summary>
+		void switch_layer_state(animator_library_handle_t library, u32 layer_index, animator_state_handle_t state, f32 transition_duration);
+
+		/// <summary>Searches <paramref name="library"/> for a state matching <paramref name="name_hash"/> (restricted to <paramref name="layer"/> if not <c>UINT32_MAX</c>). Returns null handle if not found.</summary>
 		animator_state_handle_t find_state_handle(animator_library_handle_t library, sid_t name_hash, u32 layer = UINT32_MAX);
+
+		/// <summary>Sets the blend weight of <paramref name="layer_index"/> in <paramref name="library"/> (typically [0, 1]). Returns false if <paramref name="layer_index"/> is out of bounds.</summary>
 		bool set_layer_weight(animator_library_handle_t library, u32 layer_index, f32 weight);
 
+		/// <summary>Sets the 1D (X) or 2D (X, Y) blend-space parameter value evaluated by <paramref name="state"/>.</summary>
 		inline void set_state_blend_value(animator_state_handle_t state, const vec2f_t& value)
 		{
 			_states.get(state).blend_position_value = value;
@@ -153,6 +193,7 @@ namespace sfg
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Returns the state handle at <paramref name="state_index"/> on <paramref name="layer_index"/> of <paramref name="library"/>. Asserts valid indices.</summary>
 		inline animator_state_handle_t get_state_handle(animator_library_handle_t library, u32 layer_index, u32 state_index) const
 		{
 			const animator_library_t& animation = _libraries.get(library);
@@ -166,6 +207,7 @@ namespace sfg
 			return _aux.get<animator_state_handle_t>(layer.state_handles)[state_index];
 		}
 
+		/// <summary>Returns a read-only view of the computed skinning matrices stored in bone chunk <paramref name="handle"/>.</summary>
 		inline span_t<const mat4x3_t> get_skinning_matrices(chunk_handle32_t handle) const
 		{
 			return {

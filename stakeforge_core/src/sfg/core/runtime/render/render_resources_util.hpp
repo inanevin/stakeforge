@@ -33,9 +33,19 @@ namespace sfg
 	class render_resources_t;
 	struct vec2u16_t;
 
+	/// <summary>Helper routines for creating and uploading common GPU textures through <see cref="render_resources_t"/>.</summary>
 	struct SFG_API render_resources_util_t
 	{
+		/// <summary>
+		/// Creates a 2D single-mip sampled texture and staging buffer, copies <paramref name="pixels"/> into an owned upload buffer, and enqueues an upload transitioning the texture to <c>resource_state_ps_resource</c>.
+		/// Caller owns both the returned texture handle and <paramref name="out_staging"/> and must release them via <see cref="render_resources_t"/>.
+		/// </summary>
 		static render_resource_handle_t create_uploaded_texture(render_resources_t& resources, format_e format, vec2u16_t size, const u8* pixels, const char* name, render_resource_handle_t& out_staging);
+
+		/// <summary>
+		/// Generates a 128x128 RG16F split-sum GGX BRDF integration lookup texture on the CPU and enqueues its GPU upload.
+		/// Caller owns both the returned texture handle and <paramref name="out_staging"/>.
+		/// </summary>
 		static render_resource_handle_t create_brdf_lut(render_resources_t& resources, render_resource_handle_t& out_staging);
 	};
 }

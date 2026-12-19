@@ -36,6 +36,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Authored translation or scale keyframe track targeting a single joint index.
+	/// </summary>
 	struct animation_channel_v3_def_t
 	{
 		vector_t<animation_keyframe_v3_t>		 keyframes		  = {};
@@ -44,6 +47,9 @@ namespace sfg
 		i32										 node_index		  = -1;
 	};
 
+	/// <summary>
+	/// Authored quaternion rotation keyframe track targeting a single joint index.
+	/// </summary>
 	struct animation_channel_q_def_t
 	{
 		vector_t<animation_keyframe_q_t>		keyframes		 = {};
@@ -52,12 +58,20 @@ namespace sfg
 		i32										node_index		 = -1;
 	};
 
+	/// <summary>
+	/// Authored animation event marker placed on a clip timeline.
+	/// </summary>
 	struct SFG_API animation_event_def_t
 	{
 		char name[256] = {};
-		f32	 time	   = 0.0f;
+
+		/// <summary>Trigger time in seconds from the start of the clip.</summary>
+		f32 time = 0.0f;
 	};
 
+	/// <summary>
+	/// Authored skeletal animation clip definition cooked into an <see cref="animation_runtime_t"/>.
+	/// </summary>
 	struct SFG_API animation_def_t
 	{
 		vector_t<animation_channel_v3_def_t> position_channels		 = {};
@@ -69,7 +83,9 @@ namespace sfg
 		resource_handle_t					 preview_mesh			 = NULL_RESOURCE_HANDLE;
 		resource_handle_t					 preview_skeleton		 = NULL_RESOURCE_HANDLE;
 		sid_t								 name_hash				 = NULL_SID;
-		f32									 duration				 = 0.0f;
+
+		/// <summary>Total clip duration in seconds.</summary>
+		f32 duration = 0.0f;
 	};
 
 	SFG_DEFINE_TYPE_ID(animation_channel_v3_def_t);
@@ -77,21 +93,25 @@ namespace sfg
 	SFG_DEFINE_TYPE_ID(animation_def_t);
 	SFG_DEFINE_TYPE_ID(animation_event_def_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="animation_channel_v3_def_t"/>.</summary>
 	struct animation_channel_v3_def_reflection_t
 	{
 		animation_channel_v3_def_reflection_t();
 	};
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="animation_channel_q_def_t"/>.</summary>
 	struct animation_channel_q_def_reflection_t
 	{
 		animation_channel_q_def_reflection_t();
 	};
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="animation_event_def_t"/>.</summary>
 	struct animation_event_def_reflection_t
 	{
 		animation_event_def_reflection_t();
 	};
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="animation_def_t"/>.</summary>
 	struct animation_def_reflection_t
 	{
 		animation_def_reflection_t();

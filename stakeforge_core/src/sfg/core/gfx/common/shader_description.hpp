@@ -186,14 +186,19 @@ namespace sfg
 
 		/// <summary>HLSL semantic name (e.g., "POSITION", "NORMAL", "TEXCOORD").</summary>
 		char name[MAX_NAME] = {"TEXCOORD"};
+
 		/// <summary>Vertex buffer input slot index.</summary>
 		u8 location = 0;
+
 		/// <summary>HLSL semantic index (e.g., 0 for TEXCOORD0, 1 for TEXCOORD1).</summary>
 		u8 index = 0;
+
 		/// <summary>Byte offset from the start of the vertex struct.</summary>
 		size_t offset = 0;
+
 		/// <summary>Attribute size in bytes.</summary>
-		size_t	 size	= 0;
+		size_t size = 0;
+
 		format_e format = format_e::undefined;
 
 		/// <summary>Copies <paramref name="name"/> into <see cref="name"/>. Asserts non-null and length &lt; <see cref="MAX_NAME"/>.</summary>

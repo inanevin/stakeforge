@@ -33,6 +33,7 @@ namespace sfg::ui
 	struct vg_draw_batch_t;
 	struct ui_canvas_data_t;
 
+	/// <summary>Optional world-space 3D UI canvas buffer data and view/entity bindless indices passed to <see cref="ui_renderer_t"/>.</summary>
 	struct ui_world_render_data_t
 	{
 		const ui_canvas_data_t* canvas_data		  = nullptr;
@@ -41,6 +42,7 @@ namespace sfg::ui
 		gpu_index_t				entity_index	  = NULL_GPU_INDEX;
 	};
 
+	/// <summary>Per-frame GPU buffer capacity settings passed to <see cref="ui_renderer_t::init"/>.</summary>
 	struct ui_renderer_config_t
 	{
 		u32 vertex_buffer_max_bytes = 1u << 20;
@@ -48,6 +50,10 @@ namespace sfg::ui
 		u32 world_canvas_max		= 0;
 	};
 
+	/// <summary>
+	/// Render-thread GPU uploader and batch drawer for <see cref="vg_draw_snapshot_t"/> payloads (both 2D screen-space and 3D world-space UI).
+	/// Callers must call <see cref="uninit"/> before destruction once GPU work using its buffers has completed.
+	/// </summary>
 	class SFG_API ui_renderer_t final
 	{
 	public:
@@ -60,10 +66,20 @@ namespace sfg::ui
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Allocates per-frame mapped vertex, index, projection, parameter, and optional world-canvas GPU buffers.</summary>
 		void init(const ui_renderer_config_t& cfg = {});
+
+		/// <summary>Destroys all per-frame GPU buffers owned by this renderer.</summary>
 		void uninit();
+
+		/// <summary>Convenience wrapper that calls <see cref="upload"/> and immediately records <see cref="draw"/> for all batches in <paramref name="snap"/> onto <paramref name="cmd"/>.</summary>
 		void render(gfx_handle_t cmd, const vg_draw_snapshot_t* snap, u8 frame_index, vec2u16_t fb_size, const ui_world_render_data_t& world_data = {});
+
+		/// <summary>Uploads vertices, indices, orthographic projection, draw parameters, and optional world-canvas data from <paramref name="snap"/> into the <paramref name="frame_index"/> GPU slot.</summary>
+		/// <returns>True if non-empty draw data was uploaded and is ready to draw.</returns>
 		bool upload(const vg_draw_snapshot_t& snap, u8 frame_index, vec2u16_t fb_size, const ui_world_render_data_t& world_data = {});
+
+		/// <summary>Records indexed draw calls for <paramref name="batches"/> onto <paramref name="cmd"/> using the buffers populated by <see cref="upload"/> for <paramref name="frame_index"/>.</summary>
 		void draw(gfx_handle_t cmd, const vg_draw_batch_t* batches, u32 batch_count, u8 frame_index, vec2u16_t fb_size, const ui_world_render_data_t& world_data = {});
 
 	private:

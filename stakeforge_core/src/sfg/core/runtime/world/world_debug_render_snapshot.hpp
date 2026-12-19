@@ -34,6 +34,9 @@ namespace sfg
 {
 	struct world_debug_draw_config_t;
 
+	/// <summary>
+	/// [Engine Internal] Bitmask flags controlling how a debug billboard texture is sampled and depth-tested.
+	/// </summary>
 	enum world_debug_texture_flags_e : u32
 	{
 		world_debug_texture_flag_none		   = 0,
@@ -41,6 +44,9 @@ namespace sfg
 		world_debug_texture_flag_linear_sample = 1 << 1,
 	};
 
+	/// <summary>
+	/// [Engine Internal] Render-thread entry for a single world-anchored debug billboard texture.
+	/// </summary>
 	struct world_debug_texture_t
 	{
 		vec4f_t					 color		   = vec4f_t::zero;
@@ -51,6 +57,9 @@ namespace sfg
 		u32						 flags		   = world_debug_texture_flag_none;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Render-thread snapshot of all debug lines, triangles, text, and billboard textures for a frame.
+	/// </summary>
 	struct world_debug_render_snapshot_t
 	{
 		fixed_vector_t<vertex_debug_line_t>		line_vertices	  = {};
@@ -61,7 +70,10 @@ namespace sfg
 		fixed_vector_t<primitive_index>			text_indices	  = {};
 		fixed_vector_t<world_debug_texture_t>	textures		  = {};
 
+		/// <summary>[Engine Internal] Allocates snapshot buffers according to <paramref name="config"/>.</summary>
 		void init(const world_debug_draw_config_t& config);
+
+		/// <summary>[Engine Internal] Releases all snapshot buffers.</summary>
 		void uninit();
 	};
 }

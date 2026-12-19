@@ -42,6 +42,9 @@ namespace sfg
 		class ui_context;
 	}
 
+	/// <summary>
+	/// Manages 2D/3D UI canvases, widget instantiation, UI input routing, and render snapshot generation for a <see cref="world_t"/>.
+	/// </summary>
 	class SFG_API world_canvas_controller_t final
 	{
 	public:
@@ -54,41 +57,73 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Binds this controller to <paramref name="world"/>.</summary>
 		void init(world_t& world);
+
+		/// <summary>[Engine Internal] Destroys all canvas runtimes and detaches from the world.</summary>
 		void uninit();
+
+		/// <summary>[Engine Internal] Destroys all active canvas UI contexts and system components.</summary>
 		void clear();
+
+		/// <summary>[Engine Internal] Clears spawned widget trees from all canvases while keeping canvas contexts alive.</summary>
 		void clear_widgets();
+
+		/// <summary>[Engine Internal] Destroys any UI canvas runtime owned by <paramref name="entity"/>.</summary>
 		void destroy_entity(entity_id_t entity);
+
+		/// <summary>[Engine Internal] Synchronizes canvas runtimes with current <see cref="component_canvas_t"/> components.</summary>
 		void sync_create_destroy_canvases();
+
+		/// <summary>[Engine Internal] Updates layout, animations, and draw buffers for all active canvases.</summary>
+		/// <param name="dt_seconds">Elapsed frame time in seconds.</param>
 		void tick(f32 dt_seconds);
 
 		// -----------------------------------------------------------------------------
 		// rendering
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Exports all canvas draw batches and geometry into <paramref name="snapshot"/> for the renderer.</summary>
 		void write_render_snapshot(world_canvas_render_snapshot_t& snapshot) const;
 
 		// -----------------------------------------------------------------------------
 		// input
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Routes a keyboard event to the focused canvas.</summary>
+		/// <returns><c>true</c> if a UI canvas consumed the event.</returns>
 		bool key_event(u16 key, u16 scan_code, u8 action);
+
+		/// <summary>[Engine Internal] Routes a mouse button event at viewport position <paramref name="position"/> to interactive canvases.</summary>
+		/// <returns><c>true</c> if a UI canvas consumed the event.</returns>
 		bool mouse_button_event(u8 button, u8 action, const vec2f_t& position);
+
+		/// <summary>[Engine Internal] Routes a pointer move event at viewport position <paramref name="position"/> to interactive canvases.</summary>
+		/// <returns><c>true</c> if a UI canvas consumed the event.</returns>
 		bool mouse_move_event(const vec2f_t& position);
+
+		/// <summary>[Engine Internal] Routes a mouse wheel scroll event at viewport position <paramref name="position"/>.</summary>
+		/// <returns><c>true</c> if a UI canvas consumed the event.</returns>
 		bool mouse_wheel_event(const vec2f_t& position, f32 delta);
+
+		/// <summary>Returns <c>true</c> if any canvas currently holds active keyboard focus (for example, a text input widget).</summary>
 		bool is_keyboard_focus_active() const;
+
+		/// <summary>[Engine Internal] Dispatches queued <see cref="canvas_event_t"/> notifications to the active game plugin.</summary>
 		void dispatch_events();
 
 		// -----------------------------------------------------------------------------
 		// widgets
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Rebuilds all canvas instances that reference <paramref name="widget_asset"/> (useful after hot-reloading a widget asset).</summary>
 		void respawn_widget(resource_handle_t widget_asset);
 
 		// -----------------------------------------------------------------------------
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Returns the runtime <see cref="ui::ui_context"/> for <paramref name="canvas"/>, or <c>nullptr</c> if the entity has no active canvas.</summary>
 		ui::ui_context* get_ui_context(entity_id_t canvas);
 
 	private:

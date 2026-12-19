@@ -26,6 +26,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Per-frame capacity budgets for <see cref="world_debug_draw_t"/> geometry, text, and texture commands.
+	/// </summary>
+	/// <remarks>Setting a vertex/index pair (or all text budgets) to <c>0</c> disables that primitive category.</remarks>
 	struct world_debug_draw_config_t
 	{
 		u32 line_vertex_max_count	  = 0;

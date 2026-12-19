@@ -30,6 +30,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Runtime node record inside a loaded <see cref="widget_runtime_t"/> storing layout, paint, text style, state colors, and tree links.
+	/// </summary>
 	struct widget_node_runtime_t
 	{
 		sid_t				guid							= NULL_SID;
@@ -54,6 +57,9 @@ namespace sfg
 		u8					state_flags						= 0;
 	};
 
+	/// <summary>
+	/// Runtime payload for a loaded <see cref="resource_type_e::widget"/> asset representing an authored UI widget tree.
+	/// </summary>
 	struct SFG_API widget_runtime_t
 	{
 		const widget_node_runtime_t* nodes			  = nullptr;
@@ -63,26 +69,43 @@ namespace sfg
 		u32							 node_count		  = 0;
 		u32							 string_blob_size = 0;
 
+		/// <summary>Finds a node by its <paramref name="guid"/>, or returns <c>nullptr</c> if absent.</summary>
 		const widget_node_runtime_t* find_node(sid_t guid) const;
+
+		/// <summary>Finds the first node whose name matches <paramref name="name"/>, or returns <c>nullptr</c> if absent.</summary>
 		const widget_node_runtime_t* find_node_by_name(const char* name) const;
-		sid_t						 get_first_root_guid() const;
-		const char*					 get_node_text(const widget_node_runtime_t& node) const;
+
+		/// <summary>Returns the GUID of the first root-level node (parent == <see cref="NULL_SID"/>), or <see cref="NULL_SID"/> if empty.</summary>
+		sid_t get_first_root_guid() const;
+
+		/// <summary>Returns the null-terminated text label stored in <see cref="string_blob"/> for <paramref name="node"/> (empty string if none).</summary>
+		const char* get_node_text(const widget_node_runtime_t& node) const;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Reserved loader internals struct for widget resources.
+	/// </summary>
 	struct widget_internals_t
 	{
 		u32 reserved = 0;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Loader callbacks for <see cref="resource_type_e::widget"/> assets.
+	/// </summary>
 	class SFG_API widget_loader_t final
 	{
 	public:
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('W', 'D', 'G', 'T');
 		static constexpr u32 WIRE_VERSION = 0;
 
+		/// <summary>[Engine Internal] Loads cooked widget nodes and string blob from <paramref name="rfs"/> into <paramref name="entry"/>.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
+
+		/// <summary>[Engine Internal] Releases node and string-blob memory chunks owned by <paramref name="entry"/>.</summary>
 		static void unload(resource_entry_t& entry, resource_context_t& ctx);
 	};
 
+	/// <summary>[Engine Internal] Static <see cref="resource_type_desc_t"/> descriptor for widget resources.</summary>
 	extern SFG_API const resource_type_desc_t widget_resource_desc;
 }

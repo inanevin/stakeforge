@@ -191,13 +191,17 @@ namespace sfg
 
 		/// <summary>Total buffer size in bytes.</summary>
 		u32 size = 0;
+
 		/// <summary>Element stride in bytes for structured storage/UAV buffers (0 for raw/constant/vertex/index buffers).</summary>
 		u32 structure_size = 0;
+
 		/// <summary>Number of elements for structured storage/UAV buffers.</summary>
 		u32 structure_count = 0;
+
 		/// <summary>Bitmask of <see cref="resource_flags"/>.</summary>
-		bitmask_t<u16> flags					  = 0;
-		char		   debug_name[MAX_DEBUG_NAME] = {"resource"};
+		bitmask_t<u16> flags = 0;
+
+		char debug_name[MAX_DEBUG_NAME] = {"resource"};
 
 		/// <summary>Copies <paramref name="name"/> into <see cref="debug_name"/>. Asserts non-null and length &lt; <see cref="MAX_DEBUG_NAME"/>.</summary>
 		void set_name(const char* name);
@@ -232,18 +236,23 @@ namespace sfg
 		static constexpr size_t MAX_VIEWS	   = TEXTURE_MAX_VIEWS;
 
 		format_e texture_format = format_e::r8g8b8a8_srgb;
+
 		/// <summary>Format used for DSV creation when <c>tf_depth_texture</c> is set (can differ from a typeless <see cref="texture_format"/>).</summary>
 		format_e depth_stencil_format = format_e::d16_unorm;
+
 		/// <summary>Initial <see cref="resource_state"/> bitmask the texture starts in upon creation.</summary>
-		u32		  initial_states = resource_state_common;
-		vec2u16_t size			 = vec2u16_t::zero;
+		u32 initial_states = resource_state_common;
+
+		vec2u16_t size = vec2u16_t::zero;
+
 		/// <summary>Bitmask of <see cref="texture_flags"/>.</summary>
-		bitmask_t<u16> flags			= 0;
-		view_desc_t	   views[MAX_VIEWS] = {{}};
-		u8			   view_count		= 1;
-		u8			   mip_levels		= 1;
-		u8			   array_length		= 1;
-		u8			   samples			= 1;
+		bitmask_t<u16> flags = 0;
+
+		view_desc_t views[MAX_VIEWS] = {{}};
+		u8			view_count		 = 1;
+		u8			mip_levels		 = 1;
+		u8			array_length	 = 1;
+		u8			samples			 = 1;
 		/// <summary>Optimized clear value (RGBA for color targets; index 0 is depth and index 1 is stencil for depth-stencil targets).</summary>
 		f32	 clear_values[4]			= {0.0f, 0.0f, 0.0f, 1.0f};
 		char debug_name[MAX_DEBUG_NAME] = {"texture"};

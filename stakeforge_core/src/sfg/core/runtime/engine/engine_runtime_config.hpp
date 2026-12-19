@@ -30,12 +30,14 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>[Engine Internal] Startup configuration for global CPU subsystems passed to <see cref="engine_runtime_t::init_globals"/>.</summary>
 	struct engine_global_config_t
 	{
 		resource_manager_config_t resource_manager = {};
 		audio_engine_config_t	  audio			   = {};
 	};
 
+	/// <summary>[Engine Internal] Startup configuration for graphics and UI backend subsystems passed to <see cref="engine_runtime_t::init_backend"/>.</summary>
 	struct engine_backend_config_t
 	{
 		gfx_backend_config_t	  gfx			   = {};
@@ -43,6 +45,7 @@ namespace sfg
 		ui::glyph_atlas_config_t  glyph_atlas	   = {};
 	};
 
+	/// <summary>[Engine Internal] Combined global and backend startup configuration for initializing <see cref="engine_runtime_t"/>.</summary>
 	struct engine_runtime_config_t
 	{
 		engine_global_config_t	global	= {};

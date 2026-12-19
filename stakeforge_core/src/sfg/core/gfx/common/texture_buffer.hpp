@@ -32,11 +32,15 @@ namespace sfg
 	struct texture_buffer_t
 	{
 		u8* pixels = nullptr;
+
 		/// <summary>Total byte size of the pixel buffer (may exceed width * height * bpp for block-compressed or padded layouts).</summary>
 		u32 data_size = 0;
+
 		/// <summary>Byte stride of a single pixel row (or block row for block-compressed formats); 0 lets uploaders compute pitch from width and bpp.</summary>
-		u32		  row_pitch = 0;
-		vec2u16_t size		= vec2u16_t::zero;
+		u32 row_pitch = 0;
+
+		vec2u16_t size = vec2u16_t::zero;
+
 		/// <summary>Bytes per pixel for uncompressed formats (0 for block-compressed formats where <see cref="row_pitch"/> and <see cref="data_size"/> define layout).</summary>
 		u8 bpp = 0;
 	};

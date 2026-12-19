@@ -65,14 +65,19 @@ namespace sfg
 	{
 		/// <summary>Bitmask of <see cref="resource_state"/> flags the resource is transitioning out of.</summary>
 		u32 from_states = 0;
+
 		/// <summary>Bitmask of <see cref="resource_state"/> flags the resource is transitioning into.</summary>
-		u32			 to_states	 = 0;
+		u32 to_states = 0;
+
 		gfx_handle_t resource_t	 = {};
 		gfx_handle_t texture	 = {};
 		gfx_handle_t swapchain_t = {};
+
 		/// <summary>Bitmask of <see cref="barrier_flags"/> selecting the target handle and barrier kind.</summary>
-		bitmask_t<u8> flags			 = 0;
-		u8			  base_mip_level = 0;
+		bitmask_t<u8> flags = 0;
+
+		u8 base_mip_level = 0;
+
 		/// <summary>Number of mip levels to transition; 0 transitions all subresources.</summary>
 		u8 mip_count = 0;
 	};

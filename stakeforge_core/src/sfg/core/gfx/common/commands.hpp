@@ -240,15 +240,18 @@ namespace sfg
 
 		gfx_handle_t src_buffer	 = {};
 		gfx_handle_t dst_texture = {};
+
 		/// <summary>Byte offset within <see cref="src_buffer"/> where the source region starts.</summary>
 		u64 src_offset = 0;
+
 		/// <summary>Row pitch in bytes within <see cref="src_buffer"/> (must satisfy backend texture copy row alignment).</summary>
 		u32 src_row_pitch = 0;
-		u16 dst_x		  = 0;
-		u16 dst_y		  = 0;
-		u16 width		  = 0;
-		u16 height		  = 0;
-		u8	dst_mip		  = 0;
+
+		u16 dst_x	= 0;
+		u16 dst_y	= 0;
+		u16 width	= 0;
+		u16 height	= 0;
+		u8	dst_mip = 0;
 		/// <summary>Bytes per pixel of the destination texture format.</summary>
 		u8 bpp = 0;
 	};
@@ -275,8 +278,10 @@ namespace sfg
 
 		gfx_handle_t buffer = {};
 		u8			 slot	= 0;
+
 		/// <summary>Byte stride of a single vertex element.</summary>
 		u16 vertex_size = 0;
+
 		/// <summary>Byte offset from the start of <see cref="buffer"/>.</summary>
 		u64 offset = 0;
 	};
@@ -287,8 +292,10 @@ namespace sfg
 		static constexpr u8 TID = 14;
 
 		gfx_handle_t buffer = {};
+
 		/// <summary>Byte offset from the start of <see cref="buffer"/>.</summary>
 		u64 offset = 0;
+
 		/// <summary>Size of a single index in bytes (2 for 16-bit, 4 for 32-bit).</summary>
 		u8 index_size = 0;
 	};
@@ -308,10 +315,13 @@ namespace sfg
 
 		/// <summary>Pointer to <see cref="count"/> contiguous 32-bit constant values.</summary>
 		const void* data = nullptr;
+
 		/// <summary>Destination offset in 32-bit values within the root constant parameter.</summary>
 		u16 offset = 0;
+
 		/// <summary>Number of 32-bit values to push.</summary>
 		u8 count = 0;
+
 		/// <summary>Root parameter index defined by the currently bound bind layout.</summary>
 		u8 param_index = 0;
 	};

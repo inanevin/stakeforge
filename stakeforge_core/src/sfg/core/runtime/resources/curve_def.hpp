@@ -29,6 +29,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Channel semantics of a curve asset (scalar, 2D/3D/4D vector, or RGBA color).
+	/// </summary>
 	enum class curve_type_e : u8
 	{
 		x,
@@ -40,6 +43,9 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(curve_type_e);
 
+	/// <summary>
+	/// Interpolation mode used between adjacent <see cref="curve_key_t"/> points.
+	/// </summary>
 	enum class curve_interpolation_e : u8
 	{
 		linear,
@@ -48,32 +54,46 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(curve_interpolation_e);
 
+	/// <summary>
+	/// Single authored keyframe along a <see cref="curve_def_t"/>.
+	/// </summary>
 	struct curve_key_t
 	{
 		vec4f_t value = vec4f_t::zero;
-		f32		time  = 0.0f;
+
+		/// <summary>Normalized keyframe position in <c>[0, 1]</c>.</summary>
+		f32 time = 0.0f;
 
 		bool operator==(const curve_key_t&) const = default;
 	};
 
 	SFG_DEFINE_TYPE_ID(curve_key_t);
 
+	/// <summary>
+	/// Authored keyframe curve definition baked into a uniform sample table by <see cref="curve_cooker"/>.
+	/// </summary>
 	struct SFG_API curve_def_t
 	{
 		vector_t<curve_key_t> keys = {
 			{.value = vec4f_t::zero, .time = 0.0f},
 			{.value = vec4f_t::one, .time = 1.0f},
 		};
-		u32					  granularity	= 256;
+
+		/// <summary>Number of uniformly spaced samples baked into the cooked <see cref="curve_runtime_t"/> table.</summary>
+		u32 granularity = 256;
+
 		curve_type_e		  type			= curve_type_e::x;
 		curve_interpolation_e interpolation = curve_interpolation_e::linear;
 
+		/// <summary>Evaluates the authored keyframes directly at normalized <paramref name="time"/> in <c>[0, 1]</c>.</summary>
 		vec4f_t evaluate(f32 time) const;
-		bool	operator==(const curve_def_t&) const = default;
+
+		bool operator==(const curve_def_t&) const = default;
 	};
 
 	SFG_DEFINE_TYPE_ID(curve_def_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for curve definition types.</summary>
 	struct curve_reflection_t
 	{
 		curve_reflection_t();

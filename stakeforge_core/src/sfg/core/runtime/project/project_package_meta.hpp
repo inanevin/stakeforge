@@ -37,12 +37,16 @@ namespace sfg
 	class istream_t;
 	class ostream_t;
 
+	/// <summary>Identifies a packaged world asset by its resource SID and hashed display name.</summary>
 	struct world_meta_t
 	{
 		sid_t sid		= NULL_SID;
 		sid_t name_hash = NULL_SID;
 	};
 
+	/// <summary>
+	/// Cooked project manifest stored in <c>project_meta.sfg_bin</c>, containing project settings, startup window configuration, world registry, and byte offsets into <c>resources.sfg_bin</c>.
+	/// </summary>
 	struct SFG_API project_package_meta_t
 	{
 		static inline constexpr const char* FILE_NAME					 = "project_meta.sfg_bin";
@@ -61,7 +65,10 @@ namespace sfg
 		window_style_e						   window_style		 = window_style_e::app_window;
 		bool								   is_fullscreen	 = false;
 
+		/// <summary>Serializes the package manifest (wire header, reflected settings, window config, resource map, and worlds) to <paramref name="stream"/>.</summary>
 		bool serialize(ostream_t& stream) const;
+
+		/// <summary>Deserializes the package manifest from <paramref name="stream"/>, returning false on magic/version mismatch or malformed data.</summary>
 		bool deserialize(istream_t& stream);
 	};
 }

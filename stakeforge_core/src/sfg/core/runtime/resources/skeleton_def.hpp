@@ -37,8 +37,12 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Sentinel joint index indicating a root joint with no parent (or an unassigned joint reference).</summary>
 #define SKELETON_JOINT_NO_PARENT UINT32_MAX
 
+	/// <summary>
+	/// Authored joint definition inside a <see cref="skeleton_def_t"/>.
+	/// </summary>
 	struct skeleton_joint_def_t
 	{
 		mat4x3_t local		  = mat4x3_t::identity;
@@ -48,6 +52,9 @@ namespace sfg
 		u32		 parent_index = SKELETON_JOINT_NO_PARENT;
 	};
 
+	/// <summary>
+	/// Authored attachment socket definition anchored to a skeleton joint.
+	/// </summary>
 	struct SFG_API skeleton_slot_def_t
 	{
 		resource_handle_t preview_mesh	   = NULL_RESOURCE_HANDLE;
@@ -58,12 +65,18 @@ namespace sfg
 		vec3f_t			  preview_scale	   = vec3f_t::one;
 	};
 
+	/// <summary>
+	/// Authored named list of joint indices baked into a <see cref="skeleton_mask_t"/> bitmask.
+	/// </summary>
 	struct SFG_API skeleton_mask_def_t
 	{
 		vector_t<u32> joint_indices = {};
 		char		  name[256]		= {};
 	};
 
+	/// <summary>
+	/// Authored skeleton hierarchy definition cooked into a <see cref="skeleton_runtime_t"/>.
+	/// </summary>
 	struct SFG_API skeleton_def_t
 	{
 		vector_t<skeleton_joint_def_t> joints			  = {};
@@ -78,7 +91,11 @@ namespace sfg
 		u32							   root_joint_index	  = UINT32_MAX;
 		u32							   motion_joint_index = SKELETON_JOINT_NO_PARENT;
 
+		/// <summary>Computes a parent-before-child topological <see cref="evaluation_order"/> for all joints.</summary>
+		/// <returns><c>true</c> if the hierarchy is acyclic and a valid order was built.</returns>
 		bool build_evaluation_order();
+
+		/// <summary>Validates that <see cref="evaluation_order"/> visits every joint exactly once after its parent.</summary>
 		bool is_evaluation_order_valid() const;
 	};
 
@@ -87,21 +104,25 @@ namespace sfg
 	SFG_DEFINE_TYPE_ID(skeleton_mask_def_t);
 	SFG_DEFINE_TYPE_ID(skeleton_def_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="skeleton_joint_def_t"/>.</summary>
 	struct skeleton_joint_def_reflection_t
 	{
 		skeleton_joint_def_reflection_t();
 	};
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="skeleton_slot_def_t"/>.</summary>
 	struct skeleton_slot_def_reflection_t
 	{
 		skeleton_slot_def_reflection_t();
 	};
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="skeleton_mask_def_t"/>.</summary>
 	struct skeleton_mask_def_reflection_t
 	{
 		skeleton_mask_def_reflection_t();
 	};
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="skeleton_def_t"/>.</summary>
 	struct skeleton_def_reflection_t
 	{
 		skeleton_def_reflection_t();

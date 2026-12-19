@@ -36,6 +36,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Value type discriminator for an entry in a <see cref="data_table_def_t"/> or <see cref="data_table_runtime_t"/>.
+	/// </summary>
 	enum class data_table_value_type_e : u8
 	{
 		invalid,
@@ -51,6 +54,9 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(data_table_value_type_e);
 
+	/// <summary>
+	/// Authored key/value entry inside a <see cref="data_table_def_t"/>.
+	/// </summary>
 	struct SFG_API data_table_entry_def_t
 	{
 		string_t				key				= {};
@@ -64,23 +70,30 @@ namespace sfg
 		resource_type_e			resource_type	= resource_type_e::invalid;
 		bool					bool_value		= false;
 
+		/// <summary>Returns <c>true</c> if two entries have the same key, type, and active value.</summary>
 		bool operator==(const data_table_entry_def_t& other) const;
 
+		/// <summary>Returns <c>true</c> if two entries differ.</summary>
 		inline bool operator!=(const data_table_entry_def_t& other) const
 		{
 			return !(*this == other);
 		}
 	};
 
+	/// <summary>
+	/// Authored collection of typed key/value entries cooked into a binary <see cref="data_table_runtime_t"/>.
+	/// </summary>
 	struct SFG_API data_table_def_t
 	{
 		vector_t<data_table_entry_def_t> entries = {};
 
+		/// <summary>Returns <c>true</c> if both tables contain equal entries in the same order.</summary>
 		inline bool operator==(const data_table_def_t& other) const
 		{
 			return entries == other.entries;
 		}
 
+		/// <summary>Returns <c>true</c> if the two tables differ.</summary>
 		inline bool operator!=(const data_table_def_t& other) const
 		{
 			return !(*this == other);
@@ -90,12 +103,27 @@ namespace sfg
 	SFG_DEFINE_TYPE_ID(data_table_entry_def_t);
 	SFG_DEFINE_TYPE_ID(data_table_def_t);
 
+	/// <summary>[Engine Internal] Serializes <paramref name="value"/> to JSON.</summary>
 	SFG_API void to_json(nlohmann::json& j, data_table_value_type_e value);
+
+	/// <summary>[Engine Internal] Deserializes <paramref name="value"/> from JSON.</summary>
 	SFG_API void from_json(const nlohmann::json& j, data_table_value_type_e& value);
+
+	/// <summary>[Engine Internal] Serializes <paramref name="value"/> to JSON.</summary>
 	SFG_API void to_json(nlohmann::json& j, resource_type_e value);
+
+	/// <summary>[Engine Internal] Deserializes <paramref name="value"/> from JSON.</summary>
 	SFG_API void from_json(const nlohmann::json& j, resource_type_e& value);
+
+	/// <summary>[Engine Internal] Serializes <paramref name="value"/> to JSON.</summary>
 	SFG_API void to_json(nlohmann::json& j, const data_table_entry_def_t& value);
+
+	/// <summary>[Engine Internal] Deserializes <paramref name="value"/> from JSON.</summary>
 	SFG_API void from_json(const nlohmann::json& j, data_table_entry_def_t& value);
+
+	/// <summary>[Engine Internal] Serializes <paramref name="value"/> to JSON.</summary>
 	SFG_API void to_json(nlohmann::json& j, const data_table_def_t& value);
+
+	/// <summary>[Engine Internal] Deserializes <paramref name="value"/> from JSON.</summary>
 	SFG_API void from_json(const nlohmann::json& j, data_table_def_t& value);
 }

@@ -28,6 +28,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Compression encoding stored in a cooked 2D texture asset.
+	/// </summary>
 	enum class texture_compression_e : u8
 	{
 		uncompressed,
@@ -37,6 +40,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(texture_compression_e);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="texture_compression_e"/>.</summary>
 	struct texture_compression_reflection_t
 	{
 		texture_compression_reflection_t();

@@ -37,8 +37,13 @@ namespace sfg::ui
 {
 	class ui_context;
 
-	using ui_pre_layout_tick_fn	 = void (*)(ui_context& ui, widget_id_t id, f32 dt_seconds, void* user_data);
+	/// <summary>Per-widget callback invoked before layout solving each frame.</summary>
+	using ui_pre_layout_tick_fn = void (*)(ui_context& ui, widget_id_t id, f32 dt_seconds, void* user_data);
+
+	/// <summary>Per-widget callback invoked after layout solving and before painting each frame.</summary>
 	using ui_post_layout_tick_fn = void (*)(ui_context& ui, widget_id_t id, f32 dt_seconds, void* user_data);
+
+	/// <summary>Startup budgets, input timing settings, scaling, and render-snapshot configuration for <see cref="ui_context"/>.</summary>
 	struct ui_config_t
 	{
 		vg_canvas_config_t canvas					 = {};
@@ -53,12 +58,14 @@ namespace sfg::ui
 		bool			   render_snapshots_enabled	 = true;
 	};
 
+	/// <summary>[Engine Internal] Non-owning string slice pointing into <see cref="ui_context"/>'s internal text pool.</summary>
 	struct widget_text_ref_t
 	{
 		const char* ptr = nullptr;
 		u32			len = 0;
 	};
 
+	/// <summary>[Engine Internal] Non-owning widget name slice paired with its precomputed <see cref="sid_t"/> hash.</summary>
 	struct widget_name_ref_t
 	{
 		const char* ptr	 = nullptr;
@@ -66,6 +73,9 @@ namespace sfg::ui
 		u32			len	 = 0;
 	};
 
+	/// <summary>
+	/// Retained-mode UI scene container coordinating a <see cref="layout_tree_t"/>, <see cref="input_router_t"/>, <see cref="paint_layer_t"/>, <see cref="vg_canvas_t"/>, widget text/identity maps, and triple-buffered render snapshots.
+	/// </summary>
 	class SFG_API ui_context final
 	{
 	public:
@@ -78,137 +88,218 @@ namespace sfg::ui
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Initializes layout, input, paint, canvas, text pool, and optional triple-buffered render snapshot slots from <paramref name="cfg"/>.</summary>
 		void init(const ui_config_t& cfg);
+
+		/// <summary>Releases all snapshot buffers, widget pools, canvas memory, and retained render resources.</summary>
 		void uninit();
+
+		/// <summary>Runs pre-layout ticks, solves layout for <paramref name="screen_rect"/> (x, y, w, h) at <paramref name="dpi_scale"/>, runs post-layout ticks, updates input state, and paints into the canvas.</summary>
 		void tick(const vec4f_t& screen_rect, f32 dpi_scale, f32 dt_seconds);
+
+		/// <summary>Copies the resolved canvas frame into the next triple-buffered snapshot slot and publishes it for the render thread.</summary>
 		void publish_frame();
+
+		/// <summary>Enables or disables the hovered-widget debug overlay.</summary>
 		void set_debug_draw(bool enabled);
+
+		/// <summary>Sets the font resource used to draw the debug hover overlay.</summary>
 		void set_debug_font(resource_handle_t font);
 
 		// -----------------------------------------------------------------------------
 		// widgets
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Allocates a new widget node ID in the layout tree.</summary>
 		widget_id_t allocate_widget();
-		void		deallocate_widget(widget_id_t id);
-		void		set_pre_layout_tick(widget_id_t id, ui_pre_layout_tick_fn fn, void* user_data);
-		void		clear_pre_layout_tick(widget_id_t id);
-		void		set_post_layout_tick(widget_id_t id, ui_post_layout_tick_fn fn, void* user_data);
-		void		clear_post_layout_tick(widget_id_t id);
+
+		/// <summary>Recursively clears callbacks, listeners, paint state, text, names, and GUIDs for <paramref name="id"/> and its descendants, then deallocates them.</summary>
+		void deallocate_widget(widget_id_t id);
+
+		/// <summary>Registers a per-frame callback invoked on <paramref name="id"/> before layout solving.</summary>
+		void set_pre_layout_tick(widget_id_t id, ui_pre_layout_tick_fn fn, void* user_data);
+
+		/// <summary>Removes any pre-layout tick callback registered on <paramref name="id"/>.</summary>
+		void clear_pre_layout_tick(widget_id_t id);
+
+		/// <summary>Registers a per-frame callback invoked on <paramref name="id"/> after layout solving and before painting.</summary>
+		void set_post_layout_tick(widget_id_t id, ui_post_layout_tick_fn fn, void* user_data);
+
+		/// <summary>Removes any post-layout tick callback registered on <paramref name="id"/>.</summary>
+		void clear_post_layout_tick(widget_id_t id);
 
 		// -----------------------------------------------------------------------------
 		// render-thread snapshot
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Acquires the latest published <see cref="vg_draw_snapshot_t"/> on the render thread (lock-free mailbox swap).</summary>
 		vg_draw_snapshot_t acquire_render_snapshot();
 
 		// -----------------------------------------------------------------------------
 		// events
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Forwards a pointer move event in UI pixel coordinates to the input router.</summary>
 		void on_mouse_move(const vec2f_t& pos, bool hover_enabled = true);
+
+		/// <summary>Forwards a mouse button press/release event to the input router.</summary>
 		void on_mouse_button(mouse_button_e btn, bool pressed);
+
+		/// <summary>Forwards a mouse wheel scroll delta to the input router.</summary>
 		void on_wheel(f32 delta);
+
+		/// <summary>Forwards a keyboard event to the focused widget via the input router.</summary>
 		void on_key(const key_event_t& ev);
 
 		// -----------------------------------------------------------------------------
 		// text
 		// -----------------------------------------------------------------------------
 
-		void		set_widget_text(widget_id_t id, const char* text);
-		void		set_widget_text(widget_id_t id, const char* text, u32 len);
-		void		clear_widget_text(widget_id_t id);
+		/// <summary>Copies null-terminated UTF-8 <paramref name="text"/> into the internal text pool and associates it with <paramref name="id"/>.</summary>
+		void set_widget_text(widget_id_t id, const char* text);
+
+		/// <summary>Copies <paramref name="len"/> bytes of UTF-8 <paramref name="text"/> into the internal text pool and associates it with <paramref name="id"/>.</summary>
+		void set_widget_text(widget_id_t id, const char* text, u32 len);
+
+		/// <summary>Clears and frees any text string associated with <paramref name="id"/>.</summary>
+		void clear_widget_text(widget_id_t id);
+
+		/// <summary>Returns the UTF-8 text string stored for <paramref name="id"/>, or empty string / nullptr if unset.</summary>
 		const char* widget_text(widget_id_t id) const;
-		u32			widget_text_len(widget_id_t id) const;
+
+		/// <summary>Returns the byte length of the text stored for <paramref name="id"/> (0 if unset).</summary>
+		u32 widget_text_len(widget_id_t id) const;
 
 		// -----------------------------------------------------------------------------
 		// identity
 		// -----------------------------------------------------------------------------
 
-		void		set_widget_guid(widget_id_t id, sid_t guid);
-		void		clear_widget_guid(widget_id_t id);
-		sid_t		get_widget_guid(widget_id_t id) const;
+		/// <summary>Assigns a unique <paramref name="guid"/> to <paramref name="id"/> for lookup via <see cref="find_widget_by_guid"/>.</summary>
+		void set_widget_guid(widget_id_t id, sid_t guid);
+
+		/// <summary>Removes any GUID mapping associated with <paramref name="id"/>.</summary>
+		void clear_widget_guid(widget_id_t id);
+
+		/// <summary>Returns the GUID assigned to <paramref name="id"/>, or <c>NULL_SID</c> if none.</summary>
+		sid_t get_widget_guid(widget_id_t id) const;
+
+		/// <summary>Returns the widget ID bound to <paramref name="guid"/>, or <c>NULL_WIDGET</c> if not found.</summary>
 		widget_id_t find_widget_by_guid(sid_t guid) const;
-		void		set_widget_name(widget_id_t id, const char* name);
-		void		clear_widget_name(widget_id_t id);
+
+		/// <summary>Assigns a searchable name string to <paramref name="id"/>.</summary>
+		void set_widget_name(widget_id_t id, const char* name);
+
+		/// <summary>Removes any name assigned to <paramref name="id"/>.</summary>
+		void clear_widget_name(widget_id_t id);
+
+		/// <summary>Returns the name assigned to <paramref name="id"/>, or nullptr if unset.</summary>
 		const char* get_widget_name(widget_id_t id) const;
+
+		/// <summary>Searches for a widget whose name matches <paramref name="name"/>, returning <c>NULL_WIDGET</c> if not found.</summary>
 		widget_id_t find_widget_by_name(const char* name) const;
+
+		/// <summary>Searches for a widget whose name hash matches <paramref name="name_hash"/>, returning <c>NULL_WIDGET</c> if not found.</summary>
 		widget_id_t find_widget_by_name(sid_t name_hash) const;
 
 		// -----------------------------------------------------------------------------
 		// debug
 		// -----------------------------------------------------------------------------
 
-		void		set_widget_debug_name(widget_id_t id, const char* text);
-		void		clear_widget_debug_name(widget_id_t id);
+		/// <summary>Sets an optional human-readable debug label for <paramref name="id"/> displayed by the debug overlay.</summary>
+		void set_widget_debug_name(widget_id_t id, const char* text);
+
+		/// <summary>Clears the debug label assigned to <paramref name="id"/>.</summary>
+		void clear_widget_debug_name(widget_id_t id);
+
+		/// <summary>Returns the debug label assigned to <paramref name="id"/>, or nullptr if unset.</summary>
 		const char* widget_debug_name(widget_id_t id) const;
-		u32			widget_debug_name_len(widget_id_t id) const;
+
+		/// <summary>Returns the byte length of the debug label assigned to <paramref name="id"/>.</summary>
+		u32 widget_debug_name_len(widget_id_t id) const;
 
 		// -----------------------------------------------------------------------------
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Returns true if the hovered-widget debug overlay is enabled.</summary>
 		inline bool is_debug_draw_enabled() const
 		{
 			return _debug_draw;
 		}
 
+		/// <summary>Returns the last DPI scale factor passed to <see cref="tick"/>.</summary>
 		inline f32 get_dpi_scale() const
 		{
 			return _dpi_scale;
 		}
 
+		/// <summary>Returns the effective UI layout scale (<c>dpi_scale * user_ui_scale</c>).</summary>
 		inline f32 get_ui_scale() const
 		{
 			return _ui_scale;
 		}
 
+		/// <summary>Sets the user-configurable UI scale multiplier (non-positive values fall back to 1.0f).</summary>
 		inline void set_user_ui_scale(f32 f)
 		{
 			_user_ui_scale = get_valid_scale(f);
 		}
 
+		/// <summary>Sets shader variant bitflags applied when resolving UI pipelines (e.g., 3D world-space canvas variants).</summary>
 		inline void set_pipeline_variant_flags(u32 flags)
 		{
 			_pipeline_variant_flags = flags;
 		}
 
+		/// <summary>Returns the active shader pipeline variant bitflags.</summary>
 		inline u32 get_pipeline_variant_flags() const
 		{
 			return _pipeline_variant_flags;
 		}
 
+		/// <summary>Returns the owned <see cref="layout_tree_t"/>.</summary>
 		inline layout_tree_t& get_tree()
 		{
 			return _tree;
 		}
+
+		/// <summary>Returns a const reference to the owned <see cref="layout_tree_t"/>.</summary>
 		inline const layout_tree_t& get_tree() const
 		{
 			return _tree;
 		}
+
+		/// <summary>Returns the owned <see cref="paint_layer_t"/>.</summary>
 		inline paint_layer_t& get_paint()
 		{
 			return _paint;
 		}
+
+		/// <summary>Returns the owned <see cref="input_router_t"/>.</summary>
 		inline input_router_t& get_input()
 		{
 			return _input;
 		}
+
+		/// <summary>Returns the owned <see cref="vg_canvas_t"/>.</summary>
 		inline vg_canvas_t& get_canvas()
 		{
 			return _canvas;
 		}
 
+		/// <summary>Returns the root widget ID of the layout tree.</summary>
 		inline widget_id_t get_root() const
 		{
 			return _tree.get_root();
 		}
 
+		/// <summary>Returns the per-slot vertex buffer byte capacity of the render snapshots.</summary>
 		inline u32 get_snapshot_vertex_max_bytes() const
 		{
 			return _snapshot_slots[0].vertex_capacity * static_cast<u32>(sizeof(vg_vertex_t));
 		}
 
+		/// <summary>Returns the per-slot index buffer byte capacity of the render snapshots.</summary>
 		inline u32 get_snapshot_index_max_bytes() const
 		{
 			return _snapshot_slots[0].index_capacity * static_cast<u32>(sizeof(vg_index_t));

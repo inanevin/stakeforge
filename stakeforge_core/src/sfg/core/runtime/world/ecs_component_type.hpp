@@ -27,18 +27,25 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Flags describing storage characteristics of an ECS component type.</summary>
 	enum ecs_component_type_flags_e : u32
 	{
 		ecs_component_type_flags_none = 0,
-		ecs_component_type_flags_tag  = 1 << 0,
+
+		/// <summary>Zero-payload tag component stored only as presence bits without element allocation.</summary>
+		ecs_component_type_flags_tag = 1 << 0,
 	};
 
+	/// <summary>Type layout and metadata descriptor used to initialize an <see cref="ecs_component_table_t"/>.</summary>
 	struct ecs_component_type_desc_t
 	{
-		sid_t		   type_id		  = 0;
-		u32			   size			  = 0;
-		u32			   alignment	  = 1;
-		bitmask_t<u32> flags		  = ecs_component_type_flags_none;
-		char		   debug_name[64] = {};
+		sid_t type_id	= 0;
+		u32	  size		= 0;
+		u32	  alignment = 1;
+
+		/// <summary>Bitmask of <see cref="ecs_component_type_flags_e"/>.</summary>
+		bitmask_t<u32> flags = ecs_component_type_flags_none;
+
+		char debug_name[64] = {};
 	};
 }

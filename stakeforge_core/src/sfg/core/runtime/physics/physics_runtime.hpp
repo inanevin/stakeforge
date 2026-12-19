@@ -34,15 +34,22 @@ namespace sfg
 {
 	class world_debug_draw_t;
 
+	/// <summary>[Engine Internal] Process-wide Jolt Physics factory, job system, and debug renderer lifecycle managed by <see cref="engine_runtime_t"/>.</summary>
 	class SFG_API physics_runtime_t final
 	{
 	public:
 		physics_runtime_t() = delete;
 
+		/// <summary>[Engine Internal] Initializes Jolt global allocator, type registry, and worker job system.</summary>
 		static void init();
+
+		/// <summary>[Engine Internal] Shuts down the Jolt job system and releases global Jolt type registrations.</summary>
 		static void uninit();
 
+		/// <summary>[Engine Internal] Returns the shared Jolt <c>JobSystem</c> used by all <see cref="physics_world_t"/> instances.</summary>
 		static JPH::JobSystem& get_job_system();
-		static void			   draw_debug(JPH::PhysicsSystem& system, world_debug_draw_t& debug_draw);
+
+		/// <summary>[Engine Internal] Renders Jolt bodies, shapes, and constraints of <paramref name="system"/> into <paramref name="debug_draw"/>.</summary>
+		static void draw_debug(JPH::PhysicsSystem& system, world_debug_draw_t& debug_draw);
 	};
 }

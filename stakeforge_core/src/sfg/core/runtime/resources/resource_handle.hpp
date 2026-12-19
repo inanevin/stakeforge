@@ -26,6 +26,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Stable 64-bit hashed identifier referencing a cooked or runtime asset in <see cref="resource_manager_t"/>.</summary>
 	typedef sid_t resource_handle_t;
+
+	/// <summary>Sentinel value representing an unassigned or invalid <see cref="resource_handle_t"/>.</summary>
 #define NULL_RESOURCE_HANDLE NULL_SID
 }

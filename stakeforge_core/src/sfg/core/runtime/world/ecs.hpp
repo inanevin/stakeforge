@@ -30,6 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>64-entity bitmask chunk yielded by <see cref="ecs_t::inner_join_chunks"/> for SIMD or batch iteration.</summary>
 	struct ecs_query_chunk_t
 	{
 		const void* table_bases[ECS_INNER_JOIN_MAX_TABLES]		  = {};
@@ -38,10 +39,14 @@ namespace sfg
 		u32			component_strides[ECS_INNER_JOIN_MAX_TABLES]  = {};
 		u8			table_flags[ECS_INNER_JOIN_MAX_TABLES]		  = {};
 		entity_id_t entity_base									  = NULL_ENTITY_ID;
-		u64			match_mask									  = 0;
-		u32			table_count									  = 0;
+
+		/// <summary>64-bit mask of entities within [<see cref="entity_base"/>, <see cref="entity_base"/> + 64) that matched the join.</summary>
+		u64 match_mask = 0;
+
+		u32 table_count = 0;
 	};
 
+	/// <summary>Explicit iteration cursor driving manual step-by-step joins via <see cref="ecs_t::inner_join_init"/> and <see cref="ecs_t::inner_join_next"/>.</summary>
 	struct ecs_query_cursor_t
 	{
 		ecs_component_table_ref_t table_refs[ECS_INNER_JOIN_MAX_TABLES]	 = {};
@@ -57,6 +62,7 @@ namespace sfg
 		bool					  done									 = true;
 	};
 
+	/// <summary>Range-based-for view returned by <see cref="ecs_t::inner_join"/> yielding an <see cref="ecs_query_row_t"/> per matching entity.</summary>
 	struct SFG_API ecs_query_range_t
 	{
 		ecs_component_table_ref_t table_refs[ECS_INNER_JOIN_MAX_TABLES] = {};
@@ -65,6 +71,7 @@ namespace sfg
 		ecs_query_range_t() = default;
 		ecs_query_range_t(span_t<const ecs_component_table_ref_t> in_table_refs);
 
+		/// <summary>Forward iterator over matching <see cref="ecs_query_row_t"/> rows.</summary>
 		struct SFG_API iterator_t
 		{
 			ecs_query_cursor_t cursor = {};
@@ -85,6 +92,7 @@ namespace sfg
 		iterator_t end();
 	};
 
+	/// <summary>Range-based-for view returned by <see cref="ecs_t::inner_join_chunks"/> yielding 64-entity <see cref="ecs_query_chunk_t"/> blocks.</summary>
 	struct SFG_API ecs_query_chunk_range_t
 	{
 		ecs_component_table_ref_t table_refs[ECS_INNER_JOIN_MAX_TABLES] = {};
@@ -93,6 +101,7 @@ namespace sfg
 		ecs_query_chunk_range_t() = default;
 		ecs_query_chunk_range_t(span_t<const ecs_component_table_ref_t> in_table_refs);
 
+		/// <summary>Forward iterator over matching 64-entity <see cref="ecs_query_chunk_t"/> chunks.</summary>
 		struct SFG_API iterator_t
 		{
 			span_t<const ecs_component_table_ref_t> table_refs							   = {};
@@ -125,12 +134,14 @@ namespace sfg
 		iterator_t end();
 	};
 
+	/// <summary>Static query engine performing multi-table hierarchical bitset joins across <see cref="ecs_component_table_t"/> instances.</summary>
 	class SFG_API ecs_t final
 	{
 		friend struct ecs_query_range_t::iterator_t;
 		friend struct ecs_query_chunk_range_t::iterator_t;
 
 	public:
+		/// <summary>Callback invoked for each matching entity by the callback overload of <see cref="inner_join"/>.</summary>
 		using inner_join_fn = void (*)(entity_id_t id, void** components, u32 count);
 
 		ecs_t() = delete;
@@ -139,11 +150,20 @@ namespace sfg
 		// query
 		// -----------------------------------------------------------------------------
 
-		static void					   inner_join(span_t<const ecs_component_table_ref_t> table_refs, inner_join_fn fn);
-		static ecs_query_range_t	   inner_join(span_t<const ecs_component_table_ref_t> tables);
+		/// <summary>Executes a join across <paramref name="table_refs"/> (up to <see cref="ECS_INNER_JOIN_MAX_TABLES"/>), invoking <paramref name="fn"/> for every matching entity.</summary>
+		static void inner_join(span_t<const ecs_component_table_ref_t> table_refs, inner_join_fn fn);
+
+		/// <summary>Returns an iterable <see cref="ecs_query_range_t"/> yielding each entity matching the required/optional/excluded <paramref name="tables"/>.</summary>
+		static ecs_query_range_t inner_join(span_t<const ecs_component_table_ref_t> tables);
+
+		/// <summary>Returns an iterable <see cref="ecs_query_chunk_range_t"/> yielding 64-entity bitmask chunks matching <paramref name="tables"/>.</summary>
 		static ecs_query_chunk_range_t inner_join_chunks(span_t<const ecs_component_table_ref_t> tables);
-		static void					   inner_join_init(ecs_query_cursor_t& cursor, span_t<const ecs_component_table_ref_t> tables);
-		static bool					   inner_join_next(ecs_query_cursor_t& cursor);
+
+		/// <summary>Initializes an explicit <paramref name="cursor"/> to iterate entities matching <paramref name="tables"/> via <see cref="inner_join_next"/>.</summary>
+		static void inner_join_init(ecs_query_cursor_t& cursor, span_t<const ecs_component_table_ref_t> tables);
+
+		/// <summary>Advances <paramref name="cursor"/> to the next matching entity, populating <c>cursor.current</c>. Returns false when iteration is complete.</summary>
+		static bool inner_join_next(ecs_query_cursor_t& cursor);
 
 	private:
 		static bool		   advance_table_entity_index(const ecs_component_table_t& table, entity_id_t& index);

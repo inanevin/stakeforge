@@ -30,6 +30,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Interpolation method used between consecutive keyframes on an animation channel.
+	/// </summary>
 	enum class animation_interpolation_e : u8
 	{
 		linear,
@@ -37,12 +40,18 @@ namespace sfg
 		cubic_spline,
 	};
 
+	/// <summary>
+	/// Linear or step vector keyframe (translation or scale) sampled at <see cref="time"/> seconds.
+	/// </summary>
 	struct animation_keyframe_v3_t
 	{
 		vec3f_t value = vec3f_t::zero;
 		f32		time  = 0.0f;
 	};
 
+	/// <summary>
+	/// Cubic Hermite spline vector keyframe storing incoming and outgoing tangents at <see cref="time"/> seconds.
+	/// </summary>
 	struct animation_keyframe_v3_spline_t
 	{
 		vec3f_t in_tangent	= vec3f_t::zero;
@@ -51,12 +60,18 @@ namespace sfg
 		f32		time		= 0.0f;
 	};
 
+	/// <summary>
+	/// Linear or step quaternion rotation keyframe sampled at <see cref="time"/> seconds.
+	/// </summary>
 	struct animation_keyframe_q_t
 	{
 		quat_t value = quat_t::identity;
 		f32	   time	 = 0.0f;
 	};
 
+	/// <summary>
+	/// Cubic Hermite spline quaternion keyframe storing incoming and outgoing tangents at <see cref="time"/> seconds.
+	/// </summary>
 	struct animation_keyframe_q_spline_t
 	{
 		quat_t in_tangent  = quat_t::identity;
@@ -71,26 +86,31 @@ namespace sfg
 	SFG_DEFINE_TYPE_ID(animation_keyframe_q_t);
 	SFG_DEFINE_TYPE_ID(animation_keyframe_q_spline_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="animation_interpolation_e"/>.</summary>
 	struct animation_interpolation_reflection_t
 	{
 		animation_interpolation_reflection_t();
 	};
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="animation_keyframe_v3_t"/>.</summary>
 	struct animation_keyframe_v3_reflection_t
 	{
 		animation_keyframe_v3_reflection_t();
 	};
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="animation_keyframe_v3_spline_t"/>.</summary>
 	struct animation_keyframe_v3_spline_reflection_t
 	{
 		animation_keyframe_v3_spline_reflection_t();
 	};
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="animation_keyframe_q_t"/>.</summary>
 	struct animation_keyframe_q_reflection_t
 	{
 		animation_keyframe_q_reflection_t();
 	};
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="animation_keyframe_q_spline_t"/>.</summary>
 	struct animation_keyframe_q_spline_reflection_t
 	{
 		animation_keyframe_q_spline_reflection_t();

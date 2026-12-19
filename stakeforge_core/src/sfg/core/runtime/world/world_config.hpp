@@ -27,12 +27,14 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Distinguishes a full playable/main world from a lightweight asset-preview world.</summary>
 	enum class world_config_type_e : u8
 	{
 		main,
 		preview,
 	};
 
+	/// <summary>Combined world simulation and render-context initialization configuration, customizable via <see cref="game_plugin_callbacks_t::get_world_config"/>.</summary>
 	struct world_config_t
 	{
 		world_init_config_t			  world			 = {};

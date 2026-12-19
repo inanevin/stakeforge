@@ -28,6 +28,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Runtime physics surface properties for a loaded <see cref="resource_type_e::physical_material"/> asset.
+	/// </summary>
 	struct physical_material_runtime_t
 	{
 		f32 restitution		= 0.0f;
@@ -36,20 +39,30 @@ namespace sfg
 		f32 linear_damping	= 0.05f;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Reserved loader internals struct for physical material resources.
+	/// </summary>
 	struct physical_material_internals_t
 	{
 		u32 reserved = 0;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Loader callbacks for <see cref="resource_type_e::physical_material"/> assets.
+	/// </summary>
 	class SFG_API physical_material_loader_t
 	{
 	public:
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('P', 'M', 'A', 'T');
 		static constexpr u32 WIRE_VERSION = 0;
 
+		/// <summary>[Engine Internal] Loads a cooked physical material payload from <paramref name="rfs"/>.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
+
+		/// <summary>[Engine Internal] Unloads a physical material resource entry.</summary>
 		static void unload(resource_entry_t& entry, resource_context_t& ctx);
 	};
 
+	/// <summary>[Engine Internal] Static <see cref="resource_type_desc_t"/> descriptor for physical material resources.</summary>
 	extern SFG_API const resource_type_desc_t physical_material_resource_desc;
 }

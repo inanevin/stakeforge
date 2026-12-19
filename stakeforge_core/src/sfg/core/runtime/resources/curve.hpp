@@ -29,6 +29,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Runtime lookup-table representation of a cooked <see cref="resource_type_e::curve"/> asset over normalized time <c>[0, 1]</c>.
+	/// </summary>
 	struct SFG_API curve_runtime_t
 	{
 		const vec4f_t*		  samples		= nullptr;
@@ -37,23 +40,34 @@ namespace sfg
 		curve_type_e		  type			= curve_type_e::x;
 		curve_interpolation_e interpolation = curve_interpolation_e::linear;
 
+		/// <summary>Samples the baked curve at normalized <paramref name="time"/> in <c>[0, 1]</c> (clamped at endpoints).</summary>
 		vec4f_t sample(f32 time) const;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Reserved loader internals struct for curve resources.
+	/// </summary>
 	struct curve_internals_t
 	{
 		u32 reserved = 0;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Loader callbacks for <see cref="resource_type_e::curve"/> assets.
+	/// </summary>
 	class SFG_API curve_loader_t
 	{
 	public:
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('C', 'U', 'R', 'V');
 		static constexpr u32 WIRE_VERSION = 0;
 
+		/// <summary>[Engine Internal] Loads baked curve sample data from <paramref name="rfs"/> into <paramref name="entry"/>.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
+
+		/// <summary>[Engine Internal] Releases baked curve sample memory owned by <paramref name="entry"/>.</summary>
 		static void unload(resource_entry_t& entry, resource_context_t& ctx);
 	};
 
+	/// <summary>[Engine Internal] Static <see cref="resource_type_desc_t"/> descriptor for curve resources.</summary>
 	extern SFG_API const resource_type_desc_t curve_resource_desc;
 }

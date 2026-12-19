@@ -30,9 +30,13 @@ namespace sfg
 	struct resource_header_t;
 	struct skeleton_def_t;
 
+	/// <summary>
+	/// Cooks an authored <see cref="skeleton_def_t"/> into a binary skeleton resource.
+	/// </summary>
 	class SFG_API skeleton_cooker
 	{
 	public:
+		/// <summary>Cooks <paramref name="def"/> into <paramref name="out_header"/> and binary payload <paramref name="stream"/>.</summary>
 		static bool cook_from_def(const skeleton_def_t& def, resource_header_t& out_header, ostream_t& stream);
 	};
 }

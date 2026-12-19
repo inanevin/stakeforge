@@ -32,6 +32,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// [Engine Internal] Loader callbacks and wire format constants for <see cref="resource_type_e::cubemap"/> assets.
+	/// </summary>
 	class SFG_API cubemap_loader_t final
 	{
 	public:
@@ -41,10 +44,16 @@ namespace sfg
 		static inline constexpr u8	MAX_MIPS		 = 16;
 		static inline constexpr u8	MAX_SUBRESOURCES = FACE_COUNT * MAX_MIPS;
 
+		/// <summary>[Engine Internal] Loads cooked cubemap face/mip data from <paramref name="rfs"/> and queues GPU cubemap upload.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
+
+		/// <summary>[Engine Internal] Queues destruction of the GPU cubemap texture owned by <paramref name="entry"/>.</summary>
 		static void unload(resource_entry_t& entry, resource_context_t& ctx);
 	};
 
+	/// <summary>
+	/// Runtime metadata for a loaded <see cref="resource_type_e::cubemap"/> asset.
+	/// </summary>
 	struct cubemap_runtime_t
 	{
 		vec2u16_t size		= vec2u16_t::zero;
@@ -52,10 +61,14 @@ namespace sfg
 		u8		  mip_count = 0;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Render-thread GPU cubemap texture handle owned by a loaded cubemap resource.
+	/// </summary>
 	struct cubemap_internals_t
 	{
 		render_resource_handle_t texture = {};
 	};
 
+	/// <summary>[Engine Internal] Static <see cref="resource_type_desc_t"/> descriptor for cubemap resources.</summary>
 	extern SFG_API const resource_type_desc_t cubemap_resource_desc;
 }

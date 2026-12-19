@@ -33,6 +33,9 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 
+	/// <summary>
+	/// Authored animation clip entry within an <see cref="animation_library_state_def_t"/>.
+	/// </summary>
 	struct SFG_API animation_library_clip_def_t
 	{
 		resource_handle_t animation_clip = NULL_RESOURCE_HANDLE;
@@ -41,6 +44,9 @@ namespace sfg
 		f32				  playback_speed = 1.0f;
 	};
 
+	/// <summary>
+	/// Authored animation state containing up to <see cref="MAX_ANIMATION_LIBRARY_STATE_CLIPS"/> clips and blend-space configuration.
+	/// </summary>
 	struct SFG_API animation_library_state_def_t
 	{
 		char						   name[256]								= "New State";
@@ -52,6 +58,9 @@ namespace sfg
 		bool						   loop										= true;
 	};
 
+	/// <summary>
+	/// Authored animation layer grouping states under a skeleton joint mask and blend weight.
+	/// </summary>
 	struct SFG_API animation_library_layer_def_t
 	{
 		char									name[256] = "New Layer";
@@ -61,6 +70,9 @@ namespace sfg
 		float									weight				 = 1.0f;
 	};
 
+	/// <summary>
+	/// Authored animation library asset definition cooked into an <see cref="animation_library_runtime_t"/>.
+	/// </summary>
 	struct SFG_API animation_library_def_t
 	{
 		animation_library_layer_def_t layers[MAX_ANIMATION_LIBRARY_LAYERS] = {};
@@ -74,6 +86,7 @@ namespace sfg
 	SFG_DEFINE_TYPE_ID(animation_library_layer_def_t);
 	SFG_DEFINE_TYPE_ID(animation_library_def_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for animation library definition types.</summary>
 	struct animation_library_def_reflection_t
 	{
 		animation_library_def_reflection_t();

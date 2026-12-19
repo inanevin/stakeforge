@@ -34,6 +34,7 @@ namespace sfg
 	struct decomposed_bone_t;
 	class quat_t;
 
+	/// <summary>[Engine Internal] Inputs and output write masks for sampling a single <see cref="animation_runtime_t"/> clip into decomposed bone poses.</summary>
 	struct animation_sample_params_t
 	{
 		const animation_runtime_t* animation;
@@ -42,12 +43,16 @@ namespace sfg
 		skeleton_mask_t&		   out_position_mask;
 		skeleton_mask_t&		   out_rotation_mask;
 		skeleton_mask_t&		   out_scale_mask;
-		f32						   sample_time;
+
+		/// <summary>Sample position in animation ticks (<see cref="ANIMATION_TICKS_PER_SECOND"/>).</summary>
+		f32 sample_time;
 	};
 
+	/// <summary>[Engine Internal] Evaluates skeletal animation keyframe channels into local <see cref="decomposed_bone_t"/> transforms.</summary>
 	class SFG_API animation_sampler_t final
 	{
 	public:
+		/// <summary>[Engine Internal] Samples all unmasked position, rotation, and scale channels of <c>params.animation</c> at <c>params.sample_time</c>.</summary>
 		static void sample_animation(const animation_sample_params_t& params);
 
 	private:

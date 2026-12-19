@@ -7,6 +7,9 @@
 
 namespace sfg
 {
+	/// <summary>
+	/// Classifies a shader asset's pipeline role and determines which compile/PSO permutations are generated during cooking.
+	/// </summary>
 	enum class shader_type_e : u8
 	{
 		invalid,
@@ -53,6 +56,9 @@ namespace sfg
 		count,
 	};
 
+	/// <summary>
+	/// Bitmask flags identifying a specific compiled pipeline state variant within a cooked shader resource.
+	/// </summary>
 	enum shader_variant_flags_e
 	{
 		shader_variant_flags_gi							  = 1 << 16,
@@ -77,6 +83,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(shader_type_e);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="shader_type_e"/>.</summary>
 	struct shader_type_reflection_t
 	{
 		shader_type_reflection_t();

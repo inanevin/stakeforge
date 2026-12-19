@@ -32,9 +32,15 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-#define RAGDOLL_PART_MAX	   64
+	/// <summary>Maximum number of articulated capsule bodies permitted in a single ragdoll asset.</summary>
+#define RAGDOLL_PART_MAX 64
+
+	/// <summary>Sentinel index indicating a root ragdoll part with no parent constraint.</summary>
 #define RAGDOLL_PART_NO_PARENT UINT32_MAX
 
+	/// <summary>
+	/// Authored capsule body and swing-twist joint constraint bound to a skeleton joint inside a <see cref="ragdoll_def_t"/>.
+	/// </summary>
 	struct ragdoll_part_def_t
 	{
 		vec3f_t local_position				   = vec3f_t::zero;
@@ -53,6 +59,9 @@ namespace sfg
 		u32		parent_part_index			   = RAGDOLL_PART_NO_PARENT;
 	};
 
+	/// <summary>
+	/// Authored ragdoll hierarchy definition cooked into a <see cref="ragdoll_runtime_t"/>.
+	/// </summary>
 	struct SFG_API ragdoll_def_t
 	{
 		vector_t<ragdoll_part_def_t> parts			   = {};
@@ -63,12 +72,14 @@ namespace sfg
 		f32							 angular_damping   = 0.05f;
 		u8							 allow_sleep	   = 1;
 
+		/// <summary>Validates part count, parent indices, capsule dimensions, and joint indices against optional <paramref name="joint_count"/>.</summary>
 		bool is_valid(u32 joint_count = UINT32_MAX) const;
 	};
 
 	SFG_DEFINE_TYPE_ID(ragdoll_part_def_t);
 	SFG_DEFINE_TYPE_ID(ragdoll_def_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="ragdoll_part_def_t"/> and <see cref="ragdoll_def_t"/>.</summary>
 	struct ragdoll_def_reflection_t
 	{
 		ragdoll_def_reflection_t();

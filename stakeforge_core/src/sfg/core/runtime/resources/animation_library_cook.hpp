@@ -30,8 +30,12 @@ namespace sfg
 	struct animation_library_def_t;
 	struct resource_header_t;
 
+	/// <summary>
+	/// Cooks an authored <see cref="animation_library_def_t"/> into a binary animation library resource.
+	/// </summary>
 	namespace animation_library_cooker
 	{
+		/// <summary>Cooks <paramref name="def"/> into <paramref name="out_header"/> and binary payload <paramref name="stream"/>.</summary>
 		SFG_API bool cook_from_def(const animation_library_def_t& def, resource_header_t& out_header, ostream_t& stream);
 	}
 }

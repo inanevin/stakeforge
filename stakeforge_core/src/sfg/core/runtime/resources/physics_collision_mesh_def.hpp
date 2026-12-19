@@ -29,6 +29,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Authored triangle soup (positions and indices) cooked into a Jolt collision mesh resource.
+	/// </summary>
 	struct physics_collision_mesh_def_t
 	{
 		vector_t<vec3f_t>		  vertices = {};
@@ -37,6 +40,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(physics_collision_mesh_def_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="physics_collision_mesh_def_t"/>.</summary>
 	struct physics_collision_mesh_def_reflection_t
 	{
 		physics_collision_mesh_def_reflection_t();

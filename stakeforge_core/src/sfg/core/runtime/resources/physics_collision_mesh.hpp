@@ -28,6 +28,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Runtime triangle-mesh geometry and serialized Jolt mesh-shape bytes for a loaded <see cref="resource_type_e::physics_collision_mesh"/> asset.
+	/// </summary>
 	struct physics_collision_mesh_runtime_t
 	{
 		chunk_handle32_t vertices	  = {};
@@ -37,6 +40,9 @@ namespace sfg
 		u32				 index_count  = 0;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Loader callbacks for <see cref="resource_type_e::physics_collision_mesh"/> assets.
+	/// </summary>
 	class SFG_API physics_collision_mesh_loader_t final
 	{
 	public:
@@ -45,10 +51,16 @@ namespace sfg
 		static inline constexpr u32 WIRE_MAGIC	 = make_resource_wire_magic('P', 'C', 'M', 'H');
 		static inline constexpr u32 WIRE_VERSION = 0;
 
+		/// <summary>[Engine Internal] Loads cooked collision mesh geometry and baked physics shape data from <paramref name="rfs"/>.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
+
+		/// <summary>[Engine Internal] Loads cooked collision mesh data from an in-memory <paramref name="stream"/>.</summary>
 		static bool runtime_load(resource_entry_t& entry, resource_context_t& ctx, istream_t& stream);
+
+		/// <summary>[Engine Internal] Releases vertex, index, and baked shape chunks owned by <paramref name="entry"/>.</summary>
 		static void unload(resource_entry_t& entry, resource_context_t& ctx);
 	};
 
+	/// <summary>[Engine Internal] Static <see cref="resource_type_desc_t"/> descriptor for physics collision mesh resources.</summary>
 	extern SFG_API const resource_type_desc_t physics_collision_mesh_resource_desc;
 }

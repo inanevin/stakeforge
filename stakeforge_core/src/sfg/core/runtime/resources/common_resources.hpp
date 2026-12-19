@@ -79,11 +79,15 @@ namespace sfg
 #define MAX_SKELETON_BONES	192
 	static_assert(MAX_SKELETON_BONES != 0);
 
+	/// <summary>
+	/// Fixed-size bitmask over skeleton joint indices (up to <see cref="MAX_SKELETON_BONES"/> joints), used to filter animation layers and blending.
+	/// </summary>
 	struct skeleton_mask_t
 	{
 		static constexpr size_t SZ		  = (MAX_SKELETON_BONES + 63) / 64;
 		u64						masks[SZ] = {0};
 
+		/// <summary>Returns the bitwise union of this joint mask and <paramref name="other"/>.</summary>
 		inline skeleton_mask_t operator|(const skeleton_mask_t& other) const
 		{
 			skeleton_mask_t m = {};
@@ -96,6 +100,7 @@ namespace sfg
 			return m;
 		}
 
+		/// <summary>Merges all enabled joints from <paramref name="other"/> into this mask in place.</summary>
 		inline skeleton_mask_t& operator|=(const skeleton_mask_t& other)
 		{
 			for (u32 i = 0; i < SZ; i++)
@@ -106,6 +111,7 @@ namespace sfg
 			return *this;
 		}
 
+		/// <summary>Returns <c>true</c> if the bit for <paramref name="joint_index"/> is set.</summary>
 		inline bool masked(u32 joint_index) const
 		{
 			const u32 idx	= joint_index / 64;
@@ -114,6 +120,7 @@ namespace sfg
 			return (masks[idx] & (1llu << local)) != 0;
 		}
 
+		/// <summary>Returns <c>true</c> if no joint bits are set in this mask.</summary>
 		inline bool empty() const
 		{
 			for (u32 i = 0; i < SZ; i++)
@@ -125,6 +132,7 @@ namespace sfg
 		}
 	};
 
+	/// <summary>[Engine Internal] Packs four ASCII characters into a big-endian 32-bit binary resource magic value.</summary>
 	inline constexpr u32 make_resource_wire_magic(char c0, char c1, char c2, char c3)
 	{
 		const u32 b0 = static_cast<u32>(static_cast<u8>(c0)) << 24;
@@ -135,15 +143,24 @@ namespace sfg
 	}
 
 #pragma pack(push, 1)
+	/// <summary>
+	/// [Engine Internal] Serialized dependency reference stored in a cooked resource header.
+	/// </summary>
 	struct SFG_API resource_dependency_t
 	{
 		resource_handle_t handle;
 		resource_type_e	  type;
 
+		/// <summary>[Engine Internal] Writes this dependency reference to <paramref name="stream"/>.</summary>
 		void serialize(ostream_t& stream) const;
+
+		/// <summary>[Engine Internal] Reads this dependency reference from <paramref name="stream"/>.</summary>
 		void deserialize(istream_t& stream);
 	};
 
+	/// <summary>
+	/// [Engine Internal] Binary header prefixed to every cooked resource file, recording type, wire version, content fingerprint, and dependency count.
+	/// </summary>
 	struct SFG_API resource_header_t
 	{
 		char			debug_name[MAX_DEBUG_NAME_SIZE] = {};
@@ -153,20 +170,35 @@ namespace sfg
 		u64				fingerprint						= 0;
 		u32				dependency_count				= 0;
 
-		void	  set_debug_name(const char* name);
-		void	  set_debug_name_from_path(const char* full_path);
+		/// <summary>[Engine Internal] Copies <paramref name="name"/> into the fixed-size <see cref="debug_name"/> buffer, truncating if necessary.</summary>
+		void set_debug_name(const char* name);
+
+		/// <summary>[Engine Internal] Extracts a debug name from <paramref name="full_path"/> and stores it in <see cref="debug_name"/>.</summary>
+		void set_debug_name_from_path(const char* full_path);
+
+		/// <summary>[Engine Internal] Serializes this header followed by <paramref name="payload"/> into a new output stream.</summary>
 		ostream_t make_stream(const ostream_t& payload) const;
-		void	  serialize(ostream_t& stream) const;
-		void	  deserialize(istream_t& stream);
+
+		/// <summary>[Engine Internal] Writes this header to <paramref name="stream"/>.</summary>
+		void serialize(ostream_t& stream) const;
+
+		/// <summary>[Engine Internal] Reads this header from <paramref name="stream"/>.</summary>
+		void deserialize(istream_t& stream);
 	};
 #pragma pack(pop)
 
+	/// <summary>
+	/// Load status of an entry tracked by <see cref="resource_manager_t"/>.
+	/// </summary>
 	enum class resource_state_e : u8
 	{
 		failed,
 		ready,
 	};
 
+	/// <summary>
+	/// [Engine Internal] Bookkeeping record stored per loaded resource inside <see cref="resource_manager_t"/>.
+	/// </summary>
 	struct resource_entry_t
 	{
 		sid_t			 hash			  = 0;
@@ -181,11 +213,17 @@ namespace sfg
 		resource_type_e	 type			  = resource_type_e::invalid;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Context passed to resource loader callbacks during load and unload operations.
+	/// </summary>
 	struct resource_context_t
 	{
 		resource_manager_t& resource_manager;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Static descriptor table entry defining storage layout, wire format metadata, and loader/unloader callbacks for a <see cref="resource_type_e"/>.
+	/// </summary>
 	struct resource_type_desc_t
 	{
 		using load_fn_t			= bool (*)(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
@@ -205,11 +243,16 @@ namespace sfg
 		unload_fn_t		  unload	   = nullptr;
 	};
 
+	/// <summary>[Engine Internal] Global registry mapping each <see cref="resource_type_e"/> ordinal to its <see cref="resource_type_desc_t"/>.</summary>
 	extern SFG_API const resource_type_desc_t* const g_resource_type_descs[RESOURCE_TYPE_MAX];
 
+	/// <summary>Returns a human-readable string literal for <paramref name="state"/>.</summary>
 	SFG_API const char* resource_state_to_string(resource_state_e state);
+
+	/// <summary>Returns a human-readable string literal for <paramref name="type"/>.</summary>
 	SFG_API const char* resource_type_to_string(resource_type_e type);
 
+	/// <summary>[Engine Internal] Looks up the <see cref="resource_type_desc_t"/> registered for <paramref name="type"/>, or returns <c>nullptr</c> if invalid.</summary>
 	inline const resource_type_desc_t* find_resource_type_desc(resource_type_e type)
 	{
 		const u8 t = static_cast<u8>(type);
@@ -218,6 +261,7 @@ namespace sfg
 		return g_resource_type_descs[t];
 	}
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="resource_type_e"/>.</summary>
 	struct resource_type_reflection_t
 	{
 		resource_type_reflection_t();

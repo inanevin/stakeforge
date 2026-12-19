@@ -64,6 +64,10 @@ namespace sfg
 #define SFG_PERF_METRIC_GPU_GI_HISTORY			  22
 #define SFG_PERF_METRIC_GPU_GRAPHICS_TOTAL		  23
 
+	/// <summary>
+	/// Lock-free performance telemetry hub collecting main-thread metrics, triple-buffered render-thread metrics, frame counters, and RAM/VRAM usage.
+	/// Engine metrics occupy indices <c>0..63</c>; game plugins may publish custom metrics in <c>SFG_PERF_METRIC_GAME_MAIN_MIN..MAX</c> and <c>SFG_PERF_METRIC_GAME_RENDER_MIN..MAX</c>.
+	/// </summary>
 	class SFG_API perf_metrics_t final
 	{
 	public:
@@ -72,87 +76,112 @@ namespace sfg
 		perf_metrics_t(const perf_metrics_t& other)			   = delete;
 		perf_metrics_t& operator=(const perf_metrics_t& other) = delete;
 
+		/// <summary>Returns the process-wide <see cref="perf_metrics_t"/> singleton instance.</summary>
 		static perf_metrics_t& get();
-		void				   add_metric_main(u32 index, const perf_metric_t& metric);
-		void				   add_metric_render(u32 index, const perf_metric_t& metric);
-		void				   publish_render_metrics();
-		void				   acquire_render_metrics();
 
+		/// <summary>Records <paramref name="metric"/> at slot <paramref name="index"/> (<c>&lt; SFG_PERF_METRIC_COUNT_MAX</c>). Main-thread only.</summary>
+		void add_metric_main(u32 index, const perf_metric_t& metric);
+
+		/// <summary>Records <paramref name="metric"/> at slot <paramref name="index"/> (<c>&lt; SFG_PERF_METRIC_COUNT_MAX</c>). Render-thread only.</summary>
+		void add_metric_render(u32 index, const perf_metric_t& metric);
+
+		/// <summary>[Engine Internal] Snapshots render-thread metrics into the triple-buffered mailbox for main-thread consumption. Render-thread only.</summary>
+		void publish_render_metrics();
+
+		/// <summary>[Engine Internal] Swaps in the newest published render-thread metrics snapshot if available. Main-thread only.</summary>
+		void acquire_render_metrics();
+
+		/// <summary>[Engine Internal] Sets tracked process RAM usage in bytes.</summary>
 		void set_ram_usage_bytes(u64 value)
 		{
 			_ram_usage_bytes.store(value, std::memory_order_relaxed);
 		}
 
+		/// <summary>[Engine Internal] Increments tracked RAM usage by <paramref name="value"/> bytes.</summary>
 		void add_ram_usage_bytes(u64 value)
 		{
 			_ram_usage_bytes.fetch_add(value, std::memory_order_relaxed);
 		}
 
+		/// <summary>[Engine Internal] Decrements tracked RAM usage by <paramref name="value"/> bytes.</summary>
 		void subtract_ram_usage_bytes(u64 value)
 		{
 			_ram_usage_bytes.fetch_sub(value, std::memory_order_relaxed);
 		}
 
+		/// <summary>Returns tracked RAM usage in bytes.</summary>
 		u64 get_ram_usage_bytes() const
 		{
 			return _ram_usage_bytes.load(std::memory_order_relaxed);
 		}
 
+		/// <summary>[Engine Internal] Sets tracked GPU VRAM usage in bytes.</summary>
 		void set_vram_usage_bytes(u64 value)
 		{
 			_vram_usage_bytes.store(value, std::memory_order_relaxed);
 		}
 
+		/// <summary>[Engine Internal] Increments tracked GPU VRAM usage by <paramref name="value"/> bytes.</summary>
 		void add_vram_usage_bytes(u64 value)
 		{
 			_vram_usage_bytes.fetch_add(value, std::memory_order_relaxed);
 		}
 
+		/// <summary>[Engine Internal] Decrements tracked GPU VRAM usage by <paramref name="value"/> bytes.</summary>
 		void subtract_vram_usage_bytes(u64 value)
 		{
 			_vram_usage_bytes.fetch_sub(value, std::memory_order_relaxed);
 		}
 
+		/// <summary>Returns tracked GPU VRAM usage in bytes.</summary>
 		u64 get_vram_usage_bytes() const
 		{
 			return _vram_usage_bytes.load(std::memory_order_relaxed);
 		}
 
+		/// <summary>[Engine Internal] Updates the monotonic main-thread frame counter.</summary>
 		void set_main_frame_count(u64 value)
 		{
 			_main_frame_count.store(value, std::memory_order_relaxed);
 		}
 
+		/// <summary>Returns the current main-thread frame count.</summary>
 		u64 get_main_frame_count() const
 		{
 			return _main_frame_count.load(std::memory_order_relaxed);
 		}
 
+		/// <summary>[Engine Internal] Updates the monotonic render-thread frame counter.</summary>
 		void set_render_frame_count(u64 value)
 		{
 			_render_frame_count.store(value, std::memory_order_relaxed);
 		}
 
+		/// <summary>Returns the current render-thread frame count.</summary>
 		u64 get_render_frame_count() const
 		{
 			return _render_frame_count.load(std::memory_order_relaxed);
 		}
 
+		/// <summary>[Engine Internal] Updates total elapsed application uptime in microseconds.</summary>
 		void set_elapsed_time_microseconds(i64 value)
 		{
 			_elapsed_time_microseconds.store(value, std::memory_order_relaxed);
 		}
 
+		/// <summary>Returns total elapsed application uptime in microseconds.</summary>
 		i64 get_elapsed_time_microseconds() const
 		{
 			return _elapsed_time_microseconds.load(std::memory_order_relaxed);
 		}
 
+		/// <summary>Returns a view of main-thread metrics up to the highest recorded slot. Main-thread only.</summary>
 		span_t<const perf_metric_t> get_main_metrics() const
 		{
 			return {.data = _main_thread_metrics, .size = _max_main_metric + 1};
 		}
 
+		/// <summary>Returns a view of the most recently acquired render-thread metrics snapshot. Main-thread only (call after <see cref="acquire_render_metrics"/>).</summary>
 		span_t<const perf_metric_t> get_render_metrics() const
 		{
 			const render_snapshot_t& snapshot = _render_snapshots[_consumer_slot];

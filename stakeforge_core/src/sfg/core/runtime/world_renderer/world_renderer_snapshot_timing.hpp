@@ -26,11 +26,18 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Fixed-timestep timing metadata attached to a render snapshot for computing render-frame interpolation alpha.
+	/// </summary>
 	struct world_renderer_snapshot_timing_t
 	{
-		i64 last_fixed_step_us = 0; // sim boundary microseconds
-		i64 fixed_step_us	   = 0; // zero no interp
+		/// <summary>Timestamp (in microseconds) of the most recent fixed simulation step boundary.</summary>
+		i64 last_fixed_step_us = 0;
 
+		/// <summary>Fixed simulation step duration in microseconds, or <c>0</c> to disable interpolation (alpha = <c>1.0</c>).</summary>
+		i64 fixed_step_us = 0;
+
+		/// <summary>Computes the clamped interpolation factor in <c>[0, 1]</c> for render timestamp <paramref name="now_us"/> (microseconds).</summary>
 		f32 calculate_alpha(i64 now_us) const
 		{
 			if (fixed_step_us == 0)

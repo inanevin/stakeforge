@@ -26,10 +26,12 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>[Engine Internal] Type tag distinguishing <see cref="render_resource_handle_t"/> from other pool handles.</summary>
 	struct render_resource_tag_t
 	{
 	};
 
+	/// <summary>Opaque generational handle referencing a GPU resource managed asynchronously by <see cref="render_resources_t"/>.</summary>
 	typedef pool_handle_t<u32, render_resource_tag_t> render_resource_handle_t;
 
 }

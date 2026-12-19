@@ -27,6 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>HDR-to-LDR tonemapping operator applied in the post-process finalize pass.</summary>
 	enum class tonemap_mode_e : u8
 	{
 		none,
@@ -36,6 +37,7 @@ namespace sfg
 	};
 	SFG_DEFINE_TYPE_ID(tonemap_mode_e);
 
+	/// <summary>Selects manual fixed EV exposure or histogram-driven automatic eye adaptation.</summary>
 	enum class exposure_mode_e : u8
 	{
 		fixed,
@@ -43,6 +45,7 @@ namespace sfg
 	};
 	SFG_DEFINE_TYPE_ID(exposure_mode_e);
 
+	/// <summary>Histogram bounds, adaptation speeds, and key value for automatic exposure.</summary>
 	struct post_process_auto_exposure_t
 	{
 		f32 min_ev			= -8.0f;
@@ -55,6 +58,7 @@ namespace sfg
 	};
 	SFG_DEFINE_TYPE_ID(post_process_auto_exposure_t);
 
+	/// <summary>AMD FidelityFX Luma Preserving Mapper (LPM) tonemapper parameters.</summary>
 	struct post_process_lpm_t
 	{
 		f32 hdr_max	   = 16.0f;

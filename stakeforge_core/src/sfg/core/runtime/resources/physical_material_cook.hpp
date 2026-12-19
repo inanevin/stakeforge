@@ -30,9 +30,13 @@ namespace sfg
 	struct physical_material_def_t;
 	struct resource_header_t;
 
+	/// <summary>
+	/// Cooks an authored <see cref="physical_material_def_t"/> into a binary physical material resource.
+	/// </summary>
 	class SFG_API physical_material_cooker
 	{
 	public:
+		/// <summary>Cooks <paramref name="def"/> into <paramref name="out_header"/> and binary payload <paramref name="stream"/>.</summary>
 		static bool cook_from_def(const physical_material_def_t& def, resource_header_t& out_header, ostream_t& stream);
 	};
 }

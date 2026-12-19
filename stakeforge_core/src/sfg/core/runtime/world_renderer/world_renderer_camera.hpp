@@ -27,6 +27,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Snapshot camera state storing current and previous poses for render-time interpolation.
+	/// </summary>
 	struct world_renderer_camera_t
 	{
 		vec3f_t pos			= vec3f_t::zero;

@@ -27,6 +27,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// [Engine Internal] Decoded CPU subresource buffers (6 faces x mip levels) staged for cubemap GPU upload.
+	/// </summary>
 	struct cubemap_texture_block_t
 	{
 		texture_buffer_t buffers[cubemap_loader_t::MAX_SUBRESOURCES] = {};

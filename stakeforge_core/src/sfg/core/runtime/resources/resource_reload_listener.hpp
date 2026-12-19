@@ -32,6 +32,9 @@ namespace sfg
 	class resource_manager_t;
 	struct resource_reload_listener_tag_t;
 
+	/// <summary>Generational handle identifying a registered resource reload listener in <see cref="resource_manager_t"/>.</summary>
 	using resource_reload_listener_handle_t = pool_handle_t<u32, resource_reload_listener_tag_t>;
-	using resource_reload_listener_fn		= void (*)(resource_manager_t& resource_manager, sid_t resource_id, resource_type_e resource_type, void* user_data);
+
+	/// <summary>Callback signature invoked by <see cref="resource_manager_t"/> after a resource finishes hot-reloading.</summary>
+	using resource_reload_listener_fn = void (*)(resource_manager_t& resource_manager, sid_t resource_id, resource_type_e resource_type, void* user_data);
 }

@@ -41,14 +41,19 @@ namespace sfg
 		gfx_id_t command_buffer_initial_capacity	 = 256;
 		gfx_id_t queue_initial_capacity				 = 8;
 		gfx_id_t descriptor_initial_capacity		 = 1024;
+
 		/// <summary>Maximum number of depth-stencil view descriptors in the DSV heap.</summary>
 		u32 dsv_descriptor_max_count = 1024;
+
 		/// <summary>Maximum number of render-target view descriptors in the RTV heap.</summary>
 		u32 rtv_descriptor_max_count = 1024;
+
 		/// <summary>Maximum number of CBV/SRV/UAV descriptors in the shader-visible bindless resource heap.</summary>
 		u32 resource_descriptor_max_count = 4096;
+
 		/// <summary>Maximum number of sampler descriptors in the shader-visible bindless sampler heap.</summary>
-		u32 sampler_descriptor_max_count		   = 1024;
+		u32 sampler_descriptor_max_count = 1024;
+
 		u32 descriptor_free_block_initial_capacity = 1024;
 		u32 scratch_initial_capacity			   = 100;
 	};

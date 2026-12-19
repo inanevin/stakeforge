@@ -27,6 +27,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Resolution, GI settings, and GPU buffer/snapshot capacity budgets used to initialize a <see cref="world_renderer_t"/>.
+	/// </summary>
 	struct SFG_API world_render_context_config_t
 	{
 		brixelizer_gi_settings_t gi						 = {};
@@ -46,7 +49,10 @@ namespace sfg
 		u16						 shadow_view_max		 = 0;
 		bool					 record_timings			 = false;
 
+		/// <summary>Creates the default high-capacity configuration for a main game or editor viewport at <paramref name="render_resolution"/>.</summary>
 		static world_render_context_config_t make_main(vec2u16_t render_resolution);
+
+		/// <summary>Creates a lightweight, low-budget configuration for asset preview or thumbnail worlds at <paramref name="render_resolution"/>.</summary>
 		static world_render_context_config_t make_preview(vec2u16_t render_resolution);
 	};
 

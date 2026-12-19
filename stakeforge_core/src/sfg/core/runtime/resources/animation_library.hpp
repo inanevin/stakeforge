@@ -30,6 +30,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Runtime clip binding inside an <see cref="animation_library_state_runtime_t"/>, with its blend-space coordinate and playback parameters.
+	/// </summary>
 	struct animation_library_clip_runtime_t
 	{
 		resource_handle_t animation_clip = NULL_RESOURCE_HANDLE;
@@ -39,6 +42,9 @@ namespace sfg
 		f32				  playback_speed = 1.0f;
 	};
 
+	/// <summary>
+	/// Precomputed barycentric interpolation triangle for 2D Delaunay blend spaces.
+	/// </summary>
 	struct animation_library_state_delaunay_triangle_t
 	{
 		vec2f_t v0			= vec2f_t::zero;
@@ -49,6 +55,9 @@ namespace sfg
 		u32		clip_index2 = 0;
 	};
 
+	/// <summary>
+	/// Runtime animation state supporting single-clip, 1D linear, or 2D Delaunay blend-space playback.
+	/// </summary>
 	struct animation_library_state_runtime_t
 	{
 		animation_library_clip_runtime_t clips[MAX_ANIMATION_LIBRARY_STATE_CLIPS] = {};
@@ -63,6 +72,9 @@ namespace sfg
 		bool							 loop									  = true;
 	};
 
+	/// <summary>
+	/// Runtime animation layer combining a skeleton mask, blend weight, and collection of states.
+	/// </summary>
 	struct animation_library_layer_runtime_t
 	{
 		sid_t			 name_hash			  = NULL_SID;
@@ -73,6 +85,9 @@ namespace sfg
 		f32				 weight				  = 1.0f;
 	};
 
+	/// <summary>
+	/// Runtime payload for a loaded <see cref="resource_type_e::animation_library"/> asset storing layered states and its target skeleton.
+	/// </summary>
 	struct animation_library_runtime_t
 	{
 		animation_library_layer_runtime_t layers[MAX_ANIMATION_LIBRARY_LAYERS] = {};
@@ -80,24 +95,36 @@ namespace sfg
 		u32								  layer_count						   = 0;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Reserved loader internals struct for animation library resources.
+	/// </summary>
 	struct animation_library_internals_t
 	{
 		u32 reserved = 0;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Loader callbacks for <see cref="resource_type_e::animation_library"/> assets.
+	/// </summary>
 	class SFG_API animation_library_loader_t final
 	{
 	public:
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('A', 'L', 'I', 'B');
 		static constexpr u32 WIRE_VERSION = 0;
 
+		/// <summary>[Engine Internal] Loads a cooked animation library from <paramref name="rfs"/> and builds 2D blend-space triangulation.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
+
+		/// <summary>[Engine Internal] Loads a cooked animation library from an in-memory <paramref name="stream"/> (e.g. editor live preview).</summary>
 		static bool runtime_load(resource_entry_t& entry, resource_context_t& ctx, istream_t& stream);
+
+		/// <summary>[Engine Internal] Releases state and triangulation chunks owned by <paramref name="entry"/>.</summary>
 		static void unload(resource_entry_t& entry, resource_context_t& ctx);
 
 	private:
 		static bool load_definition(resource_entry_t& entry, resource_context_t& ctx, istream_t& stream);
 	};
 
+	/// <summary>[Engine Internal] Static <see cref="resource_type_desc_t"/> descriptor for animation library resources.</summary>
 	extern SFG_API const resource_type_desc_t animation_library_resource_desc;
 }

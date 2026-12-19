@@ -55,6 +55,9 @@ namespace sfg
 	struct world_render_context_config_t;
 	struct world_debug_draw_config_t;
 
+	/// <summary>
+	/// Bitmask specifying which stock renderer passes a material or draw item participates in.
+	/// </summary>
 	enum stock_world_renderer_pass_flags_e : u8
 	{
 		stock_world_renderer_pass_flag_none		   = 0,
@@ -66,6 +69,9 @@ namespace sfg
 		stock_world_renderer_pass_flag_reflections = 1 << 5,
 	};
 
+	/// <summary>
+	/// Per-draw behavioral flags stored on snapshot draw items.
+	/// </summary>
 	enum stock_world_renderer_renderable_flags_e : u8
 	{
 		stock_world_renderer_renderable_flag_none			  = 0,
@@ -74,6 +80,9 @@ namespace sfg
 		stock_world_renderer_renderable_flag_dynamic_gi		  = 1 << 2,
 	};
 
+	/// <summary>
+	/// Distance and height attenuation model used by snapshot fog settings.
+	/// </summary>
 	enum class stock_world_renderer_fog_type_e : u32
 	{
 		linear,
@@ -82,6 +91,9 @@ namespace sfg
 		exponential_height,
 	};
 
+	/// <summary>
+	/// Snapshot copy of world fog parameters.
+	/// </summary>
 	struct stock_world_renderer_fog_t
 	{
 		vec4f_t							color		   = vec4f_t::zero;
@@ -95,6 +107,9 @@ namespace sfg
 		stock_world_renderer_fog_type_e type		   = stock_world_renderer_fog_type_e::exponential;
 	};
 
+	/// <summary>
+	/// Snapshot copy of world environment lighting, skybox material, GI, and debug view settings.
+	/// </summary>
 	struct stock_world_renderer_environment_t
 	{
 		vec4f_t					 ambient_color			 = vec4f_t::zero;
@@ -106,6 +121,9 @@ namespace sfg
 		bool					 wireframe				 = false;
 	};
 
+	/// <summary>
+	/// Snapshot copy of screen-space ambient occlusion parameters.
+	/// </summary>
 	struct stock_world_renderer_ssao_t
 	{
 		f32 radius_world			 = 0.75f;
@@ -121,6 +139,9 @@ namespace sfg
 		u8	enabled					 = 0;
 	};
 
+	/// <summary>
+	/// Snapshot copy of bloom parameters.
+	/// </summary>
 	struct stock_world_renderer_bloom_t
 	{
 		f32 strength	  = 0.04f;
@@ -128,12 +149,18 @@ namespace sfg
 		u8	enabled		  = 0;
 	};
 
+	/// <summary>
+	/// Snapshot copy of SMAA anti-aliasing parameters.
+	/// </summary>
 	struct stock_world_renderer_smaa_t
 	{
 		f32 threshold = 0.1f;
 		u8	enabled	  = 0;
 	};
 
+	/// <summary>
+	/// Snapshot copy of camera post-processing, exposure, tonemapping, LUT, SSAO, bloom, and SMAA settings.
+	/// </summary>
 	struct stock_world_renderer_post_process_t
 	{
 		render_resource_handle_t	 lut_texture		  = {};
@@ -153,12 +180,16 @@ namespace sfg
 		tonemap_mode_e				 tonemap_mode		  = tonemap_mode_e::reinhard;
 	};
 
+	/// <summary>
+	/// Snapshot shader entry storing resolved pipeline state variants and their bitmask flags.
+	/// </summary>
 	struct stock_world_renderer_shader_t
 	{
 		render_resource_handle_t psos[SFG_SHADER_MAX_PSO_VARIANTS]		= {};
 		u32						 pso_flags[SFG_SHADER_MAX_PSO_VARIANTS] = {};
 		u32						 pso_count								= 0;
 
+		/// <summary>Finds the pipeline state variant matching <paramref name="flags"/>, or returns an empty handle if not present.</summary>
 		inline render_resource_handle_t find_pso(bitmask_t<u32> flags) const
 		{
 			const u32 want = flags.value();
@@ -173,6 +204,9 @@ namespace sfg
 		}
 	};
 
+	/// <summary>
+	/// Snapshot material entry referencing render-thread texture, sampler, and per-frame parameter buffer handles.
+	/// </summary>
 	struct stock_world_renderer_material_t
 	{
 		render_resource_handle_t material_textures[SFG_MATERIAL_MAX_TEXTURES] = {};
@@ -186,6 +220,9 @@ namespace sfg
 		u8						 use_alpha_cutoff							  = 0;
 	};
 
+	/// <summary>
+	/// Snapshot entity transform pair (previous and current poses) for render-time interpolation.
+	/// </summary>
 	struct stock_world_renderer_entity_t
 	{
 		entity_guid_t guid		 = NULL_ENTITY_GUID;
@@ -198,6 +235,9 @@ namespace sfg
 		entity_id_t	  entity_id	 = NULL_ENTITY_ID;
 	};
 
+	/// <summary>
+	/// Snapshot skinning palette range associating a skinned mesh draw with its bone slice in <see cref="stock_world_renderer_snapshot_t::bones"/>.
+	/// </summary>
 	struct stock_world_renderer_skin_t
 	{
 		render_resource_handle_t mesh_handle  = {};
@@ -207,11 +247,17 @@ namespace sfg
 		u32						 bone_count	  = 0;
 	};
 
+	/// <summary>
+	/// Snapshot entry wrapping a single GPU bone transform matrix.
+	/// </summary>
 	struct stock_world_renderer_bone_t
 	{
 		stock_world_renderer_gpu_bone_t gpu_bone = {};
 	};
 
+	/// <summary>
+	/// Light emitter category used by snapshot and GPU light records.
+	/// </summary>
 	enum class stock_world_renderer_light_type_e : u32
 	{
 		directional,
@@ -221,6 +267,9 @@ namespace sfg
 		count,
 	};
 
+	/// <summary>
+	/// Snapshot light record carrying current/previous poses, photometry, cone/area geometry, and shadow settings.
+	/// </summary>
 	struct stock_world_renderer_light_t
 	{
 		quat_t						  prev_rot				  = {};
@@ -247,18 +296,27 @@ namespace sfg
 		u8							  cast_shadows			  = 0;
 	};
 
+	/// <summary>
+	/// Source content captured into a reflection probe cubemap.
+	/// </summary>
 	enum class stock_world_renderer_reflection_probe_capture_type_e : u8
 	{
 		skybox,
 		scene,
 	};
 
+	/// <summary>
+	/// Recapture cadence for a reflection probe.
+	/// </summary>
 	enum class stock_world_renderer_reflection_probe_capture_mode_e : u8
 	{
 		manual,
 		realtime,
 	};
 
+	/// <summary>
+	/// Snapshot reflection probe record carrying transform, capture parameters, and generation counter.
+	/// </summary>
 	struct stock_world_renderer_reflection_probe_t
 	{
 		quat_t												 prev_rot				= quat_t::identity;
@@ -283,6 +341,9 @@ namespace sfg
 		u8													 disabled				= 0;
 	};
 
+	/// <summary>
+	/// Snapshot draw item for a static or skinned mesh submesh.
+	/// </summary>
 	struct stock_world_renderer_mesh_draw_t
 	{
 		aabb_t					 aabb			= {};
@@ -299,6 +360,9 @@ namespace sfg
 		u8						 material_slot	= 0;
 	};
 
+	/// <summary>
+	/// Snapshot draw item for a world-space sprite renderer.
+	/// </summary>
 	struct stock_world_renderer_sprite_draw_t
 	{
 		aabb_t					 aabb			  = {};
@@ -314,6 +378,9 @@ namespace sfg
 		u8						 is_linear_sample = 0;
 	};
 
+	/// <summary>
+	/// Snapshot record for a projected deferred decal.
+	/// </summary>
 	struct stock_world_renderer_decal_t
 	{
 		vec4f_t					 tint			= vec4f_t::one;
@@ -327,6 +394,9 @@ namespace sfg
 		u32						 material_index = UINT32_MAX;
 	};
 
+	/// <summary>
+	/// Snapshot draw item for a polyline renderer referencing an entry in <see cref="stock_world_renderer_snapshot_t::lines"/>.
+	/// </summary>
 	struct stock_world_renderer_line_draw_t
 	{
 		static inline constexpr f32 MITER_LIMIT = 2.0f;
@@ -339,6 +409,9 @@ namespace sfg
 		u8	   flags		  = stock_world_renderer_renderable_flag_none;
 	};
 
+	/// <summary>
+	/// Snapshot state for a single live CPU particle with previous and current positions for interpolation.
+	/// </summary>
 	struct stock_world_renderer_particle_t
 	{
 		vec3f_t position		  = vec3f_t::zero;
@@ -350,6 +423,9 @@ namespace sfg
 		vec4f_t color			  = vec4f_t::zero;
 	};
 
+	/// <summary>
+	/// Snapshot draw item for a particle emitter referencing a contiguous slice in <see cref="stock_world_renderer_snapshot_t::particles"/>.
+	/// </summary>
 	struct stock_world_renderer_particle_draw_t
 	{
 		aabb_t					 aabb			  = {};
@@ -369,6 +445,9 @@ namespace sfg
 		u8						 is_linear_sample = 0;
 	};
 
+	/// <summary>
+	/// Self-contained, render-thread-safe scene snapshot produced from a <see cref="world_t"/> and consumed by <see cref="stock_world_renderer_t"/>.
+	/// </summary>
 	struct SFG_API stock_world_renderer_snapshot_t
 	{
 		world_renderer_snapshot_timing_t						timing			  = {};
@@ -397,11 +476,19 @@ namespace sfg
 
 		bool resources_retained = false;
 
+		/// <summary>Allocates all snapshot fixed vectors and nested debug/canvas snapshots according to <paramref name="config"/> and <paramref name="debug_draw_config"/>.</summary>
 		void init(const world_render_context_config_t& config, const world_debug_draw_config_t& debug_draw_config);
+
+		/// <summary>Releases retained render resources and frees all snapshot buffers.</summary>
 		void uninit();
+
+		/// <summary>Retains reference counts on all <see cref="render_resource_handle_t"/> values referenced by this snapshot.</summary>
 		void retain_resources();
+
+		/// <summary>Releases reference counts acquired by <see cref="retain_resources"/>.</summary>
 		void release_resources();
 
+		/// <summary>Extracts entities, renderables, lights, probes, environment, post-processing, canvases, and debug draws from <paramref name="world"/> into <paramref name="snapshot"/>.</summary>
 		static void produce(world_t& world, stock_world_renderer_snapshot_t& snapshot, const project_settings_t& project_settings);
 	};
 }

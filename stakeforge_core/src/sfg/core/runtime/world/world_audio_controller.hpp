@@ -31,6 +31,9 @@ namespace sfg
 {
 	class world_t;
 
+	/// <summary>
+	/// Manages audio playback, voice lifecycles, and listener synchronization for a <see cref="world_t"/>.
+	/// </summary>
 	class SFG_API world_audio_controller_t final
 	{
 	public:
@@ -43,23 +46,50 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Binds this controller to <paramref name="world"/>.</summary>
 		void init(world_t& world);
+
+		/// <summary>[Engine Internal] Detaches from the world and resets controller state. Must not be called while play mode is active.</summary>
 		void uninit();
+
+		/// <summary>[Engine Internal] Destroys all active audio voices owned by entities in the world.</summary>
 		void clear();
+
+		/// <summary>[Engine Internal] Enters play mode and starts auto-playing audio sources.</summary>
 		void begin_play();
+
+		/// <summary>[Engine Internal] Exits play mode and stops/destroys all active audio voices.</summary>
 		void end_play();
+
+		/// <summary>[Engine Internal] Destroys any active audio voice associated with <paramref name="entity"/>.</summary>
 		void destroy_entity(entity_id_t entity);
+
+		/// <summary>[Engine Internal] Updates spatial audio source positions, velocities, and listener transforms for the frame.</summary>
+		/// <param name="delta_time">Elapsed frame time in seconds.</param>
 		void tick(f32 delta_time);
+
+		/// <summary>[Engine Internal] Updates the world time scale used to pause voices at zero scale and modulate pitch.</summary>
 		void set_time_scale(f32 time_scale);
 
 		// -----------------------------------------------------------------------------
 		// playback
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Starts or restarts audio playback on an entity with a <see cref="component_audio_source_t"/>.</summary>
+		/// <param name="entity">Target entity ID.</param>
+		/// <returns><c>true</c> if playback started successfully; <c>false</c> if play mode is inactive or the voice could not be created.</returns>
 		bool play(entity_id_t entity);
+
+		/// <summary>Pauses the active audio voice on <paramref name="entity"/> without destroying it.</summary>
 		void pause(entity_id_t entity);
+
+		/// <summary>Stops and destroys the active audio voice on <paramref name="entity"/>.</summary>
 		void stop(entity_id_t entity);
+
+		/// <summary>Explicitly pauses all active audio voices in the world.</summary>
 		void pause_all();
+
+		/// <summary>Resumes all active audio voices in the world if not paused by zero time scale.</summary>
 		void resume_all();
 
 	private:

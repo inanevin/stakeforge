@@ -31,6 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
+	/// <summary>Mouse buttons tracked by <see cref="input_router_t"/>.</summary>
 	enum class mouse_button_e : u8
 	{
 		left   = 0,
@@ -39,6 +40,7 @@ namespace sfg::ui
 		count
 	};
 
+	/// <summary>Keyboard event transition kind.</summary>
 	enum class key_action_e : u8
 	{
 		press,
@@ -46,6 +48,7 @@ namespace sfg::ui
 		repeat
 	};
 
+	/// <summary>Keyboard event forwarded to the focused widget in <see cref="input_router_t"/>.</summary>
 	struct key_event_t
 	{
 		u16			 key	   = 0;
@@ -57,25 +60,39 @@ namespace sfg::ui
 	struct input_router_t;
 	class layout_tree_t;
 
-	using on_mouse_fn				= void (*)(input_router_t& router, widget_id_t id, const vec2f_t& pos, mouse_button_e btn, void* user_data);
-	using on_move_fn				= void (*)(input_router_t& router, widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
-	using on_focus_fn				= void (*)(input_router_t& router, widget_id_t id, bool from_nav, void* user_data);
-	using on_key_fn					= void (*)(input_router_t& router, widget_id_t id, const key_event_t& ev, void* user_data);
-	using on_wheel_fn				= void (*)(input_router_t& router, widget_id_t id, f32 delta, void* user_data);
+	/// <summary>Callback invoked for widget press, release, click, and double-click events.</summary>
+	using on_mouse_fn = void (*)(input_router_t& router, widget_id_t id, const vec2f_t& pos, mouse_button_e btn, void* user_data);
+
+	/// <summary>Callback invoked for widget hover enter/exit/move and drag begin/move/end events.</summary>
+	using on_move_fn = void (*)(input_router_t& router, widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
+
+	/// <summary>Callback invoked when a widget gains or loses keyboard focus (<paramref name="from_nav"/> is true for Tab/keyboard navigation).</summary>
+	using on_focus_fn = void (*)(input_router_t& router, widget_id_t id, bool from_nav, void* user_data);
+
+	/// <summary>Callback invoked when a key event is dispatched to the focused widget.</summary>
+	using on_key_fn = void (*)(input_router_t& router, widget_id_t id, const key_event_t& ev, void* user_data);
+
+	/// <summary>Callback invoked when a mouse wheel event is dispatched to a widget under the cursor.</summary>
+	using on_wheel_fn = void (*)(input_router_t& router, widget_id_t id, f32 delta, void* user_data);
+
+	/// <summary>Callback invoked when a mouse press lands outside all roots of an active popup scope.</summary>
 	using on_popup_outside_press_fn = void (*)(input_router_t& router, const vec2f_t& pos, mouse_button_e btn, void* user_data);
 
+	/// <summary>Controls whether widgets outside an active popup scope receive hover events.</summary>
 	enum class popup_hover_policy_e : u8
 	{
 		block_outside,
 		pass_outside,
 	};
 
+	/// <summary>Controls whether a press outside an active popup scope is consumed or forwarded to underlying widgets.</summary>
 	enum class popup_outside_press_policy_e : u8
 	{
 		consume,
 		pass_through,
 	};
 
+	/// <summary>Collection of optional input event callbacks and user-data pointer attached to a single widget.</summary>
 	struct listener_bundle_t
 	{
 		on_mouse_fn on_press		= nullptr;
@@ -95,6 +112,7 @@ namespace sfg::ui
 		void*		user_data		= nullptr;
 	};
 
+	/// <summary>Click, double-click, and drag-threshold timing/distance parameters for <see cref="input_router_t"/>.</summary>
 	struct input_config_t
 	{
 		f32 click_max_seconds		 = 0.25f;
@@ -102,6 +120,9 @@ namespace sfg::ui
 		f32 drag_threshold_pixels	 = 3.0f;
 	};
 
+	/// <summary>
+	/// Handles hit testing, hover, press/click/double-click/drag gestures, focus cycling, focus scopes, and modal popup scopes for a <see cref="layout_tree_t"/>.
+	/// </summary>
 	class SFG_API input_router_t
 	{
 	public:
@@ -109,19 +130,37 @@ namespace sfg::ui
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Reserves hit-test and focus-order tables for up to <paramref name="max_widgets"/> widgets.</summary>
 		void init(const input_config_t& cfg = {}, u32 max_widgets = 1024);
+
+		/// <summary>[Engine Internal] Clears listeners, hit/focus tables, and active input state.</summary>
 		void uninit();
+
+		/// <summary>[Engine Internal] Advances input timers by <paramref name="dt_seconds"/> and binds <paramref name="tree"/> for the current frame.</summary>
 		void begin_frame(const layout_tree_t& tree, f32 dt_seconds);
+
+		/// <summary>[Engine Internal] Refreshes hit-test order before layout solving when topology changed.</summary>
 		void prepare_layout(const layout_tree_t& tree);
+
+		/// <summary>[Engine Internal] Rebuilds hit/focus lists after layout solving and reconciles hover/focus/press states.</summary>
 		void finalize_frame(const layout_tree_t& tree);
 
 		// -----------------------------------------------------------------------------
 		// listener
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Registers or replaces the <see cref="listener_bundle_t"/> for widget <paramref name="id"/>.</summary>
 		void set_listener(widget_id_t id, const listener_bundle_t& b);
+
+		/// <summary>Removes any registered input listener for widget <paramref name="id"/>.</summary>
 		void clear_listener(widget_id_t id);
+
+		/// <summary>Clears any active hover, focus, press, or click-tracking references to widget <paramref name="id"/>.</summary>
 		void clear_widget_state(widget_id_t id);
+
+		/// <summary>
+		/// Activates a modal popup scope covering <paramref name="owner_root"/> and up to 8 <paramref name="popup_roots"/>, invoking <paramref name="on_outside_press"/> when clicking outside.
+		/// </summary>
 		void set_popup_scope(widget_id_t				  owner_root,
 							 const widget_id_t*			  popup_roots,
 							 u32						  popup_root_count,
@@ -129,47 +168,79 @@ namespace sfg::ui
 							 void*						  user_data,
 							 popup_hover_policy_e		  hover_policy		   = popup_hover_policy_e::block_outside,
 							 popup_outside_press_policy_e outside_press_policy = popup_outside_press_policy_e::consume);
+
+		/// <summary>Deactivates any active popup scope and restores previous keyboard focus.</summary>
 		void clear_popup_scope();
+
+		/// <summary>Restricts Tab/keyboard focus cycling to descendants of <paramref name="root"/>.</summary>
 		void set_focus_scope(widget_id_t root);
+
+		/// <summary>Removes any active focus scope restriction and restores previous keyboard focus.</summary>
 		void clear_focus_scope();
 
 		// -----------------------------------------------------------------------------
 		// events
 		// -----------------------------------------------------------------------------
 
-		void				  on_mouse_move(const vec2f_t& pos, bool hover_enabled = true);
-		void				  on_mouse_button(mouse_button_e btn, bool pressed);
-		void				  on_wheel(f32 delta);
-		void				  on_key(const key_event_t& ev);
-		void				  next_focus();
-		void				  prev_focus();
-		void				  set_focus(widget_id_t id, bool from_nav);
+		/// <summary>Updates pointer position (UI pixels), hover target, and active drag callbacks.</summary>
+		void on_mouse_move(const vec2f_t& pos, bool hover_enabled = true);
+
+		/// <summary>Processes a mouse button press or release, firing press/release/click/double-click/drag-end/outside-popup callbacks.</summary>
+		void on_mouse_button(mouse_button_e btn, bool pressed);
+
+		/// <summary>Dispatches a scroll wheel delta to the hovered widget (or its nearest scrollable/listening ancestor).</summary>
+		void on_wheel(f32 delta);
+
+		/// <summary>Dispatches a key event to the focused widget (handling Tab focus traversal and key-click activation).</summary>
+		void on_key(const key_event_t& ev);
+
+		/// <summary>Moves keyboard focus forward to the next focusable widget in DFS order (within the active focus scope).</summary>
+		void next_focus();
+
+		/// <summary>Moves keyboard focus backward to the previous focusable widget in DFS order (within the active focus scope).</summary>
+		void prev_focus();
+
+		/// <summary>Explicitly sets keyboard focus to <paramref name="id"/> (or clears focus when <c>NULL_WIDGET</c>), firing focus gain/lose listeners.</summary>
+		void set_focus(widget_id_t id, bool from_nav);
+
+		/// <summary>Maps an engine <c>input_code</c> mouse button value to <see cref="mouse_button_e"/>.</summary>
 		static mouse_button_e map_button(u16 button);
 
 		// -----------------------------------------------------------------------------
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Returns the topmost visible input-enabled widget covering <paramref name="pos"/> (respecting clips and popup scope), or <c>NULL_WIDGET</c>.</summary>
 		widget_id_t get_hit_widget(const vec2f_t& pos) const;
 
+		/// <summary>Returns true if <paramref name="id"/> and all of its ancestors in <paramref name="tree"/> have <c>wf_visible</c> set.</summary>
 		bool is_widget_visible(const layout_tree_t& tree, widget_id_t id) const;
 
+		/// <summary>Returns the currently hovered widget ID, or <c>NULL_WIDGET</c>.</summary>
 		inline widget_id_t get_hovered() const
 		{
 			return _hovered;
 		}
+
+		/// <summary>Returns the currently focused widget ID, or <c>NULL_WIDGET</c>.</summary>
 		inline widget_id_t get_focused() const
 		{
 			return _focused;
 		}
+
+		/// <summary>Returns the widget ID currently capturing mouse button <paramref name="b"/>, or <c>NULL_WIDGET</c>.</summary>
 		inline widget_id_t is_pressed(mouse_button_e b) const
 		{
 			return _pressed[static_cast<u32>(b)];
 		}
+
+		/// <summary>Returns the latest pointer position in UI pixel coordinates.</summary>
 		inline const vec2f_t& get_mouse_position() const
 		{
 			return _mouse;
 		}
+
+		/// <summary>Returns true if a modal popup scope is currently active.</summary>
 		inline bool is_popup_scope_active() const
 		{
 			return _popup_scope.active;

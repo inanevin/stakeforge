@@ -33,6 +33,7 @@ namespace sfg
 	struct ecs_query_range_t;
 	struct ecs_query_chunk_range_t;
 
+	/// <summary>[Engine Internal] Hierarchical 64-bit presence bitmask node inside an <see cref="ecs_component_table_t"/>.</summary>
 	struct ecs_node_t
 	{
 		u64	  mask;
@@ -42,27 +43,36 @@ namespace sfg
 	static_assert(std::is_trivial_v<ecs_node_t>);
 	static_assert(alignof(ecs_node_t) == 8);
 
+	/// <summary>Query term referencing an <see cref="ecs_component_table_t"/> with optional/excluded modifier flags for <see cref="ecs_t::inner_join"/>.</summary>
 	struct ecs_component_table_ref_t
 	{
 		const ecs_component_table_t* table = nullptr;
-		u8							 flags = 0;
 
+		/// <summary>Bitmask of <see cref="ecs_component_table_flags_e"/>.</summary>
+		u8 flags = 0;
+
+		/// <summary>Returns a copy of this reference marked optional (entities without this component still match, with a null component pointer).</summary>
 		ecs_component_table_ref_t optional() const
 		{
 			return {.table = table, .flags = static_cast<u8>(flags | ecs_component_table_flags_optional)};
 		}
 
+		/// <summary>Returns a copy of this reference marked excluded (entities having this component are filtered out).</summary>
 		ecs_component_table_ref_t excluded() const
 		{
 			return {.table = table, .flags = static_cast<u8>(flags | ecs_component_table_flags_excluded)};
 		}
 
+		/// <summary>Shorthand for <see cref="excluded"/>.</summary>
 		ecs_component_table_ref_t operator!() const
 		{
 			return excluded();
 		}
 	};
 
+	/// <summary>
+	/// Two-level hierarchical bitset table storing component payloads (or tag presence bits) indexed directly by <see cref="entity_id_t"/>.
+	/// </summary>
 	class SFG_API ecs_component_table_t final
 	{
 		friend class ecs_t;
@@ -82,28 +92,45 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Allocates level-0 storage and configures stride/alignment from <paramref name="type_desc"/>.</summary>
 		void init(const ecs_component_type_desc_t& type_desc);
+
+		/// <summary>[Engine Internal] Frees all component chunks and level-0/level-1 nodes.</summary>
 		void uninit();
+
+		/// <summary>[Engine Internal] Removes all entity components from the table while retaining level-0 node storage.</summary>
 		void clear();
 
 		// -----------------------------------------------------------------------------
 		// table
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Helper constructing an <see cref="ecs_component_type_desc_t"/> from type metadata and debug name.</summary>
 		static ecs_component_type_desc_t make_component_desc(sid_t type_id, size_t size, size_t alignment, bitmask_t<u32> flags, const char* debug_name);
 
+		/// <summary>Ensures entity <paramref name="id"/> has an entry in this table and returns a raw pointer to its storage (or nullptr for tag tables).</summary>
 		void* add(entity_id_t id);
-		void  remove(entity_id_t id);
-		void  set_type_desc(const ecs_component_type_desc_t& type_desc);
+
+		/// <summary>Removes entity <paramref name="id"/> from this table if present (no-op if absent).</summary>
+		void remove(entity_id_t id);
+
+		/// <summary>[Engine Internal] Updates the stored <see cref="ecs_component_type_desc_t"/> metadata during plugin hot-reload migration.</summary>
+		void set_type_desc(const ecs_component_type_desc_t& type_desc);
 
 		// -----------------------------------------------------------------------------
 		// queries
 		// -----------------------------------------------------------------------------
 
-		bool  is_empty() const;
-		bool  has(entity_id_t id) const;
+		/// <summary>Returns true if no entity currently has a component in this table.</summary>
+		bool is_empty() const;
+
+		/// <summary>Returns true if entity <paramref name="id"/> currently has a component in this table.</summary>
+		bool has(entity_id_t id) const;
+
+		/// <summary>Returns a raw pointer to entity <paramref name="id"/>'s component storage, or nullptr if absent or tag-only.</summary>
 		void* get(entity_id_t id) const;
 
+		/// <summary>Returns a mutable reference to entity <paramref name="id"/>'s component as <typeparamref name="T"/>. Asserts the entity has the component.</summary>
 		template <typename T> T& get_as(entity_id_t id) const
 		{
 			void* ptr = get(id);
@@ -113,6 +140,7 @@ namespace sfg
 			return *reinterpret_cast<T*>(ptr);
 		}
 
+		/// <summary>Returns a const reference to entity <paramref name="id"/>'s component as <typeparamref name="T"/>. Asserts the entity has the component.</summary>
 		template <typename T> const T& get_as_const(entity_id_t id) const
 		{
 			void* ptr = get(id);
@@ -122,16 +150,19 @@ namespace sfg
 			return *reinterpret_cast<const T*>(ptr);
 		}
 
+		/// <summary>Returns a mutable pointer to entity <paramref name="id"/>'s component as <typeparamref name="T"/>, or nullptr if absent.</summary>
 		template <typename T> T* find_as(entity_id_t id) const
 		{
 			return reinterpret_cast<T*>(get(id));
 		}
 
+		/// <summary>Returns a const pointer to entity <paramref name="id"/>'s component as <typeparamref name="T"/>, or nullptr if absent.</summary>
 		template <typename T> const T* find_as_const(entity_id_t id) const
 		{
 			return reinterpret_cast<const T*>(get(id));
 		}
 
+		/// <summary>Adds a default-initialized <typeparamref name="T"/> component for entity <paramref name="id"/> if absent, and returns a mutable reference to it.</summary>
 		template <typename T> T& add_or_get_as(entity_id_t id)
 		{
 			const bool existed = has(id);
@@ -147,16 +178,19 @@ namespace sfg
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Returns the <see cref="ecs_component_type_desc_t"/> describing this table's component type.</summary>
 		const ecs_component_type_desc_t& get_type_desc() const
 		{
 			return _type_desc;
 		}
 
+		/// <summary>Returns the <see cref="sid_t"/> type ID of the component stored in this table.</summary>
 		sid_t get_type_id() const
 		{
 			return _component_type_id;
 		}
 
+		/// <summary>Creates a required <see cref="ecs_component_table_ref_t"/> for passing this table into <see cref="ecs_t::inner_join"/>.</summary>
 		ecs_component_table_ref_t ref() const
 		{
 			return {.table = this, .flags = 0};

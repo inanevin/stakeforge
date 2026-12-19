@@ -22,15 +22,22 @@ namespace sfg
 	struct vec4f_t;
 	enum class shader_param_type_e : u8;
 
+	/// <summary>
+	/// Memory pool and table capacity settings for <see cref="resource_manager_t"/>.
+	/// </summary>
 	struct resource_manager_config_t
 	{
 		size_t memory_page_size_bytes	 = 16ull * 1024ull * 1024ull;
 		u32	   resource_initial_capacity = 128;
 	};
 
+	/// <summary>
+	/// Global singleton managing reference-counted asset loading, hot-reloading, runtime material parameter updates, glyph atlas storage, and texture streaming.
+	/// </summary>
 	class SFG_API resource_manager_t final
 	{
 	public:
+		/// <summary>Returns the global <see cref="resource_manager_t"/> singleton instance.</summary>
 		static resource_manager_t& get();
 
 		resource_manager_t()									 = default;
@@ -42,37 +49,81 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Initializes the resource memory pool, binds <paramref name="resource_file_system"/>, and starts the texture streamer.</summary>
 		void init(resource_file_system_t& resource_file_system, const resource_manager_config_t& config = {});
+
+		/// <summary>[Engine Internal] Convenience overload initializing the resource pool with a single page size of <paramref name="resource_memory_size"/> bytes.</summary>
 		void init(resource_file_system_t& resource_file_system, size_t resource_memory_size);
+
+		/// <summary>[Engine Internal] Initializes the shared UI/debug font glyph atlas with <paramref name="glyph_atlas_config"/>.</summary>
 		void init_atlases(const ui::glyph_atlas_config_t& glyph_atlas_config = {});
+
+		/// <summary>[Engine Internal] Destroys the shared font glyph atlas.</summary>
 		void uninit_atlases();
+
+		/// <summary>[Engine Internal] Unloads all remaining resources, stops texture streaming, and frees resource pool memory.</summary>
 		void uninit();
+
+		/// <summary>[Engine Internal] Unloads all currently resident resources and clears the resource table without tearing down the manager.</summary>
 		void flush();
 
 		// -----------------------------------------------------------------------------
 		// impl
 		// -----------------------------------------------------------------------------
 
-		resource_state_e				  load_resource(sid_t hash, resource_type_e type);
-		resource_state_e				  load_resource_runtime(sid_t hash, resource_type_e type, istream_t& stream);
-		resource_state_e				  reload_resource(sid_t hash);
-		resource_state_e				  reload_resource_runtime(sid_t hash, istream_t& stream);
-		void							  unload_resource(sid_t hash, bool force = false);
+		/// <summary>Loads resource <paramref name="hash"/> of type <paramref name="type"/> from the resource file system (or increments its reference count if already loaded).</summary>
+		/// <returns><see cref="resource_state_e::ready"/> on success, or <see cref="resource_state_e::failed"/> on error.</returns>
+		resource_state_e load_resource(sid_t hash, resource_type_e type);
+
+		/// <summary>Loads an in-memory cooked resource payload from <paramref name="stream"/> under <paramref name="hash"/> without reading from disk.</summary>
+		resource_state_e load_resource_runtime(sid_t hash, resource_type_e type, istream_t& stream);
+
+		/// <summary>Re-reads and replaces an already-loaded resource from the resource file system and notifies all reload listeners.</summary>
+		resource_state_e reload_resource(sid_t hash);
+
+		/// <summary>Replaces an already-loaded resource from an in-memory payload <paramref name="stream"/> and notifies all reload listeners.</summary>
+		resource_state_e reload_resource_runtime(sid_t hash, istream_t& stream);
+
+		/// <summary>Decrements the reference count of <paramref name="hash"/> and unloads it (and its dependencies) when the count reaches zero.</summary>
+		/// <param name="force">If <c>true</c>, unloads immediately regardless of remaining reference count.</param>
+		void unload_resource(sid_t hash, bool force = false);
+
+		/// <summary>Registers a callback invoked whenever any resource finishes reloading.</summary>
+		/// <returns>Handle used to unregister the listener via <see cref="remove_reload_listener"/>.</returns>
 		resource_reload_listener_handle_t add_reload_listener(resource_reload_listener_fn fn, void* user_data);
-		void							  remove_reload_listener(resource_reload_listener_handle_t handle);
-		void							  update_material_parameter(resource_handle_t material, sid_t parameter_name, f32 value);
-		void							  update_material_parameter(resource_handle_t material, sid_t parameter_name, const vec2f_t& value);
-		void							  update_material_parameter(resource_handle_t material, sid_t parameter_name, const vec4f_t& value);
-		void							  update_material_parameter(resource_handle_t material, sid_t parameter_name, u32 value);
-		void							  update_material_texture(resource_handle_t material, sid_t texture_name, resource_handle_t texture);
-		void							  update_material_sampler(resource_handle_t material, sid_t sampler_name, resource_handle_t sampler);
-		void							  flush_material_updates();
-		const resource_entry_t*			  find_entry(u64 hash) const;
+
+		/// <summary>Unregisters a previously added resource reload listener.</summary>
+		void remove_reload_listener(resource_reload_listener_handle_t handle);
+
+		/// <summary>Sets a scalar <c>f32</c> shader parameter on <paramref name="material"/> and queues the material for GPU upload.</summary>
+		void update_material_parameter(resource_handle_t material, sid_t parameter_name, f32 value);
+
+		/// <summary>Sets a <see cref="vec2f_t"/> shader parameter on <paramref name="material"/> and queues the material for GPU upload.</summary>
+		void update_material_parameter(resource_handle_t material, sid_t parameter_name, const vec2f_t& value);
+
+		/// <summary>Sets a <see cref="vec4f_t"/> shader parameter on <paramref name="material"/> and queues the material for GPU upload.</summary>
+		void update_material_parameter(resource_handle_t material, sid_t parameter_name, const vec4f_t& value);
+
+		/// <summary>Sets a <c>u32</c> shader parameter on <paramref name="material"/> and queues the material for GPU upload.</summary>
+		void update_material_parameter(resource_handle_t material, sid_t parameter_name, u32 value);
+
+		/// <summary>Rebinds a named texture slot on <paramref name="material"/> to <paramref name="texture"/> and queues the material for GPU upload.</summary>
+		void update_material_texture(resource_handle_t material, sid_t texture_name, resource_handle_t texture);
+
+		/// <summary>Rebinds a named sampler slot on <paramref name="material"/> to <paramref name="sampler"/> and queues the material for GPU upload.</summary>
+		void update_material_sampler(resource_handle_t material, sid_t sampler_name, resource_handle_t sampler);
+
+		/// <summary>[Engine Internal] Flushes queued material parameter, texture, and sampler edits to the render thread.</summary>
+		void flush_material_updates();
+
+		/// <summary>[Engine Internal] Returns the bookkeeping <see cref="resource_entry_t"/> for <paramref name="hash"/>, or <c>nullptr</c> if not loaded.</summary>
+		const resource_entry_t* find_entry(u64 hash) const;
 
 		// -----------------------------------------------------------------------------
 		// queries
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Returns a typed pointer to the loader internals struct for <paramref name="hash"/>, or <c>nullptr</c> if unavailable.</summary>
 		template <typename T> inline const T* find_internals(u64 hash) const
 		{
 			const resource_entry_t* entry = find_entry(hash);
@@ -82,6 +133,7 @@ namespace sfg
 			return _memory.get<T>(entry->internals);
 		}
 
+		/// <summary>Returns a typed pointer to the loaded runtime payload for <paramref name="hash"/>, or <c>nullptr</c> if missing or failed.</summary>
 		template <typename T> inline const T* find_runtime(u64 hash)
 		{
 			const resource_entry_t* entry = find_entry(hash);
@@ -90,62 +142,77 @@ namespace sfg
 			return _memory.get<T>(entry->runtime);
 		}
 
+		/// <summary>Returns <c>true</c> if <paramref name="hash"/> is loaded and in the <see cref="resource_state_e::ready"/> state.</summary>
 		inline bool is_ready(u64 hash) const
 		{
 			const resource_entry_t* entry = find_entry(hash);
 			return entry != nullptr && entry->state != resource_state_e::failed;
 		}
 
+		/// <summary>Returns the current <see cref="resource_state_e"/> for <paramref name="hash"/> (or <see cref="resource_state_e::failed"/> if not loaded).</summary>
 		inline resource_state_e get_entry_state(u64 hash) const
 		{
 			const resource_entry_t* entry = find_entry(hash);
 			return entry != nullptr ? entry->state : resource_state_e::failed;
 		}
 
+		/// <summary>Returns <c>true</c> if <paramref name="material"/> is loaded and exposes a parameter named <paramref name="parameter_name"/> of type <paramref name="parameter_type"/>.</summary>
 		bool is_material_parameter_valid(resource_handle_t material, sid_t parameter_name, shader_param_type_e parameter_type) const;
+
+		/// <summary>Returns <c>true</c> if <paramref name="material"/> exposes texture slot <paramref name="texture_name"/> and <paramref name="texture"/> is a valid compatible asset.</summary>
 		bool is_material_texture_valid(resource_handle_t material, sid_t texture_name, resource_handle_t texture) const;
+
+		/// <summary>Returns <c>true</c> if <paramref name="material"/> exposes sampler slot <paramref name="sampler_name"/> and <paramref name="sampler"/> is a valid sampler asset.</summary>
 		bool is_material_sampler_valid(resource_handle_t material, sid_t sampler_name, resource_handle_t sampler) const;
 
 		// -----------------------------------------------------------------------------
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Returns the mutable chunk allocator backing all resource runtime and internals storage.</summary>
 		inline chunk_allocator_t& get_memory()
 		{
 			return _memory;
 		}
 
+		/// <summary>[Engine Internal] Returns the const chunk allocator backing all resource runtime and internals storage.</summary>
 		inline const chunk_allocator_t& get_memory() const
 		{
 			return _memory;
 		}
 
+		/// <summary>[Engine Internal] Returns the mutable shared UI/debug font glyph atlas.</summary>
 		inline ui::glyph_atlas_t& get_glyph_atlas()
 		{
 			return _glyph_atlas;
 		}
 
+		/// <summary>[Engine Internal] Returns the const shared UI/debug font glyph atlas.</summary>
 		inline const ui::glyph_atlas_t& get_glyph_atlas() const
 		{
 			return _glyph_atlas;
 		}
 
+		/// <summary>Returns a monotonically increasing counter bumped whenever resources are loaded, reloaded, or unloaded.</summary>
 		inline u64 get_generation() const
 		{
 			return _generation;
 		}
 
+		/// <summary>[Engine Internal] Returns the read-only map of all currently tracked <see cref="resource_entry_t"/> records.</summary>
 		inline const hash_map_t<sid_t, resource_entry_t>& get_entries() const
 		{
 			return _entries;
 		}
 
+		/// <summary>[Engine Internal] Returns the bound <see cref="resource_file_system_t"/> used to read cooked asset payloads.</summary>
 		inline resource_file_system_t& get_resource_file_system()
 		{
 			SFG_ASSERT(_resource_file_system != nullptr);
 			return *_resource_file_system;
 		}
 
+		/// <summary>[Engine Internal] Returns the texture mip-streaming controller owned by this manager.</summary>
 		inline texture_streamer_t& get_texture_streamer()
 		{
 			return _texture_streamer;

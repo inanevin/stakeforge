@@ -44,8 +44,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Maximum number of submesh material override slots on a mesh or skinned mesh renderer.</summary>
 #define SFG_MESH_RENDERER_MAX_MATERIALS 128
 
+	/// <summary>Intrusive scene-graph hierarchy links (parent, first child, and sibling list) maintained by <see cref="world_t::attach_to"/> and <see cref="world_t::detach"/>.</summary>
 	struct component_hierarchy_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_hierarchy";
@@ -58,6 +60,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_hierarchy_t);
 
+	/// <summary>Persistent 64-bit unique identifier for an entity, preserved across save/load and prefab instantiation.</summary>
 	struct component_guid_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_guid";
@@ -67,6 +70,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_guid_t);
 
+	/// <summary>Entity's local-space translation, rotation, and scale relative to its parent (or world space if root).</summary>
 	struct component_transform_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_transform";
@@ -78,6 +82,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_transform_t);
 
+	/// <summary>Null-terminated display name (up to 63 characters) attached to an entity.</summary>
 	struct SFG_API component_name_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_name";
@@ -87,6 +92,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_name_t);
 
+	/// <summary>Renders a static mesh resource with per-submesh material overrides, shadow casting, and optional dynamic GI participation.</summary>
 	struct component_mesh_renderer_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_mesh_renderer";
@@ -99,6 +105,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_mesh_renderer_t);
 
+	/// <summary>Renders a 2D textured quad/sprite in world space using a texture, material, and normalized UV subrect.</summary>
 	struct component_sprite_renderer_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_sprite_renderer";
@@ -112,6 +119,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_sprite_renderer_t);
 
+	/// <summary>Projects a deferred box decal onto scene geometry within <see cref="half_extents"/>, faded by surface angle and sorted by <see cref="sort_order"/>.</summary>
 	struct component_decal_renderer_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_decal_renderer";
@@ -128,6 +136,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_decal_renderer_t);
 
+	/// <summary>Renders a camera-facing ribbon polyline of up to <see cref="MAX_POINTS"/> control points with tapered width and color gradient.</summary>
 	struct component_line_renderer_t
 	{
 		static inline constexpr const char* DEBUG_NAME	= "component_line_renderer";
@@ -147,6 +156,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_line_renderer_t);
 
+	/// <summary>Emitter volume shape used to sample initial particle spawn positions.</summary>
 	enum class particle_spawn_shape_e : u8
 	{
 		point,
@@ -157,6 +167,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(particle_spawn_shape_e);
 
+	/// <summary>Coordinate space in which spawned particles simulate after emission.</summary>
 	enum class particle_simulation_space_e : u8
 	{
 		local,
@@ -165,6 +176,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(particle_simulation_space_e);
 
+	/// <summary>Billboard orientation rule for rendered particle quads.</summary>
 	enum class particle_alignment_e : u8
 	{
 		camera,
@@ -175,6 +187,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(particle_alignment_e);
 
+	/// <summary>Emission repetition policy for a <see cref="component_particle_emitter_t"/>.</summary>
 	enum class particle_loop_mode_e : u8
 	{
 		once,
@@ -184,6 +197,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(particle_loop_mode_e);
 
+	/// <summary>CPU-simulated billboard particle emitter with spawn shape, velocity/drag/gravity, bursts, and curve-driven over-lifetime modulation.</summary>
 	struct component_particle_emitter_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_particle_emitter";
@@ -236,6 +250,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_particle_emitter_t);
 
+	/// <summary>Renders a skeletal skinned mesh bound to a <see cref="skeleton"/> resource and per-submesh material overrides.</summary>
 	struct component_skinned_mesh_renderer_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_skinned_mesh_renderer";
@@ -248,9 +263,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_skinned_mesh_renderer_t);
 
-	// Marks this entity's renderable geometry as a first-person view model. View
-	// models are rendered in a dedicated foreground pass so they cannot be
-	// occluded by world geometry.
+	/// <summary>Tag marking an entity's renderable geometry as a first-person view model drawn in a dedicated foreground pass so it cannot be occluded by world geometry.</summary>
 	struct component_view_model_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_view_model";
@@ -258,6 +271,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_view_model_t);
 
+	/// <summary>Attaches a physics ragdoll definition asset and collision layer to a skinned entity.</summary>
 	struct component_ragdoll_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_ragdoll";
@@ -268,6 +282,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_ragdoll_t);
 
+	/// <summary>Single-clip skeletal animation player supporting looping, speed scaling, bone masking, and normalized scrubbing.</summary>
 	struct component_animation_player_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_animation_player";
@@ -283,6 +298,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_animation_player_t);
 
+	/// <summary>Layered state-machine and 1D/2D blend-space skeletal animator driven by an animation library asset, with distance throttling and frustum culling.</summary>
 	struct component_animation_library_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_animation_library";
@@ -300,6 +316,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_animation_library_t);
 
+	/// <summary>Audio emitter playing an audio resource on a mixer bus with optional 3D spatialization, attenuation, and Doppler shift.</summary>
 	struct component_audio_source_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_audio_source";
@@ -320,6 +337,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_audio_source_t);
 
+	/// <summary>Marks an entity as the 3D audio listener; the highest-<see cref="priority"/> active listener is used by <see cref="world_audio_controller_t"/>.</summary>
 	struct component_audio_listener_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_audio_listener";
@@ -329,6 +347,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_audio_listener_t);
 
+	/// <summary>Perspective camera component; the highest-<see cref="priority"/> enabled camera is selected as the world's main camera.</summary>
 	struct component_camera_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_camera";
@@ -341,6 +360,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_camera_t);
 
+	/// <summary>Light source geometry and attenuation kind.</summary>
 	enum class light_type_e : u8
 	{
 		directional,
@@ -354,6 +374,7 @@ namespace sfg
 	SFG_DEFINE_TYPE_ID(shadow_filter_e);
 	SFG_DEFINE_TYPE_ID(directional_shadow_settings_t);
 
+	/// <summary>Realtime directional, point, spot, or rectangular area light source with optional shadows and projection cookie.</summary>
 	struct component_light_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_light";
@@ -378,6 +399,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_light_t);
 
+	/// <summary>Screen-space ambient occlusion (GTAO/SSAO) parameters within <see cref="component_post_process_t"/>.</summary>
 	struct post_process_ssao_t
 	{
 		f32 radius_world			 = 0.75f;
@@ -395,6 +417,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(post_process_ssao_t);
 
+	/// <summary>HDR bloom strength and downsample/upsample filter radius parameters.</summary>
 	struct post_process_bloom_t
 	{
 		f32 strength	  = 0.025f;
@@ -404,6 +427,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(post_process_bloom_t);
 
+	/// <summary>Subpixel Morphological Anti-Aliasing (SMAA) edge-detection settings.</summary>
 	struct post_process_smaa_t
 	{
 		f32 threshold = 0.1f;
@@ -412,6 +436,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(post_process_smaa_t);
 
+	/// <summary>World post-processing stack settings (SSAO, SMAA, bloom, exposure/auto-exposure, tonemapping, color grading, and 3D LUT).</summary>
 	struct component_post_process_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_post_process";
@@ -437,6 +462,7 @@ namespace sfg
 	SFG_DEFINE_TYPE_ID(world_gi_settings_t);
 	SFG_DEFINE_TYPE_ID(environment_debug_view_e);
 
+	/// <summary>World environment lighting component configuring the skybox material, ambient fallback color, and Brixelizer GI settings.</summary>
 	struct component_environment_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_environment";
@@ -449,6 +475,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_environment_t);
 
+	/// <summary>Distance/height attenuation model for atmospheric fog.</summary>
 	enum class fog_type_e : u8
 	{
 		linear,
@@ -459,6 +486,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(fog_type_e);
 
+	/// <summary>Global distance or height-based atmospheric fog parameters.</summary>
 	struct component_fog_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_fog";
@@ -476,6 +504,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_fog_t);
 
+	/// <summary>Selects whether a reflection probe captures only the skybox or the full scene.</summary>
 	enum class reflection_probe_capture_type_e : u8
 	{
 		skybox,
@@ -484,6 +513,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(reflection_probe_capture_type_e);
 
+	/// <summary>Selects whether a reflection probe updates manually (on generation bump) or periodically at runtime.</summary>
 	enum class reflection_probe_capture_mode_e : u8
 	{
 		manual,
@@ -492,6 +522,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(reflection_probe_capture_mode_e);
 
+	/// <summary>Local or global parallax-corrected cubemap reflection probe capturing indirect specular and diffuse IBL.</summary>
 	struct component_reflection_probe_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_reflection_probe";
@@ -512,6 +543,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_reflection_probe_t);
 
+	/// <summary>Links an entity to its source prefab asset and marks whether it is the root of a prefab instance.</summary>
 	struct component_prefab_reference_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_prefab_reference";
@@ -522,6 +554,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_prefab_reference_t);
 
+	/// <summary>64-bit bitmask of project-defined gameplay tags assigned to an entity.</summary>
 	struct component_entity_tags_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_entity_tags";
@@ -533,6 +566,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_entity_tags_t);
 
+	/// <summary>Rigid body and collider definition synchronized into Jolt Physics (static, kinematic, dynamic, or sensor trigger).</summary>
 	struct component_physical_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_physical";
@@ -560,6 +594,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_physical_t);
 
+	/// <summary>Child collider shape aggregated into a parent entity's compound rigid body when the parent uses <c>physics_shape_type_e::compound</c>.</summary>
 	struct component_compound_shape_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_compound_shape";
@@ -577,6 +612,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_compound_shape_t);
 
+	/// <summary>Welds two rigid bodies together with zero relative translation or rotation.</summary>
 	struct component_fixed_constraint_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_fixed_constraint";
@@ -593,6 +629,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_fixed_constraint_t);
 
+	/// <summary>Constrains two anchor points on two rigid bodies to stay within [min_distance, max_distance], with optional spring compliance.</summary>
 	struct component_distance_constraint_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_distance_constraint";
@@ -611,6 +648,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_distance_constraint_t);
 
+	/// <summary>Ball-and-socket constraint locking two body anchor points together while allowing free rotation.</summary>
 	struct component_point_constraint_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_point_constraint";
@@ -625,6 +663,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_point_constraint_t);
 
+	/// <summary>Single-axis rotational joint with angular limits (degrees), friction, spring, and velocity/position motor.</summary>
 	struct component_hinge_constraint_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_hinge_constraint";
@@ -654,6 +693,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_hinge_constraint_t);
 
+	/// <summary>Cone angular limit constraint restricting the angle between two body twist axes to <see cref="half_cone_angle_degrees"/>.</summary>
 	struct component_cone_constraint_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_cone_constraint";
@@ -671,6 +711,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_cone_constraint_t);
 
+	/// <summary>Prismatic linear joint allowing translation along a single axis with limits, friction, spring, and velocity/position motor.</summary>
 	struct component_slider_constraint_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_slider_constraint";
@@ -700,6 +741,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_slider_constraint_t);
 
+	/// <summary>Spherical swing-twist joint with independent elliptical swing cone and twist angular limits (degrees).</summary>
 	struct component_swing_twist_constraint_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_swing_twist_constraint";
@@ -723,6 +765,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_swing_twist_constraint_t);
 
+	/// <summary>Configurable 6-degree-of-freedom joint with independent per-axis translation limits, rotation limits (degrees), and friction.</summary>
 	struct component_six_dof_constraint_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_six_dof_constraint";
@@ -745,6 +788,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_six_dof_constraint_t);
 
+	/// <summary>Pulley constraint linking two rigid bodies via fixed world anchor points with configurable mechanical ratio and rope length bounds.</summary>
 	struct component_pulley_constraint_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_pulley_constraint";
@@ -764,6 +808,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_pulley_constraint_t);
 
+	/// <summary>Single wheel suspension, steering, tire geometry, and brake configuration inside <see cref="component_vehicle_constraint_t"/>.</summary>
 	struct physics_vehicle_wheel_t
 	{
 		vec3f_t position				  = vec3f_t::zero;
@@ -789,6 +834,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(physics_vehicle_wheel_t);
 
+	/// <summary>Axle differential configuration pairing left/right wheel indices inside <see cref="component_vehicle_constraint_t"/>.</summary>
 	struct physics_vehicle_differential_t
 	{
 		i32 left_wheel_index	= -1;
@@ -802,6 +848,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(physics_vehicle_differential_t);
 
+	/// <summary>Wheeled vehicle constraint configuring up to 16 wheels, 8 differentials, and chassis orientation axes on a dynamic body.</summary>
 	struct component_vehicle_constraint_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_vehicle_constraint";
@@ -818,6 +865,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_vehicle_constraint_t);
 
+	/// <summary>Kinematic capsule virtual character controller supporting slope limits, stair stepping, and moving platforms.</summary>
 	struct component_character_mover_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_character_mover";
@@ -843,18 +891,21 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_character_mover_t);
 
+	/// <summary>[Engine Internal] Reflection/inspector test enum.</summary>
 	enum class debug_widgets_enum : u8
 	{
 		debug_widgets_enum_a,
 		debug_widgets_enum_b,
 	};
 
+	/// <summary>[Engine Internal] Reflection/inspector test 32-bit enum.</summary>
 	enum class debug_widgets_enum2 : u32
 	{
 		debug_widgets_enum2_a,
 		debug_widgets_enum2_b,
 	};
 
+	/// <summary>[Engine Internal] Nested reflection/inspector test struct.</summary>
 	struct debug_struct2_t
 	{
 		f32 f32_value = 2.0f;
@@ -863,6 +914,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(debug_struct2_t);
 
+	/// <summary>[Engine Internal] Reflection/inspector test struct.</summary>
 	struct debug_struct_t
 	{
 		vec3f_t			vec3_value = {1.0f, 2.0f, 3.0f};
@@ -872,6 +924,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(debug_struct_t);
 
+	/// <summary>[Engine Internal] Reflection/inspector test component exercising all supported editor widget field types.</summary>
 	struct component_debug_widgets_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "debug_widgets_component";
@@ -907,6 +960,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_debug_widgets_t);
 
+	/// <summary>[Engine Internal] Tag component present on every currently allocated/alive entity in a <see cref="world_t"/>.</summary>
 	struct component_alive_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_alive";
@@ -914,6 +968,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_alive_t);
 
+	/// <summary>Tag component marking an entity as disabled (excluded from simulation, rendering, audio, and UI updates).</summary>
 	struct component_disabled_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_disabled";
@@ -921,6 +976,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_disabled_t);
 
+	/// <summary>Automatically destroys the owning entity after <see cref="destroy_duration"/> seconds (or a random duration in [min_duration, max_duration]).</summary>
 	struct component_destroyer_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_destroyer";
@@ -933,6 +989,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_destroyer_t);
 
+	/// <summary>Tag component excluding an entity (and its transient data) from world serialization and prefab saving.</summary>
 	struct component_no_serialize_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_no_serialize";
@@ -940,6 +997,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_no_serialize_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for all built-in engine components.</summary>
 	struct engine_component_reflection_t
 	{
 		engine_component_reflection_t();

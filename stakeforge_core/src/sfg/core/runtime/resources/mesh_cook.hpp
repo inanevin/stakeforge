@@ -33,6 +33,9 @@ namespace sfg
 	struct mesh_def_t;
 	struct resource_header_t;
 
+	/// <summary>
+	/// Asset cooking options for mesh resources.
+	/// </summary>
 	struct SFG_API mesh_cook_config_t
 	{
 		bool optimize_mesh = true;
@@ -40,22 +43,38 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(mesh_cook_config_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="mesh_cook_config_t"/>.</summary>
 	struct mesh_cook_config_reflection_t
 	{
 		mesh_cook_config_reflection_t();
 	};
 
+	/// <summary>
+	/// Serializes intermediate <see cref="mesh_def_t"/> blobs and cooks them into quantized GPU-ready binary mesh resources.
+	/// </summary>
 	class SFG_API mesh_cooker
 	{
 	public:
 		static constexpr u32 BLOB_WIRE_VERSION	   = 0;
 		static constexpr u32 RAW_BLOB_WIRE_VERSION = 1;
 
+		/// <summary>[Engine Internal] Serializes <paramref name="def"/> into a legacy intermediate definition blob.</summary>
 		static bool serialize_def_blob(const mesh_def_t& def, ostream_t& stream);
+
+		/// <summary>[Engine Internal] Deserializes a legacy intermediate definition blob into <paramref name="out"/>.</summary>
 		static bool deserialize_def_blob(istream_t& stream, mesh_def_t& out);
+
+		/// <summary>Serializes <paramref name="def"/> into a raw binary mesh definition blob.</summary>
 		static bool serialize_raw_blob(const mesh_def_t& def, ostream_t& stream);
+
+		/// <summary>Deserializes a raw binary mesh definition blob into <paramref name="out"/>.</summary>
 		static bool deserialize_raw_blob(istream_t& stream, mesh_def_t& out);
+
+		/// <summary>Loads an intermediate mesh definition file at <paramref name="full_path"/> and cooks it into <paramref name="out_header"/> and <paramref name="stream"/>.</summary>
 		static bool cook_from_file(const char* full_path, resource_header_t& out_header, ostream_t& stream);
+
+		/// <summary>Cooks <paramref name="def"/> into a binary GPU mesh resource written to <paramref name="out_header"/> and <paramref name="stream"/>.</summary>
+		/// <param name="compress">If <c>true</c>, LZ4-compresses the cooked vertex/index payload.</param>
 		static bool cook_from_def(const mesh_def_t& def, resource_header_t& out_header, ostream_t& stream, bool compress = true);
 	};
 }

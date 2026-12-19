@@ -37,6 +37,9 @@ namespace sfg
 	class istream_t;
 	class ostream_t;
 
+	/// <summary>
+	/// [Engine Internal] Serialized entity metadata header written at the start of each cooked world or prefab entity record.
+	/// </summary>
 	struct SFG_API world_cook_entity_header_t
 	{
 		vector_t<entity_guid_t> prefab_entity_guids;
@@ -48,10 +51,16 @@ namespace sfg
 		vec3f_t					local_scale = vec3f_t::one;
 		resource_handle_t		prefab		= NULL_RESOURCE_HANDLE;
 
+		/// <summary>[Engine Internal] Writes this entity header to binary <paramref name="stream"/>.</summary>
 		void serialize(ostream_t& stream) const;
+
+		/// <summary>[Engine Internal] Reads this entity header from binary <paramref name="stream"/>.</summary>
 		void deserialize(istream_t& stream);
 	};
 
+	/// <summary>[Engine Internal] Serializes <paramref name="header"/> to JSON.</summary>
 	SFG_API void to_json(nlohmann::json& j, const world_cook_entity_header_t& header);
+
+	/// <summary>[Engine Internal] Deserializes <paramref name="header"/> from JSON.</summary>
 	SFG_API void from_json(const nlohmann::json& j, world_cook_entity_header_t& header);
 }

@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Selects a G-buffer, GI, or lighting debug visualization overlay rendered by the world renderer.</summary>
 	enum class environment_debug_view_e : u8
 	{
 		none,

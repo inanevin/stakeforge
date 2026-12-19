@@ -26,7 +26,12 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-#define SFG_MATERIAL_MAX_PARAMS	  16
+	/// <summary>Maximum number of typed shader parameters supported per material.</summary>
+#define SFG_MATERIAL_MAX_PARAMS 16
+
+	/// <summary>Maximum number of texture and sampler bindings supported per material.</summary>
 #define SFG_MATERIAL_MAX_TEXTURES 8
+
+	/// <summary>Upper bound in bytes on the packed GPU constant-buffer payload for a single material.</summary>
 	static inline constexpr u32 SFG_MATERIAL_MAX_PARAMETER_DATA_SIZE = SFG_MATERIAL_MAX_PARAMS * sizeof(f32) * 4;
 }

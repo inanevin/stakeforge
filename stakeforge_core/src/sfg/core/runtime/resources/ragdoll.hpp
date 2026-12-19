@@ -29,8 +29,12 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Runtime ragdoll body/joint part layout (identical to <see cref="ragdoll_part_def_t"/>).</summary>
 	using ragdoll_part_runtime_t = ragdoll_part_def_t;
 
+	/// <summary>
+	/// Runtime payload for a loaded <see cref="resource_type_e::ragdoll"/> asset storing its rigid-body capsule parts and simulation defaults.
+	/// </summary>
 	struct ragdoll_runtime_t
 	{
 		chunk_handle32_t  parts				= {};
@@ -43,20 +47,30 @@ namespace sfg
 		u8				  allow_sleep		= 1;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Reserved loader internals struct for ragdoll resources.
+	/// </summary>
 	struct ragdoll_internals_t
 	{
 		u32 reserved = 0;
 	};
 
+	/// <summary>
+	/// [Engine Internal] Loader callbacks for <see cref="resource_type_e::ragdoll"/> assets.
+	/// </summary>
 	class SFG_API ragdoll_loader_t
 	{
 	public:
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('R', 'A', 'G', 'D');
 		static constexpr u32 WIRE_VERSION = 0;
 
+		/// <summary>[Engine Internal] Loads cooked ragdoll part definitions from <paramref name="rfs"/> into <paramref name="entry"/>.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
+
+		/// <summary>[Engine Internal] Releases ragdoll part chunks owned by <paramref name="entry"/>.</summary>
 		static void unload(resource_entry_t& entry, resource_context_t& ctx);
 	};
 
+	/// <summary>[Engine Internal] Static <see cref="resource_type_desc_t"/> descriptor for ragdoll resources.</summary>
 	extern SFG_API const resource_type_desc_t ragdoll_resource_desc;
 }

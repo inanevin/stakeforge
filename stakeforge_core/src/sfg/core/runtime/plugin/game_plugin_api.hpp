@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/size_definitions.hpp"
 #include "core/runtime/world/ecs_defs.hpp"
 
+/// <summary>Export qualifier applied to the game plugin DLL entry function <c>sfg_get_game_plugin_callbacks</c>.</summary>
 #define SFG_GAME_PLUGIN_ENTRY extern "C" __declspec(dllexport)
 
 namespace sfg
@@ -41,23 +42,55 @@ namespace sfg
 	struct shader_custom_cook_result_t;
 	enum class world_config_type_e : u8;
 
+	/// <summary>ABI version passed to <see cref="game_plugin_entry_fn"/>; plugins must verify an exact match and return false on mismatch.</summary>
 	inline constexpr u32 GAME_PLUGIN_API_VERSION = 23;
 
+	/// <summary>
+	/// Callback table populated by a game plugin DLL's exported <c>sfg_get_game_plugin_callbacks</c> entry point.
+	/// All callbacks except <see cref="cook_custom_shader"/>, <see cref="get_world_config"/>, and the optional paired
+	/// <see cref="create_world_renderer"/>/<see cref="destroy_world_renderer"/> must be non-null or staging fails.
+	/// </summary>
 	struct game_plugin_callbacks_t
 	{
-		bool (*cook_custom_shader)(const shader_custom_cook_request_t& request, shader_custom_cook_result_t& result)	   = nullptr;
-		bool (*get_world_config)(world_config_type_e type, vec2u16_t render_resolution, world_config_t& config)			   = nullptr;
-		world_renderer_t* (*create_world_renderer)(world_t& world)														   = nullptr;
-		void (*destroy_world_renderer)(world_renderer_t* renderer)														   = nullptr;
-		void (*register_types)(plugin_type_schema_t& schema)															   = nullptr;
-		void (*load)()																									   = nullptr;
-		void (*unload)()																								   = nullptr;
-		void (*editor_tick)(world_t& world, f32 dt)																		   = nullptr;
-		void (*begin_play)(world_t& world)																				   = nullptr;
-		void (*end_play)(world_t& world)																				   = nullptr;
-		void (*tick_logic)(world_t& world, f32 dt)																		   = nullptr;
-		void (*tick_post_physics)(world_t& world, f32 dt)																   = nullptr;
-		void (*tick_post_animation)(world_t& world, f32 dt)																   = nullptr;
+		/// <summary>Optional custom shader cooking hook invoked by the asset cooker for custom shaders.</summary>
+		bool (*cook_custom_shader)(const shader_custom_cook_request_t& request, shader_custom_cook_result_t& result) = nullptr;
+
+		/// <summary>Optional hook to customize <see cref="world_config_t"/> (capacity/render resolution) for a given <see cref="world_config_type_e"/>.</summary>
+		bool (*get_world_config)(world_config_type_e type, vec2u16_t render_resolution, world_config_t& config) = nullptr;
+
+		/// <summary>Optional factory for a custom <see cref="world_renderer_t"/>; if set, <see cref="destroy_world_renderer"/> must also be set.</summary>
+		world_renderer_t* (*create_world_renderer)(world_t& world) = nullptr;
+
+		/// <summary>Optional destructor paired with <see cref="create_world_renderer"/>.</summary>
+		void (*destroy_world_renderer)(world_renderer_t* renderer) = nullptr;
+
+		/// <summary>Registers all plugin-defined reflected types and components into <paramref name="schema"/> during staging.</summary>
+		void (*register_types)(plugin_type_schema_t& schema) = nullptr;
+
+		/// <summary>Invoked once when the staged plugin is activated and its reflection types are registered.</summary>
+		void (*load)() = nullptr;
+
+		/// <summary>Invoked before the plugin DLL is unloaded or hot-reloaded.</summary>
+		void (*unload)() = nullptr;
+
+		/// <summary>Invoked on the main thread each editor tick while editing (not playing) <paramref name="world"/>; <paramref name="dt"/> is in seconds.</summary>
+		void (*editor_tick)(world_t& world, f32 dt) = nullptr;
+
+		/// <summary>Invoked once when a play session begins for <paramref name="world"/>.</summary>
+		void (*begin_play)(world_t& world) = nullptr;
+
+		/// <summary>Invoked once when a play session ends for <paramref name="world"/>.</summary>
+		void (*end_play)(world_t& world) = nullptr;
+
+		/// <summary>Fixed-step gameplay logic tick run before physics simulation; <paramref name="dt"/> is in seconds.</summary>
+		void (*tick_logic)(world_t& world, f32 dt) = nullptr;
+
+		/// <summary>Fixed-step tick run immediately after physics simulation; <paramref name="dt"/> is in seconds.</summary>
+		void (*tick_post_physics)(world_t& world, f32 dt) = nullptr;
+
+		/// <summary>Fixed-step tick run immediately after skeletal animation evaluation; <paramref name="dt"/> is in seconds.</summary>
+		void (*tick_post_animation)(world_t& world, f32 dt) = nullptr;
+
 		void (*key_event)(world_t& world, input_code key, u16 scan_code, input_action action)							   = nullptr;
 		void (*mouse_button_event)(world_t& world, input_code button, input_action action, f32 position_x, f32 position_y) = nullptr;
 		void (*mouse_move_event)(world_t& world, f32 position_x, f32 position_y, f32 delta_x, f32 delta_y)				   = nullptr;
@@ -66,9 +99,14 @@ namespace sfg
 		void (*physics_contact)(world_t& world, const physics_contact_event_t& contact)									   = nullptr;
 		void (*animation_event)(world_t& world, entity_id_t entity, sid_t event)										   = nullptr;
 		void (*canvas_event)(world_t& world, const canvas_event_t& event)												   = nullptr;
-		void (*tick_post)(world_t& world, f32 dt)																		   = nullptr;
-		void (*update)(world_t& world)																					   = nullptr;
+
+		/// <summary>Late fixed-step tick run after animation and events; <paramref name="dt"/> is in seconds.</summary>
+		void (*tick_post)(world_t& world, f32 dt) = nullptr;
+
+		/// <summary>Per-frame variable-rate update invoked once per rendered frame.</summary>
+		void (*update)(world_t& world) = nullptr;
 	};
 
+	/// <summary>Signature of the exported <c>sfg_get_game_plugin_callbacks</c> entry point required by every game plugin DLL.</summary>
 	using game_plugin_entry_fn = bool (*)(u32 api_version, game_plugin_callbacks_t& callbacks);
 }

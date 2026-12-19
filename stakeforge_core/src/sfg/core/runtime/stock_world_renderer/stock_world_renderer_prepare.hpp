@@ -42,6 +42,9 @@ namespace sfg
 	struct world_render_context_config_t;
 	struct world_renderer_view_t;
 
+	/// <summary>
+	/// Identifies the geometric primitive type of a batched forward or editor draw item.
+	/// </summary>
 	enum class stock_world_renderer_primitive_kind_e : u8
 	{
 		mesh = 0,
@@ -50,6 +53,9 @@ namespace sfg
 		particle,
 	};
 
+	/// <summary>
+	/// Instanced indexed mesh draw batch sharing a pipeline state and index range.
+	/// </summary>
 	struct stock_world_renderer_draw_batch_t
 	{
 		gfx_handle_t pipeline		= {};
@@ -59,6 +65,9 @@ namespace sfg
 		u32			 instance_count = 0;
 	};
 
+	/// <summary>
+	/// Non-indexed instanced draw batch used for procedural primitives (sprites, lines, decals).
+	/// </summary>
 	struct stock_world_renderer_primitive_batch_t
 	{
 		gfx_handle_t pipeline		= {};
@@ -67,6 +76,9 @@ namespace sfg
 		u32			 instance_count = 0;
 	};
 
+	/// <summary>
+	/// Sorted forward-pass draw batch supporting meshes, sprites, lines, and particles.
+	/// </summary>
 	struct stock_world_renderer_forward_batch_t
 	{
 		gfx_handle_t						  pipeline		 = {};
@@ -77,6 +89,9 @@ namespace sfg
 		stock_world_renderer_primitive_kind_e kind			 = stock_world_renderer_primitive_kind_e::mesh;
 	};
 
+	/// <summary>
+	/// Prepared draw record used by editor entity-ID picking and selection outline passes.
+	/// </summary>
 	struct stock_world_renderer_editor_item_t
 	{
 		gfx_handle_t						  id_pipeline		 = {};
@@ -90,6 +105,9 @@ namespace sfg
 		u8									  has_id_pass		 = 0;
 	};
 
+	/// <summary>
+	/// Prepared shadow-map view slice referencing its culled mesh and sprite batch ranges.
+	/// </summary>
 	struct stock_world_renderer_shadow_view_t
 	{
 		gfx_handle_t texture			 = {};
@@ -105,6 +123,9 @@ namespace sfg
 		u8			 light_type			 = 0;
 	};
 
+	/// <summary>
+	/// View entry scheduled for clustered light culling with its 3D cluster grid dimensions.
+	/// </summary>
 	struct stock_world_renderer_clustered_view_t
 	{
 		u32 gpu_view_index	= 0;
@@ -113,6 +134,9 @@ namespace sfg
 		u32 cluster_count_z = 0;
 	};
 
+	/// <summary>
+	/// Per-cubemap-face culling frustum and batch ranges for a reflection probe capture.
+	/// </summary>
 	struct stock_world_renderer_reflection_capture_face_t
 	{
 		frustum_t frustum					= {};
@@ -127,6 +151,9 @@ namespace sfg
 		u32		  forward_batch_count		= 0;
 	};
 
+	/// <summary>
+	/// Prepared reflection probe capture job describing the target allocation and all six cubemap faces.
+	/// </summary>
 	struct stock_world_renderer_reflection_capture_t
 	{
 		const stock_world_renderer_reflection_allocation_t*	 allocation										   = nullptr;
@@ -138,6 +165,9 @@ namespace sfg
 		stock_world_renderer_reflection_capture_face_t		 faces[STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT] = {};
 	};
 
+	/// <summary>
+	/// Performs per-frame CPU culling, draw batching, temporal transform history tracking, and GPU buffer upload preparation for <see cref="stock_world_renderer_t"/>.
+	/// </summary>
 	class SFG_API stock_world_renderer_prepare_t final
 	{
 	public:
@@ -150,165 +180,201 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Reserves CPU-side batch and history arrays according to <paramref name="config"/>.</summary>
 		void init(const world_render_context_config_t& config);
+
+		/// <summary>Clears and releases all CPU-side batch and history arrays.</summary>
 		void uninit();
+
+		/// <summary>Invalidates previous-frame entity, bone, and camera motion history (e.g. after a viewport resize or scene cut).</summary>
 		void reset_history();
 
 		// -----------------------------------------------------------------------------
 		// impl
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Interpolates snapshot state, culls views/shadows/reflections, builds draw batches, and records GPU buffer uploads onto <paramref name="cmd"/>.</summary>
 		void prepare(stock_world_renderer_core_context_t& core, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& main_view, f32 interpolation_alpha, u8 frame_index, gfx_handle_t cmd);
 
 		// -----------------------------------------------------------------------------
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Returns the interpolated world-space model matrices for all snapshot entities.</summary>
 		inline span_t<const mat4x3_t> get_entity_models() const
 		{
 			return {.data = _entity_models.data(), .size = _entity_models.size()};
 		}
 
+		/// <summary>Returns the culled mesh draw batches for the main depth prepass.</summary>
 		inline span_t<const stock_world_renderer_draw_batch_t> get_depth_batches() const
 		{
 			return {.data = _depth_batches.data(), .size = _depth_batches.size()};
 		}
 
+		/// <summary>Returns the culled sprite draw batches for the main depth prepass.</summary>
 		inline span_t<const stock_world_renderer_primitive_batch_t> get_depth_sprite_batches() const
 		{
 			return {.data = _depth_sprite_batches.data(), .size = _depth_sprite_batches.size()};
 		}
 
+		/// <summary>Returns the culled line draw batches for the main depth prepass.</summary>
 		inline span_t<const stock_world_renderer_primitive_batch_t> get_depth_line_batches() const
 		{
 			return {.data = _depth_line_batches.data(), .size = _depth_line_batches.size()};
 		}
 
+		/// <summary>Returns the culled opaque mesh draw batches for the G-buffer pass.</summary>
 		inline span_t<const stock_world_renderer_draw_batch_t> get_gbuffer_batches() const
 		{
 			return {.data = _gbuffer_batches.data(), .size = _gbuffer_batches.size()};
 		}
 
+		/// <summary>Returns the culled opaque sprite draw batches for the G-buffer pass.</summary>
 		inline span_t<const stock_world_renderer_primitive_batch_t> get_gbuffer_sprite_batches() const
 		{
 			return {.data = _gbuffer_sprite_batches.data(), .size = _gbuffer_sprite_batches.size()};
 		}
 
+		/// <summary>Returns the culled opaque line draw batches for the G-buffer pass.</summary>
 		inline span_t<const stock_world_renderer_primitive_batch_t> get_gbuffer_line_batches() const
 		{
 			return {.data = _gbuffer_line_batches.data(), .size = _gbuffer_line_batches.size()};
 		}
 
+		/// <summary>Returns the sorted draw batches for the main forward/transparent pass.</summary>
 		inline span_t<const stock_world_renderer_forward_batch_t> get_forward_batches() const
 		{
 			return {.data = _forward_batches.data(), .size = _forward_batches.size()};
 		}
 
+		/// <summary>Returns the depth prepass batches for first-person view-model meshes.</summary>
 		inline span_t<const stock_world_renderer_draw_batch_t> get_view_model_depth_batches() const
 		{
 			return {.data = _view_model_depth_batches.data(), .size = _view_model_depth_batches.size()};
 		}
 
+		/// <summary>Returns the forward pass batches for first-person view-model meshes.</summary>
 		inline span_t<const stock_world_renderer_draw_batch_t> get_view_model_forward_batches() const
 		{
 			return {.data = _view_model_forward_batches.data(), .size = _view_model_forward_batches.size()};
 		}
 
+		/// <summary>Returns the flattened mesh shadow draw batches indexed by <see cref="get_shadow_views"/>.</summary>
 		inline span_t<const stock_world_renderer_draw_batch_t> get_shadow_batches() const
 		{
 			return {.data = _shadow_batches.data(), .size = _shadow_batches.size()};
 		}
 
+		/// <summary>Returns the flattened sprite shadow draw batches indexed by <see cref="get_shadow_views"/>.</summary>
 		inline span_t<const stock_world_renderer_primitive_batch_t> get_shadow_sprite_batches() const
 		{
 			return {.data = _shadow_sprite_batches.data(), .size = _shadow_sprite_batches.size()};
 		}
 
+		/// <summary>Returns all active shadow views prepared for the current frame.</summary>
 		inline span_t<const stock_world_renderer_shadow_view_t> get_shadow_views() const
 		{
 			return {.data = _shadow_views.data(), .size = _shadow_views.size()};
 		}
 
+		/// <summary>Returns all views requiring clustered light-culling compute dispatch.</summary>
 		inline span_t<const stock_world_renderer_clustered_view_t> get_clustered_views() const
 		{
 			return {.data = _clustered_views.data(), .size = _clustered_views.size()};
 		}
 
+		/// <summary>Returns the flattened mesh depth batches for reflection probe capture faces.</summary>
 		inline span_t<const stock_world_renderer_draw_batch_t> get_reflection_depth_batches() const
 		{
 			return {.data = _reflection_depth_batches.data(), .size = _reflection_depth_batches.size()};
 		}
 
+		/// <summary>Returns the flattened sprite depth batches for reflection probe capture faces.</summary>
 		inline span_t<const stock_world_renderer_primitive_batch_t> get_reflection_depth_sprite_batches() const
 		{
 			return {.data = _reflection_depth_sprite_batches.data(), .size = _reflection_depth_sprite_batches.size()};
 		}
 
+		/// <summary>Returns the flattened line depth batches for reflection probe capture faces.</summary>
 		inline span_t<const stock_world_renderer_primitive_batch_t> get_reflection_depth_line_batches() const
 		{
 			return {.data = _reflection_depth_line_batches.data(), .size = _reflection_depth_line_batches.size()};
 		}
 
+		/// <summary>Returns the flattened forward draw batches for reflection probe capture faces.</summary>
 		inline span_t<const stock_world_renderer_forward_batch_t> get_reflection_forward_batches() const
 		{
 			return {.data = _reflection_forward_batches.data(), .size = _reflection_forward_batches.size()};
 		}
 
+		/// <summary>Returns the visible draw items used for editor entity-ID and selection rendering.</summary>
 		inline span_t<const stock_world_renderer_editor_item_t> get_editor_items() const
 		{
 			return {.data = _editor_items.data(), .size = _editor_items.size()};
 		}
 
+		/// <summary>Returns the reflection probe capture job scheduled for this frame (check <c>allocation != nullptr</c>).</summary>
 		inline const stock_world_renderer_reflection_capture_t& get_reflection_capture() const
 		{
 			return _reflection_capture;
 		}
 
+		/// <summary>Returns the number of active reflection probes uploaded to the GPU this frame.</summary>
 		inline u32 get_reflection_probe_count() const
 		{
 			return _reflection_probe_count;
 		}
 
+		/// <summary>Returns the total number of GPU mesh instance records uploaded this frame.</summary>
 		inline u32 get_mesh_instance_count() const
 		{
 			return _mesh_instance_count;
 		}
 
+		/// <summary>Returns the total number of GPU sprite instance records uploaded this frame.</summary>
 		inline u32 get_sprite_instance_count() const
 		{
 			return _sprite_instance_count;
 		}
 
+		/// <summary>Returns the number of GPU line buffers uploaded this frame.</summary>
 		inline u32 get_line_count() const
 		{
 			return _line_count;
 		}
 
+		/// <summary>Returns the number of GPU line instance records uploaded this frame.</summary>
 		inline u32 get_line_instance_count() const
 		{
 			return _line_instance_count;
 		}
 
+		/// <summary>Returns the number of GPU particle emitter records uploaded this frame.</summary>
 		inline u32 get_particle_emitter_count() const
 		{
 			return _particle_emitter_count;
 		}
 
+		/// <summary>Returns the total number of GPU particle instance records uploaded this frame.</summary>
 		inline u32 get_particle_instance_count() const
 		{
 			return _particle_instance_count;
 		}
 
+		/// <summary>Returns the culled deferred decal batches for the G-buffer pass.</summary>
 		inline span_t<const stock_world_renderer_primitive_batch_t> get_decal_batches() const
 		{
 			return {.data = _decal_batches.data(), .size = _decal_batches.size()};
 		}
 
+		/// <summary>Returns the number of renderables that passed main-camera frustum culling this frame.</summary>
 		inline u32 get_visible_renderables_count() const
 		{
 			return _visible_renderables_count;
 		}
 
+		/// <summary>Returns <c>true</c> if motion-vector generation is disabled for this frame (e.g. when GI is inactive).</summary>
 		inline bool is_motion_off() const
 		{
 			return _motion_off;

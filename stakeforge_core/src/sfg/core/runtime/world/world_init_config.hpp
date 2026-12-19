@@ -30,6 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Initialization parameters for <see cref="world_t::init"/> covering physics, debug draw, particles, render resolution, and animation memory.</summary>
 	struct SFG_API world_init_config_t
 	{
 		world_physics_config_t			   physics						 = {};
@@ -38,7 +39,10 @@ namespace sfg
 		vec2u16_t						   render_resolution			 = vec2u16_t(512, 512);
 		u32								   animation_processor_page_size = 512 * 1024;
 
+		/// <summary>Builds a default configuration for a full playable world at <paramref name="render_resolution"/>.</summary>
 		static world_init_config_t make_main(vec2u16_t render_resolution);
+
+		/// <summary>Builds a lightweight configuration for an editor/thumbnail preview world at <paramref name="render_resolution"/>.</summary>
 		static world_init_config_t make_preview(vec2u16_t render_resolution);
 	};
 }

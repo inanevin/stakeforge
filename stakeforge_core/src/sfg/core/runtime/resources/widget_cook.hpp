@@ -31,9 +31,13 @@ namespace sfg
 	class ostream_t;
 	struct widget_def_t;
 
+	/// <summary>
+	/// Cooks an authored <see cref="widget_def_t"/> tree into a binary widget resource and string blob.
+	/// </summary>
 	class SFG_API widget_cooker final
 	{
 	public:
+		/// <summary>Cooks <paramref name="def"/> into <paramref name="out_header"/> and binary payload <paramref name="stream"/>.</summary>
 		static bool cook_from_def(const widget_def_t& def, resource_header_t& out_header, ostream_t& stream);
 	};
 }

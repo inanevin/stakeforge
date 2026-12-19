@@ -36,6 +36,9 @@ namespace sfg
 	struct component_system_particle_emitter_t;
 	struct component_system_transform_t;
 
+	/// <summary>
+	/// [Engine Internal] Runtime simulation state for a single live CPU particle.
+	/// </summary>
 	struct particle_state_t
 	{
 		color_t start_color		  = color_t::white;
@@ -50,6 +53,9 @@ namespace sfg
 		u32		random			  = 0;
 	};
 
+	/// <summary>
+	/// Fixed-timestep CPU particle simulation and playback controller for all <see cref="component_particle_emitter_t"/> entities in a <see cref="world_t"/>.
+	/// </summary>
 	class SFG_API world_particle_simulation_t final
 	{
 	public:
@@ -62,32 +68,54 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Binds this simulation to <paramref name="world"/> and initializes its particle chunk pool using <paramref name="config"/>.</summary>
 		void init(world_t& world, const world_particle_simulation_config_t& config);
+
+		/// <summary>[Engine Internal] Releases all emitter allocations and particle pool pages.</summary>
 		void uninit();
+
+		/// <summary>[Engine Internal] Clears all system particle emitter state and resets the particle pool.</summary>
 		void clear();
+
+		/// <summary>[Engine Internal] Resets emitters when entering play mode.</summary>
 		void begin_play();
+
+		/// <summary>[Engine Internal] Resets emitters when exiting play mode.</summary>
 		void end_play();
+
+		/// <summary>[Engine Internal] Releases any particle buffer allocated for <paramref name="entity"/>.</summary>
 		void destroy_entity(entity_id_t entity);
 
 		// -----------------------------------------------------------------------------
 		// impl
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Advances active particle emitters using fixed-timestep accumulation and refreshes emitter bounds.</summary>
+		/// <param name="delta_time">Elapsed frame time in seconds.</param>
 		void tick(f32 delta_time);
+
+		/// <summary>Starts or resumes emission on <paramref name="entity"/>.</summary>
 		void play(entity_id_t entity);
+
+		/// <summary>Stops emission on <paramref name="entity"/>.</summary>
+		/// <param name="clear_particles">If <c>true</c>, immediately kills all live particles; otherwise lets existing particles finish their lifetime.</param>
 		void stop(entity_id_t entity, bool clear_particles);
+
+		/// <summary>Resets and restarts the particle emitter on <paramref name="entity"/> from elapsed time zero.</summary>
 		void restart(entity_id_t entity);
 
 		// -----------------------------------------------------------------------------
 		// queries
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Returns the current world-space bounding box of live particles for <paramref name="entity"/>, or <c>nullptr</c> if the entity has no active emitter runtime.</summary>
 		const aabb_t* find_bounds(entity_id_t entity) const;
 
 		// -----------------------------------------------------------------------------
 		// accessors
 		// -----------------------------------------------------------------------------
 
+		/// <summary>[Engine Internal] Returns the backing chunk allocator storing per-emitter <see cref="particle_state_t"/> arrays.</summary>
 		inline const chunk_allocator_t& get_memory() const
 		{
 			return _particles;

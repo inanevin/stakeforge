@@ -30,6 +30,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Evaluated per-frame camera view/projection matrices, inverses, and culling frustum for a rendered view.
+	/// </summary>
 	struct SFG_API world_renderer_view_t
 	{
 		frustum_t frustum		= {};

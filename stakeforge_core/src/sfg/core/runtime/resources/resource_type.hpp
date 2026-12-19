@@ -47,6 +47,9 @@ namespace sfg
 #define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_DATA_TABLE		  "reflection_resource_subtype_data_table"_hs
 #define SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_WIDGET			  "reflection_resource_subtype_widget"_hs
 
+	/// <summary>
+	/// Discriminator identifying the asset type managed by <see cref="resource_manager_t"/>.
+	/// </summary>
 	enum class resource_type_e : u8
 	{
 		invalid,
@@ -71,8 +74,10 @@ namespace sfg
 		count,
 	};
 
+	/// <summary>Total number of <see cref="resource_type_e"/> enumerators (including <c>invalid</c>).</summary>
 	inline constexpr u8 RESOURCE_TYPE_MAX = static_cast<u8>(resource_type_e::count);
 
+	/// <summary>Maps a reflection field sub-type hash (<c>SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_*</c>) to its <see cref="resource_type_e"/>, or <see cref="resource_type_e::invalid"/> if unrecognized.</summary>
 	inline resource_type_e resource_type_from_reflection_sub_type_id(sid_t sub_type_id)
 	{
 		if (sub_type_id == SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_AUDIO)

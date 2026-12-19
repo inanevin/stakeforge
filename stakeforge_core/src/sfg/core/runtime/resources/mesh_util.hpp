@@ -30,13 +30,25 @@ namespace sfg
 {
 	class mat4x3_t;
 
+	/// <summary>
+	/// Geometry processing helpers for computing MikkTSpace tangents, optimizing vertex/index cache locality, and baking transforms into mesh primitives.
+	/// </summary>
 	class SFG_API mesh_util_t final
 	{
 	public:
+		/// <summary>Generates per-vertex tangent vectors (with bitangent sign in <c>w</c>) for a static mesh primitive.</summary>
 		static bool generate_tangents(primitive_static_def_t& primitive);
+
+		/// <summary>Generates per-vertex tangent vectors (with bitangent sign in <c>w</c>) for a skinned mesh primitive.</summary>
 		static bool generate_tangents(primitive_skinned_def_t& primitive);
+
+		/// <summary>Runs vertex deduplication, vertex cache, overdraw, and vertex fetch optimization on a static mesh primitive.</summary>
 		static void optimize(primitive_static_def_t& primitive);
+
+		/// <summary>Runs vertex deduplication, vertex cache, overdraw, and vertex fetch optimization on a skinned mesh primitive.</summary>
 		static void optimize(primitive_skinned_def_t& primitive);
+
+		/// <summary>Transforms positions, normals, and tangents of a static mesh primitive in place by <paramref name="matrix"/>.</summary>
 		static void transform(primitive_static_def_t& primitive, const mat4x3_t& matrix);
 	};
 }

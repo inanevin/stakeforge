@@ -29,6 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Named physics collision layer entry pairing its slot index, stable identifier, and symmetric collision mask.</summary>
 	struct SFG_API physics_collision_layer_definition_t
 	{
 		u64	 collides_with = 0;
@@ -39,6 +40,7 @@ namespace sfg
 		bool operator==(const physics_collision_layer_definition_t& other) const;
 	};
 
+	/// <summary>Project-wide physics collision layer table and global sensor behavior settings.</summary>
 	struct SFG_API physics_project_settings_t
 	{
 		physics_project_settings_t();
@@ -48,7 +50,10 @@ namespace sfg
 		size_t								 collision_layer_count						   = 1;
 		bool								 kinematic_sensors_collide_with_non_dynamic	   = false;
 
-		void				   normalize(const physics_project_settings_t* previous = nullptr);
+		/// <summary>Sanitizes layer slots, ensures layer 0 exists, and keeps the collision matrix symmetric (reconciling edits against <paramref name="previous"/> when provided).</summary>
+		void normalize(const physics_project_settings_t* previous = nullptr);
+
+		/// <summary>Builds a runtime <see cref="world_physics_config_t"/> populated with this project's active layers, masks, and stepping rates.</summary>
 		world_physics_config_t make_runtime_config(u32 physics_rate, u32 max_sub_steps) const;
 
 		bool operator==(const physics_project_settings_t& other) const;
@@ -57,6 +62,7 @@ namespace sfg
 	SFG_DEFINE_TYPE_ID(physics_collision_layer_definition_t);
 	SFG_DEFINE_TYPE_ID(physics_project_settings_t);
 
+	/// <summary>[Engine Internal] Static reflection registrar for physics project settings types.</summary>
 	struct physics_project_settings_reflection_t
 	{
 		physics_project_settings_reflection_t();

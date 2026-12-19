@@ -30,6 +30,9 @@ namespace sfg
 {
 	struct world_render_context_config_t;
 
+	/// <summary>
+	/// [Engine Internal] Render-thread geometry and batch snapshot for world UI canvases in a single render stage.
+	/// </summary>
 	struct world_canvas_draw_snapshot_t
 	{
 		fixed_vector_t<ui::vg_draw_batch_t>		 batches	= {};
@@ -40,9 +43,13 @@ namespace sfg
 		fixed_vector_t<ui::ui_canvas_data_t> canvas_data = {};
 		fixed_vector_t<entity_id_t>			 owners		 = {};
 
+		/// <summary>[Engine Internal] Allocates snapshot buffers according to <paramref name="config"/>.</summary>
 		void init(const world_render_context_config_t& config);
+
+		/// <summary>[Engine Internal] Releases all snapshot buffers.</summary>
 		void uninit();
 
+		/// <summary>[Engine Internal] Resets all snapshot buffers to empty without freeing capacity.</summary>
 		inline void clear()
 		{
 			batches.resize(0);
@@ -53,6 +60,7 @@ namespace sfg
 			owners.resize(0);
 		}
 
+		/// <summary>[Engine Internal] Builds a non-owning <see cref="ui::vg_draw_snapshot_t"/> view over this snapshot's buffers.</summary>
 		inline ui::vg_draw_snapshot_t get_snapshot() const
 		{
 			return {
@@ -68,6 +76,9 @@ namespace sfg
 		}
 	};
 
+	/// <summary>
+	/// [Engine Internal] Combined render-thread UI canvas snapshot split by pre- and post-processing render stages.
+	/// </summary>
 	struct world_canvas_render_snapshot_t
 	{
 		world_canvas_draw_snapshot_t before_post_process = {};
@@ -75,9 +86,13 @@ namespace sfg
 
 		u32 canvas_max = 0;
 
+		/// <summary>[Engine Internal] Allocates both stage snapshots according to <paramref name="config"/>.</summary>
 		void init(const world_render_context_config_t& config);
+
+		/// <summary>[Engine Internal] Releases both stage snapshots.</summary>
 		void uninit();
 
+		/// <summary>[Engine Internal] Clears both stage snapshots for the next frame.</summary>
 		inline void clear()
 		{
 			before_post_process.clear();

@@ -26,12 +26,24 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>
+	/// Simulation parameters and memory pool sizing for <see cref="world_particle_simulation_t"/>.
+	/// </summary>
 	struct world_particle_simulation_config_t
 	{
-		vec3f_t gravity			   = {0.0f, -9.81f, 0.0f};
-		f32		fixed_step_seconds = 1.0f / 60.0f;
-		u32		page_size		   = 512 * 1024;
-		u32		max_steps_per_tick = 4;
-		u32		prewarm_max_steps  = 240;
+		/// <summary>World-space gravity vector applied to particles (units/s^2).</summary>
+		vec3f_t gravity = {0.0f, -9.81f, 0.0f};
+
+		/// <summary>Fixed simulation step duration in seconds (must be greater than zero).</summary>
+		f32 fixed_step_seconds = 1.0f / 60.0f;
+
+		/// <summary>Chunk allocator page size in bytes for particle state storage.</summary>
+		u32 page_size = 512 * 1024;
+
+		/// <summary>Maximum number of fixed simulation steps executed per tick to prevent spiral-of-death catch-up.</summary>
+		u32 max_steps_per_tick = 4;
+
+		/// <summary>Maximum number of fixed steps simulated when prewarming an emitter.</summary>
+		u32 prewarm_max_steps = 240;
 	};
 }

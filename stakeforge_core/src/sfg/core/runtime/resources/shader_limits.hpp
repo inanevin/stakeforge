@@ -24,7 +24,12 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-#define SFG_SHADER_MAX_COMPILE_VARIANTS	 32
-#define SFG_SHADER_MAX_PSO_VARIANTS		 128
+	/// <summary>Maximum number of distinct compiled bytecode permutations per shader asset.</summary>
+#define SFG_SHADER_MAX_COMPILE_VARIANTS 32
+
+	/// <summary>Maximum number of pipeline state object variants per shader asset.</summary>
+#define SFG_SHADER_MAX_PSO_VARIANTS 128
+
+	/// <summary>Maximum number of shader stages (e.g. VS, PS, GS, CS) within a single compile variant.</summary>
 #define SFG_SHADER_MAX_STAGE_PER_VARIANT 4
 }
