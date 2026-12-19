@@ -62,6 +62,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/texture_sampler_cook.hpp>
 #include <sfg/core/runtime/resources/widget_cook.hpp>
 #include <sfg/core/runtime/resources/widget_def.hpp>
+#include <sfg/core/runtime/resources/sequence_cook.hpp>
+#include <sfg/core/runtime/resources/sequence_def.hpp>
 #include <sfg/core/serialization/serialization.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
@@ -671,6 +673,37 @@ namespace sfg
 		if (!widget_cooker_t::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook widget asset {0}", context.asset_guid);
+			return false;
+		}
+
+		return true;
+	}
+
+	bool editor_asset_cooker_t::cook_sequence(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload)
+	{
+		sequence_def_t def = {};
+
+		if (!deserialize_required_reflected_json(context.embedded_source, def, context.asset_guid, "sequence definition"))
+			return false;
+
+		for (const sequence_track_def_t& track : def.tracks)
+		{
+			if (track.value_type != sequence_value_type_e::resource_handle)
+				continue;
+
+			for (const sequence_key_t& key : track.keys)
+			{
+				if (key.raw_value == context.asset_guid)
+				{
+					SFG_ERR("sequence asset {0} cannot reference itself", context.asset_guid);
+					return false;
+				}
+			}
+		}
+
+		if (!sequence_cooker_t::cook_from_def(def, out_header, out_payload))
+		{
+			SFG_ERR("failed to cook sequence asset {0}", context.asset_guid);
 			return false;
 		}
 

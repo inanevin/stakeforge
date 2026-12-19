@@ -306,7 +306,11 @@ namespace sfg
 				world.set_entity_pos_local(entity, world_t::abs_pos_to_local(payload.position, parent_matrix));
 			}
 
-			if (payload.skinned)
+			if (payload.descriptor == "sequence"_hs)
+			{
+				world.get_component_table<component_sequence_player_t>().add_or_get_as<component_sequence_player_t>(entity).sequence = payload.asset;
+			}
+			else if (payload.skinned)
 			{
 				component_skinned_mesh_renderer_t& renderer = world.get_component_table<component_skinned_mesh_renderer_t>().add_or_get_as<component_skinned_mesh_renderer_t>(entity);
 				renderer.mesh								= payload.mesh;
@@ -426,12 +430,15 @@ namespace sfg
 
 				payload.skeleton = ragdoll.target_skeleton;
 			}
+			else if (asset.descriptor == "sequence"_hs)
+			{
+			}
 			else
 			{
 				return false;
 			}
 
-			if (asset.descriptor != "material"_hs)
+			if (asset.descriptor != "material"_hs && asset.descriptor != "sequence"_hs)
 			{
 				if (asset.descriptor != "mesh"_hs)
 				{

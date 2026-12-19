@@ -63,6 +63,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/physics_collision_mesh_cook.hpp>
 #include <sfg/core/runtime/resources/prefab.hpp>
 #include <sfg/core/runtime/resources/ragdoll.hpp>
+#include <sfg/core/runtime/resources/sequence.hpp>
 #include <sfg/core/runtime/resources/shader.hpp>
 #include <sfg/core/runtime/resources/shader_cook.hpp>
 #include <sfg/core/runtime/resources/skeleton.hpp>
@@ -476,6 +477,22 @@ namespace sfg
 			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/animation_library.png"_hs,
 			.wire_version			= widget_loader_t::WIRE_VERSION,
 			.display_name			= "Widget",
+			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
+			.file_source			= false,
+		});
+		register_descriptor({
+			.create_menu_items =
+				{
+					{.title = "Sequence", .id = "sequence"_hs},
+				},
+			.on_create_menu			= editor_asset_creator_t::on_create_menu,
+			.create_user_data		= this,
+			.cook_fn				= editor_asset_cooker_t::cook_sequence,
+			.color					= make_asset_color(74.0f, 204.0f, 148.0f),
+			.asset_type				= "sequence"_hs,
+			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/animation_clip.png"_hs,
+			.wire_version			= sequence_loader_t::WIRE_VERSION,
+			.display_name			= "Sequence",
 			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
 			.file_source			= false,
 		});

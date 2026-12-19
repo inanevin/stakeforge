@@ -39,6 +39,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/curve_def.hpp>
 #include <sfg/core/runtime/resources/data_table_def.hpp>
 #include <sfg/core/runtime/resources/ragdoll_def.hpp>
+#include <sfg/core/runtime/resources/sequence_def.hpp>
 #include <sfg/core/runtime/resources/widget_def.hpp>
 #include <sfg/core/runtime/resources/shader_types.hpp>
 #include <sfg/core/runtime/resources/skeleton_def.hpp>
@@ -256,6 +257,8 @@ namespace sfg
 			return create_from_reflected_def<animation_library_def_t>(operations, descriptor, "sfg.schema.animation_library", parent_folder_guid, name);
 		case "ragdoll"_hs:
 			return create_from_reflected_def<ragdoll_def_t>(operations, descriptor, "sfg.schema.ragdoll", parent_folder_guid, name);
+		case "sequence"_hs:
+			return create_from_reflected_def<sequence_def_t>(operations, descriptor, "sfg.schema.sequence", parent_folder_guid, name);
 		case "data_table"_hs: {
 			const data_table_def_t	   def	= {};
 			const nlohmann::json	   json = def;

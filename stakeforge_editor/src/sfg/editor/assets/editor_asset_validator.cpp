@@ -58,6 +58,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/mesh_cook.hpp>
 #include <sfg/core/runtime/resources/physical_material.hpp>
 #include <sfg/core/runtime/resources/physics_collision_mesh.hpp>
+#include <sfg/core/runtime/resources/sequence_def.hpp>
 #include <sfg/core/runtime/resources/physics_collision_mesh_cook.hpp>
 #include <sfg/core/runtime/resources/prefab.hpp>
 #include <sfg/core/runtime/resources/ragdoll.hpp>
@@ -553,6 +554,55 @@ namespace sfg
 									asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
 									SFG_ERR("animation library validation failed ({0}): missing animation clip {1}", asset.runtime.relative_path.c_str(), clip_guid);
 								}
+							}
+						}
+					}
+				}
+			}
+			else if (asset.descriptor == "sequence"_hs)
+			{
+				const nlohmann::json parsed = asset.embedded_source.empty() ? nlohmann::json() : nlohmann::json::parse(asset.embedded_source, nullptr, false);
+				sequence_def_t		 def	= {};
+
+				if (asset.embedded_source.empty() || parsed.is_discarded() || !parsed.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<sequence_def_t>::value, &def, nullptr, parsed))
+				{
+					asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
+					SFG_ERR("sequence validation failed ({0}): invalid embedded JSON", asset.runtime.relative_path.c_str());
+				}
+				else
+				{
+					for (const sequence_track_def_t& track : def.tracks)
+					{
+						resource_type_e resource_type = resource_type_e::invalid;
+
+						if (track.kind == sequence_track_kind_e::audio_trigger)
+							resource_type = resource_type_e::audio;
+						else if (track.value_type == sequence_value_type_e::resource_handle)
+							resource_type = resource_type_from_reflection_sub_type_id(track.resource_sub_type_id);
+
+						if (resource_type == resource_type_e::invalid)
+							continue;
+
+						const sid_t target_descriptor = editor_asset_descriptor_from_resource_type(resource_type);
+
+						for (const sequence_key_t& key : track.keys)
+						{
+							const resource_handle_t handle = static_cast<resource_handle_t>(key.raw_value);
+
+							if (handle == NULL_RESOURCE_HANDLE)
+								continue;
+
+							if (handle == asset.guid)
+							{
+								asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
+								SFG_ERR("sequence validation failed ({0}): track references itself", asset.runtime.relative_path.c_str());
+								continue;
+							}
+
+							if (target_descriptor == NULL_SID || !has_asset_of_type(manager, handle, target_descriptor))
+							{
+								asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
+								SFG_ERR("sequence validation failed ({0}): missing referenced resource {1}", asset.runtime.relative_path.c_str(), handle);
 							}
 						}
 					}

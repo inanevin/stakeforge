@@ -30,6 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/data_table_def.hpp>
 #include <sfg/core/runtime/resources/material_def.hpp>
 #include <sfg/core/runtime/resources/ragdoll_def.hpp>
+#include <sfg/core/runtime/resources/sequence_def.hpp>
 #include <sfg/core/runtime/resources/shader_data_definition.hpp>
 #include <sfg/core/runtime/resources/widget_def.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
@@ -265,6 +266,35 @@ namespace sfg
 				return true;
 			}
 
+			if (descriptor == "sequence"_hs)
+			{
+				if (!embedded_source.is_object())
+					return false;
+
+				sequence_def_t sequence = {};
+
+				if (!reflection_registry_t::get().type_from_json(type_id_t<sequence_def_t>::value, &sequence, nullptr, embedded_source))
+					return false;
+
+				for (const sequence_track_def_t& track : sequence.tracks)
+				{
+					resource_type_e resource_type = resource_type_e::invalid;
+
+					if (track.kind == sequence_track_kind_e::audio_trigger)
+						resource_type = resource_type_e::audio;
+					else if (track.value_type == sequence_value_type_e::resource_handle)
+						resource_type = resource_type_from_reflection_sub_type_id(track.resource_sub_type_id);
+
+					if (resource_type == resource_type_e::invalid)
+						continue;
+
+					for (const sequence_key_t& key : track.keys)
+						append_dependency(static_cast<sid_t>(key.raw_value), resource_type, out_dependencies);
+				}
+
+				return true;
+			}
+
 			if (descriptor == "prefab"_hs)
 			{
 				if (!embedded_source.is_object())
@@ -296,8 +326,8 @@ namespace sfg
 
 	bool editor_asset_dependencies_t::fetch_dependencies(const editor_asset_t& asset, vector_t<editor_asset_dependency_t>& out_dependencies)
 	{
-		if (asset.descriptor != "material"_hs && asset.descriptor != "animation_library"_hs && asset.descriptor != "ragdoll"_hs && asset.descriptor != "data_table"_hs && asset.descriptor != "widget"_hs && asset.descriptor != "prefab"_hs &&
-			asset.descriptor != "world"_hs)
+		if (asset.descriptor != "material"_hs && asset.descriptor != "animation_library"_hs && asset.descriptor != "ragdoll"_hs && asset.descriptor != "data_table"_hs && asset.descriptor != "widget"_hs && asset.descriptor != "sequence"_hs &&
+			asset.descriptor != "prefab"_hs && asset.descriptor != "world"_hs)
 			return true;
 
 		if (asset.embedded_source.empty())

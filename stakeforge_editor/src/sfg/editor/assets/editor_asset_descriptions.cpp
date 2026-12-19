@@ -68,6 +68,8 @@ namespace sfg
 			return "data_table"_hs;
 		case resource_type_e::widget:
 			return "widget"_hs;
+		case resource_type_e::sequence:
+			return "sequence"_hs;
 		default:
 			return NULL_SID;
 		}
@@ -128,6 +130,9 @@ namespace sfg
 
 		if (descriptor == "widget"_hs)
 			return resource_type_e::widget;
+
+		if (descriptor == "sequence"_hs)
+			return resource_type_e::sequence;
 
 		return resource_type_e::invalid;
 	}
