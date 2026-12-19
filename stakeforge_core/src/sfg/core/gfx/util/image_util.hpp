@@ -39,7 +39,7 @@ namespace sfg
 	{
 	public:
 		/// <summary>Resampling filter kernel used when generating 2D mipmap chains.</summary>
-		enum class mip_gen_filter
+		enum class mip_gen_filter_e : u8
 		{
 			def = 0,
 			box,
@@ -85,9 +85,9 @@ namespace sfg
 
 		/// <summary>
 		/// Generates mip levels <c>1 .. target_levels - 1</c> from base mip <c>out_buffers[0]</c>.
-		/// Allocates each generated mip's <c>pixels</c> buffer with <c>SFG_MALLOC</c>; caller is responsible for releasing levels <c>1 .. target_levels - 1</c> via <c>SFG_FREE</c>.
+		/// Allocates each generated mip's <c>pixels</c> buffer with <c>SFG_MALLOC</c>; caller is responsible for releasing levels <c>1 .. target_levels - 1</c> via <see cref="free"/> (or <c>SFG_FREE</c>).
 		/// </summary>
-		static void generate_mips(texture_buffer_t* out_buffers, u8 target_levels, mip_gen_filter filter, u8 channels, bool is_linear, bool premultiplied_alpha);
+		static void generate_mips(texture_buffer_t* out_buffers, u8 target_levels, mip_gen_filter_e filter, u8 channels, bool is_linear, bool premultiplied_alpha);
 
 		/// <summary>Returns the full mip-chain count (<c>floor(log2(max(width, height))) + 1</c>) for a 2D image of the given dimensions.</summary>
 		static u8 calculate_mip_levels(u16 width, u16 height);
@@ -119,7 +119,7 @@ namespace sfg
 		/// <returns>True on success; false if encoder setup or block compression fails.</returns>
 		static bool compress_rgba8_bc7(const texture_buffer_t& source, texture_buffer_t& destination);
 
-		/// <summary>Frees an image buffer returned by <see cref="load_from_file"/> or <see cref="load_from_file_ch"/>.</summary>
+		/// <summary>Frees an image buffer allocated by <see cref="load_from_file"/>, <see cref="load_from_file_ch"/>, or <see cref="generate_mips"/> (equivalent to <c>SFG_FREE</c>).</summary>
 		static void free(void* data);
 	};
 }

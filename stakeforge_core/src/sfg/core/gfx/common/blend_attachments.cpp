@@ -36,40 +36,31 @@ namespace sfg
 	{
 		return {
 			.blend_enabled			= true,
-			.src_color_blend_factor = blend_factor::src_alpha,
-			.dst_color_blend_factor = blend_factor::one_minus_src_alpha,
-			.color_blend_op			= blend_op::add,
-			.src_alpha_blend_factor = blend_factor::one,
-			.dst_alpha_blend_factor = blend_factor::one_minus_src_alpha,
-			.alpha_blend_op			= blend_op::add,
+			.src_color_blend_factor = blend_factor_e::src_alpha,
+			.dst_color_blend_factor = blend_factor_e::one_minus_src_alpha,
+			.color_blend_op			= blend_op_e::add,
+			.src_alpha_blend_factor = blend_factor_e::one,
+			.dst_alpha_blend_factor = blend_factor_e::one_minus_src_alpha,
+			.alpha_blend_op			= blend_op_e::add,
 			.color_comp_flags		= ccf_rgba,
 		};
 	}
 
 	color_blend_attachment_t blend_attachments_t::get_lcd_text()
 	{
-		return {
-			.blend_enabled			= true,
-			.src_color_blend_factor = blend_factor::one,
-			.dst_color_blend_factor = blend_factor::one_minus_src_alpha,
-			.color_blend_op			= blend_op::add,
-			.src_alpha_blend_factor = blend_factor::one,
-			.dst_alpha_blend_factor = blend_factor::one_minus_src_alpha,
-			.alpha_blend_op			= blend_op::add,
-			.color_comp_flags		= ccf_rgba,
-		};
+		return get_premultiplied_alpha();
 	}
 
 	color_blend_attachment_t blend_attachments_t::get_premultiplied_alpha()
 	{
 		return {
 			.blend_enabled			= true,
-			.src_color_blend_factor = blend_factor::one,
-			.dst_color_blend_factor = blend_factor::one_minus_src_alpha,
-			.color_blend_op			= blend_op::add,
-			.src_alpha_blend_factor = blend_factor::one,
-			.dst_alpha_blend_factor = blend_factor::one_minus_src_alpha,
-			.alpha_blend_op			= blend_op::add,
+			.src_color_blend_factor = blend_factor_e::one,
+			.dst_color_blend_factor = blend_factor_e::one_minus_src_alpha,
+			.color_blend_op			= blend_op_e::add,
+			.src_alpha_blend_factor = blend_factor_e::one,
+			.dst_alpha_blend_factor = blend_factor_e::one_minus_src_alpha,
+			.alpha_blend_op			= blend_op_e::add,
 			.color_comp_flags		= ccf_rgba,
 		};
 	}
@@ -78,12 +69,12 @@ namespace sfg
 	{
 		return {
 			.blend_enabled			= true,
-			.src_color_blend_factor = blend_factor::src_alpha,
-			.dst_color_blend_factor = blend_factor::one,
-			.color_blend_op			= blend_op::add,
-			.src_alpha_blend_factor = blend_factor::zero,
-			.dst_alpha_blend_factor = blend_factor::one,
-			.alpha_blend_op			= blend_op::add,
+			.src_color_blend_factor = blend_factor_e::src_alpha,
+			.dst_color_blend_factor = blend_factor_e::one,
+			.color_blend_op			= blend_op_e::add,
+			.src_alpha_blend_factor = blend_factor_e::zero,
+			.dst_alpha_blend_factor = blend_factor_e::one,
+			.alpha_blend_op			= blend_op_e::add,
 			.color_comp_flags		= ccf_rgba,
 		};
 	}
@@ -92,12 +83,12 @@ namespace sfg
 	{
 		return {
 			.blend_enabled			= true,
-			.src_color_blend_factor = blend_factor::dst_color,
-			.dst_color_blend_factor = blend_factor::zero,
-			.color_blend_op			= blend_op::add,
-			.src_alpha_blend_factor = blend_factor::dst_alpha,
-			.dst_alpha_blend_factor = blend_factor::zero,
-			.alpha_blend_op			= blend_op::add,
+			.src_color_blend_factor = blend_factor_e::dst_color,
+			.dst_color_blend_factor = blend_factor_e::zero,
+			.color_blend_op			= blend_op_e::add,
+			.src_alpha_blend_factor = blend_factor_e::dst_alpha,
+			.dst_alpha_blend_factor = blend_factor_e::zero,
+			.alpha_blend_op			= blend_op_e::add,
 			.color_comp_flags		= ccf_rgba,
 		};
 	}
@@ -106,12 +97,12 @@ namespace sfg
 	{
 		return {
 			.blend_enabled			= true,
-			.src_color_blend_factor = blend_factor::one,
-			.dst_color_blend_factor = blend_factor::one_minus_src_color,
-			.color_blend_op			= blend_op::add,
-			.src_alpha_blend_factor = blend_factor::one,
-			.dst_alpha_blend_factor = blend_factor::one_minus_src_alpha,
-			.alpha_blend_op			= blend_op::add,
+			.src_color_blend_factor = blend_factor_e::one,
+			.dst_color_blend_factor = blend_factor_e::one_minus_src_color,
+			.color_blend_op			= blend_op_e::add,
+			.src_alpha_blend_factor = blend_factor_e::one,
+			.dst_alpha_blend_factor = blend_factor_e::one_minus_src_alpha,
+			.alpha_blend_op			= blend_op_e::add,
 			.color_comp_flags		= ccf_rgba,
 		};
 	}

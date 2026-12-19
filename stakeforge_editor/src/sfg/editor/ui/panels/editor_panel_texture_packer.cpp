@@ -218,7 +218,7 @@ namespace sfg
 		set_icon(ICON_FRAME);
 	}
 
-	void editor_panel_texture_packer_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_texture_packer_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
 
@@ -253,7 +253,7 @@ namespace sfg
 		_content = ui.allocate_widget();
 		ui.set_widget_debug_name(_content, "texture_packer_content");
 		tree.attach(_scroll_area, _content);
-		tree.draw_order(_content) = tree.draw_order_const(_scroll_area) + 1;
+		tree.draw_order(_content) = tree.draw_order(_scroll_area) + 1;
 
 		ui::layout_in_t& content_in = tree.in(_content);
 		content_in.size_mode_x		= ui::axis_mode_e::parent_relative;
@@ -506,7 +506,7 @@ namespace sfg
 		editor_panel_t::uninit();
 	}
 
-	void editor_panel_texture_packer_t::init_channel_slot(ui::ui_context& ui, ui::widget_id_t parent, u8 index)
+	void editor_panel_texture_packer_t::init_channel_slot(ui::ui_context_t& ui, ui::widget_id_t parent, u8 index)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -536,7 +536,7 @@ namespace sfg
 		row_in.child_margins	= {4.0f, theme.margin_horizontal, 5.0f, theme.margin_horizontal + theme.tree_accent_width};
 		paint.set_custom(slot.root, draw_channel_row, &slot);
 
-		const u32 row_order = tree.draw_order_const(slot.root);
+		const u32 row_order = tree.draw_order(slot.root);
 
 		// line 1: channel tag + name on left, plain resolution label on right
 		const ui::widget_id_t top_line = ui.allocate_widget();
@@ -1202,7 +1202,7 @@ namespace sfg
 			return;
 		}
 
-		if (!serializer_t::write_to_file(string_view_t(reinterpret_cast<const char*>(png_stream.get_raw()), png_stream.get_size()), png_full_path.c_str()))
+		if (!serializer_t::write_to_file(png_full_path.c_str(), string_view_t(reinterpret_cast<const char*>(png_stream.get_raw()), png_stream.get_size())))
 		{
 			push_notification("Failed to write packed PNG file.", editor_notification_severity_e::error);
 			return;
@@ -1258,7 +1258,7 @@ namespace sfg
 			return;
 
 		channel_slot_t& slot	 = *static_cast<channel_slot_t*>(user_data);
-		const string_t	selected = process::select_file("Select Texture Image", "png;jpg;jpeg;tga;bmp");
+		const string_t	selected = process_t::select_file("Select Texture Image", "png;jpg;jpeg;tga;bmp");
 
 		if (!selected.empty())
 			slot.panel->assign_channel_file(slot.channel_index, selected.c_str());
@@ -1317,7 +1317,7 @@ namespace sfg
 			return;
 
 		editor_panel_texture_packer_t& panel	= *static_cast<editor_panel_texture_packer_t*>(user_data);
-		const string_t				   selected = process::select_folder("Select Output Folder Inside assets/");
+		const string_t				   selected = process_t::select_folder("Select Output Folder Inside assets/");
 
 		if (selected.empty())
 			return;
@@ -1485,7 +1485,7 @@ namespace sfg
 	{
 		const channel_slot_t&				 slot  = *static_cast<const channel_slot_t*>(user_data);
 		const editor_panel_texture_packer_t& panel = *slot.panel;
-		const ui::ui_context&				 ui	   = *panel._ui;
+		const ui::ui_context_t&				 ui	   = *panel._ui;
 		const editor_theme_t&				 theme = editor_theme_t::get();
 		const ui::layout_out_t&				 out   = ui.get_tree().out(id);
 
@@ -1493,7 +1493,7 @@ namespace sfg
 			return;
 
 		const f32					scale	   = ui::get_valid_scale(ui.get_ui_scale());
-		const u32					draw_order = ui.get_tree().draw_order_const(id);
+		const u32					draw_order = ui.get_tree().draw_order(id);
 		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 		const bool					drop_hover = panel._hovered_drop_channel == static_cast<i8>(slot.channel_index);
 

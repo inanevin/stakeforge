@@ -47,6 +47,9 @@ namespace sfg
 		};
 
 	public:
+		using HANDLE   = pool_handle_t<u32, TAG>;
+		using handle_t = HANDLE;
+
 		static constexpr u32 BUCKET_SHIFT	 = 24;
 		static constexpr u32 GENERATION_MASK = (1 << BUCKET_SHIFT) - 1u; // 00.... 11....
 		static constexpr u32 MAX_BUCKETS	 = UINT8_MAX - 1;
@@ -59,6 +62,7 @@ namespace sfg
 
 		bucketed_gen_pool_t(const bucketed_gen_pool_t& other)			 = delete;
 		bucketed_gen_pool_t& operator=(const bucketed_gen_pool_t& other) = delete;
+		bucketed_gen_pool_t(bucketed_gen_pool_t&& other)				 = delete;
 		bucketed_gen_pool_t& operator=(bucketed_gen_pool_t&& other)		 = delete;
 
 		/// <summary>Initializes bucket metadata with <paramref name="bucket_size"/> elements per bucket and pre-allocates the first bucket.</summary>
@@ -402,34 +406,34 @@ namespace sfg
 			u32				end			   = 0;
 		};
 
-		handle_iterator_t begin_handles()
+		handle_iterator_t begin_handle()
 		{
 			u32 start_bucket = 0;
 			u32 start_slot	 = 0;
 
 			if (!find_begin_position(start_bucket, start_slot))
-				return end_handles();
+				return end_handle();
 
 			return handle_iterator_t(_buckets, _active_buckets, start_bucket, start_slot, _bucket_cap);
 		}
 
-		handle_iterator_t end_handles()
+		handle_iterator_t end_handle()
 		{
 			return handle_iterator_t(_buckets, _active_buckets, MAX_BUCKETS - 1, _bucket_cap, _bucket_cap);
 		}
 
-		handle_iterator_t begin_handles() const
+		handle_iterator_t begin_handle() const
 		{
 			u32 start_bucket = 0;
 			u32 start_slot	 = 0;
 
 			if (!find_begin_position(start_bucket, start_slot))
-				return end_handles();
+				return end_handle();
 
 			return handle_iterator_t(_buckets, _active_buckets, start_bucket, start_slot, _bucket_cap);
 		}
 
-		handle_iterator_t end_handles() const
+		handle_iterator_t end_handle() const
 		{
 			return handle_iterator_t(_buckets, _active_buckets, MAX_BUCKETS - 1, _bucket_cap, _bucket_cap);
 		}

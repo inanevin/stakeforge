@@ -53,7 +53,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_popup_entity_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_popup_entity_config_t& config);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -90,7 +90,7 @@ namespace sfg
 		static void on_row_key(ui::input_router_t& router, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data);
 		static void on_search_changed(void* user_data);
 		static void on_search_cancelled(void* user_data);
-		static void on_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 
 	private:
 		editor_input_field_t		 _search_input			= {};
@@ -100,7 +100,7 @@ namespace sfg
 		vector_t<row_t>				 _rows					= {};
 		string_t					 _search_text			= {};
 		editor_popup_entity_config_t _config				= {};
-		ui::ui_context*				 _ui					= nullptr;
+		ui::ui_context_t*			 _ui					= nullptr;
 		f32							 _desired_width			= 0.0f;
 		u32							 _scroll_target			= 0;
 		ui::widget_id_t				 _root					= NULL_WIDGET;

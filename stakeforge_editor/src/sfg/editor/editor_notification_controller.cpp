@@ -31,7 +31,7 @@ namespace sfg
 {
 	namespace
 	{
-		bool is_hovered_in_subtree(ui::ui_context& ui, ui::widget_id_t root)
+		bool is_hovered_in_subtree(ui::ui_context_t& ui, ui::widget_id_t root)
 		{
 			if (root == NULL_WIDGET)
 				return false;
@@ -241,7 +241,7 @@ namespace sfg
 		for (const editor_notification_handle_t handle : _order)
 			snapshot.push_back(handle);
 
-		ui::ui_context& ui = *_overlay->get_ui();
+		ui::ui_context_t& ui = *_overlay->get_ui();
 
 		for (const editor_notification_handle_t handle : snapshot)
 		{

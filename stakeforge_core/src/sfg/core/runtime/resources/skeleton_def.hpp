@@ -38,7 +38,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	/// <summary>Sentinel joint index indicating a root joint with no parent (or an unassigned joint reference).</summary>
-#define SKELETON_JOINT_NO_PARENT UINT32_MAX
+	static inline constexpr u32 SKELETON_JOINT_NO_PARENT = UINT32_MAX;
 
 	/// <summary>
 	/// Authored joint definition inside a <see cref="skeleton_def_t"/>.

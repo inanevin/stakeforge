@@ -30,7 +30,7 @@ namespace sfg::ui
 {
 	class input_router_t;
 	class paint_layer_t;
-	class ui_context;
+	class ui_context_t;
 	class vg_canvas_t;
 	enum class mouse_button_e : u8;
 }
@@ -61,7 +61,7 @@ namespace sfg
 		editor_widget_fold_label_t(const editor_widget_fold_label_t&)			 = delete;
 		editor_widget_fold_label_t& operator=(const editor_widget_fold_label_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_fold_label_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_fold_label_config_t& config);
 		void uninit();
 		void set_fold(bool folded);
 		void clear_children();
@@ -103,15 +103,15 @@ namespace sfg
 		static void draw_body(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
 	private:
-		ui::ui_context* _ui			   = nullptr;
-		ui::widget_id_t _root		   = NULL_WIDGET;
-		ui::widget_id_t _header		   = NULL_WIDGET;
-		ui::widget_id_t _icon		   = NULL_WIDGET;
-		ui::widget_id_t _body		   = NULL_WIDGET;
-		ui::widget_id_t _add_button	   = NULL_WIDGET;
-		ui::widget_id_t _reset_button  = NULL_WIDGET;
-		ui::widget_id_t _remove_button = NULL_WIDGET;
-		f32				_indentation   = 0.0f;
-		bool			_folded		   = false;
+		ui::ui_context_t* _ui			 = nullptr;
+		ui::widget_id_t	  _root			 = NULL_WIDGET;
+		ui::widget_id_t	  _header		 = NULL_WIDGET;
+		ui::widget_id_t	  _icon			 = NULL_WIDGET;
+		ui::widget_id_t	  _body			 = NULL_WIDGET;
+		ui::widget_id_t	  _add_button	 = NULL_WIDGET;
+		ui::widget_id_t	  _reset_button	 = NULL_WIDGET;
+		ui::widget_id_t	  _remove_button = NULL_WIDGET;
+		f32				  _indentation	 = 0.0f;
+		bool			  _folded		 = false;
 	};
 }

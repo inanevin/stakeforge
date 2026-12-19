@@ -38,7 +38,7 @@ namespace sfg
 	/// <summary>
 	/// Asset cooking options controlling compression, mipmap generation, color space, and streaming for a 2D texture.
 	/// </summary>
-	struct texture_cook_config_t
+	struct SFG_API texture_cook_config_t
 	{
 		/// <summary>Optional target dimensions when cooking from raw pixel data or overriding resize dimensions (<c>(0, 0)</c> preserves source size).</summary>
 		vec2u16_t size = vec2u16_t::zero;
@@ -53,9 +53,11 @@ namespace sfg
 	/// <summary>
 	/// Cooks source image files or raw pixel buffers into mipmapped/compressed binary texture resources.
 	/// </summary>
-	class SFG_API texture_cooker final
+	class SFG_API texture_cooker_t final
 	{
 	public:
+		texture_cooker_t() = delete;
+
 		static constexpr u32 BLOB_WIRE_VERSION = 0;
 
 		/// <summary>Cooks the image file at <paramref name="full_path"/> using <paramref name="cfg"/> into <paramref name="out_header"/> and <paramref name="stream"/>.</summary>

@@ -106,10 +106,10 @@ namespace sfg
 		void update(world_t& world);
 
 		/// <summary>[Engine Internal] Dispatches a keyboard event to the active plugin.</summary>
-		void key_event(world_t& world, input_code key, u16 scan_code, input_action action);
+		void key_event(world_t& world, input_code_e key, u16 scan_code, input_action_e action);
 
 		/// <summary>[Engine Internal] Dispatches a mouse button event to the active plugin.</summary>
-		void mouse_button_event(world_t& world, input_code button, input_action action, f32 position_x, f32 position_y);
+		void mouse_button_event(world_t& world, input_code_e button, input_action_e action, f32 position_x, f32 position_y);
 
 		/// <summary>[Engine Internal] Dispatches a mouse motion event to the active plugin.</summary>
 		void mouse_move_event(world_t& world, f32 position_x, f32 position_y, f32 delta_x, f32 delta_y);

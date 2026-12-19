@@ -35,7 +35,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
-	class ui_context;
+	class ui_context_t;
 	enum class mouse_button_e : u8;
 }
 
@@ -76,7 +76,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_popup_transform_tools_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_popup_transform_tools_config_t& config);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -133,7 +133,7 @@ namespace sfg
 		action_binding_t				_mirror_pivot_bindings[3]	 = {};
 		action_binding_t				_mirror_axis_bindings[3]	 = {};
 		editor_transform_tools_state_t* _state						 = nullptr;
-		ui::ui_context*					_ui							 = nullptr;
+		ui::ui_context_t*				_ui							 = nullptr;
 		editor_world_handle_t			_world						 = {};
 		ui::widget_id_t					_root						 = NULL_WIDGET;
 	};

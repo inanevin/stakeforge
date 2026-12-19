@@ -153,9 +153,10 @@ namespace sfg
 	{
 		return hashing_t::hash_sid_bytes(str, len);
 	}
+}
 
 /// <summary>Computes a <see cref="sfg::sid_t"/> from a string literal, C string, or string-like object.</summary>
 #define TO_SID(X) ::sfg::hashing_t::to_sid((X))
+
 /// <summary>Computes a compile-time <see cref="sfg::sid_t"/> from a string literal via the <c>_hs</c> literal suffix.</summary>
 #define TO_SIDC(X) (X##_hs)
-}

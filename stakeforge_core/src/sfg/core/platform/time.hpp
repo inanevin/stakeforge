@@ -35,9 +35,11 @@ namespace sfg
 	/// High-resolution monotonic CPU clock and thread-sleep utilities.
 	/// Requires <see cref="init"/> to have been called by the engine runtime before querying timestamps or deltas.
 	/// </summary>
-	class SFG_API time_t
+	class SFG_API time_t final
 	{
 	public:
+		time_t() = delete;
+
 		/// <summary>[Engine Internal] Initializes high-resolution timer frequency and OS timer resolution (1 ms on Windows). Managed by the engine runtime.</summary>
 		static void init();
 
@@ -54,10 +56,10 @@ namespace sfg
 		static double get_cpu_seconds();
 
 		/// <summary>Computes the elapsed time in seconds between two raw cycle counts returned by <see cref="get_cpu_cycles"/>.</summary>
-		static double get_delta_seconds(i64 fromCycles, i64 toCycles);
+		static double get_delta_seconds(i64 from_cycles, i64 to_cycles);
 
 		/// <summary>Computes the elapsed time in microseconds between two raw cycle counts returned by <see cref="get_cpu_cycles"/>.</summary>
-		static i64 get_delta_microseconds(i64 fromCycles, i64 toCycles);
+		static i64 get_delta_microseconds(i64 from_cycles, i64 to_cycles);
 
 		/// <summary>
 		/// Blocks the calling thread for <paramref name="microseconds"/> using OS sleep for coarse intervals (&gt;2 ms) followed by a spin-yield loop for precision.

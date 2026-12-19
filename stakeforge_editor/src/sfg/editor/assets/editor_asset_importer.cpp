@@ -962,7 +962,7 @@ namespace sfg
 			const nlohmann::json json_data = asset;
 			const string_t		 data	   = json_data.dump(4);
 
-			if (!serializer_t::write_to_file(string_view_t(data.data(), data.size()), asset_full.c_str()))
+			if (!serializer_t::write_to_file(asset_full.c_str(), string_view_t(data.data(), data.size())))
 			{
 				SFG_ERR("failed to write imported asset {0}", asset_full.c_str());
 				return false;

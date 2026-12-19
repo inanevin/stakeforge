@@ -628,133 +628,6 @@ namespace sfg
 		type->default_init_fn(obj);
 	}
 
-	void reflection_registry_t::type_field_to_stream(sid_t type_id, sid_t field_id, void* obj, void* user_data, ostream_t& out_stream)
-	{
-		const reflected_type_t* type = find_type(type_id);
-
-		if (type == nullptr)
-		{
-			SFG_ERR("type id could not be found! {0}", type_id);
-			return;
-		}
-
-		for (size_t i = type->fields.start; i < type->fields.end; i++)
-		{
-			const reflected_field_t& field = *get_field(static_cast<u32>(i));
-
-			if (field.field_identifier == field_id)
-			{
-				if (field.flags.is_set(reflected_field_flags_e::reflected_field_flag_no_serialization))
-					return;
-
-				field_to_stream(field, obj, user_data, out_stream);
-				return;
-			}
-		}
-
-		SFG_ERR("field id could not be found! field: {0}, type: {1}", field_id, type_id);
-	}
-
-	bool reflection_registry_t::type_field_to_json(sid_t type_id, sid_t field_id, void* obj, void* user_data, nlohmann::json& out_json)
-	{
-		const reflected_type_t* type = find_type(type_id);
-
-		if (type == nullptr)
-		{
-			SFG_ERR("type id could not be found! {0}", type_id);
-			return false;
-		}
-
-		try
-		{
-			for (size_t i = type->fields.start; i < type->fields.end; i++)
-			{
-				const reflected_field_t& field = *get_field(static_cast<u32>(i));
-
-				if (field.field_identifier == field_id)
-				{
-					if (field.flags.is_set(reflected_field_flags_e::reflected_field_flag_no_serialization))
-						return true;
-
-					return field_to_json(field, obj, user_data, out_json);
-				}
-			}
-
-			SFG_ERR("field id could not be found! field: {0}, type: {1}", field_id, type_id);
-
-			return false;
-		}
-		catch (const nlohmann::json::exception& error)
-		{
-			SFG_ERR("failed to serialize JSON for field {0} of type {1}: {2}", field_id, type_id, error.what());
-			return false;
-		}
-	}
-
-	void reflection_registry_t::type_field_from_stream(sid_t type_id, sid_t field_id, void* obj, void* user_data, istream_t& in_stream)
-	{
-		const reflected_type_t* type = find_type(type_id);
-		(type_id);
-
-		if (type == nullptr)
-		{
-			SFG_ERR("type id could not be found! {0}", type_id);
-			return;
-		}
-
-		for (size_t i = type->fields.start; i < type->fields.end; i++)
-		{
-			const reflected_field_t& field = *get_field(static_cast<u32>(i));
-
-			if (field.field_identifier == field_id)
-			{
-				if (field.flags.is_set(reflected_field_flags_e::reflected_field_flag_no_serialization))
-					return;
-
-				field_from_stream(field, obj, user_data, in_stream);
-				return;
-			}
-		}
-
-		SFG_ERR("field id could not be found! field: {0}, type: {1}", field_id, type_id);
-	}
-
-	bool reflection_registry_t::type_field_from_json(sid_t type_id, sid_t field_id, void* obj, void* user_data, const nlohmann::json& in_json)
-	{
-		const reflected_type_t* type = find_type(type_id);
-
-		if (type == nullptr)
-		{
-			SFG_ERR("type id could not be found! {0}", type_id);
-			return false;
-		}
-
-		try
-		{
-			for (size_t i = type->fields.start; i < type->fields.end; i++)
-			{
-				const reflected_field_t& field = *get_field(static_cast<u32>(i));
-
-				if (field.field_identifier == field_id)
-				{
-					if (field.flags.is_set(reflected_field_flags_e::reflected_field_flag_no_serialization))
-						return true;
-
-					return field_from_json(field, obj, user_data, in_json);
-				}
-			}
-
-			SFG_ERR("field id could not be found! field: {0}, type: {1}", field_id, type_id);
-
-			return false;
-		}
-		catch (const nlohmann::json::exception& error)
-		{
-			SFG_ERR("failed to deserialize JSON for field {0} of type {1}: {2}", field_id, type_id, error.what());
-			return false;
-		}
-	}
-
 	bool reflection_registry_t::type_to_stream(sid_t type_id, void* obj, void* user_data, ostream_t& out_stream)
 	{
 		const reflected_type_t* type = find_type(type_id);
@@ -1035,12 +908,12 @@ namespace sfg
 			field.offset		 = field_desc.offset;
 			field.size			 = field_desc.size;
 
-			field.ui_definition					  = field_desc.ui_definition;
-			field.ui_definition.min_clamp		  = field_desc.min_clamp;
-			field.ui_definition.max_clamp		  = field_desc.max_clamp;
-			field.ui_definition.clamp_granularity = field_desc.clamp_granularity;
-			field.container_ops					  = field_desc.container_ops;
-			field.custom_serialization			  = field_desc.custom_serialization;
+			field.ui_definition		   = field_desc.ui_definition;
+			field.min_clamp			   = field_desc.min_clamp;
+			field.max_clamp			   = field_desc.max_clamp;
+			field.clamp_granularity	   = field_desc.clamp_granularity;
+			field.container_ops		   = field_desc.container_ops;
+			field.custom_serialization = field_desc.custom_serialization;
 
 			fields.push_back(field);
 		}

@@ -41,7 +41,7 @@ namespace sfg
 		constexpr f32 INPUT_CARET_BLINK_TIME  = 0.9f;
 	}
 
-	void editor_input_field_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_input_field_config_t& config)
+	void editor_input_field_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_input_field_config_t& config)
 	{
 		_ui		= &ui;
 		_config = config;
@@ -91,7 +91,7 @@ namespace sfg
 		_slider = ui.allocate_widget();
 		ui.set_widget_debug_name(_slider, "input_field_slider");
 		tree.attach(_root, _slider);
-		tree.draw_order(_slider) = tree.draw_order_const(_root) + 1;
+		tree.draw_order(_slider) = tree.draw_order(_root) + 1;
 
 		const f32 left_margin = config.accent_strip_color.w > 0.0f ? theme.input_accent_width + theme.margin_horizontal * 0.75f : theme.margin_horizontal;
 
@@ -106,7 +106,7 @@ namespace sfg
 		_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_label, "input_field_label");
 		tree.attach(_slider, _label);
-		tree.draw_order(_label) = tree.draw_order_const(_root) + 2;
+		tree.draw_order(_label) = tree.draw_order(_root) + 2;
 
 		const sid_t label_font = (config.field.type == editor_input_field_field_type_e::pod_number || config.use_monospace) ? theme.font_default_mono : theme.font_default;
 
@@ -120,7 +120,7 @@ namespace sfg
 		_overlay = ui.allocate_widget();
 		ui.set_widget_debug_name(_overlay, "input_field_overlay");
 		tree.attach(_slider, _overlay);
-		tree.draw_order(_overlay) = tree.draw_order_const(_root) + 2;
+		tree.draw_order(_overlay) = tree.draw_order(_root) + 2;
 
 		ui::layout_in_t& overlay_in = tree.in(_overlay);
 		overlay_in.size_mode_x		= ui::axis_mode_e::parent_relative;
@@ -577,7 +577,7 @@ namespace sfg
 			return;
 
 		const editor_theme_t&	   theme	  = editor_theme_t::get();
-		const ui::vg_text_style_t& text_style = _ui->get_paint().def_const(_label).text;
+		const ui::vg_text_style_t& text_style = _ui->get_paint().def(_label).text;
 		const font_runtime_t*	   font		  = resource_manager_t::get().find_runtime<font_runtime_t>(text_style.font);
 
 		if (font == nullptr || font->face == nullptr)
@@ -792,12 +792,12 @@ namespace sfg
 
 	void editor_input_field_t::on_hover_enter(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, const vec2f_t&, void*)
 	{
-		process::set_cursor_state(window_cursor_state_e::caret);
+		process_t::set_cursor_state(window_cursor_state_e::caret);
 	}
 
 	void editor_input_field_t::on_hover_exit(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, const vec2f_t&, void*)
 	{
-		process::set_cursor_state(window_cursor_state_e::arrow);
+		process_t::set_cursor_state(window_cursor_state_e::arrow);
 	}
 
 	void editor_input_field_t::on_focus_gain(ui::input_router_t&, ui::widget_id_t, bool via_navigation, void* user_data)
@@ -840,26 +840,26 @@ namespace sfg
 			return;
 
 		editor_input_field_t& field = *static_cast<editor_input_field_t*>(user_data);
-		const bool			  ctrl	= process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+		const bool			  ctrl	= process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 
-		if (ev.key == static_cast<u16>(input_code::key_left))
+		if (ev.key == static_cast<u16>(input_code_e::key_left))
 		{
 			const u32 selection_min = math::min(field._caret, field._selection_anchor);
 			field.set_caret(selection_min > 0 ? selection_min - 1 : 0);
 			return;
 		}
-		if (ev.key == static_cast<u16>(input_code::key_right))
+		if (ev.key == static_cast<u16>(input_code_e::key_right))
 		{
 			const u32 selection_max = math::max(field._caret, field._selection_anchor);
 			field.set_caret(selection_max < field._text_len ? selection_max + 1 : field._text_len);
 			return;
 		}
-		if (ev.key == static_cast<u16>(input_code::key_a) && ctrl)
+		if (ev.key == static_cast<u16>(input_code_e::key_a) && ctrl)
 		{
 			field.select_all();
 			return;
 		}
-		if (ev.key == static_cast<u16>(input_code::key_c) && ctrl)
+		if (ev.key == static_cast<u16>(input_code_e::key_c) && ctrl)
 		{
 			if (field._caret != field._selection_anchor)
 			{
@@ -868,11 +868,11 @@ namespace sfg
 				const u32 count				  = math::max(field._caret, field._selection_anchor) - start;
 				SFG_MEMCPY(clip, field._text + start, count);
 				clip[count] = '\0';
-				process::push_clipboard(clip);
+				process_t::push_clipboard(clip);
 			}
 			return;
 		}
-		if (ev.key == static_cast<u16>(input_code::key_x) && ctrl)
+		if (ev.key == static_cast<u16>(input_code_e::key_x) && ctrl)
 		{
 			if (field._caret != field._selection_anchor)
 			{
@@ -881,7 +881,7 @@ namespace sfg
 				const u32 count				  = math::max(field._caret, field._selection_anchor) - start;
 				SFG_MEMCPY(clip, field._text + start, count);
 				clip[count] = '\0';
-				process::push_clipboard(clip);
+				process_t::push_clipboard(clip);
 				field.erase_selection();
 				if (field.update_number_from_text())
 					field.modify_field();
@@ -889,13 +889,13 @@ namespace sfg
 			}
 			return;
 		}
-		if (ev.key == static_cast<u16>(input_code::key_v) && ctrl)
+		if (ev.key == static_cast<u16>(input_code_e::key_v) && ctrl)
 		{
-			const string_t clip = process::get_clipboard();
+			const string_t clip = process_t::get_clipboard();
 			field.insert_text(clip.c_str());
 			return;
 		}
-		if (ev.key == static_cast<u16>(input_code::key_backspace))
+		if (ev.key == static_cast<u16>(input_code_e::key_backspace))
 		{
 			field._mixed = false;
 			if (field._caret != field._selection_anchor)
@@ -907,7 +907,7 @@ namespace sfg
 			field.refresh_text();
 			return;
 		}
-		if (ev.key == static_cast<u16>(input_code::key_delete))
+		if (ev.key == static_cast<u16>(input_code_e::key_delete))
 		{
 			field._mixed = false;
 			if (field._caret != field._selection_anchor)
@@ -919,7 +919,7 @@ namespace sfg
 			field.refresh_text();
 			return;
 		}
-		if (ev.key == static_cast<u16>(input_code::key_return))
+		if (ev.key == static_cast<u16>(input_code_e::key_return))
 		{
 			field.commit_number_text();
 			field.submit_edit();
@@ -928,20 +928,20 @@ namespace sfg
 				field._config.return_pressed(field._config.callbacks.user_data);
 			return;
 		}
-		if (ev.key == static_cast<u16>(input_code::key_escape))
+		if (ev.key == static_cast<u16>(input_code_e::key_escape))
 		{
 			if (field._config.escape_pressed != nullptr)
 				field._config.escape_pressed(field._config.callbacks.user_data);
 			return;
 		}
 
-		const char c	= process::get_character_from_key(ev.key);
-		const u16  mask = process::get_character_mask_from_key(ev.key, c);
-		if ((mask & character_mask::printable) != 0)
+		const char c	= process_t::get_character_from_key(ev.key);
+		const u16  mask = process_t::get_character_mask_from_key(ev.key, c);
+		if ((mask & static_cast<u16>(character_mask_e::printable)) != 0)
 			field.insert_char(c == ',' ? '.' : c);
 	}
 
-	void editor_input_field_t::on_pre_layout_tick(ui::ui_context&, ui::widget_id_t, f32 dt_seconds, void* user_data)
+	void editor_input_field_t::on_pre_layout_tick(ui::ui_context_t&, ui::widget_id_t, f32 dt_seconds, void* user_data)
 	{
 		editor_input_field_t& field		= *static_cast<editor_input_field_t*>(user_data);
 		const f32			  ui_scale	= ui::get_valid_scale(field._ui->get_ui_scale());
@@ -972,7 +972,7 @@ namespace sfg
 		const editor_theme_t&	theme	   = editor_theme_t::get();
 		const ui::layout_out_t& out		   = field._ui->get_tree().out(id);
 		const bool				disabled   = field._ui->get_tree().is_disabled(id);
-		const u32				draw_order = field._ui->get_tree().draw_order_const(id);
+		const u32				draw_order = field._ui->get_tree().draw_order(id);
 		const f32				scale	   = ui::get_valid_scale(field._ui->get_ui_scale());
 		const f32				inner_x0   = out.pos.x;
 		const f32				inner_y0   = out.pos.y;
@@ -1042,7 +1042,7 @@ namespace sfg
 		const ui::layout_out_t& label_out  = field._ui->get_tree().out(field._label);
 		const f32				y0		   = root_out.pos.y + root_out.size.y * (1.0f - INPUT_CARET_HEIGHT) * 0.5f;
 		const f32				y1		   = root_out.pos.y + root_out.size.y * (1.0f + INPUT_CARET_HEIGHT) * 0.5f;
-		const u32				draw_order = field._ui->get_tree().draw_order_const(id);
+		const u32				draw_order = field._ui->get_tree().draw_order(id);
 		ui::ui_render_state_t	state	   = {};
 		state.pipeline					   = paint.get_pipelines().default_pipeline;
 

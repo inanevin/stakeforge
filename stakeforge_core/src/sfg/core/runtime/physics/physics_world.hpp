@@ -105,8 +105,8 @@ namespace sfg
 		/// <summary>Sets the linear velocity (m/s) of the rigid body on <paramref name="entity"/> and wakes it. Returns false if <paramref name="entity"/> has no body.</summary>
 		bool set_body_linear_velocity(entity_id_t entity, const vec3f_t& velocity);
 
-		/// <summary>Sets the angular velocity (rad/s) of the rigid body on <paramref name="entity"/> and wakes it.</summary>
-		void set_body_angular_velocity(entity_id_t entity, const vec3f_t& velocity);
+		/// <summary>Sets the angular velocity (rad/s) of the rigid body on <paramref name="entity"/> and wakes it. Returns false if <paramref name="entity"/> has no non-static rigid body.</summary>
+		bool set_body_angular_velocity(entity_id_t entity, const vec3f_t& velocity);
 
 		/// <summary>Applies an instantaneous world-space linear impulse (kg*m/s) to the dynamic body on <paramref name="entity"/>. Returns false if not a dynamic body.</summary>
 		bool add_body_impulse(entity_id_t entity, const vec3f_t& impulse);

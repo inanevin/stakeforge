@@ -55,14 +55,14 @@ namespace sfg
 
 		SFG_ASSERT(_playing_world_count == 0);
 
-		void* const library = process::load_library(path, diagnostics);
+		void* const library = process_t::load_library(path, diagnostics);
 
 		if (library == nullptr)
 			return false;
 
 		_staged_library = library;
 
-		const game_plugin_entry_fn entry	  = reinterpret_cast<game_plugin_entry_fn>(process::get_library_symbol(library, "sfg_get_game_plugin_callbacks", diagnostics));
+		const game_plugin_entry_fn entry	  = reinterpret_cast<game_plugin_entry_fn>(process_t::get_library_symbol(library, "sfg_get_game_plugin_callbacks", diagnostics));
 		game_plugin_callbacks_t	   callbacks  = {};
 		bool					   compatible = false;
 
@@ -116,7 +116,7 @@ namespace sfg
 	{
 		SFG_ASSERT(_staged_library != nullptr);
 
-		if (!process::unload_library(_staged_library, diagnostics))
+		if (!process_t::unload_library(_staged_library, diagnostics))
 			return false;
 
 		_staged_library	  = nullptr;
@@ -163,7 +163,7 @@ namespace sfg
 		_callbacks.unload();
 		reflection_registry_t::get().remove_plugin_types();
 
-		if (!process::unload_library(_library, diagnostics))
+		if (!process_t::unload_library(_library, diagnostics))
 		{
 			_schema->register_reflection_types();
 			_callbacks.load();
@@ -322,13 +322,13 @@ namespace sfg
 			_callbacks.update(world);
 	}
 
-	void game_plugin_runtime_t::key_event(world_t& world, input_code key, u16 scan_code, input_action action)
+	void game_plugin_runtime_t::key_event(world_t& world, input_code_e key, u16 scan_code, input_action_e action)
 	{
 		if (_callbacks.key_event != nullptr)
 			_callbacks.key_event(world, key, scan_code, action);
 	}
 
-	void game_plugin_runtime_t::mouse_button_event(world_t& world, input_code button, input_action action, f32 position_x, f32 position_y)
+	void game_plugin_runtime_t::mouse_button_event(world_t& world, input_code_e button, input_action_e action, f32 position_x, f32 position_y)
 	{
 		if (_callbacks.mouse_button_event != nullptr)
 			_callbacks.mouse_button_event(world, button, action, position_x, position_y);

@@ -67,7 +67,7 @@ namespace sfg
 			}
 		}
 
-		void style_label(ui::ui_context& ui, ui::widget_id_t id, const vec4f_t& color, editor_widget_button_style_e style)
+		void style_label(ui::ui_context_t& ui, ui::widget_id_t id, const vec4f_t& color, editor_widget_button_style_e style)
 		{
 			const editor_theme_t& theme		  = editor_theme_t::get();
 			const sid_t			  font		  = style == editor_widget_button_style_e::normal ? theme.font_default : theme.font_title_bold;
@@ -77,14 +77,14 @@ namespace sfg
 				id, ui.widget_text(id), ui.widget_text_len(id), {.font = font, .color = color.w == 0.0f ? default_col : color, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 		}
 
-		void set_label_text(ui::ui_context& ui, ui::widget_id_t id, const char* text, const vec4f_t& color, editor_widget_button_style_e style)
+		void set_label_text(ui::ui_context_t& ui, ui::widget_id_t id, const char* text, const vec4f_t& color, editor_widget_button_style_e style)
 		{
 			ui.set_widget_text(id, text != nullptr ? text : "");
 			style_label(ui, id, color, style);
 		}
 	}
 
-	void editor_widget_button_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_button_config_t& config)
+	void editor_widget_button_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_button_config_t& config)
 	{
 		_ui		= &ui;
 		_config = config;
@@ -98,7 +98,7 @@ namespace sfg
 		tree.attach(parent, _root);
 
 		if (config.elevate_draw_order)
-			tree.draw_order(_root) = tree.draw_order_const(parent) + 1;
+			tree.draw_order(_root) = tree.draw_order(parent) + 1;
 
 		ui::layout_in_t& root_in = tree.in(_root);
 		root_in.flags			 = ui::wf_visible | ui::wf_input | ui::wf_focusable | ui::wf_key_click;
@@ -114,7 +114,7 @@ namespace sfg
 		_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_label, "button_label");
 		tree.attach(_root, _label);
-		tree.draw_order(_label) = tree.draw_order_const(_root) + 1;
+		tree.draw_order(_label) = tree.draw_order(_root) + 1;
 
 		ui::layout_in_t& label_in = tree.in(_label);
 		label_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;

@@ -27,7 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 }
 
 namespace sfg
@@ -48,7 +48,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui);
+		void init(ui::ui_context_t& ui);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -61,7 +61,7 @@ namespace sfg
 		// accessors
 		// -----------------------------------------------------------------------------
 
-		inline ui::ui_context* get_ui() const
+		inline ui::ui_context_t* get_ui() const
 		{
 			return _ui;
 		}
@@ -77,10 +77,10 @@ namespace sfg
 		}
 
 	private:
-		static void on_pre_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 
 	private:
-		ui::ui_context*						_ui				= nullptr;
+		ui::ui_context_t*					_ui				= nullptr;
 		editor_notification_overlay_tick_fn _tick_fn		= nullptr;
 		void*								_tick_user_data = nullptr;
 		ui::widget_id_t						_foreground		= NULL_WIDGET;

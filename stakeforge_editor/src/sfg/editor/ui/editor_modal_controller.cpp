@@ -61,7 +61,7 @@ namespace sfg
 		static_cast<editor_modal_controller_t*>(user_data)->on_button_click(id, btn);
 	}
 
-	void editor_modal_controller_t::on_foreground_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_modal_controller_t::on_foreground_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_modal_controller_t& controller = *static_cast<editor_modal_controller_t*>(user_data);
 
@@ -69,7 +69,7 @@ namespace sfg
 			controller.update_window_width();
 	}
 
-	void editor_modal_controller_t::init(ui::ui_context& ui)
+	void editor_modal_controller_t::init(ui::ui_context_t& ui)
 	{
 		SFG_ASSERT(s_controller_count < MAX_CONTROLLERS);
 
@@ -348,7 +348,7 @@ namespace sfg
 			button = {};
 	}
 
-	editor_modal_controller_t* editor_modal_controller_t::find(ui::ui_context& ui)
+	editor_modal_controller_t* editor_modal_controller_t::find(ui::ui_context_t& ui)
 	{
 		for (u32 i = 0; i < s_controller_count; ++i)
 		{

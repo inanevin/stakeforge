@@ -59,7 +59,7 @@ namespace sfg
 
 		_frame_budget_bytes = config.frame_budget_bytes;
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; i++)
 		{
@@ -68,31 +68,31 @@ namespace sfg
 			pfd.semaphore_transfer.sem = backend.create_semaphore();
 			pfd.semaphore_world.sem	   = backend.create_semaphore();
 			pfd.cmd_gfx				   = backend.create_command_buffer({
-				.type		= command_type::graphics,
+				.type		= command_type_e::graphics,
 				.debug_name = "editor_gfx",
 			});
 
 			pfd.cmd_resources = backend.create_command_buffer({
-				.type		= command_type::graphics,
+				.type		= command_type_e::graphics,
 				.debug_name = "resource_copies",
 			});
 
 			pfd.cmd_gfx_prepare = backend.create_command_buffer({
-				.type		= command_type::graphics,
+				.type		= command_type_e::graphics,
 				.debug_name = "editor_prep",
 			});
 			pfd.cmd_gfx_transit = backend.create_command_buffer({
-				.type		= command_type::graphics,
+				.type		= command_type_e::graphics,
 				.debug_name = "editor_transit",
 			});
 			pfd.cmd_transfer	= backend.create_command_buffer({
-				.type		= command_type::transfer,
+				.type		= command_type_e::transfer,
 				.debug_name = "editor_xfer",
 			});
 
 			resource_desc_t desc = {};
 			desc.size			 = sizeof(global_buffer_data_t);
-			desc.flags			 = resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible;
+			desc.flags			 = resource_flags_e::rf_constant_buffer | resource_flags_e::rf_cpu_visible;
 			desc.set_name("editor_global");
 			pfd.global_buffer = backend.create_resource(desc);
 			backend.map_resource(pfd.global_buffer, pfd.mapped_global);
@@ -106,7 +106,7 @@ namespace sfg
 
 	void editor_renderer_t::uninit()
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		join();
 
@@ -153,7 +153,7 @@ namespace sfg
 
 	void editor_renderer_t::join()
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; i++)
 		{
@@ -163,14 +163,14 @@ namespace sfg
 		}
 	}
 
-	gfx_handle_t editor_renderer_t::create_swapchain(void* window_handle, void* platform_handle, f32 dpi_scale, vec2u16_t size, ui::ui_context* ui)
+	gfx_handle_t editor_renderer_t::create_swapchain(void* window_handle, void* platform_handle, f32 dpi_scale, vec2u16_t size, ui::ui_context_t* ui)
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
-		bitmask_t<u8> flags = static_cast<u8>(swapchain_flags::sf_vsync_every_v_blank);
+		bitmask_t<u8> flags = static_cast<u8>(swapchain_flags_e::sf_vsync_every_v_blank);
 
 		const gfx_handle_t swapchain = backend.create_swapchain({
-			.window_t  = window_handle,
+			.window	   = window_handle,
 			.os_handle = platform_handle,
 			.scaling   = dpi_scale == 0.0f ? 1.0f : dpi_scale,
 			.format	   = format_e::b8g8r8a8_srgb,
@@ -200,24 +200,24 @@ namespace sfg
 
 	void editor_renderer_t::resize_swapchain(gfx_handle_t swapchain, vec2u16_t size, f32 dpi_scale)
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		auto it	 = std::find_if(_render_targets.begin(), _render_targets.end(), [swapchain](const surface_render_target_t& t) -> bool { return t.swapchain == swapchain; });
 		it->size = size;
 
-		bitmask_t<u8> flags = static_cast<u8>(swapchain_flags::sf_vsync_every_v_blank);
+		bitmask_t<u8> flags = static_cast<u8>(swapchain_flags_e::sf_vsync_every_v_blank);
 
 		backend.recreate_swapchain({
-			.size		 = (size.x == 0 || size.y == 0) ? vec2u16_t(4, 4) : size,
-			.swapchain_t = swapchain,
-			.scaling	 = dpi_scale == 0.0f ? 1.0f : dpi_scale,
-			.flags		 = flags,
+			.size	   = (size.x == 0 || size.y == 0) ? vec2u16_t(4, 4) : size,
+			.swapchain = swapchain,
+			.scaling   = dpi_scale == 0.0f ? 1.0f : dpi_scale,
+			.flags	   = flags,
 		});
 	}
 
 	void editor_renderer_t::destroy_swapchain(gfx_handle_t swapchain)
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		if (swapchain.is_null())
 			return;
@@ -244,22 +244,22 @@ namespace sfg
 		it->visible = visible;
 	}
 
-	u32 editor_renderer_t::create_ui_preview_target(vec2u16_t size, ui::ui_context* ui)
+	u32 editor_renderer_t::create_ui_preview_target(vec2u16_t size, ui::ui_context_t* ui)
 	{
 		SFG_ASSERT(SFG_IS_MAIN_THREAD());
 		SFG_ASSERT(ui != nullptr);
 
 		end_render();
 
-		gfx_backend&	backend		 = gfx_backend::get();
+		gfx_backend_t&	backend		 = gfx_backend_t::get();
 		const vec2u16_t clamped_size = {size.x == 0 ? static_cast<u16>(4) : size.x, size.y == 0 ? static_cast<u16>(4) : size.y};
 
 		texture_desc_t desc{
 			.texture_format = format_e::r8g8b8a8_srgb,
 			.initial_states = resource_state_ps_resource,
 			.size			= clamped_size,
-			.flags			= texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d,
-			.views			= {{.type = view_type::sampled}, {.type = view_type::render_target}},
+			.flags			= texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_is_2d,
+			.views			= {{.type = view_type_e::sampled}, {.type = view_type_e::render_target}},
 			.view_count		= 2,
 		};
 
@@ -305,15 +305,15 @@ namespace sfg
 
 		end_render();
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 		backend.destroy_texture(it->texture);
 
 		texture_desc_t desc{
 			.texture_format = format_e::r8g8b8a8_srgb,
 			.initial_states = resource_state_ps_resource,
 			.size			= clamped_size,
-			.flags			= texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d,
-			.views			= {{.type = view_type::sampled}, {.type = view_type::render_target}},
+			.flags			= texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_is_2d,
+			.views			= {{.type = view_type_e::sampled}, {.type = view_type_e::render_target}},
 			.view_count		= 2,
 		};
 
@@ -342,7 +342,7 @@ namespace sfg
 		delete it->ui_renderer;
 		it->ui_renderer = nullptr;
 
-		gfx_backend::get().destroy_texture(it->texture);
+		gfx_backend_t::get().destroy_texture(it->texture);
 		_preview_targets.erase(it);
 	}
 
@@ -359,7 +359,7 @@ namespace sfg
 		const i64 render_thread_start_us = time_t::get_cpu_microseconds();
 		i64		  render_thread_wait_us	 = 0;
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		/* figure out swapchain list */
 		struct rt_t
@@ -509,7 +509,7 @@ namespace sfg
 				.from_states = resource_state_ps_resource,
 				.to_states	 = resource_state_render_target,
 				.texture	 = p.texture,
-				.flags		 = barrier_flags::baf_is_texture,
+				.flags		 = barrier_flags_e::baf_is_texture,
 			};
 
 			backend.cmd_barrier(cmd, {.barriers = &barrier, .barrier_count = 1});
@@ -517,8 +517,8 @@ namespace sfg
 			render_pass_color_attachment_t attachment{
 				.clear_color = vec4f_t::zero,
 				.texture	 = p.texture,
-				.load_op	 = load_op::clear,
-				.store_op	 = store_op::store,
+				.load_op	 = load_op_e::clear,
+				.store_op	 = store_op_e::store,
 				.view_index	 = 1,
 			};
 
@@ -542,7 +542,7 @@ namespace sfg
 				.from_states = resource_state_render_target,
 				.to_states	 = resource_state_ps_resource,
 				.texture	 = p.texture,
-				.flags		 = barrier_flags::baf_is_texture,
+				.flags		 = barrier_flags_e::baf_is_texture,
 			};
 
 			backend.cmd_barrier(cmd, {.barriers = &barrier, .barrier_count = 1});
@@ -555,8 +555,8 @@ namespace sfg
 			barrier_t barrier = {
 				.from_states = resource_state_common,
 				.to_states	 = resource_state_render_target,
-				.swapchain_t = t.swapchain,
-				.flags		 = barrier_flags::baf_is_swapchain,
+				.swapchain	 = t.swapchain,
+				.flags		 = barrier_flags_e::baf_is_swapchain,
 			};
 
 			backend.cmd_barrier(cmd, {.barriers = &barrier, .barrier_count = 1});
@@ -564,8 +564,8 @@ namespace sfg
 			render_pass_swapchain_attachment_t attachment = {
 				.clear_color = vec4f_t(0, 0, 0, 1.0f),
 				.swapchain	 = t.swapchain,
-				.load_op	 = load_op::clear,
-				.store_op	 = store_op::store,
+				.load_op	 = load_op_e::clear,
+				.store_op	 = store_op_e::store,
 				.view_index	 = 0,
 			};
 
@@ -587,8 +587,8 @@ namespace sfg
 			barrier = {
 				.from_states = resource_state_render_target,
 				.to_states	 = resource_state_common,
-				.swapchain_t = t.swapchain,
-				.flags		 = barrier_flags::baf_is_swapchain,
+				.swapchain	 = t.swapchain,
+				.flags		 = barrier_flags_e::baf_is_swapchain,
 			};
 
 			backend.cmd_barrier(cmd, {.barriers = &barrier, .barrier_count = 1});
@@ -639,7 +639,7 @@ namespace sfg
 		_world_controller = nullptr;
 
 		render_resources_t& render_resources = render_resources_t::get();
-		gfx_backend&		backend			 = gfx_backend::get();
+		gfx_backend_t&		backend			 = gfx_backend_t::get();
 		per_frame_data_t&	pfd				 = _pfd[_frame_index];
 		const gfx_handle_t	queue_gfx		 = backend.get_queue_gfx();
 		backend.reset_command_buffer(pfd.cmd_resources);

@@ -37,7 +37,7 @@ namespace sfg
 		editor_panel_world_t(const editor_panel_world_t&)			 = delete;
 		editor_panel_world_t& operator=(const editor_panel_world_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent) override;
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent) override;
 		void uninit() override;
 		void make_visible(bool visible) override;
 		void set_edit_world(editor_world_handle_t world);

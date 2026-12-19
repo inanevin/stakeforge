@@ -29,7 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 }
 
 namespace sfg
@@ -72,14 +72,14 @@ namespace sfg
 		editor_tooltip_controller_t(editor_tooltip_controller_t&&) noexcept			   = default;
 		editor_tooltip_controller_t& operator=(editor_tooltip_controller_t&&) noexcept = default;
 
-		void init(ui::ui_context& ui);
+		void init(ui::ui_context_t& ui);
 		void uninit();
 		void set_tooltip(ui::widget_id_t owner, const editor_tooltip_desc_t& desc);
 		void set_asset_tooltip(ui::widget_id_t owner, const editor_asset_tooltip_desc_t& desc);
 		void clear_tooltip(ui::widget_id_t owner);
 		void dismiss();
 
-		static editor_tooltip_controller_t* find(ui::ui_context& ui);
+		static editor_tooltip_controller_t* find(ui::ui_context_t& ui);
 
 	private:
 		struct tooltip_entry_t
@@ -101,12 +101,12 @@ namespace sfg
 		tooltip_entry_t*	   find_entry(ui::widget_id_t owner);
 		const tooltip_entry_t* find_entry(ui::widget_id_t owner) const;
 
-		static void on_pre_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
-		static void on_post_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_post_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 
 	private:
 		vector_t<tooltip_entry_t>  _entries;
-		ui::ui_context*			   _ui					 = nullptr;
+		ui::ui_context_t*		   _ui					 = nullptr;
 		ui::widget_id_t			   _foreground			 = NULL_WIDGET;
 		ui::widget_id_t			   _frame				 = NULL_WIDGET;
 		ui::widget_id_t			   _default_row			 = NULL_WIDGET;

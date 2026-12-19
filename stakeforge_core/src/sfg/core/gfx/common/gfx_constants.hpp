@@ -21,7 +21,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
+
 #include "core/common/size_definitions.hpp"
 #include "core/memory/pool_handle.hpp"
 
@@ -40,13 +43,13 @@ namespace sfg
 #define GPU_DEVICE 0
 
 	/// <summary>Underlying 16-bit pool slot index used for GPU resource handles.</summary>
-	typedef unsigned short gfx_id_t;
+	typedef u16 gfx_id_t;
 
 	/// <summary>Mesh triangle/primitive index type used across geometry buffers.</summary>
-	typedef u32 primitive_index;
+	typedef u32 primitive_index_t;
 
 	/// <summary>Bindless descriptor heap index passed to shaders to reference a GPU resource.</summary>
-	typedef unsigned int gpu_index_t;
+	typedef u32 gpu_index_t;
 
 	/// <summary>[Engine Internal] Type tag distinguishing <see cref="gfx_handle_t"/> from other pool handles.</summary>
 	struct gfx_handle_tag
@@ -57,8 +60,8 @@ namespace sfg
 	typedef pool_handle_t<gfx_id_t, gfx_handle_tag> gfx_handle_t;
 
 	/// <summary>Sentinel value representing an invalid or unassigned raw <see cref="gfx_id_t"/>.</summary>
-#define NULL_GFX_ID (unsigned short)0xFFFF
+#define NULL_GFX_ID static_cast<sfg::gfx_id_t>(0xFFFFu)
 
 	/// <summary>Sentinel value representing an invalid or unassigned bindless <see cref="gpu_index_t"/>.</summary>
-#define NULL_GPU_INDEX (unsigned int)0xFFFFFFFF
+#define NULL_GPU_INDEX static_cast<sfg::gpu_index_t>(0xFFFFFFFFu)
 }

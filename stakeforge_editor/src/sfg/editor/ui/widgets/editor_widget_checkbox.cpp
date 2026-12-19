@@ -28,7 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_checkbox_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_checkbox_config_t& config)
+	void editor_checkbox_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_checkbox_config_t& config)
 	{
 		_ui		= &ui;
 		_config = config;
@@ -68,7 +68,7 @@ namespace sfg
 		_check = ui.allocate_widget();
 		ui.set_widget_debug_name(_check, "checkbox_check");
 		tree.attach(_root, _check);
-		tree.draw_order(_check) = tree.draw_order_const(_root) + 1;
+		tree.draw_order(_check) = tree.draw_order(_root) + 1;
 
 		ui::layout_in_t& check_in = tree.in(_check);
 		check_in.flags			  = 0;
@@ -206,7 +206,7 @@ namespace sfg
 
 	void editor_checkbox_t::on_key(ui::input_router_t&, ui::widget_id_t, const ui::key_event_t& ev, void* user_data)
 	{
-		if (ev.action != ui::key_action_e::press || ev.key != static_cast<u16>(input_code::key_return))
+		if (ev.action != ui::key_action_e::press || ev.key != static_cast<u16>(input_code_e::key_return))
 			return;
 
 		static_cast<editor_checkbox_t*>(user_data)->toggle();

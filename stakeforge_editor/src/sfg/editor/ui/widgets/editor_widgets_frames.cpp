@@ -26,7 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_widgets_frames_t::make_frame_modal(ui::ui_context& ui, ui::widget_id_t id)
+	void editor_widgets_frames_t::make_frame_modal(ui::ui_context_t& ui, ui::widget_id_t id)
 	{
 		const editor_theme_t& theme = editor_theme_t::get();
 

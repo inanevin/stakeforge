@@ -39,7 +39,7 @@ namespace sfg
 	struct window_runtime_t;
 	namespace ui
 	{
-		class ui_context;
+		class ui_context_t;
 	}
 
 	struct editor_payload_t
@@ -132,7 +132,7 @@ namespace sfg
 	private:
 		vector_t<listener_t>		_listeners			 = {};
 		window_runtime_t*			_runtime			 = nullptr;
-		ui::ui_context*				_ui					 = nullptr;
+		ui::ui_context_t*			_ui					 = nullptr;
 		string_t					_text				 = {};
 		void*						_user_ptr			 = nullptr;
 		void*						_unhandled_user_data = nullptr;

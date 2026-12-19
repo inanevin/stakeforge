@@ -76,7 +76,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_project_creator_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_project_creator_config_t& config);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -134,7 +134,7 @@ namespace sfg
 		void try_load_path(const char* path);
 		void try_create();
 
-		static void on_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void on_open_existing_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_new_project_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_back_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
@@ -176,7 +176,7 @@ namespace sfg
 		string_t							   _project_name					  = {};
 		string_t							   _project_directory				  = {};
 		string_t							   _selected_recent_path			  = {};
-		ui::ui_context*						   _ui								  = nullptr;
+		ui::ui_context_t*					   _ui								  = nullptr;
 		ui::widget_id_t						   _root							  = NULL_WIDGET;
 		ui::widget_id_t						   _inner_root						  = NULL_WIDGET;
 		ui::widget_id_t						   _header_bar						  = NULL_WIDGET;

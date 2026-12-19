@@ -93,7 +93,7 @@ namespace sfg
 		}
 
 		/// <summary>Increments and returns the next signal value for the SSAO semaphore on <paramref name="frame_index"/>.</summary>
-		inline u64 next_semaphore_value(u8 frame_index) const
+		inline u64 next_semaphore_value(u8 frame_index)
 		{
 			return ++_pfd[frame_index].semaphore_value;
 		}
@@ -181,7 +181,7 @@ namespace sfg
 		{
 			gfx_handle_t cmd_ssao					  = {};
 			gfx_handle_t semaphore					  = {};
-			mutable u64	 semaphore_value			  = 0;
+			u64			 semaphore_value			  = 0;
 			buffer_gpu_t cbv						  = {};
 			gfx_handle_t ao_texture					  = {};
 			gfx_handle_t ao_raw_texture				  = {};

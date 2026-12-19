@@ -21,163 +21,151 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
-#ifdef SFG_PLATFORM_WINDOWS
-
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#define WIN32_LEAN_AND_MEAN
-#include <Windows.h>
-#include <Xinput.h>
-#include <stdint.h>
-#endif
-
-namespace sfg
-{
+#include "core/common/size_definitions.hpp"
 
 #ifdef SFG_PLATFORM_WINDOWS
 
-#define SFG_MOUSE_0		 VK_LBUTTON
-#define SFG_MOUSE_1		 VK_RBUTTON
-#define SFG_MOUSE_2		 VK_MBUTTON
-#define SFG_MOUSE_3		 VK_XBUTTON1
-#define SFG_MOUSE_4		 VK_XBUTTON2
-#define SFG_MOUSE_5		 VK_LBUTTON
-#define SFG_MOUSE_6		 VK_LBUTTON
-#define SFG_MOUSE_7		 VK_LBUTTON
+#define SFG_MOUSE_0		 0x01u // VK_LBUTTON
+#define SFG_MOUSE_1		 0x02u // VK_RBUTTON
+#define SFG_MOUSE_2		 0x04u // VK_MBUTTON
+#define SFG_MOUSE_3		 0x05u // VK_XBUTTON1
+#define SFG_MOUSE_4		 0x06u // VK_XBUTTON2
+#define SFG_MOUSE_5		 0x0105u
+#define SFG_MOUSE_6		 0x0106u
+#define SFG_MOUSE_7		 0x0107u
 #define SFG_MOUSE_LAST	 SFG_MOUSE_7
 #define SFG_MOUSE_LEFT	 SFG_MOUSE_0
 #define SFG_MOUSE_RIGHT	 SFG_MOUSE_1
 #define SFG_MOUSE_MIDDLE SFG_MOUSE_2
 
-#define SFG_GAMEPAD_A			  VK_PAD_A
-#define SFG_GAMEPAD_B			  VK_PAD_B
-#define SFG_GAMEPAD_X			  VK_PAD_X
-#define SFG_GAMEPAD_Y			  VK_PAD_Y
-#define SFG_GAMEPAD_LEFT_BUMPER	  VK_PAD_LSHOULDER
-#define SFG_GAMEPAD_RIGHT_BUMPER  VK_PAD_RSHOULDER
-#define SFG_GAMEPAD_BACK		  VK_PAD_BACK
-#define SFG_GAMEPAD_START		  VK_PAD_START
-#define SFG_GAMEPAD_GUIDE		  VK_PAD_START
-#define SFG_GAMEPAD_LEFT_THUMB	  VK_PAD_LTHUMB_PRESS
-#define SFG_GAMEPAD_RIGHT_THUMB	  VK_PAD_RTHUMB_PRESS
-#define SFG_GAMEPAD_DPAD_UP		  VK_PAD_DPAD_UP
-#define SFG_GAMEPAD_DPAD_RIGHT	  VK_PAD_DPAD_RIGHT
-#define SFG_GAMEPAD_DPAD_DOWN	  VK_PAD_DPAD_DOWN
-#define SFG_GAMEPAD_DPAD_LEFT	  VK_PAD_DPAD_LEFT
-#define SFG_GAMEPAD_LEFT_TRIGGER  4
-#define SFG_GAMEPAD_RIGHT_TRIGGER 5
+#define SFG_GAMEPAD_A			  0x5800u // VK_PAD_A
+#define SFG_GAMEPAD_B			  0x5801u // VK_PAD_B
+#define SFG_GAMEPAD_X			  0x5802u // VK_PAD_X
+#define SFG_GAMEPAD_Y			  0x5803u // VK_PAD_Y
+#define SFG_GAMEPAD_RIGHT_BUMPER  0x5804u // VK_PAD_RSHOULDER
+#define SFG_GAMEPAD_LEFT_BUMPER	  0x5805u // VK_PAD_LSHOULDER
+#define SFG_GAMEPAD_DPAD_UP		  0x5810u // VK_PAD_DPAD_UP
+#define SFG_GAMEPAD_DPAD_DOWN	  0x5811u // VK_PAD_DPAD_DOWN
+#define SFG_GAMEPAD_DPAD_LEFT	  0x5812u // VK_PAD_DPAD_LEFT
+#define SFG_GAMEPAD_DPAD_RIGHT	  0x5813u // VK_PAD_DPAD_RIGHT
+#define SFG_GAMEPAD_START		  0x5814u // VK_PAD_START
+#define SFG_GAMEPAD_BACK		  0x5815u // VK_PAD_BACK
+#define SFG_GAMEPAD_LEFT_THUMB	  0x5816u // VK_PAD_LTHUMB_PRESS
+#define SFG_GAMEPAD_RIGHT_THUMB	  0x5817u // VK_PAD_RTHUMB_PRESS
+#define SFG_GAMEPAD_GUIDE		  0x5818u
+#define SFG_GAMEPAD_LEFT_TRIGGER  4u
+#define SFG_GAMEPAD_RIGHT_TRIGGER 5u
 #define SFG_GAMEPAD_LAST		  SFG_GAMEPAD_RIGHT_TRIGGER
 
-#define SFG_KEY_UNKNOWN UINT16_MAX - 1
-#define SFG_KEY_A		0x41
-#define SFG_KEY_B		0x42
-#define SFG_KEY_C		0x43
-#define SFG_KEY_D		0x44
-#define SFG_KEY_E		0x45
-#define SFG_KEY_F		0x46
-#define SFG_KEY_G		0x47
-#define SFG_KEY_H		0x48
-#define SFG_KEY_I		0x49
-#define SFG_KEY_J		0x4A
-#define SFG_KEY_K		0x4B
-#define SFG_KEY_L		0x4C
-#define SFG_KEY_M		0x4D
-#define SFG_KEY_N		0x4E
-#define SFG_KEY_O		0x4F
-#define SFG_KEY_P		0x50
-#define SFG_KEY_Q		0x51
-#define SFG_KEY_R		0x52
-#define SFG_KEY_S		0x53
-#define SFG_KEY_T		0x54
-#define SFG_KEY_U		0x55
-#define SFG_KEY_V		0x56
-#define SFG_KEY_W		0x57
-#define SFG_KEY_X		0x58
-#define SFG_KEY_Y		0x59
-#define SFG_KEY_Z		0x5A
+#define SFG_KEY_UNKNOWN (0xFFFEu)
+#define SFG_KEY_A		0x41u
+#define SFG_KEY_B		0x42u
+#define SFG_KEY_C		0x43u
+#define SFG_KEY_D		0x44u
+#define SFG_KEY_E		0x45u
+#define SFG_KEY_F		0x46u
+#define SFG_KEY_G		0x47u
+#define SFG_KEY_H		0x48u
+#define SFG_KEY_I		0x49u
+#define SFG_KEY_J		0x4Au
+#define SFG_KEY_K		0x4Bu
+#define SFG_KEY_L		0x4Cu
+#define SFG_KEY_M		0x4Du
+#define SFG_KEY_N		0x4Eu
+#define SFG_KEY_O		0x4Fu
+#define SFG_KEY_P		0x50u
+#define SFG_KEY_Q		0x51u
+#define SFG_KEY_R		0x52u
+#define SFG_KEY_S		0x53u
+#define SFG_KEY_T		0x54u
+#define SFG_KEY_U		0x55u
+#define SFG_KEY_V		0x56u
+#define SFG_KEY_W		0x57u
+#define SFG_KEY_X		0x58u
+#define SFG_KEY_Y		0x59u
+#define SFG_KEY_Z		0x5Au
 
-#define SFG_KEY_0 0x30
-#define SFG_KEY_1 0x31
-#define SFG_KEY_2 0x32
-#define SFG_KEY_3 0x33
-#define SFG_KEY_4 0x34
-#define SFG_KEY_5 0x35
-#define SFG_KEY_6 0x36
-#define SFG_KEY_7 0x37
-#define SFG_KEY_8 0x38
-#define SFG_KEY_9 0x39
+#define SFG_KEY_0 0x30u
+#define SFG_KEY_1 0x31u
+#define SFG_KEY_2 0x32u
+#define SFG_KEY_3 0x33u
+#define SFG_KEY_4 0x34u
+#define SFG_KEY_5 0x35u
+#define SFG_KEY_6 0x36u
+#define SFG_KEY_7 0x37u
+#define SFG_KEY_8 0x38u
+#define SFG_KEY_9 0x39u
 
-#define SFG_KEY_RETURN	  VK_RETURN
-#define SFG_KEY_ESCAPE	  VK_ESCAPE
-#define SFG_KEY_BACKSPACE VK_BACK
-#define SFG_KEY_TAB		  VK_TAB
-#define SFG_KEY_SPACE	  VK_SPACE
+#define SFG_KEY_RETURN	  0x0Du // VK_RETURN
+#define SFG_KEY_ESCAPE	  0x1Bu // VK_ESCAPE
+#define SFG_KEY_BACKSPACE 0x08u // VK_BACK
+#define SFG_KEY_TAB		  0x09u // VK_TAB
+#define SFG_KEY_SPACE	  0x20u // VK_SPACE
 
-#define SFG_KEY_MINUS		  VK_OEM_MINUS
-#define SFG_KEY_TILDE		  VK_OEM_3 // 41 // ?
-#define SFG_KEY_ANGLE_BRACKET VK_OEM_102
-#define SFG_KEY_COMMA		  VK_OEM_COMMA
-#define SFG_KEY_PERIOD		  VK_OEM_PERIOD
-#define SFG_KEY_SLASH		  VK_DIVIDE
-#define SFG_KEY_CAPSLOCK	  VK_CAPITAL
+#define SFG_KEY_MINUS		  0xBDu // VK_OEM_MINUS
+#define SFG_KEY_TILDE		  0xC0u // VK_OEM_3
+#define SFG_KEY_ANGLE_BRACKET 0xE2u // VK_OEM_102
+#define SFG_KEY_COMMA		  0xBCu // VK_OEM_COMMA
+#define SFG_KEY_PERIOD		  0xBEu // VK_OEM_PERIOD
+#define SFG_KEY_SLASH		  0xBFu // VK_OEM_2
+#define SFG_KEY_CAPSLOCK	  0x14u // VK_CAPITAL
 
-#define SFG_KEY_F1	VK_F1
-#define SFG_KEY_F2	VK_F2
-#define SFG_KEY_F3	VK_F3
-#define SFG_KEY_F4	VK_F4
-#define SFG_KEY_F5	VK_F5
-#define SFG_KEY_F6	VK_F6
-#define SFG_KEY_F7	VK_F7
-#define SFG_KEY_F8	VK_F8
-#define SFG_KEY_F9	VK_F9
-#define SFG_KEY_F10 VK_F10
-#define SFG_KEY_F11 VK_F11
-#define SFG_KEY_F12 VK_F12
-#define SFG_KEY_F13 VK_F13
-#define SFG_KEY_F14 VK_F14
-#define SFG_KEY_F15 VK_F15
+#define SFG_KEY_F1	0x70u // VK_F1
+#define SFG_KEY_F2	0x71u // VK_F2
+#define SFG_KEY_F3	0x72u // VK_F3
+#define SFG_KEY_F4	0x73u // VK_F4
+#define SFG_KEY_F5	0x74u // VK_F5
+#define SFG_KEY_F6	0x75u // VK_F6
+#define SFG_KEY_F7	0x76u // VK_F7
+#define SFG_KEY_F8	0x77u // VK_F8
+#define SFG_KEY_F9	0x78u // VK_F9
+#define SFG_KEY_F10 0x79u // VK_F10
+#define SFG_KEY_F11 0x7Au // VK_F11
+#define SFG_KEY_F12 0x7Bu // VK_F12
+#define SFG_KEY_F13 0x7Cu // VK_F13
+#define SFG_KEY_F14 0x7Du // VK_F14
+#define SFG_KEY_F15 0x7Eu // VK_F15
 
-#define SFG_KEY_PRINTSCREEN	 VK_PRINT
-#define SFG_KEY_SCROLLLOCK	 VK_SCROLL
-#define SFG_KEY_PAUSE		 VK_PAUSE
-#define SFG_KEY_INSERT		 VK_INSERT
-#define SFG_KEY_HOME		 VK_HOME
-#define SFG_KEY_PAGEUP		 VK_PRIOR
-#define SFG_KEY_DELETE		 VK_DELETE
-#define SFG_KEY_END			 VK_END
-#define SFG_KEY_PAGEDOWN	 VK_NEXT
-#define SFG_KEY_RIGHT		 VK_RIGHT
-#define SFG_KEY_LEFT		 VK_LEFT
-#define SFG_KEY_DOWN		 VK_DOWN
-#define SFG_KEY_UP			 VK_UP
-#define SFG_KEY_NUMLOCKCLEAR VK_CLEAR
+#define SFG_KEY_PRINTSCREEN	 0x2Au // VK_PRINT
+#define SFG_KEY_SCROLLLOCK	 0x91u // VK_SCROLL
+#define SFG_KEY_PAUSE		 0x13u // VK_PAUSE
+#define SFG_KEY_INSERT		 0x2Du // VK_INSERT
+#define SFG_KEY_HOME		 0x24u // VK_HOME
+#define SFG_KEY_PAGEUP		 0x21u // VK_PRIOR
+#define SFG_KEY_DELETE		 0x2Eu // VK_DELETE
+#define SFG_KEY_END			 0x23u // VK_END
+#define SFG_KEY_PAGEDOWN	 0x22u // VK_NEXT
+#define SFG_KEY_RIGHT		 0x27u // VK_RIGHT
+#define SFG_KEY_LEFT		 0x25u // VK_LEFT
+#define SFG_KEY_DOWN		 0x28u // VK_DOWN
+#define SFG_KEY_UP			 0x26u // VK_UP
+#define SFG_KEY_NUMLOCKCLEAR 0x0Cu // VK_CLEAR
 
-#define SFG_KEY_KP_DECIMAL	VK_DECIMAL
-#define SFG_KEY_KP_DIVIDE	VK_DIVIDE
-#define SFG_KEY_KP_MULTIPLY VK_MULTIPLY
-#define SFG_KEY_KP_MINUS	VK_OEM_MINUS
-#define SFG_KEY_KP_PLUS		VK_OEM_PLUS
-#define SFG_KEY_KP_ENTER	VK_RETURN
-#define SFG_KEY_KP_1		VK_NUMPAD1
-#define SFG_KEY_KP_2		VK_NUMPAD2
-#define SFG_KEY_KP_3		VK_NUMPAD3
-#define SFG_KEY_KP_4		VK_NUMPAD4
-#define SFG_KEY_KP_5		VK_NUMPAD5
-#define SFG_KEY_KP_6		VK_NUMPAD6
-#define SFG_KEY_KP_7		VK_NUMPAD7
-#define SFG_KEY_KP_8		VK_NUMPAD8
-#define SFG_KEY_KP_9		VK_NUMPAD9
-#define SFG_KEY_KP_0		VK_NUMPAD0
+#define SFG_KEY_KP_DECIMAL	0x6Eu // VK_DECIMAL
+#define SFG_KEY_KP_DIVIDE	0x6Fu // VK_DIVIDE
+#define SFG_KEY_KP_MULTIPLY 0x6Au // VK_MULTIPLY
+#define SFG_KEY_KP_MINUS	0xBDu // VK_OEM_MINUS
+#define SFG_KEY_KP_PLUS		0xBBu // VK_OEM_PLUS
+#define SFG_KEY_KP_ENTER	0x0Du // VK_RETURN
+#define SFG_KEY_KP_1		0x61u // VK_NUMPAD1
+#define SFG_KEY_KP_2		0x62u // VK_NUMPAD2
+#define SFG_KEY_KP_3		0x63u // VK_NUMPAD3
+#define SFG_KEY_KP_4		0x64u // VK_NUMPAD4
+#define SFG_KEY_KP_5		0x65u // VK_NUMPAD5
+#define SFG_KEY_KP_6		0x66u // VK_NUMPAD6
+#define SFG_KEY_KP_7		0x67u // VK_NUMPAD7
+#define SFG_KEY_KP_8		0x68u // VK_NUMPAD8
+#define SFG_KEY_KP_9		0x69u // VK_NUMPAD9
+#define SFG_KEY_KP_0		0x60u // VK_NUMPAD0
 
-#define SFG_KEY_LCTRL  VK_LCONTROL
-#define SFG_KEY_LSHIFT VK_LSHIFT
-#define SFG_KEY_LALT   VK_LMENU
-#define SFG_KEY_LGUI   VK_LMENU
-#define SFG_KEY_RCTRL  VK_RCONTROL
-#define SFG_KEY_RSHIFT VK_RSHIFT
-#define SFG_KEY_RALT   VK_RMENU
-#define SFG_KEY_RGUI   VK_RMENU
+#define SFG_KEY_LCTRL  0xA2u // VK_LCONTROL
+#define SFG_KEY_LSHIFT 0xA0u // VK_LSHIFT
+#define SFG_KEY_LALT   0xA4u // VK_LMENU
+#define SFG_KEY_LGUI   0x5Bu // VK_LWIN
+#define SFG_KEY_RCTRL  0xA3u // VK_RCONTROL
+#define SFG_KEY_RSHIFT 0xA1u // VK_RSHIFT
+#define SFG_KEY_RALT   0xA5u // VK_RMENU
+#define SFG_KEY_RGUI   0x5Cu // VK_RWIN
 
 #endif
 
@@ -215,7 +203,7 @@ namespace sfg
 #define SFG_GAMEPAD_RIGHT_TRIGGER 5
 #define SFG_GAMEPAD_LAST		  SFG_GAMEPAD_RIGHT_TRIGGER
 
-#define SFG_KEY_UNKNOWN -1
+#define SFG_KEY_UNKNOWN (0xFFFEu)
 #define SFG_KEY_A		0x00
 #define SFG_KEY_B		0x0B
 #define SFG_KEY_C		0x08
@@ -328,11 +316,13 @@ namespace sfg
 
 #endif
 
+namespace sfg
+{
 	/// <summary>
 	/// Platform-mapped keyboard key, mouse button, and gamepad button identifiers delivered to input callbacks and polling helpers.
 	/// Underlying numeric values are platform-specific (Win32 virtual-key / XInput codes on Windows); always compare using enum names rather than raw integer values.
 	/// </summary>
-	enum input_code : unsigned short
+	enum class input_code_e : u16
 	{
 		key_unknown		  = SFG_KEY_UNKNOWN,
 		key_a			  = SFG_KEY_A,

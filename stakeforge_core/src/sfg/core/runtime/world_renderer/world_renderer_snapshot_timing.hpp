@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
+#include "core/common/sfg_exports.hpp"
 #include "core/common/size_definitions.hpp"
 
 namespace sfg
@@ -29,7 +30,7 @@ namespace sfg
 	/// <summary>
 	/// Fixed-timestep timing metadata attached to a render snapshot for computing render-frame interpolation alpha.
 	/// </summary>
-	struct world_renderer_snapshot_timing_t
+	struct SFG_API world_renderer_snapshot_timing_t
 	{
 		/// <summary>Timestamp (in microseconds) of the most recent fixed simulation step boundary.</summary>
 		i64 last_fixed_step_us = 0;

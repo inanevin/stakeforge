@@ -29,7 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
-	class ui_context;
+	class ui_context_t;
 	enum class mouse_button_e : u8;
 }
 
@@ -59,7 +59,7 @@ namespace sfg
 		editor_slider_t(const editor_slider_t&)			   = delete;
 		editor_slider_t& operator=(const editor_slider_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_slider_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_slider_config_t& config);
 		void uninit();
 		void set_value(f32 value);
 		void update_field_data(editor_slider_field_t field);
@@ -87,7 +87,7 @@ namespace sfg
 	private:
 		editor_slider_config_t _config		   = {};
 		char				   _label_text[32] = {};
-		ui::ui_context*		   _ui			   = nullptr;
+		ui::ui_context_t*	   _ui			   = nullptr;
 		ui::widget_id_t		   _root		   = NULL_WIDGET;
 		ui::widget_id_t		   _slider		   = NULL_WIDGET;
 		ui::widget_id_t		   _bg			   = NULL_WIDGET;

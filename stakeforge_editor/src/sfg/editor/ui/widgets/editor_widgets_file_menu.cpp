@@ -46,7 +46,7 @@ namespace sfg
 		menu.refresh_top_frames();
 	}
 
-	void editor_file_menu_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_file_menu_item_desc_t* items, u16 item_count, const editor_file_menu_style_t& style, void (*command_fn)(u16 command, void* user_data), void* command_user_data)
+	void editor_file_menu_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_file_menu_item_desc_t* items, u16 item_count, const editor_file_menu_style_t& style, void (*command_fn)(u16 command, void* user_data), void* command_user_data)
 	{
 		SFG_ASSERT(item_count <= MAX_TOP_ITEMS);
 

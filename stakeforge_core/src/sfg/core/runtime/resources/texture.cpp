@@ -86,7 +86,7 @@ namespace sfg
 			texture_desc_t desc = {};
 			desc.texture_format = header.texture_format;
 			desc.size			= header.size;
-			desc.flags			= texture_flags::tf_sampled | texture_flags::tf_transfer_dest | texture_flags::tf_is_2d;
+			desc.flags			= texture_flags_e::tf_sampled | texture_flags_e::tf_transfer_dest | texture_flags_e::tf_is_2d;
 			desc.mip_levels		= header.mip_count;
 			desc.array_length	= 1;
 			desc.samples		= 1;
@@ -100,17 +100,17 @@ namespace sfg
 			for (u8 i = 0; i < header.mip_count; ++i)
 			{
 				const texture_buffer_t& b = mips[i];
-				staging_size			  = gfx_backend::align_texture_size(staging_size);
-				staging_size += gfx_backend::align_texture_size_pitch(b.row_pitch) * format_get_row_count(header.texture_format, b.size.y);
+				staging_size			  = gfx_backend_t::align_texture_size(staging_size);
+				staging_size += gfx_backend_t::align_texture_size_pitch(b.row_pitch) * format_get_row_count(header.texture_format, b.size.y);
 			}
-			return gfx_backend::align_texture_size(staging_size);
+			return gfx_backend_t::align_texture_size(staging_size);
 		}
 
 		resource_desc_t make_texture_staging_desc(const texture_header_t& header, const texture_buffer_t* mips)
 		{
 			resource_desc_t desc = {};
 			desc.size			 = calculate_texture_staging_size(header, mips);
-			desc.flags			 = resource_flags::rf_cpu_visible;
+			desc.flags			 = resource_flags_e::rf_cpu_visible;
 			desc.set_name("texture_upload_staging");
 			return desc;
 		}

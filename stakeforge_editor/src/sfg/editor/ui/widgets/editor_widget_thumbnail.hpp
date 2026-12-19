@@ -28,7 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 }
 
 namespace sfg
@@ -50,7 +50,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_thumbnail_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_thumbnail_config_t& config);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -74,12 +74,12 @@ namespace sfg
 		void set_default_frame();
 		void set_texture_frame();
 
-		static void on_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 
 	private:
-		ui::ui_context* _ui				 = nullptr;
-		sid_t			_thumbnail		 = NULL_SID;
-		u64				_last_check_tick = 0;
-		ui::widget_id_t _root			 = NULL_WIDGET;
+		ui::ui_context_t* _ui			   = nullptr;
+		sid_t			  _thumbnail	   = NULL_SID;
+		u64				  _last_check_tick = 0;
+		ui::widget_id_t	  _root			   = NULL_WIDGET;
 	};
 }

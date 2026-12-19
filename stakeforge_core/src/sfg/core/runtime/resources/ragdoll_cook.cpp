@@ -33,7 +33,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	bool ragdoll_cooker::cook_from_def(const ragdoll_def_t& def, resource_header_t& out_header, ostream_t& stream)
+	bool ragdoll_cooker_t::cook_from_def(const ragdoll_def_t& def, resource_header_t& out_header, ostream_t& stream)
 	{
 		if (!def.is_valid())
 			return false;

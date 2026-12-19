@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/math/math_common.hpp"
 #include <cmath>
+#include <type_traits>
 
 #undef min
 #undef max
@@ -52,7 +53,7 @@ namespace sfg
 		/// <summary>Returns a value with the magnitude of <paramref name="number"/> and the sign of <paramref name="sign"/>.</summary>
 		template <typename T> inline T copysign(T number, T sign)
 		{
-			return std::copysignf(number, sign);
+			return std::copysign(number, sign);
 		}
 
 		/// <summary>Rounds <paramref name="val"/> to the nearest integral value (halfway cases away from zero).</summary>
@@ -88,25 +89,39 @@ namespace sfg
 		/// <summary>Clamps <paramref name="value"/> to the inclusive range <c>[min_val, max_val]</c>.</summary>
 		template <typename T> inline T clamp(T value, T min_val, T max_val)
 		{
-			return std::fmax(min_val, std::fmin(value, max_val));
+			if constexpr (std::is_floating_point_v<T>)
+				return std::fmax(min_val, std::fmin(value, max_val));
+			else
+				return value < min_val ? min_val : (value > max_val ? max_val : value);
 		}
 
 		/// <summary>Returns the greater of <paramref name="a"/> and <paramref name="b"/>.</summary>
 		template <typename T> inline T max(T a, T b)
 		{
-			return std::fmax(a, b);
+			if constexpr (std::is_floating_point_v<T>)
+				return std::fmax(a, b);
+			else
+				return a > b ? a : b;
 		}
 
 		/// <summary>Returns the lesser of <paramref name="a"/> and <paramref name="b"/>.</summary>
 		template <typename T> inline T min(T a, T b)
 		{
-			return std::fmin(a, b);
+			if constexpr (std::is_floating_point_v<T>)
+				return std::fmin(a, b);
+			else
+				return a < b ? a : b;
 		}
 
 		/// <summary>Returns the absolute value of <paramref name="value"/>.</summary>
 		template <typename T> inline T abs(T value)
 		{
-			return std::fabs(value);
+			if constexpr (std::is_floating_point_v<T>)
+				return std::fabs(value);
+			else if constexpr (std::is_unsigned_v<T>)
+				return value;
+			else
+				return value < T(0) ? -value : value;
 		}
 
 		/// <summary>Raises <paramref name="base"/> to the power of <paramref name="exponent"/>.</summary>

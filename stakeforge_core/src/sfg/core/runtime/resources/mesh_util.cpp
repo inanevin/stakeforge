@@ -54,7 +54,7 @@ namespace sfg
 
 	namespace
 	{
-		template <typename vertex_t> void optimize_impl(vector_t<vertex_t>& vertices, vector_t<primitive_index>& indices)
+		template <typename vertex_t> void optimize_impl(vector_t<vertex_t>& vertices, vector_t<primitive_index_t>& indices)
 		{
 			vector_t<u32> remap = {};
 			remap.resize(vertices.size());
@@ -82,7 +82,7 @@ namespace sfg
 		}
 
 		// Eric Lengyel - https://terathon.com/blog/tangent-space.html
-		template <typename vertex_t> bool generate_tangents_impl(vector_t<vertex_t>& vertices, const vector_t<primitive_index>& indices)
+		template <typename vertex_t> bool generate_tangents_impl(vector_t<vertex_t>& vertices, const vector_t<primitive_index_t>& indices)
 		{
 			if (indices.size() % 3 != 0)
 				return false;
@@ -95,9 +95,9 @@ namespace sfg
 
 			for (size_t i = 0; i < indices.size(); i += 3)
 			{
-				const primitive_index i0 = indices[i];
-				const primitive_index i1 = indices[i + 1];
-				const primitive_index i2 = indices[i + 2];
+				const primitive_index_t i0 = indices[i];
+				const primitive_index_t i1 = indices[i + 1];
+				const primitive_index_t i2 = indices[i + 2];
 
 				if (static_cast<size_t>(i0) >= vertices.size() || static_cast<size_t>(i1) >= vertices.size() || static_cast<size_t>(i2) >= vertices.size())
 					return false;

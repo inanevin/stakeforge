@@ -31,7 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	bool data_table_cooker::cook_from_def(const data_table_def_t& def, resource_header_t& out_header, ostream_t& stream)
+	bool data_table_cooker_t::cook_from_def(const data_table_def_t& def, resource_header_t& out_header, ostream_t& stream)
 	{
 		vector_t<data_table_entry_runtime_t> cooked_entries = {};
 		cooked_entries.reserve(def.entries.size());

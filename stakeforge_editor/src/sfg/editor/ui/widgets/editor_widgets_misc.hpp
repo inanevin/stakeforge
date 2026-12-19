@@ -27,7 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 }
 
 namespace sfg
@@ -100,20 +100,20 @@ namespace sfg
 	class SFG_EDITOR_API editor_misc_widgets_t final
 	{
 	public:
-		static f32							measure_text_width(const ui::ui_context& ui, const char* text, resource_handle_t font_handle, f32 point_size);
-		static ui::widget_id_t				add_edit_blocker(ui::ui_context& ui, ui::widget_id_t parent);
-		static ui::widget_id_t				add_spacer(ui::ui_context& ui, ui::widget_id_t parent, const vec2f_t& size);
-		static editor_status_footer_t		make_status_footer(ui::ui_context& ui, ui::widget_id_t parent, const char* debug_name = "status_footer");
-		static editor_notice_box_t			make_notice_box(ui::ui_context& ui, ui::widget_id_t parent, const char* text, editor_notice_severity_e severity = editor_notice_severity_e::warning, const char* debug_name = "notice_box");
-		static void							set_notice_box_text(ui::ui_context& ui, const editor_notice_box_t& box, const char* text);
-		static void							apply_alternating_row_backgrounds(ui::ui_context& ui, ui::widget_id_t parent);
-		static void							set_tree_row_background(ui::ui_context& ui, ui::widget_id_t row, editor_tree_row_style_e style);
-		static void							set_tree_fold_icon(ui::ui_context& ui, ui::widget_id_t icon_text, bool has_children, bool expanded, const vec4f_t& color);
-		static editor_property_row_t		make_property_row(ui::ui_context& ui, ui::widget_id_t parent, f32 indentation = 0.0f);
-		static editor_property_row_t		make_property_row_with_label(ui::ui_context& ui, ui::widget_id_t parent, const char* label, bool sub_item = false, bool remove_button = false, f32 indentation = 0.0f);
-		static ui::widget_id_t				make_property_value_label(ui::ui_context& ui, ui::widget_id_t parent);
-		static editor_vector_property_row_t make_vector_property_row_with_label(ui::ui_context& ui, ui::widget_id_t parent, const char* label, u32 item_count = 0, bool unfolded = false, bool sub_item = false, f32 indentation = 0.0f);
-		static editor_window_buttons_t		add_window_buttons(ui::ui_context&						 ui,
+		static f32							measure_text_width(const ui::ui_context_t& ui, const char* text, resource_handle_t font_handle, f32 point_size);
+		static ui::widget_id_t				add_edit_blocker(ui::ui_context_t& ui, ui::widget_id_t parent);
+		static ui::widget_id_t				add_spacer(ui::ui_context_t& ui, ui::widget_id_t parent, const vec2f_t& size);
+		static editor_status_footer_t		make_status_footer(ui::ui_context_t& ui, ui::widget_id_t parent, const char* debug_name = "status_footer");
+		static editor_notice_box_t			make_notice_box(ui::ui_context_t& ui, ui::widget_id_t parent, const char* text, editor_notice_severity_e severity = editor_notice_severity_e::warning, const char* debug_name = "notice_box");
+		static void							set_notice_box_text(ui::ui_context_t& ui, const editor_notice_box_t& box, const char* text);
+		static void							apply_alternating_row_backgrounds(ui::ui_context_t& ui, ui::widget_id_t parent);
+		static void							set_tree_row_background(ui::ui_context_t& ui, ui::widget_id_t row, editor_tree_row_style_e style);
+		static void							set_tree_fold_icon(ui::ui_context_t& ui, ui::widget_id_t icon_text, bool has_children, bool expanded, const vec4f_t& color);
+		static editor_property_row_t		make_property_row(ui::ui_context_t& ui, ui::widget_id_t parent, f32 indentation = 0.0f);
+		static editor_property_row_t		make_property_row_with_label(ui::ui_context_t& ui, ui::widget_id_t parent, const char* label, bool sub_item = false, bool remove_button = false, f32 indentation = 0.0f);
+		static ui::widget_id_t				make_property_value_label(ui::ui_context_t& ui, ui::widget_id_t parent);
+		static editor_vector_property_row_t make_vector_property_row_with_label(ui::ui_context_t& ui, ui::widget_id_t parent, const char* label, u32 item_count = 0, bool unfolded = false, bool sub_item = false, f32 indentation = 0.0f);
+		static editor_window_buttons_t		add_window_buttons(ui::ui_context_t&					 ui,
 															   ui::widget_id_t						 parent,
 															   const vec4f_t&						 frame_color,
 															   const vec4f_t&						 alternative_frame_color,

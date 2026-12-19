@@ -41,10 +41,10 @@ namespace sfg
 		void request(editor_modal_controller_t& modal, const editor_project_cook_options_t& options);
 
 	private:
-		void init(ui::ui_context& ui, ui::widget_id_t parent);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void uninit();
 
-		static void init_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
+		static void init_content(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
 		static void uninit_content(void* user_data);
 		static void on_cancel(void* user_data);
 		static void on_cook(void* user_data);

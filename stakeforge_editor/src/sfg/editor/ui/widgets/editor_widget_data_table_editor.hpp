@@ -54,7 +54,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -89,7 +89,7 @@ namespace sfg
 			size_t							   entry_index	  = 0;
 		};
 
-		void init_table_header(ui::ui_context& ui, ui::widget_id_t parent);
+		void init_table_header(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void refresh_display();
 		void rebuild_rows();
 		void clear_rows();
@@ -104,7 +104,7 @@ namespace sfg
 		void change_entry_type(size_t entry_index, data_table_value_type_e new_type);
 		bool matches_filter(const data_table_entry_def_t& entry) const;
 
-		static void on_pre_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void on_search_edited(void* user_data);
 		static void on_type_filter_selected(u16 value, void* user_data);
 		static u16	on_type_filter_get_selected(void* user_data);
@@ -128,7 +128,7 @@ namespace sfg
 		editor_widget_button_t	 _add_button		   = {};
 		editor_widget_button_t	 _clear_button		   = {};
 		editor_notice_box_t		 _notice_box		   = {};
-		ui::ui_context*			 _ui				   = nullptr;
+		ui::ui_context_t*		 _ui				   = nullptr;
 		sid_t					 _data_table_id		   = NULL_SID;
 		ui::widget_id_t			 _root				   = NULL_WIDGET;
 		ui::widget_id_t			 _toolbar_row		   = NULL_WIDGET;

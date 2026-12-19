@@ -29,7 +29,7 @@ namespace sfg::ui
 {
 	class input_router_t;
 	class paint_layer_t;
-	class ui_context;
+	class ui_context_t;
 	class vg_canvas_t;
 	enum class mouse_button_e : u8;
 }
@@ -65,7 +65,7 @@ namespace sfg
 		editor_widget_fold_t(const editor_widget_fold_t&)			 = delete;
 		editor_widget_fold_t& operator=(const editor_widget_fold_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_fold_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_fold_config_t& config);
 		void uninit();
 		void set_fold(bool folded);
 		void set_text(const char* text);
@@ -113,7 +113,7 @@ namespace sfg
 		static void on_background_press(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 
 	private:
-		ui::ui_context* _ui									   = nullptr;
+		ui::ui_context_t* _ui								   = nullptr;
 		void (*_on_pressed)(void* user_data)				   = nullptr;
 		void (*_on_fold_changed)(bool folded, void* user_data) = nullptr;
 		void*			_user_data							   = nullptr;

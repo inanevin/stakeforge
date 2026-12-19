@@ -32,11 +32,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/gfx/common/descriptor_handle.hpp"
 #include "core/gfx/common/barrier_description.hpp"
 #include "core/data/vector.hpp"
-#include "core/data/frame_vector.hpp"
-#include "core/data/inplace_vector.hpp"
 #include "core/data/span.hpp"
 #include "core/data/string.hpp"
-#include "core/data/bitmask.hpp"
 #include "core/memory/dynamic_gen_pool.hpp"
 #include <wrl/client.h>
 #include <dxgi1_6.h>
@@ -59,14 +56,9 @@ namespace sfg
 	struct swapchain_desc_t;
 	struct swapchain_recreate_desc_t;
 	struct shader_desc_t;
-	struct bind_group_desc_t;
 	struct command_buffer_desc_t;
 	struct indirect_signature_desc_t;
 	struct queue_desc_t;
-	struct bind_group_update_desc_t;
-	struct bind_layout_desc_t;
-	struct bind_layout_pointer_param_t;
-	struct bind_group_pointer_t;
 	struct shader_blob_t;
 	struct command_begin_render_pass_t;
 	struct command_begin_render_pass_depth_t;
@@ -92,7 +84,6 @@ namespace sfg
 	struct command_bind_constants_t;
 	struct command_bind_layout_t;
 	struct command_bind_layout_compute_t;
-	struct command_bind_group_t;
 	struct command_dispatch_t;
 	struct command_barrier_t;
 
@@ -106,7 +97,7 @@ namespace sfg
 
 	/// <summary>
 	/// Direct3D 12 graphics backend singleton owning the device, descriptor heaps, queues, command buffers, and GPU resource pools.
-	/// Accessible cross-platform via the <see cref="gfx_backend"/> alias.
+	/// Accessible cross-platform via the <see cref="gfx_backend_t"/> alias.
 	/// </summary>
 	class SFG_API dx12_backend_t final
 	{
@@ -177,20 +168,6 @@ namespace sfg
 		struct indirect_signature_t
 		{
 			Microsoft::WRL::ComPtr<ID3D12CommandSignature> signature = nullptr;
-		};
-
-		struct group_binding_t
-		{
-			u8*			 constants		  = nullptr;
-			gfx_handle_t descriptor_index = {};
-			u32			 root_param_index = 0;
-			u8			 binding_type	  = 0;
-			u8			 count			  = 0;
-		};
-
-		struct bind_group_t
-		{
-			vector_t<group_binding_t> bindings;
 		};
 
 		struct command_buffer_t
@@ -317,13 +294,10 @@ namespace sfg
 		/// </summary>
 		gfx_handle_t create_shader(const shader_desc_t& desc, span_t<const shader_blob_t> blobs, gfx_handle_t existing_layout = {});
 
-		/// <summary>Allocates an empty bind group handle to populate with <c>bind_group_add_*</c> helpers. Caller must destroy it via <see cref="destroy_bind_group"/>.</summary>
-		gfx_handle_t create_empty_bind_group();
-
 		/// <summary>Creates a command buffer and its paired internal command allocator. Caller must destroy it via <see cref="destroy_command_buffer"/>.</summary>
 		gfx_handle_t create_command_buffer(const command_buffer_desc_t& desc);
 
-		/// <summary>Creates a GPU command queue of the requested <see cref="command_type"/>. Caller must destroy it via <see cref="destroy_queue"/>.</summary>
+		/// <summary>Creates a GPU command queue of the requested <see cref="command_type_e"/>. Caller must destroy it via <see cref="destroy_queue"/>.</summary>
 		gfx_handle_t create_queue(const queue_desc_t& desc);
 
 		/// <summary>Allocates an empty bind layout handle to configure via <c>bind_layout_add_*</c> and complete with <see cref="finalize_bind_layout"/>.</summary>
@@ -335,41 +309,14 @@ namespace sfg
 		/// <summary>Destroys an indirect command signature created by <see cref="create_indirect_signature"/>.</summary>
 		void destroy_indirect_signature(gfx_handle_t sig);
 
-		/// <summary>Appends a root descriptor binding slot to <paramref name="group"/>.</summary>
-		void bind_group_add_descriptor(gfx_handle_t group, u8 root_param_index, u8 binding_type);
-
-		/// <summary>Appends an inline root constant slot to <paramref name="group"/>.</summary>
-		void bind_group_add_constant(gfx_handle_t group, u8 root_param_index, u8* data, u8 count);
-
-		/// <summary>Appends a descriptor-table pointer slot of <paramref name="count"/> entries to <paramref name="group"/>.</summary>
-		void bind_group_add_pointer(gfx_handle_t group, u8 root_param_index, u8 count, bool is_sampler);
-
 		/// <summary>Appends an inline 32-bit root constant range to the pending bind layout <paramref name="layout"/>.</summary>
 		void bind_layout_add_constant(gfx_handle_t layout, u32 count, u32 set, u32 binding_t, u8 shader_stage_visibility);
-
-		/// <summary>Appends a root CBV/SRV/UAV descriptor parameter to the pending bind layout <paramref name="layout"/>.</summary>
-		void bind_layout_add_descriptor(gfx_handle_t layout, u8 type, u32 set, u32 binding_t, u8 shader_stage_visibility);
-
-		/// <summary>Appends a descriptor-table parameter described by <paramref name="pointer_params"/> to the pending bind layout <paramref name="layout"/>.</summary>
-		void bind_layout_add_pointer(gfx_handle_t layout, const vector_t<bind_layout_pointer_param_t>& pointer_params, u8 shader_stage_visibility);
 
 		/// <summary>Appends an immutable/static sampler to the pending bind layout <paramref name="layout"/>.</summary>
 		void bind_layout_add_immutable_sampler(gfx_handle_t layout, u32 set, u32 binding_t, const sampler_desc_t& desc, u8 shader_stage_visibility);
 
 		/// <summary>Serializes and creates the underlying D3D12 root signature from all parameters added since <see cref="create_empty_bind_layout"/>.</summary>
 		void finalize_bind_layout(gfx_handle_t id, bool is_compute, bool is_dyn_index, const char* name);
-
-		/// <summary>Updates the inline constant payload stored in slot <paramref name="binding_index"/> of <paramref name="group"/>.</summary>
-		void bind_group_update_constants(gfx_handle_t group, u8 binding_index, u8* constants, u8 count);
-
-		/// <summary>Updates the bound buffer handle stored in root descriptor slot <paramref name="binding_index"/> of <paramref name="group"/>.</summary>
-		void bind_group_update_descriptor(gfx_handle_t group, u8 binding_index, gfx_handle_t resource_t);
-
-		/// <summary>Copies descriptor table entries into slot <paramref name="binding_index"/> of <paramref name="group"/>.</summary>
-		void bind_group_update_pointer(gfx_handle_t group, u8 binding_index, const bind_group_pointer_t* updates, u16 update_count);
-
-		/// <summary>Convenience overload of <see cref="bind_group_update_pointer"/> accepting a vector of updates.</summary>
-		void bind_group_update_pointer(gfx_handle_t group, u8 binding_index, const vector_t<bind_group_pointer_t>& updates);
 
 		/// <summary>Destroys a buffer resource and frees its bindless descriptor(s).</summary>
 		void destroy_resource(gfx_handle_t id);
@@ -388,9 +335,6 @@ namespace sfg
 
 		/// <summary>Destroys a graphics or compute pipeline state object.</summary>
 		void destroy_shader(gfx_handle_t id);
-
-		/// <summary>Destroys a bind group and releases its allocated descriptor blocks.</summary>
-		void destroy_bind_group(gfx_handle_t id);
 
 		/// <summary>Destroys a command buffer, its internal command allocator, and any GPU timing resources.</summary>
 		void destroy_command_buffer(gfx_handle_t id);
@@ -413,29 +357,11 @@ namespace sfg
 		/// <summary>Unmaps a previously mapped buffer resource <paramref name="id"/>.</summary>
 		void unmap_resource(gfx_handle_t id) const;
 
-		/// <summary>[Engine Internal] Returns the native Win32 frame-latency waitable <c>HANDLE</c> for swapchain <paramref name="id"/>.</summary>
-		inline HANDLE get_swapchain_latency_handle(gfx_handle_t id)
-		{
-			return _swapchains.get(id).frame_latency_waitable;
-		}
-
-		/// <summary>[Engine Internal] Returns the shared NT <c>HANDLE</c> for a texture created with <c>tf_shared</c>.</summary>
-		HANDLE get_shared_handle_for_texture(gfx_handle_t id);
-
-		/// <summary>Returns the D3D12 row-pitch-aligned staging byte size for a 2D texture of dimensions <paramref name="width"/> x <paramref name="height"/> and <paramref name="bpp"/> bytes per pixel.</summary>
-		static u32 get_texture_size(u32 width, u32 height, u32 bpp);
-
 		/// <summary>Rounds <paramref name="size"/> up to the D3D12 texture placement alignment (512 bytes).</summary>
 		static u32 align_texture_size(u32 size);
 
 		/// <summary>Rounds <paramref name="size"/> up to the D3D12 texture row-pitch alignment (256 bytes).</summary>
 		static u32 align_texture_size_pitch(u32 size);
-
-		/// <summary>
-		/// Allocates a new row-pitch-aligned copy of tightly packed pixel data <paramref name="data"/> using <c>new u8[]</c> and writes its byte size to <paramref name="out_total_size"/>.
-		/// Caller must free the returned pointer with <c>delete[]</c>.
-		/// </summary>
-		static void* adjust_buffer_pitch(void* data, u32 width, u32 height, u8 bpp, u32& out_total_size);
 
 		/// <summary>
 		/// Reads back the resolved GPU execution duration (in microseconds) of <paramref name="cmd_buffer"/> into <paramref name="metric"/>.
@@ -527,12 +453,6 @@ namespace sfg
 		/// <summary>Binds a compute root signature / bind layout on <paramref name="cmd_list"/>.</summary>
 		void cmd_bind_layout_compute(gfx_handle_t cmd_list, const command_bind_layout_compute_t& command) const;
 
-		/// <summary>Binds a graphics bind group's descriptors and constants on <paramref name="cmd_list"/>.</summary>
-		void cmd_bind_group(gfx_handle_t cmd_list, const command_bind_group_t& command) const;
-
-		/// <summary>Binds a compute bind group's descriptors and constants on <paramref name="cmd_list"/>.</summary>
-		void cmd_bind_group_compute(gfx_handle_t cmd_list, const command_bind_group_t& command) const;
-
 		/// <summary>Records a compute thread-group dispatch on <paramref name="cmd_list"/>.</summary>
 		void cmd_dispatch(gfx_handle_t cmd_list, const command_dispatch_t& command) const;
 
@@ -587,12 +507,6 @@ namespace sfg
 			return _command_buffers.get(list).ptr.Get();
 		}
 
-		/// <summary>[Engine Internal] Returns the native <c>ID3D12CommandQueue</c> pointer for the primary graphics queue.</summary>
-		inline ID3D12CommandQueue* get_queue_gfx_impl() const
-		{
-			return _queues.get(_queue_graphics).ptr.Get();
-		}
-
 	private:
 		gfx_handle_t create_command_allocator(u8 ctype);
 		void		 destroy_command_allocator(gfx_handle_t id);
@@ -606,7 +520,6 @@ namespace sfg
 		dynamic_gen_pool_t<swapchain_t, gfx_id_t, gfx_handle_tag>			  _swapchains;
 		dynamic_gen_pool_t<semaphore_t, gfx_id_t, gfx_handle_tag>			  _semaphores;
 		dynamic_gen_pool_t<shader_t, gfx_id_t, gfx_handle_tag>				  _shaders;
-		dynamic_gen_pool_t<bind_group_t, gfx_id_t, gfx_handle_tag>			  _bind_groups;
 		dynamic_gen_pool_t<command_buffer_t, gfx_id_t, gfx_handle_tag>		  _command_buffers;
 		dynamic_gen_pool_t<command_allocator_t, gfx_id_t, gfx_handle_tag>	  _command_allocators;
 		dynamic_gen_pool_t<queue_t, gfx_id_t, gfx_handle_tag>				  _queues;
@@ -632,13 +545,8 @@ namespace sfg
 		gfx_handle_t _queue_compute		= {};
 		bool		 _tearing_supported = false;
 
-		vector_t<D3D12_CPU_DESCRIPTOR_HANDLE> _reuse_dest_descriptors_buffer  = {};
-		vector_t<D3D12_CPU_DESCRIPTOR_HANDLE> _reuse_dest_descriptors_sampler = {};
-		vector_t<D3D12_CPU_DESCRIPTOR_HANDLE> _reuse_src_descriptors_buffer	  = {};
-		vector_t<D3D12_CPU_DESCRIPTOR_HANDLE> _reuse_src_descriptors_sampler  = {};
-		vector_t<CD3DX12_ROOT_PARAMETER1>	  _reuse_root_params			  = {};
-		vector_t<CD3DX12_DESCRIPTOR_RANGE1>	  _reuse_root_ranges			  = {};
-		vector_t<D3D12_STATIC_SAMPLER_DESC>	  _reuse_static_samplers		  = {};
+		vector_t<CD3DX12_ROOT_PARAMETER1>	_reuse_root_params	   = {};
+		vector_t<D3D12_STATIC_SAMPLER_DESC> _reuse_static_samplers = {};
 
 		friend class app;
 		friend class renderer_t;

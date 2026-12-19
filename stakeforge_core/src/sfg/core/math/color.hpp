@@ -49,6 +49,9 @@ namespace sfg
 		/// <summary>Rounds each RGBA channel to the nearest integer in place.</summary>
 		void round();
 
+		/// <summary>Returns <c>true</c> if all four channels differ by less than <paramref name="epsilon"/>.</summary>
+		bool equals(const color_t& other, f32 epsilon = MATH_EPS) const;
+
 		/// <summary>Writes <c>r, g, b, a</c> to <paramref name="stream"/>.</summary>
 		void serialize(ostream_t& stream) const;
 
@@ -57,12 +60,12 @@ namespace sfg
 
 		bool operator!=(const color_t& rhs) const
 		{
-			return !(x == rhs.x && y == rhs.y && z == rhs.z && w == rhs.w);
+			return !equals(rhs);
 		}
 
 		bool operator==(const color_t& rhs) const
 		{
-			return (x == rhs.x && y == rhs.y && z == rhs.z && w == rhs.w);
+			return equals(rhs);
 		}
 
 		color_t operator*(const f32& rhs) const
@@ -80,14 +83,22 @@ namespace sfg
 			return color_t(x / v, y / v, z / v, w / v);
 		}
 
-		color_t operator/=(f32 v) const
+		color_t& operator/=(f32 v)
 		{
-			return color_t(x / v, y / v, z / v, w / v);
+			x /= v;
+			y /= v;
+			z /= v;
+			w /= v;
+			return *this;
 		}
 
-		color_t operator*=(f32 v) const
+		color_t& operator*=(f32 v)
 		{
-			return color_t(x * v, y * v, z * v, w * v);
+			x *= v;
+			y *= v;
+			z *= v;
+			w *= v;
+			return *this;
 		}
 
 		f32& operator[](unsigned int i)
@@ -95,20 +106,20 @@ namespace sfg
 			return (&x)[i];
 		}
 
-		static color_t red;
-		static color_t green;
-		static color_t LightBlue;
-		static color_t blue;
-		static color_t DarkBlue;
-		static color_t cyan;
-		static color_t yellow;
-		static color_t black;
-		static color_t white;
-		static color_t purple;
-		static color_t maroon;
-		static color_t beige;
-		static color_t brown;
-		static color_t gray;
+		static const color_t red;
+		static const color_t green;
+		static const color_t light_blue;
+		static const color_t blue;
+		static const color_t dark_blue;
+		static const color_t cyan;
+		static const color_t yellow;
+		static const color_t black;
+		static const color_t white;
+		static const color_t purple;
+		static const color_t maroon;
+		static const color_t beige;
+		static const color_t brown;
+		static const color_t gray;
 
 		f32 x, y, z, w = 1.0f;
 	};

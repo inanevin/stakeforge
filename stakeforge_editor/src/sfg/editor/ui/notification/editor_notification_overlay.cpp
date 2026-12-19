@@ -35,7 +35,7 @@ namespace sfg
 		constexpr f32 NOTIFICATION_MAX_WIDTH		  = 440.0f;
 	}
 
-	void editor_notification_overlay_t::init(ui::ui_context& ui)
+	void editor_notification_overlay_t::init(ui::ui_context_t& ui)
 	{
 		_ui							= &ui;
 		ui::layout_tree_t&	  tree	= ui.get_tree();
@@ -110,7 +110,7 @@ namespace sfg
 		_tick_user_data = user_data;
 	}
 
-	void editor_notification_overlay_t::on_pre_layout_tick(ui::ui_context& ui, ui::widget_id_t, f32 dt_seconds, void* user_data)
+	void editor_notification_overlay_t::on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t, f32 dt_seconds, void* user_data)
 	{
 		editor_notification_overlay_t& self	 = *static_cast<editor_notification_overlay_t*>(user_data);
 		const editor_theme_t&		   theme = editor_theme_t::get();

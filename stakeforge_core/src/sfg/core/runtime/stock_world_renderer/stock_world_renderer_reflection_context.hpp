@@ -31,22 +31,22 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	/// <summary>Maximum number of live reflection probe GPU allocations managed by <see cref="stock_world_renderer_reflection_context_t"/>.</summary>
-	static constexpr u32 STOCK_WORLD_RENDERER_REFLECTION_ALLOCATION_CAPACITY = 256;
+	static inline constexpr u32 STOCK_WORLD_RENDERER_REFLECTION_ALLOCATION_CAPACITY = 256;
 
 	/// <summary>Number of cubemap faces per reflection probe (6).</summary>
-	static constexpr u32 STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT = 6;
+	static inline constexpr u32 STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT = 6;
 
 	/// <summary>Number of L2 spherical harmonics coefficients stored per reflection probe (9).</summary>
-	static constexpr u32 STOCK_WORLD_RENDERER_REFLECTION_SH_COEFFICIENT_COUNT = 9;
+	static inline constexpr u32 STOCK_WORLD_RENDERER_REFLECTION_SH_COEFFICIENT_COUNT = 9;
 
 	/// <summary>Specular prefilter sample count for manual/baked reflection captures.</summary>
-	static constexpr u32 STOCK_WORLD_RENDERER_REFLECTION_SPECULAR_SAMPLE_COUNT = 1024;
+	static inline constexpr u32 STOCK_WORLD_RENDERER_REFLECTION_SPECULAR_SAMPLE_COUNT = 1024;
 
 	/// <summary>Specular prefilter sample count for realtime reflection captures.</summary>
-	static constexpr u32 STOCK_WORLD_RENDERER_REFLECTION_REALTIME_SPECULAR_SAMPLE_COUNT = 128;
+	static inline constexpr u32 STOCK_WORLD_RENDERER_REFLECTION_REALTIME_SPECULAR_SAMPLE_COUNT = 128;
 
 	/// <summary>Sample count used for diffuse spherical harmonics projection.</summary>
-	static constexpr u32 STOCK_WORLD_RENDERER_REFLECTION_SH_SAMPLE_COUNT = 4096;
+	static inline constexpr u32 STOCK_WORLD_RENDERER_REFLECTION_SH_SAMPLE_COUNT = 4096;
 
 	/// <summary>
 	/// Initialization settings for <see cref="stock_world_renderer_reflection_context_t"/>.
@@ -173,7 +173,7 @@ namespace sfg
 		}
 
 		/// <summary>Increments and returns the next signal value for the reflection semaphore on <paramref name="frame_index"/>.</summary>
-		inline u64 next_semaphore_value(u8 frame_index) const
+		inline u64 next_semaphore_value(u8 frame_index)
 		{
 			return ++_pfd[frame_index].semaphore_value;
 		}
@@ -208,7 +208,7 @@ namespace sfg
 			gfx_handle_t cmd_graphics	 = {};
 			gfx_handle_t cmd_compute	 = {};
 			gfx_handle_t semaphore		 = {};
-			mutable u64	 semaphore_value = 0;
+			u64			 semaphore_value = 0;
 			buffer_t	 probes			 = {};
 		};
 

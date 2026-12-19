@@ -24,25 +24,27 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	f32 easing_t::smooth_damp(f32 current, f32 target, f32* current_velocity, f32 smooth_time, f32 maxSpeed, f32 dt)
+	f32 easing_t::smooth_damp(f32 current, f32 target, f32* current_velocity, f32 smooth_time, f32 max_speed, f32 delta_time)
 	{
 		smooth_time		  = math::max(0.0001f, smooth_time);
 		f32 num			  = 2.0f / smooth_time;
-		f32 num2		  = num * dt;
+		f32 num2		  = num * delta_time;
 		f32 num3		  = 1.0f / (1.0f + num2 + 0.48f * num2 * num2 + 0.235f * num2 * num2 * num2);
 		f32 num4		  = current - target;
 		f32 num5		  = target;
-		f32 num6		  = maxSpeed * smooth_time;
+		f32 num6		  = max_speed * smooth_time;
 		num4			  = math::clamp(num4, -num6, num6);
 		target			  = current - num4;
-		f32 num7		  = (*current_velocity + num * num4) * dt;
+		f32 num7		  = (*current_velocity + num * num4) * delta_time;
 		*current_velocity = (*current_velocity - num * num7) * num3;
 		f32 num8		  = target + (num4 + num7) * num3;
+
 		if (num5 - current > 0.0f == num8 > num5)
 		{
 			num8			  = num5;
-			*current_velocity = (num8 - num5) / dt;
+			*current_velocity = (num8 - num5) / delta_time;
 		}
+
 		return num8;
 	}
 
@@ -68,9 +70,9 @@ namespace sfg
 		return ((tan2 - val2 * 2.0f + tan1 + val1 * (2.0f)) * amt * amt2 + (tan1 * 2.0f - val1 * 3.0f + val2 * 3.0f - tan2 * 2.0f) * amt2 + tan1 * amt + val1);
 	}
 
-	f32 easing_t::bilerp(f32 val00, f32 val10, f32 val01, f32 val11, f32 amtX, f32 amtY)
+	f32 easing_t::bilerp(f32 val00, f32 val10, f32 val01, f32 val11, f32 amt_x, f32 amt_y)
 	{
-		return lerp(lerp(val00, val10, amtX), lerp(val01, val11, amtX), amtY);
+		return lerp(lerp(val00, val10, amt_x), lerp(val01, val11, amt_x), amt_y);
 	}
 
 	f32 easing_t::step(f32 edge, f32 x)
@@ -138,7 +140,7 @@ namespace sfg
 		}
 	}
 
-	f32 easing_t::sinusodial(f32 start, f32 end, f32 alpha)
+	f32 easing_t::sinusoidal(f32 start, f32 end, f32 alpha)
 	{
 		return lerp(start, end, -math::cos(alpha * MATH_PI) / 2.0f + 0.5f);
 	}

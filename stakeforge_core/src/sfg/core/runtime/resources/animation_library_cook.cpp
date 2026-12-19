@@ -31,7 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	bool animation_library_cooker::cook_from_def(const animation_library_def_t& def, resource_header_t& out_header, ostream_t& stream)
+	bool animation_library_cooker_t::cook_from_def(const animation_library_def_t& def, resource_header_t& out_header, ostream_t& stream)
 	{
 		if (def.layer_count == 0)
 		{

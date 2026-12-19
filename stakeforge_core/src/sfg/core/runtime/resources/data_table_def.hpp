@@ -110,12 +110,6 @@ namespace sfg
 	SFG_API void from_json(const nlohmann::json& j, data_table_value_type_e& value);
 
 	/// <summary>[Engine Internal] Serializes <paramref name="value"/> to JSON.</summary>
-	SFG_API void to_json(nlohmann::json& j, resource_type_e value);
-
-	/// <summary>[Engine Internal] Deserializes <paramref name="value"/> from JSON.</summary>
-	SFG_API void from_json(const nlohmann::json& j, resource_type_e& value);
-
-	/// <summary>[Engine Internal] Serializes <paramref name="value"/> to JSON.</summary>
 	SFG_API void to_json(nlohmann::json& j, const data_table_entry_def_t& value);
 
 	/// <summary>[Engine Internal] Deserializes <paramref name="value"/> from JSON.</summary>

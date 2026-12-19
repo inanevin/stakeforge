@@ -127,7 +127,7 @@ namespace sfg
 			return _skinned_vertices.get_index();
 		}
 
-		/// <summary>Returns the device-local GPU handle of the merged index buffer (<c>primitive_index</c>).</summary>
+		/// <summary>Returns the device-local GPU handle of the merged index buffer (<c>primitive_index_t</c>).</summary>
 		inline gfx_handle_t get_indices_buffer() const
 		{
 			return _indices.get_gpu();

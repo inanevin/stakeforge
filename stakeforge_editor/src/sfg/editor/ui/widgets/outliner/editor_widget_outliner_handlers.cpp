@@ -204,9 +204,9 @@ namespace sfg
 			return;
 
 		editor_widget_outliner_t& panel		   = *static_cast<editor_widget_outliner_t*>(user_data);
-		const bool				  ctrl_pressed = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+		const bool				  ctrl_pressed = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 
-		if (ev.key == static_cast<u16>(input_code::key_a) && ctrl_pressed)
+		if (ev.key == static_cast<u16>(input_code_e::key_a) && ctrl_pressed)
 		{
 			panel.select_all_visible_items();
 			return;
@@ -214,7 +214,7 @@ namespace sfg
 
 		const span_t<const entity_id_t> selected_entities = editor_world_controller_t::get().get_editor_world(panel._edit_world)->get_edit_context().get_selected_entities();
 
-		if (ev.key == static_cast<u16>(input_code::key_f2))
+		if (ev.key == static_cast<u16>(input_code_e::key_f2))
 		{
 			if (panel._selected_folders.size() == 1 && selected_entities.size == 0)
 				panel.open_folder_rename_popup(panel._selected_folders[0]);
@@ -227,9 +227,9 @@ namespace sfg
 		if (selected_entities.size == 0 && panel._selected_folders.empty())
 			return;
 
-		if (ev.key == static_cast<u16>(input_code::key_delete) || ev.key == static_cast<u16>(input_code::key_x))
+		if (ev.key == static_cast<u16>(input_code_e::key_delete) || ev.key == static_cast<u16>(input_code_e::key_x))
 			panel.destroy_selected_items();
-		else if (ev.key == static_cast<u16>(input_code::key_d) && ctrl_pressed && selected_entities.size != 0)
+		else if (ev.key == static_cast<u16>(input_code_e::key_d) && ctrl_pressed && selected_entities.size != 0)
 			panel.duplicate_selected_entities();
 	}
 
@@ -262,7 +262,7 @@ namespace sfg
 		static_cast<editor_widget_outliner_t*>(user_data)->set_focus_state(false);
 	}
 
-	void editor_widget_outliner_t::on_entity_tree_tick(ui::ui_context&, ui::widget_id_t, f32, void* user_data)
+	void editor_widget_outliner_t::on_entity_tree_tick(ui::ui_context_t&, ui::widget_id_t, f32, void* user_data)
 	{
 		editor_widget_outliner_t& panel	  = *static_cast<editor_widget_outliner_t*>(user_data);
 		bool					  refresh = panel._entity_generation != editor_command_system_t::get().get_entity_generation();
@@ -340,8 +340,8 @@ namespace sfg
 		}
 		else
 		{
-			const bool shift_pressed = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift));
-			const bool ctrl_pressed	 = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+			const bool shift_pressed = process_t::is_key_down(input_code_e::key_lshift) || process_t::is_key_down(input_code_e::key_rshift);
+			const bool ctrl_pressed	 = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 			panel.select_row(row->type, row->entity, row->folder_handle, shift_pressed, ctrl_pressed);
 		}
 	}

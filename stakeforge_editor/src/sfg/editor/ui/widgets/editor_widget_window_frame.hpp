@@ -29,7 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	struct input_router_t;
-	class ui_context;
+	class ui_context_t;
 	enum class mouse_button_e : u8;
 }
 
@@ -57,7 +57,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_window_frame_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_window_frame_config_t& config);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -92,7 +92,7 @@ namespace sfg
 
 	private:
 		editor_widget_window_frame_config_t _config			= {};
-		ui::ui_context*						_ui				= nullptr;
+		ui::ui_context_t*					_ui				= nullptr;
 		ui::widget_id_t						_root			= NULL_WIDGET;
 		ui::widget_id_t						_window_buttons = NULL_WIDGET;
 		ui::widget_id_t						_minimize_frame = NULL_WIDGET;

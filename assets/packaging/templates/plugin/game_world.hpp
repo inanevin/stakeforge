@@ -27,8 +27,8 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	class world_t;
-	enum input_code : unsigned short;
-	enum class input_action;
+	enum class input_code_e : u16;
+	enum class input_action_e : u8;
 	struct physics_contact_event_t;
 	struct canvas_event_t;
 	struct vec2u16_t;
@@ -74,10 +74,10 @@ namespace game
 		// -----------------------------------------------------------------------------
 
 		// handle keyboard input for the world.
-		static void key_event(sfg::world_t& world, sfg::input_code key, u16 scan_code, sfg::input_action action);
+		static void key_event(sfg::world_t& world, sfg::input_code_e key, u16 scan_code, sfg::input_action_e action);
 
 		// handle mouse button input and its cursor position.
-		static void mouse_button_event(sfg::world_t& world, sfg::input_code button, sfg::input_action action, f32 position_x, f32 position_y);
+		static void mouse_button_event(sfg::world_t& world, sfg::input_code_e button, sfg::input_action_e action, f32 position_x, f32 position_y);
 
 		// handle cursor movement and its delta.
 		static void mouse_move_event(sfg::world_t& world, f32 position_x, f32 position_y, f32 delta_x, f32 delta_y);

@@ -380,7 +380,7 @@ namespace sfg
 
 			const ecs_component_table_ref_t physics_refs[] = {system_physics_table.ref()};
 
-			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = physics_refs, .size = std::size(physics_refs)}))
+			for (ecs_query_row_t& row : ecs_t::inner_join({.data = physics_refs, .size = std::size(physics_refs)}))
 			{
 				component_system_physics_t& system_physics = row.get_mutable<component_system_physics_t>(0);
 				const entity_id_t			entity		   = row.id;
@@ -518,7 +518,7 @@ namespace sfg
 
 			const ecs_component_table_ref_t refs[] = {system_physics_table.ref(), transform_table.ref(), !disabled_table.ref()};
 
-			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+			for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 			{
 				component_system_transform_t& transform = row.get_mutable<component_system_transform_t>(1);
 
@@ -1227,7 +1227,7 @@ namespace sfg
 			const ecs_component_table_t&	mover_table			 = _world->get_component_table(type_id_t<component_character_mover_t>::value);
 			const ecs_component_table_ref_t refs[]				 = {system_physics_table.ref(), mover_table.ref(), !disabled_table.ref()};
 
-			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+			for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 			{
 				component_system_physics_t& system_physics = row.get_mutable<component_system_physics_t>(0);
 
@@ -1335,7 +1335,7 @@ namespace sfg
 			const chunk_allocator32_t&		resource_memory		   = resource_manager.get_memory();
 			const ecs_component_table_ref_t refs[]				   = {system_ragdoll_table.ref(), system_transform_table.ref()};
 
-			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+			for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 			{
 				component_system_ragdoll_t& system_ragdoll = row.get_mutable<component_system_ragdoll_t>(0);
 				const skeleton_runtime_t*	skeleton	   = resource_manager.find_runtime<skeleton_runtime_t>(system_ragdoll.skeleton);
@@ -1789,8 +1789,8 @@ namespace sfg
 
 	void physics_world_t::destroy_body(entity_id_t entity)
 	{
-		const ecs_component_table_t& system_physics_table = _impl->_world->get_component_table(type_id_t<component_system_physics_t>::value);
-		component_system_physics_t*	 sys				  = system_physics_table.find_as<component_system_physics_t>(entity);
+		ecs_component_table_t&		system_physics_table = _impl->_world->get_component_table(type_id_t<component_system_physics_t>::value);
+		component_system_physics_t* sys					 = system_physics_table.find_as<component_system_physics_t>(entity);
 
 		if (!sys)
 		{
@@ -1911,20 +1911,22 @@ namespace sfg
 		return true;
 	}
 
-	void physics_world_t::set_body_angular_velocity(entity_id_t entity, const vec3f_t& velocity)
+	bool physics_world_t::set_body_angular_velocity(entity_id_t entity, const vec3f_t& velocity)
 	{
 		const ecs_component_table_t&	  system_physics_table = _impl->_world->get_component_table(type_id_t<component_system_physics_t>::value);
 		const component_system_physics_t* system_physics	   = system_physics_table.find_as_const<component_system_physics_t>(entity);
-		SFG_ASSERT(system_physics != nullptr);
-		SFG_ASSERT(system_physics->character != nullptr || system_physics->body_id != UINT32_MAX);
+
+		if (system_physics == nullptr || system_physics->character != nullptr || system_physics->body_id == UINT32_MAX)
+			return false;
 
 		if (system_physics->motion_type == static_cast<u8>(physics_motion_type_e::static_body))
 		{
 			SFG_WARN("can't set angular velocity of a static body!");
-			return;
+			return false;
 		}
 
 		_impl->_system->GetBodyInterface().SetAngularVelocity(JPH::BodyID(system_physics->body_id), physics_world_util_t::to_jolt(velocity));
+		return true;
 	}
 
 	bool physics_world_t::add_body_impulse(entity_id_t entity, const vec3f_t& impulse)

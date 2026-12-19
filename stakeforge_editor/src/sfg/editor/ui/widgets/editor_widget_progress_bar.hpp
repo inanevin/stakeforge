@@ -27,7 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 }
 
 namespace sfg
@@ -53,7 +53,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_progress_bar_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_progress_bar_config_t& config);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -76,12 +76,12 @@ namespace sfg
 		void refresh_progress_amount();
 
 	private:
-		ui::ui_context* _ui					   = nullptr;
-		ui::widget_id_t _root				   = NULL_WIDGET;
-		ui::widget_id_t _progress_text		   = NULL_WIDGET;
-		ui::widget_id_t _progress_frame		   = NULL_WIDGET;
-		ui::widget_id_t _progress_fill		   = NULL_WIDGET;
-		ui::widget_id_t _progress_amount_label = NULL_WIDGET;
-		f32				_progress_amount	   = 0.0f;
+		ui::ui_context_t* _ui					 = nullptr;
+		ui::widget_id_t	  _root					 = NULL_WIDGET;
+		ui::widget_id_t	  _progress_text		 = NULL_WIDGET;
+		ui::widget_id_t	  _progress_frame		 = NULL_WIDGET;
+		ui::widget_id_t	  _progress_fill		 = NULL_WIDGET;
+		ui::widget_id_t	  _progress_amount_label = NULL_WIDGET;
+		f32				  _progress_amount		 = 0.0f;
 	};
 }

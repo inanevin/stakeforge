@@ -62,7 +62,7 @@ namespace sfg
 			for (const entity_id_t entity : create_entities)
 			{
 				const component_destroyer_t& destroyer = destroyer_table.get_as_const<component_destroyer_t>(entity);
-				const f32					 end_time  = destroyer.randomize_duration ? destroyer.min_duration + random_t::random_01() * (destroyer.max_duration - destroyer.min_duration) : destroyer.destroy_duration;
+				const f32					 end_time  = destroyer.randomize_duration ? destroyer.min_duration + random::random_01() * (destroyer.max_duration - destroyer.min_duration) : destroyer.destroy_duration;
 
 				component_system_destroyer_t& system_destroyer = system_destroyer_table.add_or_get_as<component_system_destroyer_t>(entity);
 
@@ -108,7 +108,7 @@ namespace sfg
 		};
 		frame_vector_t<entity_id_t> destroy_entities = {};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = tick_refs, .size = std::size(tick_refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = tick_refs, .size = std::size(tick_refs)}))
 		{
 			component_system_destroyer_t& system_destroyer = row.get_mutable<component_system_destroyer_t>(1);
 
@@ -147,7 +147,7 @@ namespace sfg
 			!disabled_table.ref(),
 		};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = existing_refs, .size = std::size(existing_refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = existing_refs, .size = std::size(existing_refs)}))
 		{
 			const component_sprite_renderer_t&	sprite		  = row.get<component_sprite_renderer_t>(1);
 			component_system_sprite_renderer_t& system_sprite = row.get_mutable<component_system_sprite_renderer_t>(2);
@@ -240,7 +240,7 @@ namespace sfg
 			reflection_probe_table.ref(),
 		};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
 		{
 			component_reflection_probe_t& reflection_probe = row.get_mutable<component_reflection_probe_t>(1);
 
@@ -300,14 +300,14 @@ namespace sfg
 		const resource_manager_t&		resources			  = resource_manager_t::get();
 		const ecs_component_table_ref_t reset_refs[]		  = {alive_table.ref(), aabb_table.ref()};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = reset_refs, .size = std::size(reset_refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = reset_refs, .size = std::size(reset_refs)}))
 			row.get_mutable<component_system_aabb_t>(1) = {};
 
 		const ecs_component_table_t&	line_table		= world.get_component_table<component_line_renderer_t>();
 		const ecs_component_table_t&	transform_table = world.get_component_table<component_system_transform_t>();
 		const ecs_component_table_ref_t line_refs[]		= {alive_table.ref(), aabb_table.ref(), line_table.ref(), transform_table.ref(), !disabled_table.ref()};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = line_refs, .size = std::size(line_refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = line_refs, .size = std::size(line_refs)}))
 		{
 			const component_line_renderer_t& line = row.get<component_line_renderer_t>(2);
 
@@ -345,7 +345,7 @@ namespace sfg
 			!particle_table.ref(),
 		};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = decal_refs, .size = std::size(decal_refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = decal_refs, .size = std::size(decal_refs)}))
 		{
 			const component_decal_renderer_t& decal			   = row.get<component_decal_renderer_t>(2);
 			row.get_mutable<component_system_aabb_t>(1).bounds = aabb_t(-decal.half_extents, decal.half_extents);
@@ -363,7 +363,7 @@ namespace sfg
 			!sprite_table.ref(),
 		};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = particle_refs, .size = std::size(particle_refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = particle_refs, .size = std::size(particle_refs)}))
 		{
 			const component_system_particle_emitter_t& particle = row.get<component_system_particle_emitter_t>(2);
 
@@ -382,7 +382,7 @@ namespace sfg
 			!skinned_mesh_table.ref(),
 		};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = sprite_refs, .size = std::size(sprite_refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = sprite_refs, .size = std::size(sprite_refs)}))
 		{
 			const component_system_sprite_renderer_t& sprite	   = row.get<component_system_sprite_renderer_t>(2);
 			const f32								  frame_width  = math::abs(sprite.uv_size.x) * static_cast<f32>(sprite.texture_size.x);
@@ -403,7 +403,7 @@ namespace sfg
 			!skinned_mesh_table.ref(),
 		};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = mesh_refs, .size = std::size(mesh_refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = mesh_refs, .size = std::size(mesh_refs)}))
 		{
 			const component_mesh_renderer_t& renderer = row.get<component_mesh_renderer_t>(2);
 			const mesh_internals_t*			 mesh	  = resources.find_internals<mesh_internals_t>(renderer.mesh);
@@ -425,7 +425,7 @@ namespace sfg
 			!mesh_table.ref(),
 		};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = skinned_mesh_refs, .size = std::size(skinned_mesh_refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = skinned_mesh_refs, .size = std::size(skinned_mesh_refs)}))
 		{
 			const component_system_ragdoll_t* ragdoll = ragdoll_table.find_as_const<component_system_ragdoll_t>(row.id);
 

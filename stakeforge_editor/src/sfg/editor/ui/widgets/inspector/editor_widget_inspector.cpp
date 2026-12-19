@@ -31,7 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_widget_inspector_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_inspector_config_t& config)
+	void editor_widget_inspector_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_inspector_config_t& config)
 	{
 		_ui					 = &ui;
 		_allow_prefab_blocks = config.allow_prefab_blocks;

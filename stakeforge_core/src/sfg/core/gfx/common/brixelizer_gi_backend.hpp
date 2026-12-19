@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
+#include "core/common/sfg_exports.hpp"
 #include "core/gfx/common/gfx_constants.hpp"
 
 namespace sfg
@@ -93,11 +94,11 @@ namespace sfg
 	/// [Engine Internal] Wrapper around the FidelityFX Brixelizer GI SDK context owned by the stock world renderer.
 	/// Callers must call <see cref="uninit"/> before destruction.
 	/// </summary>
-	class brixelizer_gi_backend_t final
+	class SFG_API brixelizer_gi_backend_t final
 	{
 	public:
-		brixelizer_gi_backend_t()												 = default;
-		~brixelizer_gi_backend_t()												 = default;
+		brixelizer_gi_backend_t() = default;
+		~brixelizer_gi_backend_t();
 		brixelizer_gi_backend_t(const brixelizer_gi_backend_t& other)			 = delete;
 		brixelizer_gi_backend_t& operator=(const brixelizer_gi_backend_t& other) = delete;
 

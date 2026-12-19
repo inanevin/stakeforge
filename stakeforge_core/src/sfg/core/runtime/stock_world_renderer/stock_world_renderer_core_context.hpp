@@ -45,13 +45,13 @@ namespace sfg
 	struct stock_world_renderer_snapshot_t;
 
 	/// <summary>Screen-space pixel width and height of a clustered lighting tile.</summary>
-	static constexpr u32 STOCK_WORLD_RENDERER_CLUSTER_TILE_SIZE = 32;
+	static inline constexpr u32 STOCK_WORLD_RENDERER_CLUSTER_TILE_SIZE = 32;
 
 	/// <summary>Number of logarithmic depth slices in the clustered lighting frustum grid.</summary>
-	static constexpr u32 STOCK_WORLD_RENDERER_CLUSTER_DEPTH_SLICE_COUNT = 16;
+	static inline constexpr u32 STOCK_WORLD_RENDERER_CLUSTER_DEPTH_SLICE_COUNT = 16;
 
 	/// <summary>Maximum number of lights assigned to a single clustered lighting cell.</summary>
-	static constexpr u32 STOCK_WORLD_RENDERER_CLUSTER_LIGHT_CAPACITY = 96;
+	static inline constexpr u32 STOCK_WORLD_RENDERER_CLUSTER_LIGHT_CAPACITY = 96;
 
 	/// <summary>
 	/// Owns core per-frame GPU command buffers, structured buffers, G-buffer/lighting/depth render targets, canvas renderers, and optional feature sub-contexts for <see cref="stock_world_renderer_t"/>.
@@ -244,7 +244,7 @@ namespace sfg
 		}
 
 		/// <summary>Increments and returns the next signal value for the clustered lighting semaphore on <paramref name="frame_index"/>.</summary>
-		inline u64 next_clustered_lighting_semaphore_value(u8 frame_index) const
+		inline u64 next_clustered_lighting_semaphore_value(u8 frame_index)
 		{
 			return ++_pfd[frame_index].clustered_lighting_semaphore_value;
 		}
@@ -700,13 +700,25 @@ namespace sfg
 		}
 
 		/// <summary>Returns the UI renderer used to draw pre-post-process world canvases.</summary>
-		inline ui::ui_renderer_t& get_canvas_before_renderer() const
+		inline ui::ui_renderer_t& get_canvas_before_renderer()
+		{
+			return *_canvas_before_renderer;
+		}
+
+		/// <summary>Returns the const UI renderer used to draw pre-post-process world canvases.</summary>
+		inline const ui::ui_renderer_t& get_canvas_before_renderer() const
 		{
 			return *_canvas_before_renderer;
 		}
 
 		/// <summary>Returns the UI renderer used to draw post-process world canvases.</summary>
-		inline ui::ui_renderer_t& get_canvas_after_renderer() const
+		inline ui::ui_renderer_t& get_canvas_after_renderer()
+		{
+			return *_canvas_after_renderer;
+		}
+
+		/// <summary>Returns the const UI renderer used to draw post-process world canvases.</summary>
+		inline const ui::ui_renderer_t& get_canvas_after_renderer() const
 		{
 			return *_canvas_after_renderer;
 		}
@@ -723,7 +735,7 @@ namespace sfg
 			gfx_handle_t cmd_finalize						= {};
 			gfx_handle_t cmd_clustered_lighting				= {};
 			gfx_handle_t clustered_lighting_semaphore		= {};
-			mutable u64	 clustered_lighting_semaphore_value = 0;
+			u64			 clustered_lighting_semaphore_value = 0;
 
 			buffer_gpu_t scene_cbv			= {};
 			buffer_t	 views				= {};

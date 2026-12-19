@@ -32,9 +32,11 @@ namespace sfg
 	/// <summary>
 	/// Bakes an authored <see cref="curve_def_t"/> into a uniform binary lookup table resource.
 	/// </summary>
-	class SFG_API curve_cooker
+	class SFG_API curve_cooker_t final
 	{
 	public:
+		curve_cooker_t() = delete;
+
 		/// <summary>Cooks <paramref name="def"/> into <paramref name="out_header"/> and binary payload <paramref name="stream"/>.</summary>
 		static bool cook_from_def(const curve_def_t& def, resource_header_t& out_header, ostream_t& stream);
 	};

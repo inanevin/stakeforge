@@ -49,7 +49,7 @@ namespace sfg
 		}
 	}
 
-	void editor_scrollbar_t::init(ui::ui_context& ui, const editor_scrollbar_config_t& config)
+	void editor_scrollbar_t::init(ui::ui_context_t& ui, const editor_scrollbar_config_t& config)
 	{
 		_ui		= &ui;
 		_config = config;
@@ -61,7 +61,7 @@ namespace sfg
 		_root = ui.allocate_widget();
 		ui.set_widget_debug_name(_root, "scrollbar");
 		tree.attach(tree.node(config.target).parent, _root);
-		tree.draw_order(_root) = tree.draw_order_const(config.target) + 128;
+		tree.draw_order(_root) = tree.draw_order(config.target) + 128;
 		ui.set_pre_layout_tick(_root, on_pre_layout_tick, this);
 		ui.set_post_layout_tick(_root, on_post_layout_tick, this);
 
@@ -113,7 +113,7 @@ namespace sfg
 			axis->thumb = ui.allocate_widget();
 			ui.set_widget_debug_name(axis->thumb, axis->axis == axis_e::x ? "scrollbar_thumb_x" : "scrollbar_thumb_y");
 			tree.attach(axis->track, axis->thumb);
-			tree.draw_order(axis->thumb) = tree.draw_order_const(axis->track) + 1;
+			tree.draw_order(axis->thumb) = tree.draw_order(axis->track) + 1;
 
 			ui::layout_in_t& thumb_in = tree.in(axis->thumb);
 			thumb_in.pos_mode_x		  = ui::pos_mode_e::offset_in_parent;
@@ -439,7 +439,7 @@ namespace sfg
 		update_axis(_y);
 	}
 
-	void editor_scrollbar_t::on_pre_layout_tick(ui::ui_context&, ui::widget_id_t, f32 dt_seconds, void* user_data)
+	void editor_scrollbar_t::on_pre_layout_tick(ui::ui_context_t&, ui::widget_id_t, f32 dt_seconds, void* user_data)
 	{
 		editor_scrollbar_t&		scrollbar  = *static_cast<editor_scrollbar_t*>(user_data);
 		const ui::layout_out_t& target_out = scrollbar._ui->get_tree().out(scrollbar._config.target);
@@ -451,7 +451,7 @@ namespace sfg
 			scrollbar._stick_y = target_out.max_scroll.y <= 0.0f;
 	}
 
-	void editor_scrollbar_t::on_post_layout_tick(ui::ui_context&, ui::widget_id_t, f32, void* user_data)
+	void editor_scrollbar_t::on_post_layout_tick(ui::ui_context_t&, ui::widget_id_t, f32, void* user_data)
 	{
 		static_cast<editor_scrollbar_t*>(user_data)->update_layout_outputs();
 	}

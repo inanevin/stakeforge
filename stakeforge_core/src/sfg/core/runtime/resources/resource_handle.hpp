@@ -30,5 +30,5 @@ namespace sfg
 	typedef sid_t resource_handle_t;
 
 	/// <summary>Sentinel value representing an unassigned or invalid <see cref="resource_handle_t"/>.</summary>
-#define NULL_RESOURCE_HANDLE NULL_SID
+	static inline constexpr resource_handle_t NULL_RESOURCE_HANDLE = NULL_SID;
 }

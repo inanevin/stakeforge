@@ -197,10 +197,15 @@ namespace sfg::ui
 		return _layout_ins[id];
 	}
 
-	const layout_in_t& layout_tree_t::in_const(widget_id_t id) const
+	const layout_in_t& layout_tree_t::in(widget_id_t id) const
 	{
 		SFG_ASSERT(id < _max_widgets && _nodes[id].alive);
 		return _layout_ins[id];
+	}
+
+	const layout_in_t& layout_tree_t::in_const(widget_id_t id) const
+	{
+		return in(id);
 	}
 
 	layout_out_t& layout_tree_t::out(widget_id_t id)
@@ -235,7 +240,7 @@ namespace sfg::ui
 		return _nodes[id].draw_order;
 	}
 
-	u32 layout_tree_t::draw_order_const(widget_id_t id) const
+	u32 layout_tree_t::draw_order(widget_id_t id) const
 	{
 		SFG_ASSERT(id < _max_widgets && _nodes[id].alive);
 		return _nodes[id].draw_order;

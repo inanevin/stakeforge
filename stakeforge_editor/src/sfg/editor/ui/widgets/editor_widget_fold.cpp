@@ -29,7 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_widget_fold_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_fold_config_t& config)
+	void editor_widget_fold_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_fold_config_t& config)
 	{
 		_ui				 = &ui;
 		_folded			 = config.folded;
@@ -78,7 +78,7 @@ namespace sfg
 		tree.attach(_root, _header);
 
 		if (_card_style || config.background_frame || _on_pressed != nullptr)
-			tree.draw_order(_header) = tree.draw_order_const(_root) + 1;
+			tree.draw_order(_header) = tree.draw_order(_root) + 1;
 
 		const bool has_header_frame = !_card_style && !config.background_frame && config.header_frame;
 
@@ -140,14 +140,14 @@ namespace sfg
 		icon_frame_in.size_value	   = {theme.item_height, 1.0f};
 
 		_icon				   = editor_icon_widgets_t::add_icon(ui, icon_frame, ICON_DD_DOWN, theme.icon_default_px_size, theme.color_text1);
-		tree.draw_order(_icon) = tree.draw_order_const(_icon) + 1;
+		tree.draw_order(_icon) = tree.draw_order(_icon) + 1;
 
 		if (config.card_accent_diamond)
 		{
 			_diamond = ui.allocate_widget();
 			ui.set_widget_debug_name(_diamond, "fold_card_diamond");
 			tree.attach(_header, _diamond);
-			tree.draw_order(_diamond) = tree.draw_order_const(_header) + 1;
+			tree.draw_order(_diamond) = tree.draw_order(_header) + 1;
 
 			ui::layout_in_t& diamond_in = tree.in(_diamond);
 			diamond_in.size_mode_x		= ui::axis_mode_e::fixed;
@@ -168,7 +168,7 @@ namespace sfg
 			custom_icon_in.size_value		= {theme.item_height, 1.0f};
 
 			const ui::widget_id_t custom_icon = editor_icon_widgets_t::add_icon(ui, custom_icon_frame, config.icon, theme.icon_default_px_size, theme.color_fold_icon);
-			tree.draw_order(custom_icon)	  = tree.draw_order_const(_header) + 1;
+			tree.draw_order(custom_icon)	  = tree.draw_order(_header) + 1;
 		}
 
 		const ui::widget_id_t label_frame = ui.allocate_widget();
@@ -184,7 +184,7 @@ namespace sfg
 		_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_label, "fold_label");
 		tree.attach(label_frame, _label);
-		tree.draw_order(_label) = tree.draw_order_const(_header) + 1;
+		tree.draw_order(_label) = tree.draw_order(_header) + 1;
 
 		ui::layout_in_t& label_in = tree.in(_label);
 		label_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
@@ -200,7 +200,7 @@ namespace sfg
 			_badge_frame = ui.allocate_widget();
 			ui.set_widget_debug_name(_badge_frame, "fold_badge");
 			tree.attach(_header, _badge_frame);
-			tree.draw_order(_badge_frame) = tree.draw_order_const(_header) + 1;
+			tree.draw_order(_badge_frame) = tree.draw_order(_header) + 1;
 
 			ui::layout_in_t& badge_in = tree.in(_badge_frame);
 			badge_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
@@ -215,7 +215,7 @@ namespace sfg
 			_badge_label = ui.allocate_widget();
 			ui.set_widget_debug_name(_badge_label, "fold_badge_label");
 			tree.attach(_badge_frame, _badge_label);
-			tree.draw_order(_badge_label) = tree.draw_order_const(_badge_frame) + 1;
+			tree.draw_order(_badge_label) = tree.draw_order(_badge_frame) + 1;
 
 			ui::layout_in_t& badge_label_in = tree.in(_badge_label);
 			badge_label_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
@@ -234,7 +234,7 @@ namespace sfg
 		_body = ui.allocate_widget();
 		ui.set_widget_debug_name(_body, "fold_body");
 		tree.attach(_root, _body);
-		tree.draw_order(_body) = tree.draw_order_const(_header);
+		tree.draw_order(_body) = tree.draw_order(_header);
 
 		ui::layout_in_t& body_in = tree.in(_body);
 		body_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
@@ -390,7 +390,7 @@ namespace sfg
 			return;
 
 		const f32					scale	   = ui::get_valid_scale(fold._ui->get_ui_scale());
-		const u32					draw_order = tree.draw_order_const(id);
+		const u32					draw_order = tree.draw_order(id);
 		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 
 		const vec4f_t& fill_color	 = fold._card_nested ? theme.color_frame_light : theme.color_subgroup_body;
@@ -429,7 +429,7 @@ namespace sfg
 			return;
 
 		const f32					scale	   = ui::get_valid_scale(fold._ui->get_ui_scale());
-		const u32					draw_order = tree.draw_order_const(id);
+		const u32					draw_order = tree.draw_order(id);
 		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 		const f32					cx		= out.pos.x + out.size.x * 0.5f;
 		const f32					cy		= out.pos.y + out.size.y * 0.5f;

@@ -87,7 +87,7 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_name";
 
-		char text[64];
+		char text[64] = {};
 	};
 
 	SFG_DEFINE_TYPE_ID(component_name_t);
@@ -243,8 +243,8 @@ namespace sfg
 		particle_simulation_space_e simulation_space		   = particle_simulation_space_e::world;
 		particle_alignment_e		alignment				   = particle_alignment_e::camera;
 		particle_loop_mode_e		loop_mode				   = particle_loop_mode_e::loop;
-		u8							play_on_create			   = 1;
-		u8							prewarm					   = 0;
+		bool						play_on_create			   = true;
+		bool						prewarm					   = false;
 		bool						is_linear_sample		   = true;
 	};
 
@@ -330,9 +330,9 @@ namespace sfg
 		f32					doppler_factor = 1.0f;
 		audio_attenuation_e attenuation	   = audio_attenuation_e::inverse;
 		audio_bus_e			bus			   = audio_bus_e::sfx;
-		u8					play_on_start  = 1;
-		u8					looping		   = 0;
-		u8					spatialized	   = 1;
+		bool				play_on_start  = true;
+		bool				looping		   = false;
+		bool				spatialized	   = true;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_audio_source_t);
@@ -393,8 +393,8 @@ namespace sfg
 		f32							  shadow_normal_bias	  = 0.01f;
 		u16							  shadow_resolution		  = 1024;
 		light_type_e				  type					  = light_type_e::point;
-		u8							  cast_shadows			  = 0;
-		u8							  two_sided				  = 0;
+		bool						  cast_shadows			  = false;
+		bool						  two_sided				  = false;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_light_t);
@@ -402,17 +402,17 @@ namespace sfg
 	/// <summary>Screen-space ambient occlusion (GTAO/SSAO) parameters within <see cref="component_post_process_t"/>.</summary>
 	struct post_process_ssao_t
 	{
-		f32 radius_world			 = 0.75f;
-		f32 bias					 = 0.1f;
-		f32 intensity				 = 1.0f;
-		f32 power					 = 2.0f;
-		f32 random_rotation_strength = 1.0f;
-		f32 blur_sharpness			 = 16.0f;
-		f32 small_scale				 = 1.0f;
-		f32 large_scale				 = 1.0f;
-		u32 direction_count			 = 8;
-		u32 step_count				 = 4;
-		u8	enabled					 = 1;
+		f32	 radius_world			  = 0.75f;
+		f32	 bias					  = 0.1f;
+		f32	 intensity				  = 1.0f;
+		f32	 power					  = 2.0f;
+		f32	 random_rotation_strength = 1.0f;
+		f32	 blur_sharpness			  = 16.0f;
+		f32	 small_scale			  = 1.0f;
+		f32	 large_scale			  = 1.0f;
+		u32	 direction_count		  = 8;
+		u32	 step_count				  = 4;
+		bool enabled				  = true;
 	};
 
 	SFG_DEFINE_TYPE_ID(post_process_ssao_t);
@@ -420,9 +420,9 @@ namespace sfg
 	/// <summary>HDR bloom strength and downsample/upsample filter radius parameters.</summary>
 	struct post_process_bloom_t
 	{
-		f32 strength	  = 0.025f;
-		f32 filter_radius = 0.005f;
-		u8	enabled		  = 1;
+		f32	 strength	   = 0.025f;
+		f32	 filter_radius = 0.005f;
+		bool enabled	   = true;
 	};
 
 	SFG_DEFINE_TYPE_ID(post_process_bloom_t);
@@ -430,8 +430,8 @@ namespace sfg
 	/// <summary>Subpixel Morphological Anti-Aliasing (SMAA) edge-detection settings.</summary>
 	struct post_process_smaa_t
 	{
-		f32 threshold = 0.1f;
-		u8	enabled	  = 1;
+		f32	 threshold = 0.1f;
+		bool enabled   = true;
 	};
 
 	SFG_DEFINE_TYPE_ID(post_process_smaa_t);
@@ -585,9 +585,9 @@ namespace sfg
 		physics_shape_type_e  shape						= physics_shape_type_e::box;
 		physics_motion_type_e motion_type				= physics_motion_type_e::static_body;
 		u8					  collision_layer			= 0;
-		u8					  is_sensor					= 0;
-		u8					  motion_quality_continuous = 0;
-		u8					  allow_sleep				= 1;
+		bool				  is_sensor					= false;
+		bool				  motion_quality_continuous = false;
+		bool				  allow_sleep				= true;
 
 		bool operator==(const component_physical_t&) const = default;
 	};
@@ -622,7 +622,7 @@ namespace sfg
 		vec3f_t		  local_point	  = vec3f_t::zero;
 		vec3f_t		  target_point	  = vec3f_t::zero;
 		entity_guid_t target_entity	  = NULL_ENTITY_GUID;
-		u8			  enabled		  = 1;
+		bool		  enabled		  = true;
 
 		bool operator==(const component_fixed_constraint_t&) const = default;
 	};
@@ -641,7 +641,7 @@ namespace sfg
 		f32			  max_distance	   = -1.0f;
 		f32			  spring_frequency = 0.0f;
 		f32			  spring_damping   = 0.5f;
-		u8			  enabled		   = 1;
+		bool		  enabled		   = true;
 
 		bool operator==(const component_distance_constraint_t&) const = default;
 	};
@@ -656,7 +656,7 @@ namespace sfg
 		vec3f_t		  local_point	= vec3f_t::zero;
 		vec3f_t		  target_point	= vec3f_t::zero;
 		entity_guid_t target_entity = NULL_ENTITY_GUID;
-		u8			  enabled		= 1;
+		bool		  enabled		= true;
 
 		bool operator==(const component_point_constraint_t&) const = default;
 	};
@@ -686,7 +686,7 @@ namespace sfg
 		f32								 motor_damping							  = 1.0f;
 		f32								 max_motor_torque						  = 1000.0f;
 		physics_constraint_motor_state_e motor_state							  = physics_constraint_motor_state_e::off;
-		u8								 enabled								  = 1;
+		bool							 enabled								  = true;
 
 		bool operator==(const component_hinge_constraint_t&) const = default;
 	};
@@ -704,7 +704,7 @@ namespace sfg
 		vec3f_t		  target_twist_axis		  = vec3f_t::right;
 		entity_guid_t target_entity			  = NULL_ENTITY_GUID;
 		f32			  half_cone_angle_degrees = 0.0f;
-		u8			  enabled				  = 1;
+		bool		  enabled				  = true;
 
 		bool operator==(const component_cone_constraint_t&) const = default;
 	};
@@ -734,7 +734,7 @@ namespace sfg
 		f32								 motor_damping		   = 1.0f;
 		f32								 max_motor_force	   = 1000.0f;
 		physics_constraint_motor_state_e motor_state		   = physics_constraint_motor_state_e::off;
-		u8								 enabled			   = 1;
+		bool							 enabled			   = true;
 
 		bool operator==(const component_slider_constraint_t&) const = default;
 	};
@@ -758,7 +758,7 @@ namespace sfg
 		f32			  twist_min_angle_degrees		 = 0.0f;
 		f32			  twist_max_angle_degrees		 = 0.0f;
 		f32			  max_friction_torque			 = 0.0f;
-		u8			  enabled						 = 1;
+		bool		  enabled						 = true;
 
 		bool operator==(const component_swing_twist_constraint_t&) const = default;
 	};
@@ -781,7 +781,7 @@ namespace sfg
 		vec3f_t		  max_translation_friction	 = vec3f_t::zero;
 		vec3f_t		  max_rotation_friction		 = vec3f_t::zero;
 		entity_guid_t target_entity				 = NULL_ENTITY_GUID;
-		u8			  enabled					 = 1;
+		bool		  enabled					 = true;
 
 		bool operator==(const component_six_dof_constraint_t&) const = default;
 	};
@@ -801,7 +801,7 @@ namespace sfg
 		f32			  ratio				 = 1.0f;
 		f32			  min_length		 = 0.0f;
 		f32			  max_length		 = -1.0f;
-		u8			  enabled			 = 1;
+		bool		  enabled			 = true;
 
 		bool operator==(const component_pulley_constraint_t&) const = default;
 	};
@@ -860,7 +860,7 @@ namespace sfg
 		f32													max_pitch_roll_angle_degrees	= 180.0f;
 		f32													differential_limited_slip_ratio = 1.4f;
 		u8													collision_layer					= 0;
-		u8													enabled							= 1;
+		bool												enabled							= true;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_vehicle_constraint_t);
@@ -884,81 +884,12 @@ namespace sfg
 		f32		predictive_contact_distance	   = 0.1f;
 		f32		penetration_recovery_speed	   = 1.0f;
 		u8		collision_layer				   = 0;
-		u8		enhanced_internal_edge_removal = 0;
+		bool	enhanced_internal_edge_removal = false;
 
 		bool operator==(const component_character_mover_t&) const = default;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_character_mover_t);
-
-	/// <summary>[Engine Internal] Reflection/inspector test enum.</summary>
-	enum class debug_widgets_enum : u8
-	{
-		debug_widgets_enum_a,
-		debug_widgets_enum_b,
-	};
-
-	/// <summary>[Engine Internal] Reflection/inspector test 32-bit enum.</summary>
-	enum class debug_widgets_enum2 : u32
-	{
-		debug_widgets_enum2_a,
-		debug_widgets_enum2_b,
-	};
-
-	/// <summary>[Engine Internal] Nested reflection/inspector test struct.</summary>
-	struct debug_struct2_t
-	{
-		f32 f32_value = 2.0f;
-		u32 u32_value = 20;
-	};
-
-	SFG_DEFINE_TYPE_ID(debug_struct2_t);
-
-	/// <summary>[Engine Internal] Reflection/inspector test struct.</summary>
-	struct debug_struct_t
-	{
-		vec3f_t			vec3_value = {1.0f, 2.0f, 3.0f};
-		f32				f32_value  = 1.0f;
-		debug_struct2_t test	   = {};
-	};
-
-	SFG_DEFINE_TYPE_ID(debug_struct_t);
-
-	/// <summary>[Engine Internal] Reflection/inspector test component exercising all supported editor widget field types.</summary>
-	struct component_debug_widgets_t
-	{
-		static inline constexpr const char* DEBUG_NAME = "debug_widgets_component";
-
-		inplace_vector_t<u32, 4> inplace_vector_value			= {1, 2, 3};
-		debug_struct_t			 debug_struct_value				= {};
-		debug_struct2_t			 debug_struct2_value			= {};
-		resource_handle_t		 audio_handle_value				= NULL_RESOURCE_HANDLE;
-		resource_handle_t		 font_handle_value				= NULL_RESOURCE_HANDLE;
-		resource_handle_t		 mesh_handle_value				= NULL_RESOURCE_HANDLE;
-		resource_handle_t		 skeleton_handle_value			= NULL_RESOURCE_HANDLE;
-		resource_handle_t		 animation_handle_value			= NULL_RESOURCE_HANDLE;
-		resource_handle_t		 material_handle_value			= NULL_RESOURCE_HANDLE;
-		resource_handle_t		 shader_handle_value			= NULL_RESOURCE_HANDLE;
-		resource_handle_t		 texture_handle_value			= NULL_RESOURCE_HANDLE;
-		resource_handle_t		 texture_sampler_handle_value	= NULL_RESOURCE_HANDLE;
-		resource_handle_t		 physical_material_handle_value = NULL_RESOURCE_HANDLE;
-		resource_handle_t		 prefab_handle_value			= NULL_RESOURCE_HANDLE;
-		resource_handle_t		 cubemap_handle_value			= NULL_RESOURCE_HANDLE;
-		entity_guid_t			 entity_guid_value				= NULL_ENTITY_GUID;
-		quat_t					 quat_value						= {};
-		color_t					 color_value					= color_t::red;
-		f32						 f32_value						= 1.0f;
-		i32						 i32_value						= -32;
-		u32						 u32_value						= 32;
-		u32						 text_id_value					= ECS_INVALID_INDEX;
-		u32						 enum32_value					= 1;
-		i8						 i8_value						= -8;
-		u8						 u8_value						= 8;
-		u8						 bool8_value					= 1;
-		u8						 enum8_value					= 1;
-	};
-
-	SFG_DEFINE_TYPE_ID(component_debug_widgets_t);
 
 	/// <summary>[Engine Internal] Tag component present on every currently allocated/alive entity in a <see cref="world_t"/>.</summary>
 	struct component_alive_t

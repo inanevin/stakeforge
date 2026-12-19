@@ -90,7 +90,7 @@ namespace sfg
 		};
 	}
 
-	void editor_panel_widget_editor_t::init_hierarchy_pane(ui::ui_context& ui)
+	void editor_panel_widget_editor_t::init_hierarchy_pane(ui::ui_context_t& ui)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -119,7 +119,7 @@ namespace sfg
 		const ui::widget_id_t header_label = ui.allocate_widget();
 		ui.set_widget_debug_name(header_label, "widget_hierarchy_title");
 		tree.attach(header, header_label);
-		tree.draw_order(header_label) = tree.draw_order_const(header) + 1;
+		tree.draw_order(header_label) = tree.draw_order(header) + 1;
 
 		ui::layout_in_t& header_lbl_in = tree.in(header_label);
 		header_lbl_in.pos_mode_y	   = ui::pos_mode_e::relative_in_parent;
@@ -187,7 +187,7 @@ namespace sfg
 		_hierarchy_list = ui.allocate_widget();
 		ui.set_widget_debug_name(_hierarchy_list, "widget_hierarchy_list");
 		tree.attach(_hierarchy_scroll, _hierarchy_list);
-		tree.draw_order(_hierarchy_list) = tree.draw_order_const(_hierarchy_scroll) + 1;
+		tree.draw_order(_hierarchy_list) = tree.draw_order(_hierarchy_scroll) + 1;
 
 		ui::layout_in_t& list_in = tree.in(_hierarchy_list);
 		list_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
@@ -308,7 +308,7 @@ namespace sfg
 			row_listener.user_data			   = row;
 			_ui->get_input().set_listener(row->root, row_listener);
 
-			const u32 child_order = tree.draw_order_const(row->root) + 1;
+			const u32 child_order = tree.draw_order(row->root) + 1;
 
 			row->fold_button = _ui->allocate_widget();
 			_ui->set_widget_debug_name(row->fold_button, "widget_hierarchy_fold");
@@ -632,8 +632,8 @@ namespace sfg
 		if (btn != ui::mouse_button_e::left)
 			return;
 
-		const bool ctrl	 = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
-		const bool shift = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift));
+		const bool ctrl	 = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
+		const bool shift = process_t::is_key_down(input_code_e::key_lshift) || process_t::is_key_down(input_code_e::key_rshift);
 
 		if (shift)
 			row.owner->select_node_range(row.node_guid, true);
@@ -699,9 +699,9 @@ namespace sfg
 			return;
 
 		editor_panel_widget_editor_t& panel = *static_cast<editor_panel_widget_editor_t*>(user_data);
-		const bool					  ctrl	= process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+		const bool					  ctrl	= process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 
-		if (ctrl && ev.key == static_cast<u16>(input_code::key_a))
+		if (ctrl && ev.key == static_cast<u16>(input_code_e::key_a))
 		{
 			panel.select_all_nodes();
 			return;
@@ -710,11 +710,11 @@ namespace sfg
 		if (panel._selected_node_guids.empty())
 			return;
 
-		if (ev.key == static_cast<u16>(input_code::key_delete))
+		if (ev.key == static_cast<u16>(input_code_e::key_delete))
 			panel.delete_selected_nodes();
-		else if (ev.key == static_cast<u16>(input_code::key_f2) && panel._selected_node_guid != NULL_SID)
+		else if (ev.key == static_cast<u16>(input_code_e::key_f2) && panel._selected_node_guid != NULL_SID)
 			panel.request_rename_node(panel._selected_node_guid);
-		else if (ctrl && ev.key == static_cast<u16>(input_code::key_d))
+		else if (ctrl && ev.key == static_cast<u16>(input_code_e::key_d))
 			panel.duplicate_selected_nodes();
 	}
 

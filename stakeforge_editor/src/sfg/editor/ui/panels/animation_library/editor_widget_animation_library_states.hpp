@@ -53,7 +53,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, editor_panel_animation_library_t& panel);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, editor_panel_animation_library_t& panel);
 		void uninit();
 		void reset();
 
@@ -107,7 +107,7 @@ namespace sfg
 		editor_widget_button_t			  _add_state							  = {};
 		editor_widget_button_t			  _clear_states							  = {};
 		editor_panel_animation_library_t* _panel								  = nullptr;
-		ui::ui_context*					  _ui									  = nullptr;
+		ui::ui_context_t*				  _ui									  = nullptr;
 		u32								  _layer								  = UINT32_MAX;
 		ui::widget_id_t					  _root									  = NULL_WIDGET;
 		ui::widget_id_t					  _list									  = NULL_WIDGET;

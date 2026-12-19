@@ -495,7 +495,7 @@ namespace sfg
 		});
 	}
 
-	void editor_widget_outliner_t::on_folder_color_wheel_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	void editor_widget_outliner_t::on_folder_color_wheel_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data)
 	{
 		editor_widget_outliner_t& panel		  = *static_cast<editor_widget_outliner_t*>(user_data);
 		color_t*				  color_field = &panel._folder_edit_color;
@@ -510,7 +510,7 @@ namespace sfg
 										});
 	}
 
-	void editor_widget_outliner_t::on_folder_color_wheel_popup_uninstall(ui::ui_context& ui, void* user_data)
+	void editor_widget_outliner_t::on_folder_color_wheel_popup_uninstall(ui::ui_context_t& ui, void* user_data)
 	{
 		editor_widget_outliner_t& panel = *static_cast<editor_widget_outliner_t*>(user_data);
 		panel._folder_color_popup->uninit();

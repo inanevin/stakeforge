@@ -42,15 +42,15 @@ namespace sfg
 	/// <summary>
 	/// Root-constant slot indices bound by stock world renderer passes (matching the shared HLSL root signature).
 	/// </summary>
-	enum stock_world_renderer_gpu_constant_e : u8
+	enum class stock_world_renderer_gpu_constant_e : u8
 	{
-		stock_world_renderer_constant_scene_cbv = constant_rp0,
-		stock_world_renderer_constant_view_index,
-		stock_world_renderer_constant_draw_id,
-		stock_world_renderer_constant_pass0,
-		stock_world_renderer_constant_pass1,
-		stock_world_renderer_constant_pass2,
-		stock_world_renderer_constant_pass3,
+		scene_cbv = constant_rp0,
+		view_index,
+		draw_id,
+		pass0,
+		pass1,
+		pass2,
+		pass3,
 	};
 
 	/* views (srv) */
@@ -58,11 +58,11 @@ namespace sfg
 	/// <summary>
 	/// Bitmask flags embedded in <see cref="stock_world_renderer_gpu_view_t::flags"/>.
 	/// </summary>
-	enum stock_world_renderer_gpu_view_flags_e : u32
+	enum class stock_world_renderer_gpu_view_flags_e : u32
 	{
-		stock_world_renderer_gpu_view_flag_none				  = 0,
-		stock_world_renderer_gpu_view_flag_sample_reflections = 1 << 0,
-		stock_world_renderer_gpu_view_flag_sample_fog		  = 1 << 1,
+		none			   = 0,
+		sample_reflections = 1 << 0,
+		sample_fog		   = 1 << 1,
 	};
 
 	/// <summary>
@@ -83,7 +83,7 @@ namespace sfg
 		f32			near_plane							= 0.0f;
 		f32			far_plane							= 0.0f;
 		gpu_index_t depth_texture_index					= NULL_GPU_INDEX;
-		u32			flags								= stock_world_renderer_gpu_view_flag_none;
+		u32			flags								= static_cast<u32>(stock_world_renderer_gpu_view_flags_e::none);
 		u32			cluster_buffer_offset				= 0;
 		u32			cluster_light_indices_buffer_offset = 0;
 		u32			cluster_light_capacity				= 0;
@@ -180,11 +180,11 @@ namespace sfg
 	/// <summary>
 	/// Bitmask flags embedded in <see cref="stock_world_renderer_gpu_material_t::flags"/>.
 	/// </summary>
-	enum stock_world_renderer_gpu_material_flags_e : u32
+	enum class stock_world_renderer_gpu_material_flags_e : u32
 	{
-		stock_world_renderer_gpu_material_flag_none			= 0,
-		stock_world_renderer_gpu_material_flag_double_sided = 1 << 0,
-		stock_world_renderer_gpu_material_flag_alpha_cutoff = 1 << 1,
+		none		 = 0,
+		double_sided = 1 << 0,
+		alpha_cutoff = 1 << 1,
 	};
 
 	/// <summary>
@@ -196,7 +196,7 @@ namespace sfg
 		u32			packed_sampler_indices[SFG_MATERIAL_MAX_TEXTURES / 2] = {UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX};
 		gpu_index_t parameter_buffer_index								  = NULL_GPU_INDEX;
 		u32			texture_count										  = 0;
-		u32			flags												  = stock_world_renderer_gpu_material_flag_none;
+		u32			flags												  = static_cast<u32>(stock_world_renderer_gpu_material_flags_e::none);
 		u32			pad													  = 0;
 	};
 
@@ -388,10 +388,10 @@ namespace sfg
 	/// <summary>
 	/// Bitmask flags embedded in <see cref="stock_world_renderer_gpu_reflection_probe_t::flags"/>.
 	/// </summary>
-	enum stock_world_renderer_gpu_reflection_probe_flags_e : u32
+	enum class stock_world_renderer_gpu_reflection_probe_flags_e : u32
 	{
-		stock_world_renderer_gpu_reflection_probe_flag_none	  = 0,
-		stock_world_renderer_gpu_reflection_probe_flag_global = 1 << 0,
+		none   = 0,
+		global = 1 << 0,
 	};
 
 	/// <summary>
@@ -403,7 +403,7 @@ namespace sfg
 		vec4f_t		rotation					  = {0.0f, 0.0f, 0.0f, 1.0f};
 		vec4f_t		extents_diffuse_intensity	  = vec4f_t::zero;
 		f32			specular_intensity			  = 0.0f;
-		u32			flags						  = stock_world_renderer_gpu_reflection_probe_flag_none;
+		u32			flags						  = static_cast<u32>(stock_world_renderer_gpu_reflection_probe_flags_e::none);
 		gpu_index_t radiance_texture_index		  = NULL_GPU_INDEX;
 		gpu_index_t specular_texture_index		  = NULL_GPU_INDEX;
 		gpu_index_t diffuse_sh_buffer_index		  = NULL_GPU_INDEX;

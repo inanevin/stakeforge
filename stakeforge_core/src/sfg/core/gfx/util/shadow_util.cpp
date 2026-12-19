@@ -30,7 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	f32 shadow_util_t::get_directional_split_depth(const directional_shadow_settings_t& settings, f32 near_plane, f32 far_plane, u8 split_index, u8 cascade_count)
+	f32 shadow_util::get_directional_split_depth(const directional_shadow_settings_t& settings, f32 near_plane, f32 far_plane, u8 split_index, u8 cascade_count)
 	{
 		if (split_index == 0)
 			return near_plane;
@@ -45,7 +45,7 @@ namespace sfg
 		return math::lerp(near_plane + (far_plane - near_plane) * ratio, near_plane * std::pow(far_plane / near_plane, ratio), settings.cascade_split_lambda);
 	}
 
-	void shadow_util_t::get_world_space_ndc(const mat4x4_t& inv_view_proj, inplace_vector_t<vec4f_t, 8>& out_world_space, vec3f_t& out_center)
+	void shadow_util::get_world_space_ndc(const mat4x4_t& inv_view_proj, inplace_vector_t<vec4f_t, 8>& out_world_space, vec3f_t& out_center)
 	{
 		for (u8 x = 0; x < 2; x++)
 		{
@@ -66,17 +66,17 @@ namespace sfg
 		out_center /= static_cast<f32>(out_world_space.size());
 	}
 
-	void shadow_util_t::get_stable_directional_matrices(mat4x4_t&							out_view,
-														mat4x4_t&							out_proj,
-														const vec3f_t&						light_forward,
-														const inplace_vector_t<vec4f_t, 8>& world_space_ndc,
-														const vec3f_t&						receiver_center,
-														const vec2u16_t&					resolution,
-														f32									caster_extrusion,
-														u8									filter_radius,
-														vec2f_t&							out_texel_size,
-														f32&								out_near_plane,
-														f32&								out_far_plane)
+	void shadow_util::get_stable_directional_matrices(mat4x4_t&							  out_view,
+													  mat4x4_t&							  out_proj,
+													  const vec3f_t&					  light_forward,
+													  const inplace_vector_t<vec4f_t, 8>& world_space_ndc,
+													  const vec3f_t&					  receiver_center,
+													  const vec2u16_t&					  resolution,
+													  f32								  caster_extrusion,
+													  u8								  filter_radius,
+													  vec2f_t&							  out_texel_size,
+													  f32&								  out_near_plane,
+													  f32&								  out_far_plane)
 	{
 		const u16	  cascade_guard_texels		  = static_cast<u16>(filter_radius + 1);
 		constexpr f32 CASCADE_RADIUS_QUANTIZATION = 16.0f;

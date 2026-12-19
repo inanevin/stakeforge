@@ -39,7 +39,7 @@ namespace sfg
 {
 	namespace ui
 	{
-		class ui_context;
+		class ui_context_t;
 	}
 
 	class SFG_EDITOR_API editor_widget_texture_viewer_t final
@@ -54,7 +54,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -96,7 +96,7 @@ namespace sfg
 
 		static void on_cook_options_edit_begin(void* user_data);
 		static void on_cook_options_edit_submitted(void* user_data);
-		static void on_texture_display_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_texture_display_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void on_preview_hover(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 		static void on_preview_wheel(ui::input_router_t& router, ui::widget_id_t id, f32 delta, void* user_data);
 		static void on_channel_toggled(bool toggled, void* user_data);
@@ -123,7 +123,7 @@ namespace sfg
 		string_t										_runtime_format_text		= {};
 		string_t										_mip_count_text				= {};
 		string_t										_mip_label_storage[16]		= {};
-		ui::ui_context*									_ui							= nullptr;
+		ui::ui_context_t*								_ui							= nullptr;
 		f32*											_zoom_field					= nullptr;
 		sid_t											_preview_guid				= NULL_SID;
 		vec2f_t											_relative_focus				= {0.5f, 0.5f};

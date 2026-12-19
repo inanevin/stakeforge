@@ -36,7 +36,7 @@ namespace sfg::ui
 {
 	class input_router_t;
 	class paint_layer_t;
-	class ui_context;
+	class ui_context_t;
 	class vg_canvas_t;
 	enum class mouse_button_e : u8;
 }
@@ -51,7 +51,7 @@ namespace sfg
 		editor_widget_audio_viewer_t(const editor_widget_audio_viewer_t&)			 = delete;
 		editor_widget_audio_viewer_t& operator=(const editor_widget_audio_viewer_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void uninit();
 		void set_audio(sid_t audio_id);
 		void clear_audio();
@@ -75,10 +75,10 @@ namespace sfg
 		static void draw_scrub_bar(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 		static void on_config_edit_begin(void* user_data);
 		static void on_config_edit_submitted(void* user_data);
-		static void on_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 
 	private:
-		ui::ui_context*			   _ui				 = nullptr;
+		ui::ui_context_t*		   _ui				 = nullptr;
 		ui::widget_id_t			   _root			 = NULL_WIDGET;
 		ui::widget_id_t			   _transport		 = NULL_WIDGET;
 		ui::widget_id_t			   _scrub_bar		 = NULL_WIDGET;

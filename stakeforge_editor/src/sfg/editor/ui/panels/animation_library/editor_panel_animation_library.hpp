@@ -59,7 +59,7 @@ namespace sfg
 
 		void serialize(nlohmann::json& j) const override;
 		void deserialize(const nlohmann::json& j) override;
-		void init(ui::ui_context& ui, ui::widget_id_t parent) override;
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent) override;
 		void uninit() override;
 
 		// -----------------------------------------------------------------------------
@@ -122,7 +122,7 @@ namespace sfg
 		static void on_layer_add_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
 		static void on_layers_clear_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
 		static void on_layer_remove_pressed(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
-		static void on_refresh_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_refresh_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void on_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 		static void on_assets_action(editor_asset_manager_t& manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data);
 

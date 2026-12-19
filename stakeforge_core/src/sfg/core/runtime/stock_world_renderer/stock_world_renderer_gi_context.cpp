@@ -129,10 +129,10 @@ namespace sfg
 			return;
 		}
 
-		gfx_backend&	backend		 = gfx_backend::get();
+		gfx_backend_t&	backend		 = gfx_backend_t::get();
 		resource_desc_t env_cbv_desc = {};
 		env_cbv_desc.size			 = static_cast<u32>(sizeof(gi_environment_params_t));
-		env_cbv_desc.flags			 = resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible;
+		env_cbv_desc.flags			 = resource_flags_e::rf_constant_buffer | resource_flags_e::rf_cpu_visible;
 		env_cbv_desc.set_name("world_gi_env_cbv");
 
 		bool ok = true;
@@ -141,8 +141,8 @@ namespace sfg
 		{
 			_semaphores[i]		 = backend.create_semaphore();
 			_semaphore_values[i] = 0;
-			_commands[i]		 = backend.create_command_buffer({.type = command_type::compute, .debug_name = "world_brixelizer_gi", .record_timings = _record_timings});
-			_history_commands[i] = backend.create_command_buffer({.type = command_type::graphics, .debug_name = "world_gi_history", .record_timings = _record_timings});
+			_commands[i]		 = backend.create_command_buffer({.type = command_type_e::compute, .debug_name = "world_brixelizer_gi", .record_timings = _record_timings});
+			_history_commands[i] = backend.create_command_buffer({.type = command_type_e::graphics, .debug_name = "world_gi_history", .record_timings = _record_timings});
 			_env_cbvs[i].create(env_cbv_desc);
 
 			if (_semaphores[i].is_null() || _commands[i].is_null() || _history_commands[i].is_null())
@@ -166,7 +166,7 @@ namespace sfg
 				.initial_states = resource_state_non_ps_resource,
 				.size			= _size,
 				.flags			= tf_is_2d | tf_sampled | tf_render_target,
-				.views			= {{.type = view_type::sampled}, {.type = view_type::render_target}},
+				.views			= {{.type = view_type_e::sampled}, {.type = view_type_e::render_target}},
 				.view_count		= 2,
 			};
 			motion_desc.set_name("world_gi_motion");
@@ -177,7 +177,7 @@ namespace sfg
 				.initial_states = resource_state_non_ps_resource,
 				.size			= _size,
 				.flags			= tf_is_2d | tf_sampled | tf_gpu_write | tf_render_target,
-				.views			= {{.type = view_type::sampled}, {.type = view_type::gpu_write}, {.type = view_type::render_target}},
+				.views			= {{.type = view_type_e::sampled}, {.type = view_type_e::gpu_write}, {.type = view_type_e::render_target}},
 				.view_count		= 3,
 			};
 			history_light_desc.set_name("world_gi_history_light");
@@ -190,8 +190,8 @@ namespace sfg
 				.flags			= tf_is_2d | tf_cubemap | tf_sampled | tf_gpu_write,
 				.views =
 					{
-						{.type = view_type::sampled, .level_count = 6, .is_cubemap = 1},
-						{.type = view_type::gpu_write, .level_count = 6},
+						{.type = view_type_e::sampled, .level_count = 6, .is_cubemap = 1},
+						{.type = view_type_e::gpu_write, .level_count = 6},
 					},
 				.view_count	  = 2,
 				.array_length = 6,
@@ -240,7 +240,7 @@ namespace sfg
 			_gi_backend_initialized = false;
 		}
 
-		gfx_backend&	   backend	  = gfx_backend::get();
+		gfx_backend_t&	   backend	  = gfx_backend_t::get();
 		const gfx_handle_t textures[] = {_normals, _motion, _history_depth, _history_normals, _history_light, _diffuse, _specular, _environment};
 
 		for (gfx_handle_t texture : textures)
@@ -339,7 +339,7 @@ namespace sfg
 
 	void stock_world_renderer_gi_context_t::begin_compute(u8 frame_index)
 	{
-		gfx_backend&	   backend		= gfx_backend::get();
+		gfx_backend_t&	   backend		= gfx_backend_t::get();
 		const gfx_handle_t semaphore	= _semaphores[frame_index];
 		const u64		   inputs_ready = ++_semaphore_values[frame_index];
 
@@ -355,7 +355,7 @@ namespace sfg
 		if (!is_active())
 			return;
 
-		gfx_backend&	   backend = gfx_backend::get();
+		gfx_backend_t&	   backend = gfx_backend_t::get();
 		const gfx_handle_t command = _commands[frame_index];
 
 		backend.reset_command_buffer(command);
@@ -372,8 +372,8 @@ namespace sfg
 
 		backend.cmd_bind_layout_compute(command, {.layout = render_globals_t::get_global_compute_bind_layout()});
 		backend.cmd_bind_constants_compute(command, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
-		backend.cmd_bind_constants_compute(command, {.data = &scene_cbv_index, .offset = stock_world_renderer_constant_scene_cbv, .count = 1, .param_index = 0});
-		backend.cmd_bind_constants_compute(command, {.data = pass_indices, .offset = stock_world_renderer_constant_pass0, .count = 2, .param_index = 0});
+		backend.cmd_bind_constants_compute(command, {.data = &scene_cbv_index, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = 1, .param_index = 0});
+		backend.cmd_bind_constants_compute(command, {.data = pass_indices, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 2, .param_index = 0});
 		backend.cmd_bind_pipeline_compute(command, {.pipeline = shaders[stock_world_renderer_shader_e::brixelizer_prepare]});
 		backend.cmd_dispatch(command, {.group_size_x = (_size.x + 7u) / 8u, .group_size_y = (_size.y + 7u) / 8u, .group_size_z = 1});
 
@@ -432,7 +432,7 @@ namespace sfg
 		if (!_compute_pending)
 			return;
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		barrier_t barriers[5] = {
 			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_ps_resource, .texture = core.get_gbuffer_orm(frame_index), .flags = baf_is_texture},
@@ -460,13 +460,13 @@ namespace sfg
 			.flags		 = baf_is_texture,
 		};
 
-		gfx_backend::get().cmd_barrier(command, {.barriers = &barrier, .barrier_count = 1});
+		gfx_backend_t::get().cmd_barrier(command, {.barriers = &barrier, .barrier_count = 1});
 
 		attachment = {
 			.clear_color = vec4f_t::zero,
 			.texture	 = _motion,
-			.load_op	 = load_op::clear,
-			.store_op	 = store_op::store,
+			.load_op	 = load_op_e::clear,
+			.store_op	 = store_op_e::store,
 			.view_index	 = 1,
 		};
 	}
@@ -480,7 +480,7 @@ namespace sfg
 			.flags		 = baf_is_texture,
 		};
 
-		gfx_backend::get().cmd_barrier(command, {.barriers = &barrier, .barrier_count = 1});
+		gfx_backend_t::get().cmd_barrier(command, {.barriers = &barrier, .barrier_count = 1});
 	}
 
 	void stock_world_renderer_gi_context_t::prepare_feedback(gfx_handle_t command, render_pass_color_attachment_t& attachment) const
@@ -492,13 +492,13 @@ namespace sfg
 			.flags		 = baf_is_texture,
 		};
 
-		gfx_backend::get().cmd_barrier(command, {.barriers = &barrier, .barrier_count = 1});
+		gfx_backend_t::get().cmd_barrier(command, {.barriers = &barrier, .barrier_count = 1});
 
 		attachment = {
 			.clear_color = vec4f_t::zero,
 			.texture	 = _history_light,
-			.load_op	 = load_op::clear,
-			.store_op	 = store_op::store,
+			.load_op	 = load_op_e::clear,
+			.store_op	 = store_op_e::store,
 			.view_index	 = 2,
 		};
 	}
@@ -510,7 +510,7 @@ namespace sfg
 		if (!is_active())
 			return;
 
-		gfx_backend&	   backend = gfx_backend::get();
+		gfx_backend_t&	   backend = gfx_backend_t::get();
 		const gfx_handle_t command = _history_commands[frame_index];
 
 		backend.reset_command_buffer(command);
@@ -556,7 +556,7 @@ namespace sfg
 		if (!_initialized)
 			return 0;
 
-		gfx_backend&	backend			 = gfx_backend::get();
+		gfx_backend_t&	backend			 = gfx_backend_t::get();
 		perf_metrics_t& metrics			 = perf_metrics_t::get();
 		i64				graphics_time_us = 0;
 
@@ -592,12 +592,12 @@ namespace sfg
 			.initial_states = resource_state_non_ps_resource,
 			.size			= _size,
 			.flags			= tf_is_2d | tf_sampled | tf_gpu_write,
-			.views			= {{.type = view_type::sampled}, {.type = view_type::gpu_write}},
+			.views			= {{.type = view_type_e::sampled}, {.type = view_type_e::gpu_write}},
 			.view_count		= 2,
 		};
 		desc.set_name(name);
 
-		const gfx_handle_t texture = gfx_backend::get().create_texture(desc);
+		const gfx_handle_t texture = gfx_backend_t::get().create_texture(desc);
 
 		if (texture.is_null())
 			SFG_ERR("Failed to create GI texture {0}", name);
@@ -637,8 +637,8 @@ namespace sfg
 
 		_env_cbvs[frame_index].buffer_data(0, &params, sizeof(params));
 
-		gfx_backend& backend	 = gfx_backend::get();
-		barrier_t	 barriers[2] = {
+		gfx_backend_t& backend	   = gfx_backend_t::get();
+		barrier_t	   barriers[2] = {
 			{.from_states = resource_state_common, .to_states = resource_state_non_ps_resource, .texture = source->radiance_texture, .flags = baf_is_texture},
 			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_uav, .texture = _environment, .flags = baf_is_texture},
 		};
@@ -647,7 +647,7 @@ namespace sfg
 		backend.cmd_bind_pipeline_compute(command, {.pipeline = shaders[stock_world_renderer_shader_e::brixelizer_environment]});
 
 		const gpu_index_t env_cbv_index = _env_cbvs[frame_index].get_index();
-		backend.cmd_bind_constants_compute(command, {.data = &env_cbv_index, .offset = stock_world_renderer_constant_pass0, .count = 1, .param_index = 0});
+		backend.cmd_bind_constants_compute(command, {.data = &env_cbv_index, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 1, .param_index = 0});
 		backend.cmd_dispatch(command, {.group_size_x = GI_ENVIRONMENT_SIZE / 8u, .group_size_y = GI_ENVIRONMENT_SIZE / 8u, .group_size_z = 6u});
 
 		std::swap(barriers[0].from_states, barriers[0].to_states);
@@ -684,10 +684,10 @@ namespace sfg
 			const stock_world_renderer_mesh_draw_t& draw = snapshot.mesh_draws[i];
 			const u32								ord	 = ordinals[draw.entity_index]++;
 
-			if ((draw.pass_mask & stock_world_renderer_pass_flag_gbuffer) == 0)
+			if ((draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::gbuffer)) == 0)
 				continue;
 
-			if ((draw.flags & stock_world_renderer_renderable_flag_view_model) != 0)
+			if ((draw.flags & static_cast<u8>(stock_world_renderer_renderable_flags_e::view_model)) != 0)
 				continue;
 
 			if (draw.skinning_index != UINT32_MAX || draw.index_count == 0 || draw.mesh_handle.is_null())
@@ -711,7 +711,7 @@ namespace sfg
 				.start_vertex = alloc.vertex_offset + draw.start_vertex,
 				.start_index  = alloc.index_offset + draw.start_index,
 				.index_count  = draw.index_count,
-				.dynamic	  = static_cast<u8>((draw.flags & stock_world_renderer_renderable_flag_dynamic_gi) != 0 ? 1 : 0),
+				.dynamic	  = static_cast<u8>((draw.flags & static_cast<u8>(stock_world_renderer_renderable_flags_e::dynamic_gi)) != 0 ? 1 : 0),
 			});
 		}
 
@@ -783,7 +783,7 @@ namespace sfg
 				.start_index   = cand.start_index,
 				.index_count   = cand.index_count,
 				.vertex_stride = static_cast<u32>(sizeof(stock_world_renderer_gpu_vertex_t)),
-				.index_stride  = static_cast<u32>(sizeof(primitive_index)),
+				.index_stride  = static_cast<u32>(sizeof(primitive_index_t)),
 				.dynamic	   = dynamic,
 			};
 
@@ -829,7 +829,7 @@ namespace sfg
 				.start_index   = cand.start_index,
 				.index_count   = cand.index_count,
 				.vertex_stride = static_cast<u32>(sizeof(stock_world_renderer_gpu_vertex_t)),
-				.index_stride  = static_cast<u32>(sizeof(primitive_index)),
+				.index_stride  = static_cast<u32>(sizeof(primitive_index_t)),
 				.dynamic	   = dynamic,
 			};
 

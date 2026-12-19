@@ -41,7 +41,7 @@ namespace sfg
 		SFG_ASSERT(!allocation.specular_texture.is_null());
 		SFG_ASSERT(!allocation.depth_texture.is_null());
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 		backend.destroy_texture(allocation.radiance_texture);
 		backend.destroy_texture(allocation.specular_texture);
 		backend.destroy_texture(allocation.depth_texture);
@@ -61,14 +61,14 @@ namespace sfg
 
 		resource_desc_t probe_staging_desc = {};
 		probe_staging_desc.size			   = probe_byte_size;
-		probe_staging_desc.flags		   = resource_flags::rf_cpu_visible;
+		probe_staging_desc.flags		   = resource_flags_e::rf_cpu_visible;
 		probe_staging_desc.set_name("world_reflection_probes_staging");
 
 		resource_desc_t probe_gpu_desc = {};
 		probe_gpu_desc.size			   = probe_byte_size;
 		probe_gpu_desc.structure_size  = static_cast<u32>(sizeof(stock_world_renderer_gpu_reflection_probe_t));
 		probe_gpu_desc.structure_count = allocation_count;
-		probe_gpu_desc.flags		   = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
+		probe_gpu_desc.flags		   = resource_flags_e::rf_storage_buffer | resource_flags_e::rf_gpu_only;
 		probe_gpu_desc.set_name("world_reflection_probes");
 
 		const u32		sh_count = STOCK_WORLD_RENDERER_REFLECTION_SH_COEFFICIENT_COUNT * allocation_count;
@@ -76,10 +76,10 @@ namespace sfg
 		sh_desc.size			 = static_cast<u32>(sizeof(vec4f_t)) * sh_count;
 		sh_desc.structure_size	 = static_cast<u32>(sizeof(vec4f_t));
 		sh_desc.structure_count	 = sh_count;
-		sh_desc.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only | resource_flags::rf_gpu_write;
+		sh_desc.flags			 = resource_flags_e::rf_storage_buffer | resource_flags_e::rf_gpu_only | resource_flags_e::rf_gpu_write;
 		sh_desc.set_name("world_reflection_diffuse_sh");
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		_diffuse_sh_buffer			 = backend.create_resource(sh_desc);
 		_diffuse_sh_buffer_index	 = backend.get_resource_gpu_index(_diffuse_sh_buffer);
@@ -93,13 +93,13 @@ namespace sfg
 			SFG_ASSERT(frame.semaphore.is_null());
 
 			frame.cmd_graphics = backend.create_command_buffer({
-				.type			= command_type::graphics,
+				.type			= command_type_e::graphics,
 				.debug_name		= "world_reflection_gfx",
 				.record_timings = config.record_timings,
 			});
 
 			frame.cmd_compute = backend.create_command_buffer({
-				.type			= command_type::compute,
+				.type			= command_type_e::compute,
 				.debug_name		= "world_reflection_cmp",
 				.record_timings = config.record_timings,
 			});
@@ -113,7 +113,7 @@ namespace sfg
 	{
 		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		if (!_diffuse_sh_buffer.is_null())
 			backend.destroy_resource(_diffuse_sh_buffer);
@@ -214,16 +214,16 @@ namespace sfg
 		radiance_desc.texture_format = format_e::r16g16b16a16_sfloat;
 		radiance_desc.initial_states = resource_state_common;
 		radiance_desc.size			 = texture_size;
-		radiance_desc.flags			 = texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d | texture_flags::tf_cubemap;
+		radiance_desc.flags			 = texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_is_2d | texture_flags_e::tf_cubemap;
 		radiance_desc.view_count	 = static_cast<u8>(STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT + 1);
 		radiance_desc.array_length	 = STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT;
 		radiance_desc.mip_levels	 = specular_mip_count;
 
 		for (u8 face = 0; face < STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT; ++face)
-			radiance_desc.views[face] = {.type = view_type::render_target, .base_arr_level = face, .level_count = 1};
+			radiance_desc.views[face] = {.type = view_type_e::render_target, .base_arr_level = face, .level_count = 1};
 
 		radiance_desc.views[STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT] = {
-			.type			= view_type::sampled,
+			.type			= view_type_e::sampled,
 			.base_arr_level = 0,
 			.level_count	= STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT,
 			.mip_count		= 0,
@@ -235,12 +235,12 @@ namespace sfg
 		specular_desc.texture_format = format_e::r16g16b16a16_sfloat;
 		specular_desc.initial_states = resource_state_common;
 		specular_desc.size			 = texture_size;
-		specular_desc.flags			 = texture_flags::tf_sampled | texture_flags::tf_gpu_write | texture_flags::tf_is_2d | texture_flags::tf_cubemap;
+		specular_desc.flags			 = texture_flags_e::tf_sampled | texture_flags_e::tf_gpu_write | texture_flags_e::tf_is_2d | texture_flags_e::tf_cubemap;
 		specular_desc.view_count	 = static_cast<u8>(specular_mip_count + 1);
 		specular_desc.mip_levels	 = specular_mip_count;
 		specular_desc.array_length	 = STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT;
 		specular_desc.views[0]		 = {
-			.type			= view_type::sampled,
+			.type			= view_type_e::sampled,
 			.base_arr_level = 0,
 			.level_count	= STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT,
 			.mip_count		= 0,
@@ -250,7 +250,7 @@ namespace sfg
 		for (u8 mip = 0; mip < specular_mip_count; ++mip)
 		{
 			specular_desc.views[mip + 1] = {
-				.type			= view_type::gpu_write,
+				.type			= view_type_e::gpu_write,
 				.base_arr_level = 0,
 				.level_count	= STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT,
 				.base_mip_level = mip,
@@ -265,15 +265,15 @@ namespace sfg
 		depth_desc.depth_stencil_format = format_e::d32_sfloat;
 		depth_desc.initial_states		= resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource;
 		depth_desc.size					= texture_size;
-		depth_desc.flags				= texture_flags::tf_depth_texture | texture_flags::tf_typeless | texture_flags::tf_is_2d | texture_flags::tf_sampled;
+		depth_desc.flags				= texture_flags_e::tf_depth_texture | texture_flags_e::tf_typeless | texture_flags_e::tf_is_2d | texture_flags_e::tf_sampled;
 		depth_desc.view_count			= 3;
-		depth_desc.views[0]				= {.type = view_type::depth_stencil};
-		depth_desc.views[1]				= {.type = view_type::depth_stencil, .read_only = 1};
-		depth_desc.views[2]				= {.type = view_type::sampled};
+		depth_desc.views[0]				= {.type = view_type_e::depth_stencil};
+		depth_desc.views[1]				= {.type = view_type_e::depth_stencil, .read_only = 1};
+		depth_desc.views[2]				= {.type = view_type_e::sampled};
 		depth_desc.clear_values[0]		= 0.0f;
 		depth_desc.set_name("world_reflection_probe_depth");
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		allocation->radiance_texture = backend.create_texture(radiance_desc);
 

@@ -32,7 +32,7 @@ namespace sfg
 {
 	namespace
 	{
-		void add_section_header(ui::ui_context& ui, ui::widget_id_t parent, const char* title)
+		void add_section_header(ui::ui_context_t& ui, ui::widget_id_t parent, const char* title)
 		{
 			ui::layout_tree_t&	  tree	= ui.get_tree();
 			ui::paint_layer_t&	  paint = ui.get_paint();
@@ -41,7 +41,7 @@ namespace sfg
 			const ui::widget_id_t header = ui.allocate_widget();
 			ui.set_widget_debug_name(header, "transform_tools_section");
 			tree.attach(parent, header);
-			tree.draw_order(header) = tree.draw_order_const(parent) + 1;
+			tree.draw_order(header) = tree.draw_order(parent) + 1;
 
 			ui::layout_in_t& header_in = tree.in(header);
 			header_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
@@ -60,7 +60,7 @@ namespace sfg
 			const ui::widget_id_t label = ui.allocate_widget();
 			ui.set_widget_debug_name(label, "transform_tools_section_label");
 			tree.attach(header, label);
-			tree.draw_order(label) = tree.draw_order_const(header) + 1;
+			tree.draw_order(label) = tree.draw_order(header) + 1;
 
 			ui::layout_in_t& label_in = tree.in(label);
 			label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
@@ -100,7 +100,7 @@ namespace sfg
 		}
 	}
 
-	void editor_popup_transform_tools_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_popup_transform_tools_config_t& config)
+	void editor_popup_transform_tools_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_popup_transform_tools_config_t& config)
 	{
 		SFG_ASSERT(config.state != nullptr);
 

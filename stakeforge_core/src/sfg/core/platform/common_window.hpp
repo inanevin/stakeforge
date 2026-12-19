@@ -80,9 +80,9 @@ namespace sfg
 	/// <summary>
 	/// [Engine Internal] Bit flags attached to <see cref="window_event_t::flags"/>.
 	/// </summary>
-	enum window_event_flags
+	enum class window_event_flags_e : u8
 	{
-		wef_high_freq = 1 << 0,
+		high_freq = 1 << 0,
 	};
 
 	/// <summary>
@@ -129,8 +129,8 @@ namespace sfg
 	/// </summary>
 	struct window_event_t
 	{
-		vec2i16_t				value = vec2i16_t::zero;
-		u16						button;
+		vec2i16_t				value	 = vec2i16_t::zero;
+		u16						button	 = 0;
 		window_event_type_e		type	 = window_event_type_e::key;
 		window_event_sub_type_e sub_type = window_event_sub_type_e::press;
 		bitmask_t<u8>			flags	 = 0;

@@ -223,7 +223,7 @@ namespace sfg
 			entity_id_t entity = NULL_ENTITY_ID;
 			entity			   = world.create_entity(header.name.c_str(), generate_new_guids ? NULL_ENTITY_GUID : header.guid);
 
-			component_guid_t& guid = guid_table.get_as<component_guid_t>(entity);
+			const component_guid_t& guid = guid_table.get_as_const<component_guid_t>(entity);
 			read_entities.push_back({.header = header, .new_guid = guid.guid, .entity = entity});
 		}
 
@@ -355,12 +355,12 @@ namespace sfg
 				if (!component_table.has(written_entity.entity))
 					continue;
 
-				ostream_t component_stream = {};
-				void*	  component		   = component_table.get(written_entity.entity);
+				ostream_t	component_stream = {};
+				const void* component		 = component_table.get(written_entity.entity);
 
 				if (component != nullptr)
 				{
-					const bool serialized = reflection_registry_t::get().type_to_stream(component_type_id, component, nullptr, component_stream);
+					const bool serialized = reflection_registry_t::get().type_to_stream(component_type_id, const_cast<void*>(component), nullptr, component_stream);
 					SFG_ASSERT(serialized);
 				}
 
@@ -422,7 +422,7 @@ namespace sfg
 				else
 					entity = world.create_entity(header.name.c_str(), header.guid);
 
-				component_guid_t& guid = guid_table.get_as<component_guid_t>(entity);
+				const component_guid_t& guid = guid_table.get_as_const<component_guid_t>(entity);
 				load.entities.push_back(entity);
 				read_entities.push_back({.header = header, .new_guid = guid.guid, .entity = entity});
 			}
@@ -555,8 +555,8 @@ namespace sfg
 				const u32						 id		= static_cast<u32>(read_entities.size());
 				const world_cook_entity_header_t header = entity_json.get<world_cook_entity_header_t>();
 
-				entity_id_t		  entity = world.create_entity(header.name.c_str(), id < reserved_guids.size() ? reserved_guids[id] : NULL_ENTITY_GUID);
-				component_guid_t& guid	 = guid_table.get_as<component_guid_t>(entity);
+				entity_id_t				entity = world.create_entity(header.name.c_str(), id < reserved_guids.size() ? reserved_guids[id] : NULL_ENTITY_GUID);
+				const component_guid_t& guid   = guid_table.get_as_const<component_guid_t>(entity);
 				load.entities.push_back(entity);
 				read_entities.push_back({.header = header, .new_guid = guid.guid, .entity = entity});
 			}
@@ -649,11 +649,11 @@ namespace sfg
 			ref.is_root						  = current == entity;
 			ref.prefab						  = prefab_handle;
 
-			const component_hierarchy_t& hierarchy = hierarchy_table.get_as<component_hierarchy_t>(current);
+			const component_hierarchy_t& hierarchy = hierarchy_table.get_as_const<component_hierarchy_t>(current);
 
 			for (entity_id_t child = hierarchy.first_child; child != NULL_ENTITY_ID;)
 			{
-				const component_hierarchy_t& child_hierarchy = hierarchy_table.get_as<component_hierarchy_t>(child);
+				const component_hierarchy_t& child_hierarchy = hierarchy_table.get_as_const<component_hierarchy_t>(child);
 				const entity_id_t			 next_child		 = child_hierarchy.next_sibling;
 				self(self, child);
 				child = next_child;
@@ -672,11 +672,11 @@ namespace sfg
 			if (prefab_table.has(current))
 				prefab_table.remove(current);
 
-			const component_hierarchy_t& hierarchy = hierarchy_table.get_as<component_hierarchy_t>(current);
+			const component_hierarchy_t& hierarchy = hierarchy_table.get_as_const<component_hierarchy_t>(current);
 
 			for (entity_id_t child = hierarchy.first_child; child != NULL_ENTITY_ID;)
 			{
-				const component_hierarchy_t& child_hierarchy = hierarchy_table.get_as<component_hierarchy_t>(child);
+				const component_hierarchy_t& child_hierarchy = hierarchy_table.get_as_const<component_hierarchy_t>(child);
 				const entity_id_t			 next_child		 = child_hierarchy.next_sibling;
 				self(self, child);
 				child = next_child;
@@ -786,11 +786,11 @@ namespace sfg
 						continue;
 
 					nlohmann::json component_data = nlohmann::json::object();
-					void*		   component	  = component_table.get(written_entity.entity);
+					const void*	   component	  = component_table.get(written_entity.entity);
 
 					if (component != nullptr)
 					{
-						const bool serialized = reflection_registry_t::get().type_to_json(component_type_id, component, nullptr, component_data);
+						const bool serialized = reflection_registry_t::get().type_to_json(component_type_id, const_cast<void*>(component), nullptr, component_data);
 
 						if (!serialized)
 							return false;
@@ -885,11 +885,11 @@ namespace sfg
 						continue;
 
 					nlohmann::json component_data = nlohmann::json::object();
-					void*		   component	  = component_table.get(written_entity.entity);
+					const void*	   component	  = component_table.get(written_entity.entity);
 
 					if (component != nullptr)
 					{
-						const bool serialized = reflection_registry_t::get().type_to_json(component_type_id, component, nullptr, component_data);
+						const bool serialized = reflection_registry_t::get().type_to_json(component_type_id, const_cast<void*>(component), nullptr, component_data);
 
 						if (!serialized)
 							return false;

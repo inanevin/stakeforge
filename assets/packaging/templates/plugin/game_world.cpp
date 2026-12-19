@@ -62,11 +62,11 @@ namespace game
 	{
 	}
 
-	void game_world_t::key_event(sfg::world_t& world, sfg::input_code key, u16 scan_code, sfg::input_action action)
+	void game_world_t::key_event(sfg::world_t& world, sfg::input_code_e key, u16 scan_code, sfg::input_action_e action)
 	{
 	}
 
-	void game_world_t::mouse_button_event(sfg::world_t& world, sfg::input_code button, sfg::input_action action, f32 position_x, f32 position_y)
+	void game_world_t::mouse_button_event(sfg::world_t& world, sfg::input_code_e button, sfg::input_action_e action, f32 position_x, f32 position_y)
 	{
 	}
 

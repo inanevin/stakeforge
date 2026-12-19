@@ -31,7 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	bool skeleton_cooker::cook_from_def(const skeleton_def_t& def, resource_header_t& out_header, ostream_t& stream)
+	bool skeleton_cooker_t::cook_from_def(const skeleton_def_t& def, resource_header_t& out_header, ostream_t& stream)
 	{
 		if (!def.is_evaluation_order_valid())
 		{

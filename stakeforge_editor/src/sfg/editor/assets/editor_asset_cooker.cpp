@@ -165,7 +165,7 @@ namespace sfg
 				reflection_registry_t::get().type_from_json(type_id_t<shader_cook_config_t>::value, &config, nullptr, parsed);
 		}
 
-		return shader_cooker::collect_source_tick(config, source_full_path);
+		return shader_cooker_t::collect_source_tick(config, source_full_path);
 	}
 
 	bool editor_asset_cooker_t::cook_to_cache(editor_asset_cook_fn cook_fn, const editor_asset_cook_context_t& context, u64 fingerprint, const char* cache_dir, const char* cache_path)
@@ -211,7 +211,7 @@ namespace sfg
 		if (!deserialize_optional_reflected_json(context.cook_options, config, context.asset_guid, "audio cook options"))
 			return false;
 
-		if (!audio_cooker::cook_from_file(config, context.source_full_path, out_header, out_payload))
+		if (!audio_cooker_t::cook_from_file(config, context.source_full_path, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook audio asset {0}", context.asset_guid);
 			return false;
@@ -225,7 +225,7 @@ namespace sfg
 		if (context.source_full_path == nullptr || context.source_full_path[0] == '\0')
 			return false;
 
-		if (!font_cooker::cook_from_file({}, context.source_full_path, out_header, out_payload))
+		if (!font_cooker_t::cook_from_file({}, context.source_full_path, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook font asset {0}", context.asset_guid);
 			return false;
@@ -254,7 +254,7 @@ namespace sfg
 
 		mesh_def_t def = {};
 
-		if (!mesh_cooker::deserialize_raw_blob(stream, def))
+		if (!mesh_cooker_t::deserialize_raw_blob(stream, def))
 		{
 			SFG_ERR("failed to deserialize mesh raw blob for asset {0}: {1}", context.asset_guid, context.source_full_path);
 			return false;
@@ -272,7 +272,7 @@ namespace sfg
 				mesh_util_t::optimize(primitive);
 		}
 
-		if (!mesh_cooker::cook_from_def(def, out_header, out_payload))
+		if (!mesh_cooker_t::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook mesh asset {0}", context.asset_guid);
 			return false;
@@ -288,7 +288,7 @@ namespace sfg
 		if (!deserialize_required_reflected_json(context.embedded_source, def, context.asset_guid, "skeleton definition"))
 			return false;
 
-		if (!skeleton_cooker::cook_from_def(def, out_header, out_payload))
+		if (!skeleton_cooker_t::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook skeleton asset {0}", context.asset_guid);
 			return false;
@@ -317,7 +317,7 @@ namespace sfg
 
 		animation_def_t def = {};
 
-		if (!animation_cooker::deserialize_raw_blob(stream, def))
+		if (!animation_cooker_t::deserialize_raw_blob(stream, def))
 		{
 			SFG_ERR("failed to deserialize animation raw blob for asset {0}: {1}", context.asset_guid, context.source_full_path);
 			return false;
@@ -356,7 +356,7 @@ namespace sfg
 			}
 		}
 
-		if (!animation_cooker::cook_from_def(def, out_header, out_payload))
+		if (!animation_cooker_t::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook animation asset {0}", context.asset_guid);
 			return false;
@@ -393,7 +393,7 @@ namespace sfg
 			return false;
 		}
 
-		if (!material_cooker::cook_from_def(def, out_header, out_payload))
+		if (!material_cooker_t::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook material asset {0}", context.asset_guid);
 			return false;
@@ -414,7 +414,7 @@ namespace sfg
 
 		shader_data_definition_t definition = {};
 
-		if (!shader_cooker::cook_from_file(config, context.source_full_path, out_header, out_payload, definition))
+		if (!shader_cooker_t::cook_from_file(config, context.source_full_path, out_header, out_payload, definition))
 		{
 			SFG_ERR("failed to cook shader asset {0}", context.asset_guid);
 			return false;
@@ -433,7 +433,7 @@ namespace sfg
 		if (!deserialize_optional_reflected_json(context.cook_options, config, context.asset_guid, "texture cook options"))
 			return false;
 
-		if (!texture_cooker::cook_from_file(config, context.source_full_path, out_header, out_payload))
+		if (!texture_cooker_t::cook_from_file(config, context.source_full_path, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook texture asset {0}", context.asset_guid);
 			return false;
@@ -449,7 +449,7 @@ namespace sfg
 		if (!deserialize_required_reflected_json(context.embedded_source, desc, context.asset_guid, "texture sampler description"))
 			return false;
 
-		if (!texture_sampler_cooker::cook_from_desc(desc, out_header, out_payload))
+		if (!texture_sampler_cooker_t::cook_from_desc(desc, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook texture sampler asset {0}", context.asset_guid);
 			return false;
@@ -465,7 +465,7 @@ namespace sfg
 		if (!deserialize_required_reflected_json(context.embedded_source, def, context.asset_guid, "physical material definition"))
 			return false;
 
-		if (!physical_material_cooker::cook_from_def(def, out_header, out_payload))
+		if (!physical_material_cooker_t::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook physical material asset {0}", context.asset_guid);
 			return false;
@@ -499,7 +499,7 @@ namespace sfg
 		if (!deserialize_required_reflected_json(context.embedded_source, def, context.asset_guid, "animation library definition"))
 			return false;
 
-		if (!animation_library_cooker::cook_from_def(def, out_header, out_payload))
+		if (!animation_library_cooker_t::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook animation library asset {0}", context.asset_guid);
 			return false;
@@ -518,7 +518,7 @@ namespace sfg
 		if (!deserialize_optional_reflected_json(context.cook_options, config, context.asset_guid, "cubemap cook options"))
 			return false;
 
-		if (!cubemap_cooker::cook_from_file(config, context.source_full_path, out_header, out_payload))
+		if (!cubemap_cooker_t::cook_from_file(config, context.source_full_path, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook cubemap asset {0}", context.asset_guid);
 			return false;
@@ -547,13 +547,13 @@ namespace sfg
 
 		physics_collision_mesh_def_t def = {};
 
-		if (!physics_collision_mesh_cooker::deserialize_raw_blob(stream, def))
+		if (!physics_collision_mesh_cooker_t::deserialize_raw_blob(stream, def))
 		{
 			SFG_ERR("failed to deserialize collision mesh raw blob for asset {0}: {1}", context.asset_guid, context.source_full_path);
 			return false;
 		}
 
-		if (!physics_collision_mesh_cooker::cook_from_def(def, out_header, out_payload))
+		if (!physics_collision_mesh_cooker_t::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook physics collision mesh asset {0}", context.asset_guid);
 			return false;
@@ -569,7 +569,7 @@ namespace sfg
 		if (!deserialize_required_reflected_json(context.embedded_source, def, context.asset_guid, "curve definition"))
 			return false;
 
-		if (!curve_cooker::cook_from_def(def, out_header, out_payload))
+		if (!curve_cooker_t::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook curve asset {0}", context.asset_guid);
 			return false;
@@ -585,7 +585,7 @@ namespace sfg
 		if (!deserialize_required_reflected_json(context.embedded_source, def, context.asset_guid, "ragdoll definition"))
 			return false;
 
-		if (!ragdoll_cooker::cook_from_def(def, out_header, out_payload))
+		if (!ragdoll_cooker_t::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook ragdoll asset {0}", context.asset_guid);
 			return false;
@@ -631,7 +631,7 @@ namespace sfg
 			}
 		}
 
-		if (!data_table_cooker::cook_from_def(def, out_header, out_payload))
+		if (!data_table_cooker_t::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook data table asset {0}", context.asset_guid);
 			return false;
@@ -668,7 +668,7 @@ namespace sfg
 			return false;
 		}
 
-		if (!widget_cooker::cook_from_def(def, out_header, out_payload))
+		if (!widget_cooker_t::cook_from_def(def, out_header, out_payload))
 		{
 			SFG_ERR("failed to cook widget asset {0}", context.asset_guid);
 			return false;

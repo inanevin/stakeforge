@@ -145,7 +145,7 @@ namespace sfg
 
 		bool is_snapping_active(const editor_world_edit_context_t& context)
 		{
-			const bool ctrl_pressed		= process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+			const bool ctrl_pressed		= process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 			const bool snapping_default = context.get_transform_snapping() == editor_transform_snapping_e::default_;
 			return ctrl_pressed ? !snapping_default : snapping_default;
 		}
@@ -1127,8 +1127,8 @@ namespace sfg
 		const bool							snapping	 = is_snapping_active(*_context);
 		const f32							snap_linear	 = snapping ? settings.snap_translate : 0.0f;
 		const f32							snap_angle	 = snapping ? settings.snap_rotate : 0.0f;
-		const bool							alt_pressed	 = process::is_key_down(static_cast<u16>(input_code::key_lalt)) || process::is_key_down(static_cast<u16>(input_code::key_ralt));
-		const bool							shift_active = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift));
+		const bool							alt_pressed	 = process_t::is_key_down(input_code_e::key_lalt) || process_t::is_key_down(input_code_e::key_ralt);
+		const bool							shift_active = process_t::is_key_down(input_code_e::key_lshift) || process_t::is_key_down(input_code_e::key_rshift);
 
 		if (_active_handle.drag_mode == drag_mode_e::free_point && _active_handle.kind == handle_kind_e::line_point)
 		{

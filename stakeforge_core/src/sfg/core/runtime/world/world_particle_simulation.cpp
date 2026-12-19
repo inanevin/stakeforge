@@ -108,7 +108,7 @@ namespace sfg
 		const ecs_component_table_t&	system_table = _world->get_component_table<component_system_particle_emitter_t>();
 		const ecs_component_table_ref_t refs[]		 = {emitter_table.ref(), transform_table.ref(), system_table.ref()};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
 			const component_particle_emitter_t&	 emitter   = row.get<component_particle_emitter_t>();
 			const component_system_transform_t&	 transform = row.get<component_system_transform_t>();
@@ -214,7 +214,7 @@ namespace sfg
 		const ecs_component_table_t&	system_table = _world->get_component_table<component_system_particle_emitter_t>();
 		const ecs_component_table_ref_t refs[]		 = {emitter_table.ref(), transform_table.ref(), system_table.ref()};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
 			const component_particle_emitter_t&	 emitter   = row.get<component_particle_emitter_t>();
 			const component_system_transform_t&	 transform = row.get<component_system_transform_t>();
@@ -301,7 +301,7 @@ namespace sfg
 		const ecs_component_table_t&	system_table = _world->get_component_table<component_system_particle_emitter_t>();
 		const ecs_component_table_ref_t refs[]		 = {emitter_table.ref(), transform_table.ref(), system_table.ref()};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
 			const component_particle_emitter_t&	 emitter   = row.get<component_particle_emitter_t>();
 			const component_system_transform_t&	 transform = row.get<component_system_transform_t>();
@@ -418,12 +418,12 @@ namespace sfg
 
 			const vec3f_t local_position = random_spawn_position(random_state, emitter);
 			const vec3f_t local_velocity = {
-				random_t::random_range(random_state, emitter.velocity_min.x, emitter.velocity_max.x),
-				random_t::random_range(random_state, emitter.velocity_min.y, emitter.velocity_max.y),
-				random_t::random_range(random_state, emitter.velocity_min.z, emitter.velocity_max.z),
+				random::random_range(random_state, emitter.velocity_min.x, emitter.velocity_max.x),
+				random::random_range(random_state, emitter.velocity_min.y, emitter.velocity_max.y),
+				random::random_range(random_state, emitter.velocity_min.z, emitter.velocity_max.z),
 			};
 
-			const f32 color_alpha = random_t::random_01(random_state);
+			const f32 color_alpha = random::random_01(random_state);
 
 			const particle_state_t particle{
 				.start_color	   = color_utils_t::lerp(emitter.start_color_min, emitter.start_color_max, color_alpha),
@@ -431,10 +431,10 @@ namespace sfg
 				.previous_position = emitter.simulation_space == particle_simulation_space_e::world ? transform.abs_mat * local_position : local_position,
 				.velocity		   = emitter.simulation_space == particle_simulation_space_e::world ? transform.abs_rot * local_velocity : local_velocity,
 				.age			   = 0.0f,
-				.lifetime		   = math::max(random_t::random_range(random_state, emitter.lifetime_min, emitter.lifetime_max), 0.001f),
-				.start_size		   = math::max(random_t::random_range(random_state, emitter.start_size_min, emitter.start_size_max), 0.0f),
-				.rotation		   = random_t::random_range(random_state, emitter.start_rotation_min, emitter.start_rotation_max),
-				.angular_velocity  = random_t::random_range(random_state, emitter.angular_velocity_min, emitter.angular_velocity_max),
+				.lifetime		   = math::max(random::random_range(random_state, emitter.lifetime_min, emitter.lifetime_max), 0.001f),
+				.start_size		   = math::max(random::random_range(random_state, emitter.start_size_min, emitter.start_size_max), 0.0f),
+				.rotation		   = random::random_range(random_state, emitter.start_rotation_min, emitter.start_rotation_max),
+				.angular_velocity  = random::random_range(random_state, emitter.angular_velocity_min, emitter.angular_velocity_max),
 				.random			   = random_state,
 			};
 
@@ -547,9 +547,9 @@ namespace sfg
 			return vec3f_t::zero;
 		case particle_spawn_shape_e::box:
 			return {
-				random_t::random_range(random_state, -emitter.box_half_extents.x, emitter.box_half_extents.x),
-				random_t::random_range(random_state, -emitter.box_half_extents.y, emitter.box_half_extents.y),
-				random_t::random_range(random_state, -emitter.box_half_extents.z, emitter.box_half_extents.z),
+				random::random_range(random_state, -emitter.box_half_extents.x, emitter.box_half_extents.x),
+				random::random_range(random_state, -emitter.box_half_extents.y, emitter.box_half_extents.y),
+				random::random_range(random_state, -emitter.box_half_extents.z, emitter.box_half_extents.z),
 			};
 		case particle_spawn_shape_e::sphere: {
 			vec3f_t point = vec3f_t::zero;
@@ -557,9 +557,9 @@ namespace sfg
 			for (u32 attempt = 0; attempt < 8; ++attempt)
 			{
 				point = {
-					random_t::random_range(random_state, -1.0f, 1.0f),
-					random_t::random_range(random_state, -1.0f, 1.0f),
-					random_t::random_range(random_state, -1.0f, 1.0f),
+					random::random_range(random_state, -1.0f, 1.0f),
+					random::random_range(random_state, -1.0f, 1.0f),
+					random::random_range(random_state, -1.0f, 1.0f),
 				};
 
 				if (point.magnitude_sqr() <= 1.0f)
@@ -570,9 +570,9 @@ namespace sfg
 		}
 
 		case particle_spawn_shape_e::cone: {
-			const f32 distance = emitter.cone_length * random_t::random_01(random_state);
-			const f32 radius   = math::tan(math::degrees_to_radians(emitter.cone_angle_degrees)) * distance * math::sqrt(random_t::random_01(random_state));
-			const f32 angle	   = random_t::random_01(random_state) * MATH_PI * 2.0f;
+			const f32 distance = emitter.cone_length * random::random_01(random_state);
+			const f32 radius   = math::tan(math::degrees_to_radians(emitter.cone_angle_degrees)) * distance * math::sqrt(random::random_01(random_state));
+			const f32 angle	   = random::random_01(random_state) * MATH_PI * 2.0f;
 			return {math::cos(angle) * radius, math::sin(angle) * radius, -distance};
 		}
 		}

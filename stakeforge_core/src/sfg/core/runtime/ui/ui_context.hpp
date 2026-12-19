@@ -35,15 +35,15 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 
 	/// <summary>Per-widget callback invoked before layout solving each frame.</summary>
-	using ui_pre_layout_tick_fn = void (*)(ui_context& ui, widget_id_t id, f32 dt_seconds, void* user_data);
+	using ui_pre_layout_tick_fn = void (*)(ui_context_t& ui, widget_id_t id, f32 dt_seconds, void* user_data);
 
 	/// <summary>Per-widget callback invoked after layout solving and before painting each frame.</summary>
-	using ui_post_layout_tick_fn = void (*)(ui_context& ui, widget_id_t id, f32 dt_seconds, void* user_data);
+	using ui_post_layout_tick_fn = void (*)(ui_context_t& ui, widget_id_t id, f32 dt_seconds, void* user_data);
 
-	/// <summary>Startup budgets, input timing settings, scaling, and render-snapshot configuration for <see cref="ui_context"/>.</summary>
+	/// <summary>Startup budgets, input timing settings, scaling, and render-snapshot configuration for <see cref="ui_context_t"/>.</summary>
 	struct ui_config_t
 	{
 		vg_canvas_config_t canvas					 = {};
@@ -58,7 +58,7 @@ namespace sfg::ui
 		bool			   render_snapshots_enabled	 = true;
 	};
 
-	/// <summary>[Engine Internal] Non-owning string slice pointing into <see cref="ui_context"/>'s internal text pool.</summary>
+	/// <summary>[Engine Internal] Non-owning string slice pointing into <see cref="ui_context_t"/>'s internal text pool.</summary>
 	struct widget_text_ref_t
 	{
 		const char* ptr = nullptr;
@@ -76,13 +76,13 @@ namespace sfg::ui
 	/// <summary>
 	/// Retained-mode UI scene container coordinating a <see cref="layout_tree_t"/>, <see cref="input_router_t"/>, <see cref="paint_layer_t"/>, <see cref="vg_canvas_t"/>, widget text/identity maps, and triple-buffered render snapshots.
 	/// </summary>
-	class SFG_API ui_context final
+	class SFG_API ui_context_t final
 	{
 	public:
-		ui_context()							 = default;
-		~ui_context()							 = default;
-		ui_context(const ui_context&)			 = delete;
-		ui_context& operator=(const ui_context&) = delete;
+		ui_context_t() = default;
+		~ui_context_t();
+		ui_context_t(const ui_context_t&)			 = delete;
+		ui_context_t& operator=(const ui_context_t&) = delete;
 
 		// -----------------------------------------------------------------------------
 		// lifetime
@@ -359,6 +359,7 @@ namespace sfg::ui
 		resource_handle_t						   _debug_font			   = NULL_RESOURCE_HANDLE;
 		u32										   _pipeline_variant_flags = 0;
 		bool									   _debug_draw			   = false;
+		bool									   _is_init				   = false;
 		fixed_vector_t<pre_layout_tick_def_t>	   _pre_layout_tick_defs;
 		fixed_vector_t<post_layout_tick_def_t>	   _post_layout_tick_defs;
 	};

@@ -84,7 +84,7 @@ namespace sfg
 			return false;
 		}
 
-		if (!serializer_t::write_to_file(string_view_t(data.data(), data.size()), settings.c_str()))
+		if (!serializer_t::write_to_file(settings.c_str(), string_view_t(data.data(), data.size())))
 		{
 			SFG_ERR("failed to write editor settings {0}", settings);
 			return false;

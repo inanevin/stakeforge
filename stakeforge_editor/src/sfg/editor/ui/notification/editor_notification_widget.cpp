@@ -72,7 +72,7 @@ namespace sfg
 			}
 		}
 
-		ui::widget_id_t make_card_root(ui::ui_context& ui, ui::widget_id_t parent, const char* debug_name, const vec4f_t& accent_color, ui::widget_id_t& out_row, f32 height_multiplier = CARD_HEIGHT_MULTIPLIER)
+		ui::widget_id_t make_card_root(ui::ui_context_t& ui, ui::widget_id_t parent, const char* debug_name, const vec4f_t& accent_color, ui::widget_id_t& out_row, f32 height_multiplier = CARD_HEIGHT_MULTIPLIER)
 		{
 			const editor_theme_t& theme = editor_theme_t::get();
 			ui::layout_tree_t&	  tree	= ui.get_tree();
@@ -103,7 +103,7 @@ namespace sfg
 			card_rect.aa_thickness		  = theme.aa_thickness;
 			paint.set_rect(root, card_rect);
 
-			const u32 content_draw_order = tree.draw_order_const(root) + 1;
+			const u32 content_draw_order = tree.draw_order(root) + 1;
 
 			const ui::widget_id_t accent = ui.allocate_widget();
 			ui.set_widget_debug_name(accent, "notification_accent");
@@ -141,7 +141,7 @@ namespace sfg
 			return root;
 		}
 
-		ui::widget_id_t make_card_label(ui::ui_context& ui, ui::widget_id_t row, const char* debug_name, const char* text)
+		ui::widget_id_t make_card_label(ui::ui_context_t& ui, ui::widget_id_t row, const char* debug_name, const char* text)
 		{
 			const editor_theme_t& theme = editor_theme_t::get();
 			ui::layout_tree_t&	  tree	= ui.get_tree();
@@ -175,7 +175,7 @@ namespace sfg
 			return label;
 		}
 
-		void update_card_label_text(ui::ui_context& ui, ui::widget_id_t label, const char* text)
+		void update_card_label_text(ui::ui_context_t& ui, ui::widget_id_t label, const char* text)
 		{
 			const editor_theme_t& theme = editor_theme_t::get();
 
@@ -201,7 +201,7 @@ namespace sfg
 		_show_close_button	= desc.show_close_button;
 	}
 
-	void editor_notification_log_widget_t::init(ui::ui_context& ui, ui::widget_id_t parent, editor_notification_handle_t handle)
+	void editor_notification_log_widget_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, editor_notification_handle_t handle)
 	{
 		_ui		= &ui;
 		_handle = handle;
@@ -329,7 +329,7 @@ namespace sfg
 		_show_close_button = desc.show_close_button;
 	}
 
-	void editor_notification_work_widget_t::init(ui::ui_context& ui, ui::widget_id_t parent, editor_notification_handle_t handle)
+	void editor_notification_work_widget_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, editor_notification_handle_t handle)
 	{
 		_ui		= &ui;
 		_handle = handle;

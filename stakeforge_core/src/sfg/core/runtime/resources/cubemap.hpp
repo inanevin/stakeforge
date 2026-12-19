@@ -38,6 +38,8 @@ namespace sfg
 	class SFG_API cubemap_loader_t final
 	{
 	public:
+		cubemap_loader_t() = delete;
+
 		static inline constexpr u32 WIRE_MAGIC		 = make_resource_wire_magic('C', 'U', 'B', 'E');
 		static inline constexpr u32 WIRE_VERSION	 = 0;
 		static inline constexpr u8	FACE_COUNT		 = 6;

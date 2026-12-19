@@ -28,7 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 }
 
 namespace sfg
@@ -47,17 +47,17 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		void open(ui::ui_context& ui, const char* version, const char* build);
+		void open(ui::ui_context_t& ui, const char* version, const char* build);
 		void close();
 
 	private:
-		static void init_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
+		static void init_content(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
 		static void uninit_content(void* user_data);
 
 	private:
-		ui::ui_context* _ui		 = nullptr;
-		const char*		_version = nullptr;
-		const char*		_build	 = nullptr;
-		ui::widget_id_t _root	 = NULL_WIDGET;
+		ui::ui_context_t* _ui	   = nullptr;
+		const char*		  _version = nullptr;
+		const char*		  _build   = nullptr;
+		ui::widget_id_t	  _root	   = NULL_WIDGET;
 	};
 }

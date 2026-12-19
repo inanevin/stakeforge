@@ -288,7 +288,7 @@ namespace sfg
 		return data;
 	}
 
-	void image_util_t::generate_mips(texture_buffer_t* out_buffers, u8 target_levels, mip_gen_filter filter, u8 channels, bool is_linear, bool premultiplied_alpha)
+	void image_util_t::generate_mips(texture_buffer_t* out_buffers, u8 target_levels, mip_gen_filter_e filter, u8 channels, bool is_linear, bool premultiplied_alpha)
 	{
 		const texture_buffer_t& buf			= out_buffers[0];
 		u8*						last_pixels = buf.pixels;
@@ -505,8 +505,7 @@ namespace sfg
 
 	void image_util_t::free(void* data)
 	{
-		SFG_MEMTRACE_DEALLOC(data);
-		::STBI_FREE(data);
+		SFG_FREE(data);
 	}
 
 }

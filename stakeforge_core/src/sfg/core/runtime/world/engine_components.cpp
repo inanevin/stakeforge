@@ -37,9 +37,6 @@ namespace sfg
 {
 	engine_component_reflection_t g_reflect_engine_component = {};
 
-	SFG_DEFINE_TYPE_ID(debug_widgets_enum);
-	SFG_DEFINE_TYPE_ID(debug_widgets_enum2);
-
 	namespace
 	{
 		u32 get_entity_tag_bitmask_option_count(void* user_data)
@@ -2835,7 +2832,7 @@ namespace sfg
 							.clamp_granularity = 1.0f,
 							.type			   = reflected_value_type_e::u32,
 						},
-						{.name = "enabled", .display_name = "Enabled", .tooltip = "Enables SSAO for cameras using this post-process component.", .offset = offsetof(post_process_ssao_t, enabled), .size = sizeof(u8), .type = reflected_value_type_e::boolean},
+						{.name = "enabled", .display_name = "Enabled", .tooltip = "Enables SSAO for cameras using this post-process component.", .offset = offsetof(post_process_ssao_t, enabled), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
 					},
 				.type_id   = type_id_t<post_process_ssao_t>::value,
 				.size	   = sizeof(post_process_ssao_t),
@@ -2866,7 +2863,7 @@ namespace sfg
 							.clamp_granularity = 0.0001f,
 							.type			   = reflected_value_type_e::f32,
 						},
-						{.name = "enabled", .display_name = "Enabled", .tooltip = "Enables bloom for cameras using this post-process component.", .offset = offsetof(post_process_bloom_t, enabled), .size = sizeof(u8), .type = reflected_value_type_e::boolean},
+						{.name = "enabled", .display_name = "Enabled", .tooltip = "Enables bloom for cameras using this post-process component.", .offset = offsetof(post_process_bloom_t, enabled), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
 					},
 				.type_id   = type_id_t<post_process_bloom_t>::value,
 				.size	   = sizeof(post_process_bloom_t),
@@ -4554,274 +4551,6 @@ namespace sfg
 			});
 		}
 
-		void register_debug_widgets_enum_reflection(reflection_registry_t& registry)
-		{
-			registry.register_type({
-				.name		  = "debug_widgets_enum",
-				.display_name = "Debug Widgets Enum",
-				.tooltip	  = "Sample 8-bit enum used to test reflected editor controls.",
-				.fields =
-					{
-						{
-							.name		  = "debug_widgets_enum_a",
-							.display_name = "Debug Widgets Enum A",
-							.tooltip	  = "First option for the 8-bit debug enum.",
-						},
-						{
-							.name		  = "debug_widgets_enum_b",
-							.display_name = "Debug Widgets Enum B",
-							.tooltip	  = "Second option for the 8-bit debug enum.",
-						},
-					},
-				.type_id   = type_id_t<debug_widgets_enum>::value,
-				.size	   = sizeof(debug_widgets_enum),
-				.alignment = alignof(debug_widgets_enum),
-				.flags	   = reflected_type_flag_enum,
-			});
-
-			registry.register_type({
-				.name		  = "debug_widgets_enum2",
-				.display_name = "Debug Widgets Enum2",
-				.tooltip	  = "Sample 32-bit enum used to test reflected editor controls.",
-				.fields =
-					{
-						{
-							.name		  = "debug_widgets_enum2_a",
-							.display_name = "Debug Widgets Enum2 A",
-							.tooltip	  = "First option for the 32-bit debug enum.",
-						},
-						{
-							.name		  = "debug_widgets_enum2_b",
-							.display_name = "Debug Widgets Enum2 B",
-							.tooltip	  = "Second option for the 32-bit debug enum.",
-						},
-					},
-				.type_id   = type_id_t<debug_widgets_enum2>::value,
-				.size	   = sizeof(debug_widgets_enum2),
-				.alignment = alignof(debug_widgets_enum2),
-				.flags	   = reflected_type_flag_enum,
-			});
-		}
-
-		void register_debug_struct_reflection(reflection_registry_t& registry)
-		{
-			registry.register_type({
-				.name		  = "debug_struct2_t",
-				.display_name = "Debug Struct2",
-				.tooltip	  = "Nested numeric fields used to test reflected editor controls.",
-				.fields =
-					{
-						{.name = "f32_value", .display_name = "F32", .tooltip = "Debug reflected nested struct f32 value.", .offset = offsetof(debug_struct2_t, f32_value), .size = sizeof(f32), .type = reflected_value_type_e::f32},
-						{.name = "u32_value", .display_name = "U32", .tooltip = "Debug reflected nested struct u32 value.", .offset = offsetof(debug_struct2_t, u32_value), .size = sizeof(u32), .type = reflected_value_type_e::u32},
-					},
-				.type_id   = type_id_t<debug_struct2_t>::value,
-				.size	   = sizeof(debug_struct2_t),
-				.alignment = alignof(debug_struct2_t),
-			});
-
-			registry.register_type({
-				.name		  = "debug_struct_t",
-				.display_name = "Debug Struct",
-				.tooltip	  = "Numeric and nested fields used to test reflected editor controls.",
-				.fields =
-					{
-						{.name		   = "vec3_value",
-						 .display_name = "Vec3",
-						 .tooltip	   = "Debug reflected struct vec3 value.",
-						 .sub_type_id  = type_id_t<vec3f_t>::value,
-						 .offset	   = offsetof(debug_struct_t, vec3_value),
-						 .size		   = sizeof(vec3f_t),
-						 .type		   = reflected_value_type_e::object},
-						{
-							.name		  = "f32_value",
-							.display_name = "F32",
-							.tooltip	  = "Debug reflected struct f32 value.",
-							.offset		  = offsetof(debug_struct_t, f32_value),
-							.size		  = sizeof(f32),
-							.type		  = reflected_value_type_e::f32,
-						},
-						{
-							.name		  = "test",
-							.display_name = "Test",
-							.tooltip	  = "yeah",
-							.sub_type_id  = type_id_t<debug_struct2_t>::value,
-							.offset		  = offsetof(debug_struct_t, test),
-							.size		  = sizeof(debug_struct2_t),
-							.type		  = reflected_value_type_e::object,
-						},
-					},
-				.type_id   = type_id_t<debug_struct_t>::value,
-				.size	   = sizeof(debug_struct_t),
-				.alignment = alignof(debug_struct_t),
-			});
-		}
-
-		void register_component_debug_widgets_reflection(reflection_registry_t& registry)
-		{
-			registry.register_type({
-				.name			 = "debug_widgets_component",
-				.display_name	 = "Debug Widgets",
-				.category		 = "Debug",
-				.tooltip		 = "Sample fields for testing reflected editor widgets and resource selectors.",
-				.icon			 = ICON_COMPONENT_DEBUG_WIDGETS,
-				.default_init_fn = [](void* ptr) { std::construct_at(static_cast<component_debug_widgets_t*>(ptr), component_debug_widgets_t{}); },
-				.fields =
-					{
-						{.name = "f32_value", .display_name = "F32", .tooltip = "Debug reflected f32 value.", .offset = offsetof(component_debug_widgets_t, f32_value), .size = sizeof(f32), .type = reflected_value_type_e::f32},
-						{.name = "i32_value", .display_name = "I32", .tooltip = "Debug reflected i32 value.", .offset = offsetof(component_debug_widgets_t, i32_value), .size = sizeof(i32), .type = reflected_value_type_e::i32},
-						{.name = "u32_value", .display_name = "U32", .tooltip = "Debug reflected u32 value.", .offset = offsetof(component_debug_widgets_t, u32_value), .size = sizeof(u32), .type = reflected_value_type_e::u32},
-						{.name = "u8_value", .display_name = "U8", .tooltip = "Debug reflected u8 value.", .offset = offsetof(component_debug_widgets_t, u8_value), .size = sizeof(u8), .type = reflected_value_type_e::u8},
-						{.name = "bool8_value", .display_name = "Bool8", .tooltip = "Debug reflected bool8 value.", .offset = offsetof(component_debug_widgets_t, bool8_value), .size = sizeof(u8), .type = reflected_value_type_e::boolean},
-						{.name		   = "audio_handle_value",
-						 .display_name = "Audio Handle",
-						 .tooltip	   = "Debug reflected audio handle.",
-						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_AUDIO,
-						 .offset	   = offsetof(component_debug_widgets_t, audio_handle_value),
-						 .size		   = sizeof(resource_handle_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name		   = "font_handle_value",
-						 .display_name = "Font Handle",
-						 .tooltip	   = "Debug reflected font handle.",
-						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_FONT,
-						 .offset	   = offsetof(component_debug_widgets_t, font_handle_value),
-						 .size		   = sizeof(resource_handle_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name		   = "mesh_handle_value",
-						 .display_name = "Mesh Handle",
-						 .tooltip	   = "Debug reflected mesh handle.",
-						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_MESH,
-						 .offset	   = offsetof(component_debug_widgets_t, mesh_handle_value),
-						 .size		   = sizeof(resource_handle_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name		   = "skeleton_handle_value",
-						 .display_name = "Skeleton Handle",
-						 .tooltip	   = "Debug reflected skeleton handle.",
-						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_SKELETON,
-						 .offset	   = offsetof(component_debug_widgets_t, skeleton_handle_value),
-						 .size		   = sizeof(resource_handle_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name		   = "animation_handle_value",
-						 .display_name = "Animation Handle",
-						 .tooltip	   = "Debug reflected animation handle.",
-						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_ANIMATION,
-						 .offset	   = offsetof(component_debug_widgets_t, animation_handle_value),
-						 .size		   = sizeof(resource_handle_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name		   = "material_handle_value",
-						 .display_name = "Material Handle",
-						 .tooltip	   = "Debug reflected material handle.",
-						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_MATERIAL,
-						 .offset	   = offsetof(component_debug_widgets_t, material_handle_value),
-						 .size		   = sizeof(resource_handle_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name		   = "shader_handle_value",
-						 .display_name = "Shader Handle",
-						 .tooltip	   = "Debug reflected shader handle.",
-						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_SHADER,
-						 .offset	   = offsetof(component_debug_widgets_t, shader_handle_value),
-						 .size		   = sizeof(resource_handle_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name		   = "texture_handle_value",
-						 .display_name = "Texture Handle",
-						 .tooltip	   = "Debug reflected texture handle.",
-						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_TEXTURE,
-						 .offset	   = offsetof(component_debug_widgets_t, texture_handle_value),
-						 .size		   = sizeof(resource_handle_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name		   = "texture_sampler_handle_value",
-						 .display_name = "Texture Sampler Handle",
-						 .tooltip	   = "Debug reflected texture sampler handle.",
-						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_TEXTURE_SAMPLER,
-						 .offset	   = offsetof(component_debug_widgets_t, texture_sampler_handle_value),
-						 .size		   = sizeof(resource_handle_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name		   = "physical_material_handle_value",
-						 .display_name = "Physical Material Handle",
-						 .tooltip	   = "Debug reflected physical material handle.",
-						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_PHYSICAL_MATERIAL,
-						 .offset	   = offsetof(component_debug_widgets_t, physical_material_handle_value),
-						 .size		   = sizeof(resource_handle_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name		   = "prefab_handle_value",
-						 .display_name = "Prefab Handle",
-						 .tooltip	   = "Debug reflected prefab handle.",
-						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_PREFAB,
-						 .offset	   = offsetof(component_debug_widgets_t, prefab_handle_value),
-						 .size		   = sizeof(resource_handle_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name		   = "cubemap_handle_value",
-						 .display_name = "Cubemap Handle",
-						 .tooltip	   = "Debug reflected cubemap handle.",
-						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_CUBEMAP,
-						 .offset	   = offsetof(component_debug_widgets_t, cubemap_handle_value),
-						 .size		   = sizeof(resource_handle_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name		   = "entity_guid_value",
-						 .display_name = "Entity GUID",
-						 .tooltip	   = "Debug reflected entity guid value.",
-						 .sub_type_id  = REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID,
-						 .offset	   = offsetof(component_debug_widgets_t, entity_guid_value),
-						 .size		   = sizeof(entity_guid_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name = "text_id_value", .display_name = "Text ID", .tooltip = "Debug reflected text id value.", .offset = offsetof(component_debug_widgets_t, text_id_value), .size = sizeof(u32), .type = reflected_value_type_e::u32},
-						{.name		   = "quat_value",
-						 .display_name = "Quat",
-						 .tooltip	   = "Debug reflected quaternion value.",
-						 .sub_type_id  = type_id_t<quat_t>::value,
-						 .offset	   = offsetof(component_debug_widgets_t, quat_value),
-						 .size		   = sizeof(quat_t),
-						 .type		   = reflected_value_type_e::object},
-						{.name		   = "color_value",
-						 .display_name = "Color",
-						 .tooltip	   = "Debug reflected color value.",
-						 .sub_type_id  = type_id_t<color_t>::value,
-						 .offset	   = offsetof(component_debug_widgets_t, color_value),
-						 .size		   = sizeof(color_t),
-						 .type		   = reflected_value_type_e::object},
-						{.name		   = "enum8_value",
-						 .display_name = "Enum8",
-						 .tooltip	   = "Debug reflected enum8 value.",
-						 .sub_type_id  = type_id_t<debug_widgets_enum>::value,
-						 .offset	   = offsetof(component_debug_widgets_t, enum8_value),
-						 .size		   = sizeof(u8),
-						 .type		   = reflected_value_type_e::u8},
-						{.name		   = "enum32_value",
-						 .display_name = "Enum32",
-						 .tooltip	   = "Debug reflected enum32 value.",
-						 .sub_type_id  = type_id_t<debug_widgets_enum2>::value,
-						 .offset	   = offsetof(component_debug_widgets_t, enum32_value),
-						 .size		   = sizeof(u32),
-						 .type		   = reflected_value_type_e::u32},
-						{.container_ops = reflection_container_ops_t::inplace_vector_ops<u32, 4>(reflected_value_type_e::u32),
-						 .name			= "inplace_vector_value",
-						 .display_name	= "Inplace Vector",
-						 .tooltip		= "Debug reflected inplace vector value.",
-						 .offset		= offsetof(component_debug_widgets_t, inplace_vector_value),
-						 .size			= sizeof(inplace_vector_t<u32, 4>),
-						 .type			= reflected_value_type_e::container},
-						{.name		   = "debug_struct_value",
-						 .display_name = "Debug Struct",
-						 .tooltip	   = "Debug reflected object struct value.",
-						 .sub_type_id  = type_id_t<debug_struct_t>::value,
-						 .offset	   = offsetof(component_debug_widgets_t, debug_struct_value),
-						 .size		   = sizeof(debug_struct_t),
-						 .type		   = reflected_value_type_e::object},
-						{.name		   = "debug_struct2_value",
-						 .display_name = "Debug Struct2",
-						 .tooltip	   = "Debug reflected object struct2 value.",
-						 .sub_type_id  = type_id_t<debug_struct2_t>::value,
-						 .offset	   = offsetof(component_debug_widgets_t, debug_struct2_value),
-						 .size		   = sizeof(debug_struct2_t),
-						 .type		   = reflected_value_type_e::object},
-						{.name = "i8_value", .display_name = "I8", .tooltip = "Debug reflected i8 value.", .offset = offsetof(component_debug_widgets_t, i8_value), .size = sizeof(i8), .type = reflected_value_type_e::i8},
-					},
-				.type_id   = type_id_t<component_debug_widgets_t>::value,
-				.size	   = sizeof(component_debug_widgets_t),
-				.alignment = alignof(component_debug_widgets_t),
-				.flags	   = reflected_type_flag_component,
-			});
-		}
-
 		void register_component_alive_reflection(reflection_registry_t& registry)
 		{
 			registry.register_type({
@@ -4966,9 +4695,6 @@ namespace sfg
 		register_component_entity_tags_reflection(registry);
 		register_physics_component_reflection(registry);
 		register_constraint_component_reflection(registry);
-		register_debug_widgets_enum_reflection(registry);
-		register_debug_struct_reflection(registry);
-		register_component_debug_widgets_reflection(registry);
 		register_component_alive_reflection(registry);
 		register_component_disabled_reflection(registry);
 		register_component_destroyer_reflection(registry);

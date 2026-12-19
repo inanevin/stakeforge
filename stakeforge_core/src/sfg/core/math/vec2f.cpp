@@ -32,27 +32,27 @@ namespace sfg
 {
 	vec2f_reflection_t g_reflect_vec2f = {};
 
-	vec2f_t vec2f_t::zero = {0.f, 0.f};
-	vec2f_t vec2f_t::one  = {1.f, 1.f};
+	const vec2f_t vec2f_t::zero = {0.f, 0.f};
+	const vec2f_t vec2f_t::one	= {1.f, 1.f};
 
-	vec2f_t vec2f_t::clamp(const vec2f_t& vector_t, const vec2f_t& min_vec, const vec2f_t& max_vec)
+	vec2f_t vec2f_t::clamp(const vec2f_t& vec, const vec2f_t& min_vec, const vec2f_t& max_vec)
 	{
-		return {math::max(min_vec.x, math::min(vector_t.x, max_vec.x)), math::max(min_vec.y, math::min(vector_t.y, max_vec.y))};
+		return {math::max(min_vec.x, math::min(vec.x, max_vec.x)), math::max(min_vec.y, math::min(vec.y, max_vec.y))};
 	}
 
-	vec2f_t vec2f_t::clamp_magnitude(const vec2f_t& vector_t, f32 max_length)
+	vec2f_t vec2f_t::clamp_magnitude(const vec2f_t& vec, f32 max_length)
 	{
-		f32 mag = vector_t.magnitude();
+		const f32 mag = vec.magnitude();
+
 		if (mag > max_length)
-		{
-			return vector_t.normalized() * max_length;
-		}
-		return vector_t;
+			return vec.normalized() * max_length;
+
+		return vec;
 	}
 
-	vec2f_t vec2f_t::abs(const vec2f_t& vector_t)
+	vec2f_t vec2f_t::abs(const vec2f_t& vec)
 	{
-		return {math::abs(vector_t.x), math::abs(vector_t.y)};
+		return {math::abs(vec.x), math::abs(vec.y)};
 	}
 
 	vec2f_t vec2f_t::min(const vec2f_t& a, const vec2f_t& b)
@@ -94,7 +94,7 @@ namespace sfg
 		f32 cos_angle = dot_product / magnitudes;
 		cos_angle	  = math::max(-1.0f, math::min(1.0f, cos_angle));
 
-		return math::cos(cos_angle) * (180.0f / MATH_PI);
+		return math::acos(cos_angle) * (180.0f / MATH_PI);
 	}
 
 	vec2f_t vec2f_t::normalized() const

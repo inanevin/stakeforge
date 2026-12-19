@@ -442,7 +442,7 @@ namespace sfg
 
 		update_key_state(key, scan_code, action);
 
-		game_plugin_runtime_t::get().key_event(*this, static_cast<input_code>(key), scan_code, static_cast<input_action>(action));
+		game_plugin_runtime_t::get().key_event(*this, static_cast<input_code_e>(key), scan_code, static_cast<input_action_e>(action));
 	}
 
 	void world_t::focus_event(bool focused)
@@ -467,10 +467,10 @@ namespace sfg
 
 		if (!consumed)
 		{
-			constexpr input_code button_codes[] = {input_code::mouse_0, input_code::mouse_1, input_code::mouse_2, input_code::mouse_3, input_code::mouse_4};
+			constexpr input_code_e button_codes[] = {input_code_e::mouse_0, input_code_e::mouse_1, input_code_e::mouse_2, input_code_e::mouse_3, input_code_e::mouse_4};
 			SFG_ASSERT(button < std::size(button_codes));
 
-			game_plugin_runtime_t::get().mouse_button_event(*this, button_codes[button], static_cast<input_action>(action), position_x, position_y);
+			game_plugin_runtime_t::get().mouse_button_event(*this, button_codes[button], static_cast<input_action_e>(action), position_x, position_y);
 		}
 	}
 
@@ -505,7 +505,7 @@ namespace sfg
 
 			state.pressed = false;
 
-			game_plugin_runtime_t::get().key_event(*this, static_cast<input_code>(key), state.scan_code, input_action::released);
+			game_plugin_runtime_t::get().key_event(*this, static_cast<input_code_e>(key), state.scan_code, input_action_e::released);
 		}
 	}
 
@@ -576,15 +576,6 @@ namespace sfg
 		};
 
 		return true;
-	}
-
-	void world_t::recreate_physical(entity_id_t id)
-	{
-		if (!_physics_world.is_init())
-			return;
-
-		_physics_world.destroy_body(id);
-		_physics_world.sync_body_create_destroy();
 	}
 
 	entity_guid_t world_t::generate_guid() const
@@ -1410,18 +1401,6 @@ namespace sfg
 		ecs_component_table_t& table = _component_tables.emplace_back();
 		table.init(desc);
 		return table;
-	}
-
-	void world_t::begin_component_query()
-	{
-		_active_component_query_count++;
-	}
-
-	void world_t::end_component_query()
-	{
-		SFG_ASSERT(_active_component_query_count != 0);
-
-		_active_component_query_count--;
 	}
 
 	void world_t::refresh_component_table_cache()

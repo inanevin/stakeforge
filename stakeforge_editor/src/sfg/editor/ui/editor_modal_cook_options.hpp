@@ -49,20 +49,20 @@ namespace sfg
 		editor_modal_cook_options_t(editor_modal_cook_options_t&&) noexcept			   = default;
 		editor_modal_cook_options_t& operator=(editor_modal_cook_options_t&&) noexcept = default;
 
-		void						init(ui::ui_context& ui, ui::widget_id_t parent);
+		void						init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void						uninit();
 		void						set_options(const editor_modal_cook_option_desc_t* options, u16 count);
 		editor_modal_content_desc_t get_content_desc();
 
 	private:
-		static void init_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
+		static void init_content(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
 		static void uninit_content(void* user_data);
 
 	private:
 		vector_t<editor_modal_cook_option_desc_t> _options	   = {};
 		vector_t<editor_widget_fold_t*>			  _folds	   = {};
 		vector_t<editor_widget_reflection_t*>	  _reflections = {};
-		ui::ui_context*							  _ui		   = nullptr;
+		ui::ui_context_t*						  _ui		   = nullptr;
 		ui::widget_id_t							  _root		   = NULL_WIDGET;
 	};
 }

@@ -21,10 +21,12 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
+#include "core/common/size_definitions.hpp"
+
 namespace sfg
 {
 	/// <summary>Identifies which render pipeline pass a material targets.</summary>
-	enum class material_pass_mode
+	enum class material_pass_mode_e : u8
 	{
 		gbuffer,
 		forward,

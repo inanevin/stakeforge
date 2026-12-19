@@ -1,4 +1,24 @@
-// Copyright (c) 2025 Inan Evin
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+
+*/
 
 #include "core/runtime/resources/material.hpp"
 
@@ -110,7 +130,7 @@ namespace sfg
 		stream >> material;
 
 		runtime->shader_guid	   = material.shader;
-		runtime->blend_mode		   = static_cast<u8>(material.blend_mode);
+		runtime->blend_mode		   = material.blend_mode;
 		runtime->write_shadows	   = material.write_shadows ? 1 : 0;
 		runtime->write_reflections = material.write_reflections ? 1 : 0;
 		runtime->double_sided	   = material.double_sided ? 1 : 0;
@@ -138,7 +158,7 @@ namespace sfg
 
 			resource_desc_t desc = {};
 			desc.size			 = runtime->parameter_data_size;
-			desc.flags			 = resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible;
+			desc.flags			 = resource_flags_e::rf_constant_buffer | resource_flags_e::rf_cpu_visible;
 			desc.set_name(mem.get_text(entry.debug_name));
 
 			for (u8 frame_index = 0; frame_index < BACK_BUFFER_COUNT; ++frame_index)

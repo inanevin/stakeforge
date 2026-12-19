@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/gfx/common/descriptions.hpp"
 #include "core/io/assert.hpp"
 #include "core/io/log.hpp"
+#include "core/runtime/engine/engine_threads.hpp"
 #include "core/runtime/resources/vertex.hpp"
 
 namespace sfg
@@ -113,7 +114,7 @@ namespace sfg
 	{
 		const u32 static_stride	 = static_cast<u32>(sizeof(vertex_static_gpu_t));
 		const u32 skinned_stride = static_cast<u32>(sizeof(vertex_skinned_gpu_t));
-		const u32 index_stride	 = static_cast<u32>(sizeof(primitive_index));
+		const u32 index_stride	 = static_cast<u32>(sizeof(primitive_index_t));
 
 		const u32 static_capacity  = STATIC_VERTICES_BYTES / static_stride;
 		const u32 skinned_capacity = SKINNED_VERTICES_BYTES / skinned_stride;
@@ -127,40 +128,40 @@ namespace sfg
 
 		resource_desc_t static_staging = {};
 		static_staging.size			   = static_bytes;
-		static_staging.flags		   = resource_flags::rf_cpu_visible;
+		static_staging.flags		   = resource_flags_e::rf_cpu_visible;
 		static_staging.set_name("mesh_static_vertices_staging");
 
 		resource_desc_t static_gpu = {};
 		static_gpu.size			   = static_bytes;
 		static_gpu.structure_size  = static_stride;
 		static_gpu.structure_count = static_capacity;
-		static_gpu.flags		   = resource_flags::rf_gpu_only | resource_flags::rf_vertex_buffer | resource_flags::rf_storage_buffer;
+		static_gpu.flags		   = resource_flags_e::rf_gpu_only | resource_flags_e::rf_vertex_buffer | resource_flags_e::rf_storage_buffer;
 		static_gpu.set_name("mesh_static_vertices");
 		_static_vertices.create(static_staging, static_gpu);
 
 		resource_desc_t skinned_staging = {};
 		skinned_staging.size			= skinned_bytes;
-		skinned_staging.flags			= resource_flags::rf_cpu_visible;
+		skinned_staging.flags			= resource_flags_e::rf_cpu_visible;
 		skinned_staging.set_name("mesh_skinned_vertices_staging");
 
 		resource_desc_t skinned_gpu = {};
 		skinned_gpu.size			= skinned_bytes;
 		skinned_gpu.structure_size	= skinned_stride;
 		skinned_gpu.structure_count = skinned_capacity;
-		skinned_gpu.flags			= resource_flags::rf_gpu_only | resource_flags::rf_vertex_buffer | resource_flags::rf_storage_buffer;
+		skinned_gpu.flags			= resource_flags_e::rf_gpu_only | resource_flags_e::rf_vertex_buffer | resource_flags_e::rf_storage_buffer;
 		skinned_gpu.set_name("mesh_skinned_vertices");
 		_skinned_vertices.create(skinned_staging, skinned_gpu);
 
 		resource_desc_t index_staging = {};
 		index_staging.size			  = index_bytes;
-		index_staging.flags			  = resource_flags::rf_cpu_visible;
+		index_staging.flags			  = resource_flags_e::rf_cpu_visible;
 		index_staging.set_name("mesh_indices_staging");
 
 		resource_desc_t index_gpu = {};
 		index_gpu.size			  = index_bytes;
 		index_gpu.structure_size  = index_stride;
 		index_gpu.structure_count = index_capacity;
-		index_gpu.flags			  = resource_flags::rf_gpu_only | resource_flags::rf_index_buffer | resource_flags::rf_storage_buffer;
+		index_gpu.flags			  = resource_flags_e::rf_gpu_only | resource_flags_e::rf_index_buffer | resource_flags_e::rf_storage_buffer;
 		index_gpu.set_name("mesh_indices");
 		_indices.create(index_staging, index_gpu);
 
@@ -192,7 +193,7 @@ namespace sfg
 		SFG_ASSERT(index_data != nullptr && index_data_size != 0);
 
 		const u32 vertex_stride = is_skinned ? static_cast<u32>(sizeof(vertex_skinned_gpu_t)) : static_cast<u32>(sizeof(vertex_static_gpu_t));
-		const u32 index_stride	= static_cast<u32>(sizeof(primitive_index));
+		const u32 index_stride	= static_cast<u32>(sizeof(primitive_index_t));
 
 		SFG_ASSERT(vertex_data_size % vertex_stride == 0);
 		SFG_ASSERT(index_data_size % index_stride == 0);
@@ -304,6 +305,7 @@ namespace sfg
 
 	const render_mesh_allocation_t& render_resources_mesh_context_t::get_mesh(render_resource_handle_t handle) const
 	{
+		SFG_ASSERT(is_render_access_thread());
 		SFG_ASSERT(handle.index < _meshes.size());
 
 		const render_mesh_allocation_t& entry = _meshes[handle.index];

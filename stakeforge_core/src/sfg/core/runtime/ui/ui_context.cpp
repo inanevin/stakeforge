@@ -49,7 +49,13 @@ namespace sfg::ui
 		}
 	}
 
-	void ui_context::init(const ui_config_t& cfg)
+	ui_context_t::~ui_context_t()
+	{
+		if (_is_init)
+			uninit();
+	}
+
+	void ui_context_t::init(const ui_config_t& cfg)
 	{
 		if (cfg.render_snapshots_enabled)
 		{
@@ -92,10 +98,15 @@ namespace sfg::ui
 		_producer_slot = 0;
 		_consumer_slot = 1;
 		_snapshot_mailbox.store(2, std::memory_order_relaxed);
+		_is_init = true;
 	}
 
-	void ui_context::uninit()
+	void ui_context_t::uninit()
 	{
+		if (!_is_init)
+			return;
+
+		_is_init = false;
 		for (snapshot_slot_t& slot : _snapshot_slots)
 		{
 			slot.snapshot.release_resources();
@@ -130,7 +141,7 @@ namespace sfg::ui
 		_pipeline_variant_flags = 0;
 	}
 
-	void ui_context::allocate_snapshot_slot(snapshot_slot_t& slot, u32 draw_capacity, u32 vertex_capacity, u32 index_capacity)
+	void ui_context_t::allocate_snapshot_slot(snapshot_slot_t& slot, u32 draw_capacity, u32 vertex_capacity, u32 index_capacity)
 	{
 		slot.batches		 = static_cast<vg_draw_batch_t*>(SFG_MALLOC(sizeof(vg_draw_batch_t) * draw_capacity));
 		slot.vertices		 = static_cast<vg_vertex_t*>(SFG_MALLOC(sizeof(vg_vertex_t) * vertex_capacity));
@@ -141,7 +152,7 @@ namespace sfg::ui
 		slot.snapshot		 = {};
 	}
 
-	void ui_context::tick(const vec4f_t& screen_rect, f32 dpi_scale, f32 dt_seconds)
+	void ui_context_t::tick(const vec4f_t& screen_rect, f32 dpi_scale, f32 dt_seconds)
 	{
 		ZoneScoped;
 
@@ -170,29 +181,29 @@ namespace sfg::ui
 		_tree.set_topology_mutation_allowed(true);
 	}
 
-	void ui_context::set_debug_draw(bool enabled)
+	void ui_context_t::set_debug_draw(bool enabled)
 	{
 		_debug_draw = enabled;
 	}
 
-	void ui_context::set_debug_font(resource_handle_t font)
+	void ui_context_t::set_debug_font(resource_handle_t font)
 	{
 		_debug_font = font;
 	}
 
-	widget_id_t ui_context::allocate_widget()
+	widget_id_t ui_context_t::allocate_widget()
 	{
 		return _tree.allocate();
 	}
 
-	void ui_context::deallocate_widget(widget_id_t id)
+	void ui_context_t::deallocate_widget(widget_id_t id)
 	{
 		SFG_ASSERT(id != _tree.get_root());
 		clear_widget_state_recursive(id);
 		_tree.deallocate(id);
 	}
 
-	void ui_context::set_pre_layout_tick(widget_id_t id, ui_pre_layout_tick_fn fn, void* user_data)
+	void ui_context_t::set_pre_layout_tick(widget_id_t id, ui_pre_layout_tick_fn fn, void* user_data)
 	{
 		pre_layout_tick_def_t& def = _pre_layout_tick_defs[id];
 		if (def.fn == nullptr)
@@ -201,7 +212,7 @@ namespace sfg::ui
 		def.user_data = user_data;
 	}
 
-	void ui_context::clear_pre_layout_tick(widget_id_t id)
+	void ui_context_t::clear_pre_layout_tick(widget_id_t id)
 	{
 		SFG_ASSERT(id < _pre_layout_tick_defs.size());
 
@@ -220,7 +231,7 @@ namespace sfg::ui
 		}
 	}
 
-	void ui_context::set_post_layout_tick(widget_id_t id, ui_post_layout_tick_fn fn, void* user_data)
+	void ui_context_t::set_post_layout_tick(widget_id_t id, ui_post_layout_tick_fn fn, void* user_data)
 	{
 		SFG_ASSERT(_tree.is_alive(id));
 
@@ -231,7 +242,7 @@ namespace sfg::ui
 		def.user_data = user_data;
 	}
 
-	void ui_context::clear_post_layout_tick(widget_id_t id)
+	void ui_context_t::clear_post_layout_tick(widget_id_t id)
 	{
 		SFG_ASSERT(id < _post_layout_tick_defs.size());
 
@@ -250,7 +261,7 @@ namespace sfg::ui
 		}
 	}
 
-	void ui_context::clear_widget_state_recursive(widget_id_t id)
+	void ui_context_t::clear_widget_state_recursive(widget_id_t id)
 	{
 		widget_id_t child = _tree.node(id).first_child;
 		while (child != NULL_WIDGET)
@@ -270,7 +281,7 @@ namespace sfg::ui
 		_paint.clear(id);
 	}
 
-	void ui_context::run_pre_layout_ticks(f32 dt_seconds)
+	void ui_context_t::run_pre_layout_ticks(f32 dt_seconds)
 	{
 		for (size_t i = 0; i < _pre_layout_tick_widgets.size();)
 		{
@@ -296,7 +307,7 @@ namespace sfg::ui
 		}
 	}
 
-	void ui_context::run_post_layout_ticks(f32 dt_seconds)
+	void ui_context_t::run_post_layout_ticks(f32 dt_seconds)
 	{
 		for (size_t i = 0; i < _post_layout_tick_widgets.size();)
 		{
@@ -322,7 +333,7 @@ namespace sfg::ui
 		}
 	}
 
-	void ui_context::draw_debug_hovered_widget()
+	void ui_context_t::draw_debug_hovered_widget()
 	{
 		const span_t<const widget_id_t> dfs				= _tree.get_dfs();
 		const span_t<const u32>			dfs_descendants = _tree.get_dfs_descendants();
@@ -414,7 +425,7 @@ namespace sfg::ui
 		const font_runtime_t* font = resource_manager_t::get().find_runtime<font_runtime_t>(_debug_font);
 		if (font == nullptr || font->face == nullptr)
 		{
-			const paint_def_t& pd = _paint.def_const(target);
+			const paint_def_t& pd = _paint.def(target);
 			if (pd.kind != paint_kind_e::text)
 				return;
 			font = resource_manager_t::get().find_runtime<font_runtime_t>(pd.text.font);
@@ -486,7 +497,7 @@ namespace sfg::ui
 		_canvas.add_text(_debug_hover_text.ptr, _debug_hover_text.len, text_pos, text_paint, text_state, 0xFFFFFFFFu);
 	}
 
-	void ui_context::publish_frame()
+	void ui_context_t::publish_frame()
 	{
 		ZoneScoped;
 
@@ -504,7 +515,7 @@ namespace sfg::ui
 		_producer_slot = static_cast<u8>((prev & SNAPSHOT_SLOT_MASK) % SNAPSHOT_SLOT_COUNT);
 	}
 
-	vg_draw_snapshot_t ui_context::acquire_render_snapshot()
+	vg_draw_snapshot_t ui_context_t::acquire_render_snapshot()
 	{
 		SFG_ASSERT(SFG_IS_RENDER_THREAD());
 
@@ -522,32 +533,32 @@ namespace sfg::ui
 		return _snapshot_slots[_consumer_slot].snapshot;
 	}
 
-	void ui_context::on_mouse_move(const vec2f_t& pos, bool hover_enabled)
+	void ui_context_t::on_mouse_move(const vec2f_t& pos, bool hover_enabled)
 	{
 		_input.on_mouse_move(pos, hover_enabled);
 	}
 
-	void ui_context::on_mouse_button(mouse_button_e btn, bool pressed)
+	void ui_context_t::on_mouse_button(mouse_button_e btn, bool pressed)
 	{
 		_input.on_mouse_button(btn, pressed);
 	}
 
-	void ui_context::on_wheel(f32 delta)
+	void ui_context_t::on_wheel(f32 delta)
 	{
 		_input.on_wheel(delta);
 	}
 
-	void ui_context::on_key(const key_event_t& ev)
+	void ui_context_t::on_key(const key_event_t& ev)
 	{
 		_input.on_key(ev);
 	}
 
-	void ui_context::set_widget_text(widget_id_t id, const char* text)
+	void ui_context_t::set_widget_text(widget_id_t id, const char* text)
 	{
 		set_widget_text(id, text, static_cast<u32>(strlen(text)));
 	}
 
-	void ui_context::set_widget_text(widget_id_t id, const char* text, u32 len)
+	void ui_context_t::set_widget_text(widget_id_t id, const char* text, u32 len)
 	{
 		const auto existing = _widget_texts.find(id);
 
@@ -576,7 +587,7 @@ namespace sfg::ui
 		}
 	}
 
-	void ui_context::clear_widget_text(widget_id_t id)
+	void ui_context_t::clear_widget_text(widget_id_t id)
 	{
 		auto it = _widget_texts.find(id);
 
@@ -599,7 +610,7 @@ namespace sfg::ui
 		}
 	}
 
-	const char* ui_context::widget_text(widget_id_t id) const
+	const char* ui_context_t::widget_text(widget_id_t id) const
 	{
 		auto it = _widget_texts.find(id);
 		if (it == _widget_texts.end())
@@ -607,7 +618,7 @@ namespace sfg::ui
 		return it->second.ptr;
 	}
 
-	u32 ui_context::widget_text_len(widget_id_t id) const
+	u32 ui_context_t::widget_text_len(widget_id_t id) const
 	{
 		auto it = _widget_texts.find(id);
 		if (it == _widget_texts.end())
@@ -615,7 +626,7 @@ namespace sfg::ui
 		return it->second.len;
 	}
 
-	void ui_context::set_widget_guid(widget_id_t id, sid_t guid)
+	void ui_context_t::set_widget_guid(widget_id_t id, sid_t guid)
 	{
 		if (guid == NULL_SID)
 		{
@@ -643,7 +654,7 @@ namespace sfg::ui
 		_guid_to_widget[guid] = id;
 	}
 
-	void ui_context::clear_widget_guid(widget_id_t id)
+	void ui_context_t::clear_widget_guid(widget_id_t id)
 	{
 		const auto it = _widget_guids.find(id);
 
@@ -658,7 +669,7 @@ namespace sfg::ui
 		_widget_guids.erase(it);
 	}
 
-	sid_t ui_context::get_widget_guid(widget_id_t id) const
+	sid_t ui_context_t::get_widget_guid(widget_id_t id) const
 	{
 		const auto it = _widget_guids.find(id);
 
@@ -668,7 +679,7 @@ namespace sfg::ui
 		return it->second;
 	}
 
-	widget_id_t ui_context::find_widget_by_guid(sid_t guid) const
+	widget_id_t ui_context_t::find_widget_by_guid(sid_t guid) const
 	{
 		if (guid == NULL_SID)
 			return NULL_WIDGET;
@@ -681,7 +692,7 @@ namespace sfg::ui
 		return it->second;
 	}
 
-	void ui_context::set_widget_name(widget_id_t id, const char* name)
+	void ui_context_t::set_widget_name(widget_id_t id, const char* name)
 	{
 		if (name == nullptr || name[0] == '\0')
 		{
@@ -702,7 +713,7 @@ namespace sfg::ui
 		e.len  = len;
 	}
 
-	void ui_context::clear_widget_name(widget_id_t id)
+	void ui_context_t::clear_widget_name(widget_id_t id)
 	{
 		const auto it = _widget_names.find(id);
 
@@ -715,7 +726,7 @@ namespace sfg::ui
 		_widget_names.erase(it);
 	}
 
-	const char* ui_context::get_widget_name(widget_id_t id) const
+	const char* ui_context_t::get_widget_name(widget_id_t id) const
 	{
 		const auto it = _widget_names.find(id);
 
@@ -725,7 +736,7 @@ namespace sfg::ui
 		return it->second.ptr;
 	}
 
-	widget_id_t ui_context::find_widget_by_name(const char* name) const
+	widget_id_t ui_context_t::find_widget_by_name(const char* name) const
 	{
 		if (name == nullptr || name[0] == '\0')
 			return NULL_WIDGET;
@@ -733,7 +744,7 @@ namespace sfg::ui
 		return find_widget_by_name(TO_SID(name));
 	}
 
-	widget_id_t ui_context::find_widget_by_name(sid_t name_hash) const
+	widget_id_t ui_context_t::find_widget_by_name(sid_t name_hash) const
 	{
 		if (name_hash == NULL_SID)
 			return NULL_WIDGET;
@@ -747,7 +758,7 @@ namespace sfg::ui
 		return NULL_WIDGET;
 	}
 
-	void ui_context::set_widget_debug_name(widget_id_t id, const char* text)
+	void ui_context_t::set_widget_debug_name(widget_id_t id, const char* text)
 	{
 		auto& e = _widget_debug_names[id];
 		if (e.ptr != nullptr)
@@ -758,7 +769,7 @@ namespace sfg::ui
 		e.len = len;
 	}
 
-	void ui_context::clear_widget_debug_name(widget_id_t id)
+	void ui_context_t::clear_widget_debug_name(widget_id_t id)
 	{
 		auto it = _widget_debug_names.find(id);
 		if (it == _widget_debug_names.end())
@@ -768,7 +779,7 @@ namespace sfg::ui
 		_widget_debug_names.erase(it);
 	}
 
-	const char* ui_context::widget_debug_name(widget_id_t id) const
+	const char* ui_context_t::widget_debug_name(widget_id_t id) const
 	{
 		auto it = _widget_debug_names.find(id);
 		if (it == _widget_debug_names.end())
@@ -776,7 +787,7 @@ namespace sfg::ui
 		return it->second.ptr;
 	}
 
-	u32 ui_context::widget_debug_name_len(widget_id_t id) const
+	u32 ui_context_t::widget_debug_name_len(widget_id_t id) const
 	{
 		auto it = _widget_debug_names.find(id);
 		if (it == _widget_debug_names.end())

@@ -1,4 +1,24 @@
-// Copyright (c) 2025 Inan Evin
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+
+*/
 
 #include "core/runtime/resources/shader_cook_variants.hpp"
 #include "core/runtime/resources/shader_types.hpp"
@@ -15,9 +35,9 @@ namespace sfg
 	{
 		bool compile_stage(u8 stage_u8, const string_t& source, const vector_t<string_t>& defines, const vector_t<string_t>& include_paths, const char* entry, cook_stage_blob_t& out)
 		{
-			gfx_backend& backend = gfx_backend::get();
-			span_t<u8>	 blob	 = {};
-			span_t<u8>	 dummy	 = {};
+			gfx_backend_t& backend = gfx_backend_t::get();
+			span_t<u8>	   blob	   = {};
+			span_t<u8>	   dummy   = {};
 
 			if (!backend.compile_shader_vertex_pixel(stage_u8, source, defines, include_paths, entry, blob, false, dummy))
 			{
@@ -50,9 +70,9 @@ namespace sfg
 
 		bool add_compile_variant_compute(cook_compile_variant_t& cv, const string_t& source, const vector_t<string_t>& include_paths)
 		{
-			gfx_backend& backend = gfx_backend::get();
-			span_t<u8>	 blob	 = {};
-			span_t<u8>	 dummy	 = {};
+			gfx_backend_t& backend = gfx_backend_t::get();
+			span_t<u8>	   blob	   = {};
+			span_t<u8>	   dummy   = {};
 			if (!backend.compile_shader_compute(source, include_paths, "CSMain", blob, false, dummy))
 			{
 				SFG_ERR("failed to compile compute shader entry CSMain");
@@ -83,11 +103,11 @@ namespace sfg
 				return false;
 
 			shader_desc_t desc						  = {};
-			desc.topo								  = topology::triangle_list;
-			desc.cull								  = cull_mode::back;
-			desc.front								  = front_face::cw;
-			desc.fill								  = fill_mode::solid;
-			desc.poly_mode							  = polygon_mode::fill;
+			desc.topo								  = topology_e::triangle_list;
+			desc.cull								  = cull_mode_e::back;
+			desc.front								  = front_face_e::cw;
+			desc.fill								  = fill_mode_e::solid;
+			desc.poly_mode							  = polygon_mode_e::fill;
 			desc.samples							  = 1;
 			desc.depth_stencil_desc.attachment_format = depth_flags == 0 ? format_e::undefined : format_e::d32_sfloat;
 			desc.depth_stencil_desc.flags			  = depth_flags;
@@ -117,11 +137,11 @@ namespace sfg
 		{
 			const bitmask_t<u32> flags = variant_flags;
 			shader_desc_t		 desc  = {};
-			desc.topo				   = topology::triangle_list;
-			desc.cull				   = flags.is_set(shader_variant_flags_double_sided) ? cull_mode::none : cull_mode::back;
-			desc.front				   = front_face::ccw;
-			desc.fill				   = flags.is_set(shader_variant_flags_wireframe) ? fill_mode::wireframe : fill_mode::solid;
-			desc.poly_mode			   = polygon_mode::fill;
+			desc.topo				   = topology_e::triangle_list;
+			desc.cull				   = flags.is_set(shader_variant_flags_double_sided) ? cull_mode_e::none : cull_mode_e::back;
+			desc.front				   = front_face_e::ccw;
+			desc.fill				   = flags.is_set(shader_variant_flags_wireframe) ? fill_mode_e::wireframe : fill_mode_e::solid;
+			desc.poly_mode			   = polygon_mode_e::fill;
 			desc.samples			   = 1;
 
 			if (flags.is_set(shader_variant_flags_selection_outline))
@@ -135,7 +155,7 @@ namespace sfg
 			else if (flags.is_set(shader_variant_flags_gbuffer))
 			{
 				add_attachment(desc, format_e::r8g8b8a8_srgb, blend_attachments_t::get_none());
-				add_attachment(desc, format_e::r10g0b10a2_unorm, blend_attachments_t::get_none());
+				add_attachment(desc, format_e::r10g10b10a2_unorm, blend_attachments_t::get_none());
 				add_attachment(desc, format_e::r8g8b8a8_unorm, blend_attachments_t::get_none());
 				add_attachment(desc, format_e::r11g11b10_sfloat, blend_attachments_t::get_none());
 
@@ -152,7 +172,7 @@ namespace sfg
 
 			desc.depth_stencil_desc = {
 				.attachment_format = flags.is_set(shader_variant_flags_selection_outline) ? format_e::undefined : format_e::d32_sfloat,
-				.depth_compare	   = flags.is_set(shader_variant_flags_shadow_rendering) ? compare_op::lequal : compare_op::gequal,
+				.depth_compare	   = flags.is_set(shader_variant_flags_shadow_rendering) ? compare_op_e::lequal : compare_op_e::gequal,
 				.flags			   = depth_flags,
 			};
 
@@ -170,11 +190,11 @@ namespace sfg
 		{
 			const bitmask_t<u32> flags = variant_flags;
 			shader_desc_t		 desc  = {};
-			desc.topo				   = topology::triangle_list;
-			desc.cull				   = cull_mode::none;
-			desc.front				   = front_face::ccw;
-			desc.fill				   = fill_mode::solid;
-			desc.poly_mode			   = polygon_mode::fill;
+			desc.topo				   = topology_e::triangle_list;
+			desc.cull				   = cull_mode_e::none;
+			desc.front				   = front_face_e::ccw;
+			desc.fill				   = fill_mode_e::solid;
+			desc.poly_mode			   = polygon_mode_e::fill;
 			desc.samples			   = 1;
 
 			if (flags.is_set(shader_variant_flags_selection_outline))
@@ -188,7 +208,7 @@ namespace sfg
 			else if (flags.is_set(shader_variant_flags_gbuffer))
 			{
 				add_attachment(desc, format_e::r8g8b8a8_srgb, blend_attachments_t::get_none());
-				add_attachment(desc, format_e::r10g0b10a2_unorm, blend_attachments_t::get_none());
+				add_attachment(desc, format_e::r10g10b10a2_unorm, blend_attachments_t::get_none());
 				add_attachment(desc, format_e::r8g8b8a8_unorm, blend_attachments_t::get_none());
 				add_attachment(desc, format_e::r11g11b10_sfloat, blend_attachments_t::get_none());
 
@@ -205,7 +225,7 @@ namespace sfg
 
 			desc.depth_stencil_desc = {
 				.attachment_format = flags.is_set(shader_variant_flags_selection_outline) ? format_e::undefined : format_e::d32_sfloat,
-				.depth_compare	   = flags.is_set(shader_variant_flags_shadow_rendering) ? compare_op::lequal : compare_op::gequal,
+				.depth_compare	   = flags.is_set(shader_variant_flags_shadow_rendering) ? compare_op_e::lequal : compare_op_e::gequal,
 				.flags			   = depth_flags,
 			};
 
@@ -216,11 +236,11 @@ namespace sfg
 		{
 			const bitmask_t<u32> flags = variant_flags;
 			shader_desc_t		 desc  = {};
-			desc.topo				   = topology::triangle_list;
-			desc.cull				   = cull_mode::none;
-			desc.front				   = front_face::ccw;
-			desc.fill				   = fill_mode::solid;
-			desc.poly_mode			   = polygon_mode::fill;
+			desc.topo				   = topology_e::triangle_list;
+			desc.cull				   = cull_mode_e::none;
+			desc.front				   = front_face_e::ccw;
+			desc.fill				   = fill_mode_e::solid;
+			desc.poly_mode			   = polygon_mode_e::fill;
 			desc.samples			   = 1;
 
 			if (flags.is_set(shader_variant_flags_selection_outline))
@@ -236,7 +256,7 @@ namespace sfg
 
 			desc.depth_stencil_desc = {
 				.attachment_format = flags.is_set(shader_variant_flags_selection_outline) ? format_e::undefined : format_e::d32_sfloat,
-				.depth_compare	   = compare_op::gequal,
+				.depth_compare	   = compare_op_e::gequal,
 				.flags			   = static_cast<u8>(flags.is_set(shader_variant_flags_selection_outline) ? 0 : dsf_depth_test),
 			};
 
@@ -421,8 +441,8 @@ namespace sfg
 			return false;
 
 		shader_desc_t desc						  = {};
-		desc.cull								  = cull_mode::front;
-		desc.front								  = front_face::ccw;
+		desc.cull								  = cull_mode_e::front;
+		desc.front								  = front_face_e::ccw;
 		desc.depth_stencil_desc.attachment_format = format_e::undefined;
 		desc.depth_stencil_desc.flags			  = 0;
 
@@ -530,12 +550,12 @@ namespace sfg
 					return false;
 
 				shader_desc_t desc{
-					.depth_stencil_desc = {.attachment_format = space != 0 ? format_e::d32_sfloat : format_e::undefined, .depth_compare = compare_op::gequal, .flags = space != 0 ? dsf_depth_test | dsf_depth_write : 0u},
-					.topo				= topology::triangle_list,
-					.fill				= fill_mode::solid,
-					.cull				= cull_mode::back,
-					.front				= front_face::cw,
-					.poly_mode			= polygon_mode::fill,
+					.depth_stencil_desc = {.attachment_format = space != 0 ? format_e::d32_sfloat : format_e::undefined, .depth_compare = compare_op_e::gequal, .flags = space != 0 ? dsf_depth_test | dsf_depth_write : 0u},
+					.topo				= topology_e::triangle_list,
+					.fill				= fill_mode_e::solid,
+					.cull				= cull_mode_e::back,
+					.front				= front_face_e::cw,
+					.poly_mode			= polygon_mode_e::fill,
 					.samples			= 1,
 				};
 				const color_blend_attachment_t blend = variant == 1 ? blend_attachments_t::get_lcd_text() : blend_attachments_t::get_alpha_blend();
@@ -565,13 +585,13 @@ namespace sfg
 
 		shader_desc_t desc						  = {};
 		desc.depth_stencil_desc.attachment_format = format_e::d32_sfloat;
-		desc.depth_stencil_desc.depth_compare	  = compare_op::gequal;
+		desc.depth_stencil_desc.depth_compare	  = compare_op_e::gequal;
 		desc.depth_stencil_desc.flags			  = dsf_depth_test;
-		desc.topo								  = topology::triangle_list;
-		desc.fill								  = fill_mode::solid;
-		desc.cull								  = cull_mode::none;
-		desc.front								  = front_face::ccw;
-		desc.poly_mode							  = polygon_mode::fill;
+		desc.topo								  = topology_e::triangle_list;
+		desc.fill								  = fill_mode_e::solid;
+		desc.cull								  = cull_mode_e::none;
+		desc.front								  = front_face_e::ccw;
+		desc.poly_mode							  = polygon_mode_e::fill;
 		desc.samples							  = 1;
 		add_attachment(desc, format_e::r16g16b16a16_sfloat, blend_attachments_t::get_none());
 
@@ -591,11 +611,11 @@ namespace sfg
 			return false;
 
 		shader_desc_t desc						  = {};
-		desc.topo								  = topology::triangle_list;
-		desc.cull								  = cull_mode::none;
-		desc.front								  = front_face::ccw;
-		desc.fill								  = fill_mode::solid;
-		desc.poly_mode							  = polygon_mode::fill;
+		desc.topo								  = topology_e::triangle_list;
+		desc.cull								  = cull_mode_e::none;
+		desc.front								  = front_face_e::ccw;
+		desc.fill								  = fill_mode_e::solid;
+		desc.poly_mode							  = polygon_mode_e::fill;
 		desc.samples							  = 1;
 		desc.depth_stencil_desc.attachment_format = format_e::undefined;
 		desc.depth_stencil_desc.flags			  = 0;
@@ -614,11 +634,11 @@ namespace sfg
 			return false;
 
 		shader_desc_t desc						  = {};
-		desc.topo								  = topology::triangle_list;
-		desc.cull								  = cull_mode::none;
-		desc.front								  = front_face::ccw;
-		desc.fill								  = fill_mode::solid;
-		desc.poly_mode							  = polygon_mode::fill;
+		desc.topo								  = topology_e::triangle_list;
+		desc.cull								  = cull_mode_e::none;
+		desc.front								  = front_face_e::ccw;
+		desc.fill								  = fill_mode_e::solid;
+		desc.poly_mode							  = polygon_mode_e::fill;
 		desc.samples							  = 1;
 		desc.depth_stencil_desc.attachment_format = format_e::undefined;
 		desc.depth_stencil_desc.flags			  = 0;
@@ -640,11 +660,11 @@ namespace sfg
 				return false;
 
 			shader_desc_t desc						  = {};
-			desc.topo								  = topology::triangle_list;
-			desc.cull								  = cull_mode::none;
-			desc.front								  = front_face::ccw;
-			desc.fill								  = fill_mode::solid;
-			desc.poly_mode							  = polygon_mode::fill;
+			desc.topo								  = topology_e::triangle_list;
+			desc.cull								  = cull_mode_e::none;
+			desc.front								  = front_face_e::ccw;
+			desc.fill								  = fill_mode_e::solid;
+			desc.poly_mode							  = polygon_mode_e::fill;
 			desc.samples							  = 1;
 			desc.depth_stencil_desc.attachment_format = format_e::undefined;
 			desc.depth_stencil_desc.flags			  = 0;
@@ -661,11 +681,11 @@ namespace sfg
 			return false;
 
 		shader_desc_t desc						  = {};
-		desc.topo								  = topology::triangle_list;
-		desc.cull								  = cull_mode::none;
-		desc.front								  = front_face::ccw;
-		desc.fill								  = fill_mode::solid;
-		desc.poly_mode							  = polygon_mode::fill;
+		desc.topo								  = topology_e::triangle_list;
+		desc.cull								  = cull_mode_e::none;
+		desc.front								  = front_face_e::ccw;
+		desc.fill								  = fill_mode_e::solid;
+		desc.poly_mode							  = polygon_mode_e::fill;
 		desc.samples							  = 1;
 		desc.depth_stencil_desc.attachment_format = format_e::undefined;
 		desc.depth_stencil_desc.flags			  = 0;
@@ -682,11 +702,11 @@ namespace sfg
 			return false;
 
 		shader_desc_t desc						  = {};
-		desc.topo								  = topology::triangle_list;
-		desc.cull								  = cull_mode::back;
-		desc.front								  = front_face::ccw;
-		desc.fill								  = fill_mode::solid;
-		desc.poly_mode							  = polygon_mode::fill;
+		desc.topo								  = topology_e::triangle_list;
+		desc.cull								  = cull_mode_e::back;
+		desc.front								  = front_face_e::ccw;
+		desc.fill								  = fill_mode_e::solid;
+		desc.poly_mode							  = polygon_mode_e::fill;
 		desc.samples							  = 1;
 		desc.depth_stencil_desc.attachment_format = format_e::undefined;
 		desc.depth_stencil_desc.flags			  = 0;
@@ -704,11 +724,11 @@ namespace sfg
 			return false;
 
 		shader_desc_t desc						  = {};
-		desc.topo								  = topology::triangle_list;
-		desc.cull								  = cull_mode::none;
-		desc.front								  = front_face::ccw;
-		desc.fill								  = fill_mode::solid;
-		desc.poly_mode							  = polygon_mode::fill;
+		desc.topo								  = topology_e::triangle_list;
+		desc.cull								  = cull_mode_e::none;
+		desc.front								  = front_face_e::ccw;
+		desc.fill								  = fill_mode_e::solid;
+		desc.poly_mode							  = polygon_mode_e::fill;
 		desc.samples							  = 1;
 		desc.depth_stencil_desc.attachment_format = format_e::undefined;
 		desc.depth_stencil_desc.flags			  = 0;
@@ -726,11 +746,11 @@ namespace sfg
 			return false;
 
 		shader_desc_t desc						  = {};
-		desc.topo								  = topology::triangle_list;
-		desc.cull								  = cull_mode::none;
-		desc.front								  = front_face::ccw;
-		desc.fill								  = fill_mode::solid;
-		desc.poly_mode							  = polygon_mode::fill;
+		desc.topo								  = topology_e::triangle_list;
+		desc.cull								  = cull_mode_e::none;
+		desc.front								  = front_face_e::ccw;
+		desc.fill								  = fill_mode_e::solid;
+		desc.poly_mode							  = polygon_mode_e::fill;
 		desc.samples							  = 1;
 		desc.depth_stencil_desc.attachment_format = format_e::undefined;
 		desc.depth_stencil_desc.flags			  = 0;
@@ -748,17 +768,17 @@ namespace sfg
 			return false;
 
 		shader_desc_t desc						  = {};
-		desc.topo								  = topology::triangle_list;
-		desc.cull								  = cull_mode::back;
-		desc.front								  = front_face::ccw;
-		desc.fill								  = fill_mode::wireframe;
-		desc.poly_mode							  = polygon_mode::fill;
+		desc.topo								  = topology_e::triangle_list;
+		desc.cull								  = cull_mode_e::back;
+		desc.front								  = front_face_e::ccw;
+		desc.fill								  = fill_mode_e::wireframe;
+		desc.poly_mode							  = polygon_mode_e::fill;
 		desc.depth_bias_constant				  = 0.01f;
 		desc.depth_bias_slope					  = 1.0f;
 		desc.samples							  = 1;
 		desc.depth_stencil_desc.attachment_format = format_e::undefined;
 		desc.depth_stencil_desc.flags			  = 0;
-		vertex_inputs_t::get_pos_color(desc);
+		vertex_inputs_t::get_debug_triangle(desc);
 		add_attachment(desc, format_e::r8g8b8a8_srgb, blend_attachments_t::get_none());
 
 		out_psos.push_back({.desc = desc, .variant_flags = 0, .compile_variant_index = 0});
@@ -775,11 +795,11 @@ namespace sfg
 
 		shader_desc_t desc{
 			.depth_stencil_desc = {.attachment_format = format_e::undefined, .flags = 0},
-			.topo				= topology::triangle_list,
-			.fill				= fill_mode::solid,
-			.cull				= cull_mode::none,
-			.front				= front_face::ccw,
-			.poly_mode			= polygon_mode::fill,
+			.topo				= topology_e::triangle_list,
+			.fill				= fill_mode_e::solid,
+			.cull				= cull_mode_e::none,
+			.front				= front_face_e::ccw,
+			.poly_mode			= polygon_mode_e::fill,
 			.samples			= 1,
 		};
 
@@ -803,11 +823,11 @@ namespace sfg
 
 		shader_desc_t color_desc{
 			.depth_stencil_desc = {.attachment_format = format_e::undefined, .flags = 0},
-			.topo				= topology::triangle_list,
-			.fill				= fill_mode::solid,
-			.cull				= cull_mode::none,
-			.front				= front_face::ccw,
-			.poly_mode			= polygon_mode::fill,
+			.topo				= topology_e::triangle_list,
+			.fill				= fill_mode_e::solid,
+			.cull				= cull_mode_e::none,
+			.front				= front_face_e::ccw,
+			.poly_mode			= polygon_mode_e::fill,
 			.samples			= 1,
 		};
 
@@ -815,11 +835,11 @@ namespace sfg
 
 		shader_desc_t id_desc{
 			.depth_stencil_desc = {.attachment_format = format_e::d32_sfloat, .flags = 0},
-			.topo				= topology::triangle_list,
-			.fill				= fill_mode::solid,
-			.cull				= cull_mode::none,
-			.front				= front_face::ccw,
-			.poly_mode			= polygon_mode::fill,
+			.topo				= topology_e::triangle_list,
+			.fill				= fill_mode_e::solid,
+			.cull				= cull_mode_e::none,
+			.front				= front_face_e::ccw,
+			.poly_mode			= polygon_mode_e::fill,
 			.samples			= 1,
 		};
 

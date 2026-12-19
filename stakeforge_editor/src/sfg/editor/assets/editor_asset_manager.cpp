@@ -244,7 +244,7 @@ namespace sfg
 			.color			  = make_asset_color(158.0f, 120.0f, 255.0f),
 			.asset_type		  = "mesh"_hs,
 			.wire_version	  = mesh_loader_t::WIRE_VERSION,
-			.raw_blob_version = mesh_cooker::RAW_BLOB_WIRE_VERSION,
+			.raw_blob_version = mesh_cooker_t::RAW_BLOB_WIRE_VERSION,
 			.display_name	  = "Mesh",
 			.extension		  = "sfg_mesh",
 			.thumbnail_mode	  = editor_asset_thumbnail_mode_e::gpu_rendered,
@@ -266,7 +266,7 @@ namespace sfg
 			.asset_type				= "animation"_hs,
 			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/animation_clip.png"_hs,
 			.wire_version			= animation_loader_t::WIRE_VERSION,
-			.raw_blob_version		= animation_cooker::RAW_BLOB_WIRE_VERSION,
+			.raw_blob_version		= animation_cooker_t::RAW_BLOB_WIRE_VERSION,
 			.display_name			= "Animation",
 			.extension				= "sfg_anim",
 			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
@@ -409,7 +409,7 @@ namespace sfg
 			.color			  = make_asset_color(214.0f, 96.0f, 57.0f),
 			.asset_type		  = "physics_collision_mesh"_hs,
 			.wire_version	  = physics_collision_mesh_loader_t::WIRE_VERSION,
-			.raw_blob_version = physics_collision_mesh_cooker::RAW_BLOB_WIRE_VERSION,
+			.raw_blob_version = physics_collision_mesh_cooker_t::RAW_BLOB_WIRE_VERSION,
 			.display_name	  = "Collision Mesh",
 			.extension		  = "sfg_col",
 			.thumbnail_mode	  = editor_asset_thumbnail_mode_e::gpu_rendered,
@@ -857,7 +857,7 @@ namespace sfg
 
 		istream_t stream = serializer_t::load_from_file_compressed(source_path.c_str());
 
-		if (stream.empty() || !mesh_cooker::deserialize_raw_blob(stream, out_def))
+		if (stream.empty() || !mesh_cooker_t::deserialize_raw_blob(stream, out_def))
 			return false;
 
 		if (!asset->editor_metadata.empty())
@@ -944,7 +944,7 @@ namespace sfg
 
 		istream_t stream = serializer_t::load_from_file_compressed(source_path.c_str());
 
-		if (stream.empty() || !animation_cooker::deserialize_raw_blob(stream, out_def))
+		if (stream.empty() || !animation_cooker_t::deserialize_raw_blob(stream, out_def))
 			return false;
 
 		out_def.event_count = 0;

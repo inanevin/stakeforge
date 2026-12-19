@@ -246,7 +246,7 @@ namespace sfg
 						.draw_id			= instance_cursor,
 						.instance_count		= 1,
 						.kind				= stock_world_renderer_primitive_kind_e::sprite,
-						.has_id_pass		= static_cast<u8>((draw.pass_mask & stock_world_renderer_pass_flag_id) != 0 ? 1 : 0),
+						.has_id_pass		= static_cast<u8>((draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::id)) != 0 ? 1 : 0),
 					});
 				}
 
@@ -307,7 +307,7 @@ namespace sfg
 						.draw_id			= instance_cursor,
 						.instance_count		= 1,
 						.kind				= stock_world_renderer_primitive_kind_e::line,
-						.has_id_pass		= static_cast<u8>((draw.pass_mask & stock_world_renderer_pass_flag_id) != 0 ? 1 : 0),
+						.has_id_pass		= static_cast<u8>((draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::id)) != 0 ? 1 : 0),
 					});
 				}
 
@@ -599,7 +599,7 @@ namespace sfg
 						.draw_id			= instance_cursor,
 						.instance_count		= 1,
 						.kind				= stock_world_renderer_primitive_kind_e::mesh,
-						.has_id_pass		= static_cast<u8>((draw.pass_mask & stock_world_renderer_pass_flag_id) != 0 ? 1 : 0),
+						.has_id_pass		= static_cast<u8>((draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::id)) != 0 ? 1 : 0),
 					});
 				}
 
@@ -869,7 +869,7 @@ namespace sfg
 							.draw_id			= draw_id,
 							.instance_count		= 1,
 							.kind				= stock_world_renderer_primitive_kind_e::mesh,
-							.has_id_pass		= static_cast<u8>((draw.pass_mask & stock_world_renderer_pass_flag_id) != 0 ? 1 : 0),
+							.has_id_pass		= static_cast<u8>((draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::id)) != 0 ? 1 : 0),
 						});
 					}
 					break;
@@ -894,7 +894,7 @@ namespace sfg
 							.draw_id			= draw_id,
 							.instance_count		= 1,
 							.kind				= stock_world_renderer_primitive_kind_e::sprite,
-							.has_id_pass		= static_cast<u8>((draw.pass_mask & stock_world_renderer_pass_flag_id) != 0 ? 1 : 0),
+							.has_id_pass		= static_cast<u8>((draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::id)) != 0 ? 1 : 0),
 						});
 					}
 					break;
@@ -922,7 +922,7 @@ namespace sfg
 							.draw_id			= draw_id,
 							.instance_count		= 1,
 							.kind				= stock_world_renderer_primitive_kind_e::line,
-							.has_id_pass		= static_cast<u8>((draw.pass_mask & stock_world_renderer_pass_flag_id) != 0 ? 1 : 0),
+							.has_id_pass		= static_cast<u8>((draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::id)) != 0 ? 1 : 0),
 						});
 					}
 					break;
@@ -947,7 +947,7 @@ namespace sfg
 							.draw_id			= draw_id,
 							.instance_count		= instance_count,
 							.kind				= stock_world_renderer_primitive_kind_e::particle,
-							.has_id_pass		= static_cast<u8>((draw.pass_mask & stock_world_renderer_pass_flag_id) != 0 ? 1 : 0),
+							.has_id_pass		= static_cast<u8>((draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::id)) != 0 ? 1 : 0),
 						});
 					}
 					break;
@@ -1177,7 +1177,7 @@ namespace sfg
 			.near_plane							 = main_view.near_plane,
 			.far_plane							 = main_view.far_plane,
 			.depth_texture_index				 = core.get_depth_texture_index(frame_index),
-			.flags								 = stock_world_renderer_gpu_view_flag_sample_reflections | stock_world_renderer_gpu_view_flag_sample_fog,
+			.flags								 = static_cast<u32>(stock_world_renderer_gpu_view_flags_e::sample_reflections) | static_cast<u32>(stock_world_renderer_gpu_view_flags_e::sample_fog),
 			.cluster_buffer_offset				 = 0,
 			.cluster_light_indices_buffer_offset = 0,
 			.cluster_light_capacity				 = STOCK_WORLD_RENDERER_CLUSTER_LIGHT_CAPACITY,
@@ -1209,7 +1209,7 @@ namespace sfg
 			if (light.cast_shadows == 0)
 				continue;
 
-			const bool	  is_directional  = light.type == static_cast<u8>(stock_world_renderer_light_type_e::directional);
+			const bool	  is_directional  = light.type == stock_world_renderer_light_type_e::directional;
 			const f32	  shadow_distance = is_directional ? light.directional_shadows.shadow_distance : shadows.shadow_distance;
 			const vec3f_t pos			  = vec3f_t::lerp(light.prev_pos, light.pos, interpolation_alpha);
 			const quat_t  rot			  = quat_t::slerp(light.prev_rot, light.rot, interpolation_alpha);
@@ -1229,7 +1229,7 @@ namespace sfg
 				while (resolution > shadows.min_resolution && projected < static_cast<f32>(resolution) * 0.5f)
 					resolution = static_cast<u16>(resolution / 2);
 
-				const stock_world_renderer_shadow_allocation_t* current = shadow_context.find_allocation(light.stable_id, light.type);
+				const stock_world_renderer_shadow_allocation_t* current = shadow_context.find_allocation(light.stable_id, static_cast<u8>(light.type));
 
 				if (current != nullptr && current->resolution.x >= shadows.min_resolution && current->resolution.x <= shadows.max_resolution)
 				{
@@ -1242,11 +1242,11 @@ namespace sfg
 
 			u8 layer_count = 1;
 
-			if (light.type == static_cast<u8>(stock_world_renderer_light_type_e::point))
+			if (light.type == stock_world_renderer_light_type_e::point)
 				layer_count = 6;
 			else if (is_directional)
 				layer_count = light.directional_shadows.cascade_count;
-			else if (light.type == static_cast<u8>(stock_world_renderer_light_type_e::area) && (light.flags & 1u) != 0)
+			else if (light.type == stock_world_renderer_light_type_e::area && (light.flags & 1u) != 0)
 				layer_count = 2;
 
 			if (layer_count == 0)
@@ -1257,7 +1257,7 @@ namespace sfg
 			if (shadow_texels + requested_texels > shadow_texel_budget || _shadow_views.size() + layer_count > shadow_view_max)
 				continue;
 
-			stock_world_renderer_shadow_allocation_t* allocation = shadow_context.get_or_create_allocation(light.stable_id, light.type, {resolution, resolution}, layer_count);
+			stock_world_renderer_shadow_allocation_t* allocation = shadow_context.get_or_create_allocation(light.stable_id, static_cast<u8>(light.type), {resolution, resolution}, layer_count);
 
 			if (allocation == nullptr)
 				continue;
@@ -1289,17 +1289,17 @@ namespace sfg
 				f32		 projection_far	 = light.range;
 				f32		 texel_world	 = 0.0f;
 
-				if (light.type == static_cast<u8>(stock_world_renderer_light_type_e::spot))
+				if (light.type == stock_world_renderer_light_type_e::spot)
 				{
 					light_view = mat4x4_t::view(rot, pos);
 					light_proj = mat4x4_t::perspective(light.outer_cone_degrees * 2.0f, 1.0f, light.shadow_near_plane, light.range);
 				}
-				else if (light.type == static_cast<u8>(stock_world_renderer_light_type_e::point))
+				else if (light.type == stock_world_renderer_light_type_e::point)
 				{
 					light_view = mat4x4_t::look_at(pos, pos + CUBEMAP_FACE_DIRECTIONS[layer], CUBEMAP_FACE_UPS[layer]);
 					light_proj = mat4x4_t::perspective(90.0f, 1.0f, light.shadow_near_plane, light.range);
 				}
-				else if (light.type == static_cast<u8>(stock_world_renderer_light_type_e::area))
+				else if (light.type == stock_world_renderer_light_type_e::area)
 				{
 					const vec3f_t forward = layer == 0 ? rot.get_forward() : -rot.get_forward();
 					const f32	  fov	  = math::clamp(light.area_shadow_fov_degrees, 10.0f, 175.0f);
@@ -1310,13 +1310,13 @@ namespace sfg
 				{
 					const f32 n	 = main_view.near_plane;
 					const f32 f	 = math::min(main_view.far_plane, shadow_distance);
-					split_near	 = shadow_util_t::get_directional_split_depth(light.directional_shadows, n, f, layer, layer_count);
-					split_far	 = shadow_util_t::get_directional_split_depth(light.directional_shadows, n, f, layer + 1, layer_count);
+					split_near	 = shadow_util::get_directional_split_depth(light.directional_shadows, n, f, layer, layer_count);
+					split_far	 = shadow_util::get_directional_split_depth(light.directional_shadows, n, f, layer + 1, layer_count);
 					f32 fit_near = split_near;
 
 					if (layer != 0)
 					{
-						const f32 previous_near = shadow_util_t::get_directional_split_depth(light.directional_shadows, n, f, layer - 1, layer_count);
+						const f32 previous_near = shadow_util::get_directional_split_depth(light.directional_shadows, n, f, layer - 1, layer_count);
 						fit_near -= (split_near - previous_near) * light.directional_shadows.cascade_blend_fraction;
 					}
 
@@ -1324,11 +1324,11 @@ namespace sfg
 					const mat4x4_t				 cascade_proj = mat4x4_t::perspective_reverse_z(snapshot.main_view.fov_degrees, aspect, fit_near, split_far);
 					inplace_vector_t<vec4f_t, 8> corners	  = {};
 					vec3f_t						 center		  = vec3f_t::zero;
-					shadow_util_t::get_world_space_ndc((cascade_proj * main_view.view).inverse(), corners, center);
+					shadow_util::get_world_space_ndc((cascade_proj * main_view.view).inverse(), corners, center);
 
 					const vec3f_t forward = rot.get_forward();
 					vec2f_t		  texel	  = vec2f_t::zero;
-					shadow_util_t::get_stable_directional_matrices(light_view, light_proj, forward, corners, center, {resolution, resolution}, shadow_distance, static_cast<u8>(light.directional_shadows.filter), texel, projection_near, projection_far);
+					shadow_util::get_stable_directional_matrices(light_view, light_proj, forward, corners, center, {resolution, resolution}, shadow_distance, static_cast<u8>(light.directional_shadows.filter), texel, projection_near, projection_far);
 					light_view_pos = light_view.inverse().get_translation();
 					texel_world	   = math::max(texel.x, texel.y);
 				}
@@ -1361,7 +1361,7 @@ namespace sfg
 					.near_plane			 = projection_near,
 					.far_plane			 = projection_far,
 					.depth_texture_index = allocation->texture_index,
-					.flags				 = stock_world_renderer_gpu_view_flag_none,
+					.flags				 = static_cast<u32>(stock_world_renderer_gpu_view_flags_e::none),
 				};
 
 				gpu_shadow_views[shadow_view_index] = {
@@ -1385,7 +1385,7 @@ namespace sfg
 					.batch_count	= 0,
 					.resolution		= {resolution, resolution},
 					.layer_index	= layer,
-					.light_type		= light.type,
+					.light_type		= static_cast<u8>(light.type),
 				});
 			}
 		}
@@ -1413,7 +1413,7 @@ namespace sfg
 		for (u32 i = 0; i < snapshot.reflection_probes.size(); ++i)
 		{
 			const stock_world_renderer_reflection_probe_t& probe	  = snapshot.reflection_probes[i];
-			const u16									   resolution = static_cast<u16>(math::round(probe.resolution));
+			const u16									   resolution = probe.resolution;
 			stock_world_renderer_reflection_allocation_t*  allocation = reflection_context.get_or_create_allocation(probe.stable_id, resolution, probe.generation);
 
 			if (allocation == nullptr || probe.disabled != 0 || allocation->ready == 0)
@@ -1438,7 +1438,7 @@ namespace sfg
 				const aabb_t   influence_bounds(-extents, extents);
 				const mat3x3_t rotation_matrix = mat3x3_t::rotation(rot);
 
-				if (frustum_t::test(main_view.frustum, influence_bounds, rotation_matrix, pos) == frustum_result::outside)
+				if (frustum_t::test(main_view.frustum, influence_bounds, rotation_matrix, pos) == frustum_result_e::outside)
 					continue;
 			}
 
@@ -1449,7 +1449,7 @@ namespace sfg
 				.rotation					   = {rot.x, rot.y, rot.z, rot.w},
 				.extents_diffuse_intensity	   = {extents.x, extents.y, extents.z, probe.diffuse_intensity},
 				.specular_intensity			   = probe.specular_intensity,
-				.flags						   = probe.is_global != 0 ? stock_world_renderer_gpu_reflection_probe_flag_global : stock_world_renderer_gpu_reflection_probe_flag_none,
+				.flags						   = probe.is_global != 0 ? static_cast<u32>(stock_world_renderer_gpu_reflection_probe_flags_e::global) : static_cast<u32>(stock_world_renderer_gpu_reflection_probe_flags_e::none),
 				.radiance_texture_index		   = allocation->radiance_texture_index,
 				.specular_texture_index		   = allocation->specular_texture_index,
 				.diffuse_sh_buffer_index	   = reflection_context.get_diffuse_sh_buffer_index(),
@@ -1483,7 +1483,7 @@ namespace sfg
 
 			for (const stock_world_renderer_reflection_probe_t& candidate_probe : snapshot.reflection_probes)
 			{
-				const u16 resolution = static_cast<u16>(math::round(candidate_probe.resolution));
+				const u16 resolution = candidate_probe.resolution;
 
 				if (candidate_probe.disabled != 0 || candidate_probe.stable_id != candidate.stable_id || resolution != candidate.resolution || candidate_probe.generation != candidate.generation)
 					continue;
@@ -1567,7 +1567,7 @@ namespace sfg
 					.near_plane							 = safe_near,
 					.far_plane							 = far_plane,
 					.depth_texture_index				 = capture_allocation->depth_texture_index,
-					.flags								 = stock_world_renderer_gpu_view_flag_none,
+					.flags								 = static_cast<u32>(stock_world_renderer_gpu_view_flags_e::none),
 					.cluster_buffer_offset				 = cluster_offset,
 					.cluster_light_indices_buffer_offset = cluster_light_indices_offset,
 					.cluster_light_capacity				 = STOCK_WORLD_RENDERER_CLUSTER_LIGHT_CAPACITY,
@@ -1625,8 +1625,8 @@ namespace sfg
 		for (u32 i = 0; i < snapshot.lights.size(); ++i)
 		{
 			const stock_world_renderer_light_t& light = snapshot.lights[i];
-			SFG_ASSERT(light.type < static_cast<u32>(stock_world_renderer_light_type_e::count));
-			++_light_counts[light.type];
+			SFG_ASSERT(light.type < stock_world_renderer_light_type_e::count);
+			++_light_counts[static_cast<u32>(light.type)];
 
 			const vec3f_t pos					  = vec3f_t::lerp(light.prev_pos, light.pos, interpolation_alpha);
 			const quat_t  rot					  = quat_t::slerp(light.prev_rot, light.rot, interpolation_alpha);
@@ -1636,7 +1636,7 @@ namespace sfg
 			f32			  param1				  = 0.0f;
 			f32			  cookie_projection_scale = 0.0f;
 
-			if (light.type == static_cast<u8>(stock_world_renderer_light_type_e::spot))
+			if (light.type == stock_world_renderer_light_type_e::spot)
 			{
 				param0 = math::cos(math::degrees_to_radians(light.inner_cone_degrees));
 				param1 = math::cos(math::degrees_to_radians(light.outer_cone_degrees));
@@ -1647,7 +1647,7 @@ namespace sfg
 					cookie_projection_scale		= 0.5f / math::tan(math::degrees_to_radians(cookie_half_angle));
 				}
 			}
-			else if (light.type == static_cast<u8>(stock_world_renderer_light_type_e::area))
+			else if (light.type == stock_world_renderer_light_type_e::area)
 			{
 				param0 = light.area_height * ((light.flags & 1u) != 0 ? -0.5f : 0.5f);
 				param1 = light.area_width * 0.5f;
@@ -1829,13 +1829,13 @@ namespace sfg
 			const render_resource_handle_t param_buf = mat.material_buffers[frame_index];
 			gpu_mat.parameter_buffer_index			 = param_buf.is_null() ? NULL_GPU_INDEX : render_resources.get_resource_gpu_index(param_buf);
 			gpu_mat.texture_count					 = mat.texture_count;
-			gpu_mat.flags							 = stock_world_renderer_gpu_material_flag_none;
+			gpu_mat.flags							 = static_cast<u32>(stock_world_renderer_gpu_material_flags_e::none);
 
 			if (mat.double_sided != 0)
-				gpu_mat.flags |= stock_world_renderer_gpu_material_flag_double_sided;
+				gpu_mat.flags |= static_cast<u32>(stock_world_renderer_gpu_material_flags_e::double_sided);
 
 			if (mat.use_alpha_cutoff != 0)
-				gpu_mat.flags |= stock_world_renderer_gpu_material_flag_alpha_cutoff;
+				gpu_mat.flags |= static_cast<u32>(stock_world_renderer_gpu_material_flags_e::alpha_cutoff);
 
 			for (u32 j = 0; j < mat.texture_count; ++j)
 			{
@@ -1888,21 +1888,21 @@ namespace sfg
 		{
 			SFG_ASSERT(!debug_draw.line_vertices.empty());
 			core.get_debug_line_vb(frame_index).buffer_data(0, debug_draw.line_vertices.data(), static_cast<u32>(debug_draw.line_vertices.size() * sizeof(vertex_debug_line_t)));
-			core.get_debug_line_ib(frame_index).buffer_data(0, debug_draw.line_indices.data(), static_cast<u32>(debug_draw.line_indices.size() * sizeof(primitive_index)));
+			core.get_debug_line_ib(frame_index).buffer_data(0, debug_draw.line_indices.data(), static_cast<u32>(debug_draw.line_indices.size() * sizeof(primitive_index_t)));
 		}
 
 		if (!debug_draw.triangle_indices.empty())
 		{
 			SFG_ASSERT(!debug_draw.triangle_vertices.empty());
 			core.get_debug_triangle_vb(frame_index).buffer_data(0, debug_draw.triangle_vertices.data(), static_cast<u32>(debug_draw.triangle_vertices.size() * sizeof(vertex_debug_triangle_t)));
-			core.get_debug_triangle_ib(frame_index).buffer_data(0, debug_draw.triangle_indices.data(), static_cast<u32>(debug_draw.triangle_indices.size() * sizeof(primitive_index)));
+			core.get_debug_triangle_ib(frame_index).buffer_data(0, debug_draw.triangle_indices.data(), static_cast<u32>(debug_draw.triangle_indices.size() * sizeof(primitive_index_t)));
 		}
 
 		if (!debug_draw.text_indices.empty())
 		{
 			SFG_ASSERT(!debug_draw.text_vertices.empty());
 			core.get_debug_text_vb(frame_index).buffer_data(0, debug_draw.text_vertices.data(), static_cast<u32>(debug_draw.text_vertices.size() * sizeof(vertex_debug_text_t)));
-			core.get_debug_text_ib(frame_index).buffer_data(0, debug_draw.text_indices.data(), static_cast<u32>(debug_draw.text_indices.size() * sizeof(primitive_index)));
+			core.get_debug_text_ib(frame_index).buffer_data(0, debug_draw.text_indices.data(), static_cast<u32>(debug_draw.text_indices.size() * sizeof(primitive_index_t)));
 		}
 	}
 
@@ -2003,12 +2003,12 @@ namespace sfg
 			if (!alloc.is_valid())
 				continue;
 
-			const bool is_view_model	= (draw.flags & stock_world_renderer_renderable_flag_view_model) != 0;
-			const bool wants_depth		= (draw.pass_mask & stock_world_renderer_pass_flag_depth) != 0;
-			const bool wants_gbuffer	= (draw.pass_mask & stock_world_renderer_pass_flag_gbuffer) != 0;
-			const bool wants_forward	= (draw.pass_mask & stock_world_renderer_pass_flag_forward) != 0;
-			const bool wants_shadow		= !is_view_model && has_shadows && (draw.pass_mask & stock_world_renderer_pass_flag_shadow) != 0;
-			const bool wants_reflection = !is_view_model && has_reflection_scene && (draw.pass_mask & stock_world_renderer_pass_flag_reflections) != 0;
+			const bool is_view_model	= (draw.flags & static_cast<u8>(stock_world_renderer_renderable_flags_e::view_model)) != 0;
+			const bool wants_depth		= (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::depth)) != 0;
+			const bool wants_gbuffer	= (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::gbuffer)) != 0;
+			const bool wants_forward	= (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::forward)) != 0;
+			const bool wants_shadow		= !is_view_model && has_shadows && (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::shadow)) != 0;
+			const bool wants_reflection = !is_view_model && has_reflection_scene && (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::reflections)) != 0;
 
 			if (!is_view_model && !wants_depth && !wants_gbuffer && !wants_forward && !wants_shadow && !wants_reflection)
 				continue;
@@ -2021,7 +2021,7 @@ namespace sfg
 			vec3f_t half_axis_y	 = {0.0f, local_extent.y, 0.0f};
 			vec3f_t half_axis_z	 = {0.0f, 0.0f, local_extent.z};
 
-			if ((draw.flags & stock_world_renderer_renderable_flag_world_space_aabb) == 0)
+			if ((draw.flags & static_cast<u8>(stock_world_renderer_renderable_flags_e::world_space_aabb)) == 0)
 			{
 				const mat4x3_t& model = _entity_models[draw.entity_index];
 				world_center		  = model * local_center;
@@ -2031,7 +2031,7 @@ namespace sfg
 			}
 
 			const bool has_bounds	= !draw.aabb.is_empty();
-			const bool visible_main = (is_view_model || wants_depth || wants_gbuffer || wants_forward) && (!has_bounds || frustum_t::test(main_view.frustum, world_center, half_axis_x, half_axis_y, half_axis_z) != frustum_result::outside);
+			const bool visible_main = (is_view_model || wants_depth || wants_gbuffer || wants_forward) && (!has_bounds || frustum_t::test(main_view.frustum, world_center, half_axis_x, half_axis_y, half_axis_z) != frustum_result_e::outside);
 
 			if (!visible_main && !wants_shadow && !wants_reflection)
 				continue;
@@ -2188,7 +2188,7 @@ namespace sfg
 
 					for (u32 v = group.view_offset; v < view_end; ++v)
 					{
-						if (has_bounds && frustum_t::test(_shadow_cull_views[v].frustum, world_center, half_axis_x, half_axis_y, half_axis_z) == frustum_result::outside)
+						if (has_bounds && frustum_t::test(_shadow_cull_views[v].frustum, world_center, half_axis_x, half_axis_y, half_axis_z) == frustum_result_e::outside)
 							continue;
 
 						if (!shadow_pso_resolved)
@@ -2230,13 +2230,13 @@ namespace sfg
 
 				if (in_probe_range)
 				{
-					const bool	 is_transparent		  = (draw.pass_mask & stock_world_renderer_pass_flag_gbuffer) == 0;
+					const bool	 is_transparent		  = (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::gbuffer)) == 0;
 					gfx_handle_t forward_pipeline	  = {};
 					bool		 forward_pso_resolved = false;
 
 					for (u8 face = 0; face < STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT; ++face)
 					{
-						if (has_bounds && frustum_t::test(_reflection_capture.faces[face].frustum, world_center, half_axis_x, half_axis_y, half_axis_z) == frustum_result::outside)
+						if (has_bounds && frustum_t::test(_reflection_capture.faces[face].frustum, world_center, half_axis_x, half_axis_y, half_axis_z) == frustum_result_e::outside)
 							continue;
 
 						if (wants_depth)
@@ -2300,11 +2300,11 @@ namespace sfg
 		{
 			const stock_world_renderer_sprite_draw_t& draw = snapshot.sprite_draws[i];
 
-			const bool wants_depth		= (draw.pass_mask & stock_world_renderer_pass_flag_depth) != 0;
-			const bool wants_gbuffer	= (draw.pass_mask & stock_world_renderer_pass_flag_gbuffer) != 0;
-			const bool wants_forward	= (draw.pass_mask & stock_world_renderer_pass_flag_forward) != 0;
-			const bool wants_shadow		= has_shadows && (draw.pass_mask & stock_world_renderer_pass_flag_shadow) != 0;
-			const bool wants_reflection = has_reflection_scene && (draw.pass_mask & stock_world_renderer_pass_flag_reflections) != 0;
+			const bool wants_depth		= (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::depth)) != 0;
+			const bool wants_gbuffer	= (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::gbuffer)) != 0;
+			const bool wants_forward	= (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::forward)) != 0;
+			const bool wants_shadow		= has_shadows && (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::shadow)) != 0;
+			const bool wants_reflection = has_reflection_scene && (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::reflections)) != 0;
 
 			if (!wants_depth && !wants_gbuffer && !wants_forward && !wants_shadow && !wants_reflection)
 				continue;
@@ -2317,7 +2317,7 @@ namespace sfg
 			vec3f_t half_axis_y	 = {0.0f, local_extent.y, 0.0f};
 			vec3f_t half_axis_z	 = {0.0f, 0.0f, local_extent.z};
 
-			if ((draw.flags & stock_world_renderer_renderable_flag_world_space_aabb) == 0)
+			if ((draw.flags & static_cast<u8>(stock_world_renderer_renderable_flags_e::world_space_aabb)) == 0)
 			{
 				const mat4x3_t& model = _entity_models[draw.entity_index];
 				world_center		  = model * local_center;
@@ -2327,7 +2327,7 @@ namespace sfg
 			}
 
 			const bool has_bounds	= !draw.aabb.is_empty();
-			const bool visible_main = (wants_depth || wants_gbuffer || wants_forward) && (!has_bounds || frustum_t::test(main_view.frustum, world_center, half_axis_x, half_axis_y, half_axis_z) != frustum_result::outside);
+			const bool visible_main = (wants_depth || wants_gbuffer || wants_forward) && (!has_bounds || frustum_t::test(main_view.frustum, world_center, half_axis_x, half_axis_y, half_axis_z) != frustum_result_e::outside);
 
 			if (!visible_main && !wants_shadow && !wants_reflection)
 				continue;
@@ -2416,7 +2416,7 @@ namespace sfg
 
 						for (u32 v = group.view_offset; v < view_end; ++v)
 						{
-							if (has_bounds && frustum_t::test(_shadow_cull_views[v].frustum, world_center, half_axis_x, half_axis_y, half_axis_z) == frustum_result::outside)
+							if (has_bounds && frustum_t::test(_shadow_cull_views[v].frustum, world_center, half_axis_x, half_axis_y, half_axis_z) == frustum_result_e::outside)
 								continue;
 
 							shadow_sprite_items.push_back({
@@ -2452,7 +2452,7 @@ namespace sfg
 
 					for (u8 face = 0; face < STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT; ++face)
 					{
-						if (has_bounds && frustum_t::test(_reflection_capture.faces[face].frustum, world_center, half_axis_x, half_axis_y, half_axis_z) == frustum_result::outside)
+						if (has_bounds && frustum_t::test(_reflection_capture.faces[face].frustum, world_center, half_axis_x, half_axis_y, half_axis_z) == frustum_result_e::outside)
 							continue;
 
 						if (!depth_pso.is_null())
@@ -2539,11 +2539,11 @@ namespace sfg
 				const vec3f_t							half_axis_z	 = {0.0f, 0.0f, world_extent.z};
 				const u32								vertex_count = (line.point_count - (line.closed == 0 ? 1u : 0u)) * 12u;
 
-				const bool wants_depth		= (draw.pass_mask & stock_world_renderer_pass_flag_depth) != 0;
-				const bool wants_gbuffer	= (draw.pass_mask & stock_world_renderer_pass_flag_gbuffer) != 0;
-				const bool wants_forward	= (draw.pass_mask & stock_world_renderer_pass_flag_forward) != 0;
-				const bool wants_reflection = has_reflection_scene && (draw.pass_mask & stock_world_renderer_pass_flag_reflections) != 0;
-				const bool visible_main		= (wants_depth || wants_gbuffer || wants_forward) && frustum_t::test(main_view.frustum, world_center, half_axis_x, half_axis_y, half_axis_z) != frustum_result::outside;
+				const bool wants_depth		= (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::depth)) != 0;
+				const bool wants_gbuffer	= (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::gbuffer)) != 0;
+				const bool wants_forward	= (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::forward)) != 0;
+				const bool wants_reflection = has_reflection_scene && (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::reflections)) != 0;
+				const bool visible_main		= (wants_depth || wants_gbuffer || wants_forward) && frustum_t::test(main_view.frustum, world_center, half_axis_x, half_axis_y, half_axis_z) != frustum_result_e::outside;
 
 				if (!visible_main && !wants_reflection)
 					continue;
@@ -2625,7 +2625,7 @@ namespace sfg
 
 						for (u8 face = 0; face < STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT; ++face)
 						{
-							if (frustum_t::test(_reflection_capture.faces[face].frustum, world_center, half_axis_x, half_axis_y, half_axis_z) == frustum_result::outside)
+							if (frustum_t::test(_reflection_capture.faces[face].frustum, world_center, half_axis_x, half_axis_y, half_axis_z) == frustum_result_e::outside)
 								continue;
 
 							if (!depth_pso.is_null())
@@ -2693,8 +2693,8 @@ namespace sfg
 				const vec3f_t half_axis_z  = {0.0f, 0.0f, world_extent.z};
 				const bool	  has_bounds   = !draw.aabb.is_empty();
 
-				const bool visible_main		= !has_bounds || frustum_t::test(main_view.frustum, world_center, half_axis_x, half_axis_y, half_axis_z) != frustum_result::outside;
-				const bool wants_reflection = has_reflection_scene && (draw.pass_mask & stock_world_renderer_pass_flag_reflections) != 0;
+				const bool visible_main		= !has_bounds || frustum_t::test(main_view.frustum, world_center, half_axis_x, half_axis_y, half_axis_z) != frustum_result_e::outside;
+				const bool wants_reflection = has_reflection_scene && (draw.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::reflections)) != 0;
 
 				if (!visible_main && !wants_reflection)
 					continue;
@@ -2745,7 +2745,7 @@ namespace sfg
 					{
 						for (u8 face = 0; face < STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT; ++face)
 						{
-							if (has_bounds && frustum_t::test(_reflection_capture.faces[face].frustum, world_center, half_axis_x, half_axis_y, half_axis_z) == frustum_result::outside)
+							if (has_bounds && frustum_t::test(_reflection_capture.faces[face].frustum, world_center, half_axis_x, half_axis_y, half_axis_z) == frustum_result_e::outside)
 								continue;
 
 							const mat4x4_t& face_view = gpu_views[_reflection_capture.faces[face].gpu_view_index].view;
@@ -2864,7 +2864,7 @@ namespace sfg
 			if (collapsed || decal.opacity <= 0.0f)
 				continue;
 
-			if (frustum_t::test(main_view.frustum, center, axis_x, axis_y, axis_z) == frustum_result::outside)
+			if (frustum_t::test(main_view.frustum, center, axis_x, axis_y, axis_z) == frustum_result_e::outside)
 				continue;
 
 			const stock_world_renderer_material_t& material = snapshot.materials[decal.material_index];

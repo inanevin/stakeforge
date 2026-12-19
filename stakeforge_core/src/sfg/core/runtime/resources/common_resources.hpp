@@ -1,4 +1,25 @@
-// Copyright (c) 2025 Inan Evin
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+
+*/
+
 #pragma once
 
 #include "core/common/sfg_exports.hpp"
@@ -12,71 +33,71 @@
 
 namespace sfg
 {
-#define DEFAULT_FONT_ASSET_GUID							 1054
-#define DEFAULT_ALBEDO_TEXTURE_ASSET_GUID				 1002
-#define DEFAULT_ORM_TEXTURE_ASSET_GUID					 1003
-#define DEFAULT_NORMAL_TEXTURE_ASSET_GUID				 1004
-#define DEFAULT_EMISSIVE_TEXTURE_ASSET_GUID				 1005
-#define DEFAULT_PHYSICAL_MATERIAL_ASSET_GUID			 1008
-#define DEFAULT_LINEAR_SAMPLER_ASSET_GUID				 1009
-#define DEFAULT_NEAREST_SAMPLER_ASSET_GUID				 1010
-#define DEFAULT_ANISOTROPIC_SAMPLER_ASSET_GUID			 1011
-#define DEFAULT_QWANTANI_DUSK_CUBEMAP_ASSET_GUID		 1012
-#define DEFAULT_LINEAR_SAMPLER_REPEAT_ASSET_GUID		 1013
-#define DEFAULT_NEAREST_SAMPLER_REPEAT_ASSET_GUID		 1014
-#define DEFAULT_MESH_CUBE_GUID							 1015
-#define DEFAULT_MESH_SPHERE_GUID						 1016
-#define DEFAULT_MESH_CYLINDER_GUID						 1017
-#define DEFAULT_MESH_CAPSULE_GUID						 1018
-#define DEFAULT_ANISOTROPIC_SAMPLER_REPEAT_ASSET_GUID	 1019
-#define GIZMO_MESH_TRANSLATION							 1020
-#define GIZMO_MESH_ROTATION								 1021
-#define GIZMO_MESH_SCALE								 1022
-#define DEFAULT_CUBE_SKYBOX_SHADER_ASSET_GUID			 1025
-#define DEFAULT_GRADIENT_SKYBOX_SHADER_ASSET_GUID		 1026
-#define DEFAULT_CUBE_SKYBOX_MATERIAL_ASSET_GUID			 1027
-#define DEFAULT_GRADIENT_SKYBOX_MATERIAL_ASSET_GUID		 1028
-#define DEFAULT_LIT_SHADER_ASSET_GUID					 1029
-#define DEFAULT_OBJECT_UNLIT_SHADER_ASSET_GUID			 1030
-#define DEFAULT_OPAQUE_MATERIAL_ASSET_GUID				 1031
-#define DEFAULT_OPAQUE_UNLIT_MATERIAL_ASSET_GUID		 1032
-#define DEFAULT_TRANSPARENT_MATERIAL_ASSET_GUID			 1033
-#define DEFAULT_TRANSPARENT_UNLIT_MATERIAL_ASSET_GUID	 1034
-#define DEFAULT_GRID_DARK_TEXTURE_ASSET_GUID			 1035
-#define DEFAULT_GRID_GREEN_TEXTURE_ASSET_GUID			 1036
-#define DEFAULT_GRID_LIGHT_TEXTURE_ASSET_GUID			 1037
-#define DEFAULT_GRID_ORANGE_TEXTURE_ASSET_GUID			 1038
-#define DEFAULT_GRID_PURPLE_TEXTURE_ASSET_GUID			 1039
-#define DEFAULT_GRID_RED_TEXTURE_ASSET_GUID				 1040
-#define DEFAULT_SPRITE_LIT_SHADER_ASSET_GUID			 1041
-#define DEFAULT_SPRITE_LIT_MATERIAL_ASSET_GUID			 1042
-#define DEFAULT_SPRITE_UNLIT_SHADER_ASSET_GUID			 1043
-#define DEFAULT_SPRITE_UNLIT_MATERIAL_ASSET_GUID		 1044
-#define DEFAULT_PARTICLE_SHADER_ASSET_GUID				 1045
-#define DEFAULT_PARTICLE_MATERIAL_ASSET_GUID			 1046
-#define DEFAULT_MESH_PLANE_GUID							 1047
-#define DEFAULT_GRID_MATERIAL_ASSET_GUID				 1048
-#define DEFAULT_SPRITE_CIRCLE_ASSET_GUID				 1049
-#define DEFAULT_LINE_SHADER_ASSET_GUID					 1050
-#define DEFAULT_LINE_MATERIAL_ASSET_GUID				 1051
-#define DEFAULT_GRID_DARK_MATERIAL_ASSET_GUID			 1052
-#define DEFAULT_GRADIENT_DARK_SKYBOX_MATERIAL_ASSET_GUID 1053
+	static inline constexpr resource_handle_t DEFAULT_FONT_ASSET_GUID						   = 1054;
+	static inline constexpr resource_handle_t DEFAULT_ALBEDO_TEXTURE_ASSET_GUID				   = 1002;
+	static inline constexpr resource_handle_t DEFAULT_ORM_TEXTURE_ASSET_GUID				   = 1003;
+	static inline constexpr resource_handle_t DEFAULT_NORMAL_TEXTURE_ASSET_GUID				   = 1004;
+	static inline constexpr resource_handle_t DEFAULT_EMISSIVE_TEXTURE_ASSET_GUID			   = 1005;
+	static inline constexpr resource_handle_t DEFAULT_PHYSICAL_MATERIAL_ASSET_GUID			   = 1008;
+	static inline constexpr resource_handle_t DEFAULT_LINEAR_SAMPLER_ASSET_GUID				   = 1009;
+	static inline constexpr resource_handle_t DEFAULT_NEAREST_SAMPLER_ASSET_GUID			   = 1010;
+	static inline constexpr resource_handle_t DEFAULT_ANISOTROPIC_SAMPLER_ASSET_GUID		   = 1011;
+	static inline constexpr resource_handle_t DEFAULT_QWANTANI_DUSK_CUBEMAP_ASSET_GUID		   = 1012;
+	static inline constexpr resource_handle_t DEFAULT_LINEAR_SAMPLER_REPEAT_ASSET_GUID		   = 1013;
+	static inline constexpr resource_handle_t DEFAULT_NEAREST_SAMPLER_REPEAT_ASSET_GUID		   = 1014;
+	static inline constexpr resource_handle_t DEFAULT_MESH_CUBE_GUID						   = 1015;
+	static inline constexpr resource_handle_t DEFAULT_MESH_SPHERE_GUID						   = 1016;
+	static inline constexpr resource_handle_t DEFAULT_MESH_CYLINDER_GUID					   = 1017;
+	static inline constexpr resource_handle_t DEFAULT_MESH_CAPSULE_GUID						   = 1018;
+	static inline constexpr resource_handle_t DEFAULT_ANISOTROPIC_SAMPLER_REPEAT_ASSET_GUID	   = 1019;
+	static inline constexpr resource_handle_t GIZMO_MESH_TRANSLATION						   = 1020;
+	static inline constexpr resource_handle_t GIZMO_MESH_ROTATION							   = 1021;
+	static inline constexpr resource_handle_t GIZMO_MESH_SCALE								   = 1022;
+	static inline constexpr resource_handle_t DEFAULT_CUBE_SKYBOX_SHADER_ASSET_GUID			   = 1025;
+	static inline constexpr resource_handle_t DEFAULT_GRADIENT_SKYBOX_SHADER_ASSET_GUID		   = 1026;
+	static inline constexpr resource_handle_t DEFAULT_CUBE_SKYBOX_MATERIAL_ASSET_GUID		   = 1027;
+	static inline constexpr resource_handle_t DEFAULT_GRADIENT_SKYBOX_MATERIAL_ASSET_GUID	   = 1028;
+	static inline constexpr resource_handle_t DEFAULT_LIT_SHADER_ASSET_GUID					   = 1029;
+	static inline constexpr resource_handle_t DEFAULT_OBJECT_UNLIT_SHADER_ASSET_GUID		   = 1030;
+	static inline constexpr resource_handle_t DEFAULT_OPAQUE_MATERIAL_ASSET_GUID			   = 1031;
+	static inline constexpr resource_handle_t DEFAULT_OPAQUE_UNLIT_MATERIAL_ASSET_GUID		   = 1032;
+	static inline constexpr resource_handle_t DEFAULT_TRANSPARENT_MATERIAL_ASSET_GUID		   = 1033;
+	static inline constexpr resource_handle_t DEFAULT_TRANSPARENT_UNLIT_MATERIAL_ASSET_GUID	   = 1034;
+	static inline constexpr resource_handle_t DEFAULT_GRID_DARK_TEXTURE_ASSET_GUID			   = 1035;
+	static inline constexpr resource_handle_t DEFAULT_GRID_GREEN_TEXTURE_ASSET_GUID			   = 1036;
+	static inline constexpr resource_handle_t DEFAULT_GRID_LIGHT_TEXTURE_ASSET_GUID			   = 1037;
+	static inline constexpr resource_handle_t DEFAULT_GRID_ORANGE_TEXTURE_ASSET_GUID		   = 1038;
+	static inline constexpr resource_handle_t DEFAULT_GRID_PURPLE_TEXTURE_ASSET_GUID		   = 1039;
+	static inline constexpr resource_handle_t DEFAULT_GRID_RED_TEXTURE_ASSET_GUID			   = 1040;
+	static inline constexpr resource_handle_t DEFAULT_SPRITE_LIT_SHADER_ASSET_GUID			   = 1041;
+	static inline constexpr resource_handle_t DEFAULT_SPRITE_LIT_MATERIAL_ASSET_GUID		   = 1042;
+	static inline constexpr resource_handle_t DEFAULT_SPRITE_UNLIT_SHADER_ASSET_GUID		   = 1043;
+	static inline constexpr resource_handle_t DEFAULT_SPRITE_UNLIT_MATERIAL_ASSET_GUID		   = 1044;
+	static inline constexpr resource_handle_t DEFAULT_PARTICLE_SHADER_ASSET_GUID			   = 1045;
+	static inline constexpr resource_handle_t DEFAULT_PARTICLE_MATERIAL_ASSET_GUID			   = 1046;
+	static inline constexpr resource_handle_t DEFAULT_MESH_PLANE_GUID						   = 1047;
+	static inline constexpr resource_handle_t DEFAULT_GRID_MATERIAL_ASSET_GUID				   = 1048;
+	static inline constexpr resource_handle_t DEFAULT_SPRITE_CIRCLE_ASSET_GUID				   = 1049;
+	static inline constexpr resource_handle_t DEFAULT_LINE_SHADER_ASSET_GUID				   = 1050;
+	static inline constexpr resource_handle_t DEFAULT_LINE_MATERIAL_ASSET_GUID				   = 1051;
+	static inline constexpr resource_handle_t DEFAULT_GRID_DARK_MATERIAL_ASSET_GUID			   = 1052;
+	static inline constexpr resource_handle_t DEFAULT_GRADIENT_DARK_SKYBOX_MATERIAL_ASSET_GUID = 1053;
 
-#define DEFAULT_CANVAS_UI_SHADER_ASSET_GUID			1055
-#define DEFAULT_CANVAS_UI_TEXT_SHADER_ASSET_GUID	1056
-#define DEFAULT_CANVAS_UI_TEXTURE_SHADER_ASSET_GUID 1057
+	static inline constexpr resource_handle_t DEFAULT_CANVAS_UI_SHADER_ASSET_GUID		  = 1055;
+	static inline constexpr resource_handle_t DEFAULT_CANVAS_UI_TEXT_SHADER_ASSET_GUID	  = 1056;
+	static inline constexpr resource_handle_t DEFAULT_CANVAS_UI_TEXTURE_SHADER_ASSET_GUID = 1057;
 
-#define DEFAULT_DECAL_SHADER_ASSET_GUID	  1060
-#define DEFAULT_DECAL_TEXTURE_ASSET_GUID  1061
-#define DEFAULT_DECAL_MATERIAL_ASSET_GUID 1062
+	static inline constexpr resource_handle_t DEFAULT_DECAL_SHADER_ASSET_GUID	= 1060;
+	static inline constexpr resource_handle_t DEFAULT_DECAL_TEXTURE_ASSET_GUID	= 1061;
+	static inline constexpr resource_handle_t DEFAULT_DECAL_MATERIAL_ASSET_GUID = 1062;
 
 	class resource_manager_t;
 	class istream_t;
 	class ostream_t;
 	class resource_file_system_t;
 
-#define MAX_DEBUG_NAME_SIZE 128
-#define MAX_SKELETON_BONES	192
+	static inline constexpr u32 MAX_DEBUG_NAME_SIZE = 128;
+	static inline constexpr u32 MAX_SKELETON_BONES	= 192;
 	static_assert(MAX_SKELETON_BONES != 0);
 
 	/// <summary>
@@ -148,8 +169,8 @@ namespace sfg
 	/// </summary>
 	struct SFG_API resource_dependency_t
 	{
-		resource_handle_t handle;
-		resource_type_e	  type;
+		resource_handle_t handle = NULL_RESOURCE_HANDLE;
+		resource_type_e	  type	 = resource_type_e::invalid;
 
 		/// <summary>[Engine Internal] Writes this dependency reference to <paramref name="stream"/>.</summary>
 		void serialize(ostream_t& stream) const;

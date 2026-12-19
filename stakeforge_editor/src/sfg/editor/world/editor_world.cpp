@@ -419,7 +419,7 @@ namespace sfg
 		if (input.control_type == editor_transform_control_type_e::invalid || (input.control_type == editor_transform_control_type_e::scale && !_gizmo_callbacks.allow_scale))
 			return false;
 
-		const bool ctrl_pressed		= process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+		const bool ctrl_pressed		= process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 		const bool snapping_default = _edit_context.get_transform_snapping() == editor_transform_snapping_e::default_;
 		const bool snapping_active	= ctrl_pressed ? !snapping_default : snapping_default;
 

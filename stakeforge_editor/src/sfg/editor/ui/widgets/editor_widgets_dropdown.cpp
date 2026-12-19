@@ -30,7 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_dropdown_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_dropdown_config_t& config)
+	void editor_dropdown_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_dropdown_config_t& config)
 	{
 		SFG_ASSERT(config.items != nullptr || config.on_open != nullptr);
 
@@ -91,7 +91,7 @@ namespace sfg
 		_title = ui.allocate_widget();
 		ui.set_widget_debug_name(_title, "dropdown_title");
 		tree.attach(_root, _title);
-		tree.draw_order(_title) = tree.draw_order_const(_root) + 1;
+		tree.draw_order(_title) = tree.draw_order(_root) + 1;
 
 		ui::layout_in_t& title_in = tree.in(_title);
 		title_in.size_mode_x	  = ui::axis_mode_e::fixed;
@@ -116,7 +116,7 @@ namespace sfg
 		_icon_frame = ui.allocate_widget();
 		ui.set_widget_debug_name(_icon_frame, "dropdown_icon");
 		tree.attach(_root, _icon_frame);
-		tree.draw_order(_icon_frame) = tree.draw_order_const(_root) + 1;
+		tree.draw_order(_icon_frame) = tree.draw_order(_root) + 1;
 
 		ui::layout_in_t& icon_in = tree.in(_icon_frame);
 		icon_in.size_mode_x		 = ui::axis_mode_e::fixed;
@@ -416,7 +416,7 @@ namespace sfg
 
 	void editor_dropdown_t::on_root_key(ui::input_router_t&, ui::widget_id_t, const ui::key_event_t& ev, void* user_data)
 	{
-		if (ev.action != ui::key_action_e::press || ev.key != static_cast<u16>(input_code::key_return))
+		if (ev.action != ui::key_action_e::press || ev.key != static_cast<u16>(input_code_e::key_return))
 			return;
 
 		static_cast<editor_dropdown_t*>(user_data)->open_popup();

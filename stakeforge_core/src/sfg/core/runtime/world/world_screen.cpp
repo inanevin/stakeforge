@@ -81,9 +81,9 @@ namespace sfg
 
 	void world_screen_t::apply_cursor(window_runtime_t& runtime, bool enabled)
 	{
-		window_cursor_confinement_e confinement = enabled ? _cursor_confinement : window_cursor_confinement_e::none;
+		window_cursor_confinement_e confinement			 = enabled ? _cursor_confinement : window_cursor_confinement_e::none;
 		vec2i16_t					confinement_position = _cursor_confinement_position;
-		const bool					visible		= !enabled || _cursor_visible;
+		const bool					visible				 = !enabled || _cursor_visible;
 
 		if (confinement == window_cursor_confinement_e::center)
 		{
@@ -102,19 +102,19 @@ namespace sfg
 			}
 
 			confinement_position = _cursor_confinement_position;
-			confinement = window_cursor_confinement_e::position;
+			confinement			 = window_cursor_confinement_e::position;
 		}
 
 		if (confinement == window_cursor_confinement_e::position)
 		{
 			if (runtime.cursor_confinement != confinement || runtime.cursor_confinement_position != confinement_position)
-				process::set_cursor_confinement_position(runtime.window_handle, confinement_position);
+				process_t::set_cursor_confinement_position(runtime.window_handle, confinement_position);
 		}
 		else if (runtime.cursor_confinement != confinement)
-			process::set_cursor_confinement(runtime.window_handle, confinement);
+			process_t::set_cursor_confinement(runtime.window_handle, confinement);
 
 		if (runtime.cursor_visible != visible)
-			process::set_cursor_visible(runtime.window_handle, visible);
+			process_t::set_cursor_visible(runtime.window_handle, visible);
 	}
 
 	void world_screen_t::set_viewport(const vec4f_t& input_rect, vec2u16_t render_size, f32 dpi_scale)

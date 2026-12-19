@@ -50,7 +50,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void dock_widget_t::init(ui::ui_context& ui, ui::widget_id_t parent, const dock_widget_config_t& config)
+	void dock_widget_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const dock_widget_config_t& config)
 	{
 		_ui						= &ui;
 		_runtime				= config.runtime;
@@ -93,7 +93,7 @@ namespace sfg
 
 	void dock_widget_t::init_leaf_node_content(dock_node_t& node)
 	{
-		ui::ui_context&		  ui	= *_ui;
+		ui::ui_context_t&	  ui	= *_ui;
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
@@ -135,7 +135,7 @@ namespace sfg
 
 	dock_node_handle_t dock_widget_t::create_leaf_node(ui::widget_id_t parent)
 	{
-		ui::ui_context&			 ui		= *_ui;
+		ui::ui_context_t&		 ui		= *_ui;
 		ui::layout_tree_t&		 tree	= ui.get_tree();
 		const dock_node_handle_t handle = alloc_dock_node();
 		dock_node_t&			 node	= _dock_nodes.get(handle);
@@ -157,7 +157,7 @@ namespace sfg
 
 	dock_node_handle_t dock_widget_t::create_split_node(ui::widget_id_t parent, dock_split_direction_e direction, f32 split_value)
 	{
-		ui::ui_context&			 ui		= *_ui;
+		ui::ui_context_t&		 ui		= *_ui;
 		ui::layout_tree_t&		 tree	= ui.get_tree();
 		const dock_node_handle_t handle = alloc_dock_node();
 		dock_node_t&			 node	= _dock_nodes.get(handle);
@@ -763,7 +763,7 @@ namespace sfg
 		SFG_ASSERT(split_node.node_type == dock_node_type_e::split);
 		SFG_ASSERT(split_node.border.is_null());
 
-		ui::ui_context&			   ui	  = *_ui;
+		ui::ui_context_t&		   ui	  = *_ui;
 		ui::layout_tree_t&		   tree	  = ui.get_tree();
 		const dock_border_handle_t handle = alloc_dock_border();
 		dock_border_t&			   border = _dock_borders.get(handle);
@@ -1280,7 +1280,7 @@ namespace sfg
 		const dock_border_t*  border	  = dock_widget.find_border_by_widget(id);
 		const dock_node_t&	  split_node  = dock_widget._dock_nodes.get(border->split);
 		window_cursor_state_e cursor	  = split_node.split_direction == dock_split_direction_e::horizontal ? window_cursor_state_e::resize_hr : window_cursor_state_e::resize_vt;
-		process::set_cursor_state(cursor);
+		process_t::set_cursor_state(cursor);
 	}
 
 	void dock_widget_t::on_split_border_hover_exit(ui::input_router_t&, ui::widget_id_t id, const vec2f_t&, const vec2f_t&, void* user_data)
@@ -1288,7 +1288,7 @@ namespace sfg
 		dock_widget_t&		 dock_widget = *static_cast<dock_widget_t*>(user_data);
 		const dock_border_t* border		 = dock_widget.find_border_by_widget(id);
 		if (!border->is_dragging)
-			process::set_cursor_state(window_cursor_state_e::arrow);
+			process_t::set_cursor_state(window_cursor_state_e::arrow);
 	}
 
 	void dock_widget_t::on_split_border_hover_move(ui::input_router_t&, ui::widget_id_t id, const vec2f_t&, const vec2f_t&, void* user_data)
@@ -1297,7 +1297,7 @@ namespace sfg
 		const dock_border_t*  border	  = dock_widget.find_border_by_widget(id);
 		const dock_node_t&	  split_node  = dock_widget._dock_nodes.get(border->split);
 		window_cursor_state_e cursor	  = split_node.split_direction == dock_split_direction_e::horizontal ? window_cursor_state_e::resize_hr : window_cursor_state_e::resize_vt;
-		process::set_cursor_state(cursor);
+		process_t::set_cursor_state(cursor);
 	}
 
 	void dock_widget_t::on_split_border_drag_begin(ui::input_router_t&, ui::widget_id_t id, const vec2f_t& pos, const vec2f_t&, void* user_data)
@@ -1307,7 +1307,7 @@ namespace sfg
 		const dock_node_t&	  split_node  = dock_widget._dock_nodes.get(border->split);
 		window_cursor_state_e cursor	  = split_node.split_direction == dock_split_direction_e::horizontal ? window_cursor_state_e::resize_hr : window_cursor_state_e::resize_vt;
 		border->is_dragging				  = true;
-		process::set_cursor_state(cursor);
+		process_t::set_cursor_state(cursor);
 		dock_widget.apply_split_border_drag(*border, pos);
 	}
 
@@ -1317,7 +1317,7 @@ namespace sfg
 		dock_border_t*		  border	  = dock_widget.find_border_by_widget(id);
 		const dock_node_t&	  split_node  = dock_widget._dock_nodes.get(border->split);
 		window_cursor_state_e cursor	  = split_node.split_direction == dock_split_direction_e::horizontal ? window_cursor_state_e::resize_hr : window_cursor_state_e::resize_vt;
-		process::set_cursor_state(cursor);
+		process_t::set_cursor_state(cursor);
 		dock_widget.apply_split_border_drag(*border, pos);
 	}
 
@@ -1331,11 +1331,11 @@ namespace sfg
 		{
 			const dock_node_t&	  split_node = dock_widget._dock_nodes.get(border->split);
 			window_cursor_state_e cursor	 = split_node.split_direction == dock_split_direction_e::horizontal ? window_cursor_state_e::resize_hr : window_cursor_state_e::resize_vt;
-			process::set_cursor_state(cursor);
+			process_t::set_cursor_state(cursor);
 		}
 		else
 		{
-			process::set_cursor_state(window_cursor_state_e::arrow);
+			process_t::set_cursor_state(window_cursor_state_e::arrow);
 		}
 	}
 
@@ -1352,7 +1352,7 @@ namespace sfg
 
 		ui::ui_render_state_t state = {};
 		state.pipeline				= paint.get_pipelines().default_pipeline;
-		canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, rect, state, dock_widget._ui->get_tree().draw_order_const(id));
+		canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, rect, state, dock_widget._ui->get_tree().draw_order(id));
 	}
 
 	void dock_widget_t::draw_leaf_dock_previews(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
@@ -1365,7 +1365,7 @@ namespace sfg
 		const editor_theme_t& theme = editor_theme_t::get();
 		const u64			  us	= static_cast<u64>(time_t::get_cpu_microseconds());
 		const f32			  phase = static_cast<f32>(us % DOCK_PREVIEW_PULSE_US) / static_cast<f32>(DOCK_PREVIEW_PULSE_US);
-		const f32			  pulse = easing_t::sinusodial(0.0f, 1.0f, phase);
+		const f32			  pulse = easing_t::sinusoidal(0.0f, 1.0f, phase);
 
 		ui::vg_rect_paint_t rect = {};
 		rect.fill_color_a		 = theme.color_accent1;
@@ -1380,7 +1380,7 @@ namespace sfg
 		ui::ui_render_state_t state = {};
 		state.pipeline				= theme.shader_glitch_rect;
 
-		const u32 draw_order = dock_widget._ui->get_tree().draw_order_const(id) + 100;
+		const u32 draw_order = dock_widget._ui->get_tree().draw_order(id) + 100;
 		for (u32 i = 0; i < DOCK_PREVIEW_COUNT; ++i)
 		{
 			rectf_t preview = node->preview_rects[i];

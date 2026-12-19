@@ -33,7 +33,7 @@ namespace sfg
 #define SPINNER_SEGMENTS 45
 	}
 
-	void editor_widget_spinner_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_spinner_config_t& config)
+	void editor_widget_spinner_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_spinner_config_t& config)
 	{
 		_ui			 = &ui;
 		_outer_color = config.outer_color;
@@ -74,7 +74,7 @@ namespace sfg
 		const vec2f_t center	 = {out.pos.x + out.size.x * 0.5f, out.pos.y + out.size.y * 0.5f};
 		const f32	  radius	 = size * 0.42f;
 		const f32	  thickness	 = 1.0f;
-		const u32	  draw_order = spinner._ui->get_tree().draw_order_const(id);
+		const u32	  draw_order = spinner._ui->get_tree().draw_order(id);
 
 		static f32 seconds = 0.0f;
 		seconds += (1.0f / 60.0f) * 0.25f;

@@ -43,7 +43,7 @@ namespace sfg
 #define CURVE_EDIT_AXIS_TOP		  18.0f
 #define CURVE_EDIT_AXIS_BOTTOM	  20.0f
 
-	void editor_widget_curve_edit_t::init(ui::ui_context& ui, ui::widget_id_t parent, span_t<curve_def_t> curves, const editor_widget_callbacks_t& callbacks)
+	void editor_widget_curve_edit_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, span_t<curve_def_t> curves, const editor_widget_callbacks_t& callbacks)
 	{
 		SFG_ASSERT(curves.size != 0);
 
@@ -288,7 +288,7 @@ namespace sfg
 		const ui::layout_out_t&			  out		 = edit._ui->get_tree().out(id);
 		const editor_theme_t&			  theme		 = editor_theme_t::get();
 		const f32						  scale		 = ui::get_valid_scale(edit._ui->get_ui_scale());
-		const u32						  draw_order = edit._ui->get_tree().draw_order_const(id);
+		const u32						  draw_order = edit._ui->get_tree().draw_order(id);
 		const rectf_t					  plot		 = edit.get_plot_rect();
 		ui::ui_render_state_t			  state		 = {};
 		state.pipeline								 = paint.get_pipelines().default_pipeline;

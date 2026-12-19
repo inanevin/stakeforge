@@ -80,7 +80,7 @@ namespace sfg
 		_is_fullscreen		= config.is_fullscreen;
 		_minimized			= window.has_flag(window_runtime_flags_e::minimized);
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u32 frame_index = 0; frame_index < BACK_BUFFER_COUNT; ++frame_index)
 		{
@@ -89,44 +89,44 @@ namespace sfg
 			pfd.semaphore_transfer.sem = backend.create_semaphore();
 			pfd.semaphore_world.sem	   = backend.create_semaphore();
 			pfd.cmd_gfx				   = backend.create_command_buffer({
-				.type		= command_type::graphics,
+				.type		= command_type_e::graphics,
 				.debug_name = "game_gfx",
 			});
 
 			pfd.cmd_resources = backend.create_command_buffer({
-				.type		= command_type::graphics,
+				.type		= command_type_e::graphics,
 				.debug_name = "resource_copies",
 			});
 
 			pfd.cmd_gfx_prepare = backend.create_command_buffer({
-				.type		= command_type::graphics,
+				.type		= command_type_e::graphics,
 				.debug_name = "game_prep",
 			});
 			pfd.cmd_gfx_transit = backend.create_command_buffer({
-				.type		= command_type::graphics,
+				.type		= command_type_e::graphics,
 				.debug_name = "game_transit",
 			});
 			pfd.cmd_transfer	= backend.create_command_buffer({
-				.type		= command_type::transfer,
+				.type		= command_type_e::transfer,
 				.debug_name = "game_xfer",
 			});
 
 			resource_desc_t global_buffer_desc = {};
 			global_buffer_desc.size			   = sizeof(game_global_buffer_data_t);
-			global_buffer_desc.flags		   = resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible;
+			global_buffer_desc.flags		   = resource_flags_e::rf_constant_buffer | resource_flags_e::rf_cpu_visible;
 			global_buffer_desc.set_name("game_global");
 			pfd.global_buffer = backend.create_resource(global_buffer_desc);
 			backend.map_resource(pfd.global_buffer, pfd.mapped_global);
 			pfd.global_index = backend.get_resource_gpu_index(pfd.global_buffer);
 		}
 
-		bitmask_t<u8> flags = static_cast<u8>(swapchain_flags::sf_vsync_every_v_blank);
+		bitmask_t<u8> flags = static_cast<u8>(swapchain_flags_e::sf_vsync_every_v_blank);
 
 		if (_is_fullscreen)
-			flags.set(static_cast<u8>(swapchain_flags::sf_is_full_screen));
+			flags.set(static_cast<u8>(swapchain_flags_e::sf_is_full_screen));
 
 		_swapchain		 = backend.create_swapchain({
-			.window_t  = window.window_handle,
+			.window	   = window.window_handle,
 			.os_handle = window.platform_handle,
 			.scaling   = window.monitor_info.dpi_scale == 0.0f ? 1.0f : window.monitor_info.dpi_scale,
 			.format	   = format_e::r8g8b8a8_srgb,
@@ -168,7 +168,7 @@ namespace sfg
 	{
 		end_render();
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		backend.destroy_swapchain(_swapchain);
 
@@ -223,7 +223,7 @@ namespace sfg
 
 	void game_renderer_t::join()
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
@@ -245,16 +245,16 @@ namespace sfg
 		const vec2u16_t render_size = minimized || size.x == 0 || size.y == 0 ? vec2u16_t{4, 4} : size;
 		_world_controller->resize(render_size);
 
-		bitmask_t<u8> flags = static_cast<u8>(swapchain_flags::sf_vsync_every_v_blank);
+		bitmask_t<u8> flags = static_cast<u8>(swapchain_flags_e::sf_vsync_every_v_blank);
 
 		if (_is_fullscreen)
-			flags.set(static_cast<u8>(swapchain_flags::sf_is_full_screen));
+			flags.set(static_cast<u8>(swapchain_flags_e::sf_is_full_screen));
 
-		gfx_backend::get().recreate_swapchain({
-			.size		 = render_size,
-			.swapchain_t = _swapchain,
-			.scaling	 = dpi_scale == 0.0f ? 1.0f : dpi_scale,
-			.flags		 = flags,
+		gfx_backend_t::get().recreate_swapchain({
+			.size	   = render_size,
+			.swapchain = _swapchain,
+			.scaling   = dpi_scale == 0.0f ? 1.0f : dpi_scale,
+			.flags	   = flags,
 		});
 
 		if (restart_render)
@@ -266,7 +266,7 @@ namespace sfg
 		const i64 render_thread_start_us = time_t::get_cpu_microseconds();
 		i64		  render_thread_wait_us	 = 0;
 
-		gfx_backend&		backend			 = gfx_backend::get();
+		gfx_backend_t&		backend			 = gfx_backend_t::get();
 		render_resources_t& render_resources = render_resources_t::get();
 
 		if (!_minimized)
@@ -352,8 +352,8 @@ namespace sfg
 		barrier_t barrier = {
 			.from_states = resource_state_common,
 			.to_states	 = resource_state_render_target,
-			.swapchain_t = _swapchain,
-			.flags		 = barrier_flags::baf_is_swapchain,
+			.swapchain	 = _swapchain,
+			.flags		 = barrier_flags_e::baf_is_swapchain,
 		};
 
 		backend.cmd_barrier(pfd.cmd_gfx, {.barriers = &barrier, .barrier_count = 1});
@@ -361,8 +361,8 @@ namespace sfg
 		render_pass_swapchain_attachment_t attachment = {
 			.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f),
 			.swapchain	 = _swapchain,
-			.load_op	 = load_op::clear,
-			.store_op	 = store_op::store,
+			.load_op	 = load_op_e::clear,
+			.store_op	 = store_op_e::store,
 			.view_index	 = 0,
 		};
 
@@ -390,8 +390,8 @@ namespace sfg
 		barrier = {
 			.from_states = resource_state_render_target,
 			.to_states	 = resource_state_common,
-			.swapchain_t = _swapchain,
-			.flags		 = barrier_flags::baf_is_swapchain,
+			.swapchain	 = _swapchain,
+			.flags		 = barrier_flags_e::baf_is_swapchain,
 		};
 
 		backend.cmd_barrier(pfd.cmd_gfx, {.barriers = &barrier, .barrier_count = 1});

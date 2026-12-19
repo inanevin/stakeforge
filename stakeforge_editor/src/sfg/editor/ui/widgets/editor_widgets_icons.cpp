@@ -27,7 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	ui::widget_id_t editor_icon_widgets_t::add_icon(ui::ui_context& ui, ui::widget_id_t parent, const char* icon, f32 point_size, const vec4f_t& color)
+	ui::widget_id_t editor_icon_widgets_t::add_icon(ui::ui_context_t& ui, ui::widget_id_t parent, const char* icon, f32 point_size, const vec4f_t& color)
 	{
 		const editor_theme_t& theme = editor_theme_t::get();
 		ui::layout_tree_t&	  tree	= ui.get_tree();
@@ -50,14 +50,14 @@ namespace sfg
 		return id;
 	}
 
-	ui::widget_id_t editor_icon_widgets_t::add_naked_icon_button(ui::ui_context& ui, ui::widget_id_t parent, const char* icon, f32 size, const vec4f_t& color, const vec4f_t& hover_color, const vec4f_t& press_color, const vec4f_t& disabled_color)
+	ui::widget_id_t editor_icon_widgets_t::add_naked_icon_button(ui::ui_context_t& ui, ui::widget_id_t parent, const char* icon, f32 size, const vec4f_t& color, const vec4f_t& hover_color, const vec4f_t& press_color, const vec4f_t& disabled_color)
 	{
 		ui::layout_tree_t& tree	 = ui.get_tree();
 		ui::paint_layer_t& paint = ui.get_paint();
 
 		const ui::widget_id_t wrapper = ui.allocate_widget();
 		tree.attach(parent, wrapper);
-		tree.draw_order(wrapper) = tree.draw_order_const(parent) + 1;
+		tree.draw_order(wrapper) = tree.draw_order(parent) + 1;
 		ui.set_widget_debug_name(wrapper, "icon_button_wrapper");
 
 		ui::layout_in_t& in = tree.in(wrapper);
@@ -78,7 +78,7 @@ namespace sfg
 		return wrapper;
 	}
 
-	ui::widget_id_t editor_icon_widgets_t::add_toolbar_icon_button(ui::ui_context& ui, ui::widget_id_t parent, const char* icon, f32 size, f32 icon_size)
+	ui::widget_id_t editor_icon_widgets_t::add_toolbar_icon_button(ui::ui_context_t& ui, ui::widget_id_t parent, const char* icon, f32 size, f32 icon_size)
 	{
 		const editor_theme_t& theme = editor_theme_t::get();
 		ui::layout_tree_t&	  tree	= ui.get_tree();
@@ -86,7 +86,7 @@ namespace sfg
 
 		const ui::widget_id_t wrapper = ui.allocate_widget();
 		tree.attach(parent, wrapper);
-		tree.draw_order(wrapper) = tree.draw_order_const(parent) + 1;
+		tree.draw_order(wrapper) = tree.draw_order(parent) + 1;
 		ui.set_widget_debug_name(wrapper, "toolbar_icon_button");
 
 		ui::layout_in_t& in = tree.in(wrapper);
@@ -113,7 +113,7 @@ namespace sfg
 
 		const f32			  resolved_icon_size = icon_size > 0.0f ? icon_size : size * 0.55f;
 		const ui::widget_id_t icon_widget		 = add_icon(ui, wrapper, icon, resolved_icon_size, theme.color_text0);
-		tree.draw_order(icon_widget)			 = tree.draw_order_const(wrapper) + 1;
+		tree.draw_order(icon_widget)			 = tree.draw_order(wrapper) + 1;
 
 		paint.set_disabled_color(icon_widget, theme.color_text_disabled);
 		paint.set_state_source(icon_widget, wrapper);

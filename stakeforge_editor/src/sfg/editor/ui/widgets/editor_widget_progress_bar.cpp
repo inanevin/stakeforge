@@ -28,7 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/data/char_util.hpp>
 namespace sfg
 {
-	void editor_widget_progress_bar_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_progress_bar_config_t& config)
+	void editor_widget_progress_bar_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_progress_bar_config_t& config)
 	{
 		_ui							= &ui;
 		_progress_amount			= math::clamp(config.progress_amount, 0.0f, 1.0f);
@@ -83,7 +83,7 @@ namespace sfg
 		_progress_fill = ui.allocate_widget();
 		ui.set_widget_debug_name(_progress_fill, "progress_fill");
 		tree.attach(_progress_frame, _progress_fill);
-		tree.draw_order(_progress_fill) = tree.draw_order_const(_progress_frame) + 1;
+		tree.draw_order(_progress_fill) = tree.draw_order(_progress_frame) + 1;
 
 		ui::layout_in_t& fill_in = tree.in(_progress_fill);
 		fill_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
@@ -102,7 +102,7 @@ namespace sfg
 		_progress_amount_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_progress_amount_label, "progress_amount_label");
 		tree.attach(_progress_frame, _progress_amount_label);
-		tree.draw_order(_progress_amount_label) = tree.draw_order_const(_progress_fill);
+		tree.draw_order(_progress_amount_label) = tree.draw_order(_progress_fill);
 
 		ui::layout_in_t& amount_in = tree.in(_progress_amount_label);
 		amount_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;

@@ -27,7 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 }
 
 namespace sfg
@@ -35,6 +35,6 @@ namespace sfg
 	class SFG_EDITOR_API editor_widgets_frames_t final
 	{
 	public:
-		static void make_frame_modal(ui::ui_context& ui, ui::widget_id_t id);
+		static void make_frame_modal(ui::ui_context_t& ui, ui::widget_id_t id);
 	};
 }

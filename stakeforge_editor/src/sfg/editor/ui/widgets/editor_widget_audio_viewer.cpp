@@ -40,7 +40,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_widget_audio_viewer_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_widget_audio_viewer_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		_ui = &ui;
 
@@ -256,11 +256,11 @@ namespace sfg
 						.volume		 = 1.0f,
 						.pitch		 = 1.0f,
 						.attenuation = audio_attenuation_e::none,
-						.bus		 = audio_bus_e::ui,
 						.spatialized = false,
 						.looping	 = false,
 					},
 				.resource = _audio_id,
+				.bus	  = audio_bus_e::ui,
 				.preview  = true,
 			};
 
@@ -387,7 +387,7 @@ namespace sfg
 		const bool					hovered	   = !disabled && input.get_hovered() == id;
 		const bool					pressed	   = !disabled && input.is_pressed(ui::mouse_button_e::left) == id;
 		const f32					scale	   = ui::get_valid_scale(viewer._ui->get_ui_scale());
-		const u32					draw_order = tree.draw_order_const(id);
+		const u32					draw_order = tree.draw_order(id);
 		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 		const f32					bar_h	 = 6.0f * scale;
 		const f32					y0		 = out.pos.y + (out.size.y - bar_h) * 0.5f;
@@ -445,7 +445,7 @@ namespace sfg
 		static_cast<editor_widget_audio_viewer_t*>(user_data)->submit_config_edit();
 	}
 
-	void editor_widget_audio_viewer_t::on_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_widget_audio_viewer_t::on_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_widget_audio_viewer_t& viewer = *static_cast<editor_widget_audio_viewer_t*>(user_data);
 

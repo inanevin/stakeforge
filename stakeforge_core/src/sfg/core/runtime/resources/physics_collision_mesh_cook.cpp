@@ -40,7 +40,7 @@ namespace sfg
 
 	physics_collision_mesh_cook_config_reflection_t g_reflect_physics_collision_mesh_cook_config = {};
 
-	bool physics_collision_mesh_cooker::serialize_def_blob(const physics_collision_mesh_def_t& def, ostream_t& stream)
+	bool physics_collision_mesh_cooker_t::serialize_def_blob(const physics_collision_mesh_def_t& def, ostream_t& stream)
 	{
 		stream << static_cast<u32>(PHYSICS_COLLISION_MESH_DEF_BLOB_MAGIC);
 		stream << BLOB_WIRE_VERSION;
@@ -53,7 +53,7 @@ namespace sfg
 		return serialized;
 	}
 
-	bool physics_collision_mesh_cooker::deserialize_def_blob(istream_t& stream, physics_collision_mesh_def_t& out)
+	bool physics_collision_mesh_cooker_t::deserialize_def_blob(istream_t& stream, physics_collision_mesh_def_t& out)
 	{
 		u32 magic	= 0;
 		u32 version = 0;
@@ -66,7 +66,7 @@ namespace sfg
 		return reflection_registry_t::get().type_from_stream(type_id_t<physics_collision_mesh_def_t>::value, &out, nullptr, stream);
 	}
 
-	bool physics_collision_mesh_cooker::serialize_raw_blob(const physics_collision_mesh_def_t& def, ostream_t& stream)
+	bool physics_collision_mesh_cooker_t::serialize_raw_blob(const physics_collision_mesh_def_t& def, ostream_t& stream)
 	{
 		if (def.vertices.empty() || def.indices.empty() || def.indices.size() % 3 != 0)
 		{
@@ -81,12 +81,12 @@ namespace sfg
 		stream << static_cast<u32>(RAW_BLOB_WIRE_VERSION);
 		stream << vertex_count << index_count;
 		stream.write_raw(reinterpret_cast<const u8*>(def.vertices.data()), def.vertices.size() * sizeof(vec3f_t));
-		stream.write_raw(reinterpret_cast<const u8*>(def.indices.data()), def.indices.size() * sizeof(primitive_index));
+		stream.write_raw(reinterpret_cast<const u8*>(def.indices.data()), def.indices.size() * sizeof(primitive_index_t));
 
 		return true;
 	}
 
-	bool physics_collision_mesh_cooker::deserialize_raw_blob(istream_t& stream, physics_collision_mesh_def_t& out)
+	bool physics_collision_mesh_cooker_t::deserialize_raw_blob(istream_t& stream, physics_collision_mesh_def_t& out)
 	{
 		if (stream.get_size() - stream.tellg() < sizeof(u32) * 4)
 			return false;
@@ -105,7 +105,7 @@ namespace sfg
 		}
 
 		const size_t vertex_bytes = static_cast<size_t>(vertex_count) * sizeof(vec3f_t);
-		const size_t index_bytes  = static_cast<size_t>(index_count) * sizeof(primitive_index);
+		const size_t index_bytes  = static_cast<size_t>(index_count) * sizeof(primitive_index_t);
 
 		if (stream.get_size() - stream.tellg() < vertex_bytes + index_bytes)
 			return false;
@@ -147,7 +147,7 @@ namespace sfg
 		});
 	}
 
-	bool physics_collision_mesh_cooker::cook_from_file(const char* full_path, resource_header_t& out_header, ostream_t& stream)
+	bool physics_collision_mesh_cooker_t::cook_from_file(const char* full_path, resource_header_t& out_header, ostream_t& stream)
 	{
 		istream_t def_stream = serializer_t::load_from_file_compressed(full_path);
 
@@ -168,14 +168,14 @@ namespace sfg
 		return cook_from_def(def, out_header, stream);
 	}
 
-	bool physics_collision_mesh_cooker::cook_from_def(const physics_collision_mesh_def_t& def, resource_header_t& out_header, ostream_t& stream, bool compress)
+	bool physics_collision_mesh_cooker_t::cook_from_def(const physics_collision_mesh_def_t& def, resource_header_t& out_header, ostream_t& stream, bool compress)
 	{
 		if (def.vertices.empty() || def.indices.empty() || def.indices.size() % 3 != 0)
 		{
 			SFG_ERR("physics collision mesh definition has invalid geometry");
 			return false;
 		}
-		for (primitive_index index : def.indices)
+		for (primitive_index_t index : def.indices)
 		{
 			if (index >= def.vertices.size())
 			{

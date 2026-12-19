@@ -31,59 +31,13 @@ namespace sfg
 {
 	struct texture_buffer_t;
 
-	/// <summary>[Engine Internal] Legacy render pass load/store flag bits (unused by current command API).</summary>
-	enum render_pass_op_flags
-	{
-		rpa_load_op_clear	   = 1 << 0,
-		rpa_load_op_load	   = 1 << 1,
-		rpa_load_op_dont_care  = 1 << 2,
-		rpa_store_op_clear	   = 1 << 3,
-		rpa_store_op_load	   = 1 << 4,
-		rpa_store_op_dont_care = 1 << 5,
-	};
-
-	/// <summary>[Engine Internal] Legacy render pass attachment flags (unused by current command API).</summary>
-	enum render_pass_att_flags
-	{
-		rpt_is_swapchain = 1 << 0,
-		rpt_use_depth	 = 1 << 1,
-		rpt_use_stencil	 = 1 << 2,
-	};
-
-	/// <summary>[Engine Internal] Legacy transfer resource state flags (unused by current command API).</summary>
-	enum resource_state_flags
-	{
-		rsf_transfer_read  = 1 << 0,
-		rsf_transfer_write = 1 << 1,
-	};
-
-	/// <summary>[Engine Internal] Legacy texture state flags (unused by current command API).</summary>
-	enum texture_state_flags
-	{
-		tsf_color_att	  = 1 << 0,
-		tsf_depth_att	  = 1 << 1,
-		tsf_shader_read	  = 1 << 2,
-		tsf_depth_read	  = 1 << 3,
-		tsf_stencil_read  = 1 << 4,
-		tsf_present		  = 1 << 5,
-		tsf_transfer_src  = 1 << 6,
-		tsf_transfer_dest = 1 << 7,
-	};
-
-	/// <summary>[Engine Internal] Legacy render pass resolve mode flags (unused by current command API).</summary>
-	enum render_pass_resolve_flags
-	{
-		rpa_resolve_mode_min = 1 << 0,
-		rpa_resolve_mode_avg = 1 << 1,
-	};
-
 	/// <summary>Describes a texture render-target attachment bound when beginning a render pass.</summary>
 	struct render_pass_color_attachment_t
 	{
 		vec4f_t		 clear_color = vec4f_t(0, 0, 0, 1);
 		gfx_handle_t texture	 = {};
-		load_op		 load_op	 = load_op::clear;
-		store_op	 store_op	 = store_op::store;
+		load_op_e	 load_op	 = load_op_e::clear;
+		store_op_e	 store_op	 = store_op_e::store;
 		/// <summary>Index into the texture's created views array selecting the RTV to bind.</summary>
 		u8 view_index = 0;
 	};
@@ -93,8 +47,8 @@ namespace sfg
 	{
 		vec4f_t		 clear_color = vec4f_t(0, 0, 0, 1);
 		gfx_handle_t swapchain	 = {};
-		load_op		 load_op	 = load_op::clear;
-		store_op	 store_op	 = store_op::store;
+		load_op_e	 load_op	 = load_op_e::clear;
+		store_op_e	 store_op	 = store_op_e::store;
 		u8			 view_index	 = 0;
 	};
 
@@ -104,10 +58,10 @@ namespace sfg
 		gfx_handle_t texture		  = {};
 		u8			 clear_stencil	  = 0;
 		f32			 clear_depth	  = 1.0f;
-		load_op		 depth_load_op	  = load_op::clear;
-		load_op		 stencil_load_op  = load_op::none;
-		store_op	 depth_store_op	  = store_op::dont_care;
-		store_op	 stencil_store_op = store_op::none;
+		load_op_e	 depth_load_op	  = load_op_e::clear;
+		load_op_e	 stencil_load_op  = load_op_e::none;
+		store_op_e	 depth_store_op	  = store_op_e::dont_care;
+		store_op_e	 stencil_store_op = store_op_e::none;
 		/// <summary>Index into the texture's created views array selecting the DSV to bind.</summary>
 		u8 view_index = 0;
 	};
@@ -135,8 +89,8 @@ namespace sfg
 		f32 x		  = 0.0f;
 		f32 y		  = 0.0f;
 		f32 min_depth = 0.0f;
-		/// <summary>Maximum normalized depth bound; note that this defaults to 0.0f and must be set explicitly (typically 1.0f).</summary>
-		f32 max_depth = 0.0f;
+		/// <summary>Maximum normalized depth bound (defaults to 1.0f).</summary>
+		f32 max_depth = 1.0f;
 		u16 width	  = 0;
 		u16 height	  = 0;
 	};
@@ -360,8 +314,8 @@ namespace sfg
 	{
 		static constexpr u8 TID = 20;
 
-		render_pass_swapchain_attachment_t* color_attachments	   = {};
-		u8									color_attachment_count = 0;
+		const render_pass_swapchain_attachment_t* color_attachments		 = {};
+		u8										  color_attachment_count = 0;
 	};
 
 	/// <summary>Command parameters for starting a render pass targeting swapchain back buffers with a depth-stencil attachment.</summary>
@@ -369,9 +323,9 @@ namespace sfg
 	{
 		static constexpr u8 TID = 21;
 
-		render_pass_swapchain_attachment_t*	   color_attachments		= {};
-		render_pass_depth_stencil_attachment_t depth_stencil_attachment = {};
-		u8									   color_attachment_count	= 0;
+		const render_pass_swapchain_attachment_t* color_attachments		   = {};
+		render_pass_depth_stencil_attachment_t	  depth_stencil_attachment = {};
+		u8										  color_attachment_count   = 0;
 	};
 
 	/// <summary>Command parameters for binding a compute pipeline state object.</summary>

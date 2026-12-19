@@ -32,7 +32,7 @@ namespace sfg::ui
 {
 	class input_router_t;
 	class paint_layer_t;
-	class ui_context;
+	class ui_context_t;
 	class vg_canvas_t;
 }
 
@@ -69,7 +69,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const dock_widget_config_t& config = {});
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const dock_widget_config_t& config = {});
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -163,7 +163,7 @@ namespace sfg
 		static void draw_leaf_dock_previews(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
 	private:
-		ui::ui_context*											  _ui					= nullptr;
+		ui::ui_context_t*										  _ui					= nullptr;
 		window_runtime_t*										  _runtime				= nullptr;
 		ui::widget_id_t											  _root					= NULL_WIDGET;
 		dock_node_handle_t										  _root_node			= {};

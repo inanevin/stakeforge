@@ -37,7 +37,7 @@ namespace sfg
 {
 	namespace ui
 	{
-		class ui_context;
+		class ui_context_t;
 	}
 
 	class editor_world_controller_t;
@@ -69,7 +69,7 @@ namespace sfg
 		struct surface_render_target_t
 		{
 			gfx_handle_t	   swapchain   = {};
-			ui::ui_context*	   ui		   = nullptr;
+			ui::ui_context_t*  ui		   = nullptr;
 			ui::ui_renderer_t* ui_renderer = nullptr;
 			vec2u16_t		   size		   = {};
 			bool			   minimized   = false;
@@ -79,7 +79,7 @@ namespace sfg
 		struct ui_preview_target_t
 		{
 			gfx_handle_t	   texture	   = {};
-			ui::ui_context*	   ui		   = nullptr;
+			ui::ui_context_t*  ui		   = nullptr;
 			ui::ui_renderer_t* ui_renderer = nullptr;
 			gpu_index_t		   gpu_index   = NULL_GPU_INDEX;
 			vec2u16_t		   size		   = vec2u16_t::zero;
@@ -112,7 +112,7 @@ namespace sfg
 		// swapchain
 		// -----------------------------------------------------------------------------
 
-		gfx_handle_t create_swapchain(void* window_handle, void* platform_handle, f32 dpi_scale, vec2u16_t size, ui::ui_context* ui);
+		gfx_handle_t create_swapchain(void* window_handle, void* platform_handle, f32 dpi_scale, vec2u16_t size, ui::ui_context_t* ui);
 		void		 resize_swapchain(gfx_handle_t swapchain, vec2u16_t size, f32 dpi_scale);
 		void		 destroy_swapchain(gfx_handle_t swapchain);
 		void		 set_swapchain_minimized(gfx_handle_t handle, bool is_minimized);
@@ -122,7 +122,7 @@ namespace sfg
 		// ui preview targets
 		// -----------------------------------------------------------------------------
 
-		u32			create_ui_preview_target(vec2u16_t size, ui::ui_context* ui);
+		u32			create_ui_preview_target(vec2u16_t size, ui::ui_context_t* ui);
 		void		resize_ui_preview_target(u32 id, vec2u16_t size);
 		void		destroy_ui_preview_target(u32 id);
 		gpu_index_t get_ui_preview_gpu_index(u32 id) const;

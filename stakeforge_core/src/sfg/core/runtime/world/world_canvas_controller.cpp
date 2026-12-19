@@ -42,7 +42,7 @@ namespace sfg
 	struct world_canvas_events_t
 	{
 		fixed_vector_t<canvas_event_t> events  = {};
-		ui::ui_context*				   context = nullptr;
+		ui::ui_context_t*			   context = nullptr;
 		entity_id_t					   entity  = NULL_ENTITY_ID;
 
 		void queue_event(
@@ -146,7 +146,7 @@ namespace sfg
 		ecs_component_table_t&	   system_table = _world->get_component_table(type_id_t<component_system_canvas_t>::value);
 		component_system_canvas_t& runtime		= system_table.add_or_get_as<component_system_canvas_t>(entity);
 
-		runtime.context		   = sfg_new<ui::ui_context>();
+		runtime.context		   = sfg_new<ui::ui_context_t>();
 		runtime.events		   = sfg_new<world_canvas_events_t>();
 		runtime.config		   = component;
 		runtime.spawned_widget = NULL_RESOURCE_HANDLE;
@@ -268,7 +268,7 @@ namespace sfg
 
 	void world_canvas_controller_t::clear_canvas_widgets(component_system_canvas_t& runtime)
 	{
-		ui::ui_context&		  context = *runtime.context;
+		ui::ui_context_t&	  context = *runtime.context;
 		const ui::widget_id_t root	  = context.get_root();
 		ui::widget_id_t		  child	  = context.get_tree().node(root).first_child;
 
@@ -317,7 +317,7 @@ namespace sfg
 
 	void world_canvas_controller_t::spawn_widget_subtree(component_system_canvas_t& runtime, const widget_runtime_t& widget, ui::widget_id_t parent_id, sid_t first_child_guid, u32& spawned_count)
 	{
-		ui::ui_context&				context	  = *runtime.context;
+		ui::ui_context_t&			context	  = *runtime.context;
 		ui::layout_tree_t&			tree	  = context.get_tree();
 		ui::paint_layer_t&			paint	  = context.get_paint();
 		const ui::paint_pipelines_t pipelines = paint.get_pipelines();
@@ -363,10 +363,10 @@ namespace sfg
 
 			tree.attach(parent_id, id);
 
-			const u32 parent_order = tree.draw_order_const(parent_id);
+			const u32 parent_order = tree.draw_order(parent_id);
 			i64		  target_order = static_cast<i64>(parent_order) + static_cast<i64>(node->draw_order_offset);
 
-			if (node->paint_kind == ui::paint_kind_e::text && node->draw_order_offset == 0 && paint.def_const(parent_id).kind == ui::paint_kind_e::rect)
+			if (node->paint_kind == ui::paint_kind_e::text && node->draw_order_offset == 0 && paint.def(parent_id).kind == ui::paint_kind_e::rect)
 				target_order += 1;
 
 			if (target_order < 0)
@@ -464,7 +464,7 @@ namespace sfg
 		component_system_canvas_t*		target			= nullptr;
 		f32								target_distance = 0.0f;
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
 			component_system_canvas_t& runtime	= row.get_mutable<component_system_canvas_t>(0);
 			vec2f_t					   mapped	= vec2f_t::zero;
@@ -499,7 +499,7 @@ namespace sfg
 			}
 		}
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
 			component_system_canvas_t& runtime	= row.get_mutable<component_system_canvas_t>(0);
 			bool					   captured = false;
@@ -546,7 +546,7 @@ namespace sfg
 	{
 		const ecs_component_table_ref_t refs[] = {_world->get_component_table(type_id_t<component_system_canvas_t>::value).ref()};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 			clear_canvas_widgets(row.get_mutable<component_system_canvas_t>(0));
 	}
 
@@ -557,7 +557,7 @@ namespace sfg
 
 		const ecs_component_table_ref_t refs[] = {_world->get_component_table(type_id_t<component_system_canvas_t>::value).ref()};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
 			component_system_canvas_t& runtime = row.get_mutable<component_system_canvas_t>(0);
 
@@ -613,7 +613,7 @@ namespace sfg
 				canvas_table.ref(),
 			};
 
-			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+			for (ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
 			{
 				component_system_canvas_t& runtime	 = row.get_mutable<component_system_canvas_t>(0);
 				const component_canvas_t&  component = row.get<component_canvas_t>(1);
@@ -707,7 +707,7 @@ namespace sfg
 		const vec4f_t					screen_rect = {0.0f, 0.0f, static_cast<f32>(render_size.x), static_cast<f32>(render_size.y)};
 		const ecs_component_table_ref_t refs[]		= {_world->get_component_table(type_id_t<component_system_canvas_t>::value).ref()};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
 			component_system_canvas_t& runtime = row.get_mutable<component_system_canvas_t>(0);
 			const bool				   is_3d   = runtime.config.is_3d;
@@ -749,7 +749,7 @@ namespace sfg
 	{
 		const ecs_component_table_ref_t refs[] = {_world->get_component_table(type_id_t<component_system_canvas_t>::value).ref()};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
 			component_system_canvas_t& runtime = row.get_mutable<component_system_canvas_t>(0);
 
@@ -778,7 +778,7 @@ namespace sfg
 
 		if (action != 0)
 		{
-			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+			for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 			{
 				component_system_canvas_t& runtime = row.get_mutable<component_system_canvas_t>(0);
 
@@ -792,7 +792,7 @@ namespace sfg
 			return false;
 		}
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
 			component_system_canvas_t& runtime = row.get_mutable<component_system_canvas_t>(0);
 
@@ -845,7 +845,7 @@ namespace sfg
 
 		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
-			const component_system_canvas_t& runtime = row.get_mutable<component_system_canvas_t>(0);
+			const component_system_canvas_t& runtime = row.get<component_system_canvas_t>(0);
 
 			if (runtime.config.input_enabled && runtime.context->get_input().get_focused() != NULL_WIDGET)
 				return true;
@@ -876,7 +876,7 @@ namespace sfg
 		}
 	}
 
-	ui::ui_context* world_canvas_controller_t::get_ui_context(entity_id_t canvas)
+	ui::ui_context_t* world_canvas_controller_t::get_ui_context(entity_id_t canvas)
 	{
 		component_system_canvas_t* runtime = _world->get_component_table(type_id_t<component_system_canvas_t>::value).find_as<component_system_canvas_t>(canvas);
 

@@ -67,6 +67,7 @@ namespace sfg
 	{
 		delete[] _raw;
 		_raw	  = nullptr;
+		_head	  = 0;
 		_capacity = 0;
 		_free_list.clear();
 	}
@@ -143,9 +144,11 @@ namespace sfg
 
 			write_block_size(block, static_cast<u32>(block_need));
 			char* result = payload_from_block(block);
-			std::memcpy(result, text, txt_sz);
+			SFG_MEMCPY(result, text, txt_sz);
+
 			if (payload_need > txt_sz)
 				SFG_MEMSET(result + txt_sz, 0, payload_need - txt_sz);
+
 			return result;
 		}
 
@@ -155,7 +158,8 @@ namespace sfg
 		char* block = &_raw[_head];
 		write_block_size(block, static_cast<u32>(block_need));
 		char* allocated = payload_from_block(block);
-		std::memcpy(allocated, text, txt_sz);
+		SFG_MEMCPY(allocated, text, txt_sz);
+
 		if (payload_need > txt_sz)
 			SFG_MEMSET(allocated + txt_sz, 0, payload_need - txt_sz);
 

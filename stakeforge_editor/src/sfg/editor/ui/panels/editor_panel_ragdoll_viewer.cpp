@@ -89,7 +89,7 @@ namespace sfg
 		refresh_title(_asset_name.c_str(), "R: ");
 	}
 
-	void editor_panel_ragdoll_viewer_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_ragdoll_viewer_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
 		_asset_action_listener = editor_asset_manager_t::get().get_operations().add_action_listener(on_assets_action, this);
@@ -168,7 +168,7 @@ namespace sfg
 		_right_content = ui.allocate_widget();
 		ui.set_widget_debug_name(_right_content, "ragdoll_viewer_right_content");
 		tree.attach(_right_scroll_area, _right_content);
-		tree.draw_order(_right_content) = tree.draw_order_const(_right_scroll_area) + 1;
+		tree.draw_order(_right_content) = tree.draw_order(_right_scroll_area) + 1;
 
 		ui::layout_in_t& right_content_in = tree.in(_right_content);
 		right_content_in.flow			  = ui::flow_e::column;
@@ -1032,7 +1032,7 @@ namespace sfg
 		row.root = _ui->allocate_widget();
 		_ui->set_widget_debug_name(row.root, "ragdoll_part_row");
 		tree.attach(_part_list, row.root);
-		tree.draw_order(row.root) = tree.draw_order_const(_part_list) + 1;
+		tree.draw_order(row.root) = tree.draw_order(_part_list) + 1;
 
 		ui::layout_in_t& row_in = tree.in(row.root);
 		row_in.flags |= ui::wf_input | ui::wf_focusable;
@@ -1069,7 +1069,7 @@ namespace sfg
 		row.fold_icon_text = _ui->allocate_widget();
 		_ui->set_widget_debug_name(row.fold_icon_text, "ragdoll_part_fold_icon");
 		tree.attach(row.fold_icon, row.fold_icon_text);
-		tree.draw_order(row.fold_icon_text) = tree.draw_order_const(row.root) + 1;
+		tree.draw_order(row.fold_icon_text) = tree.draw_order(row.root) + 1;
 
 		ui::layout_in_t& icon_text_in = tree.in(row.fold_icon_text);
 		icon_text_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
@@ -1085,7 +1085,7 @@ namespace sfg
 		row.label = _ui->allocate_widget();
 		_ui->set_widget_debug_name(row.label, "ragdoll_part_name");
 		tree.attach(row.root, row.label);
-		tree.draw_order(row.label) = tree.draw_order_const(row.root) + 1;
+		tree.draw_order(row.label) = tree.draw_order(row.root) + 1;
 
 		ui::layout_in_t& label_in = tree.in(row.label);
 		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;

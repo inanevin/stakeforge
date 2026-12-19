@@ -28,7 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_widget_color_wheel_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_color_wheel_config_t& config)
+	void editor_widget_color_wheel_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_color_wheel_config_t& config)
 	{
 		_ui							= &ui;
 		_config						= config;
@@ -204,7 +204,7 @@ namespace sfg
 		_top_left_frame = _ui->allocate_widget();
 		_ui->set_widget_debug_name(_top_left_frame, "color_wheel_top_left_frame");
 		tree.attach(parent, _top_left_frame);
-		tree.draw_order(_top_left_frame) = tree.draw_order_const(parent) + 1;
+		tree.draw_order(_top_left_frame) = tree.draw_order(parent) + 1;
 
 		ui::layout_in_t& in = tree.in(_top_left_frame);
 		in.flags			= ui::wf_visible | ui::wf_input;
@@ -233,7 +233,7 @@ namespace sfg
 		_top_left_handle = _ui->allocate_widget();
 		_ui->set_widget_debug_name(_top_left_handle, "color_wheel_top_left_handle");
 		tree.attach(_top_left_frame, _top_left_handle);
-		tree.draw_order(_top_left_handle) = tree.draw_order_const(_top_left_frame) + 1;
+		tree.draw_order(_top_left_handle) = tree.draw_order(_top_left_frame) + 1;
 
 		ui::layout_in_t& handle_in = tree.in(_top_left_handle);
 		handle_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
@@ -265,7 +265,7 @@ namespace sfg
 		in.size_mode_x		= ui::axis_mode_e::fixed;
 		in.size_mode_y		= ui::axis_mode_e::parent_relative;
 		in.size_value		= {theme.item_area_height, 1.0f};
-		tree.draw_order(id) = tree.draw_order_const(parent) + 1;
+		tree.draw_order(id) = tree.draw_order(parent) + 1;
 
 		ui::listener_bundle_t listener = {};
 		listener.user_data			   = this;
@@ -276,7 +276,7 @@ namespace sfg
 		const ui::widget_id_t handle = _ui->allocate_widget();
 		_ui->set_widget_debug_name(handle, "color_wheel_top_right_handle");
 		tree.attach(id, handle);
-		tree.draw_order(handle) = tree.draw_order_const(id) + 1;
+		tree.draw_order(handle) = tree.draw_order(id) + 1;
 
 		ui::layout_in_t& handle_in = tree.in(handle);
 		handle_in.flags			   = ui::wf_visible;
@@ -362,7 +362,7 @@ namespace sfg
 		input_in.size_mode_x					 = ui::axis_mode_e::fill;
 		input_in.size_mode_y					 = ui::axis_mode_e::fixed;
 		input_in.size_value						 = {1.0f, theme.item_height};
-		tree.draw_order(_inputs[row].get_root()) = tree.draw_order_const(parent) + 1;
+		tree.draw_order(_inputs[row].get_root()) = tree.draw_order(parent) + 1;
 	}
 
 	void editor_widget_color_wheel_t::make_text_row(ui::widget_id_t parent, u32 row, const char* label)
@@ -419,7 +419,7 @@ namespace sfg
 		input_in.size_mode_x					 = ui::axis_mode_e::fill;
 		input_in.size_mode_y					 = ui::axis_mode_e::fixed;
 		input_in.size_value						 = {1.0f, theme.item_height};
-		tree.draw_order(_inputs[row].get_root()) = tree.draw_order_const(parent) + 1;
+		tree.draw_order(_inputs[row].get_root()) = tree.draw_order(parent) + 1;
 	}
 
 	void editor_widget_color_wheel_t::modify_field()

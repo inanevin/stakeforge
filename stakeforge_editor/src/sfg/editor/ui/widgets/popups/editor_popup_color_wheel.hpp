@@ -49,15 +49,15 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_popup_color_wheel_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_popup_color_wheel_config_t& config);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
 		// queries
 		// -----------------------------------------------------------------------------
 
-		static vec2f_t calculate_size(ui::ui_context& ui, bool hdr);
-		static vec2f_t calculate_position(ui::ui_context& ui, const vec2f_t& requested_position, bool hdr = false);
+		static vec2f_t calculate_size(ui::ui_context_t& ui, bool hdr);
+		static vec2f_t calculate_position(ui::ui_context_t& ui, const vec2f_t& requested_position, bool hdr = false);
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -70,7 +70,7 @@ namespace sfg
 
 	private:
 		editor_widget_color_wheel_t _color_wheel = {};
-		ui::ui_context*				_ui			 = nullptr;
+		ui::ui_context_t*			_ui			 = nullptr;
 		ui::widget_id_t				_root		 = NULL_WIDGET;
 	};
 }

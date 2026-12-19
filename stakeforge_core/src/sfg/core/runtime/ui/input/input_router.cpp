@@ -158,7 +158,7 @@ namespace sfg::ui
 
 			if (scope.previous_focus != NULL_WIDGET && _tree != nullptr && _tree->is_alive(scope.previous_focus))
 			{
-				const layout_in_t& in = _tree->in_const(scope.previous_focus);
+				const layout_in_t& in = _tree->in(scope.previous_focus);
 
 				if (is_widget_visible(*_tree, scope.previous_focus) && (in.flags & wf_input) != 0 && (in.flags & wf_focusable) != 0 && !_tree->is_disabled(scope.previous_focus))
 				{
@@ -205,7 +205,7 @@ namespace sfg::ui
 		for (size_t i = 0; i < dfs.size; ++i)
 		{
 			const widget_id_t  id = dfs.data[i];
-			const layout_in_t& in = tree.in_const(id);
+			const layout_in_t& in = tree.in(id);
 
 			if ((in.flags & wf_visible) == 0)
 			{
@@ -227,8 +227,8 @@ namespace sfg::ui
 		}
 
 		std::stable_sort(_hit_order.begin(), _hit_order.end(), [&](widget_id_t a, widget_id_t b) {
-			const u32 da = tree.draw_order_const(a);
-			const u32 db = tree.draw_order_const(b);
+			const u32 da = tree.draw_order(a);
+			const u32 db = tree.draw_order(b);
 			return da > db;
 		});
 	}
@@ -275,7 +275,7 @@ namespace sfg::ui
 		widget_id_t cur = id;
 		while (cur != NULL_WIDGET && tree.is_alive(cur))
 		{
-			if ((tree.in_const(cur).flags & wf_visible) == 0)
+			if ((tree.in(cur).flags & wf_visible) == 0)
 				return false;
 			cur = tree.node(cur).parent;
 		}
@@ -294,7 +294,7 @@ namespace sfg::ui
 			if (!is_widget_visible(*_tree, cur) || _tree->is_disabled(cur))
 				return NULL_WIDGET;
 
-			const layout_in_t& in = _tree->in_const(cur);
+			const layout_in_t& in = _tree->in(cur);
 
 			if ((in.flags & wf_input) != 0 && (in.flags & wf_focusable) != 0)
 				return cur;
@@ -627,7 +627,7 @@ namespace sfg::ui
 
 		if (ev.action == key_action_e::press || ev.action == key_action_e::repeat)
 		{
-			if (ev.key == static_cast<u16>(input_code::key_tab))
+			if (ev.key == static_cast<u16>(input_code_e::key_tab))
 			{
 				if (ev.shift)
 					prev_focus();
@@ -637,13 +637,13 @@ namespace sfg::ui
 				return;
 			}
 
-			if (ev.key == static_cast<u16>(input_code::key_down))
+			if (ev.key == static_cast<u16>(input_code_e::key_down))
 			{
 				next_focus();
 				return;
 			}
 
-			if (ev.key == static_cast<u16>(input_code::key_up))
+			if (ev.key == static_cast<u16>(input_code_e::key_up))
 			{
 				prev_focus();
 				return;
@@ -656,7 +656,7 @@ namespace sfg::ui
 		if (_tree == nullptr || !is_widget_visible(*_tree, _focused) || _tree->is_disabled(_focused))
 			return;
 
-		if ((_tree->in_const(_focused).flags & wf_key_click) != 0 && (ev.key == static_cast<u16>(input_code::key_return) || ev.key == static_cast<u16>(input_code::key_space)))
+		if ((_tree->in(_focused).flags & wf_key_click) != 0 && (ev.key == static_cast<u16>(input_code_e::key_return) || ev.key == static_cast<u16>(input_code_e::key_space)))
 		{
 			if (ev.action == key_action_e::press)
 			{
@@ -723,9 +723,9 @@ namespace sfg::ui
 
 	mouse_button_e input_router_t::map_button(u16 button)
 	{
-		if (button == static_cast<u16>(input_code::mouse_right))
+		if (button == static_cast<u16>(input_code_e::mouse_right))
 			return mouse_button_e::right;
-		if (button == static_cast<u16>(input_code::mouse_middle))
+		if (button == static_cast<u16>(input_code_e::mouse_middle))
 			return mouse_button_e::middle;
 		return mouse_button_e::left;
 	}

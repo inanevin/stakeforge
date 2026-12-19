@@ -33,9 +33,15 @@ namespace sfg
 	/// <summary>
 	/// Factory helpers that build <see cref="reflected_field_container_ops_t"/> descriptors for fixed C arrays, <see cref="vector_t"/>, <see cref="inplace_vector_t"/>, and inline sized-array fields.
 	/// </summary>
-	class SFG_API reflection_container_ops_t
+	class SFG_API reflection_container_ops_t final
 	{
 	public:
+		reflection_container_ops_t()											 = delete;
+		~reflection_container_ops_t()											 = delete;
+		reflection_container_ops_t(const reflection_container_ops_t&)			 = delete;
+		reflection_container_ops_t& operator=(const reflection_container_ops_t&) = delete;
+		reflection_container_ops_t(reflection_container_ops_t&&)				 = delete;
+		reflection_container_ops_t& operator=(reflection_container_ops_t&&)		 = delete;
 		/// <summary>
 		/// Builds container operations for a fixed-size C array <c>T[N]</c> (non-resizable).
 		/// Pass <paramref name="sub_type_id"/> when <paramref name="value_type"/> is <see cref="reflected_value_type_e::object"/> or an enum/resource reference.
@@ -117,8 +123,8 @@ namespace sfg
 		{
 			static_assert(N > 0 && N <= UINT32_MAX && sizeof(TContainer) <= UINT32_MAX);
 
-			TContainer container = {};
-			const u8*  base		 = reinterpret_cast<const u8*>(&container);
+			const TContainer* base_ptr = reinterpret_cast<const TContainer*>(alignof(TContainer));
+			const uintptr_t	  base	   = reinterpret_cast<uintptr_t>(base_ptr);
 
 			return {
 				.add_element_ptr_fn	 = &sized_array_add_element_ptr<TContainer, T, N, Data, Size>,
@@ -129,8 +135,8 @@ namespace sfg
 				.element_value_type	 = value_type,
 				.element_sub_type_id = sub_type_id,
 				.element_value_size	 = sizeof(T),
-				.element_offset		 = static_cast<u32>(reinterpret_cast<const u8*>(&(container.*Data)[0]) - base),
-				.count_offset		 = static_cast<u32>(reinterpret_cast<const u8*>(&(container.*Size)) - base),
+				.element_offset		 = static_cast<u32>(reinterpret_cast<uintptr_t>(&(base_ptr->*Data)[0]) - base),
+				.count_offset		 = static_cast<u32>(reinterpret_cast<uintptr_t>(&(base_ptr->*Size)) - base),
 				.capacity			 = static_cast<u32>(N),
 				.storage			 = reflected_container_storage_e::sized_array,
 			};

@@ -31,7 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
-	class ui_context;
+	class ui_context_t;
 	struct key_event_t;
 	enum class mouse_button_e : u8;
 }
@@ -58,7 +58,7 @@ namespace sfg
 		editor_checkbox_t(const editor_checkbox_t&)			   = delete;
 		editor_checkbox_t& operator=(const editor_checkbox_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_checkbox_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_checkbox_config_t& config);
 		void uninit();
 		void update_field_data(editor_checkbox_field_t field);
 		void refresh_field_data();
@@ -84,7 +84,7 @@ namespace sfg
 	private:
 		editor_checkbox_config_t _config  = {};
 		vector_t<u8*>			 _fields  = {};
-		ui::ui_context*			 _ui	  = nullptr;
+		ui::ui_context_t*		 _ui	  = nullptr;
 		ui::widget_id_t			 _root	  = NULL_WIDGET;
 		ui::widget_id_t			 _check	  = NULL_WIDGET;
 		bool					 _checked = false;

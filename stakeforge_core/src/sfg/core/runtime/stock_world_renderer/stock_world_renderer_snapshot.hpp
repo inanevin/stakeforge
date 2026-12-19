@@ -58,26 +58,26 @@ namespace sfg
 	/// <summary>
 	/// Bitmask specifying which stock renderer passes a material or draw item participates in.
 	/// </summary>
-	enum stock_world_renderer_pass_flags_e : u8
+	enum class stock_world_renderer_pass_flags_e : u8
 	{
-		stock_world_renderer_pass_flag_none		   = 0,
-		stock_world_renderer_pass_flag_gbuffer	   = 1 << 0,
-		stock_world_renderer_pass_flag_forward	   = 1 << 1,
-		stock_world_renderer_pass_flag_depth	   = 1 << 2,
-		stock_world_renderer_pass_flag_shadow	   = 1 << 3,
-		stock_world_renderer_pass_flag_id		   = 1 << 4,
-		stock_world_renderer_pass_flag_reflections = 1 << 5,
+		none		= 0,
+		gbuffer		= 1 << 0,
+		forward		= 1 << 1,
+		depth		= 1 << 2,
+		shadow		= 1 << 3,
+		id			= 1 << 4,
+		reflections = 1 << 5,
 	};
 
 	/// <summary>
 	/// Per-draw behavioral flags stored on snapshot draw items.
 	/// </summary>
-	enum stock_world_renderer_renderable_flags_e : u8
+	enum class stock_world_renderer_renderable_flags_e : u8
 	{
-		stock_world_renderer_renderable_flag_none			  = 0,
-		stock_world_renderer_renderable_flag_world_space_aabb = 1 << 0,
-		stock_world_renderer_renderable_flag_view_model		  = 1 << 1,
-		stock_world_renderer_renderable_flag_dynamic_gi		  = 1 << 2,
+		none			 = 0,
+		world_space_aabb = 1 << 0,
+		view_model		 = 1 << 1,
+		dynamic_gi		 = 1 << 2,
 	};
 
 	/// <summary>
@@ -215,7 +215,7 @@ namespace sfg
 		u32						 shader_index								  = UINT32_MAX;
 		u32						 texture_count								  = 0;
 		u32						 particle_variant_flags						  = 0;
-		u8						 pass_mask									  = stock_world_renderer_pass_flag_none;
+		u8						 pass_mask									  = static_cast<u8>(stock_world_renderer_pass_flags_e::none);
 		u8						 double_sided								  = 0;
 		u8						 use_alpha_cutoff							  = 0;
 	};
@@ -272,28 +272,28 @@ namespace sfg
 	/// </summary>
 	struct stock_world_renderer_light_t
 	{
-		quat_t						  prev_rot				  = {};
-		quat_t						  rot					  = {};
-		render_resource_handle_t	  cookie_texture		  = {};
-		vec3f_t						  prev_pos				  = vec3f_t::zero;
-		f32							  intensity				  = 1.0f;
-		vec3f_t						  pos					  = vec3f_t::zero;
-		f32							  range					  = 10.0f;
-		vec3f_t						  color					  = vec3f_t::one;
-		f32							  inner_cone_degrees	  = 30.0f;
-		f32							  outer_cone_degrees	  = 45.0f;
-		f32							  area_width			  = 1.0f;
-		f32							  area_height			  = 1.0f;
-		f32							  area_shadow_fov_degrees = 150.0f;
-		directional_shadow_settings_t directional_shadows	  = {};
-		f32							  shadow_near_plane		  = 0.1f;
-		f32							  shadow_bias			  = 0.001f;
-		f32							  shadow_normal_bias	  = 0.01f;
-		u32							  stable_id				  = UINT32_MAX;
-		u16							  shadow_resolution		  = 1024;
-		u8							  type					  = static_cast<u8>(stock_world_renderer_light_type_e::point);
-		u8							  flags					  = 0;
-		u8							  cast_shadows			  = 0;
+		quat_t							  prev_rot				  = {};
+		quat_t							  rot					  = {};
+		render_resource_handle_t		  cookie_texture		  = {};
+		vec3f_t							  prev_pos				  = vec3f_t::zero;
+		f32								  intensity				  = 1.0f;
+		vec3f_t							  pos					  = vec3f_t::zero;
+		f32								  range					  = 10.0f;
+		vec3f_t							  color					  = vec3f_t::one;
+		f32								  inner_cone_degrees	  = 30.0f;
+		f32								  outer_cone_degrees	  = 45.0f;
+		f32								  area_width			  = 1.0f;
+		f32								  area_height			  = 1.0f;
+		f32								  area_shadow_fov_degrees = 150.0f;
+		directional_shadow_settings_t	  directional_shadows	  = {};
+		f32								  shadow_near_plane		  = 0.1f;
+		f32								  shadow_bias			  = 0.001f;
+		f32								  shadow_normal_bias	  = 0.01f;
+		stock_world_renderer_light_type_e type					  = stock_world_renderer_light_type_e::point;
+		u32								  stable_id				  = UINT32_MAX;
+		u16								  shadow_resolution		  = 1024;
+		u8								  flags					  = 0;
+		u8								  cast_shadows			  = 0;
 	};
 
 	/// <summary>
@@ -327,7 +327,6 @@ namespace sfg
 		f32													 specular_intensity		= 1.0f;
 		vec3f_t												 prev_scale				= vec3f_t::one;
 		vec3f_t												 scale					= vec3f_t::one;
-		f32													 resolution				= 256.0f;
 		vec3f_t												 extents				= {5.0f, 5.0f, 5.0f};
 		f32													 max_distance			= 0.0f;
 		f32													 near_plane				= 0.1f;
@@ -335,6 +334,7 @@ namespace sfg
 		u32													 stable_id				= UINT32_MAX;
 		u32													 generation				= 0;
 		u32													 realtime_tick_interval = 30;
+		u16													 resolution				= 256;
 		stock_world_renderer_reflection_probe_capture_type_e capture_type			= stock_world_renderer_reflection_probe_capture_type_e::scene;
 		stock_world_renderer_reflection_probe_capture_mode_e capture_mode			= stock_world_renderer_reflection_probe_capture_mode_e::manual;
 		u8													 is_global				= 0;
@@ -355,8 +355,8 @@ namespace sfg
 		u32						 index_count	= 0;
 		u32						 start_index	= 0;
 		u32						 start_vertex	= 0;
-		u8						 pass_mask		= stock_world_renderer_pass_flag_none;
-		u8						 flags			= stock_world_renderer_renderable_flag_none;
+		u8						 pass_mask		= static_cast<u8>(stock_world_renderer_pass_flags_e::none);
+		u8						 flags			= static_cast<u8>(stock_world_renderer_renderable_flags_e::none);
 		u8						 material_slot	= 0;
 	};
 
@@ -373,8 +373,8 @@ namespace sfg
 		u32						 entity_index	  = UINT32_MAX;
 		u32						 material_index	  = UINT32_MAX;
 		u32						 shader_index	  = UINT32_MAX;
-		u8						 pass_mask		  = stock_world_renderer_pass_flag_none;
-		u8						 flags			  = stock_world_renderer_renderable_flag_none;
+		u8						 pass_mask		  = static_cast<u8>(stock_world_renderer_pass_flags_e::none);
+		u8						 flags			  = static_cast<u8>(stock_world_renderer_renderable_flags_e::none);
 		u8						 is_linear_sample = 0;
 	};
 
@@ -405,8 +405,8 @@ namespace sfg
 		u32	   entity_index	  = UINT32_MAX;
 		u32	   material_index = UINT32_MAX;
 		u32	   shader_index	  = UINT32_MAX;
-		u8	   pass_mask	  = stock_world_renderer_pass_flag_none;
-		u8	   flags		  = stock_world_renderer_renderable_flag_none;
+		u8	   pass_mask	  = static_cast<u8>(stock_world_renderer_pass_flags_e::none);
+		u8	   flags		  = static_cast<u8>(stock_world_renderer_renderable_flags_e::none);
 	};
 
 	/// <summary>
@@ -439,8 +439,8 @@ namespace sfg
 		u32						 particle_count	  = 0;
 		f32						 aspect			  = 1.0f;
 		f32						 velocity_stretch = 0.0f;
-		u8						 pass_mask		  = stock_world_renderer_pass_flag_none;
-		u8						 flags			  = stock_world_renderer_renderable_flag_none;
+		u8						 pass_mask		  = static_cast<u8>(stock_world_renderer_pass_flags_e::none);
+		u8						 flags			  = static_cast<u8>(stock_world_renderer_renderable_flags_e::none);
 		u8						 alignment		  = 0;
 		u8						 is_linear_sample = 0;
 	};

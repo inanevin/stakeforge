@@ -37,7 +37,7 @@ namespace sfg
 	struct stock_world_renderer_post_process_t;
 
 	/// <summary>Number of mip levels in the bloom downsample/upsample pyramid.</summary>
-	static constexpr u8 STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT = 5;
+	static inline constexpr u8 STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT = 5;
 
 	/// <summary>
 	/// Owns GPU resources, textures, and constant buffers for bloom, auto-exposure, tonemapping/LPM, and SMAA post-processing passes.
@@ -132,7 +132,7 @@ namespace sfg
 		}
 
 		/// <summary>Increments and returns the next signal value for the bloom semaphore on <paramref name="frame_index"/>.</summary>
-		inline u64 next_bloom_semaphore_value(u8 frame_index) const
+		inline u64 next_bloom_semaphore_value(u8 frame_index)
 		{
 			return ++_bloom_pfd[frame_index].semaphore_value;
 		}
@@ -274,7 +274,7 @@ namespace sfg
 		{
 			gfx_handle_t cmd_bloom													  = {};
 			gfx_handle_t semaphore													  = {};
-			mutable u64	 semaphore_value											  = 0;
+			u64			 semaphore_value											  = 0;
 			gfx_handle_t downsample													  = {};
 			gfx_handle_t upsample													  = {};
 			gpu_index_t	 downsample_index[STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT]	  = {};

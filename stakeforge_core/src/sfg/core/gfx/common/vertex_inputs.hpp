@@ -46,6 +46,9 @@ namespace sfg
 		/// <summary>Appends 3D debug text vertex inputs (world position, quad offset, UV, RGBA color, and style parameter).</summary>
 		static void get_debug_text(shader_desc_t& out_desc);
 
+		/// <summary>Appends 3D debug triangle vertex inputs (position, RGBA color, and depth mode).</summary>
+		static void get_debug_triangle(shader_desc_t& out_desc);
+
 		/// <summary>Appends position + RGBA color vertex inputs.</summary>
 		static void get_pos_color(shader_desc_t& out_desc);
 

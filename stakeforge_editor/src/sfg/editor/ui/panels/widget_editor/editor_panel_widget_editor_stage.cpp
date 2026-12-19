@@ -97,7 +97,7 @@ namespace sfg
 		}
 	}
 
-	void editor_panel_widget_editor_t::init_stage_pane(ui::ui_context& ui)
+	void editor_panel_widget_editor_t::init_stage_pane(ui::ui_context_t& ui)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -493,7 +493,7 @@ namespace sfg
 
 		const vec2f_t stage_pos = screen_to_stage(pos);
 		const sid_t	  hit_guid	= hit_test_stage_node(stage_pos);
-		const bool	  ctrl		= process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+		const bool	  ctrl		= process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 
 		if (ctrl && hit_guid != NULL_SID)
 			toggle_node_selection(hit_guid, false);
@@ -639,7 +639,7 @@ namespace sfg
 			dy = -stage_d.y;
 
 		const bool is_corner  = _drag_mode == widget_stage_drag_mode_e::resize_nw || _drag_mode == widget_stage_drag_mode_e::resize_ne || _drag_mode == widget_stage_drag_mode_e::resize_se || _drag_mode == widget_stage_drag_mode_e::resize_sw;
-		const bool shift_held = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift));
+		const bool shift_held = process_t::is_key_down(input_code_e::key_lshift) || process_t::is_key_down(input_code_e::key_rshift);
 
 		const f32 start_w = node->layout.size_mode_x == ui::axis_mode_e::parent_relative ? _drag_start_node_size.x * parent_w : _drag_start_node_size.x;
 		const f32 start_h = node->layout.size_mode_y == ui::axis_mode_e::parent_relative ? _drag_start_node_size.y * parent_h : _drag_start_node_size.y;
@@ -734,22 +734,22 @@ namespace sfg
 		if (ev.action != ui::key_action_e::press || _selected_node_guid == NULL_SID)
 			return;
 
-		const bool ctrl	 = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+		const bool ctrl	 = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 		const bool shift = ev.shift;
 
-		if (ev.key == static_cast<u16>(input_code::key_delete))
+		if (ev.key == static_cast<u16>(input_code_e::key_delete))
 		{
 			delete_selected_nodes();
 			return;
 		}
 
-		if (ev.key == static_cast<u16>(input_code::key_f2))
+		if (ev.key == static_cast<u16>(input_code_e::key_f2))
 		{
 			request_rename_node(_selected_node_guid);
 			return;
 		}
 
-		if (ctrl && ev.key == static_cast<u16>(input_code::key_d))
+		if (ctrl && ev.key == static_cast<u16>(input_code_e::key_d))
 		{
 			duplicate_selected_nodes();
 			return;
@@ -758,13 +758,13 @@ namespace sfg
 		vec2f_t	  nudge = vec2f_t::zero;
 		const f32 step	= shift ? 10.0f : 1.0f;
 
-		if (ev.key == static_cast<u16>(input_code::key_left))
+		if (ev.key == static_cast<u16>(input_code_e::key_left))
 			nudge.x = -step;
-		else if (ev.key == static_cast<u16>(input_code::key_right))
+		else if (ev.key == static_cast<u16>(input_code_e::key_right))
 			nudge.x = step;
-		else if (ev.key == static_cast<u16>(input_code::key_up))
+		else if (ev.key == static_cast<u16>(input_code_e::key_up))
 			nudge.y = -step;
-		else if (ev.key == static_cast<u16>(input_code::key_down))
+		else if (ev.key == static_cast<u16>(input_code_e::key_down))
 			nudge.y = step;
 
 		if (nudge.x == 0.0f && nudge.y == 0.0f)
@@ -803,7 +803,7 @@ namespace sfg
 		const vec4f_t canvas_clip = {canvas_out.pos.x, canvas_out.pos.y, canvas_out.size.x, canvas_out.size.y};
 		canvas.push_clip(canvas_clip, ui::clip_mode_e::scissor_rect);
 
-		const u32					base_order	= _ui->get_tree().draw_order_const(id);
+		const u32					base_order	= _ui->get_tree().draw_order(id);
 		const ui::ui_render_state_t solid_state = {.pipeline = paint.get_pipelines().default_pipeline};
 
 		const ui::vg_rect_paint_t outer_bg{

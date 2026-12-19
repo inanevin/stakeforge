@@ -41,7 +41,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -69,7 +69,7 @@ namespace sfg
 		vector_t<shader_cook_config_t> _configs		= {};
 		vector_t<shader_cook_config_t> _previous	= {};
 		vector_t<sid_t>				   _shader_ids	= {};
-		ui::ui_context*				   _ui			= nullptr;
+		ui::ui_context_t*			   _ui			= nullptr;
 		ui::widget_id_t				   _root		= NULL_WIDGET;
 	};
 }

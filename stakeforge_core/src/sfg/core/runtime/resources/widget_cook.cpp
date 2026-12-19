@@ -49,7 +49,7 @@ namespace sfg
 		}
 	}
 
-	bool widget_cooker::cook_from_def(const widget_def_t& def, resource_header_t& out_header, ostream_t& stream)
+	bool widget_cooker_t::cook_from_def(const widget_def_t& def, resource_header_t& out_header, ostream_t& stream)
 	{
 		vector_t<widget_node_runtime_t> cooked_nodes = {};
 		cooked_nodes.reserve(def.nodes.size());

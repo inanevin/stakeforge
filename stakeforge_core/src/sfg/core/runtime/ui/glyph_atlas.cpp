@@ -62,7 +62,7 @@ namespace sfg::ui
 		texture_desc_t tdesc = {};
 		tdesc.texture_format = format_e::r8g8b8a8_unorm;
 		tdesc.size			 = {static_cast<u16>(_width), static_cast<u16>(_height)};
-		tdesc.flags			 = texture_flags::tf_sampled | texture_flags::tf_transfer_dest | texture_flags::tf_is_2d;
+		tdesc.flags			 = texture_flags_e::tf_sampled | texture_flags_e::tf_transfer_dest | texture_flags_e::tf_is_2d;
 		tdesc.mip_levels	 = 1;
 		tdesc.array_length	 = 1;
 		tdesc.samples		 = 1;

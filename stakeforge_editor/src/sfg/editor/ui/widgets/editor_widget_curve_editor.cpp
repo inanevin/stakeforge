@@ -31,7 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_widget_curve_editor_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_widget_curve_editor_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		_ui = &ui;
 

@@ -29,7 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
-	class ui_context;
+	class ui_context_t;
 	enum class mouse_button_e : u8;
 }
 
@@ -81,7 +81,7 @@ namespace sfg
 		editor_icon_button_t(const editor_icon_button_t&)			 = delete;
 		editor_icon_button_t& operator=(const editor_icon_button_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_icon_button_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_icon_button_config_t& config);
 		void uninit();
 		void set_toggled(bool toggled);
 		void set_disabled(bool disabled);
@@ -105,7 +105,7 @@ namespace sfg
 
 	private:
 		editor_icon_button_config_t _config	  = {};
-		ui::ui_context*				_ui		  = nullptr;
+		ui::ui_context_t*			_ui		  = nullptr;
 		ui::widget_id_t				_root	  = NULL_WIDGET;
 		ui::widget_id_t				_icon	  = NULL_WIDGET;
 		bool						_toggled  = false;

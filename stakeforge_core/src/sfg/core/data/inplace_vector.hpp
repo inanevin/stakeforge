@@ -48,7 +48,7 @@ namespace sfg
 		{
 		}
 
-		inplace_vector_t(value_type v) : _head(0)
+		explicit inplace_vector_t(value_type v) : _head(0)
 		{
 			for (int i = 0; i < capacity; i++)
 				emplace_back(v);
@@ -114,21 +114,13 @@ namespace sfg
 
 		reference at(size_type index)
 		{
-			if (index >= size())
-			{
-				SFG_ASSERT(false, "");
-				return *ptr(0);
-			}
+			SFG_ASSERT(index < _head);
 			return *ptr(index);
 		}
 
 		const_reference at(size_type index) const
 		{
-			if (index >= size())
-			{
-				SFG_ASSERT(false, "");
-				return *ptr(0);
-			}
+			SFG_ASSERT(index < _head);
 			return *ptr(index);
 		}
 
@@ -214,11 +206,9 @@ namespace sfg
 
 		void pop_back()
 		{
-			if (!empty())
-			{
-				--_head;
-				std::destroy_at(ptr(_head));
-			}
+			SFG_ASSERT(!empty());
+			--_head;
+			std::destroy_at(ptr(_head));
 		}
 
 		void clear()

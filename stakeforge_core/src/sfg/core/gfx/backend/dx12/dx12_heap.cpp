@@ -19,8 +19,6 @@ holders grant the Stakeforge Game Linking Exception, version 1.0,
 in GAME-LINKING-EXCEPTION.md.
 */
 
-#pragma once
-
 #include "core/gfx/backend/dx12/dx12_heap.hpp"
 
 #include "core/gfx/backend/dx12/sdk/d3d12.h"
@@ -50,7 +48,7 @@ namespace sfg
 			heapDesc.NodeMask					= 0;
 			throw_if_failed(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&_heap)));
 		}
-		catch (HrException e)
+		catch (const hr_exception_t& e)
 		{
 			SFG_ERR("Exception when creating a descriptor heap! {0}", e.what());
 			throw;
@@ -75,17 +73,7 @@ namespace sfg
 
 		SFG_MEMTRACE_DEALLOC(_heap);
 		_heap->Release();
-		_heap = NULL;
-	}
-
-	void dx12_heap_t::reset()
-	{
-		_current_index = 0;
-	}
-
-	void dx12_heap_t::reset(u32 newStart)
-	{
-		_current_index = newStart;
+		_heap = nullptr;
 	}
 
 	descriptor_handle_t dx12_heap_t::get_heap_handle_block(u32 count)
@@ -132,14 +120,6 @@ namespace sfg
 			.gpu   = _gpu_start + new_id * _descriptor_size,
 			.index = block_end - count,
 			.count = count,
-		};
-	}
-
-	descriptor_handle_t dx12_heap_t::get_offsetted_handle(u32 count)
-	{
-		return {
-			.cpu = get_cpu_start() + count * get_descriptor_size(),
-			.gpu = get_gpu_start() + count * get_descriptor_size(),
 		};
 	}
 

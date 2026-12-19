@@ -63,7 +63,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent) override;
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent) override;
 		void uninit() override;
 
 	private:
@@ -119,7 +119,7 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		void	  init_channel_slot(ui::ui_context& ui, ui::widget_id_t parent, u8 index);
+		void	  init_channel_slot(ui::ui_context_t& ui, ui::widget_id_t parent, u8 index);
 		void	  refresh_channel_ui(u8 index);
 		void	  refresh_size_warning();
 		void	  assign_channel_file(u8 index, const char* full_path, const char* display_override = nullptr);

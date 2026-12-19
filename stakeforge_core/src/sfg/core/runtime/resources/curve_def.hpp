@@ -70,7 +70,7 @@ namespace sfg
 	SFG_DEFINE_TYPE_ID(curve_key_t);
 
 	/// <summary>
-	/// Authored keyframe curve definition baked into a uniform sample table by <see cref="curve_cooker"/>.
+	/// Authored keyframe curve definition baked into a uniform sample table by <see cref="curve_cooker_t"/>.
 	/// </summary>
 	struct SFG_API curve_def_t
 	{

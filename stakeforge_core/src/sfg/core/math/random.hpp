@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "core/common/sfg_exports.hpp"
+#include "core/common/size_definitions.hpp"
 #include <random>
 
 namespace sfg
@@ -29,13 +30,13 @@ namespace sfg
 	/// <summary>
 	/// Pseudo-random number generation helpers providing both a shared <c>std::mt19937</c> generator and fast stateless/explicit-state 32-bit PRNG functions.
 	/// </summary>
-	namespace random_t
+	namespace random
 	{
 		/// <summary>Returns the shared Mersenne Twister engine.</summary>
 		SFG_API std::mt19937& rng();
 
 		/// <summary>Reseeds the shared <see cref="rng"/> engine.</summary>
-		SFG_API void seed_rng(uint64_t seed);
+		SFG_API void seed_rng(u64 seed);
 
 		/// <summary>Returns a uniform random float in <c>[0, 1)</c> from the shared generator.</summary>
 		SFG_API f32 random_01();

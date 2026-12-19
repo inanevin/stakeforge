@@ -52,14 +52,14 @@ namespace sfg
 #define ALIGN_SIZE_POW(sizeToAlign, PowerOfTwo) (((sizeToAlign) + (PowerOfTwo) - 1) & ~((PowerOfTwo) - 1))
 
 		/// <summary>Rounds <paramref name="size"/> up to the nearest multiple of power-of-two <paramref name="alignment"/>.</summary>
-#define ALIGN_UP(size, alignment) (size + alignment - 1) & ~(alignment - 1)
+#define ALIGN_UP(size, alignment) (((size) + (alignment) - 1) & ~((alignment) - 1))
 
-#define SET_BIT(value, bit)	  value | (1 << bit)
-#define CHECK_BIT(value, bit) (value & (1 << bit)) != 0
-#define UNSET_BIT(value, bit) value & ~(1 << bit)
+#define SET_BIT(value, bit)	  ((value) | (1 << (bit)))
+#define CHECK_BIT(value, bit) (((value) & (1 << (bit))) != 0)
+#define UNSET_BIT(value, bit) ((value) & ~(1 << (bit)))
 
 		/// <summary>Evaluates to <c>true</c> if <paramref name="value"/> is a non-zero power of two.</summary>
-#define IS_POW(value) value != 0 && (value & (value - 1)) == 0
+#define IS_POW(value) (((value) != 0) && (((value) & ((value) - 1)) == 0))
 
 	}
 }

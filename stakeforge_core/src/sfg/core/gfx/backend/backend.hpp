@@ -30,7 +30,7 @@ namespace sfg
 {
 #ifdef SFG_PLATFORM_WINDOWS
 	/// <summary>Platform alias resolving to the active low-level graphics backend implementation (<see cref="dx12_backend_t"/> on Windows).</summary>
-	typedef dx12_backend_t gfx_backend;
+	using gfx_backend_t = dx12_backend_t;
 #else
 
 #endif

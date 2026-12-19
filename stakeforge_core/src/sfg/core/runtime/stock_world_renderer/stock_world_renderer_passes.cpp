@@ -55,7 +55,7 @@ namespace sfg
 			if (batches.size == 0)
 				return 0;
 
-			gfx_backend&			  backend		   = gfx_backend::get();
+			gfx_backend_t&			  backend		   = gfx_backend_t::get();
 			const render_resources_t& render_resources = render_resources_t::get();
 
 			const u32 rp_constants[2] = {
@@ -63,12 +63,12 @@ namespace sfg
 				view_index,
 			};
 
-			backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = stock_world_renderer_constant_scene_cbv, .count = static_cast<u8>(std::size(rp_constants)), .param_index = 0});
+			backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = static_cast<u8>(std::size(rp_constants)), .param_index = 0});
 			backend.cmd_bind_index_buffers(cmd,
 										   {
 											   .buffer	   = render_resources.get_mesh_context().get_indices_buffer(),
 											   .offset	   = 0,
-											   .index_size = static_cast<u8>(sizeof(primitive_index)),
+											   .index_size = static_cast<u8>(sizeof(primitive_index_t)),
 										   });
 
 			gfx_handle_t bound_pipeline = {};
@@ -83,7 +83,7 @@ namespace sfg
 					bound_pipeline = batch.pipeline;
 				}
 
-				backend.cmd_bind_constants(cmd, {.data = &batch.draw_id, .offset = stock_world_renderer_constant_draw_id, .count = 1, .param_index = 0});
+				backend.cmd_bind_constants(cmd, {.data = &batch.draw_id, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::draw_id), .count = 1, .param_index = 0});
 				backend.cmd_draw_indexed_instanced(cmd,
 												   {
 													   .index_count_per_instance = batch.index_count,
@@ -102,14 +102,14 @@ namespace sfg
 			if (batches.size == 0)
 				return 0;
 
-			gfx_backend& backend = gfx_backend::get();
+			gfx_backend_t& backend = gfx_backend_t::get();
 
 			const u32 rp_constants[2] = {
 				core.get_scene_cbv(frame_index).get_index(),
 				view_index,
 			};
 
-			backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = stock_world_renderer_constant_scene_cbv, .count = static_cast<u8>(std::size(rp_constants)), .param_index = 0});
+			backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = static_cast<u8>(std::size(rp_constants)), .param_index = 0});
 
 			gfx_handle_t bound_pipeline = {};
 
@@ -123,7 +123,7 @@ namespace sfg
 					bound_pipeline = batch.pipeline;
 				}
 
-				backend.cmd_bind_constants(cmd, {.data = &batch.draw_id, .offset = stock_world_renderer_constant_draw_id, .count = 1, .param_index = 0});
+				backend.cmd_bind_constants(cmd, {.data = &batch.draw_id, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::draw_id), .count = 1, .param_index = 0});
 				backend.cmd_draw_instanced(cmd,
 										   {
 											   .vertex_count_per_instance = batch.vertex_count,
@@ -141,7 +141,7 @@ namespace sfg
 			if (batches.size == 0)
 				return 0;
 
-			gfx_backend&			  backend		   = gfx_backend::get();
+			gfx_backend_t&			  backend		   = gfx_backend_t::get();
 			const render_resources_t& render_resources = render_resources_t::get();
 
 			const u32 rp_constants[2] = {
@@ -149,7 +149,7 @@ namespace sfg
 				view_index,
 			};
 
-			backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = stock_world_renderer_constant_scene_cbv, .count = static_cast<u8>(std::size(rp_constants)), .param_index = 0});
+			backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = static_cast<u8>(std::size(rp_constants)), .param_index = 0});
 
 			gfx_handle_t bound_pipeline	 = {};
 			bool		 index_buf_bound = false;
@@ -164,7 +164,7 @@ namespace sfg
 					bound_pipeline = batch.pipeline;
 				}
 
-				backend.cmd_bind_constants(cmd, {.data = &batch.draw_id, .offset = stock_world_renderer_constant_draw_id, .count = 1, .param_index = 0});
+				backend.cmd_bind_constants(cmd, {.data = &batch.draw_id, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::draw_id), .count = 1, .param_index = 0});
 
 				if (batch.kind == stock_world_renderer_primitive_kind_e::mesh)
 				{
@@ -174,7 +174,7 @@ namespace sfg
 													   {
 														   .buffer	   = render_resources.get_mesh_context().get_indices_buffer(),
 														   .offset	   = 0,
-														   .index_size = static_cast<u8>(sizeof(primitive_index)),
+														   .index_size = static_cast<u8>(sizeof(primitive_index_t)),
 													   });
 						index_buf_bound = true;
 					}
@@ -219,7 +219,7 @@ namespace sfg
 			if (pipeline.is_null())
 				return 0;
 
-			gfx_backend& backend = gfx_backend::get();
+			gfx_backend_t& backend = gfx_backend_t::get();
 
 			const u32 rp_constants[3] = {
 				core.get_scene_cbv(frame_index).get_index(),
@@ -228,7 +228,7 @@ namespace sfg
 			};
 
 			BEGIN_DEBUG_EVENT((&backend), cmd, "world_skybox");
-			backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = stock_world_renderer_constant_scene_cbv, .count = static_cast<u8>(std::size(rp_constants)), .param_index = 0});
+			backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = static_cast<u8>(std::size(rp_constants)), .param_index = 0});
 			backend.cmd_bind_pipeline(cmd, {.pipeline = pipeline});
 			backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 36, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
 			END_DEBUG_EVENT((&backend), cmd);
@@ -245,7 +245,7 @@ namespace sfg
 			if (draw_snapshot.batch_count == 0)
 				return 0;
 
-			gfx_backend&					 backend		  = gfx_backend::get();
+			gfx_backend_t&					 backend		  = gfx_backend_t::get();
 			const bool						 has_world_canvas = !canvas.canvas_data.empty();
 			const ui::ui_world_render_data_t world_data		  = {
 				.canvas_data	   = canvas.canvas_data.data(),
@@ -265,15 +265,15 @@ namespace sfg
 					.from_states = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource,
 					.to_states	 = resource_state_depth_write,
 					.texture	 = core.get_depth_texture(frame_index),
-					.flags		 = barrier_flags::baf_is_texture,
+					.flags		 = barrier_flags_e::baf_is_texture,
 				};
 				backend.cmd_barrier(cmd, {.barriers = &barrier, .barrier_count = 1});
 			}
 
 			const render_pass_color_attachment_t color_attachment = {
 				.texture	= target,
-				.load_op	= load_op::load,
-				.store_op	= store_op::store,
+				.load_op	= load_op_e::load,
+				.store_op	= store_op_e::store,
 				.view_index = 1,
 			};
 
@@ -296,8 +296,8 @@ namespace sfg
 															.depth_stencil_attachment =
 																{
 																	.texture		= core.get_depth_texture(frame_index),
-																	.depth_load_op	= load_op::load,
-																	.depth_store_op = store_op::store,
+																	.depth_load_op	= load_op_e::load,
+																	.depth_store_op = store_op_e::store,
 																	.view_index		= 0,
 																},
 															.color_attachment_count = 1,
@@ -321,7 +321,7 @@ namespace sfg
 					.from_states = resource_state_depth_write,
 					.to_states	 = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource,
 					.texture	 = core.get_depth_texture(frame_index),
-					.flags		 = barrier_flags::baf_is_texture,
+					.flags		 = barrier_flags_e::baf_is_texture,
 				};
 				backend.cmd_barrier(cmd, {.barriers = &barrier, .barrier_count = 1});
 			}
@@ -335,7 +335,7 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		gfx_backend&	   backend = gfx_backend::get();
+		gfx_backend_t&	   backend = gfx_backend_t::get();
 		const gfx_handle_t cmd	   = core.get_command_buffer_prepare(frame_index);
 
 		backend.reset_command_buffer(cmd);
@@ -349,8 +349,8 @@ namespace sfg
 		barriers.push_back({
 			.from_states = resource_state_copy_dest,
 			.to_states	 = shader_read,
-			.resource_t	 = core.get_views_buffer(frame_index).get_gpu(),
-			.flags		 = barrier_flags::baf_is_resource,
+			.resource	 = core.get_views_buffer(frame_index).get_gpu(),
+			.flags		 = barrier_flags_e::baf_is_resource,
 		});
 
 		if (prepare.get_shadow_views().size != 0)
@@ -358,8 +358,8 @@ namespace sfg
 			barriers.push_back({
 				.from_states = resource_state_copy_dest,
 				.to_states	 = shader_read,
-				.resource_t	 = core.get_shadow_context().get_shadow_views_buffer(frame_index).get_gpu(),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_shadow_context().get_shadow_views_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 		}
 
@@ -368,8 +368,8 @@ namespace sfg
 			barriers.push_back({
 				.from_states = resource_state_copy_dest,
 				.to_states	 = shader_read,
-				.resource_t	 = core.get_lights_buffer(frame_index).get_gpu(),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_lights_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 		}
 
@@ -378,8 +378,8 @@ namespace sfg
 			barriers.push_back({
 				.from_states = resource_state_copy_dest,
 				.to_states	 = shader_read,
-				.resource_t	 = core.get_reflection_context().get_probes_buffer(frame_index).get_gpu(),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_reflection_context().get_probes_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 		}
 
@@ -388,8 +388,8 @@ namespace sfg
 			barriers.push_back({
 				.from_states = resource_state_copy_dest,
 				.to_states	 = shader_read,
-				.resource_t	 = core.get_entities_buffer(frame_index).get_gpu(),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_entities_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 
 			if (!prepare.is_motion_off())
@@ -397,8 +397,8 @@ namespace sfg
 				barriers.push_back({
 					.from_states = resource_state_copy_dest,
 					.to_states	 = shader_read,
-					.resource_t	 = core.get_previous_entities_buffer(frame_index).get_gpu(),
-					.flags		 = barrier_flags::baf_is_resource,
+					.resource	 = core.get_previous_entities_buffer(frame_index).get_gpu(),
+					.flags		 = barrier_flags_e::baf_is_resource,
 				});
 			}
 		}
@@ -408,8 +408,8 @@ namespace sfg
 			barriers.push_back({
 				.from_states = resource_state_copy_dest,
 				.to_states	 = shader_read,
-				.resource_t	 = core.get_bones_buffer(frame_index).get_gpu(),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_bones_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 
 			if (!prepare.is_motion_off())
@@ -417,8 +417,8 @@ namespace sfg
 				barriers.push_back({
 					.from_states = resource_state_copy_dest,
 					.to_states	 = shader_read,
-					.resource_t	 = core.get_previous_bones_buffer(frame_index).get_gpu(),
-					.flags		 = barrier_flags::baf_is_resource,
+					.resource	 = core.get_previous_bones_buffer(frame_index).get_gpu(),
+					.flags		 = barrier_flags_e::baf_is_resource,
 				});
 			}
 		}
@@ -428,8 +428,8 @@ namespace sfg
 			barriers.push_back({
 				.from_states = resource_state_copy_dest,
 				.to_states	 = shader_read,
-				.resource_t	 = core.get_materials_buffer(frame_index).get_gpu(),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_materials_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 		}
 
@@ -438,8 +438,8 @@ namespace sfg
 			barriers.push_back({
 				.from_states = resource_state_copy_dest,
 				.to_states	 = resource_state_non_ps_resource,
-				.resource_t	 = core.get_mesh_instances_buffer(frame_index).get_gpu(),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_mesh_instances_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 		}
 
@@ -448,8 +448,8 @@ namespace sfg
 			barriers.push_back({
 				.from_states = resource_state_copy_dest,
 				.to_states	 = resource_state_non_ps_resource,
-				.resource_t	 = core.get_sprite_instances_buffer(frame_index).get_gpu(),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_sprite_instances_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 		}
 
@@ -458,8 +458,8 @@ namespace sfg
 			barriers.push_back({
 				.from_states = resource_state_copy_dest,
 				.to_states	 = resource_state_non_ps_resource,
-				.resource_t	 = core.get_lines_buffer(frame_index).get_gpu(),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_lines_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 		}
 
@@ -468,8 +468,8 @@ namespace sfg
 			barriers.push_back({
 				.from_states = resource_state_copy_dest,
 				.to_states	 = resource_state_non_ps_resource,
-				.resource_t	 = core.get_line_instances_buffer(frame_index).get_gpu(),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_line_instances_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 		}
 
@@ -478,8 +478,8 @@ namespace sfg
 			barriers.push_back({
 				.from_states = resource_state_copy_dest,
 				.to_states	 = resource_state_non_ps_resource,
-				.resource_t	 = core.get_particle_emitters_buffer(frame_index).get_gpu(),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_particle_emitters_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 		}
 
@@ -488,8 +488,8 @@ namespace sfg
 			barriers.push_back({
 				.from_states = resource_state_copy_dest,
 				.to_states	 = shader_read,
-				.resource_t	 = core.get_decals_buffer(frame_index).get_gpu(),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_decals_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 		}
 
@@ -498,8 +498,8 @@ namespace sfg
 			barriers.push_back({
 				.from_states = resource_state_copy_dest,
 				.to_states	 = resource_state_non_ps_resource,
-				.resource_t	 = core.get_particle_instances_buffer(frame_index).get_gpu(),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_particle_instances_buffer(frame_index).get_gpu(),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 		}
 
@@ -513,7 +513,7 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		gfx_backend&											  backend		  = gfx_backend::get();
+		gfx_backend_t&											  backend		  = gfx_backend_t::get();
 		const gfx_handle_t										  cmd			  = core.get_command_buffer_clustered_lighting(frame_index);
 		const gfx_handle_t										  cluster_buffer  = core.get_light_cluster_buffer(frame_index);
 		const gfx_handle_t										  indices_buffer  = core.get_light_cluster_indices_buffer(frame_index);
@@ -523,20 +523,20 @@ namespace sfg
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout_compute(cmd, {.layout = render_globals_t::get_global_compute_bind_layout()});
 		backend.cmd_bind_constants_compute(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
-		backend.cmd_bind_constants_compute(cmd, {.data = &scene_cbv_index, .offset = stock_world_renderer_constant_scene_cbv, .count = 1, .param_index = 0});
+		backend.cmd_bind_constants_compute(cmd, {.data = &scene_cbv_index, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = 1, .param_index = 0});
 
 		const barrier_t begin_barriers[2] = {
 			{
 				.from_states = resource_state_common,
 				.to_states	 = resource_state_uav,
-				.resource_t	 = cluster_buffer,
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = cluster_buffer,
+				.flags		 = barrier_flags_e::baf_is_resource,
 			},
 			{
 				.from_states = resource_state_common,
 				.to_states	 = resource_state_uav,
-				.resource_t	 = indices_buffer,
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = indices_buffer,
+				.flags		 = barrier_flags_e::baf_is_resource,
 			},
 		};
 
@@ -549,7 +549,7 @@ namespace sfg
 		{
 			const stock_world_renderer_clustered_view_t& view = views.data[i];
 
-			backend.cmd_bind_constants_compute(cmd, {.data = &view.gpu_view_index, .offset = stock_world_renderer_constant_view_index, .count = 1, .param_index = 0});
+			backend.cmd_bind_constants_compute(cmd, {.data = &view.gpu_view_index, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::view_index), .count = 1, .param_index = 0});
 			backend.cmd_dispatch(cmd,
 								 {
 									 .group_size_x = (view.cluster_count_x + 3u) / 4u,
@@ -564,14 +564,14 @@ namespace sfg
 			{
 				.from_states = resource_state_uav,
 				.to_states	 = resource_state_common,
-				.resource_t	 = cluster_buffer,
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = cluster_buffer,
+				.flags		 = barrier_flags_e::baf_is_resource,
 			},
 			{
 				.from_states = resource_state_uav,
 				.to_states	 = resource_state_common,
-				.resource_t	 = indices_buffer,
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = indices_buffer,
+				.flags		 = barrier_flags_e::baf_is_resource,
 			},
 		};
 
@@ -584,7 +584,7 @@ namespace sfg
 		ZoneScoped;
 
 		const stock_world_renderer_ssao_context_t& ssao			  = core.get_ssao_context();
-		gfx_backend&							   backend		  = gfx_backend::get();
+		gfx_backend_t&							   backend		  = gfx_backend_t::get();
 		const gfx_handle_t						   cmd			  = ssao.get_command_buffer(frame_index);
 		const gfx_handle_t						   ssao_depth	  = ssao.get_ssao_depth_texture(frame_index);
 		const gfx_handle_t						   ao_raw		  = ssao.get_ao_raw_texture(frame_index);
@@ -599,34 +599,34 @@ namespace sfg
 		backend.cmd_bind_constants_compute(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 
 		const u32 scene_and_view[2] = {core.get_scene_cbv(frame_index).get_index(), 0u};
-		backend.cmd_bind_constants_compute(cmd, {.data = scene_and_view, .offset = stock_world_renderer_constant_scene_cbv, .count = 2, .param_index = 0});
+		backend.cmd_bind_constants_compute(cmd, {.data = scene_and_view, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = 2, .param_index = 0});
 
 		const barrier_t begin_barriers[4] = {
-			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_uav, .texture = ssao_depth, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_uav, .texture = ao_raw, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_uav, .texture = ao_blur, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_uav, .texture = ao_full, .flags = barrier_flags::baf_is_texture},
+			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_uav, .texture = ssao_depth, .flags = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_uav, .texture = ao_raw, .flags = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_uav, .texture = ao_blur, .flags = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_uav, .texture = ao_full, .flags = barrier_flags_e::baf_is_texture},
 		};
 		backend.cmd_barrier(cmd, {.barriers = begin_barriers, .barrier_count = 4});
 
 		const gpu_index_t deinterleave_dst = ssao.get_ssao_depth_texture_uav_index(frame_index);
-		backend.cmd_bind_constants_compute(cmd, {.data = &deinterleave_dst, .offset = stock_world_renderer_constant_pass0, .count = 1, .param_index = 0});
+		backend.cmd_bind_constants_compute(cmd, {.data = &deinterleave_dst, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 1, .param_index = 0});
 		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::ssao_deinterleave]});
 		BEGIN_DEBUG_EVENT((&backend), cmd, "world_ssao_deinterleave");
 		backend.cmd_dispatch(cmd, {.group_size_x = (quarter_width + 7u) / 8u, .group_size_y = (quarter_height + 7u) / 8u, .group_size_z = 16u});
 		END_DEBUG_EVENT((&backend), cmd);
 
-		const barrier_t depth_read_barrier = {.from_states = resource_state_uav, .to_states = resource_state_non_ps_resource, .texture = ssao_depth, .flags = barrier_flags::baf_is_texture};
+		const barrier_t depth_read_barrier = {.from_states = resource_state_uav, .to_states = resource_state_non_ps_resource, .texture = ssao_depth, .flags = barrier_flags_e::baf_is_texture};
 		backend.cmd_barrier(cmd, {.barriers = &depth_read_barrier, .barrier_count = 1});
 
 		const gpu_index_t hbao_params[2] = {ssao.get_ssao_depth_texture_index(frame_index), ssao.get_ao_raw_texture_uav_index(frame_index)};
-		backend.cmd_bind_constants_compute(cmd, {.data = hbao_params, .offset = stock_world_renderer_constant_pass0, .count = 2, .param_index = 0});
+		backend.cmd_bind_constants_compute(cmd, {.data = hbao_params, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 2, .param_index = 0});
 		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::ssao]});
 		BEGIN_DEBUG_EVENT((&backend), cmd, "world_ssao_hbao_plus");
 		backend.cmd_dispatch(cmd, {.group_size_x = (quarter_width + 7u) / 8u, .group_size_y = (quarter_height + 7u) / 8u, .group_size_z = 16u});
 		END_DEBUG_EVENT((&backend), cmd);
 
-		const barrier_t raw_read_barrier = {.from_states = resource_state_uav, .to_states = resource_state_non_ps_resource, .texture = ao_raw, .flags = barrier_flags::baf_is_texture};
+		const barrier_t raw_read_barrier = {.from_states = resource_state_uav, .to_states = resource_state_non_ps_resource, .texture = ao_raw, .flags = barrier_flags_e::baf_is_texture};
 		backend.cmd_barrier(cmd, {.barriers = &raw_read_barrier, .barrier_count = 1});
 
 		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::ssao_blur]});
@@ -638,12 +638,12 @@ namespace sfg
 				axis == 0 ? ssao.get_ao_blur_texture_uav_index(frame_index) : ssao.get_ao_texture_uav_index(frame_index),
 				axis,
 			};
-			backend.cmd_bind_constants_compute(cmd, {.data = blur_params, .offset = stock_world_renderer_constant_pass0, .count = 3, .param_index = 0});
+			backend.cmd_bind_constants_compute(cmd, {.data = blur_params, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 3, .param_index = 0});
 			BEGIN_DEBUG_EVENT((&backend), cmd, axis == 0 ? "world_ssao_blur_x" : "world_ssao_blur_y");
 			backend.cmd_dispatch(cmd, {.group_size_x = (static_cast<u32>(size.x) + 7u) / 8u, .group_size_y = (static_cast<u32>(size.y) + 7u) / 8u, .group_size_z = 1u});
 			END_DEBUG_EVENT((&backend), cmd);
 
-			const barrier_t blur_read_barrier = {.from_states = resource_state_uav, .to_states = resource_state_non_ps_resource, .texture = axis == 0 ? ao_blur : ao_full, .flags = barrier_flags::baf_is_texture};
+			const barrier_t blur_read_barrier = {.from_states = resource_state_uav, .to_states = resource_state_non_ps_resource, .texture = axis == 0 ? ao_blur : ao_full, .flags = barrier_flags_e::baf_is_texture};
 			backend.cmd_barrier(cmd, {.barriers = &blur_read_barrier, .barrier_count = 1});
 		}
 
@@ -659,7 +659,7 @@ namespace sfg
 		if (shadow_context.get_view_max() == 0)
 			return 0;
 
-		gfx_backend&	   backend = gfx_backend::get();
+		gfx_backend_t&	   backend = gfx_backend_t::get();
 		const gfx_handle_t cmd	   = shadow_context.get_command_buffer(frame_index);
 
 		backend.reset_command_buffer(cmd);
@@ -689,7 +689,7 @@ namespace sfg
 				.from_states = resource_state_ps_resource,
 				.to_states	 = resource_state_depth_write,
 				.texture	 = view.texture,
-				.flags		 = barrier_flags::baf_is_texture,
+				.flags		 = barrier_flags_e::baf_is_texture,
 			});
 		}
 
@@ -710,8 +710,8 @@ namespace sfg
 																 .texture		 = view.texture,
 																 .clear_stencil	 = 0,
 																 .clear_depth	 = 1.0f,
-																 .depth_load_op	 = load_op::clear,
-																 .depth_store_op = store_op::store,
+																 .depth_load_op	 = load_op_e::clear,
+																 .depth_store_op = store_op_e::store,
 																 .view_index	 = view.layer_index,
 															 },
 													 });
@@ -740,7 +740,7 @@ namespace sfg
 				.from_states = resource_state_depth_write,
 				.to_states	 = resource_state_ps_resource,
 				.texture	 = view.texture,
-				.flags		 = barrier_flags::baf_is_texture,
+				.flags		 = barrier_flags_e::baf_is_texture,
 			});
 		}
 
@@ -754,7 +754,7 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		gfx_backend&	   backend		 = gfx_backend::get();
+		gfx_backend_t&	   backend		 = gfx_backend_t::get();
 		const gfx_handle_t cmd			 = core.get_command_buffer_depth(frame_index);
 		const gfx_handle_t depth_texture = core.get_depth_texture(frame_index);
 		const vec2u16_t	   size			 = core.get_size();
@@ -767,7 +767,7 @@ namespace sfg
 			.from_states = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource,
 			.to_states	 = resource_state_depth_write,
 			.texture	 = depth_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+			.flags		 = barrier_flags_e::baf_is_texture,
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = &begin_barrier, .barrier_count = 1});
@@ -780,8 +780,8 @@ namespace sfg
 															 .texture		 = depth_texture,
 															 .clear_stencil	 = 0,
 															 .clear_depth	 = 0.0f,
-															 .depth_load_op	 = load_op::clear,
-															 .depth_store_op = store_op::store,
+															 .depth_load_op	 = load_op_e::clear,
+															 .depth_store_op = store_op_e::store,
 															 .view_index	 = 0,
 														 },
 												 });
@@ -801,7 +801,7 @@ namespace sfg
 			.from_states = resource_state_depth_write,
 			.to_states	 = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource,
 			.texture	 = depth_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+			.flags		 = barrier_flags_e::baf_is_texture,
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = &end_barrier, .barrier_count = 1});
@@ -814,7 +814,7 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		gfx_backend&	   backend			= gfx_backend::get();
+		gfx_backend_t&	   backend			= gfx_backend_t::get();
 		const gfx_handle_t cmd				= core.get_command_buffer_gbuffer(frame_index);
 		const gfx_handle_t depth_texture	= core.get_depth_texture(frame_index);
 		const gfx_handle_t gbuffer_albedo	= core.get_gbuffer_albedo(frame_index);
@@ -829,19 +829,19 @@ namespace sfg
 		backend.cmd_bind_constants(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 
 		const barrier_t begin_barriers[4] = {
-			{.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = gbuffer_albedo, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_non_ps_resource | resource_state_ps_resource, .to_states = resource_state_render_target, .texture = gbuffer_normal, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = gbuffer_orm, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = gbuffer_emissive, .flags = barrier_flags::baf_is_texture},
+			{.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = gbuffer_albedo, .flags = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_non_ps_resource | resource_state_ps_resource, .to_states = resource_state_render_target, .texture = gbuffer_normal, .flags = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = gbuffer_orm, .flags = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = gbuffer_emissive, .flags = barrier_flags_e::baf_is_texture},
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = begin_barriers, .barrier_count = 4});
 
 		render_pass_color_attachment_t color_attachments[5] = {
-			{.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f), .texture = gbuffer_albedo, .load_op = load_op::clear, .store_op = store_op::store, .view_index = 0},
-			{.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f), .texture = gbuffer_normal, .load_op = load_op::clear, .store_op = store_op::store, .view_index = 0},
-			{.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f), .texture = gbuffer_orm, .load_op = load_op::clear, .store_op = store_op::store, .view_index = 0},
-			{.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f), .texture = gbuffer_emissive, .load_op = load_op::clear, .store_op = store_op::store, .view_index = 0},
+			{.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f), .texture = gbuffer_albedo, .load_op = load_op_e::clear, .store_op = store_op_e::store, .view_index = 0},
+			{.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f), .texture = gbuffer_normal, .load_op = load_op_e::clear, .store_op = store_op_e::store, .view_index = 0},
+			{.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f), .texture = gbuffer_orm, .load_op = load_op_e::clear, .store_op = store_op_e::store, .view_index = 0},
+			{.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f), .texture = gbuffer_emissive, .load_op = load_op_e::clear, .store_op = store_op_e::store, .view_index = 0},
 		};
 
 		if (gi_active)
@@ -856,10 +856,10 @@ namespace sfg
 																  .texture			= depth_texture,
 																  .clear_stencil	= 0,
 																  .clear_depth		= 0.0f,
-																  .depth_load_op	= load_op::load,
-																  .stencil_load_op	= load_op::none,
-																  .depth_store_op	= store_op::store,
-																  .stencil_store_op = store_op::none,
+																  .depth_load_op	= load_op_e::load,
+																  .stencil_load_op	= load_op_e::none,
+																  .depth_store_op	= store_op_e::store,
+																  .stencil_store_op = store_op_e::none,
 																  .view_index		= 1,
 															  },
 														  .color_attachment_count = static_cast<u8>(gi_active ? 5 : 4),
@@ -879,13 +879,13 @@ namespace sfg
 		draw_count += record_decals(cmd, core, prepare, frame_index);
 
 		const barrier_t end_barriers[4] = {
-			{.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = gbuffer_albedo, .flags = barrier_flags::baf_is_texture},
+			{.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = gbuffer_albedo, .flags = barrier_flags_e::baf_is_texture},
 			{.from_states = prepare.get_decal_batches().size != 0 ? resource_state_ps_resource : resource_state_render_target,
 			 .to_states	  = resource_state_non_ps_resource | resource_state_ps_resource,
 			 .texture	  = gbuffer_normal,
-			 .flags		  = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_render_target, .to_states = gi_active ? resource_state_non_ps_resource : resource_state_ps_resource, .texture = gbuffer_orm, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = gbuffer_emissive, .flags = barrier_flags::baf_is_texture},
+			 .flags		  = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_render_target, .to_states = gi_active ? resource_state_non_ps_resource : resource_state_ps_resource, .texture = gbuffer_orm, .flags = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = gbuffer_emissive, .flags = barrier_flags_e::baf_is_texture},
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = end_barriers, .barrier_count = 4});
@@ -898,7 +898,7 @@ namespace sfg
 				.from_states = resource_state_depth_read | resource_state_ps_resource | resource_state_non_ps_resource,
 				.to_states	 = resource_state_non_ps_resource,
 				.texture	 = depth_texture,
-				.flags		 = barrier_flags::baf_is_texture,
+				.flags		 = barrier_flags_e::baf_is_texture,
 			};
 			backend.cmd_barrier(cmd, {.barriers = &depth_gi_barrier, .barrier_count = 1});
 		}
@@ -914,22 +914,22 @@ namespace sfg
 		if (batches.size == 0)
 			return 0;
 
-		gfx_backend&	   backend = gfx_backend::get();
+		gfx_backend_t&	   backend = gfx_backend_t::get();
 		const gfx_handle_t normal  = core.get_gbuffer_normal(frame_index);
-		const barrier_t	   normal_read{.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = normal, .flags = barrier_flags::baf_is_texture};
+		const barrier_t	   normal_read{.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = normal, .flags = barrier_flags_e::baf_is_texture};
 		backend.cmd_barrier(cmd, {.barriers = &normal_read, .barrier_count = 1});
 
 		const render_pass_color_attachment_t attachments[] = {
-			{.texture = core.get_gbuffer_albedo(frame_index), .load_op = load_op::load, .store_op = store_op::store, .view_index = 0},
-			{.texture = core.get_gbuffer_orm(frame_index), .load_op = load_op::load, .store_op = store_op::store, .view_index = 0},
-			{.texture = core.get_gbuffer_emissive(frame_index), .load_op = load_op::load, .store_op = store_op::store, .view_index = 0},
+			{.texture = core.get_gbuffer_albedo(frame_index), .load_op = load_op_e::load, .store_op = store_op_e::store, .view_index = 0},
+			{.texture = core.get_gbuffer_orm(frame_index), .load_op = load_op_e::load, .store_op = store_op_e::store, .view_index = 0},
+			{.texture = core.get_gbuffer_emissive(frame_index), .load_op = load_op_e::load, .store_op = store_op_e::store, .view_index = 0},
 		};
 
 		BEGIN_DEBUG_EVENT((&backend), cmd, "world_decals");
 		backend.cmd_begin_render_pass(cmd, {.color_attachments = attachments, .color_attachment_count = static_cast<u8>(std::size(attachments))});
 
 		const gpu_index_t decal_index = core.get_decals_buffer(frame_index).get_index();
-		backend.cmd_bind_constants(cmd, {.data = &decal_index, .offset = stock_world_renderer_constant_pass0, .count = 1, .param_index = 0});
+		backend.cmd_bind_constants(cmd, {.data = &decal_index, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 1, .param_index = 0});
 		const u32 draw_count = execute_primitive_batches(cmd, core, batches, frame_index, 0u);
 		backend.cmd_end_render_pass(cmd, {});
 		END_DEBUG_EVENT((&backend), cmd);
@@ -950,7 +950,7 @@ namespace sfg
 		const stock_world_renderer_reflection_context_t&	reflection_context = core.get_reflection_context();
 		const stock_world_renderer_reflection_allocation_t& allocation		   = *capture.allocation;
 		const gfx_handle_t									cmd				   = reflection_context.get_command_buffer_graphics(frame_index);
-		gfx_backend&										backend			   = gfx_backend::get();
+		gfx_backend_t&										backend			   = gfx_backend_t::get();
 
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
@@ -961,7 +961,7 @@ namespace sfg
 			.from_states = resource_state_common,
 			.to_states	 = resource_state_render_target,
 			.texture	 = allocation.radiance_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+			.flags		 = barrier_flags_e::baf_is_texture,
 		});
 
 		if (capture.skybox_only == 0)
@@ -969,14 +969,14 @@ namespace sfg
 			begin_barriers.push_back({
 				.from_states = resource_state_common,
 				.to_states	 = resource_state_ps_resource,
-				.resource_t	 = core.get_light_cluster_buffer(frame_index),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_light_cluster_buffer(frame_index),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 			begin_barriers.push_back({
 				.from_states = resource_state_common,
 				.to_states	 = resource_state_ps_resource,
-				.resource_t	 = core.get_light_cluster_indices_buffer(frame_index),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_light_cluster_indices_buffer(frame_index),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 		}
 
@@ -999,7 +999,7 @@ namespace sfg
 				.from_states = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource,
 				.to_states	 = resource_state_depth_write,
 				.texture	 = allocation.depth_texture,
-				.flags		 = barrier_flags::baf_is_texture,
+				.flags		 = barrier_flags_e::baf_is_texture,
 			};
 
 			backend.cmd_barrier(cmd, {.barriers = &depth_write_barrier, .barrier_count = 1});
@@ -1011,8 +1011,8 @@ namespace sfg
 																 .texture		 = allocation.depth_texture,
 																 .clear_stencil	 = 0,
 																 .clear_depth	 = 0.0f,
-																 .depth_load_op	 = load_op::clear,
-																 .depth_store_op = store_op::store,
+																 .depth_load_op	 = load_op_e::clear,
+																 .depth_store_op = store_op_e::store,
 																 .view_index	 = 0,
 															 },
 													 });
@@ -1033,7 +1033,7 @@ namespace sfg
 				.from_states = resource_state_depth_write,
 				.to_states	 = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource,
 				.texture	 = allocation.depth_texture,
-				.flags		 = barrier_flags::baf_is_texture,
+				.flags		 = barrier_flags_e::baf_is_texture,
 			};
 
 			backend.cmd_barrier(cmd, {.barriers = &depth_read_barrier, .barrier_count = 1});
@@ -1041,8 +1041,8 @@ namespace sfg
 			const render_pass_color_attachment_t color_attachment = {
 				.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f),
 				.texture	 = allocation.radiance_texture,
-				.load_op	 = load_op::clear,
-				.store_op	 = store_op::store,
+				.load_op	 = load_op_e::clear,
+				.store_op	 = store_op_e::store,
 				.view_index	 = face,
 			};
 
@@ -1054,10 +1054,10 @@ namespace sfg
 																	  .texture			= allocation.depth_texture,
 																	  .clear_stencil	= 0,
 																	  .clear_depth		= 0.0f,
-																	  .depth_load_op	= load_op::load,
-																	  .stencil_load_op	= load_op::none,
-																	  .depth_store_op	= store_op::store,
-																	  .stencil_store_op = store_op::none,
+																	  .depth_load_op	= load_op_e::load,
+																	  .stencil_load_op	= load_op_e::none,
+																	  .depth_store_op	= store_op_e::store,
+																	  .stencil_store_op = store_op_e::none,
 																	  .view_index		= 1,
 																  },
 															  .color_attachment_count = 1,
@@ -1081,7 +1081,7 @@ namespace sfg
 			.from_states = resource_state_render_target,
 			.to_states	 = resource_state_common,
 			.texture	 = allocation.radiance_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+			.flags		 = barrier_flags_e::baf_is_texture,
 		});
 
 		if (capture.skybox_only == 0)
@@ -1089,14 +1089,14 @@ namespace sfg
 			end_barriers.push_back({
 				.from_states = resource_state_ps_resource,
 				.to_states	 = resource_state_common,
-				.resource_t	 = core.get_light_cluster_buffer(frame_index),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_light_cluster_buffer(frame_index),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 			end_barriers.push_back({
 				.from_states = resource_state_ps_resource,
 				.to_states	 = resource_state_common,
-				.resource_t	 = core.get_light_cluster_indices_buffer(frame_index),
-				.flags		 = barrier_flags::baf_is_resource,
+				.resource	 = core.get_light_cluster_indices_buffer(frame_index),
+				.flags		 = barrier_flags_e::baf_is_resource,
 			});
 		}
 
@@ -1118,16 +1118,16 @@ namespace sfg
 		const stock_world_renderer_reflection_context_t&	reflection_context = core.get_reflection_context();
 		const stock_world_renderer_reflection_allocation_t& allocation		   = *capture.allocation;
 		const gfx_handle_t									cmd				   = reflection_context.get_command_buffer_compute(frame_index);
-		gfx_backend&										backend			   = gfx_backend::get();
+		gfx_backend_t&										backend			   = gfx_backend_t::get();
 
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout_compute(cmd, {.layout = render_globals_t::get_global_compute_bind_layout()});
 		backend.cmd_bind_constants_compute(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 
 		const barrier_t begin_barriers[3] = {
-			{.from_states = resource_state_common, .to_states = resource_state_non_ps_resource, .texture = allocation.radiance_texture, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_common, .to_states = resource_state_uav, .texture = allocation.specular_texture, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_common, .to_states = resource_state_uav, .resource_t = reflection_context.get_diffuse_sh_buffer(), .flags = barrier_flags::baf_is_resource},
+			{.from_states = resource_state_common, .to_states = resource_state_non_ps_resource, .texture = allocation.radiance_texture, .flags = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_common, .to_states = resource_state_uav, .texture = allocation.specular_texture, .flags = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_common, .to_states = resource_state_uav, .resource = reflection_context.get_diffuse_sh_buffer(), .flags = barrier_flags_e::baf_is_resource},
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = begin_barriers, .barrier_count = 3});
@@ -1146,12 +1146,12 @@ namespace sfg
 				static_cast<u32>(mip) << 16u,
 			};
 
-			backend.cmd_bind_constants_compute(cmd, {.data = downsample_constants, .offset = stock_world_renderer_constant_pass0, .count = 4, .param_index = 0});
+			backend.cmd_bind_constants_compute(cmd, {.data = downsample_constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 4, .param_index = 0});
 			backend.cmd_dispatch(cmd, {.group_size_x = (mip_size + 7u) / 8u, .group_size_y = (mip_size + 7u) / 8u, .group_size_z = STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT});
 
 			const barrier_t copy_barriers[2] = {
-				{.from_states = resource_state_uav, .to_states = resource_state_copy_source, .texture = allocation.specular_texture, .flags = barrier_flags::baf_is_texture, .base_mip_level = mip, .mip_count = 1},
-				{.from_states = resource_state_non_ps_resource, .to_states = resource_state_copy_dest, .texture = allocation.radiance_texture, .flags = barrier_flags::baf_is_texture, .base_mip_level = mip, .mip_count = 1},
+				{.from_states = resource_state_uav, .to_states = resource_state_copy_source, .texture = allocation.specular_texture, .flags = barrier_flags_e::baf_is_texture, .base_mip_level = mip, .mip_count = 1},
+				{.from_states = resource_state_non_ps_resource, .to_states = resource_state_copy_dest, .texture = allocation.radiance_texture, .flags = barrier_flags_e::baf_is_texture, .base_mip_level = mip, .mip_count = 1},
 			};
 
 			backend.cmd_barrier(cmd, {.barriers = copy_barriers, .barrier_count = 2});
@@ -1172,8 +1172,8 @@ namespace sfg
 			}
 
 			const barrier_t filter_barriers[2] = {
-				{.from_states = resource_state_copy_source, .to_states = resource_state_uav, .texture = allocation.specular_texture, .flags = barrier_flags::baf_is_texture, .base_mip_level = mip, .mip_count = 1},
-				{.from_states = resource_state_copy_dest, .to_states = resource_state_non_ps_resource, .texture = allocation.radiance_texture, .flags = barrier_flags::baf_is_texture, .base_mip_level = mip, .mip_count = 1},
+				{.from_states = resource_state_copy_source, .to_states = resource_state_uav, .texture = allocation.specular_texture, .flags = barrier_flags_e::baf_is_texture, .base_mip_level = mip, .mip_count = 1},
+				{.from_states = resource_state_copy_dest, .to_states = resource_state_non_ps_resource, .texture = allocation.radiance_texture, .flags = barrier_flags_e::baf_is_texture, .base_mip_level = mip, .mip_count = 1},
 			};
 
 			backend.cmd_barrier(cmd, {.barriers = filter_barriers, .barrier_count = 2});
@@ -1193,7 +1193,7 @@ namespace sfg
 				sample_count & 0xFFFFu,
 			};
 
-			backend.cmd_bind_constants_compute(cmd, {.data = filter_constants, .offset = stock_world_renderer_constant_pass0, .count = 4, .param_index = 0});
+			backend.cmd_bind_constants_compute(cmd, {.data = filter_constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 4, .param_index = 0});
 			backend.cmd_dispatch(cmd, {.group_size_x = (mip_size + 7u) / 8u, .group_size_y = (mip_size + 7u) / 8u, .group_size_z = STOCK_WORLD_RENDERER_REFLECTION_FACE_COUNT});
 		}
 
@@ -1209,14 +1209,14 @@ namespace sfg
 			STOCK_WORLD_RENDERER_REFLECTION_SH_SAMPLE_COUNT,
 		};
 
-		backend.cmd_bind_constants_compute(cmd, {.data = sh_constants, .offset = stock_world_renderer_constant_pass0, .count = 4, .param_index = 0});
+		backend.cmd_bind_constants_compute(cmd, {.data = sh_constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 4, .param_index = 0});
 		backend.cmd_dispatch(cmd, {.group_size_x = 1, .group_size_y = 1, .group_size_z = 1});
 		END_DEBUG_EVENT((&backend), cmd);
 
 		const barrier_t end_barriers[3] = {
-			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_common, .texture = allocation.radiance_texture, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_uav, .to_states = resource_state_common, .texture = allocation.specular_texture, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_uav, .to_states = resource_state_common, .resource_t = reflection_context.get_diffuse_sh_buffer(), .flags = barrier_flags::baf_is_resource},
+			{.from_states = resource_state_non_ps_resource, .to_states = resource_state_common, .texture = allocation.radiance_texture, .flags = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_uav, .to_states = resource_state_common, .texture = allocation.specular_texture, .flags = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_uav, .to_states = resource_state_common, .resource = reflection_context.get_diffuse_sh_buffer(), .flags = barrier_flags_e::baf_is_resource},
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = end_barriers, .barrier_count = 3});
@@ -1228,7 +1228,7 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		gfx_backend&	   backend			= gfx_backend::get();
+		gfx_backend_t&	   backend			= gfx_backend_t::get();
 		const gfx_handle_t cmd				= core.get_command_buffer_lighting(frame_index);
 		const gfx_handle_t lighting_texture = core.get_lighting_texture(frame_index);
 		const vec2u16_t	   size				= core.get_size();
@@ -1243,19 +1243,19 @@ namespace sfg
 		backend.cmd_bind_constants(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 
 		barrier_t begin_barriers[4] = {
-			{.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = lighting_texture, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_common, .to_states = resource_state_ps_resource, .resource_t = core.get_light_cluster_buffer(frame_index), .flags = barrier_flags::baf_is_resource},
-			{.from_states = resource_state_common, .to_states = resource_state_ps_resource, .resource_t = core.get_light_cluster_indices_buffer(frame_index), .flags = barrier_flags::baf_is_resource},
+			{.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = lighting_texture, .flags = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_common, .to_states = resource_state_ps_resource, .resource = core.get_light_cluster_buffer(frame_index), .flags = barrier_flags_e::baf_is_resource},
+			{.from_states = resource_state_common, .to_states = resource_state_ps_resource, .resource = core.get_light_cluster_indices_buffer(frame_index), .flags = barrier_flags_e::baf_is_resource},
 		};
 		u16 begin_count = 3;
 
 		if (ssao_active)
-			begin_barriers[begin_count++] = {.from_states = resource_state_non_ps_resource, .to_states = resource_state_ps_resource, .texture = core.get_ssao_context().get_ao_texture(frame_index), .flags = barrier_flags::baf_is_texture};
+			begin_barriers[begin_count++] = {.from_states = resource_state_non_ps_resource, .to_states = resource_state_ps_resource, .texture = core.get_ssao_context().get_ao_texture(frame_index), .flags = barrier_flags_e::baf_is_texture};
 
 		backend.cmd_barrier(cmd, {.barriers = begin_barriers, .barrier_count = begin_count});
 
 		render_pass_color_attachment_t color_attachments[2] = {
-			{.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f), .texture = lighting_texture, .load_op = load_op::clear, .store_op = store_op::store, .view_index = 1},
+			{.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f), .texture = lighting_texture, .load_op = load_op_e::clear, .store_op = store_op_e::store, .view_index = 1},
 		};
 
 		if (gi_active)
@@ -1272,7 +1272,7 @@ namespace sfg
 			0u,
 		};
 
-		backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = stock_world_renderer_constant_scene_cbv, .count = 2, .param_index = 0});
+		backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = 2, .param_index = 0});
 		backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[gi_active ? stock_world_renderer_shader_e::deferred_lighting_gi : stock_world_renderer_shader_e::deferred_lighting]});
 		backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
 
@@ -1285,7 +1285,7 @@ namespace sfg
 				.from_states = resource_state_ps_resource,
 				.to_states	 = resource_state_non_ps_resource,
 				.texture	 = core.get_ssao_context().get_ao_texture(frame_index),
-				.flags		 = barrier_flags::baf_is_texture,
+				.flags		 = barrier_flags_e::baf_is_texture,
 			};
 			backend.cmd_barrier(cmd, {.barriers = &ao_end_barrier, .barrier_count = 1});
 		}
@@ -1295,11 +1295,11 @@ namespace sfg
 	}
 
 	u32 stock_world_renderer_passes_t::record_forward(
-		const stock_world_renderer_core_context_t& core, const stock_world_renderer_prepare_t& prepare, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
+		stock_world_renderer_core_context_t& core, const stock_world_renderer_prepare_t& prepare, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
 		ZoneScoped;
 
-		gfx_backend&	   backend			= gfx_backend::get();
+		gfx_backend_t&	   backend			= gfx_backend_t::get();
 		const gfx_handle_t cmd				= core.get_command_buffer_forward(frame_index);
 		const gfx_handle_t lighting_texture = core.get_lighting_texture(frame_index);
 		const gfx_handle_t depth_texture	= core.get_depth_texture(frame_index);
@@ -1313,8 +1313,8 @@ namespace sfg
 
 		const render_pass_color_attachment_t color_attachment = {
 			.texture	= lighting_texture,
-			.load_op	= load_op::load,
-			.store_op	= store_op::store,
+			.load_op	= load_op_e::load,
+			.store_op	= store_op_e::store,
 			.view_index = 1,
 		};
 
@@ -1327,10 +1327,10 @@ namespace sfg
 																  .texture			= depth_texture,
 																  .clear_stencil	= 0,
 																  .clear_depth		= 0.0f,
-																  .depth_load_op	= load_op::load,
-																  .stencil_load_op	= load_op::none,
-																  .depth_store_op	= store_op::store,
-																  .stencil_store_op = store_op::none,
+																  .depth_load_op	= load_op_e::load,
+																  .stencil_load_op	= load_op_e::none,
+																  .depth_store_op	= store_op_e::store,
+																  .stencil_store_op = store_op_e::none,
 																  .view_index		= 1,
 															  },
 														  .color_attachment_count = 1,
@@ -1355,7 +1355,7 @@ namespace sfg
 				.from_states = resource_state_depth_read,
 				.to_states	 = resource_state_depth_write,
 				.texture	 = vm_depth,
-				.flags		 = barrier_flags::baf_is_texture,
+				.flags		 = barrier_flags_e::baf_is_texture,
 			};
 			backend.cmd_barrier(cmd, {.barriers = &vm_depth_write, .barrier_count = 1});
 
@@ -1367,8 +1367,8 @@ namespace sfg
 																 .texture		 = vm_depth,
 																 .clear_stencil	 = 0,
 																 .clear_depth	 = 0.0f,
-																 .depth_load_op	 = load_op::clear,
-																 .depth_store_op = store_op::store,
+																 .depth_load_op	 = load_op_e::clear,
+																 .depth_store_op = store_op_e::store,
 																 .view_index	 = 0,
 															 },
 													 });
@@ -1383,7 +1383,7 @@ namespace sfg
 				.from_states = resource_state_depth_write,
 				.to_states	 = resource_state_depth_read,
 				.texture	 = vm_depth,
-				.flags		 = barrier_flags::baf_is_texture,
+				.flags		 = barrier_flags_e::baf_is_texture,
 			};
 			backend.cmd_barrier(cmd, {.barriers = &vm_depth_read, .barrier_count = 1});
 
@@ -1394,8 +1394,8 @@ namespace sfg
 																  {
 																	  .texture		  = vm_depth,
 																	  .clear_depth	  = 0.0f,
-																	  .depth_load_op  = load_op::load,
-																	  .depth_store_op = store_op::store,
+																	  .depth_load_op  = load_op_e::load,
+																	  .depth_store_op = store_op_e::store,
 																	  .view_index	  = 1,
 																  },
 															  .color_attachment_count = 1,
@@ -1412,9 +1412,9 @@ namespace sfg
 		draw_count += render_canvas(cmd, core, snapshot.canvas.before_post_process, core.get_canvas_before_renderer(), lighting_texture, frame_index);
 
 		const barrier_t end_barriers[3] = {
-			{.from_states = resource_state_render_target, .to_states = bloom_active ? resource_state_non_ps_resource : resource_state_ps_resource, .texture = lighting_texture, .flags = barrier_flags::baf_is_texture},
-			{.from_states = resource_state_ps_resource, .to_states = resource_state_common, .resource_t = core.get_light_cluster_buffer(frame_index), .flags = barrier_flags::baf_is_resource},
-			{.from_states = resource_state_ps_resource, .to_states = resource_state_common, .resource_t = core.get_light_cluster_indices_buffer(frame_index), .flags = barrier_flags::baf_is_resource},
+			{.from_states = resource_state_render_target, .to_states = bloom_active ? resource_state_non_ps_resource : resource_state_ps_resource, .texture = lighting_texture, .flags = barrier_flags_e::baf_is_texture},
+			{.from_states = resource_state_ps_resource, .to_states = resource_state_common, .resource = core.get_light_cluster_buffer(frame_index), .flags = barrier_flags_e::baf_is_resource},
+			{.from_states = resource_state_ps_resource, .to_states = resource_state_common, .resource = core.get_light_cluster_indices_buffer(frame_index), .flags = barrier_flags_e::baf_is_resource},
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = end_barriers, .barrier_count = 3});
@@ -1427,7 +1427,7 @@ namespace sfg
 		ZoneScoped;
 
 		const stock_world_renderer_post_context_t& post				  = core.get_post_context();
-		gfx_backend&							   backend			  = gfx_backend::get();
+		gfx_backend_t&							   backend			  = gfx_backend_t::get();
 		const gfx_handle_t						   cmd				  = post.get_bloom_command_buffer(frame_index);
 		const vec2u16_t							   size				  = core.get_size();
 		const gfx_handle_t						   downsample_texture = post.get_bloom_downsample_texture(frame_index);
@@ -1437,7 +1437,7 @@ namespace sfg
 		backend.reset_command_buffer(cmd);
 		backend.cmd_bind_layout_compute(cmd, {.layout = render_globals_t::get_global_compute_bind_layout()});
 		backend.cmd_bind_constants_compute(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
-		backend.cmd_bind_constants_compute(cmd, {.data = &scene_cbv_index, .offset = stock_world_renderer_constant_scene_cbv, .count = 1, .param_index = 0});
+		backend.cmd_bind_constants_compute(cmd, {.data = &scene_cbv_index, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = 1, .param_index = 0});
 
 		backend.cmd_bind_pipeline_compute(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::bloom_downsample]});
 
@@ -1452,7 +1452,7 @@ namespace sfg
 				.from_states	= resource_state_non_ps_resource,
 				.to_states		= resource_state_uav,
 				.texture		= downsample_texture,
-				.flags			= barrier_flags::baf_is_texture,
+				.flags			= barrier_flags_e::baf_is_texture,
 				.base_mip_level = level,
 				.mip_count		= 1,
 			};
@@ -1463,7 +1463,7 @@ namespace sfg
 				post.get_bloom_downsample_uav_index(frame_index, level),
 				static_cast<u32>(level),
 			};
-			backend.cmd_bind_constants_compute(cmd, {.data = constants, .offset = stock_world_renderer_constant_pass0, .count = 3, .param_index = 0});
+			backend.cmd_bind_constants_compute(cmd, {.data = constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 3, .param_index = 0});
 
 			BEGIN_DEBUG_EVENT((&backend), cmd, "world_bloom_downsample");
 			backend.cmd_dispatch(cmd, {.group_size_x = (width + 7u) / 8u, .group_size_y = (height + 7u) / 8u, .group_size_z = 1u});
@@ -1473,7 +1473,7 @@ namespace sfg
 				.from_states	= resource_state_uav,
 				.to_states		= resource_state_non_ps_resource,
 				.texture		= downsample_texture,
-				.flags			= barrier_flags::baf_is_texture,
+				.flags			= barrier_flags_e::baf_is_texture,
 				.base_mip_level = level,
 				.mip_count		= 1,
 			};
@@ -1493,7 +1493,7 @@ namespace sfg
 				.from_states	= resource_state_non_ps_resource,
 				.to_states		= resource_state_uav,
 				.texture		= upsample_texture,
-				.flags			= barrier_flags::baf_is_texture,
+				.flags			= barrier_flags_e::baf_is_texture,
 				.base_mip_level = static_cast<u8>(level),
 				.mip_count		= 1,
 			};
@@ -1504,7 +1504,7 @@ namespace sfg
 				post.get_bloom_downsample_index(frame_index, static_cast<u8>(level)),
 				post.get_bloom_upsample_uav_index(frame_index, static_cast<u8>(level)),
 			};
-			backend.cmd_bind_constants_compute(cmd, {.data = constants, .offset = stock_world_renderer_constant_pass0, .count = 3, .param_index = 0});
+			backend.cmd_bind_constants_compute(cmd, {.data = constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 3, .param_index = 0});
 
 			BEGIN_DEBUG_EVENT((&backend), cmd, "world_bloom_upsample");
 			backend.cmd_dispatch(cmd, {.group_size_x = (width + 7u) / 8u, .group_size_y = (height + 7u) / 8u, .group_size_z = 1u});
@@ -1514,7 +1514,7 @@ namespace sfg
 				.from_states	= resource_state_uav,
 				.to_states		= resource_state_non_ps_resource,
 				.texture		= upsample_texture,
-				.flags			= barrier_flags::baf_is_texture,
+				.flags			= barrier_flags_e::baf_is_texture,
 				.base_mip_level = static_cast<u8>(level),
 				.mip_count		= 1,
 			};
@@ -1530,7 +1530,7 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		gfx_backend&							   backend			= gfx_backend::get();
+		gfx_backend_t&							   backend			= gfx_backend_t::get();
 		const stock_world_renderer_post_context_t& post				= core.get_post_context();
 		const gfx_handle_t						   cmd				= core.get_command_buffer_post(frame_index);
 		const gfx_handle_t						   lighting_texture = core.get_lighting_texture(frame_index);
@@ -1549,8 +1549,8 @@ namespace sfg
 		if (bloom_active)
 		{
 			const barrier_t bloom_barriers[2] = {
-				{.from_states = resource_state_non_ps_resource, .to_states = resource_state_ps_resource, .texture = lighting_texture, .flags = barrier_flags::baf_is_texture},
-				{.from_states = resource_state_non_ps_resource, .to_states = resource_state_ps_resource, .texture = post.get_bloom_upsample_texture(frame_index), .flags = barrier_flags::baf_is_texture, .base_mip_level = 0, .mip_count = 1},
+				{.from_states = resource_state_non_ps_resource, .to_states = resource_state_ps_resource, .texture = lighting_texture, .flags = barrier_flags_e::baf_is_texture},
+				{.from_states = resource_state_non_ps_resource, .to_states = resource_state_ps_resource, .texture = post.get_bloom_upsample_texture(frame_index), .flags = barrier_flags_e::baf_is_texture, .base_mip_level = 0, .mip_count = 1},
 			};
 			backend.cmd_barrier(cmd, {.barriers = bloom_barriers, .barrier_count = 2});
 		}
@@ -1562,61 +1562,61 @@ namespace sfg
 
 			backend.cmd_bind_layout_compute(cmd, {.layout = render_globals_t::get_global_compute_bind_layout()});
 			backend.cmd_bind_constants_compute(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
-			backend.cmd_bind_constants_compute(cmd, {.data = &scene_cbv_index, .offset = stock_world_renderer_constant_scene_cbv, .count = 1, .param_index = 0});
+			backend.cmd_bind_constants_compute(cmd, {.data = &scene_cbv_index, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = 1, .param_index = 0});
 
 			const barrier_t exp_begin[3] = {
-				{.from_states = resource_state_ps_resource, .to_states = resource_state_non_ps_resource, .texture = lighting_texture, .flags = barrier_flags::baf_is_texture},
-				{.from_states = resource_state_non_ps_resource, .to_states = resource_state_uav, .texture = histogram, .flags = barrier_flags::baf_is_texture},
-				{.from_states = resource_state_ps_resource, .to_states = resource_state_uav, .texture = history, .flags = barrier_flags::baf_is_texture},
+				{.from_states = resource_state_ps_resource, .to_states = resource_state_non_ps_resource, .texture = lighting_texture, .flags = barrier_flags_e::baf_is_texture},
+				{.from_states = resource_state_non_ps_resource, .to_states = resource_state_uav, .texture = histogram, .flags = barrier_flags_e::baf_is_texture},
+				{.from_states = resource_state_ps_resource, .to_states = resource_state_uav, .texture = history, .flags = barrier_flags_e::baf_is_texture},
 			};
 			backend.cmd_barrier(cmd, {.barriers = exp_begin, .barrier_count = 3});
 
 			const u32 clear_params[2] = {post.get_exposure_histogram_uav_index(), 1u};
-			backend.cmd_bind_constants_compute(cmd, {.data = clear_params, .offset = stock_world_renderer_constant_pass0, .count = 2, .param_index = 0});
+			backend.cmd_bind_constants_compute(cmd, {.data = clear_params, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 2, .param_index = 0});
 			backend.cmd_bind_pipeline_compute(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::exposure_histogram]});
 			backend.cmd_dispatch(cmd, {.group_size_x = 1, .group_size_y = 1, .group_size_z = 1});
 
-			const barrier_t cleared = {.texture = histogram, .flags = barrier_flags::baf_is_texture | barrier_flags::baf_is_uav};
+			const barrier_t cleared = {.texture = histogram, .flags = barrier_flags_e::baf_is_texture | barrier_flags_e::baf_is_uav};
 			backend.cmd_barrier(cmd, {.barriers = &cleared, .barrier_count = 1});
 
 			const u32 build_params[2] = {post.get_exposure_histogram_uav_index(), 0u};
-			backend.cmd_bind_constants_compute(cmd, {.data = build_params, .offset = stock_world_renderer_constant_pass0, .count = 2, .param_index = 0});
+			backend.cmd_bind_constants_compute(cmd, {.data = build_params, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 2, .param_index = 0});
 			backend.cmd_dispatch(cmd, {.group_size_x = (static_cast<u32>(size.x) + 31u) / 32u, .group_size_y = (static_cast<u32>(size.y) + 31u) / 32u, .group_size_z = 1u});
 
-			const barrier_t hist_read = {.from_states = resource_state_uav, .to_states = resource_state_non_ps_resource, .texture = histogram, .flags = barrier_flags::baf_is_texture};
+			const barrier_t hist_read = {.from_states = resource_state_uav, .to_states = resource_state_non_ps_resource, .texture = histogram, .flags = barrier_flags_e::baf_is_texture};
 			backend.cmd_barrier(cmd, {.barriers = &hist_read, .barrier_count = 1});
 
 			const u32 reduce_params[2] = {post.get_exposure_histogram_index(), post.get_exposure_history_uav_index()};
-			backend.cmd_bind_constants_compute(cmd, {.data = reduce_params, .offset = stock_world_renderer_constant_pass0, .count = 2, .param_index = 0});
+			backend.cmd_bind_constants_compute(cmd, {.data = reduce_params, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 2, .param_index = 0});
 			backend.cmd_bind_pipeline_compute(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::exposure_reduce]});
 			backend.cmd_dispatch(cmd, {.group_size_x = 1, .group_size_y = 1, .group_size_z = 1});
 
 			const barrier_t exp_end[2] = {
-				{.from_states = resource_state_uav, .to_states = resource_state_ps_resource, .texture = history, .flags = barrier_flags::baf_is_texture},
-				{.from_states = resource_state_non_ps_resource, .to_states = resource_state_ps_resource, .texture = lighting_texture, .flags = barrier_flags::baf_is_texture},
+				{.from_states = resource_state_uav, .to_states = resource_state_ps_resource, .texture = history, .flags = barrier_flags_e::baf_is_texture},
+				{.from_states = resource_state_non_ps_resource, .to_states = resource_state_ps_resource, .texture = lighting_texture, .flags = barrier_flags_e::baf_is_texture},
 			};
 			backend.cmd_barrier(cmd, {.barriers = exp_end, .barrier_count = 2});
 		}
 
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
 		backend.cmd_bind_constants(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
-		backend.cmd_bind_constants(cmd, {.data = &scene_cbv_index, .offset = stock_world_renderer_constant_scene_cbv, .count = 1, .param_index = 0});
+		backend.cmd_bind_constants(cmd, {.data = &scene_cbv_index, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = 1, .param_index = 0});
 		backend.cmd_set_viewport(cmd, {.x = 0.0f, .y = 0.0f, .min_depth = 0.0f, .max_depth = 1.0f, .width = size.x, .height = size.y});
 		backend.cmd_set_scissors(cmd, {.x = 0, .y = 0, .width = size.x, .height = size.y});
 
-		const barrier_t tonemap_barrier = {.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = tonemap_target, .flags = barrier_flags::baf_is_texture};
+		const barrier_t tonemap_barrier = {.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = tonemap_target, .flags = barrier_flags_e::baf_is_texture};
 		backend.cmd_barrier(cmd, {.barriers = &tonemap_barrier, .barrier_count = 1});
 
 		const render_pass_color_attachment_t tonemap_attachment = {
 			.texture	= tonemap_target,
-			.load_op	= load_op::dont_care,
-			.store_op	= store_op::store,
+			.load_op	= load_op_e::dont_care,
+			.store_op	= store_op_e::store,
 			.view_index = 1,
 		};
 		backend.cmd_begin_render_pass(cmd, {.color_attachments = &tonemap_attachment, .color_attachment_count = 1});
 
 		const gpu_index_t bloom_index = bloom_active ? post.get_bloom_upsample_index(frame_index, 0) : NULL_GPU_INDEX;
-		backend.cmd_bind_constants(cmd, {.data = &bloom_index, .offset = stock_world_renderer_constant_pass0, .count = 1, .param_index = 0});
+		backend.cmd_bind_constants(cmd, {.data = &bloom_index, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 1, .param_index = 0});
 		backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::post_combiner]});
 		backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
 		draw_count += 1;
@@ -1629,26 +1629,26 @@ namespace sfg
 			const gfx_handle_t smaa_edges	= post.get_smaa_edges_texture(frame_index);
 			const gfx_handle_t smaa_weights = post.get_smaa_weights_texture(frame_index);
 
-			const barrier_t input_read = {.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = smaa_input, .flags = barrier_flags::baf_is_texture};
+			const barrier_t input_read = {.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = smaa_input, .flags = barrier_flags_e::baf_is_texture};
 			backend.cmd_barrier(cmd, {.barriers = &input_read, .barrier_count = 1});
 
 			// pass 0: edges
 			{
 				BEGIN_DEBUG_EVENT((&backend), cmd, "world_smaa_edges");
-				const barrier_t write_b = {.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = smaa_edges, .flags = barrier_flags::baf_is_texture};
+				const barrier_t write_b = {.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = smaa_edges, .flags = barrier_flags_e::baf_is_texture};
 				backend.cmd_barrier(cmd, {.barriers = &write_b, .barrier_count = 1});
 
-				const render_pass_color_attachment_t att = {.clear_color = vec4f_t::zero, .texture = smaa_edges, .load_op = load_op::clear, .store_op = store_op::store, .view_index = 1};
+				const render_pass_color_attachment_t att = {.clear_color = vec4f_t::zero, .texture = smaa_edges, .load_op = load_op_e::clear, .store_op = store_op_e::store, .view_index = 1};
 				backend.cmd_begin_render_pass(cmd, {.color_attachments = &att, .color_attachment_count = 1});
 
 				const gpu_index_t src = post.get_smaa_input_texture_index(frame_index);
-				backend.cmd_bind_constants(cmd, {.data = &src, .offset = stock_world_renderer_constant_pass0, .count = 1, .param_index = 0});
+				backend.cmd_bind_constants(cmd, {.data = &src, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 1, .param_index = 0});
 				backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::smaa_edges]});
 				backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
 				backend.cmd_end_render_pass(cmd, {});
 				draw_count += 1;
 
-				const barrier_t read_b = {.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = smaa_edges, .flags = barrier_flags::baf_is_texture};
+				const barrier_t read_b = {.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = smaa_edges, .flags = barrier_flags_e::baf_is_texture};
 				backend.cmd_barrier(cmd, {.barriers = &read_b, .barrier_count = 1});
 				END_DEBUG_EVENT((&backend), cmd);
 			}
@@ -1656,20 +1656,20 @@ namespace sfg
 			// pass 1: weights
 			{
 				BEGIN_DEBUG_EVENT((&backend), cmd, "world_smaa_weights");
-				const barrier_t write_b = {.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = smaa_weights, .flags = barrier_flags::baf_is_texture};
+				const barrier_t write_b = {.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = smaa_weights, .flags = barrier_flags_e::baf_is_texture};
 				backend.cmd_barrier(cmd, {.barriers = &write_b, .barrier_count = 1});
 
-				const render_pass_color_attachment_t att = {.clear_color = vec4f_t::zero, .texture = smaa_weights, .load_op = load_op::clear, .store_op = store_op::store, .view_index = 1};
+				const render_pass_color_attachment_t att = {.clear_color = vec4f_t::zero, .texture = smaa_weights, .load_op = load_op_e::clear, .store_op = store_op_e::store, .view_index = 1};
 				backend.cmd_begin_render_pass(cmd, {.color_attachments = &att, .color_attachment_count = 1});
 
 				const gpu_index_t params[3] = {post.get_smaa_edges_texture_index(frame_index), post.get_smaa_area_index(), post.get_smaa_search_index()};
-				backend.cmd_bind_constants(cmd, {.data = params, .offset = stock_world_renderer_constant_pass0, .count = 3, .param_index = 0});
+				backend.cmd_bind_constants(cmd, {.data = params, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 3, .param_index = 0});
 				backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::smaa_weights]});
 				backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
 				backend.cmd_end_render_pass(cmd, {});
 				draw_count += 1;
 
-				const barrier_t read_b = {.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = smaa_weights, .flags = barrier_flags::baf_is_texture};
+				const barrier_t read_b = {.from_states = resource_state_render_target, .to_states = resource_state_ps_resource, .texture = smaa_weights, .flags = barrier_flags_e::baf_is_texture};
 				backend.cmd_barrier(cmd, {.barriers = &read_b, .barrier_count = 1});
 				END_DEBUG_EVENT((&backend), cmd);
 			}
@@ -1677,14 +1677,14 @@ namespace sfg
 			// pass 2: neighborhood blend into world_texture (stays in render_target for finalize)
 			{
 				BEGIN_DEBUG_EVENT((&backend), cmd, "world_smaa_blend");
-				const barrier_t write_b = {.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = world_texture, .flags = barrier_flags::baf_is_texture};
+				const barrier_t write_b = {.from_states = resource_state_ps_resource, .to_states = resource_state_render_target, .texture = world_texture, .flags = barrier_flags_e::baf_is_texture};
 				backend.cmd_barrier(cmd, {.barriers = &write_b, .barrier_count = 1});
 
-				const render_pass_color_attachment_t att = {.texture = world_texture, .load_op = load_op::dont_care, .store_op = store_op::store, .view_index = 1};
+				const render_pass_color_attachment_t att = {.texture = world_texture, .load_op = load_op_e::dont_care, .store_op = store_op_e::store, .view_index = 1};
 				backend.cmd_begin_render_pass(cmd, {.color_attachments = &att, .color_attachment_count = 1});
 
 				const gpu_index_t params[2] = {post.get_smaa_input_texture_index(frame_index), post.get_smaa_weights_texture_index(frame_index)};
-				backend.cmd_bind_constants(cmd, {.data = params, .offset = stock_world_renderer_constant_pass0, .count = 2, .param_index = 0});
+				backend.cmd_bind_constants(cmd, {.data = params, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 2, .param_index = 0});
 				backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::smaa_blend]});
 				backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
 				backend.cmd_end_render_pass(cmd, {});
@@ -1701,7 +1701,7 @@ namespace sfg
 				.from_states	= resource_state_ps_resource,
 				.to_states		= resource_state_non_ps_resource,
 				.texture		= post.get_bloom_upsample_texture(frame_index),
-				.flags			= barrier_flags::baf_is_texture,
+				.flags			= barrier_flags_e::baf_is_texture,
 				.base_mip_level = 0,
 				.mip_count		= 1,
 			};
@@ -1713,11 +1713,11 @@ namespace sfg
 	}
 
 	u32 stock_world_renderer_passes_t::record_finalize(
-		const stock_world_renderer_core_context_t& core, const stock_world_renderer_shaders_t& shaders, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
+		stock_world_renderer_core_context_t& core, const stock_world_renderer_shaders_t& shaders, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
 		ZoneScoped;
 
-		gfx_backend&	   backend		 = gfx_backend::get();
+		gfx_backend_t&	   backend		 = gfx_backend_t::get();
 		const gfx_handle_t cmd			 = core.get_command_buffer_finalize(frame_index);
 		const gfx_handle_t world_texture = core.get_world_texture(frame_index);
 		const vec2u16_t	   size			 = core.get_size();
@@ -1740,8 +1740,8 @@ namespace sfg
 		{
 			const render_pass_color_attachment_t overlay_attachment = {
 				.texture	= world_texture,
-				.load_op	= load_op::load,
-				.store_op	= store_op::store,
+				.load_op	= load_op_e::load,
+				.store_op	= store_op_e::store,
 				.view_index = 1,
 			};
 
@@ -1756,7 +1756,7 @@ namespace sfg
 				0u,
 				0u,
 			};
-			backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = stock_world_renderer_constant_scene_cbv, .count = 3, .param_index = 0});
+			backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = 3, .param_index = 0});
 
 			if (!debug_draw.textures.empty())
 			{
@@ -1769,7 +1769,7 @@ namespace sfg
 			{
 				backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::debug_line]});
 				backend.cmd_bind_vertex_buffers(cmd, {.buffer = core.get_debug_line_vb(frame_index).get_gpu(), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_line_t)), .offset = 0});
-				backend.cmd_bind_index_buffers(cmd, {.buffer = core.get_debug_line_ib(frame_index).get_gpu(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index))});
+				backend.cmd_bind_index_buffers(cmd, {.buffer = core.get_debug_line_ib(frame_index).get_gpu(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index_t))});
 				backend.cmd_draw_indexed_instanced(cmd, {.index_count_per_instance = static_cast<u32>(debug_draw.line_indices.size()), .instance_count = 1, .start_index_location = 0, .base_vertex_location = 0, .start_instance_location = 0});
 				draw_count += 1;
 			}
@@ -1777,10 +1777,10 @@ namespace sfg
 			if (!debug_draw.text_indices.empty())
 			{
 				const gpu_index_t glyph_atlas_index = render_resources_t::get().get_texture_gpu_index(resource_manager_t::get().get_glyph_atlas().get_texture(), 0);
-				backend.cmd_bind_constants(cmd, {.data = &glyph_atlas_index, .offset = stock_world_renderer_constant_pass0, .count = 1, .param_index = 0});
+				backend.cmd_bind_constants(cmd, {.data = &glyph_atlas_index, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 1, .param_index = 0});
 				backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::debug_text]});
 				backend.cmd_bind_vertex_buffers(cmd, {.buffer = core.get_debug_text_vb(frame_index).get_gpu(), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_text_t)), .offset = 0});
-				backend.cmd_bind_index_buffers(cmd, {.buffer = core.get_debug_text_ib(frame_index).get_gpu(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index))});
+				backend.cmd_bind_index_buffers(cmd, {.buffer = core.get_debug_text_ib(frame_index).get_gpu(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index_t))});
 				backend.cmd_draw_indexed_instanced(cmd, {.index_count_per_instance = static_cast<u32>(debug_draw.text_indices.size()), .instance_count = 1, .start_index_location = 0, .base_vertex_location = 0, .start_instance_location = 0});
 				draw_count += 1;
 			}
@@ -1789,7 +1789,7 @@ namespace sfg
 			{
 				backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::debug_triangle]});
 				backend.cmd_bind_vertex_buffers(cmd, {.buffer = core.get_debug_triangle_vb(frame_index).get_gpu(), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_triangle_t)), .offset = 0});
-				backend.cmd_bind_index_buffers(cmd, {.buffer = core.get_debug_triangle_ib(frame_index).get_gpu(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index))});
+				backend.cmd_bind_index_buffers(cmd, {.buffer = core.get_debug_triangle_ib(frame_index).get_gpu(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index_t))});
 				backend.cmd_draw_indexed_instanced(cmd, {.index_count_per_instance = static_cast<u32>(debug_draw.triangle_indices.size()), .instance_count = 1, .start_index_location = 0, .base_vertex_location = 0, .start_instance_location = 0});
 				draw_count += 1;
 			}
@@ -1803,7 +1803,7 @@ namespace sfg
 			.from_states = resource_state_render_target,
 			.to_states	 = resource_state_ps_resource,
 			.texture	 = world_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+			.flags		 = barrier_flags_e::baf_is_texture,
 		};
 		backend.cmd_barrier(cmd, {.barriers = &final_barrier, .barrier_count = 1});
 		backend.close_command_buffer(cmd);
@@ -1824,14 +1824,14 @@ namespace sfg
 		if (items.size == 0)
 			return 0;
 
-		gfx_backend&			  backend		   = gfx_backend::get();
+		gfx_backend_t&			  backend		   = gfx_backend_t::get();
 		const render_resources_t& render_resources = render_resources_t::get();
 
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
 		backend.cmd_bind_constants(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 
 		const u32 rp_constants[2] = {core.get_scene_cbv(frame_index).get_index(), 0u};
-		backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = stock_world_renderer_constant_scene_cbv, .count = 2, .param_index = 0});
+		backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = 2, .param_index = 0});
 
 		gfx_handle_t bound_pipeline	 = {};
 		bool		 index_buf_bound = false;
@@ -1853,13 +1853,13 @@ namespace sfg
 				bound_pipeline = item.selection_pipeline;
 			}
 
-			backend.cmd_bind_constants(cmd, {.data = &item.draw_id, .offset = stock_world_renderer_constant_draw_id, .count = 1, .param_index = 0});
+			backend.cmd_bind_constants(cmd, {.data = &item.draw_id, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::draw_id), .count = 1, .param_index = 0});
 
 			if (item.kind == stock_world_renderer_primitive_kind_e::mesh)
 			{
 				if (!index_buf_bound)
 				{
-					backend.cmd_bind_index_buffers(cmd, {.buffer = render_resources.get_mesh_context().get_indices_buffer(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index))});
+					backend.cmd_bind_index_buffers(cmd, {.buffer = render_resources.get_mesh_context().get_indices_buffer(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index_t))});
 					index_buf_bound = true;
 				}
 
@@ -1885,14 +1885,14 @@ namespace sfg
 		if (items.size == 0)
 			return 0;
 
-		gfx_backend&			  backend		   = gfx_backend::get();
+		gfx_backend_t&			  backend		   = gfx_backend_t::get();
 		const render_resources_t& render_resources = render_resources_t::get();
 
 		backend.cmd_bind_layout(cmd, {.layout = global_layout});
 		backend.cmd_bind_constants(cmd, {.data = &global_cbv_index, .offset = constant_global0, .count = 1, .param_index = 0});
 
 		const u32 rp_constants[2] = {core.get_scene_cbv(frame_index).get_index(), 0u};
-		backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = stock_world_renderer_constant_scene_cbv, .count = 2, .param_index = 0});
+		backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = 2, .param_index = 0});
 
 		gfx_handle_t bound_pipeline	 = {};
 		bool		 index_buf_bound = false;
@@ -1933,13 +1933,13 @@ namespace sfg
 				bound_pipeline = item.id_pipeline;
 			}
 
-			backend.cmd_bind_constants(cmd, {.data = &item.draw_id, .offset = stock_world_renderer_constant_draw_id, .count = 1, .param_index = 0});
+			backend.cmd_bind_constants(cmd, {.data = &item.draw_id, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::draw_id), .count = 1, .param_index = 0});
 
 			if (item.kind == stock_world_renderer_primitive_kind_e::mesh)
 			{
 				if (!index_buf_bound)
 				{
-					backend.cmd_bind_index_buffers(cmd, {.buffer = render_resources.get_mesh_context().get_indices_buffer(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index))});
+					backend.cmd_bind_index_buffers(cmd, {.buffer = render_resources.get_mesh_context().get_indices_buffer(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index_t))});
 					index_buf_bound = true;
 				}
 

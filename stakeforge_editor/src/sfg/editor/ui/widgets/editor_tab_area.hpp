@@ -30,7 +30,7 @@ namespace sfg::ui
 {
 	struct input_router_t;
 	class paint_layer_t;
-	class ui_context;
+	class ui_context_t;
 	class vg_canvas_t;
 	enum class mouse_button_e : u8;
 }
@@ -87,7 +87,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_tab_area_config_t& config = {});
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_tab_area_config_t& config = {});
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -129,7 +129,7 @@ namespace sfg
 		size_t		  find_tab_index(sid_t identifier) const;
 		editor_tab_t& find_tab_by_widget(ui::widget_id_t widget);
 
-		static void on_pre_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt, void* user_data);
+		static void on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt, void* user_data);
 		static void draw_tab_frame(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 		static void on_tab_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_tab_drag_begin(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
@@ -140,7 +140,7 @@ namespace sfg
 	private:
 		editor_tab_area_config_t _config = {};
 		vector_t<editor_tab_t>	 _tabs;
-		ui::ui_context*			 _ui				   = nullptr;
+		ui::ui_context_t*		 _ui				   = nullptr;
 		sid_t					 _active_tab		   = 0;
 		sid_t					 _drag_tab			   = 0;
 		sid_t					 _pending_close_tab	   = 0;

@@ -74,7 +74,7 @@ namespace sfg::ui
 		ui_render_state_t	 render_state = {};
 		vg_text_run_handle_t text_run	  = {};
 
-		/// <summary>Non-owning pointer to UTF-8 text bytes (caller/ui_context must keep memory alive while painted).</summary>
+		/// <summary>Non-owning pointer to UTF-8 text bytes (caller/ui_context_t must keep memory alive while painted).</summary>
 		const char* text_data = nullptr;
 
 		u32 text_len = 0;
@@ -94,9 +94,14 @@ namespace sfg::ui
 	/// <summary>
 	/// Retained visual layer pairing each widget in a <see cref="layout_tree_t"/> with a <see cref="paint_def_t"/> (rect, cached text, or custom callback) and painting them into a <see cref="vg_canvas_t"/>.
 	/// </summary>
-	class SFG_API paint_layer_t
+	class SFG_API paint_layer_t final
 	{
 	public:
+		paint_layer_t()								   = default;
+		~paint_layer_t()							   = default;
+		paint_layer_t(const paint_layer_t&)			   = delete;
+		paint_layer_t& operator=(const paint_layer_t&) = delete;
+
 		// -----------------------------------------------------------------------------
 		// lifetime
 		// -----------------------------------------------------------------------------
@@ -121,7 +126,7 @@ namespace sfg::ui
 		paint_def_t& def(widget_id_t id);
 
 		/// <summary>Returns a read-only reference to widget <paramref name="id"/>'s <see cref="paint_def_t"/>.</summary>
-		const paint_def_t& def_const(widget_id_t id) const;
+		const paint_def_t& def(widget_id_t id) const;
 
 		/// <summary>Resets widget <paramref name="id"/>'s paint definition back to <c>paint_kind_e::none</c>.</summary>
 		void clear(widget_id_t id);

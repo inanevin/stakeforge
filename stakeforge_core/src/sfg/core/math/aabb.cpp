@@ -32,10 +32,10 @@ namespace sfg
 {
 	aabb_reflection_t g_reflect_aabb = {};
 
-	bool aabb_t::is_inside_plane(const vec3f_t& center, const plane_t& plane_t)
+	bool aabb_t::is_inside_plane(const vec3f_t& center, const plane_t& plane) const
 	{
-		const f32 r = bounds_half_extent.x * math::abs(plane_t.normal.x) + bounds_half_extent.y * math::abs(plane_t.normal.y) + bounds_half_extent.z * math::abs(plane_t.normal.z);
-		return -r <= plane_t.get_signed_distance(center);
+		const f32 r = bounds_half_extent.x * math::abs(plane.normal.x) + bounds_half_extent.y * math::abs(plane.normal.y) + bounds_half_extent.z * math::abs(plane.normal.z);
+		return -r <= plane.get_signed_distance(center);
 	}
 
 	vec3f_t aabb_t::get_positive(const vec3f_t& normal) const

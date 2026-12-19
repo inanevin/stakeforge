@@ -21,12 +21,14 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
+#include "core/common/size_definitions.hpp"
+
 namespace sfg
 {
 	/// <summary>
 	/// State transition delivered to keyboard and mouse button input callbacks.
 	/// </summary>
-	enum class input_action
+	enum class input_action_e : u8
 	{
 		pressed,
 		released,

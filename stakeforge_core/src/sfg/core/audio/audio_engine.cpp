@@ -212,7 +212,7 @@ namespace sfg
 
 		ma_sound_group* get_voice_group(audio_engine_internals_t& internals, const audio_voice_create_desc_t& desc)
 		{
-			return desc.preview ? &internals.preview_bus : &internals.buses[static_cast<u32>(desc.settings.bus)];
+			return desc.preview ? &internals.preview_bus : &internals.buses[static_cast<u32>(desc.bus)];
 		}
 
 		void apply_settings(audio_voice_t& voice, const audio_voice_settings_t& settings)

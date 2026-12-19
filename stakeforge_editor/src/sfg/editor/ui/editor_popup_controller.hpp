@@ -32,7 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
-	class ui_context;
+	class ui_context_t;
 	struct key_event_t;
 	enum class mouse_button_e : u8;
 }
@@ -42,8 +42,8 @@ namespace sfg
 	using editor_popup_item_pressed_fn	   = void (*)(u16 id, void* user_data);
 	using editor_popup_input_submitted_fn  = void (*)(const char* value, void* user_data);
 	using editor_popup_closed_fn		   = void (*)(void* user_data);
-	using editor_custom_popup_install_fn   = void (*)(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
-	using editor_custom_popup_uninstall_fn = void (*)(ui::ui_context& ui, void* user_data);
+	using editor_custom_popup_install_fn   = void (*)(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
+	using editor_custom_popup_uninstall_fn = void (*)(ui::ui_context_t& ui, void* user_data);
 
 	struct editor_popup_item_desc_t
 	{
@@ -100,7 +100,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui);
+		void init(ui::ui_context_t& ui);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -113,8 +113,8 @@ namespace sfg
 		void update_popup_items(const editor_popup_item_desc_t* items, u16 item_count);
 		void close_popup(bool notify_input = false);
 
-		static vec2f_t					  calculate_list_size(ui::ui_context& ui, u32 item_count, f32 desired_width, f32 header_height);
-		static editor_popup_controller_t* find(ui::ui_context& ui);
+		static vec2f_t					  calculate_list_size(ui::ui_context_t& ui, u32 item_count, f32 desired_width, f32 header_height);
+		static editor_popup_controller_t* find(ui::ui_context_t& ui);
 
 	private:
 		enum class popup_mode_e : u8
@@ -145,11 +145,11 @@ namespace sfg
 		static void on_popup_outside(ui::input_router_t& router, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_input_submitted(void* user_data);
 		static void on_input_cancelled(void* user_data);
-		static void on_post_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
-		static void on_list_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_post_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_list_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 
 	private:
-		ui::ui_context*			   _ui							 = nullptr;
+		ui::ui_context_t*		   _ui							 = nullptr;
 		ui::widget_id_t			   _foreground					 = NULL_WIDGET;
 		ui::widget_id_t			   _frame						 = NULL_WIDGET;
 		ui::widget_id_t			   _row_frames[MAX_ITEMS]		 = {};

@@ -97,7 +97,7 @@ namespace sfg
 
 		editor_surface_t& get_main_surface();
 		editor_surface_t& get_surface_by_runtime(window_runtime_t& runtime);
-		editor_surface_t& get_surface_by_ui(ui::ui_context& ui);
+		editor_surface_t& get_surface_by_ui(ui::ui_context_t& ui);
 		surface_handle_t  get_surface_handle_by_runtime(window_runtime_t& runtime);
 
 		inline editor_input_router_t& get_input_router()
@@ -160,7 +160,7 @@ namespace sfg
 
 		static void on_window_event(void* hwnd, const window_event_t& ev, void* user_data);
 		static bool on_window_client_hit_test(window_runtime_t& runtime, const vec2i16_t& pos, void* user_data);
-		static void on_surface_root_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_surface_root_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void on_confirm_close_primary(void* user_data);
 
 	private:

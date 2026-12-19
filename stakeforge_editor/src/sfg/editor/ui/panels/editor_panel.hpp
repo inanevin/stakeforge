@@ -31,7 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 }
 
 namespace sfg
@@ -50,11 +50,11 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		virtual void init(ui::ui_context& ui, ui::widget_id_t parent);
+		virtual void init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		virtual void uninit();
 		virtual void serialize(nlohmann::json& j) const;
 		virtual void deserialize(const nlohmann::json& j);
-		void		 assign(ui::ui_context& ui, ui::widget_id_t parent);
+		void		 assign(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void		 deassign();
 		virtual void make_visible(bool visible);
 		void		 set_title(const char* title);
@@ -71,7 +71,7 @@ namespace sfg
 		{
 			return _root;
 		}
-		inline ui::ui_context& get_ui()
+		inline ui::ui_context_t& get_ui()
 		{
 			SFG_ASSERT(_ui != nullptr);
 			return *_ui;
@@ -105,14 +105,14 @@ namespace sfg
 		void refresh_title(const char* detail = nullptr, const char* detail_prefix = nullptr, bool dirty = false);
 
 	protected:
-		ui::ui_context* _ui			 = nullptr;
-		const char*		_title		 = "";
-		const char*		_icon		 = nullptr;
-		string_t		_title_text	 = {};
-		string_t		_icon_text	 = {};
-		sid_t			_type_id	 = NULL_SID;
-		sid_t			_instance_id = 0;
-		sid_t			_sub_item_id = 0;
-		ui::widget_id_t _root		 = NULL_WIDGET;
+		ui::ui_context_t* _ui		   = nullptr;
+		const char*		  _title	   = "";
+		const char*		  _icon		   = nullptr;
+		string_t		  _title_text  = {};
+		string_t		  _icon_text   = {};
+		sid_t			  _type_id	   = NULL_SID;
+		sid_t			  _instance_id = 0;
+		sid_t			  _sub_item_id = 0;
+		ui::widget_id_t	  _root		   = NULL_WIDGET;
 	};
 }

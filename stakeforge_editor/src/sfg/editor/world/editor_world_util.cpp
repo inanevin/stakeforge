@@ -112,7 +112,7 @@ namespace sfg
 
 				const chunk_allocator_t& memory	  = resource_manager_t::get().get_memory();
 				const vec3f_t*			 vertices = memory.get<vec3f_t>(collision_mesh->vertices);
-				const primitive_index*	 indices  = memory.get<primitive_index>(collision_mesh->indices);
+				const primitive_index_t* indices  = memory.get<primitive_index_t>(collision_mesh->indices);
 
 				for (u32 index = 0; index < collision_mesh->index_count; index += 3)
 				{

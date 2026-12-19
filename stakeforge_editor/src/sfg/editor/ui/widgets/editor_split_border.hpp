@@ -29,7 +29,7 @@ namespace sfg::ui
 {
 	class input_router_t;
 	class paint_layer_t;
-	class ui_context;
+	class ui_context_t;
 	class vg_canvas_t;
 }
 
@@ -64,7 +64,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const config_t& config);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -99,9 +99,9 @@ namespace sfg
 		static void draw(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
 	private:
-		ui::ui_context* _ui			 = nullptr;
-		ui::widget_id_t _root		 = NULL_WIDGET;
-		config_t		_config		 = {};
-		bool			_is_dragging = false;
+		ui::ui_context_t* _ui		   = nullptr;
+		ui::widget_id_t	  _root		   = NULL_WIDGET;
+		config_t		  _config	   = {};
+		bool			  _is_dragging = false;
 	};
 }

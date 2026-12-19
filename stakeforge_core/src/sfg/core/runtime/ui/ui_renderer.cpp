@@ -40,16 +40,16 @@ namespace sfg::ui
 
 		_canvas_data_capacity = cfg.world_canvas_max;
 
-		gfx_backend& backend = gfx_backend::get();
-		_vtx_capacity		 = cfg.vertex_buffer_max_bytes;
-		_idx_capacity		 = cfg.index_buffer_max_bytes;
-		_parameter_capacity	 = _vtx_capacity / sizeof(vg_vertex_t);
+		gfx_backend_t& backend = gfx_backend_t::get();
+		_vtx_capacity		   = cfg.vertex_buffer_max_bytes;
+		_idx_capacity		   = cfg.index_buffer_max_bytes;
+		_parameter_capacity	   = _vtx_capacity / sizeof(vg_vertex_t);
 
 		for (per_frame_data_t& p : _pfd)
 		{
 			resource_desc_t vertex_desc{
 				.size  = _vtx_capacity,
-				.flags = resource_flags::rf_vertex_buffer | resource_flags::rf_cpu_visible,
+				.flags = resource_flags_e::rf_vertex_buffer | resource_flags_e::rf_cpu_visible,
 			};
 			vertex_desc.set_name("ui_vertices");
 			p.vertex_buffer = backend.create_resource(vertex_desc);
@@ -57,7 +57,7 @@ namespace sfg::ui
 
 			resource_desc_t index_desc{
 				.size  = _idx_capacity,
-				.flags = resource_flags::rf_index_buffer | resource_flags::rf_cpu_visible,
+				.flags = resource_flags_e::rf_index_buffer | resource_flags_e::rf_cpu_visible,
 			};
 			index_desc.set_name("ui_indices");
 			p.index_buffer = backend.create_resource(index_desc);
@@ -65,7 +65,7 @@ namespace sfg::ui
 
 			resource_desc_t projection_desc{
 				.size  = sizeof(mat4x4_t),
-				.flags = resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible,
+				.flags = resource_flags_e::rf_constant_buffer | resource_flags_e::rf_cpu_visible,
 			};
 			projection_desc.set_name("ui_projection");
 			p.projection_buffer = backend.create_resource(projection_desc);
@@ -76,7 +76,7 @@ namespace sfg::ui
 				.size			 = _parameter_capacity * static_cast<u32>(sizeof(ui_draw_parameters_gpu_t)),
 				.structure_size	 = sizeof(ui_draw_parameters_gpu_t),
 				.structure_count = _parameter_capacity,
-				.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible,
+				.flags			 = resource_flags_e::rf_storage_buffer | resource_flags_e::rf_cpu_visible,
 			};
 			parameter_desc.set_name("ui_parameters");
 			p.parameter_buffer = backend.create_resource(parameter_desc);
@@ -89,7 +89,7 @@ namespace sfg::ui
 					.size			 = _canvas_data_capacity * static_cast<u32>(sizeof(ui_canvas_data_t)),
 					.structure_size	 = sizeof(ui_canvas_data_t),
 					.structure_count = _canvas_data_capacity,
-					.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible,
+					.flags			 = resource_flags_e::rf_storage_buffer | resource_flags_e::rf_cpu_visible,
 				};
 				canvas_data_desc.set_name("ui_canvas_data");
 				p.canvas_data_buffer = backend.create_resource(canvas_data_desc);
@@ -101,7 +101,7 @@ namespace sfg::ui
 
 	void ui_renderer_t::uninit()
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (per_frame_data_t& p : _pfd)
 		{
@@ -205,7 +205,7 @@ namespace sfg::ui
 	{
 		ZoneScoped;
 
-		gfx_backend&			backend	  = gfx_backend::get();
+		gfx_backend_t&			backend	  = gfx_backend_t::get();
 		render_resources_t&		resources = render_resources_t::get();
 		const per_frame_data_t& pfd		  = _pfd[frame_index % BACK_BUFFER_COUNT];
 

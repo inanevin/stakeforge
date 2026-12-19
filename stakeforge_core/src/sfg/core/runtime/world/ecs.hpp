@@ -81,7 +81,9 @@ namespace sfg
 
 			static iterator_t make_end();
 
+			ecs_query_row_t&	   operator*();
 			const ecs_query_row_t& operator*() const;
+			ecs_query_row_t*	   operator->();
 			const ecs_query_row_t* operator->() const;
 			iterator_t&			   operator++();
 			bool				   operator==(const iterator_t& other) const;

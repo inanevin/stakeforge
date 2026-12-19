@@ -50,10 +50,10 @@ namespace sfg
 		return color_t{static_cast<f32>(r) / 255.0f, static_cast<f32>(g) / 255.0f, static_cast<f32>(b) / 255.0f, 1.0f};
 	}
 
-	string_t color_utils_t::to_hex(const color_t& color_t)
+	string_t color_utils_t::to_hex(const color_t& color)
 	{
 		char out[8] = {};
-		to_hex(color_t, out, sizeof(out));
+		to_hex(color, out, sizeof(out));
 		return out;
 	}
 
@@ -195,14 +195,14 @@ namespace sfg
 		return color_t(convert(col.x), convert(col.y), convert(col.z), convert(col.w));
 	}
 
-	color_t color_utils_t::brighten(const color_t& color_t, f32 amt)
+	color_t color_utils_t::brighten(const color_t& color, f32 amt)
 	{
-		return lerp(color_t, color_t::white, amt);
+		return lerp(color, color_t::white, amt);
 	}
 
-	color_t color_utils_t::darken(const color_t& color_t, f32 amt)
+	color_t color_utils_t::darken(const color_t& color, f32 amt)
 	{
-		return lerp(color_t, color_t::white, amt);
+		return lerp(color, color_t::white, amt);
 	}
 
 } // namespace sfg

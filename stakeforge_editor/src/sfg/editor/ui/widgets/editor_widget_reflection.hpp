@@ -34,7 +34,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
-	class ui_context;
+	class ui_context_t;
 	enum class mouse_button_e : u8;
 }
 
@@ -90,7 +90,7 @@ namespace sfg
 		ui::widget_id_t				root	  = NULL_WIDGET;
 	};
 
-	using editor_widget_reflection_override_field_fn = editor_widget_reflection_field_override_t (*)(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context, void* user_data);
+	using editor_widget_reflection_override_field_fn = editor_widget_reflection_field_override_t (*)(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context, void* user_data);
 
 	struct editor_widget_reflection_config_t
 	{
@@ -116,7 +116,7 @@ namespace sfg
 		editor_widget_reflection_t(const editor_widget_reflection_t&)			 = delete;
 		editor_widget_reflection_t& operator=(const editor_widget_reflection_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_reflection_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_reflection_config_t& config);
 		void uninit();
 		void set_reflection(const editor_widget_reflection_config_t& config);
 		void save_fold_states();
@@ -265,7 +265,7 @@ namespace sfg
 		void*												_dropdown_items_user_data = nullptr;
 		editor_widget_reflection_override_field_fn			_override_field			  = nullptr;
 		void*												_override_field_user_data = nullptr;
-		ui::ui_context*										_ui						  = nullptr;
+		ui::ui_context_t*									_ui						  = nullptr;
 		sid_t												_type_id				  = 0;
 		editor_world_handle_t								_world					  = {};
 		ui::widget_id_t										_root					  = NULL_WIDGET;

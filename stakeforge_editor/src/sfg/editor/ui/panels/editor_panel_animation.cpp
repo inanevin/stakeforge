@@ -132,7 +132,7 @@ namespace sfg
 		refresh_title(_asset_name.c_str(), "A: ");
 	}
 
-	void editor_panel_animation_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_animation_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
 
@@ -266,7 +266,7 @@ namespace sfg
 		_timecode_frame = ui.allocate_widget();
 		ui.set_widget_debug_name(_timecode_frame, "animation_timecode_pill");
 		tree.attach(_left_pane_bottom_left_toolbar, _timecode_frame);
-		tree.draw_order(_timecode_frame) = tree.draw_order_const(_left_pane_bottom_left_toolbar) + 1;
+		tree.draw_order(_timecode_frame) = tree.draw_order(_left_pane_bottom_left_toolbar) + 1;
 
 		ui::layout_in_t& timecode_in = tree.in(_timecode_frame);
 		timecode_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
@@ -292,7 +292,7 @@ namespace sfg
 		_duration_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_duration_label, "animation_timecode_label");
 		tree.attach(_timecode_frame, _duration_label);
-		tree.draw_order(_duration_label) = tree.draw_order_const(_timecode_frame) + 1;
+		tree.draw_order(_duration_label) = tree.draw_order(_timecode_frame) + 1;
 
 		ui::layout_in_t& duration_in = tree.in(_duration_label);
 		duration_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
@@ -402,7 +402,7 @@ namespace sfg
 		_timeline_cursor_body = ui.allocate_widget();
 		ui.set_widget_debug_name(_timeline_cursor_body, "animation_viewer_timeline_cursor_body");
 		tree.attach(_left_pane_bottom_right_body, _timeline_cursor_body);
-		tree.draw_order(_timeline_cursor_body) = tree.draw_order_const(_left_pane_bottom_right_body) + 1;
+		tree.draw_order(_timeline_cursor_body) = tree.draw_order(_left_pane_bottom_right_body) + 1;
 
 		ui::layout_in_t& cursor_body_in = tree.in(_timeline_cursor_body);
 		cursor_body_in.flags |= ui::wf_overlay;
@@ -436,7 +436,7 @@ namespace sfg
 		_scrub_seconds_frame = ui.allocate_widget();
 		ui.set_widget_debug_name(_scrub_seconds_frame, "animation_scrub_time_tooltip");
 		tree.attach(_left_pane_bottom_right, _scrub_seconds_frame);
-		tree.draw_order(_scrub_seconds_frame) = tree.draw_order_const(_left_pane_bottom_right) + 3;
+		tree.draw_order(_scrub_seconds_frame) = tree.draw_order(_left_pane_bottom_right) + 3;
 
 		ui::layout_in_t& scrub_frame_in = tree.in(_scrub_seconds_frame);
 
@@ -510,7 +510,7 @@ namespace sfg
 		_right_content = ui.allocate_widget();
 		ui.set_widget_debug_name(_right_content, "animation_viewer_right_content");
 		tree.attach(_right_pane, _right_content);
-		tree.draw_order(_right_content) = tree.draw_order_const(_right_pane) + 1;
+		tree.draw_order(_right_content) = tree.draw_order(_right_pane) + 1;
 
 		ui::layout_in_t& right_content_in = tree.in(_right_content);
 		right_content_in.flow			  = ui::flow_e::column;
@@ -910,7 +910,7 @@ namespace sfg
 		row.left_root = _ui->allocate_widget();
 		_ui->set_widget_debug_name(row.left_root, "skeleton_joint_row");
 		tree.attach(_left_pane_bottom_left_body, row.left_root);
-		tree.draw_order(row.left_root) = tree.draw_order_const(_left_pane_bottom_left_body) + 1;
+		tree.draw_order(row.left_root) = tree.draw_order(_left_pane_bottom_left_body) + 1;
 
 		ui::layout_in_t& row_in = tree.in(row.left_root);
 
@@ -950,7 +950,7 @@ namespace sfg
 		const ui::widget_id_t fold_icon_text = _ui->allocate_widget();
 		_ui->set_widget_debug_name(fold_icon_text, "skeleton_joint_fold_icon");
 		tree.attach(row.fold_icon, fold_icon_text);
-		tree.draw_order(fold_icon_text) = tree.draw_order_const(row.left_root) + 1;
+		tree.draw_order(fold_icon_text) = tree.draw_order(row.left_root) + 1;
 
 		ui::layout_in_t& icon_text_in = tree.in(fold_icon_text);
 
@@ -967,7 +967,7 @@ namespace sfg
 		const ui::widget_id_t label_id = _ui->allocate_widget();
 		_ui->set_widget_debug_name(label_id, "skeleton_joint_name");
 		tree.attach(row.left_root, label_id);
-		tree.draw_order(label_id) = tree.draw_order_const(row.left_root) + 1;
+		tree.draw_order(label_id) = tree.draw_order(row.left_root) + 1;
 
 		ui::layout_in_t& label_in = tree.in(label_id);
 
@@ -1297,7 +1297,7 @@ namespace sfg
 		const ui::layout_in_t&			in		   = tree.in_const(id);
 		const editor_theme_t&			theme	   = editor_theme_t::get();
 		const f32						scale	   = ui::get_valid_scale(panel._ui->get_ui_scale());
-		const u32						draw_order = tree.draw_order_const(id);
+		const u32						draw_order = tree.draw_order(id);
 		ui::ui_render_state_t			state	   = {};
 		state.pipeline							   = paint.get_pipelines().default_pipeline;
 
@@ -1498,7 +1498,7 @@ namespace sfg
 		const ui::layout_out_t&			out			= tree.out(id);
 		const editor_theme_t&			theme		= editor_theme_t::get();
 		const f32						scale		= ui::get_valid_scale(panel._ui->get_ui_scale());
-		const u32						draw_order	= tree.draw_order_const(id);
+		const u32						draw_order	= tree.draw_order(id);
 		const bool						is_selected = row.joint_index == panel._selected_joint;
 		ui::ui_render_state_t			state		= {};
 		state.pipeline								= paint.get_pipelines().default_pipeline;
@@ -1579,7 +1579,7 @@ namespace sfg
 		const ui::layout_in_t&			body_in	   = tree.in_const(panel._left_pane_bottom_right_body);
 		const editor_theme_t&			theme	   = editor_theme_t::get();
 		const f32						scale	   = ui::get_valid_scale(panel._ui->get_ui_scale());
-		const u32						draw_order = tree.draw_order_const(id);
+		const u32						draw_order = tree.draw_order(id);
 		ui::ui_render_state_t			state	   = {};
 		state.pipeline							   = paint.get_pipelines().default_pipeline;
 
@@ -1704,7 +1704,7 @@ namespace sfg
 		panel.apply_pane_splits();
 	}
 
-	void editor_panel_animation_t::on_left_pane_bottom_scroll_sync(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_panel_animation_t::on_left_pane_bottom_scroll_sync(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_panel_animation_t& panel			= *static_cast<editor_panel_animation_t*>(user_data);
 		ui::layout_tree_t&		  tree			= ui.get_tree();
@@ -2256,11 +2256,11 @@ namespace sfg
 		if (ev.action != ui::key_action_e::press || panel._selected_event == UINT32_MAX || router.is_popup_scope_active())
 			return;
 
-		const bool ctrl = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+		const bool ctrl = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 
-		if (ev.key == static_cast<u16>(input_code::key_delete))
+		if (ev.key == static_cast<u16>(input_code_e::key_delete))
 			panel.delete_event();
-		else if (ev.key == static_cast<u16>(input_code::key_d) && ctrl)
+		else if (ev.key == static_cast<u16>(input_code_e::key_d) && ctrl)
 			panel.duplicate_event();
 	}
 

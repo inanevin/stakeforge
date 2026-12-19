@@ -46,7 +46,7 @@ namespace sfg
 		}
 	}
 
-	void editor_popup_controller_t::init(ui::ui_context& ui)
+	void editor_popup_controller_t::init(ui::ui_context_t& ui)
 	{
 		SFG_ASSERT(s_controller_count < MAX_CONTROLLERS);
 
@@ -91,7 +91,7 @@ namespace sfg
 
 		_list_frame = ui.allocate_widget();
 		ui.set_widget_debug_name(_list_frame, "popup_list_frame");
-		tree.draw_order(_list_frame) = tree.draw_order_const(_frame);
+		tree.draw_order(_list_frame) = tree.draw_order(_frame);
 
 		ui::layout_in_t& list_frame_in = tree.in(_list_frame);
 		list_frame_in.flags			   = 0;
@@ -114,7 +114,7 @@ namespace sfg
 			_row_frames[i] = ui.allocate_widget();
 			ui.set_widget_debug_name(_row_frames[i], "popup_item");
 			tree.attach(_list_frame, _row_frames[i]);
-			tree.draw_order(_row_frames[i]) = tree.draw_order_const(_list_frame) + 1;
+			tree.draw_order(_row_frames[i]) = tree.draw_order(_list_frame) + 1;
 
 			ui::layout_in_t& row_in = tree.in(_row_frames[i]);
 			row_in.flags			= 0;
@@ -372,7 +372,7 @@ namespace sfg
 			popup_closed(popup_closed_user_data);
 	}
 
-	editor_popup_controller_t* editor_popup_controller_t::find(ui::ui_context& ui)
+	editor_popup_controller_t* editor_popup_controller_t::find(ui::ui_context_t& ui)
 	{
 		for (u32 i = 0; i < s_controller_count; ++i)
 		{
@@ -419,7 +419,7 @@ namespace sfg
 		}
 	}
 
-	vec2f_t editor_popup_controller_t::calculate_list_size(ui::ui_context& ui, u32 item_count, f32 desired_width, f32 header_height)
+	vec2f_t editor_popup_controller_t::calculate_list_size(ui::ui_context_t& ui, u32 item_count, f32 desired_width, f32 header_height)
 	{
 		const editor_theme_t&	theme			 = editor_theme_t::get();
 		const ui::layout_out_t& screen			 = ui.get_tree().out(ui.get_tree().get_root());
@@ -475,7 +475,7 @@ namespace sfg
 		tree.in(_list_frame).size_value.y = size.y;
 	}
 
-	void editor_popup_controller_t::on_post_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_popup_controller_t::on_post_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_popup_controller_t& popup = *static_cast<editor_popup_controller_t*>(user_data);
 
@@ -553,7 +553,7 @@ namespace sfg
 
 	void editor_popup_controller_t::on_row_key(ui::input_router_t&, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data)
 	{
-		if (ev.action != ui::key_action_e::press || ev.key != static_cast<u16>(input_code::key_return))
+		if (ev.action != ui::key_action_e::press || ev.key != static_cast<u16>(input_code_e::key_return))
 			return;
 
 		editor_popup_controller_t& popup = *static_cast<editor_popup_controller_t*>(user_data);
@@ -576,7 +576,7 @@ namespace sfg
 		static_cast<editor_popup_controller_t*>(user_data)->close_popup_internal(input_close_reason_e::cancelled);
 	}
 
-	void editor_popup_controller_t::on_list_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_popup_controller_t::on_list_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_popup_controller_t& popup = *static_cast<editor_popup_controller_t*>(user_data);
 

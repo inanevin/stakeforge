@@ -29,7 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	bool curve_cooker::cook_from_def(const curve_def_t& def, resource_header_t& out_header, ostream_t& stream)
+	bool curve_cooker_t::cook_from_def(const curve_def_t& def, resource_header_t& out_header, ostream_t& stream)
 	{
 		ostream_t def_stream = {};
 

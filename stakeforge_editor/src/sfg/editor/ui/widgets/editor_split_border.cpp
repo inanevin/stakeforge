@@ -27,7 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_split_border_t::init(ui::ui_context& ui, ui::widget_id_t parent, const config_t& config)
+	void editor_split_border_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const config_t& config)
 	{
 		_ui		= &ui;
 		_config = config;
@@ -69,7 +69,7 @@ namespace sfg
 	void editor_split_border_t::set_resize_cursor() const
 	{
 		const window_cursor_state_e cursor = _config.direction == editor_split_border_direction_e::horizontal ? window_cursor_state_e::resize_hr : window_cursor_state_e::resize_vt;
-		process::set_cursor_state(cursor);
+		process_t::set_cursor_state(cursor);
 	}
 
 	void editor_split_border_t::on_hover_enter(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, const vec2f_t&, void* user_data)
@@ -82,7 +82,7 @@ namespace sfg
 	{
 		editor_split_border_t& border = *static_cast<editor_split_border_t*>(user_data);
 		if (!border._is_dragging)
-			process::set_cursor_state(window_cursor_state_e::arrow);
+			process_t::set_cursor_state(window_cursor_state_e::arrow);
 	}
 
 	void editor_split_border_t::on_hover_move(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, const vec2f_t&, void* user_data)
@@ -114,7 +114,7 @@ namespace sfg
 		if (router.get_hovered() == id)
 			border.set_resize_cursor();
 		else
-			process::set_cursor_state(window_cursor_state_e::arrow);
+			process_t::set_cursor_state(window_cursor_state_e::arrow);
 	}
 
 	void editor_split_border_t::draw(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
@@ -129,6 +129,6 @@ namespace sfg
 
 		ui::ui_render_state_t state = {};
 		state.pipeline				= paint.get_pipelines().default_pipeline;
-		canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, rect, state, border._ui->get_tree().draw_order_const(id));
+		canvas.add_rect({out.pos.x, out.pos.y}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, rect, state, border._ui->get_tree().draw_order(id));
 	}
 }

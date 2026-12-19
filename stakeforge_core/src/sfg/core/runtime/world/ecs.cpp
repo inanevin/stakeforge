@@ -53,9 +53,19 @@ namespace sfg
 		return it;
 	}
 
+	ecs_query_row_t& ecs_query_range_t::iterator_t::operator*()
+	{
+		return cursor.current;
+	}
+
 	const ecs_query_row_t& ecs_query_range_t::iterator_t::operator*() const
 	{
 		return cursor.current;
+	}
+
+	ecs_query_row_t* ecs_query_range_t::iterator_t::operator->()
+	{
+		return &cursor.current;
 	}
 
 	const ecs_query_row_t* ecs_query_range_t::iterator_t::operator->() const

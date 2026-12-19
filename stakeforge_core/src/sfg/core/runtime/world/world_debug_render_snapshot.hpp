@@ -37,11 +37,11 @@ namespace sfg
 	/// <summary>
 	/// [Engine Internal] Bitmask flags controlling how a debug billboard texture is sampled and depth-tested.
 	/// </summary>
-	enum world_debug_texture_flags_e : u32
+	enum class world_debug_texture_flags_e : u32
 	{
-		world_debug_texture_flag_none		   = 0,
-		world_debug_texture_flag_depth_tested  = 1 << 0,
-		world_debug_texture_flag_linear_sample = 1 << 1,
+		none		  = 0,
+		depth_tested  = 1 << 0,
+		linear_sample = 1 << 1,
 	};
 
 	/// <summary>
@@ -54,7 +54,7 @@ namespace sfg
 		render_resource_handle_t texture	   = {};
 		vec2f_t					 size_px	   = vec2f_t::zero;
 		vec2f_t					 screen_offset = vec2f_t::zero;
-		u32						 flags		   = world_debug_texture_flag_none;
+		u32						 flags		   = static_cast<u32>(world_debug_texture_flags_e::none);
 	};
 
 	/// <summary>
@@ -63,11 +63,11 @@ namespace sfg
 	struct world_debug_render_snapshot_t
 	{
 		fixed_vector_t<vertex_debug_line_t>		line_vertices	  = {};
-		fixed_vector_t<primitive_index>			line_indices	  = {};
+		fixed_vector_t<primitive_index_t>		line_indices	  = {};
 		fixed_vector_t<vertex_debug_triangle_t> triangle_vertices = {};
-		fixed_vector_t<primitive_index>			triangle_indices  = {};
+		fixed_vector_t<primitive_index_t>		triangle_indices  = {};
 		fixed_vector_t<vertex_debug_text_t>		text_vertices	  = {};
-		fixed_vector_t<primitive_index>			text_indices	  = {};
+		fixed_vector_t<primitive_index_t>		text_indices	  = {};
 		fixed_vector_t<world_debug_texture_t>	textures		  = {};
 
 		/// <summary>[Engine Internal] Allocates snapshot buffers according to <paramref name="config"/>.</summary>

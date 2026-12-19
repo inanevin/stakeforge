@@ -54,11 +54,11 @@ namespace sfg
 			physics_collision_mesh_runtime_t* runtime = memory.get<physics_collision_mesh_runtime_t>(entry.runtime);
 			*runtime								  = {};
 			runtime->vertices						  = memory.allocate<vec3f_t>(def.vertices.size());
-			runtime->indices						  = memory.allocate<primitive_index>(def.indices.size());
+			runtime->indices						  = memory.allocate<primitive_index_t>(def.indices.size());
 			runtime->vertex_count					  = static_cast<u32>(def.vertices.size());
 			runtime->index_count					  = static_cast<u32>(def.indices.size());
 			SFG_MEMCPY(memory.get<vec3f_t>(runtime->vertices), def.vertices.data(), def.vertices.size() * sizeof(vec3f_t));
-			SFG_MEMCPY(memory.get<primitive_index>(runtime->indices), def.indices.data(), def.indices.size() * sizeof(primitive_index));
+			SFG_MEMCPY(memory.get<primitive_index_t>(runtime->indices), def.indices.data(), def.indices.size() * sizeof(primitive_index_t));
 
 			JPH::VertexList vertices = {};
 			vertices.reserve(runtime->vertex_count);

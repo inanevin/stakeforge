@@ -29,7 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_slider_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_slider_config_t& config)
+	void editor_slider_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_slider_config_t& config)
 	{
 		_ui		= &ui;
 		_config = config;
@@ -74,7 +74,7 @@ namespace sfg
 		_bg = ui.allocate_widget();
 		ui.set_widget_debug_name(_bg, "editor_slider_bg");
 		tree.attach(_slider, _bg);
-		tree.draw_order(_bg) = tree.draw_order_const(_slider) + 1;
+		tree.draw_order(_bg) = tree.draw_order(_slider) + 1;
 
 		ui::layout_in_t& bg_in = tree.in(_bg);
 		bg_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
@@ -102,7 +102,7 @@ namespace sfg
 		icon_in.anchor_y		 = ui::anchor_e::center;
 		icon_in.size_mode_x		 = ui::axis_mode_e::fixed;
 		icon_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		tree.draw_order(_icon)	 = tree.draw_order_const(_bg) + 1;
+		tree.draw_order(_icon)	 = tree.draw_order(_bg) + 1;
 
 		ui.set_widget_text(_icon, ICON_FILLED_CIRCLE);
 		paint.set_text(_icon,
@@ -116,7 +116,7 @@ namespace sfg
 		_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_label, "editor_slider_label");
 		tree.attach(_root, _label);
-		tree.draw_order(_label) = tree.draw_order_const(_root) + 1;
+		tree.draw_order(_label) = tree.draw_order(_root) + 1;
 
 		ui::layout_in_t& label_in = tree.in(_label);
 		label_in.flags			  = config.display_label ? ui::wf_visible : 0;

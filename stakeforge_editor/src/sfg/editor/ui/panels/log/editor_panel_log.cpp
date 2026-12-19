@@ -119,90 +119,90 @@ namespace sfg
 			return log_source_filter_e::all;
 		}
 
-		u8 log_level_to_filter_flag(log_level level)
+		u8 log_level_to_filter_flag(log_level_e level)
 		{
 			switch (level)
 			{
-			case log_level::error:
+			case log_level_e::error:
 				return log_level_filter_err;
-			case log_level::warning:
+			case log_level_e::warning:
 				return log_level_filter_warn;
-			case log_level::trace:
+			case log_level_e::trace:
 				return log_level_filter_trace;
-			case log_level::info:
-			case log_level::progress:
+			case log_level_e::info:
+			case log_level_e::progress:
 				return log_level_filter_info;
 			}
 
 			return log_level_filter_info;
 		}
 
-		u32 log_level_to_filter_index(log_level level)
+		u32 log_level_to_filter_index(log_level_e level)
 		{
 			switch (level)
 			{
-			case log_level::error:
+			case log_level_e::error:
 				return 0;
-			case log_level::warning:
+			case log_level_e::warning:
 				return 1;
-			case log_level::info:
-			case log_level::progress:
+			case log_level_e::info:
+			case log_level_e::progress:
 				return 2;
-			case log_level::trace:
+			case log_level_e::trace:
 				return 3;
 			}
 
 			return 2;
 		}
 
-		const char* log_level_to_icon(log_level level)
+		const char* log_level_to_icon(log_level_e level)
 		{
 			switch (level)
 			{
-			case log_level::error:
+			case log_level_e::error:
 				return ICON_ERROR;
-			case log_level::warning:
+			case log_level_e::warning:
 				return ICON_WARN;
-			case log_level::trace:
+			case log_level_e::trace:
 				return ICON_TRACE;
-			case log_level::info:
-			case log_level::progress:
+			case log_level_e::info:
+			case log_level_e::progress:
 				return ICON_INFO;
 			}
 
 			return ICON_INFO;
 		}
 
-		vec4f_t log_level_to_icon_color(log_level level, const editor_theme_t& theme)
+		vec4f_t log_level_to_icon_color(log_level_e level, const editor_theme_t& theme)
 		{
 			switch (level)
 			{
-			case log_level::error:
+			case log_level_e::error:
 				return theme.color_accent_err;
-			case log_level::warning:
+			case log_level_e::warning:
 				return theme.color_accent_warn;
-			case log_level::trace:
+			case log_level_e::trace:
 				return theme.color_accent1;
-			case log_level::info:
-			case log_level::progress:
+			case log_level_e::info:
+			case log_level_e::progress:
 				return theme.color_text0;
 			}
 
 			return theme.color_text0;
 		}
 
-		vec4f_t log_level_to_message_color(log_level level, const editor_theme_t& theme)
+		vec4f_t log_level_to_message_color(log_level_e level, const editor_theme_t& theme)
 		{
 			switch (level)
 			{
-			case log_level::error:
+			case log_level_e::error:
 				return theme.color_accent_err_light;
-			case log_level::warning:
+			case log_level_e::warning:
 				return theme.color_accent_warn;
-			case log_level::trace:
+			case log_level_e::trace:
 				return theme.color_accent1_light;
-			case log_level::info:
-			case log_level::progress:
+			case log_level_e::info:
+			case log_level_e::progress:
 				return theme.color_text0;
 			}
 
@@ -258,7 +258,7 @@ namespace sfg
 		set_icon(ICON_PEN);
 	}
 
-	void editor_panel_log_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_log_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
 
@@ -331,7 +331,7 @@ namespace sfg
 		search_in.size_mode_y	   = ui::axis_mode_e::fixed;
 		search_in.size_value	   = {1.0f, theme.item_height};
 
-		const u32 top_order = tree.draw_order_const(_top_row);
+		const u32 top_order = tree.draw_order(_top_row);
 
 		for (u32 i = 0; i < FILTER_BUTTON_COUNT; ++i)
 		{
@@ -418,7 +418,7 @@ namespace sfg
 		_body_click_area = ui.allocate_widget();
 		ui.set_widget_debug_name(_body_click_area, "log_body_click_area");
 		tree.attach(_body, _body_click_area);
-		tree.draw_order(_body_click_area) = tree.draw_order_const(_body) + 1;
+		tree.draw_order(_body_click_area) = tree.draw_order(_body) + 1;
 
 		ui::layout_in_t& click_area_in = tree.in(_body_click_area);
 		click_area_in.flags			   = ui::wf_visible | ui::wf_input | ui::wf_overlay;
@@ -557,7 +557,7 @@ namespace sfg
 			{
 				ui::layout_tree_t& tree = _ui->get_tree();
 				tree.attach(_body, row.root);
-				tree.draw_order(row.root) = tree.draw_order_const(_body) + 1;
+				tree.draw_order(row.root) = tree.draw_order(_body) + 1;
 			}
 
 			set_row_visible(row, true);
@@ -588,7 +588,7 @@ namespace sfg
 
 	void editor_panel_log_t::create_row(log_row_t& row)
 	{
-		ui::ui_context&		  ui	= *_ui;
+		ui::ui_context_t&	  ui	= *_ui;
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
@@ -598,7 +598,7 @@ namespace sfg
 		row.root = ui.allocate_widget();
 		ui.set_widget_debug_name(row.root, "log_row");
 		tree.attach(_body, row.root);
-		const u32 row_order		  = tree.draw_order_const(_body) + 2;
+		const u32 row_order		  = tree.draw_order(_body) + 2;
 		tree.draw_order(row.root) = row_order;
 
 		ui::layout_in_t& row_in = tree.in(row.root);
@@ -825,7 +825,7 @@ namespace sfg
 		if (text == nullptr)
 			return;
 
-		process::push_clipboard(text);
+		process_t::push_clipboard(text);
 		_copied_feedback_timer = EDITOR_LOG_COPIED_FEEDBACK_SECS;
 		refresh_footer_status();
 	}
@@ -928,7 +928,7 @@ namespace sfg
 		}
 	}
 
-	void editor_panel_log_t::on_log_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_panel_log_t::on_log_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_panel_log_t& panel = *static_cast<editor_panel_log_t*>(user_data);
 
@@ -950,7 +950,7 @@ namespace sfg
 	{
 		const log_row_t&		  row	= *static_cast<const log_row_t*>(user_data);
 		const editor_panel_log_t& panel = *row.panel;
-		ui::ui_context&			  ui	= *panel._ui;
+		ui::ui_context_t&		  ui	= *panel._ui;
 		const editor_theme_t&	  theme = editor_theme_t::get();
 		const ui::layout_tree_t&  tree	= ui.get_tree();
 		const ui::layout_out_t&	  out	= tree.out(id);
@@ -961,7 +961,7 @@ namespace sfg
 		const ui::layout_out_t&		body_out   = tree.out(panel._body);
 		const f32					x0		   = out.pos.x;
 		const f32					x1		   = math::max(out.pos.x + out.size.x, body_out.pos.x + body_out.size.x);
-		const u32					draw_order = tree.draw_order_const(id);
+		const u32					draw_order = tree.draw_order(id);
 		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 		const ui::input_router_t&	input		= ui.get_input();
 		const ui::widget_id_t		hovered_id	= input.get_hovered();
@@ -986,12 +986,12 @@ namespace sfg
 			fill	 = theme.color_row_alt;
 			has_fill = true;
 		}
-		else if (row.level == log_level::error)
+		else if (row.level == log_level_e::error)
 		{
 			fill	 = {theme.color_accent_err.x, theme.color_accent_err.y, theme.color_accent_err.z, 0.10f};
 			has_fill = true;
 		}
-		else if (row.level == log_level::warning)
+		else if (row.level == log_level_e::warning)
 		{
 			fill	 = {theme.color_accent_warn.x, theme.color_accent_warn.y, theme.color_accent_warn.z, 0.065f};
 			has_fill = true;
@@ -1012,9 +1012,9 @@ namespace sfg
 			canvas.add_rect({x0, out.pos.y}, {x1, out.pos.y + out.size.y}, row_rect, state, draw_order);
 		}
 
-		if (row.level == log_level::error || row.level == log_level::warning)
+		if (row.level == log_level_e::error || row.level == log_level_e::warning)
 		{
-			const vec4f_t& strip_color = row.level == log_level::error ? theme.color_accent_err : theme.color_accent_warn;
+			const vec4f_t& strip_color = row.level == log_level_e::error ? theme.color_accent_err : theme.color_accent_warn;
 
 			const ui::vg_rect_paint_t strip_rect{
 				.fill_color_a = strip_color,

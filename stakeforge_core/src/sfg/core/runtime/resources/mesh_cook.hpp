@@ -52,9 +52,11 @@ namespace sfg
 	/// <summary>
 	/// Serializes intermediate <see cref="mesh_def_t"/> blobs and cooks them into quantized GPU-ready binary mesh resources.
 	/// </summary>
-	class SFG_API mesh_cooker
+	class SFG_API mesh_cooker_t final
 	{
 	public:
+		mesh_cooker_t() = delete;
+
 		static constexpr u32 BLOB_WIRE_VERSION	   = 0;
 		static constexpr u32 RAW_BLOB_WIRE_VERSION = 1;
 

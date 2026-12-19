@@ -67,11 +67,11 @@ namespace sfg
 			for (u8 mip = 0; mip < block.mip_count; ++mip)
 			{
 				const texture_buffer_t& buffer = block.buffers[mip];
-				staging_size				   = gfx_backend::align_texture_size(staging_size);
-				staging_size += gfx_backend::align_texture_size_pitch(buffer.row_pitch) * format_get_row_count(block.format, buffer.size.y);
+				staging_size				   = gfx_backend_t::align_texture_size(staging_size);
+				staging_size += gfx_backend_t::align_texture_size_pitch(buffer.row_pitch) * format_get_row_count(block.format, buffer.size.y);
 			}
 
-			return gfx_backend::align_texture_size(staging_size);
+			return gfx_backend_t::align_texture_size(staging_size);
 		}
 
 		texture_desc_t make_texture_desc(const cubemap_texture_block_t& block)
@@ -79,7 +79,7 @@ namespace sfg
 			texture_desc_t desc		  = {};
 			desc.texture_format		  = block.format;
 			desc.size				  = block.size;
-			desc.flags				  = texture_flags::tf_sampled | texture_flags::tf_transfer_dest | texture_flags::tf_is_2d | texture_flags::tf_cubemap;
+			desc.flags				  = texture_flags_e::tf_sampled | texture_flags_e::tf_transfer_dest | texture_flags_e::tf_is_2d | texture_flags_e::tf_cubemap;
 			desc.mip_levels			  = block.mip_count;
 			desc.array_length		  = cubemap_loader_t::FACE_COUNT;
 			desc.samples			  = 1;
@@ -94,7 +94,7 @@ namespace sfg
 		{
 			resource_desc_t desc = {};
 			desc.size			 = get_face_staging_size(block);
-			desc.flags			 = resource_flags::rf_cpu_visible;
+			desc.flags			 = resource_flags_e::rf_cpu_visible;
 			desc.set_name("cubemap_upload_staging");
 			return desc;
 		}

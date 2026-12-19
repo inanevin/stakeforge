@@ -279,7 +279,7 @@ namespace sfg
 		resource_header_t header  = {};
 		ostream_t		  payload = {};
 
-		if (!texture_cooker::cook_from_data(config, pixels, header, payload))
+		if (!texture_cooker_t::cook_from_data(config, pixels, header, payload))
 		{
 			SFG_ERR("failed to cook thumbnail {0}", thumbnail_guid);
 			return false;

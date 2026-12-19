@@ -32,7 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_color_field_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_color_field_config_t& config)
+	void editor_color_field_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_color_field_config_t& config)
 	{
 		_ui		= &ui;
 		_config = config;
@@ -72,7 +72,7 @@ namespace sfg
 		_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_label, "color_field_label");
 		tree.attach(_swatch, _label);
-		tree.draw_order(_label) = tree.draw_order_const(_swatch) + 1;
+		tree.draw_order(_label) = tree.draw_order(_swatch) + 1;
 
 		ui::layout_in_t& label_in = tree.in(_label);
 		label_in.flags			  = 0;
@@ -396,7 +396,7 @@ namespace sfg
 		field.refresh_hex();
 	}
 
-	void editor_color_field_t::on_color_wheel_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	void editor_color_field_t::on_color_wheel_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data)
 	{
 		editor_color_field_t& field = *static_cast<editor_color_field_t*>(user_data);
 		color_t*			  color = &field._color;
@@ -412,7 +412,7 @@ namespace sfg
 									   });
 	}
 
-	void editor_color_field_t::on_color_wheel_popup_uninstall(ui::ui_context& ui, void* user_data)
+	void editor_color_field_t::on_color_wheel_popup_uninstall(ui::ui_context_t& ui, void* user_data)
 	{
 		editor_color_field_t& field = *static_cast<editor_color_field_t*>(user_data);
 		field._color_wheel_popup->uninit();

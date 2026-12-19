@@ -27,9 +27,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	class istream_t;
-	class ostream_t;
-
 	/// <summary>
 	/// Authored physics surface properties cooked into a <see cref="physical_material_runtime_t"/>.
 	/// </summary>

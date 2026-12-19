@@ -41,7 +41,7 @@ namespace sfg::ui
 {
 	class input_router_t;
 	enum class mouse_button_e : u8;
-	class ui_context;
+	class ui_context_t;
 }
 
 namespace sfg
@@ -112,7 +112,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -211,8 +211,8 @@ namespace sfg
 		static void on_folder_rename_popup_submitted(const char* value, void* user_data);
 		static void on_folder_rename_popup_cancelled(void* user_data);
 		static void draw_outliner_folder_row(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
-		static void on_folder_color_wheel_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
-		static void on_folder_color_wheel_popup_uninstall(ui::ui_context& ui, void* user_data);
+		static void on_folder_color_wheel_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
+		static void on_folder_color_wheel_popup_uninstall(ui::ui_context_t& ui, void* user_data);
 		static void on_folder_color_wheel_edit_begin(void* user_data);
 		static void on_folder_color_wheel_data_changed(void* user_data);
 		static void on_entities_body_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
@@ -222,7 +222,7 @@ namespace sfg
 		static void on_entities_focus_lost(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
 		static void on_entity_row_focus_gain(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
 		static void on_entity_row_focus_lost(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
-		static void on_entity_tree_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_entity_tree_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void on_entity_icon_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_entity_row_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_entity_disable_clicked(bool toggled, void* user_data);
@@ -247,7 +247,7 @@ namespace sfg
 		vector_t<editor_entity_payload_t>				  _payload_entities			  = {};
 		editor_entity_payload_t							  _payload_entity			  = {};
 		editor_world_folder_handle_t					  _payload_folder			  = {};
-		ui::ui_context*									  _ui						  = nullptr;
+		ui::ui_context_t*								  _ui						  = nullptr;
 		editor_popup_color_wheel_t*						  _folder_color_popup		  = nullptr;
 		color_t											  _folder_edit_color		  = {};
 		color_t											  _folder_edit_original_color = {};

@@ -189,9 +189,9 @@ namespace sfg
 			render_mat.texture_count					= mat_runtime->texture_count;
 			render_mat.double_sided						= mat_runtime->double_sided;
 			render_mat.use_alpha_cutoff					= mat_runtime->use_alpha_cutoff;
-			render_mat.pass_mask						= stock_world_renderer_pass_flag_id;
+			render_mat.pass_mask						= static_cast<u8>(stock_world_renderer_pass_flags_e::id);
 
-			switch (static_cast<material_blend_mode_e>(mat_runtime->blend_mode))
+			switch (mat_runtime->blend_mode)
 			{
 			case material_blend_mode_e::opaque:
 			case material_blend_mode_e::alpha:
@@ -205,17 +205,17 @@ namespace sfg
 				break;
 			}
 
-			const bool is_opaque = static_cast<material_blend_mode_e>(mat_runtime->blend_mode) == material_blend_mode_e::opaque;
-			render_mat.pass_mask |= is_opaque ? stock_world_renderer_pass_flag_gbuffer : stock_world_renderer_pass_flag_forward;
+			const bool is_opaque = mat_runtime->blend_mode == material_blend_mode_e::opaque;
+			render_mat.pass_mask |= is_opaque ? static_cast<u8>(stock_world_renderer_pass_flags_e::gbuffer) : static_cast<u8>(stock_world_renderer_pass_flags_e::forward);
 
 			if (is_opaque)
-				render_mat.pass_mask |= stock_world_renderer_pass_flag_depth;
+				render_mat.pass_mask |= static_cast<u8>(stock_world_renderer_pass_flags_e::depth);
 
 			if (mat_runtime->write_shadows != 0)
-				render_mat.pass_mask |= stock_world_renderer_pass_flag_shadow;
+				render_mat.pass_mask |= static_cast<u8>(stock_world_renderer_pass_flags_e::shadow);
 
 			if (mat_runtime->write_reflections != 0)
-				render_mat.pass_mask |= stock_world_renderer_pass_flag_reflections;
+				render_mat.pass_mask |= static_cast<u8>(stock_world_renderer_pass_flags_e::reflections);
 
 			for (u8 frame_index = 0; frame_index < BACK_BUFFER_COUNT; ++frame_index)
 				render_mat.material_buffers[frame_index] = mat_internals->parameter_buffers[frame_index];
@@ -632,11 +632,11 @@ namespace sfg
 					.shadow_near_plane		 = light.shadow_near_plane,
 					.shadow_bias			 = light.shadow_bias,
 					.shadow_normal_bias		 = light.shadow_normal_bias,
+					.type					 = static_cast<stock_world_renderer_light_type_e>(light.type),
 					.stable_id				 = row.id,
 					.shadow_resolution		 = light.shadow_resolution,
-					.type					 = static_cast<u8>(light.type),
-					.flags					 = light.two_sided != 0 ? static_cast<u8>(1) : static_cast<u8>(0),
-					.cast_shadows			 = light.cast_shadows,
+					.flags					 = light.two_sided ? static_cast<u8>(1) : static_cast<u8>(0),
+					.cast_shadows			 = light.cast_shadows ? static_cast<u8>(1) : static_cast<u8>(0),
 				});
 			}
 
@@ -675,7 +675,6 @@ namespace sfg
 					.specular_intensity		= reflection_probe.specular_intensity,
 					.prev_scale				= transform.prev_abs_scale,
 					.scale					= transform.abs_scale,
-					.resolution				= reflection_probe.resolution,
 					.extents				= reflection_probe.extents,
 					.max_distance			= reflection_probe.max_distance,
 					.near_plane				= reflection_probe.near_plane,
@@ -683,6 +682,7 @@ namespace sfg
 					.stable_id				= row.id,
 					.generation				= reflection_probe.generation,
 					.realtime_tick_interval = reflection_probe.realtime_tick_interval,
+					.resolution				= static_cast<u16>(math::round(reflection_probe.resolution)),
 					.capture_type			= static_cast<stock_world_renderer_reflection_probe_capture_type_e>(reflection_probe.capture_type),
 					.capture_mode			= static_cast<stock_world_renderer_reflection_probe_capture_mode_e>(reflection_probe.capture_mode),
 					.is_global				= reflection_probe.is_global ? static_cast<u8>(1) : static_cast<u8>(0),
@@ -720,9 +720,9 @@ namespace sfg
 				const mesh_primitive_runtime_t* primitives	= rm_aux.get<mesh_primitive_runtime_t>(mesh_runtime->primitives);
 				const component_system_aabb_t&	system_aabb = aabb_table.get_as_const<component_system_aabb_t>(row.id);
 
-				const u8 renderable_flags = (system_aabb.is_world_space ? stock_world_renderer_renderable_flag_world_space_aabb : stock_world_renderer_renderable_flag_none) |
-											(view_model_table.has(row.id) ? stock_world_renderer_renderable_flag_view_model : stock_world_renderer_renderable_flag_none) |
-											(mesh_renderer.dynamic_gi ? stock_world_renderer_renderable_flag_dynamic_gi : stock_world_renderer_renderable_flag_none);
+				const u8 renderable_flags = (system_aabb.is_world_space ? static_cast<u8>(stock_world_renderer_renderable_flags_e::world_space_aabb) : static_cast<u8>(stock_world_renderer_renderable_flags_e::none)) |
+											(view_model_table.has(row.id) ? static_cast<u8>(stock_world_renderer_renderable_flags_e::view_model) : static_cast<u8>(stock_world_renderer_renderable_flags_e::none)) |
+											(mesh_renderer.dynamic_gi ? static_cast<u8>(stock_world_renderer_renderable_flags_e::dynamic_gi) : static_cast<u8>(stock_world_renderer_renderable_flags_e::none));
 
 				for (u32 i = 0; i < mesh_runtime->primitive_count; ++i)
 				{
@@ -746,7 +746,7 @@ namespace sfg
 						break;
 
 					const stock_world_renderer_material_t& mat		 = snapshot.materials[draw_material_index];
-					const u8							   pass_mask = mesh_renderer.cast_shadows ? mat.pass_mask : static_cast<u8>(mat.pass_mask & ~stock_world_renderer_pass_flag_shadow);
+					const u8							   pass_mask = mesh_renderer.cast_shadows ? mat.pass_mask : static_cast<u8>(mat.pass_mask & ~static_cast<u8>(stock_world_renderer_pass_flags_e::shadow));
 
 					snapshot.mesh_draws.push_back({
 						.aabb			= system_aabb.bounds,
@@ -802,8 +802,8 @@ namespace sfg
 				const mesh_primitive_runtime_t* primitives	= rm_aux.get<mesh_primitive_runtime_t>(mesh_runtime->primitives);
 				const component_system_aabb_t&	system_aabb = aabb_table.get_as_const<component_system_aabb_t>(row.id);
 
-				const u8 renderable_flags = (system_aabb.is_world_space ? stock_world_renderer_renderable_flag_world_space_aabb : stock_world_renderer_renderable_flag_none) |
-											(view_model_table.has(row.id) ? stock_world_renderer_renderable_flag_view_model : stock_world_renderer_renderable_flag_none);
+				const u8 renderable_flags = (system_aabb.is_world_space ? static_cast<u8>(stock_world_renderer_renderable_flags_e::world_space_aabb) : static_cast<u8>(stock_world_renderer_renderable_flags_e::none)) |
+											(view_model_table.has(row.id) ? static_cast<u8>(stock_world_renderer_renderable_flags_e::view_model) : static_cast<u8>(stock_world_renderer_renderable_flags_e::none));
 
 				u32 skinning_index = UINT32_MAX;
 
@@ -852,7 +852,7 @@ namespace sfg
 					}
 
 					const stock_world_renderer_material_t& mat		 = snapshot.materials[draw_material_index];
-					const u8							   pass_mask = skinned_mesh_renderer.cast_shadows ? mat.pass_mask : static_cast<u8>(mat.pass_mask & ~stock_world_renderer_pass_flag_shadow);
+					const u8							   pass_mask = skinned_mesh_renderer.cast_shadows ? mat.pass_mask : static_cast<u8>(mat.pass_mask & ~static_cast<u8>(stock_world_renderer_pass_flags_e::shadow));
 
 					snapshot.mesh_draws.push_back({
 						.aabb			= system_aabb.bounds,
@@ -912,7 +912,7 @@ namespace sfg
 				const f32							   frame_height = math::abs(system_sprite.uv_size.y) * static_cast<f32>(system_sprite.texture_size.y);
 				const f32							   aspect		= frame_height > 0.0f ? (frame_width / frame_height) : 1.0f;
 				const stock_world_renderer_material_t& mat			= snapshot.materials[material_index];
-				const u8							   pass_mask	= sprite.cast_shadows ? mat.pass_mask : static_cast<u8>(mat.pass_mask & ~stock_world_renderer_pass_flag_shadow);
+				const u8							   pass_mask	= sprite.cast_shadows ? mat.pass_mask : static_cast<u8>(mat.pass_mask & ~static_cast<u8>(stock_world_renderer_pass_flags_e::shadow));
 				const component_system_aabb_t&		   system_aabb	= aabb_table.get_as_const<component_system_aabb_t>(row.id);
 
 				snapshot.sprite_draws.push_back({
@@ -925,7 +925,7 @@ namespace sfg
 					.material_index	  = material_index,
 					.shader_index	  = mat.shader_index,
 					.pass_mask		  = pass_mask,
-					.flags			  = system_aabb.is_world_space ? static_cast<u8>(stock_world_renderer_renderable_flag_world_space_aabb) : static_cast<u8>(stock_world_renderer_renderable_flag_none),
+					.flags			  = system_aabb.is_world_space ? static_cast<u8>(static_cast<u8>(stock_world_renderer_renderable_flags_e::world_space_aabb)) : static_cast<u8>(static_cast<u8>(stock_world_renderer_renderable_flags_e::none)),
 					.is_linear_sample = static_cast<u8>(sprite.is_linear_sample),
 				});
 			}
@@ -1064,8 +1064,8 @@ namespace sfg
 					.entity_index	= entity_index,
 					.material_index = material_index,
 					.shader_index	= mat.shader_index,
-					.pass_mask		= static_cast<u8>(mat.pass_mask & ~stock_world_renderer_pass_flag_shadow),
-					.flags			= stock_world_renderer_renderable_flag_world_space_aabb,
+					.pass_mask		= static_cast<u8>(mat.pass_mask & ~static_cast<u8>(stock_world_renderer_pass_flags_e::shadow)),
+					.flags			= static_cast<u8>(stock_world_renderer_renderable_flags_e::world_space_aabb),
 				});
 			}
 		}
@@ -1159,10 +1159,10 @@ namespace sfg
 				const f32							   frame_width	= math::abs(emitter.uv_rect.z) * static_cast<f32>(texture_runtime->header.size.x);
 				const f32							   frame_height = math::abs(emitter.uv_rect.w) * static_cast<f32>(texture_runtime->header.size.y);
 				const stock_world_renderer_material_t& mat			= snapshot.materials[material_index];
-				u8									   pass_mask	= stock_world_renderer_pass_flag_forward | stock_world_renderer_pass_flag_id;
+				u8									   pass_mask	= static_cast<u8>(stock_world_renderer_pass_flags_e::forward) | static_cast<u8>(stock_world_renderer_pass_flags_e::id);
 
-				if ((mat.pass_mask & stock_world_renderer_pass_flag_reflections) != 0)
-					pass_mask |= stock_world_renderer_pass_flag_reflections;
+				if ((mat.pass_mask & static_cast<u8>(stock_world_renderer_pass_flags_e::reflections)) != 0)
+					pass_mask |= static_cast<u8>(stock_world_renderer_pass_flags_e::reflections);
 
 				snapshot.particle_draws.push_back({
 					.aabb			  = aabb_table.get_as_const<component_system_aabb_t>(row.id).bounds,
@@ -1177,7 +1177,7 @@ namespace sfg
 					.aspect			  = frame_height > 0.0f ? (frame_width / frame_height) : 1.0f,
 					.velocity_stretch = math::max(emitter.velocity_stretch, 0.0f),
 					.pass_mask		  = pass_mask,
-					.flags			  = stock_world_renderer_renderable_flag_world_space_aabb,
+					.flags			  = static_cast<u8>(stock_world_renderer_renderable_flags_e::world_space_aabb),
 					.alignment		  = static_cast<u8>(emitter.alignment),
 					.is_linear_sample = static_cast<u8>(emitter.is_linear_sample),
 				});

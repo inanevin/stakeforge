@@ -43,7 +43,7 @@ namespace sfg
 
 	namespace ui
 	{
-		class ui_context;
+		class ui_context_t;
 	}
 
 	class SFG_EDITOR_API editor_widget_collision_mesh_editor_t final
@@ -54,7 +54,7 @@ namespace sfg
 		editor_widget_collision_mesh_editor_t(const editor_widget_collision_mesh_editor_t&)			   = delete;
 		editor_widget_collision_mesh_editor_t& operator=(const editor_widget_collision_mesh_editor_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void uninit();
 		void set_collision_meshes(span_t<const sid_t> collision_meshes);
 		void clear_collision_meshes();
@@ -95,7 +95,7 @@ namespace sfg
 		string_t										_vertex_count_text	   = {};
 		string_t										_index_count_text	   = {};
 		string_t										_triangle_count_text   = {};
-		ui::ui_context*									_ui					   = nullptr;
+		ui::ui_context_t*								_ui					   = nullptr;
 		editor_world_handle_t							_world				   = {};
 		sid_t											_preview_guid		   = NULL_SID;
 		vec3f_t											_display_offset		   = vec3f_t::zero;

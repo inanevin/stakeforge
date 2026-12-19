@@ -32,7 +32,7 @@ namespace sfg::ui
 {
 	class input_router_t;
 	class paint_layer_t;
-	class ui_context;
+	class ui_context_t;
 	class vg_canvas_t;
 	enum class mouse_button_e : u8;
 	struct key_event_t;
@@ -79,7 +79,7 @@ namespace sfg
 		editor_input_field_t(const editor_input_field_t&)			 = delete;
 		editor_input_field_t& operator=(const editor_input_field_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_input_field_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_input_field_config_t& config);
 		void uninit();
 		void select_all();
 		void set_visible(bool visible);
@@ -145,7 +145,7 @@ namespace sfg
 		static void on_drag(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 		static void on_focus_lose(ui::input_router_t& router, ui::widget_id_t id, bool from_nav, void* user_data);
 		static void on_key(ui::input_router_t& router, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data);
-		static void on_pre_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void draw_slider(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 		static void draw_overlay(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
@@ -154,7 +154,7 @@ namespace sfg
 		f32							_text_advances[TEXT_CAPACITY] = {};
 		editor_input_field_config_t _config						  = {};
 		vector_t<u8*>				_fields						  = {};
-		ui::ui_context*				_ui							  = nullptr;
+		ui::ui_context_t*			_ui							  = nullptr;
 		ui::widget_id_t				_root						  = NULL_WIDGET;
 		ui::widget_id_t				_slider						  = NULL_WIDGET;
 		ui::widget_id_t				_label						  = NULL_WIDGET;

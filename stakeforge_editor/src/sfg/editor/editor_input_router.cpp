@@ -57,7 +57,7 @@ namespace sfg
 
 		editor_world_controller_t& worlds		   = editor_world_controller_t::get();
 		const bool				   game_controlled = worlds.get_play_session().get_state() == editor_play_state_e::playing_game_controlled;
-		ui::ui_context&			   ui			   = *surface.ui;
+		ui::ui_context_t&		   ui			   = *surface.ui;
 		const bool				   blocked		   = surfaces.is_any_modal_active() || ui.get_input().is_popup_scope_active();
 
 		if (!_game_world.is_null() && (!worlds.get_play_session().is_playing() || blocked || _game_world != worlds.get_main_world_handle()))
@@ -174,9 +174,9 @@ namespace sfg
 
 	bool editor_input_router_t::handle_reserved_shortcut(editor_surface_t& surface, const window_event_t& ev)
 	{
-		if (ev.type == window_event_type_e::key && ev.button == static_cast<u16>(input_code::key_f1))
+		if (ev.type == window_event_type_e::key && ev.button == static_cast<u16>(input_code_e::key_f1))
 		{
-			const bool ctrl = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+			const bool ctrl = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 
 			if (_play_shortcut_down || ctrl)
 			{
@@ -192,7 +192,7 @@ namespace sfg
 			}
 		}
 
-		if (ev.type != window_event_type_e::key || ev.button != static_cast<u16>(input_code::key_f3))
+		if (ev.type != window_event_type_e::key || ev.button != static_cast<u16>(input_code_e::key_f3))
 			return false;
 
 		if (ev.sub_type == window_event_sub_type_e::press)
@@ -279,8 +279,8 @@ namespace sfg
 			if ((!surface_handle.is_null() && handle != surface_handle) || surfaces.is_editor_camera_cursor_captured(handle))
 				continue;
 
-			process::set_cursor_confinement(surface.runtime->window_handle, window_cursor_confinement_e::none);
-			process::set_cursor_visible(surface.runtime->window_handle, true);
+			process_t::set_cursor_confinement(surface.runtime->window_handle, window_cursor_confinement_e::none);
+			process_t::set_cursor_visible(surface.runtime->window_handle, true);
 		}
 
 		if (surface_handle.is_null() || surface_handle == _released_cursor_surface)
@@ -325,21 +325,21 @@ namespace sfg
 		case window_event_type_e::mouse: {
 			u8 button = UINT8_MAX;
 
-			switch (static_cast<input_code>(ev.button))
+			switch (static_cast<input_code_e>(ev.button))
 			{
-			case input_code::mouse_0:
+			case input_code_e::mouse_0:
 				button = 0;
 				break;
-			case input_code::mouse_1:
+			case input_code_e::mouse_1:
 				button = 1;
 				break;
-			case input_code::mouse_2:
+			case input_code_e::mouse_2:
 				button = 2;
 				break;
-			case input_code::mouse_3:
+			case input_code_e::mouse_3:
 				button = 3;
 				break;
-			case input_code::mouse_4:
+			case input_code_e::mouse_4:
 				button = 4;
 				break;
 			default:
@@ -355,7 +355,7 @@ namespace sfg
 			break;
 		}
 		case window_event_type_e::wheel: {
-			const f32 delta = ev.flags.is_set(static_cast<u8>(wef_high_freq)) ? static_cast<f32>(ev.value.y) / EDITOR_RAW_WHEEL_DELTA : static_cast<f32>(ev.value.y);
+			const f32 delta = ev.flags.is_set(static_cast<u8>(window_event_flags_e::high_freq)) ? static_cast<f32>(ev.value.y) / EDITOR_RAW_WHEEL_DELTA : static_cast<f32>(ev.value.y);
 			world.mouse_wheel_event(_game_mouse_position.x, _game_mouse_position.y, delta);
 			break;
 		}
@@ -389,7 +389,7 @@ namespace sfg
 
 		editor_world_controller_t& worlds			= editor_world_controller_t::get();
 		const bool				   edit_play		= worlds.get_play_session().get_state() == editor_play_state_e::playing_editor_controlled;
-		const bool				   focus_navigation = ev.type == window_event_type_e::key && (ev.button == static_cast<u16>(input_code::key_tab) || ev.button == static_cast<u16>(input_code::key_up) || ev.button == static_cast<u16>(input_code::key_down));
+		const bool				   focus_navigation = ev.type == window_event_type_e::key && (ev.button == static_cast<u16>(input_code_e::key_tab) || ev.button == static_cast<u16>(input_code_e::key_up) || ev.button == static_cast<u16>(input_code_e::key_down));
 
 		if (edit_play && !blocked && ev.type == window_event_type_e::key && !focus_navigation)
 		{
@@ -420,17 +420,17 @@ namespace sfg
 		if (ev.type != window_event_type_e::key)
 			return false;
 
-		const bool					ctrl	   = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+		const bool					ctrl	   = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 		editor_world_controller_t&	worlds	   = editor_world_controller_t::get();
 		const editor_world_handle_t main_world = worlds.get_main_world_handle();
 
-		if (ctrl && ev.button == static_cast<u16>(input_code::key_s) && ev.sub_type == window_event_sub_type_e::press && !main_world.is_null() && !worlds.get_play_session().is_playing() && !worlds.get_play_session().is_play_requested())
+		if (ctrl && ev.button == static_cast<u16>(input_code_e::key_s) && ev.sub_type == window_event_sub_type_e::press && !main_world.is_null() && !worlds.get_play_session().is_playing() && !worlds.get_play_session().is_play_requested())
 		{
 			worlds.save_main_world();
 			return true;
 		}
 
-		if (ctrl && (ev.button == static_cast<u16>(input_code::key_z) || ev.button == static_cast<u16>(input_code::key_r)) && (ev.sub_type == window_event_sub_type_e::press || ev.sub_type == window_event_sub_type_e::repeat))
+		if (ctrl && (ev.button == static_cast<u16>(input_code_e::key_z) || ev.button == static_cast<u16>(input_code_e::key_r)) && (ev.sub_type == window_event_sub_type_e::press || ev.sub_type == window_event_sub_type_e::repeat))
 			surface.ui->get_input().set_focus(NULL_WIDGET, false);
 
 		return editor_command_system_t::get().on_window_event(ev);
@@ -439,7 +439,7 @@ namespace sfg
 	void editor_input_router_t::dispatch_ui_event(editor_surface_t& surface, const window_event_t& ev)
 	{
 		window_runtime_t& runtime = *surface.runtime;
-		ui::ui_context&	  ui	  = *surface.ui;
+		ui::ui_context_t& ui	  = *surface.ui;
 
 		switch (ev.type)
 		{
@@ -457,7 +457,7 @@ namespace sfg
 
 			break;
 		case window_event_type_e::wheel: {
-			const f32 delta = ev.flags.is_set(static_cast<u8>(wef_high_freq)) ? static_cast<f32>(ev.value.y) / EDITOR_RAW_WHEEL_DELTA : static_cast<f32>(ev.value.y);
+			const f32 delta = ev.flags.is_set(static_cast<u8>(window_event_flags_e::high_freq)) ? static_cast<f32>(ev.value.y) / EDITOR_RAW_WHEEL_DELTA : static_cast<f32>(ev.value.y);
 			ui.on_wheel(delta);
 			break;
 		}
@@ -469,7 +469,7 @@ namespace sfg
 				.key	   = ev.button,
 				.scan_code = static_cast<u16>(ev.value.x),
 				.action	   = ev.sub_type == window_event_sub_type_e::press ? ui::key_action_e::press : (ev.sub_type == window_event_sub_type_e::release ? ui::key_action_e::release : ui::key_action_e::repeat),
-				.shift	   = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift)),
+				.shift	   = process_t::is_key_down(input_code_e::key_lshift) || process_t::is_key_down(input_code_e::key_rshift),
 			};
 			ui.on_key(key);
 			break;

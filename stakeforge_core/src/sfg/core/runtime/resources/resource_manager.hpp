@@ -1,4 +1,25 @@
-// Copyright (c) 2025 Inan Evin
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+
+*/
+
 #pragma once
 
 #include "core/common/sfg_exports.hpp"
@@ -52,9 +73,6 @@ namespace sfg
 		/// <summary>[Engine Internal] Initializes the resource memory pool, binds <paramref name="resource_file_system"/>, and starts the texture streamer.</summary>
 		void init(resource_file_system_t& resource_file_system, const resource_manager_config_t& config = {});
 
-		/// <summary>[Engine Internal] Convenience overload initializing the resource pool with a single page size of <paramref name="resource_memory_size"/> bytes.</summary>
-		void init(resource_file_system_t& resource_file_system, size_t resource_memory_size);
-
 		/// <summary>[Engine Internal] Initializes the shared UI/debug font glyph atlas with <paramref name="glyph_atlas_config"/>.</summary>
 		void init_atlases(const ui::glyph_atlas_config_t& glyph_atlas_config = {});
 
@@ -65,6 +83,9 @@ namespace sfg
 		void uninit();
 
 		/// <summary>[Engine Internal] Unloads all currently resident resources and clears the resource table without tearing down the manager.</summary>
+		void unload_all();
+
+		/// <summary>[Engine Internal] Applies completed asynchronous texture stream results to resident textures.</summary>
 		void flush();
 
 		// -----------------------------------------------------------------------------
@@ -134,11 +155,13 @@ namespace sfg
 		}
 
 		/// <summary>Returns a typed pointer to the loaded runtime payload for <paramref name="hash"/>, or <c>nullptr</c> if missing or failed.</summary>
-		template <typename T> inline const T* find_runtime(u64 hash)
+		template <typename T> inline const T* find_runtime(u64 hash) const
 		{
 			const resource_entry_t* entry = find_entry(hash);
+
 			if (entry == nullptr || entry->state == resource_state_e::failed || entry->runtime.size == 0)
 				return nullptr;
+
 			return _memory.get<T>(entry->runtime);
 		}
 
@@ -212,8 +235,21 @@ namespace sfg
 			return *_resource_file_system;
 		}
 
+		/// <summary>[Engine Internal] Returns the const bound <see cref="resource_file_system_t"/> used to read cooked asset payloads.</summary>
+		inline const resource_file_system_t& get_resource_file_system() const
+		{
+			SFG_ASSERT(_resource_file_system != nullptr);
+			return *_resource_file_system;
+		}
+
 		/// <summary>[Engine Internal] Returns the texture mip-streaming controller owned by this manager.</summary>
 		inline texture_streamer_t& get_texture_streamer()
+		{
+			return _texture_streamer;
+		}
+
+		/// <summary>[Engine Internal] Returns the const texture mip-streaming controller owned by this manager.</summary>
+		inline const texture_streamer_t& get_texture_streamer() const
 		{
 			return _texture_streamer;
 		}

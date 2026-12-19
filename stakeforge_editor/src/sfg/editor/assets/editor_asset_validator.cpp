@@ -182,7 +182,7 @@ namespace sfg
 			{
 				const nlohmann::json json_data = asset;
 				const string_t		 data	   = json_data.dump(4);
-				return serializer_t::write_to_file(string_view_t(data.data(), data.size()), full_path.c_str());
+				return serializer_t::write_to_file(full_path.c_str(), string_view_t(data.data(), data.size()));
 			}
 			catch (const nlohmann::json::exception& error)
 			{
@@ -207,7 +207,7 @@ namespace sfg
 				return entry;
 			}
 
-			if (!shader_cooker::parse_data_definition_from_file(shader_full_path.c_str(), entry.definition))
+			if (!shader_cooker_t::parse_data_definition_from_file(shader_full_path.c_str(), entry.definition))
 			{
 				SFG_ERR("shader validation failed: could not parse shader definition from {0}", shader_full_path);
 				entry.issue_flags = editor_asset_issue_invalid_data;
@@ -337,15 +337,15 @@ namespace sfg
 			{
 			}
 
-			if (check_version("mesh_raw_blob_wire_version", mesh_cooker::RAW_BLOB_WIRE_VERSION, project_version))
+			if (check_version("mesh_raw_blob_wire_version", mesh_cooker_t::RAW_BLOB_WIRE_VERSION, project_version))
 			{
 			}
 
-			if (check_version("animation_raw_blob_wire_version", animation_cooker::RAW_BLOB_WIRE_VERSION, project_version))
+			if (check_version("animation_raw_blob_wire_version", animation_cooker_t::RAW_BLOB_WIRE_VERSION, project_version))
 			{
 			}
 
-			if (check_version("physics_collision_mesh_raw_blob_wire_version", physics_collision_mesh_cooker::RAW_BLOB_WIRE_VERSION, project_version))
+			if (check_version("physics_collision_mesh_raw_blob_wire_version", physics_collision_mesh_cooker_t::RAW_BLOB_WIRE_VERSION, project_version))
 			{
 			}
 
@@ -362,7 +362,7 @@ namespace sfg
 				editor_upgrader_t::write_project_wire_versions(json);
 				const string_t updated_contents = json.dump(4);
 
-				if (!serializer_t::write_to_file(updated_contents, path.c_str()))
+				if (!serializer_t::write_to_file(path.c_str(), updated_contents))
 				{
 					SFG_ERR("failed to save updated project wire versions to {0}", path);
 					return false;
@@ -714,7 +714,7 @@ namespace sfg
 			string_t full_path = entry_path.string();
 			file_system_t::fix_path(full_path);
 
-			if (file_system_t::delete_file(full_path.c_str()) == 0)
+			if (file_system_t::delete_file(full_path.c_str()))
 				++pruned_count;
 			else
 				SFG_ERR("failed to delete orphan cache file {0}", full_path);
@@ -932,7 +932,7 @@ namespace sfg
 
 		shader_data_definition_t shader_def = {};
 
-		if (!shader_cooker::parse_data_definition_from_file(shader_source_full_path, shader_def))
+		if (!shader_cooker_t::parse_data_definition_from_file(shader_source_full_path, shader_def))
 		{
 			SFG_ERR("material validation failed: could not parse shader definition from {0}", shader_source_full_path);
 			return false;

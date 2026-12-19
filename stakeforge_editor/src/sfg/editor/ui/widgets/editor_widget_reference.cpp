@@ -69,7 +69,7 @@ namespace sfg
 		}
 	}
 
-	void editor_widget_reference_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_reference_config_t& config)
+	void editor_widget_reference_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_reference_config_t& config)
 	{
 		_ui = &ui;
 
@@ -147,7 +147,7 @@ namespace sfg
 		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
 		label_in.pos_value.y	  = 0.5f;
 		label_in.anchor_y		  = ui::anchor_e::center;
-		tree.draw_order(_label)	  = tree.draw_order_const(_frame) + 1;
+		tree.draw_order(_label)	  = tree.draw_order(_frame) + 1;
 
 		paint.set_text(_label, nullptr, 0, {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 		paint.set_disabled_color(_label, theme.color_text_disabled);
@@ -415,7 +415,7 @@ namespace sfg
 		_entity_popup->focus_search();
 	}
 
-	void editor_widget_reference_t::on_resource_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	void editor_widget_reference_t::on_resource_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data)
 	{
 		editor_widget_reference_t& reference = *static_cast<editor_widget_reference_t*>(user_data);
 		reference._resource_popup			 = new editor_popup_resource_t();
@@ -431,7 +431,7 @@ namespace sfg
 										});
 	}
 
-	void editor_widget_reference_t::on_resource_popup_uninstall(ui::ui_context& ui, void* user_data)
+	void editor_widget_reference_t::on_resource_popup_uninstall(ui::ui_context_t& ui, void* user_data)
 	{
 		editor_widget_reference_t& reference = *static_cast<editor_widget_reference_t*>(user_data);
 		reference._resource_popup->uninit();
@@ -439,7 +439,7 @@ namespace sfg
 		reference._resource_popup = nullptr;
 	}
 
-	void editor_widget_reference_t::on_entity_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	void editor_widget_reference_t::on_entity_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data)
 	{
 		editor_widget_reference_t& reference = *static_cast<editor_widget_reference_t*>(user_data);
 		reference._entity_popup				 = new editor_popup_entity_t();
@@ -455,7 +455,7 @@ namespace sfg
 									  });
 	}
 
-	void editor_widget_reference_t::on_entity_popup_uninstall(ui::ui_context& ui, void* user_data)
+	void editor_widget_reference_t::on_entity_popup_uninstall(ui::ui_context_t& ui, void* user_data)
 	{
 		editor_widget_reference_t& reference = *static_cast<editor_widget_reference_t*>(user_data);
 		reference._entity_popup->uninit();
@@ -536,7 +536,7 @@ namespace sfg
 
 	void editor_widget_reference_t::on_root_key(ui::input_router_t&, ui::widget_id_t, const ui::key_event_t& ev, void* user_data)
 	{
-		if (ev.action != ui::key_action_e::press || ev.key != static_cast<u16>(input_code::key_return))
+		if (ev.action != ui::key_action_e::press || ev.key != static_cast<u16>(input_code_e::key_return))
 			return;
 
 		static_cast<editor_widget_reference_t*>(user_data)->open_popup();

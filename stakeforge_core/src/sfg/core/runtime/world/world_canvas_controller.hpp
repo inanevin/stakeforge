@@ -39,7 +39,7 @@ namespace sfg
 
 	namespace ui
 	{
-		class ui_context;
+		class ui_context_t;
 	}
 
 	/// <summary>
@@ -123,8 +123,8 @@ namespace sfg
 		// accessors
 		// -----------------------------------------------------------------------------
 
-		/// <summary>Returns the runtime <see cref="ui::ui_context"/> for <paramref name="canvas"/>, or <c>nullptr</c> if the entity has no active canvas.</summary>
-		ui::ui_context* get_ui_context(entity_id_t canvas);
+		/// <summary>Returns the runtime <see cref="ui::ui_context_t"/> for <paramref name="canvas"/>, or <c>nullptr</c> if the entity has no active canvas.</summary>
+		ui::ui_context_t* get_ui_context(entity_id_t canvas);
 
 	private:
 		void					   create_canvas(entity_id_t entity, const component_canvas_t& component);

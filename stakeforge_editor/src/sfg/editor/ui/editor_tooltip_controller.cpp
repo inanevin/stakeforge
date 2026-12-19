@@ -40,7 +40,7 @@ namespace sfg
 		editor_tooltip_controller_t* s_controllers[editor_tooltip_controller_t::MAX_CONTROLLERS] = {};
 		u32							 s_controller_count											 = 0;
 
-		ui::widget_id_t make_tooltip_row(ui::ui_context& ui, ui::widget_id_t parent, const char* debug_name, ui::axis_mode_e size_mode_x, ui::axis_mode_e size_mode_y, vec2f_t size_value, bool center = false)
+		ui::widget_id_t make_tooltip_row(ui::ui_context_t& ui, ui::widget_id_t parent, const char* debug_name, ui::axis_mode_e size_mode_x, ui::axis_mode_e size_mode_y, vec2f_t size_value, bool center = false)
 		{
 			ui::layout_tree_t&	  tree	= ui.get_tree();
 			ui::paint_layer_t&	  paint = ui.get_paint();
@@ -68,7 +68,7 @@ namespace sfg
 			return row;
 		}
 
-		ui::widget_id_t make_tooltip_label(ui::ui_context& ui, ui::widget_id_t parent, const char* debug_name, vec4f_t color)
+		ui::widget_id_t make_tooltip_label(ui::ui_context_t& ui, ui::widget_id_t parent, const char* debug_name, vec4f_t color)
 		{
 			ui::layout_tree_t&	  tree	= ui.get_tree();
 			ui::paint_layer_t&	  paint = ui.get_paint();
@@ -90,7 +90,7 @@ namespace sfg
 			return label;
 		}
 
-		void set_tooltip_label_text(ui::ui_context& ui, ui::widget_id_t label, const char* text, vec4f_t color, f32 max_width)
+		void set_tooltip_label_text(ui::ui_context_t& ui, ui::widget_id_t label, const char* text, vec4f_t color, f32 max_width)
 		{
 			const editor_theme_t& theme = editor_theme_t::get();
 			ui.set_widget_text(label, text != nullptr ? text : "");
@@ -101,7 +101,7 @@ namespace sfg
 		}
 	}
 
-	void editor_tooltip_controller_t::init(ui::ui_context& ui)
+	void editor_tooltip_controller_t::init(ui::ui_context_t& ui)
 	{
 		SFG_ASSERT(s_controller_count < MAX_CONTROLLERS);
 
@@ -271,7 +271,7 @@ namespace sfg
 		set_visible(false);
 	}
 
-	editor_tooltip_controller_t* editor_tooltip_controller_t::find(ui::ui_context& ui)
+	editor_tooltip_controller_t* editor_tooltip_controller_t::find(ui::ui_context_t& ui)
 	{
 		for (u32 i = 0; i < s_controller_count; ++i)
 		{
@@ -388,12 +388,12 @@ namespace sfg
 		return nullptr;
 	}
 
-	void editor_tooltip_controller_t::on_pre_layout_tick(ui::ui_context&, ui::widget_id_t, f32 dt_seconds, void* user_data)
+	void editor_tooltip_controller_t::on_pre_layout_tick(ui::ui_context_t&, ui::widget_id_t, f32 dt_seconds, void* user_data)
 	{
 		static_cast<editor_tooltip_controller_t*>(user_data)->tick(dt_seconds);
 	}
 
-	void editor_tooltip_controller_t::on_post_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_tooltip_controller_t::on_post_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		const editor_tooltip_controller_t& controller = *static_cast<editor_tooltip_controller_t*>(user_data);
 

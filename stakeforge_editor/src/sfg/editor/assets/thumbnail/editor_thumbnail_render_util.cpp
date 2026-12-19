@@ -130,11 +130,11 @@ namespace sfg
 
 		world_t&						world				 = *thumbnail_world.world;
 		const ecs_component_table_ref_t environment_tables[] = {world.get_component_table<component_environment_t>().ref()};
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = environment_tables, .size = std::size(environment_tables)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = environment_tables, .size = std::size(environment_tables)}))
 			row.get_mutable<component_environment_t>(0).gi.enabled = false;
 
 		const ecs_component_table_ref_t post_process_tables[] = {world.get_component_table<component_post_process_t>().ref()};
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = post_process_tables, .size = std::size(post_process_tables)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = post_process_tables, .size = std::size(post_process_tables)}))
 		{
 			component_post_process_t& post_process = row.get_mutable<component_post_process_t>(0);
 			post_process.ssao.enabled			   = 0;
@@ -438,9 +438,9 @@ namespace sfg
 
 		const chunk_allocator_t& aux = resource_manager_t::get().get_memory();
 
-		const vec3f_t*		   vertices	   = aux.get<vec3f_t>(collision_mesh->vertices);
-		const primitive_index* indices	   = aux.get<primitive_index>(collision_mesh->indices);
-		const u32			   index_count = math::min(collision_mesh->index_count, static_cast<u32>(DEBUG_TRIANGLE_INDEX_MAX / 3 * 3));
+		const vec3f_t*			 vertices	 = aux.get<vec3f_t>(collision_mesh->vertices);
+		const primitive_index_t* indices	 = aux.get<primitive_index_t>(collision_mesh->indices);
+		const u32				 index_count = math::min(collision_mesh->index_count, static_cast<u32>(DEBUG_TRIANGLE_INDEX_MAX / 3 * 3));
 
 		world_debug_draw_t& debug_draw = thumbnail_world.world->get_debug_draw();
 		const vec4f_t&		accent	   = editor_theme_t::get().color_accent1;

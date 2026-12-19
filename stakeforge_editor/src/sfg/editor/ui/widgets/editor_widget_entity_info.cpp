@@ -36,7 +36,7 @@ namespace sfg
 {
 	namespace
 	{
-		void fit_control(ui::ui_context& ui, ui::widget_id_t id)
+		void fit_control(ui::ui_context_t& ui, ui::widget_id_t id)
 		{
 			const editor_theme_t& theme = editor_theme_t::get();
 
@@ -51,7 +51,7 @@ namespace sfg
 
 	}
 
-	void editor_widget_entity_info_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_entity_info_config_t& config)
+	void editor_widget_entity_info_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_entity_info_config_t& config)
 	{
 		_ui						= &ui;
 		_world					= &editor_world_controller_t::get().get_editor_world(config.world)->get_world();
@@ -102,7 +102,7 @@ namespace sfg
 		_guid_label							 = ui.allocate_widget();
 		ui.set_widget_debug_name(_guid_label, "entity_info_guid_label");
 		tree.attach(guid_row.right, _guid_label);
-		tree.draw_order(_guid_label) = tree.draw_order_const(guid_row.right) + 1;
+		tree.draw_order(_guid_label) = tree.draw_order(guid_row.right) + 1;
 
 		ui::layout_in_t& guid_label_in = tree.in(_guid_label);
 		guid_label_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
@@ -375,7 +375,7 @@ namespace sfg
 			entity_info._break_prefab_callback(entity_info._break_prefab_user_data);
 	}
 
-	void editor_widget_entity_info_t::on_pre_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_widget_entity_info_t::on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		static_cast<editor_widget_entity_info_t*>(user_data)->refresh_transform_controls(true);
 	}

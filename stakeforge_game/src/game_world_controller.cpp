@@ -276,7 +276,7 @@ namespace sfg
 		_world_renderer->render_post_process(frame_index, global_cbv_index, global_layout);
 		_world_renderer->render_finalize(frame_index, global_cbv_index, global_layout);
 
-		gfx_backend::get().queue_signal(queue, &signal, &signal_value, 1);
+		gfx_backend_t::get().queue_signal(queue, &signal, &signal_value, 1);
 
 		return true;
 	}

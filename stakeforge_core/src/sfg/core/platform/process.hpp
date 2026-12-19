@@ -36,25 +36,26 @@ namespace sfg
 	enum class window_style_e : u8;
 	enum class window_cursor_confinement_e : u8;
 	enum class window_cursor_state_e : u8;
+	enum class input_code_e : u16;
 
 	/// <summary>
-	/// Bit flags classifying a translated key character returned by <see cref="process::get_character_mask_from_key"/>.
+	/// Bit flags classifying a translated key character returned by <see cref="process_t::get_character_mask_from_key"/>.
 	/// </summary>
-	enum character_mask
+	enum class character_mask_e : u16
 	{
 		letter	   = 1 << 0,
 		number	   = 1 << 1,
 		separator  = 1 << 2,
-		symbol	   = 1 << 4,
-		whitespace = 1 << 5,
-		control	   = 1 << 6,
-		printable  = 1 << 7,
-		op		   = 1 << 8,
-		sign	   = 1 << 9,
+		symbol	   = 1 << 3,
+		whitespace = 1 << 4,
+		control	   = 1 << 5,
+		printable  = 1 << 6,
+		op		   = 1 << 7,
+		sign	   = 1 << 8,
 	};
 
 	/// <summary>
-	/// Result returned by <see cref="process::execute"/> after spawning and waiting for a child process.
+	/// Result returned by <see cref="process_t::execute"/> after spawning and waiting for a child process.
 	/// </summary>
 	struct process_execute_result_t
 	{
@@ -68,10 +69,10 @@ namespace sfg
 	/// Platform abstraction for OS process lifecycle, dynamic library loading, shell/file dialogs, clipboard, monitors, input polling, and native windows.
 	/// Window and lifecycle methods are engine-internal; game plugins typically interact with windows and input through higher-level engine/plugin callbacks.
 	/// </summary>
-	class SFG_API process
+	class SFG_API process_t final
 	{
-
 	public:
+		process_t() = delete;
 		// -----------------------------------------------------------------------------
 		// process lifetime
 		// -----------------------------------------------------------------------------
@@ -175,20 +176,20 @@ namespace sfg
 		static char get_character_from_key(u32 key);
 
 		/// <summary>
-		/// Computes a <see cref="character_mask"/> bitmask classifying <paramref name="key"/> and translated character <paramref name="ch"/>.
+		/// Computes a <see cref="character_mask_e"/> bitmask classifying <paramref name="key"/> and translated character <paramref name="ch"/>.
 		/// </summary>
 		static u16 get_character_mask_from_key(u32 key, char ch);
 
 		/// <summary>
-		/// Polls the OS asynchronous key state for virtual key <paramref name="key"/> (see <see cref="input_code"/>).
+		/// Polls the OS asynchronous key state for virtual key <paramref name="key"/>.
 		/// Prefer plugin input callbacks in gameplay code so input respects window focus and editor routing.
 		/// </summary>
-		static bool is_key_down(u16 key);
+		static bool is_key_down(input_code_e key);
 
 		/// <summary>
-		/// Polls the OS asynchronous button state for mouse button code <paramref name="button"/> (see <see cref="input_code"/>).
+		/// Polls the OS asynchronous button state for mouse button code <paramref name="button"/>.
 		/// </summary>
-		static bool is_mouse_down(u16 button);
+		static bool is_mouse_down(input_code_e button);
 
 		/// <summary>Returns the OS cursor position in virtual-screen coordinates (pixels).</summary>
 		static vec2i16_t get_cursor_position();
@@ -212,29 +213,29 @@ namespace sfg
 		/// <summary>[Engine Internal] Rebinds the <see cref="window_runtime_t"/> user pointer stored on <paramref name="window_handle"/>.</summary>
 		static void set_window_runtime(void* window_handle, window_runtime_t& runtime);
 
-		/// <summary>[Engine Internal] Resizes <paramref name="window"/> to <paramref name="size"/> (pixels) under <paramref name="style"/>.</summary>
-		static void set_window_size(void* window, const vec2u16_t& size, window_style_e style);
+		/// <summary>[Engine Internal] Resizes <paramref name="window_handle"/> to <paramref name="size"/> (pixels) under <paramref name="style"/>.</summary>
+		static void set_window_size(void* window_handle, const vec2u16_t& size, window_style_e style);
 
-		/// <summary>[Engine Internal] Moves <paramref name="window"/> to virtual-screen coordinates <paramref name="pos"/>.</summary>
-		static void set_window_position(void* window, const vec2i16_t& pos);
+		/// <summary>[Engine Internal] Moves <paramref name="window_handle"/> to virtual-screen coordinates <paramref name="pos"/>.</summary>
+		static void set_window_position(void* window_handle, const vec2i16_t& pos);
 
-		/// <summary>[Engine Internal] Shows or hides <paramref name="window"/>.</summary>
-		static void set_window_visible(void* window, bool visible);
+		/// <summary>[Engine Internal] Shows or hides <paramref name="window_handle"/>.</summary>
+		static void set_window_visible(void* window_handle, bool visible);
 
-		/// <summary>[Engine Internal] Updates the native style and size of <paramref name="window"/>.</summary>
-		static void set_window_style(void* window, const vec2u16_t& size, window_style_e style);
+		/// <summary>[Engine Internal] Updates the native style and size of <paramref name="window_handle"/>.</summary>
+		static void set_window_style(void* window_handle, const vec2u16_t& size, window_style_e style);
 
-		/// <summary>[Engine Internal] Minimizes <paramref name="window"/>.</summary>
-		static void minimize_window(void* window);
+		/// <summary>[Engine Internal] Minimizes <paramref name="window_handle"/>.</summary>
+		static void minimize_window(void* window_handle);
 
-		/// <summary>[Engine Internal] Toggles <paramref name="window"/> between maximized and restored states.</summary>
-		static void toggle_maximize_window(void* window);
+		/// <summary>[Engine Internal] Toggles <paramref name="window_handle"/> between maximized and restored states.</summary>
+		static void toggle_maximize_window(void* window_handle);
 
-		/// <summary>[Engine Internal] Maximizes or restores <paramref name="window"/>.</summary>
-		static void set_window_maximized(void* window, bool maximized);
+		/// <summary>[Engine Internal] Maximizes or restores <paramref name="window_handle"/>.</summary>
+		static void set_window_maximized(void* window_handle, bool maximized);
 
-		/// <summary>[Engine Internal] Brings <paramref name="window"/> to the foreground and activates it.</summary>
-		static void bring_to_front(void* window);
+		/// <summary>[Engine Internal] Brings <paramref name="window_handle"/> to the foreground and activates it.</summary>
+		static void bring_to_front(void* window_handle);
 
 		/// <summary>[Engine Internal] Applies cursor confinement mode <paramref name="conf"/> to <paramref name="window_handle"/>.</summary>
 		static void set_cursor_confinement(void* window_handle, window_cursor_confinement_e conf);

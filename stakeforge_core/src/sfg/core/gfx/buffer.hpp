@@ -158,13 +158,13 @@ namespace sfg
 		}
 
 		/// <summary>Returns the primary bindless descriptor index (SRV or CBV) for the GPU buffer.</summary>
-		inline u32 get_index() const
+		inline gpu_index_t get_index() const
 		{
 			return _index;
 		}
 
 		/// <summary>Returns the secondary bindless UAV descriptor index when created with <c>rf_storage_buffer | rf_gpu_write</c>, or <c>NULL_GPU_INDEX</c> otherwise.</summary>
-		inline u32 get_index_secondary() const
+		inline gpu_index_t get_index_secondary() const
 		{
 			return _index_secondary;
 		}

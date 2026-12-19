@@ -37,14 +37,14 @@ namespace sfg
 {
 	namespace
 	{
-		void paint_label(ui::ui_context& ui, ui::widget_id_t label, const vec4f_t& color)
+		void paint_label(ui::ui_context_t& ui, ui::widget_id_t label, const vec4f_t& color)
 		{
 			const editor_theme_t& theme = editor_theme_t::get();
 			ui.get_paint().set_text(
 				label, ui.widget_text(label), ui.widget_text_len(label), {.font = theme.font_default, .color = color, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 		}
 
-		ui::widget_id_t add_table_cell(ui::ui_context& ui, ui::widget_id_t parent, const char* text, const vec4f_t& text_color)
+		ui::widget_id_t add_table_cell(ui::ui_context_t& ui, ui::widget_id_t parent, const char* text, const vec4f_t& text_color)
 		{
 			ui::layout_tree_t&	  tree	= ui.get_tree();
 			const editor_theme_t& theme = editor_theme_t::get();
@@ -76,7 +76,7 @@ namespace sfg
 			return cell;
 		}
 
-		void add_table_divider(ui::ui_context& ui, ui::widget_id_t parent)
+		void add_table_divider(ui::ui_context_t& ui, ui::widget_id_t parent)
 		{
 			ui::layout_tree_t&	  tree	= ui.get_tree();
 			ui::paint_layer_t&	  paint = ui.get_paint();
@@ -97,7 +97,7 @@ namespace sfg
 			paint.set_rect(divider, rect);
 		}
 
-		ui::widget_id_t add_row_divider(ui::ui_context& ui, ui::widget_id_t parent)
+		ui::widget_id_t add_row_divider(ui::ui_context_t& ui, ui::widget_id_t parent)
 		{
 			ui::layout_tree_t&	  tree	= ui.get_tree();
 			ui::paint_layer_t&	  paint = ui.get_paint();
@@ -119,7 +119,7 @@ namespace sfg
 			return divider;
 		}
 
-		void add_table_cells(ui::ui_context& ui, ui::widget_id_t row, const char* const* labels, const vec4f_t& text_color)
+		void add_table_cells(ui::ui_context_t& ui, ui::widget_id_t row, const char* const* labels, const vec4f_t& text_color)
 		{
 			for (u32 i = 0; i < 7; ++i)
 			{
@@ -138,7 +138,7 @@ namespace sfg
 		set_icon(ICON_TRIANGLE);
 	}
 
-	void editor_panel_resources_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_resources_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
 
@@ -303,7 +303,7 @@ namespace sfg
 		add_table_cells(*_ui, row.root, labels, theme.color_text1);
 	}
 
-	void editor_panel_resources_t::on_resources_tick(ui::ui_context& ui, ui::widget_id_t id, f32, void* user_data)
+	void editor_panel_resources_t::on_resources_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32, void* user_data)
 	{
 		if ((ui.get_tree().in_const(id).flags & ui::wf_visible) == 0)
 			return;

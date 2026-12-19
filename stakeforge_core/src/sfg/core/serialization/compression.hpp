@@ -36,8 +36,9 @@ namespace sfg
 	public:
 		/// <summary>
 		/// Wraps <paramref name="stream"/> with a 5-byte header (<c>u8 compressed_flag</c>, <c>u32 uncompressed_size</c>) and LZ4-compresses payloads strictly between 750 KB and 150 MB (other sizes are stored uncompressed behind the header).
+		/// Streams exceeding 4 GB (<c>UINT32_MAX</c> bytes) are unsupported and log a warning while returning an empty stream.
 		/// </summary>
-		/// <returns>Header-prefixed output stream, or an empty stream if LZ4 compression fails.</returns>
+		/// <returns>Header-prefixed output stream, or an empty stream if the stream exceeds 4 GB or LZ4 compression fails.</returns>
 		static ostream_t compress(const ostream_t& stream);
 
 		/// <summary>

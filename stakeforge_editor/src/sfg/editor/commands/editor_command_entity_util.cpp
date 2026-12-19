@@ -92,7 +92,7 @@ namespace sfg
 
 	bool editor_command_entity_util_t::can_restore_tree(const world_t& world, const chunk_allocator_t& aux, chunk_handle32_t snapshot)
 	{
-		istream_t stream(aux.get<u8>(snapshot), snapshot.size);
+		istream_t stream(const_cast<u8*>(aux.get<u8>(snapshot)), snapshot.size);
 		u32		  count = 0;
 
 		stream >> count;

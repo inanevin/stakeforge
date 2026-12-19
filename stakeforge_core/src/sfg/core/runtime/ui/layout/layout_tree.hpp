@@ -72,14 +72,14 @@ namespace sfg::ui
 	enum widget_flag_e : u16
 	{
 		wf_visible		= 1 << 0,
-		wf_overlay		= 1 << 2,
-		wf_focusable	= 1 << 3,
-		wf_input		= 1 << 4,
-		wf_scroll_x		= 1 << 5,
-		wf_scroll_y		= 1 << 6,
-		wf_custom_solve = 1 << 7,
-		wf_disabled		= 1 << 8,
-		wf_key_click	= 1 << 9,
+		wf_overlay		= 1 << 1,
+		wf_focusable	= 1 << 2,
+		wf_input		= 1 << 3,
+		wf_scroll_x		= 1 << 4,
+		wf_scroll_y		= 1 << 5,
+		wf_custom_solve = 1 << 6,
+		wf_disabled		= 1 << 7,
+		wf_key_click	= 1 << 8,
 	};
 
 	/// <summary>Author-specified layout constraints, padding/margins, scroll offset, flow rules, and flags for a single widget.</summary>
@@ -154,7 +154,7 @@ namespace sfg::ui
 	/// <summary>
 	/// Flat-array hierarchical UI layout solver supporting fixed, relative, fill, content-sized, flow, scroll, clip, and custom-solved widget subtrees.
 	/// </summary>
-	class SFG_API layout_tree_t
+	class SFG_API layout_tree_t final
 	{
 	public:
 		layout_tree_t()								   = default;
@@ -201,12 +201,15 @@ namespace sfg::ui
 		u32& draw_order(widget_id_t id);
 
 		/// <summary>Returns the draw order of widget <paramref name="id"/>.</summary>
-		u32 draw_order_const(widget_id_t id) const;
+		u32 draw_order(widget_id_t id) const;
 
 		/// <summary>Returns mutable layout inputs for <paramref name="id"/> and marks layout dirty.</summary>
 		layout_in_t& in(widget_id_t id);
 
 		/// <summary>Returns read-only layout inputs for <paramref name="id"/> without dirtying layout.</summary>
+		const layout_in_t& in(widget_id_t id) const;
+
+		/// <summary>Returns read-only layout inputs for <paramref name="id"/> without dirtying layout, usable on mutable tree references where non-const <see cref="in"/> would set <see cref="layout_dirty"/>.</summary>
 		const layout_in_t& in_const(widget_id_t id) const;
 
 		/// <summary>Returns mutable solved layout outputs for <paramref name="id"/> (intended for custom solvers).</summary>

@@ -52,13 +52,13 @@ namespace sfg
 	/// <summary>
 	/// Serializes intermediate <see cref="physics_collision_mesh_def_t"/> blobs and cooks them into pre-baked binary physics collision meshes.
 	/// </summary>
-	class SFG_API physics_collision_mesh_cooker final
+	class SFG_API physics_collision_mesh_cooker_t final
 	{
 	public:
 		static constexpr u32 BLOB_WIRE_VERSION	   = 0;
 		static constexpr u32 RAW_BLOB_WIRE_VERSION = 1;
 
-		physics_collision_mesh_cooker() = delete;
+		physics_collision_mesh_cooker_t() = delete;
 
 		/// <summary>[Engine Internal] Serializes <paramref name="def"/> into a legacy intermediate definition blob.</summary>
 		static bool serialize_def_blob(const physics_collision_mesh_def_t& def, ostream_t& stream);

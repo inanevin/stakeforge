@@ -113,41 +113,41 @@ namespace sfg
 		_config			 = config;
 		_last_work_frame = perf_metrics_t::get().get_render_frame_count();
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		_semaphore_frame.sem	= backend.create_semaphore();
 		_semaphore_transfer.sem = backend.create_semaphore();
 		_semaphore_readback.sem = backend.create_semaphore();
 
 		_cmd_resources = backend.create_command_buffer({
-			.type		= command_type::graphics,
+			.type		= command_type_e::graphics,
 			.debug_name = "thumb_resource_copies",
 		});
 
 		_cmd_prepare = backend.create_command_buffer({
-			.type		= command_type::graphics,
+			.type		= command_type_e::graphics,
 			.debug_name = "thumb_prep",
 		});
 
 		_cmd_transit = backend.create_command_buffer({
-			.type		= command_type::graphics,
+			.type		= command_type_e::graphics,
 			.debug_name = "thumb_transit",
 		});
 
 		_cmd_transfer = backend.create_command_buffer({
-			.type		= command_type::transfer,
+			.type		= command_type_e::transfer,
 			.debug_name = "thumb_xfer",
 		});
 
 		_cmd_resolve = backend.create_command_buffer({
-			.type		= command_type::graphics,
+			.type		= command_type_e::graphics,
 			.debug_name = "thumb_resolve",
 		});
 
 		resource_desc_t global_desc = {};
 
 		global_desc.size  = sizeof(global_buffer_data_t);
-		global_desc.flags = resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible;
+		global_desc.flags = resource_flags_e::rf_constant_buffer | resource_flags_e::rf_cpu_visible;
 		global_desc.set_name("thumbnail_global");
 
 		_global_buffer = backend.create_resource(global_desc);
@@ -159,16 +159,16 @@ namespace sfg
 		thumbnail_texture_desc.texture_format = format_e::r8g8b8a8_srgb;
 		thumbnail_texture_desc.initial_states = resource_state_copy_source;
 		thumbnail_texture_desc.size			  = config.render_resolution;
-		thumbnail_texture_desc.flags		  = texture_flags::tf_render_target | texture_flags::tf_transfer_source | texture_flags::tf_is_2d;
+		thumbnail_texture_desc.flags		  = texture_flags_e::tf_render_target | texture_flags_e::tf_transfer_source | texture_flags_e::tf_is_2d;
 		thumbnail_texture_desc.view_count	  = 1;
-		thumbnail_texture_desc.views[0]		  = {.type = view_type::render_target};
+		thumbnail_texture_desc.views[0]		  = {.type = view_type_e::render_target};
 		thumbnail_texture_desc.set_name("thumbnail_output");
 		_thumbnail_texture = backend.create_texture(thumbnail_texture_desc);
 
 		resource_desc_t readback_desc = {};
 
 		readback_desc.size	= static_cast<u32>(config.render_resolution.x) * config.render_resolution.y * config.pixel_bytes;
-		readback_desc.flags = resource_flags::rf_readback;
+		readback_desc.flags = resource_flags_e::rf_readback;
 		readback_desc.set_name("thumbnail_readback");
 		_thumbnail_readback = backend.create_resource(readback_desc);
 		_readback_pixels.reserve(readback_desc.size);
@@ -190,7 +190,7 @@ namespace sfg
 
 	void editor_thumbnail_render_service_t::uninit()
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		backend.wait_semaphore(_semaphore_frame.sem, _semaphore_frame.value);
 		backend.wait_semaphore(_semaphore_transfer.sem, _semaphore_transfer.value);
@@ -444,7 +444,7 @@ namespace sfg
 
 	void editor_thumbnail_render_service_t::render_world()
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		backend.wait_semaphore(_semaphore_frame.sem, _semaphore_frame.value);
 
@@ -488,7 +488,7 @@ namespace sfg
 
 	void editor_thumbnail_render_service_t::resolve_world_to_thumbnail_texture()
 	{
-		gfx_backend&	   backend	 = gfx_backend::get();
+		gfx_backend_t&	   backend	 = gfx_backend_t::get();
 		const gfx_handle_t cmd		 = _cmd_resolve;
 		const gfx_handle_t queue_gfx = backend.get_queue_gfx();
 
@@ -499,15 +499,15 @@ namespace sfg
 			.from_states = resource_state_copy_source,
 			.to_states	 = resource_state_render_target,
 			.texture	 = _thumbnail_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+			.flags		 = barrier_flags_e::baf_is_texture,
 		};
 		backend.cmd_barrier(cmd, {.barriers = &begin_barrier, .barrier_count = 1});
 
 		const render_pass_color_attachment_t color_attachment = {
 			.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f),
 			.texture	 = _thumbnail_texture,
-			.load_op	 = load_op::clear,
-			.store_op	 = store_op::store,
+			.load_op	 = load_op_e::clear,
+			.store_op	 = store_op_e::store,
 			.view_index	 = 0,
 		};
 		backend.cmd_begin_render_pass(cmd, {.color_attachments = &color_attachment, .color_attachment_count = 1});
@@ -530,7 +530,7 @@ namespace sfg
 			.from_states = resource_state_render_target,
 			.to_states	 = resource_state_copy_source,
 			.texture	 = _thumbnail_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+			.flags		 = barrier_flags_e::baf_is_texture,
 		};
 		backend.cmd_barrier(cmd, {.barriers = &readback_barrier, .barrier_count = 1});
 		backend.cmd_copy_texture_to_buffer(cmd,
@@ -548,7 +548,7 @@ namespace sfg
 
 	void editor_thumbnail_render_service_t::readback_thumbnail_texture()
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 		backend.wait_semaphore(_semaphore_readback.sem, _semaphore_readback.value);
 		_readback_pixels.resize(static_cast<size_t>(_config.render_resolution.x) * _config.render_resolution.y * _config.pixel_bytes);
 		SFG_MEMCPY(_readback_pixels.data(), _mapped_readback, _readback_pixels.size());

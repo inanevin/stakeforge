@@ -33,10 +33,10 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	/// <summary>Maximum number of articulated capsule bodies permitted in a single ragdoll asset.</summary>
-#define RAGDOLL_PART_MAX 64
+	static inline constexpr u32 RAGDOLL_PART_MAX = 64;
 
 	/// <summary>Sentinel index indicating a root ragdoll part with no parent constraint.</summary>
-#define RAGDOLL_PART_NO_PARENT UINT32_MAX
+	static inline constexpr u32 RAGDOLL_PART_NO_PARENT = UINT32_MAX;
 
 	/// <summary>
 	/// Authored capsule body and swing-twist joint constraint bound to a skeleton joint inside a <see cref="ragdoll_def_t"/>.

@@ -28,7 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
-	class ui_context;
+	class ui_context_t;
 	enum class mouse_button_e : u8;
 }
 
@@ -55,7 +55,7 @@ namespace sfg
 		editor_scrollbar_t(const editor_scrollbar_t&)			 = delete;
 		editor_scrollbar_t& operator=(const editor_scrollbar_t&) = delete;
 
-		void init(ui::ui_context& ui, const editor_scrollbar_config_t& config);
+		void init(ui::ui_context_t& ui, const editor_scrollbar_config_t& config);
 		void uninit();
 		void scroll_to_end_y();
 		void scroll_y(f32 delta);
@@ -89,14 +89,14 @@ namespace sfg
 		void update_layout_outputs();
 		void scroll_track_to(axis_state_t& axis, const vec2f_t& pos);
 
-		static void on_pre_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
-		static void on_post_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_post_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void on_target_wheel(ui::input_router_t& router, ui::widget_id_t id, f32 delta, void* user_data);
 		static void on_track_press(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_thumb_drag(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 
 	private:
-		ui::ui_context*			  _ui					  = nullptr;
+		ui::ui_context_t*		  _ui					  = nullptr;
 		editor_scrollbar_config_t _config				  = {};
 		ui::widget_id_t			  _root					  = NULL_WIDGET;
 		f32						  _scroll_value_y		  = 0.0f;

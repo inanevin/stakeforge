@@ -54,34 +54,41 @@ namespace sfg
 		/// <returns>IEEE-754 binary16 representation stored in a <c>u16</c>.</returns>
 		static inline u16 float_to_half(f32 f)
 		{
-			u32 x;
+			u32 x = 0;
 			SFG_MEMCPY(&x, &f, sizeof(x));
-			u32 sign = (x >> 16) & 0x8000u;
-			u32 mant = x & 0x007FFFFFu;
-			i32 exp	 = i32((x >> 23) & 0xFF) - 127 + 15;
+
+			const u32 sign = (x >> 16) & 0x8000u;
+			u32		  mant = x & 0x007FFFFFu;
+			const i32 exp  = i32((x >> 23) & 0xFF) - 127 + 15;
 
 			if (exp <= 0)
 			{
 				if (exp < -10)
-					return (u16)sign;
+					return static_cast<u16>(sign);
+
 				mant |= 0x00800000u;
 				u32 t = mant >> (1 - exp + 13);
+
 				if ((mant >> (1 - exp + 12)) & 1u)
 					t += 1;
-				return (u16)(sign | t);
+
+				return static_cast<u16>(sign | t);
 			}
 			else if (exp >= 31)
 			{
 				if (mant == 0)
-					return (u16)(sign | 0x7C00u);
-				return (u16)(sign | 0x7C00u | (mant >> 13) | ((mant >> 13) == 0));
+					return static_cast<u16>(sign | 0x7C00u);
+
+				return static_cast<u16>(sign | 0x7C00u | (mant >> 13) | ((mant >> 13) == 0));
 			}
 			else
 			{
 				u32 h = (u32(exp) << 10) | (mant >> 13);
+
 				if (mant & 0x00001000u)
 					h += 1;
-				return (u16)(sign | h);
+
+				return static_cast<u16>(sign | h);
 			}
 		}
 
@@ -106,8 +113,8 @@ namespace sfg
 		/// <returns>8-bit UNORM value.</returns>
 		static inline u8 pack_unorm8(f32 x, f32 range)
 		{
-			f32 u = math::clamp(x / range, 0.0f, 1.0f);
-			return (u8)math::lround(u * 255.0f);
+			const f32 u = math::clamp(x / range, 0.0f, 1.0f);
+			return static_cast<u8>(math::lround(u * 255.0f));
 		}
 
 		/// <summary>
@@ -116,47 +123,47 @@ namespace sfg
 		/// <param name="x">Input value (clamped after dividing by <paramref name="range"/>).</param>
 		/// <param name="range">Non-zero magnitude mapped to +/-127.</param>
 		/// <returns>8-bit SNORM value.</returns>
-		static inline int8_t pack_snorm8(f32 x, f32 range)
+		static inline i8 pack_snorm8(f32 x, f32 range)
 		{
-			f32 s = math::clamp(x / range, -1.0f, 1.0f);
-			int v = (int)math::lround(s * 127.0f);
-			return (int8_t)math::clamp(v, -128, 127);
+			const f32 s = math::clamp(x / range, -1.0f, 1.0f);
+			const i32 v = static_cast<i32>(math::lround(s * 127.0f));
+			return static_cast<i8>(math::clamp(v, -128, 127));
 		}
 
 		/// <summary>
-		/// Packs four floats as 8-bit SNORM bytes into a 32-bit word (tx, ty scaled by <paramref name="tilingRange"/>; ox, oy by <paramref name="offsetRange"/>).
+		/// Packs four floats as 8-bit SNORM bytes into a 32-bit word (tx, ty scaled by <paramref name="tiling_range"/>; ox, oy by <paramref name="offset_range"/>).
 		/// </summary>
-		static inline uint32_t pack4_snorm8(f32 tx, f32 ty, f32 ox, f32 oy, f32 tilingRange, f32 offsetRange)
+		static inline u32 pack4_snorm8(f32 tx, f32 ty, f32 ox, f32 oy, f32 tiling_range, f32 offset_range)
 		{
-			uint32_t b0 = (u8)pack_snorm8(tx, tilingRange);
-			uint32_t b1 = (u8)pack_snorm8(ty, tilingRange);
-			uint32_t b2 = (u8)pack_snorm8(ox, offsetRange);
-			uint32_t b3 = (u8)pack_snorm8(oy, offsetRange);
-			return (b0) | (b1 << 8) | (b2 << 16) | (b3 << 24);
+			const u32 b0 = static_cast<u8>(pack_snorm8(tx, tiling_range));
+			const u32 b1 = static_cast<u8>(pack_snorm8(ty, tiling_range));
+			const u32 b2 = static_cast<u8>(pack_snorm8(ox, offset_range));
+			const u32 b3 = static_cast<u8>(pack_snorm8(oy, offset_range));
+			return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
 		}
 
 		/// <summary>
-		/// Packs four floats as 8-bit UNORM bytes into a 32-bit word (tx, ty scaled by <paramref name="tilingRange"/>; ox, oy by <paramref name="offsetRange"/>).
+		/// Packs four floats as 8-bit UNORM bytes into a 32-bit word (tx, ty scaled by <paramref name="tiling_range"/>; ox, oy by <paramref name="offset_range"/>).
 		/// </summary>
-		static inline uint32_t pack4_unorm8(f32 tx, f32 ty, f32 ox, f32 oy, f32 tilingRange, f32 offsetRange)
+		static inline u32 pack4_unorm8(f32 tx, f32 ty, f32 ox, f32 oy, f32 tiling_range, f32 offset_range)
 		{
-			uint32_t b0 = pack_unorm8(tx, tilingRange);
-			uint32_t b1 = pack_unorm8(ty, tilingRange);
-			uint32_t b2 = pack_unorm8(ox, offsetRange);
-			uint32_t b3 = pack_unorm8(oy, offsetRange);
-			return (b0) | (b1 << 8) | (b2 << 16) | (b3 << 24);
+			const u32 b0 = pack_unorm8(tx, tiling_range);
+			const u32 b1 = pack_unorm8(ty, tiling_range);
+			const u32 b2 = pack_unorm8(ox, offset_range);
+			const u32 b3 = pack_unorm8(oy, offset_range);
+			return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
 		}
 
 		/// <summary>
 		/// Packs four floats in [0, 1] as 8-bit UNORM bytes into a 32-bit word (tx in bits 0..7 through oy in bits 24..31).
 		/// </summary>
-		static inline uint32_t pack4_unorm8(f32 tx, f32 ty, f32 ox, f32 oy)
+		static inline u32 pack4_unorm8(f32 tx, f32 ty, f32 ox, f32 oy)
 		{
-			uint32_t b0 = pack_unorm8(tx, 1.0f);
-			uint32_t b1 = pack_unorm8(ty, 1.0f);
-			uint32_t b2 = pack_unorm8(ox, 1.0f);
-			uint32_t b3 = pack_unorm8(oy, 1.0f);
-			return (b0) | (b1 << 8) | (b2 << 16) | (b3 << 24);
+			const u32 b0 = pack_unorm8(tx, 1.0f);
+			const u32 b1 = pack_unorm8(ty, 1.0f);
+			const u32 b2 = pack_unorm8(ox, 1.0f);
+			const u32 b3 = pack_unorm8(oy, 1.0f);
+			return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
 		}
 	};
 }

@@ -32,7 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	/// <summary>[Engine Internal] Formats a Win32/DXGI/D3D12 <c>HRESULT</c> code into a hexadecimal string.</summary>
-	inline string_t HrToString(HRESULT hr)
+	inline string_t hr_to_string(HRESULT hr)
 	{
 		char s_str[64] = {};
 		sprintf_s(s_str, "HRESULT of 0x%08X", static_cast<UINT>(hr));
@@ -40,31 +40,29 @@ namespace sfg
 	}
 
 	/// <summary>[Engine Internal] Exception type thrown by <see cref="throw_if_failed"/> on failing Direct3D 12 calls.</summary>
-	class SFG_API HrException : public std::runtime_error
+	class SFG_API hr_exception_t final : public std::runtime_error
 	{
 	public:
 		/// <summary>[Engine Internal] Constructs an exception wrapping the failing <paramref name="hr"/> code.</summary>
-		HrException(HRESULT hr) : std::runtime_error(HrToString(hr).c_str()), m_hr(hr)
+		explicit hr_exception_t(HRESULT hr) : std::runtime_error(hr_to_string(hr).c_str()), _hr(hr)
 		{
 		}
 
 		/// <summary>[Engine Internal] Returns the underlying failing <c>HRESULT</c>.</summary>
-		HRESULT Error() const
+		HRESULT get_error() const
 		{
-			return m_hr;
+			return _hr;
 		}
 
 	private:
-		const HRESULT m_hr;
+		const HRESULT _hr;
 	};
 
-	/// <summary>[Engine Internal] Throws <see cref="HrException"/> via <c>SFG_THROW</c> if <c>FAILED(hr)</c>.</summary>
+	/// <summary>[Engine Internal] Throws <see cref="hr_exception_t"/> via <c>SFG_THROW</c> if <c>FAILED(hr)</c>.</summary>
 	inline void throw_if_failed(HRESULT hr)
 	{
 		if (FAILED(hr))
-		{
-			SFG_THROW(HrException(hr));
-		}
+			SFG_THROW(hr_exception_t(hr));
 	}
 
 }

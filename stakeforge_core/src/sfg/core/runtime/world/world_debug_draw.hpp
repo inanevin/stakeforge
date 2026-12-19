@@ -109,7 +109,7 @@ namespace sfg
 		void draw_arrow(const vec3f_t& from, const vec3f_t& to, const color_t& color, f32 head_length = 0.15f, f32 head_radius = 0.06f, f32 thickness_px = 2.0f, debug_draw_depth_e depth = debug_draw_depth_e::depth_tested);
 
 		/// <summary>Draws a filled 3D debug triangle with vertices <paramref name="p0"/>, <paramref name="p1"/>, and <paramref name="p2"/>.</summary>
-		void draw_triangle(const vec3f_t& p0, const vec3f_t& p1, const vec3f_t& p2, const color_t& color);
+		void draw_triangle(const vec3f_t& p0, const vec3f_t& p1, const vec3f_t& p2, const color_t& color, debug_draw_depth_e depth = debug_draw_depth_e::depth_tested);
 
 		/// <summary>Draws a connected sequence of 3D line segments through <paramref name="points"/>.</summary>
 		/// <param name="closed">If <c>true</c>, connects the last point back to the first.</param>
@@ -233,9 +233,9 @@ namespace sfg
 		};
 
 		vector_t<vertex_debug_line_t>	  _vertices;
-		vector_t<primitive_index>		  _indices;
+		vector_t<primitive_index_t>		  _indices;
 		vector_t<vertex_debug_triangle_t> _triangle_vertices;
-		vector_t<primitive_index>		  _triangle_indices;
+		vector_t<primitive_index_t>		  _triangle_indices;
 		vector_t<text_command_t>		  _text_commands;
 		vector_t<texture_command_t>		  _texture_commands;
 		vector_t<char>					  _text_bytes;

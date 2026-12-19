@@ -28,7 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_modal_cook_options_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_modal_cook_options_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		_ui							= &ui;
 		ui::layout_tree_t&	  tree	= ui.get_tree();
@@ -91,7 +91,7 @@ namespace sfg
 		return {.init = init_content, .uninit = uninit_content, .user_data = this};
 	}
 
-	void editor_modal_cook_options_t::init_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	void editor_modal_cook_options_t::init_content(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data)
 	{
 		static_cast<editor_modal_cook_options_t*>(user_data)->init(ui, parent);
 	}

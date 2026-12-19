@@ -88,7 +88,7 @@ namespace sfg
 
 		void serialize(nlohmann::json& j) const override;
 		void deserialize(const nlohmann::json& j) override;
-		void init(ui::ui_context& ui, ui::widget_id_t parent) override;
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent) override;
 		void uninit() override;
 
 		// -----------------------------------------------------------------------------
@@ -183,7 +183,7 @@ namespace sfg
 		static void on_pane_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 		static void on_left_pane_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 		static void on_left_pane_bottom_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
-		static void on_left_pane_bottom_scroll_sync(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_left_pane_bottom_scroll_sync(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void on_play_pressed(bool toggled, void* user_data);
 		static void on_reset_pressed(bool toggled, void* user_data);
 		static void on_joint_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);

@@ -375,24 +375,14 @@ namespace sfg
 			SIZE_TYPE		 _end	  = 0;
 		};
 
-		handle_iterator_t handles_begin() const
+		handle_iterator_t begin_handle() const
 		{
 			return handle_iterator_t(_generations, _actives, 0, _head);
 		}
 
-		handle_iterator_t handles_end() const
-		{
-			return handle_iterator_t(_generations, _actives, _head, _head);
-		}
-
-		handle_iterator_t begin_handle() const
-		{
-			return handles_begin();
-		}
-
 		handle_iterator_t end_handle() const
 		{
-			return handles_end();
+			return handle_iterator_t(_generations, _actives, _head, _head);
 		}
 
 	private:

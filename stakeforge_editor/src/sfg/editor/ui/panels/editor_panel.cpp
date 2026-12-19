@@ -34,7 +34,7 @@ namespace sfg
 		_instance_id = g_next_editor_panel_instance_id++;
 	}
 
-	void editor_panel_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		_ui						= &ui;
 		ui::layout_tree_t& tree = ui.get_tree();
@@ -67,7 +67,7 @@ namespace sfg
 	{
 	}
 
-	void editor_panel_t::assign(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_t::assign(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		if (!is_inited())
 		{

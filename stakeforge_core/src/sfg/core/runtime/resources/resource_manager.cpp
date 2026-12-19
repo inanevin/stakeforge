@@ -1,4 +1,24 @@
-// Copyright (c) 2025 Inan Evin
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+
+*/
 
 #include "core/runtime/resources/resource_manager.hpp"
 #include "core/runtime/resources/material.hpp"
@@ -40,11 +60,6 @@ namespace sfg
 		_reload_listeners.reserve(8);
 	}
 
-	void resource_manager_t::init(resource_file_system_t& resource_file_system, size_t resource_memory_size)
-	{
-		init(resource_file_system, {.memory_page_size_bytes = resource_memory_size});
-	}
-
 	void resource_manager_t::init_atlases(const ui::glyph_atlas_config_t& glyph_atlas_config)
 	{
 		SFG_ASSERT(is_main_thread());
@@ -69,6 +84,19 @@ namespace sfg
 		_texture_streamer.uninit();
 		_texture_streamer.flush_completed(*this);
 
+		unload_all();
+		uninit_atlases();
+		_memory.uninit();
+		_reload_listeners.clear();
+		_resource_file_system = nullptr;
+		_generation			  = 0;
+	}
+
+	void resource_manager_t::unload_all()
+	{
+		SFG_ASSERT(is_main_thread());
+		SFG_ASSERT(!SFG_IS_RENDER_RUNNING());
+
 		for (auto& pair : _entries)
 		{
 			unload_entry(pair.second);
@@ -77,12 +105,6 @@ namespace sfg
 
 		_entries.clear();
 		_dirty_materials.resize(0);
-
-		uninit_atlases();
-		_memory.uninit();
-		_reload_listeners.clear();
-		_resource_file_system = nullptr;
-		_generation			  = 0;
 	}
 
 	void resource_manager_t::flush()

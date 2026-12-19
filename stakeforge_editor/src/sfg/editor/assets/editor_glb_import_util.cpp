@@ -101,7 +101,7 @@ namespace sfg
 			return true;
 		}
 
-		bool read_indices(const tg3_model& model, i32 accessor_index, u32 vertex_count, vector_t<primitive_index>& out)
+		bool read_indices(const tg3_model& model, i32 accessor_index, u32 vertex_count, vector_t<primitive_index_t>& out)
 		{
 			if (accessor_index < 0)
 			{
@@ -899,7 +899,7 @@ namespace sfg
 			return false;
 		}
 
-		vector_t<primitive_index> indices = {};
+		vector_t<primitive_index_t> indices = {};
 
 		if (!read_indices(model, primitive.indices, vertex_count, indices) || indices.empty() || indices.size() % 3 != 0)
 		{
@@ -907,7 +907,7 @@ namespace sfg
 			return false;
 		}
 
-		const primitive_index base_vertex = static_cast<primitive_index>(out.vertices.size());
+		const primitive_index_t base_vertex = static_cast<primitive_index_t>(out.vertices.size());
 		out.vertices.reserve(out.vertices.size() + vertex_count);
 
 		for (u32 i = 0; i < vertex_count; ++i)
@@ -915,7 +915,7 @@ namespace sfg
 
 		out.indices.reserve(out.indices.size() + indices.size());
 
-		for (primitive_index index : indices)
+		for (primitive_index_t index : indices)
 			out.indices.push_back(base_vertex + index);
 
 		return true;

@@ -28,7 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_modal_about_t::open(ui::ui_context& ui, const char* version, const char* build)
+	void editor_modal_about_t::open(ui::ui_context_t& ui, const char* version, const char* build)
 	{
 		close();
 
@@ -51,7 +51,7 @@ namespace sfg
 			editor_modal_controller_t::find(*_ui)->close_modal();
 	}
 
-	void editor_modal_about_t::init_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	void editor_modal_about_t::init_content(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data)
 	{
 		editor_modal_about_t& about = *static_cast<editor_modal_about_t*>(user_data);
 		ui::layout_tree_t&	  tree	= ui.get_tree();

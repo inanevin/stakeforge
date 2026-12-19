@@ -96,6 +96,8 @@ namespace sfg
 	class SFG_API widget_loader_t final
 	{
 	public:
+		widget_loader_t() = delete;
+
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('W', 'D', 'G', 'T');
 		static constexpr u32 WIRE_VERSION = 0;
 

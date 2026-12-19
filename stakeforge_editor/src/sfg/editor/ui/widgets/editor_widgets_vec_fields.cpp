@@ -28,7 +28,7 @@ namespace sfg
 {
 	namespace
 	{
-		void make_root_row(ui::ui_context& ui, ui::widget_id_t id, const editor_widget_width_config_t& width)
+		void make_root_row(ui::ui_context_t& ui, ui::widget_id_t id, const editor_widget_width_config_t& width)
 		{
 			const editor_theme_t& theme = editor_theme_t::get();
 			ui::layout_in_t&	  in	= ui.get_tree().in(id);
@@ -39,7 +39,7 @@ namespace sfg
 			in.child_spacing = theme.item_spacing;
 		}
 
-		void set_input_fill(ui::ui_context& ui, ui::widget_id_t id)
+		void set_input_fill(ui::ui_context_t& ui, ui::widget_id_t id)
 		{
 			ui::layout_in_t& in = ui.get_tree().in(id);
 			in.size_mode_x		= ui::axis_mode_e::fill;
@@ -75,7 +75,7 @@ namespace sfg
 		}
 	}
 
-	void editor_vec2_field_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_vec2_field_config_t& config)
+	void editor_vec2_field_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_vec2_field_config_t& config)
 	{
 		_ui		= &ui;
 		_config = config;
@@ -161,7 +161,7 @@ namespace sfg
 		update_field_data(_config.field);
 	}
 
-	void editor_vec2u16_field_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_vec2u16_field_config_t& config)
+	void editor_vec2u16_field_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_vec2u16_field_config_t& config)
 	{
 		_ui		= &ui;
 		_config = config;
@@ -255,7 +255,7 @@ namespace sfg
 		update_field_data(_config.field);
 	}
 
-	void editor_vec3_field_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_vec3_field_config_t& config)
+	void editor_vec3_field_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_vec3_field_config_t& config)
 	{
 		_ui		= &ui;
 		_config = config;
@@ -341,7 +341,7 @@ namespace sfg
 		update_field_data(_config.field);
 	}
 
-	void editor_vec4_field_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_vec4_field_config_t& config)
+	void editor_vec4_field_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_vec4_field_config_t& config)
 	{
 		_ui		= &ui;
 		_config = config;
@@ -427,7 +427,7 @@ namespace sfg
 		update_field_data(_config.field);
 	}
 
-	void editor_quat_field_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_quat_field_config_t& config)
+	void editor_quat_field_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_quat_field_config_t& config)
 	{
 		_ui		= &ui;
 		_config = config;

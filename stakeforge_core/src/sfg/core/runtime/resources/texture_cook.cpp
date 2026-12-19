@@ -101,7 +101,7 @@ namespace sfg
 			const u8 levels = get_texture_cook_level_count(cfg, size);
 
 			if (levels > 1)
-				image_util_t::generate_mips(buffers, levels, image_util_t::mip_gen_filter::def, channels, cfg.is_linear, false);
+				image_util_t::generate_mips(buffers, levels, image_util_t::mip_gen_filter_e::def, channels, cfg.is_linear, false);
 
 			const u8		 is_linear_u8	= cfg.is_linear ? 1 : 0;
 			const format_e	 raw_format		= cfg.is_linear ? format_e::r8g8b8a8_unorm : format_e::r8g8b8a8_srgb;
@@ -235,7 +235,7 @@ namespace sfg
 		}
 	}
 
-	bool texture_cooker::cook_from_file(const texture_cook_config_t& cfg, const char* full_path, resource_header_t& out_header, ostream_t& stream)
+	bool texture_cooker_t::cook_from_file(const texture_cook_config_t& cfg, const char* full_path, resource_header_t& out_header, ostream_t& stream)
 	{
 		vec2u16_t size		= vec2u16_t::zero;
 		u8		  channels	= 4;
@@ -258,7 +258,7 @@ namespace sfg
 		return result;
 	}
 
-	bool texture_cooker::cook_from_data(const texture_cook_config_t& cfg, span_t<u8> data, resource_header_t& out_header, ostream_t& stream)
+	bool texture_cooker_t::cook_from_data(const texture_cook_config_t& cfg, span_t<u8> data, resource_header_t& out_header, ostream_t& stream)
 	{
 		SFG_ASSERT(cfg.size.x != 0);
 		SFG_ASSERT(cfg.size.y != 0);

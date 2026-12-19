@@ -34,24 +34,24 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	bool serializer_t::write_to_file(string_view_t file_input, const char* target_file)
+	bool serializer_t::write_to_file(const char* target_path, string_view_t file_input)
 	{
-		std::ofstream outFile(target_file, std::ios::out | std::ios::binary);
+		std::ofstream out_file(target_path, std::ios::out | std::ios::binary);
 
-		if (outFile.is_open())
+		if (out_file.is_open())
 		{
-			outFile.write(file_input.data(), file_input.size());
-			outFile.close();
+			out_file.write(file_input.data(), file_input.size());
+			out_file.close();
 
-			if (!outFile.good())
+			if (!out_file.good())
 			{
-				SFG_ERR("failed writing to file! {0}", target_file);
+				SFG_ERR("failed writing to file! {0}", target_path);
 				return false;
 			}
 		}
 		else
 		{
-			SFG_ERR("failed writing to file! {0}", target_file);
+			SFG_ERR("failed writing to file! {0}", target_path);
 			return false;
 		}
 
@@ -95,7 +95,7 @@ namespace sfg
 				}
 			}
 
-			if (!write_to_file(files.data[i].contents, file.temporary.c_str()))
+			if (!write_to_file(file.temporary.c_str(), files.data[i].contents))
 			{
 				succeeded = false;
 				break;

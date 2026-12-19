@@ -43,7 +43,7 @@ namespace sfg
 	struct window_runtime_t;
 	namespace ui
 	{
-		class ui_context;
+		class ui_context_t;
 	}
 
 	enum class editor_surface_type_e : u8
@@ -75,7 +75,7 @@ namespace sfg
 		unique_t<editor_popup_controller_t>		  popup_controller;
 		unique_t<editor_tooltip_controller_t>	  tooltip_controller;
 		unique_t<window_runtime_t>				  runtime;
-		unique_t<ui::ui_context>				  ui;
+		unique_t<ui::ui_context_t>				  ui;
 		gfx_handle_t							  swapchain		 = {};
 		vec2u16_t								  swapchain_size = {};
 		ui::widget_id_t							  root			 = NULL_WIDGET;

@@ -50,9 +50,11 @@ namespace sfg
 	/// <summary>
 	/// [Engine Internal] Loader callbacks for <see cref="resource_type_e::physical_material"/> assets.
 	/// </summary>
-	class SFG_API physical_material_loader_t
+	class SFG_API physical_material_loader_t final
 	{
 	public:
+		physical_material_loader_t() = delete;
+
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('P', 'M', 'A', 'T');
 		static constexpr u32 WIRE_VERSION = 0;
 

@@ -32,7 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	/// <summary>Maximum null-terminated byte length for shader texture, sampler, and parameter names.</summary>
-#define SFG_SHADER_MATERIAL_NAME_SIZE 64
+	static inline constexpr u32 SFG_SHADER_MATERIAL_NAME_SIZE = 64;
 
 	enum class resource_type_e : u8;
 

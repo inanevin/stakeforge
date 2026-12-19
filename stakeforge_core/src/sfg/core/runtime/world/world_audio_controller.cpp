@@ -213,7 +213,7 @@ namespace sfg
 
 	void world_audio_controller_t::pause_voices()
 	{
-		const ecs_component_table_t&	system_table = _world->get_component_table(type_id_t<component_system_audio_source_t>::value);
+		ecs_component_table_t&			system_table = _world->get_component_table(type_id_t<component_system_audio_source_t>::value);
 		const ecs_component_table_ref_t refs[]		 = {
 			system_table.ref(),
 		};
@@ -232,7 +232,7 @@ namespace sfg
 
 	void world_audio_controller_t::resume_voices()
 	{
-		const ecs_component_table_t&	system_table = _world->get_component_table(type_id_t<component_system_audio_source_t>::value);
+		ecs_component_table_t&			system_table = _world->get_component_table(type_id_t<component_system_audio_source_t>::value);
 		const ecs_component_table_ref_t refs[]		 = {
 			system_table.ref(),
 		};
@@ -277,13 +277,13 @@ namespace sfg
 			.rolloff		= source.rolloff,
 			.doppler_factor = source.doppler_factor,
 			.attenuation	= source.attenuation,
-			.bus			= source.bus,
 			.spatialized	= source.spatialized != 0,
 			.looping		= source.looping != 0,
 		};
 		const audio_voice_create_desc_t desc{
 			.settings	  = settings,
 			.resource	  = source.audio,
+			.bus		  = source.bus,
 			.preview	  = false,
 			.auto_destroy = false,
 		};
@@ -380,7 +380,7 @@ namespace sfg
 			system_table.ref(),
 		};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
 			const component_audio_source_t&		source	  = row.get<component_audio_source_t>(2);
 			const component_system_transform_t& transform = row.get<component_system_transform_t>(3);
@@ -404,7 +404,6 @@ namespace sfg
 				.rolloff		= source.rolloff,
 				.doppler_factor = source.doppler_factor,
 				.attenuation	= source.attenuation,
-				.bus			= source.bus,
 				.spatialized	= source.spatialized != 0,
 				.looping		= source.looping != 0,
 			};

@@ -44,14 +44,16 @@ namespace sfg
 	/// <summary>
 	/// File-level binary and text serialization helpers supporting atomic saves, transactional multi-file writes, sliced reads, and LZ4-compressed streams.
 	/// </summary>
-	class SFG_API serializer_t
+	class SFG_API serializer_t final
 	{
 	public:
+		serializer_t() = delete;
+
 		/// <summary>
 		/// Writes raw bytes <paramref name="file_input"/> directly to <paramref name="target_path"/>, overwriting any existing file.
 		/// </summary>
 		/// <returns><c>true</c> on success; <c>false</c> on open or write failure.</returns>
-		static bool write_to_file(string_view_t file_input, const char* target_path);
+		static bool write_to_file(const char* target_path, string_view_t file_input);
 
 		/// <summary>
 		/// Stages all entries in <paramref name="files"/> to temporary files, backs up existing targets, and replaces them atomically; rolls back already-committed files if any step fails.

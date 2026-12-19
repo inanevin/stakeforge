@@ -117,7 +117,7 @@ namespace sfg
 			return;
 		}
 
-		const bool shift_pressed = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift));
+		const bool shift_pressed = process_t::is_key_down(input_code_e::key_lshift) || process_t::is_key_down(input_code_e::key_rshift);
 
 		if (shift_pressed)
 		{
@@ -140,7 +140,7 @@ namespace sfg
 			return;
 		}
 
-		const bool alt_pressed = process::is_key_down(static_cast<u16>(input_code::key_lalt)) || process::is_key_down(static_cast<u16>(input_code::key_ralt));
+		const bool alt_pressed = process_t::is_key_down(input_code_e::key_lalt) || process_t::is_key_down(input_code_e::key_ralt);
 
 		if (alt_pressed && !_world->has_custom_gizmo() && _world->get_edit_context().get_edit_type() == editor_world_edit_type_e::full_control)
 		{
@@ -229,7 +229,7 @@ namespace sfg
 
 		if (_box_select_active)
 		{
-			const bool	  incremental_selection = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+			const bool	  incremental_selection = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 			const vec2f_t start					= _box_select_start;
 			const vec2f_t end					= {math::clamp(relative_position.x, 0.0f, 1.0f), math::clamp(relative_position.y, 0.0f, 1.0f)};
 
@@ -243,7 +243,7 @@ namespace sfg
 
 		if (was_box_pending && hovered)
 		{
-			const bool incremental_selection = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+			const bool incremental_selection = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 
 			_world->request_entity_pick(relative_position, incremental_selection);
 		}
@@ -340,7 +340,7 @@ namespace sfg
 		if (!_world->is_editor_control_enabled())
 			return false;
 
-		if (key == static_cast<u16>(input_code::key_escape))
+		if (key == static_cast<u16>(input_code_e::key_escape))
 		{
 			cancel_box_select();
 			cancel_pointer_drag();
@@ -354,17 +354,17 @@ namespace sfg
 			return true;
 		}
 
-		const bool ctrl_pressed = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+		const bool ctrl_pressed = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 
-		const bool shift_pressed = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift));
+		const bool shift_pressed = process_t::is_key_down(input_code_e::key_lshift) || process_t::is_key_down(input_code_e::key_rshift);
 
-		if (ctrl_pressed && !shift_pressed && key == static_cast<u16>(input_code::key_g))
+		if (ctrl_pressed && !shift_pressed && key == static_cast<u16>(input_code_e::key_g))
 		{
 			_world->align_camera_to_selection();
 			return true;
 		}
 
-		if (!ctrl_pressed && !shift_pressed && key == static_cast<u16>(input_code::key_g) && _world->get_edit_context().get_edit_type() != editor_world_edit_type_e::view_only)
+		if (!ctrl_pressed && !shift_pressed && key == static_cast<u16>(input_code_e::key_g) && _world->get_edit_context().get_edit_type() != editor_world_edit_type_e::view_only)
 		{
 			editor_world_edit_context_t& context   = _world->get_edit_context();
 			const bool					 game_view = !context.is_game_view_enabled();
@@ -376,19 +376,19 @@ namespace sfg
 			return true;
 		}
 
-		if (ctrl_pressed && !shift_pressed && key == static_cast<u16>(input_code::key_f))
+		if (ctrl_pressed && !shift_pressed && key == static_cast<u16>(input_code_e::key_f))
 		{
 			editor_commands_world_view_t::snap_selection_to_camera(_handle);
 			return true;
 		}
 
-		if (key == static_cast<u16>(input_code::key_r) && !ctrl_pressed && _world->get_camera_type() == editor_world_camera_type_e::orbit)
+		if (key == static_cast<u16>(input_code_e::key_r) && !ctrl_pressed && _world->get_camera_type() == editor_world_camera_type_e::orbit)
 		{
 			pass_camera_input({.reset_target = true});
 			return true;
 		}
 
-		if (key == static_cast<u16>(input_code::key_x) || (key == static_cast<u16>(input_code::key_d) && ctrl_pressed))
+		if (key == static_cast<u16>(input_code_e::key_x) || (key == static_cast<u16>(input_code_e::key_d) && ctrl_pressed))
 		{
 			cancel_gizmo_action();
 			cancel_component_handle_action();
@@ -403,7 +403,7 @@ namespace sfg
 			entities.resize(selected.size);
 			entities.resize(_world->get_edit_context().collect_selected_mutable_root_entities(_world->get_world(), {.data = entities.data(), .size = entities.size()}));
 
-			if (key == static_cast<u16>(input_code::key_x))
+			if (key == static_cast<u16>(input_code_e::key_x))
 			{
 				editor_commands_entity_t::destroy(_handle, entities);
 			}
@@ -417,7 +417,7 @@ namespace sfg
 			return true;
 		}
 
-		if (key == static_cast<u16>(input_code::key_f) && !ctrl_pressed)
+		if (key == static_cast<u16>(input_code_e::key_f) && !ctrl_pressed)
 		{
 			focus_selection();
 			return true;
@@ -425,27 +425,27 @@ namespace sfg
 
 		editor_world_edit_context_t& context = _world->get_edit_context();
 
-		if (key == static_cast<u16>(input_code::key_alpha1))
+		if (key == static_cast<u16>(input_code_e::key_alpha1))
 		{
 			cancel_gizmo_action();
 			context.set_transform_control_type(editor_transform_control_type_e::move);
 		}
-		else if (key == static_cast<u16>(input_code::key_alpha2))
+		else if (key == static_cast<u16>(input_code_e::key_alpha2))
 		{
 			cancel_gizmo_action();
 			context.set_transform_control_type(editor_transform_control_type_e::rotate);
 		}
-		else if (key == static_cast<u16>(input_code::key_alpha3) && _world->is_gizmo_scale_allowed())
+		else if (key == static_cast<u16>(input_code_e::key_alpha3) && _world->is_gizmo_scale_allowed())
 		{
 			cancel_gizmo_action();
 			context.set_transform_control_type(editor_transform_control_type_e::scale);
 		}
-		else if (key == static_cast<u16>(input_code::key_alpha4))
+		else if (key == static_cast<u16>(input_code_e::key_alpha4))
 		{
 			cancel_gizmo_action();
 			context.set_transform_locality(context.get_transform_locality() == editor_transform_locality_e::world ? editor_transform_locality_e::local : editor_transform_locality_e::world);
 		}
-		else if (key == static_cast<u16>(input_code::key_alpha5))
+		else if (key == static_cast<u16>(input_code_e::key_alpha5))
 		{
 			context.set_transform_snapping(context.get_transform_snapping() == editor_transform_snapping_e::default_ ? editor_transform_snapping_e::none : editor_transform_snapping_e::default_);
 
@@ -455,7 +455,7 @@ namespace sfg
 			if (!settings.save())
 				SFG_ERR("failed to save world view settings");
 		}
-		else if (key == static_cast<u16>(input_code::key_alpha6) && context.get_edit_type() == editor_world_edit_type_e::full_control)
+		else if (key == static_cast<u16>(input_code_e::key_alpha6) && context.get_edit_type() == editor_world_edit_type_e::full_control)
 		{
 			cancel_gizmo_action();
 			context.set_transform_pivot(context.get_transform_pivot() == editor_transform_pivot_e::center ? editor_transform_pivot_e::anchor : editor_transform_pivot_e::center);
@@ -719,7 +719,7 @@ namespace sfg
 		{
 			if (active->_camera_pan_control)
 			{
-				const bool shift_pressed = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift));
+				const bool shift_pressed = process_t::is_key_down(input_code_e::key_lshift) || process_t::is_key_down(input_code_e::key_rshift);
 				if (!shift_pressed)
 					return true;
 			}
@@ -730,7 +730,7 @@ namespace sfg
 
 		if (ev.type == window_event_type_e::wheel)
 		{
-			const f32 delta = ev.flags.is_set(static_cast<u8>(wef_high_freq)) ? static_cast<f32>(ev.value.y) / EDITOR_WORLD_INPUT_RAW_WHEEL_DELTA : static_cast<f32>(ev.value.y);
+			const f32 delta = ev.flags.is_set(static_cast<u8>(window_event_flags_e::high_freq)) ? static_cast<f32>(ev.value.y) / EDITOR_WORLD_INPUT_RAW_WHEEL_DELTA : static_cast<f32>(ev.value.y);
 			active->wheel(delta);
 			return true;
 		}
@@ -798,10 +798,10 @@ namespace sfg
 		if (ev.sub_type != window_event_sub_type_e::press && ev.sub_type != window_event_sub_type_e::release)
 			return false;
 
-		const bool ctrl_pressed	 = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
-		const bool shift_pressed = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift));
+		const bool ctrl_pressed	 = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
+		const bool shift_pressed = process_t::is_key_down(input_code_e::key_lshift) || process_t::is_key_down(input_code_e::key_rshift);
 
-		if (ctrl_pressed && !shift_pressed && (ev.button == static_cast<u16>(input_code::key_g) || ev.button == static_cast<u16>(input_code::key_f)))
+		if (ctrl_pressed && !shift_pressed && (ev.button == static_cast<u16>(input_code_e::key_g) || ev.button == static_cast<u16>(input_code_e::key_f)))
 		{
 			if (ev.sub_type == window_event_sub_type_e::press)
 				key_press(ev.button);
@@ -809,7 +809,7 @@ namespace sfg
 			return true;
 		}
 
-		if (ev.button == static_cast<u16>(input_code::key_r) && _world->get_camera_type() == editor_world_camera_type_e::orbit)
+		if (ev.button == static_cast<u16>(input_code_e::key_r) && _world->get_camera_type() == editor_world_camera_type_e::orbit)
 		{
 			if (ev.sub_type == window_event_sub_type_e::press)
 				key_press(ev.button);
@@ -820,19 +820,19 @@ namespace sfg
 		const f32					sign  = ev.sub_type == window_event_sub_type_e::press ? 1.0f : -1.0f;
 		editor_world_camera_input_t input = {};
 
-		if (ev.button == static_cast<u16>(input_code::key_w))
+		if (ev.button == static_cast<u16>(input_code_e::key_w))
 			input.direction_delta.z = sign;
-		else if (ev.button == static_cast<u16>(input_code::key_s))
+		else if (ev.button == static_cast<u16>(input_code_e::key_s))
 			input.direction_delta.z = -sign;
-		else if (ev.button == static_cast<u16>(input_code::key_d))
+		else if (ev.button == static_cast<u16>(input_code_e::key_d))
 			input.direction_delta.x = sign;
-		else if (ev.button == static_cast<u16>(input_code::key_a))
+		else if (ev.button == static_cast<u16>(input_code_e::key_a))
 			input.direction_delta.x = -sign;
-		else if (ev.button == static_cast<u16>(input_code::key_e))
+		else if (ev.button == static_cast<u16>(input_code_e::key_e))
 			input.direction_delta.y = sign;
-		else if (ev.button == static_cast<u16>(input_code::key_q))
+		else if (ev.button == static_cast<u16>(input_code_e::key_q))
 			input.direction_delta.y = -sign;
-		else if (ev.button == static_cast<u16>(input_code::key_lshift) || ev.button == static_cast<u16>(input_code::key_rshift))
+		else if (ev.button == static_cast<u16>(input_code_e::key_lshift) || ev.button == static_cast<u16>(input_code_e::key_rshift))
 		{
 			input.set_move_speed_multiplier = true;
 			input.move_speed_multiplier		= ev.sub_type == window_event_sub_type_e::press ? EDITOR_WORLD_INPUT_CAMERA_BOOST_MULTIPLIER : 1.0f;
@@ -871,8 +871,8 @@ namespace sfg
 		if (!_camera_control || _camera_pan_control || _world->get_camera_type() != editor_world_camera_type_e::fly)
 			return false;
 
-		return process::is_key_down(static_cast<u16>(input_code::key_w)) || process::is_key_down(static_cast<u16>(input_code::key_a)) || process::is_key_down(static_cast<u16>(input_code::key_s)) || process::is_key_down(static_cast<u16>(input_code::key_d)) ||
-			   process::is_key_down(static_cast<u16>(input_code::key_q)) || process::is_key_down(static_cast<u16>(input_code::key_e));
+		return process_t::is_key_down(input_code_e::key_w) || process_t::is_key_down(input_code_e::key_a) || process_t::is_key_down(input_code_e::key_s) || process_t::is_key_down(input_code_e::key_d) || process_t::is_key_down(input_code_e::key_q) ||
+			   process_t::is_key_down(input_code_e::key_e);
 	}
 
 	void editor_world_input_controller_t::show_toast(const char* text, f32 hold_seconds) const

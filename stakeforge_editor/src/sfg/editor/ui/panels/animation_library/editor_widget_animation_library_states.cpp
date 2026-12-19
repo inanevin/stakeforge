@@ -118,7 +118,7 @@ namespace sfg
 	editor_widget_animation_library_states_t::editor_widget_animation_library_states_t()  = default;
 	editor_widget_animation_library_states_t::~editor_widget_animation_library_states_t() = default;
 
-	void editor_widget_animation_library_states_t::init(ui::ui_context& ui, ui::widget_id_t parent, editor_panel_animation_library_t& panel)
+	void editor_widget_animation_library_states_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, editor_panel_animation_library_t& panel)
 	{
 		_ui	   = &ui;
 		_panel = &panel;
@@ -446,7 +446,7 @@ namespace sfg
 
 		const ui::widget_id_t clips_title = _ui->allocate_widget();
 		tree.attach(clips_title_frame, clips_title);
-		tree.draw_order(clips_title) = tree.draw_order_const(clips_header) + 1;
+		tree.draw_order(clips_title) = tree.draw_order(clips_header) + 1;
 
 		ui::layout_in_t& clips_title_in = tree.in(clips_title);
 		clips_title_in.pos_mode_x		= ui::pos_mode_e::relative_in_parent;
@@ -469,7 +469,7 @@ namespace sfg
 
 		controls.clips_count_label = _ui->allocate_widget();
 		tree.attach(clips_header, controls.clips_count_label);
-		tree.draw_order(controls.clips_count_label) = tree.draw_order_const(clips_header) + 1;
+		tree.draw_order(controls.clips_count_label) = tree.draw_order(clips_header) + 1;
 
 		ui::layout_in_t& clips_count_in = tree.in(controls.clips_count_label);
 		clips_count_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
@@ -552,7 +552,7 @@ namespace sfg
 
 		controls.preview_marker = _ui->allocate_widget();
 		tree.attach(controls.blend_frame, controls.preview_marker);
-		tree.draw_order(controls.preview_marker) = tree.draw_order_const(controls.blend_frame) + 3;
+		tree.draw_order(controls.preview_marker) = tree.draw_order(controls.blend_frame) + 3;
 
 		ui::layout_in_t& marker_in = tree.in(controls.preview_marker);
 		marker_in.size_mode_x	   = ui::axis_mode_e::fixed;
@@ -587,7 +587,7 @@ namespace sfg
 			const ui::widget_id_t label = _ui->allocate_widget();
 			*axis_descs[i].target		= label;
 			tree.attach(controls.blend_frame, label);
-			tree.draw_order(label) = tree.draw_order_const(controls.blend_frame) + 1;
+			tree.draw_order(label) = tree.draw_order(controls.blend_frame) + 1;
 
 			ui::layout_in_t& in = tree.in(label);
 			in.pos_mode_x		= ui::pos_mode_e::relative_in_parent;
@@ -676,7 +676,7 @@ namespace sfg
 
 		clip.diamond = _ui->allocate_widget();
 		tree.attach(controls.blend_frame, clip.diamond);
-		tree.draw_order(clip.diamond) = tree.draw_order_const(controls.blend_frame) + 1;
+		tree.draw_order(clip.diamond) = tree.draw_order(controls.blend_frame) + 1;
 
 		ui::layout_in_t& diamond_in = tree.in(clip.diamond);
 		diamond_in.flags |= ui::wf_input | ui::wf_focusable;
@@ -910,9 +910,9 @@ namespace sfg
 
 				controls->clips[i].fold.set_card_selected(selected);
 				tree.set_visible(clip.coordinates_frame, selected);
-				tree.draw_order(clip.diamond)			= tree.draw_order_const(controls->blend_frame) + (selected ? 2 : 1);
-				tree.draw_order(clip.coordinates_frame) = tree.draw_order_const(clip.diamond);
-				tree.draw_order(clip.coordinates)		= tree.draw_order_const(clip.coordinates_frame) + 1;
+				tree.draw_order(clip.diamond)			= tree.draw_order(controls->blend_frame) + (selected ? 2 : 1);
+				tree.draw_order(clip.coordinates_frame) = tree.draw_order(clip.diamond);
+				tree.draw_order(clip.coordinates)		= tree.draw_order(clip.coordinates_frame) + 1;
 			}
 		}
 	}
@@ -1258,7 +1258,7 @@ namespace sfg
 		const bool							 blend_2d	= state.blend_type == animation_library_blend_type_e::blend_2d;
 		const bool							 previewing = panel._preview_layer == widget._layer && panel._preview_state == controls.index;
 		const f32							 scale		= ui::get_valid_scale(widget._ui->get_ui_scale());
-		const u32							 draw_order = tree.draw_order_const(id);
+		const u32							 draw_order = tree.draw_order(id);
 		const ui::ui_render_state_t			 render_state{.pipeline = paint.get_pipelines().default_pipeline};
 
 		const ui::vg_rect_paint_t bg_rect{
@@ -1335,7 +1335,7 @@ namespace sfg
 
 		const editor_theme_t&		theme	   = editor_theme_t::get();
 		const f32					scale	   = ui::get_valid_scale(widget._ui->get_ui_scale());
-		const u32					draw_order = tree.draw_order_const(id);
+		const u32					draw_order = tree.draw_order(id);
 		const vec2f_t				center	   = out.pos + out.size * 0.5f;
 		const f32					outer_r	   = math::min(out.size.x, out.size.y) * 0.45f;
 		const f32					inner_r	   = outer_r * 0.42f;
@@ -1365,7 +1365,7 @@ namespace sfg
 		const vec2f_t				outer[]	 = {{center.x, out.pos.y - pad}, {out.pos.x + out.size.x + pad, center.y}, {center.x, out.pos.y + out.size.y + pad}, {out.pos.x - pad, center.y}};
 		const vec2f_t				points[] = {{center.x, out.pos.y}, {out.pos.x + out.size.x, center.y}, {center.x, out.pos.y + out.size.y}, {out.pos.x, center.y}};
 		const ui::ui_render_state_t render_state{.pipeline = paint.get_pipelines().default_pipeline};
-		const u32					draw_order = tree.draw_order_const(id);
+		const u32					draw_order = tree.draw_order(id);
 
 		canvas.push_clip(tree.out(clip.state->preview).clip, ui::clip_mode_e::scissor_rect);
 		canvas.add_convex({outer, 4}, {.fill_color_a = border, .fill_color_b = border, .aa_thickness = theme.aa_thickness * scale}, render_state, draw_order);

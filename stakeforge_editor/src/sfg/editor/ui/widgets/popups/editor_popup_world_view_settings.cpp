@@ -29,7 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_popup_world_view_settings_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_popup_world_view_settings_config_t& config)
+	void editor_popup_world_view_settings_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_popup_world_view_settings_config_t& config)
 	{
 		SFG_ASSERT(config.settings != nullptr);
 

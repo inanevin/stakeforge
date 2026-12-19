@@ -40,18 +40,18 @@ namespace sfg
 		editor_modal_assets_override_t& operator=(editor_modal_assets_override_t&&) noexcept = default;
 
 		void						set_rows(const char* const* rows, u16 row_count);
-		void						init(ui::ui_context& ui, ui::widget_id_t parent);
+		void						init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void						uninit();
 		editor_modal_content_desc_t get_content_desc();
 
 	private:
-		static void init_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
+		static void init_content(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
 		static void uninit_content(void* user_data);
 
 	private:
 		vector_t<string_t>		  _rows		   = {};
 		vector_t<ui::widget_id_t> _row_widgets = {};
-		ui::ui_context*			  _ui		   = nullptr;
+		ui::ui_context_t*		  _ui		   = nullptr;
 		ui::widget_id_t			  _root		   = NULL_WIDGET;
 	};
 }

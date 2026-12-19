@@ -140,9 +140,9 @@ namespace sfg
 			return;
 		}
 
-		const f32			  signed_thickness_px = depth == debug_draw_depth_e::depth_tested ? thickness_px : -thickness_px;
-		const vec4f_t		  line_color		  = color.to_vector();
-		const primitive_index base_vertex		  = static_cast<primitive_index>(_vertices.size());
+		const f32				signed_thickness_px = depth == debug_draw_depth_e::depth_tested ? thickness_px : -thickness_px;
+		const vec4f_t			line_color			= color.to_vector();
+		const primitive_index_t base_vertex			= static_cast<primitive_index_t>(_vertices.size());
 
 		_vertices.push_back({.color = line_color, .position = from, .other_position = to, .corner = 0.0f, .signed_thickness_px = signed_thickness_px});
 		_vertices.push_back({.color = line_color, .position = from, .other_position = to, .corner = 1.0f, .signed_thickness_px = signed_thickness_px});
@@ -182,7 +182,7 @@ namespace sfg
 		draw_line(to, head_base - axis1 * actual_head_radius, color, thickness_px, depth);
 	}
 
-	void world_debug_draw_t::draw_triangle(const vec3f_t& p0, const vec3f_t& p1, const vec3f_t& p2, const color_t& color)
+	void world_debug_draw_t::draw_triangle(const vec3f_t& p0, const vec3f_t& p1, const vec3f_t& p2, const color_t& color, debug_draw_depth_e depth)
 	{
 		if (_triangle_vertices.size() + 3 > _config.triangle_vertex_max_count || _triangle_indices.size() + 3 > _config.triangle_index_max_count)
 		{
@@ -190,11 +190,13 @@ namespace sfg
 			return;
 		}
 
-		const vec4f_t		  triangle_color = color.to_vector();
-		const primitive_index base_vertex	 = static_cast<primitive_index>(_triangle_vertices.size());
-		_triangle_vertices.push_back({.position = p0, .color = triangle_color});
-		_triangle_vertices.push_back({.position = p1, .color = triangle_color});
-		_triangle_vertices.push_back({.position = p2, .color = triangle_color});
+		const f32				depth_mode	   = depth == debug_draw_depth_e::always_visible ? 1.0f : 0.0f;
+		const vec4f_t			triangle_color = color.to_vector();
+		const primitive_index_t base_vertex	   = static_cast<primitive_index_t>(_triangle_vertices.size());
+
+		_triangle_vertices.push_back({.position = p0, .color = triangle_color, .depth_mode = depth_mode});
+		_triangle_vertices.push_back({.position = p1, .color = triangle_color, .depth_mode = depth_mode});
+		_triangle_vertices.push_back({.position = p2, .color = triangle_color, .depth_mode = depth_mode});
 		_triangle_indices.push_back(base_vertex);
 		_triangle_indices.push_back(base_vertex + 1);
 		_triangle_indices.push_back(base_vertex + 2);
@@ -783,7 +785,7 @@ namespace sfg
 		if (line_count != 0)
 		{
 			SFG_MEMCPY(snapshot.line_vertices.data(), _vertices.data(), snapshot.line_vertices.size() * sizeof(vertex_debug_line_t));
-			SFG_MEMCPY(snapshot.line_indices.data(), _indices.data(), snapshot.line_indices.size() * sizeof(primitive_index));
+			SFG_MEMCPY(snapshot.line_indices.data(), _indices.data(), snapshot.line_indices.size() * sizeof(primitive_index_t));
 		}
 
 		snapshot.triangle_vertices.resize(triangle_count * 3);
@@ -792,7 +794,7 @@ namespace sfg
 		if (triangle_count != 0)
 		{
 			SFG_MEMCPY(snapshot.triangle_vertices.data(), _triangle_vertices.data(), snapshot.triangle_vertices.size() * sizeof(vertex_debug_triangle_t));
-			SFG_MEMCPY(snapshot.triangle_indices.data(), _triangle_indices.data(), snapshot.triangle_indices.size() * sizeof(primitive_index));
+			SFG_MEMCPY(snapshot.triangle_indices.data(), _triangle_indices.data(), snapshot.triangle_indices.size() * sizeof(primitive_index_t));
 		}
 
 		snapshot.text_vertices.resize(0);
@@ -817,9 +819,9 @@ namespace sfg
 			const texture_internals_t* internals = resource_manager.find_internals<texture_internals_t>(command.texture);
 			SFG_ASSERT(internals != nullptr && !internals->texture.is_null());
 
-			u32 flags = world_debug_texture_flag_none;
-			flags |= command.depth == debug_draw_depth_e::depth_tested ? world_debug_texture_flag_depth_tested : 0;
-			flags |= command.is_linear_sample ? world_debug_texture_flag_linear_sample : 0;
+			u32 flags = static_cast<u32>(world_debug_texture_flags_e::none);
+			flags |= command.depth == debug_draw_depth_e::depth_tested ? static_cast<u32>(world_debug_texture_flags_e::depth_tested) : 0;
+			flags |= command.is_linear_sample ? static_cast<u32>(world_debug_texture_flags_e::linear_sample) : 0;
 
 			snapshot.textures.push_back({
 				.color		   = command.color,
@@ -880,10 +882,10 @@ namespace sfg
 
 			_text_canvas->add_text(text, command.text_length, offset, paint, state, 0, true);
 
-			const u32			  vertex_count = static_cast<u32>(_text_canvas->get_vertices().size) - vertex_start;
-			const u32			  index_count  = static_cast<u32>(_text_canvas->get_indices().size) - index_start;
-			const primitive_index base_vertex  = static_cast<primitive_index>(snapshot.text_vertices.size());
-			const f32			  mode		   = command.is_screen ? 0.0f : command.depth == debug_draw_depth_e::depth_tested ? 1.0f : 2.0f;
+			const u32				vertex_count = static_cast<u32>(_text_canvas->get_vertices().size) - vertex_start;
+			const u32				index_count	 = static_cast<u32>(_text_canvas->get_indices().size) - index_start;
+			const primitive_index_t base_vertex	 = static_cast<primitive_index_t>(snapshot.text_vertices.size());
+			const f32				mode		 = command.is_screen ? 0.0f : command.depth == debug_draw_depth_e::depth_tested ? 1.0f : 2.0f;
 
 			snapshot.text_vertices.resize(snapshot.text_vertices.size() + vertex_count);
 
@@ -903,7 +905,7 @@ namespace sfg
 			const size_t index_output_start = snapshot.text_indices.size() - index_count;
 
 			for (u32 i = 0; i < index_count; ++i)
-				snapshot.text_indices[index_output_start + i] = base_vertex + static_cast<primitive_index>(_text_canvas->get_indices().data[index_start + i]);
+				snapshot.text_indices[index_output_start + i] = base_vertex + static_cast<primitive_index_t>(_text_canvas->get_indices().data[index_start + i]);
 		}
 
 		_text_canvas->frame_end();

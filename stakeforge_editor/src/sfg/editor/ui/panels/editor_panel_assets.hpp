@@ -64,7 +64,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent) override;
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent) override;
 		void uninit() override;
 		void serialize(nlohmann::json& j) const override;
 		void deserialize(const nlohmann::json& j) override;
@@ -209,7 +209,7 @@ namespace sfg
 		void clear_pending_import();
 
 		static void		   on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_guids, void* user_data);
-		static void		   on_body_pane_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt, void* user_data);
+		static void		   on_body_pane_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt, void* user_data);
 		static void		   on_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 		static void		   on_search_changed(void* user_data);
 		static void		   on_folder_favourites_only_pressed(bool toggled, void* user_data);

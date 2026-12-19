@@ -29,7 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_widget_thumbnail_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_thumbnail_config_t& config)
+	void editor_widget_thumbnail_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_thumbnail_config_t& config)
 	{
 		_ui		   = &ui;
 		_thumbnail = config.thumbnail;
@@ -39,7 +39,7 @@ namespace sfg
 		_root = ui.allocate_widget();
 		ui.set_widget_debug_name(_root, "thumbnail");
 		tree.attach(parent, _root);
-		tree.draw_order(_root) = tree.draw_order_const(parent) + 1;
+		tree.draw_order(_root) = tree.draw_order(parent) + 1;
 
 		ui::layout_in_t& root_in = tree.in(_root);
 		root_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
@@ -116,7 +116,7 @@ namespace sfg
 		_ui->get_paint().set_disabled_color(_root, theme.color_text_disabled);
 	}
 
-	void editor_widget_thumbnail_t::on_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_widget_thumbnail_t::on_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_widget_thumbnail_t& thumbnail = *static_cast<editor_widget_thumbnail_t*>(user_data);
 		const u64				   tick		 = editor_app_t::get().get_tick_count();

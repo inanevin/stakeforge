@@ -41,7 +41,7 @@ namespace sfg
 #define SHADOW_DISTRIBUTION_INPUT 3
 #define SHADOW_MANUAL_INPUT_START 4
 
-	void editor_widget_directional_shadows_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context)
+	void editor_widget_directional_shadows_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context)
 	{
 		_ui		   = &ui;
 		_callbacks = context.callbacks;
@@ -194,9 +194,9 @@ namespace sfg
 										.is_slider	= true,
 									},
 								.callbacks	= callbacks,
-								.increment	= field->ui_definition.clamp_granularity,
-								.min_value	= manual ? 0.0f : field->ui_definition.min_clamp,
-								.max_value	= manual ? 1.0f : field->ui_definition.max_clamp,
+								.increment	= field->clamp_granularity,
+								.min_value	= manual ? 0.0f : field->min_clamp,
+								.max_value	= manual ? 1.0f : field->max_clamp,
 								.is_integer = field->value_type == reflected_value_type_e::u8,
 								.is_clamped = true,
 							});

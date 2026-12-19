@@ -42,7 +42,7 @@ namespace sfg
 
 	bool plugin_compiler_t::run_visual_studio(const char* solution_path, const string_t& arguments, string_t& diagnostics)
 	{
-		const string_t executable = process::get_executable_path();
+		const string_t executable = process_t::get_executable_path();
 
 		if (executable.empty())
 			return false;
@@ -89,11 +89,11 @@ namespace sfg
 
 		const string_t command = "\"" + host + "\" -NoLogo -NoProfile -NonInteractive -STA -ExecutionPolicy Bypass -File \"" + script + "\" -SolutionPath \"" + absolute_solution + "\" " + arguments;
 
-		process_execute_result_t execution = process::execute(command.c_str());
+		process_execute_result_t execution = process_t::execute(command.c_str());
 		diagnostics						   = std::move(execution.output);
 		const string_t log_path			   = file_system_t::get_directory_of_file(absolute_solution.c_str()) + "visual_studio.log";
 
-		if (!serializer_t::write_to_file(diagnostics, log_path.c_str()))
+		if (!serializer_t::write_to_file(log_path.c_str(), diagnostics))
 			SFG_ERR("could not save Visual Studio diagnostics to {0}", log_path);
 
 		if (!execution.started || execution.exit_code != 0)
@@ -163,7 +163,7 @@ namespace sfg
 	plugin_compile_result_t plugin_compiler_t::compile(const char* build_directory, const char* output_game_dll, const char* configuration)
 	{
 		plugin_compile_result_t result	   = {};
-		const string_t			executable = process::get_executable_path();
+		const string_t			executable = process_t::get_executable_path();
 
 		if (executable.empty())
 			return result;
@@ -172,7 +172,7 @@ namespace sfg
 
 		const string_t			 cmake	   = file_system_t::get_directory_of_file(executable.c_str()) + "assets/stakeforge_sdk/tools/cmake/bin/cmake.exe";
 		const string_t			 command   = "\"" + cmake + "\" --build \"" + build_directory + "\" --config " + configuration + " --target \"" + target + "\"";
-		process_execute_result_t execution = process::execute(command.c_str());
+		process_execute_result_t execution = process_t::execute(command.c_str());
 		result.exit_code				   = execution.exit_code;
 		result.diagnostics				   = std::move(execution.output);
 		result.success					   = execution.started && execution.exit_code == 0;
@@ -196,7 +196,7 @@ namespace sfg
 
 		const string_t log_path = string_t(build_directory) + "build.log";
 
-		if (!serializer_t::write_to_file(command + "\n\n" + result.diagnostics, log_path.c_str()))
+		if (!serializer_t::write_to_file(log_path.c_str(), command + "\n\n" + result.diagnostics))
 			SFG_ERR("could not write plugin build diagnostics to {0}", log_path);
 
 		if (!result.success)

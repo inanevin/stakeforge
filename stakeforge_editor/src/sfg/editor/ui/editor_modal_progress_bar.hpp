@@ -39,7 +39,7 @@ namespace sfg
 		editor_modal_progress_bar_t(editor_modal_progress_bar_t&&) noexcept			   = default;
 		editor_modal_progress_bar_t& operator=(editor_modal_progress_bar_t&&) noexcept = default;
 
-		void						init(ui::ui_context& ui, ui::widget_id_t parent);
+		void						init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void						uninit();
 		void						set_progress(f32 progress);
 		editor_modal_content_desc_t get_content_desc();
@@ -50,17 +50,17 @@ namespace sfg
 		}
 
 	private:
-		static void init_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
+		static void init_content(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
 		static void uninit_content(void* user_data);
 
 	private:
 		editor_widget_progress_bar_t _bar	  = {};
 		editor_widget_spinner_t		 _spinner = {};
 
-		ui::ui_context* _ui				= nullptr;
-		ui::widget_id_t _root			= NULL_WIDGET;
-		ui::widget_id_t _spinner_row	= NULL_WIDGET;
-		ui::widget_id_t _spinner_holder = NULL_WIDGET;
-		f32				_progress		= 0.0f;
+		ui::ui_context_t* _ui			  = nullptr;
+		ui::widget_id_t	  _root			  = NULL_WIDGET;
+		ui::widget_id_t	  _spinner_row	  = NULL_WIDGET;
+		ui::widget_id_t	  _spinner_holder = NULL_WIDGET;
+		f32				  _progress		  = 0.0f;
 	};
 }

@@ -35,9 +35,11 @@ namespace sfg
 	/// <summary>
 	/// Cooks an authored <see cref="data_table_def_t"/> into a sorted binary lookup table and string blob.
 	/// </summary>
-	class SFG_API data_table_cooker final
+	class SFG_API data_table_cooker_t final
 	{
 	public:
+		data_table_cooker_t() = delete;
+
 		/// <summary>Cooks <paramref name="def"/> into <paramref name="out_header"/> and binary payload <paramref name="stream"/>.</summary>
 		static bool cook_from_def(const data_table_def_t& def, resource_header_t& out_header, ostream_t& stream);
 	};

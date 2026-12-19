@@ -32,9 +32,8 @@ namespace sfg
 	/// Fixed-capacity contiguous string pool with a coalescing free list.
 	/// Each allocation is preceded internally by a 4-byte size header and is guaranteed null-terminated.
 	/// </summary>
-	class SFG_API text_allocator_t
+	class SFG_API text_allocator_t final
 	{
-
 	private:
 		struct allocation_t
 		{
@@ -43,7 +42,12 @@ namespace sfg
 		};
 
 	public:
-		text_allocator_t() : _head(0) {};
+		text_allocator_t()									 = default;
+		~text_allocator_t()									 = default;
+		text_allocator_t(const text_allocator_t&)			 = delete;
+		text_allocator_t& operator=(const text_allocator_t&) = delete;
+		text_allocator_t(text_allocator_t&&)				 = delete;
+		text_allocator_t& operator=(text_allocator_t&&)		 = delete;
 
 		// -----------------------------------------------------------------------------
 		// lifecycle

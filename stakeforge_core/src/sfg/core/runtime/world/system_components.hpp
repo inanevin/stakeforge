@@ -47,7 +47,7 @@ namespace sfg
 {
 	namespace ui
 	{
-		class ui_context;
+		class ui_context_t;
 	}
 
 	struct world_canvas_events_t;
@@ -203,7 +203,7 @@ namespace sfg
 		resource_handle_t animation_library	   = NULL_RESOURCE_HANDLE;
 		chunk_handle32_t  bone_alloc		   = {};
 		chunk_handle32_t  decompose_alloc	   = {};
-		pool_handle32	  lib_alloc			   = {};
+		pool_handle32_t	  lib_alloc			   = {};
 		chunk_handle32_t  evaluation_order	   = {};
 		chunk_handle32_t  parent_indices	   = {};
 		u32				  joint_count		   = 0;
@@ -244,12 +244,12 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_audio_source_t);
 
-	/// <summary>[Engine Internal] Live <see cref="ui::ui_context"/> and event queue owned by <see cref="world_canvas_controller_t"/> for a UI canvas entity.</summary>
+	/// <summary>[Engine Internal] Live <see cref="ui::ui_context_t"/> and event queue owned by <see cref="world_canvas_controller_t"/> for a UI canvas entity.</summary>
 	struct component_system_canvas_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_canvas";
 
-		ui::ui_context*		   context		  = nullptr;
+		ui::ui_context_t*	   context		  = nullptr;
 		world_canvas_events_t* events		  = nullptr;
 		component_canvas_t	   config		  = {};
 		resource_handle_t	   spawned_widget = NULL_RESOURCE_HANDLE;
@@ -279,9 +279,9 @@ namespace sfg
 		u32					   body_id					 = UINT32_MAX;
 		entity_id_t			   single_sub_entity		 = NULL_ENTITY_ID;
 		u8					   motion_type				 = 0;
-		u8					   is_sensor				 = 0;
-		u8					   motion_quality_continuous = 0;
-		u8					   allow_sleep				 = 1;
+		bool				   is_sensor				 = false;
+		bool				   motion_quality_continuous = false;
+		bool				   allow_sleep				 = true;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_system_physics_t);

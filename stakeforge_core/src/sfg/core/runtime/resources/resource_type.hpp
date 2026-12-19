@@ -22,8 +22,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
+#include "core/common/sfg_exports.hpp"
 #include "core/common/size_definitions.hpp"
 #include "core/common/type_id.hpp"
+#include "core/vendor/nhlohmann/json_fwd.hpp"
 
 namespace sfg
 {
@@ -138,4 +140,10 @@ namespace sfg
 	}
 
 	SFG_DEFINE_TYPE_ID(resource_type_e);
+
+	/// <summary>[Engine Internal] Serializes <paramref name="value"/> to JSON.</summary>
+	SFG_API void to_json(nlohmann::json& j, resource_type_e value);
+
+	/// <summary>[Engine Internal] Deserializes <paramref name="value"/> from JSON.</summary>
+	SFG_API void from_json(const nlohmann::json& j, resource_type_e& value);
 }

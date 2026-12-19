@@ -37,9 +37,9 @@ namespace sfg
 	/// </summary>
 	struct primitive_static_def_t
 	{
-		vector_t<vertex_static_t> vertices		 = {};
-		vector_t<primitive_index> indices		 = {};
-		u32						  material_index = UINT32_MAX;
+		vector_t<vertex_static_t>	vertices	   = {};
+		vector_t<primitive_index_t> indices		   = {};
+		u32							material_index = UINT32_MAX;
 	};
 
 	/// <summary>
@@ -47,13 +47,13 @@ namespace sfg
 	/// </summary>
 	struct primitive_skinned_def_t
 	{
-		vector_t<vertex_skinned_t> vertices		  = {};
-		vector_t<primitive_index>  indices		  = {};
-		u32						   material_index = UINT32_MAX;
+		vector_t<vertex_skinned_t>	vertices	   = {};
+		vector_t<primitive_index_t> indices		   = {};
+		u32							material_index = UINT32_MAX;
 	};
 
 	/// <summary>
-	/// Authored CPU mesh definition consumed by <see cref="mesh_cooker"/> to produce a cooked GPU mesh resource.
+	/// Authored CPU mesh definition consumed by <see cref="mesh_cooker_t"/> to produce a cooked GPU mesh resource.
 	/// </summary>
 	struct mesh_def_t
 	{

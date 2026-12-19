@@ -30,8 +30,10 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma GCC diagnostic ignored "-Wunused-parameter"
 #endif
 
+#include "core/common/size_definitions.hpp"
 #include <array>
 #include <bit>
+#include <type_traits>
 
 namespace sfg
 {
@@ -40,20 +42,24 @@ namespace sfg
 		/// <summary>Reverses the byte order of arithmetic value <paramref name="val"/> in place.</summary>
 		template <typename T> static inline void swap_endian(T& val, typename std::enable_if<std::is_arithmetic<T>::value, std::nullptr_t>::type = nullptr)
 		{
-			union U {
-				T									val;
-				std::array<std::uint8_t, sizeof(T)> raw;
-			} src, dst;
-
-			src.val = val;
-
-			const size_t sz = src.raw.size();
-
-			for (size_t i = 0; i < sz; i++)
+			if constexpr (sizeof(T) == 1)
+				return;
+			else if constexpr (std::is_integral_v<T>)
+				val = std::byteswap(val);
+			else if constexpr (sizeof(T) == sizeof(u32))
+				val = std::bit_cast<T>(std::byteswap(std::bit_cast<u32>(val)));
+			else if constexpr (sizeof(T) == sizeof(u64))
+				val = std::bit_cast<T>(std::byteswap(std::bit_cast<u64>(val)));
+			else
 			{
-				dst.raw[i] = src.raw[sz - i - 1];
+				const auto				  src = std::bit_cast<std::array<u8, sizeof(T)>>(val);
+				std::array<u8, sizeof(T)> dst = {};
+
+				for (size_t i = 0; i < sizeof(T); ++i)
+					dst[i] = src[sizeof(T) - i - 1];
+
+				val = std::bit_cast<T>(dst);
 			}
-			val = dst.val;
 		}
 
 		/// <summary>Returns <c>true</c> on big-endian hosts (engine binary formats are little-endian).</summary>

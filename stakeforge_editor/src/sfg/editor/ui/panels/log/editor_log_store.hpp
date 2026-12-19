@@ -27,7 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	enum class log_level;
+	enum class log_level_e : u8;
 	enum class log_source_e : u8;
 
 	struct editor_log_record_t
@@ -36,7 +36,7 @@ namespace sfg
 		i64			 timestamp	= 0;
 		u64			 text_begin = 0;
 		u32			 text_size	= 0;
-		log_level	 level		= {};
+		log_level_e	 level		= {};
 		log_source_e source		= {};
 		bool		 truncated	= false;
 	};
@@ -123,8 +123,8 @@ namespace sfg
 			void reset();
 		};
 
-		static void on_log(log_source_e source, log_level level, const char* message, void* user_data);
-		static u32	get_category_index(log_level level);
+		static void on_log(log_source_e source, log_level_e level, const char* message, void* user_data);
+		static u32	get_category_index(log_level_e level);
 
 	private:
 		mutex_t	 _mutex							= {};

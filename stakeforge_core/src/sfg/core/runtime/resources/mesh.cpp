@@ -1,4 +1,24 @@
-// Copyright (c) 2025 Inan Evin
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+
+*/
 
 #include "core/runtime/resources/mesh.hpp"
 
@@ -46,13 +66,13 @@ namespace sfg
 			stream >> internals->local_bounds >> runtime->is_skinned >> runtime->primitive_count >> runtime->vertex_count >> runtime->index_count;
 			internals->local_bounds.update_half_extents();
 			runtime->vertex_stride		 = runtime->is_skinned ? sizeof(vertex_skinned_gpu_t) : sizeof(vertex_static_gpu_t);
-			runtime->index_stride		 = sizeof(primitive_index);
+			runtime->index_stride		 = sizeof(primitive_index_t);
 			runtime->vertex_data_size	 = runtime->vertex_count * runtime->vertex_stride;
 			runtime->index_data_size	 = runtime->index_count * runtime->index_stride;
 			const size_t primitive_bytes = sizeof(mesh_primitive_runtime_t) * runtime->primitive_count;
 			runtime->primitives			 = mem.allocate_bytes(primitive_bytes, alignof(mesh_primitive_runtime_t));
 			runtime->vertex_data		 = mem.allocate_bytes(runtime->vertex_data_size, alignof(vertex_static_gpu_t));
-			runtime->index_data			 = mem.allocate_bytes(runtime->index_data_size, alignof(primitive_index));
+			runtime->index_data			 = mem.allocate_bytes(runtime->index_data_size, alignof(primitive_index_t));
 
 			stream.read_to_raw(mem.get<u8>(runtime->primitives), primitive_bytes);
 			stream.read_to_raw(mem.get<u8>(runtime->vertex_data), runtime->vertex_data_size);

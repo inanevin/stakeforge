@@ -76,14 +76,16 @@ namespace sfg
 		return Cycles.QuadPart;
 	}
 
-	double time_t::get_delta_seconds(i64 fromCycles, i64 toCycles)
+	double time_t::get_delta_seconds(i64 from_cycles, i64 to_cycles)
 	{
-		return static_cast<double>(toCycles - fromCycles) * 1.0 / (static_cast<double>(s_frequency));
+		return static_cast<double>(to_cycles - from_cycles) * 1.0 / (static_cast<double>(s_frequency));
 	}
 
-	i64 time_t::get_delta_microseconds(i64 fromCycles, i64 toCycles)
+	i64 time_t::get_delta_microseconds(i64 from_cycles, i64 to_cycles)
 	{
-		return ((toCycles - fromCycles) * 1000000ll) / s_frequency;
+		const i64 delta_cycles = to_cycles - from_cycles;
+
+		return (delta_cycles / s_frequency) * 1000000ll + ((delta_cycles % s_frequency) * 1000000ll) / s_frequency;
 	}
 
 	void time_t::throttle(i64 microseconds)

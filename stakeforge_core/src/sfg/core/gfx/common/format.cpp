@@ -31,26 +31,60 @@ namespace sfg
 	{
 		switch (fmt)
 		{
+		case format_e::r8_sint:
+		case format_e::r8_uint:
 		case format_e::r8_unorm:
+		case format_e::r8_snorm:
 			return 1;
-		case format_e::r8g8b8a8_unorm:
-		case format_e::r8g8b8a8_srgb:
-			return 4;
+		case format_e::r8g8_sint:
+		case format_e::r8g8_uint:
+		case format_e::r8g8_unorm:
+		case format_e::r8g8_snorm:
+		case format_e::r16_sint:
+		case format_e::r16_uint:
+		case format_e::r16_unorm:
+		case format_e::r16_snorm:
+		case format_e::r16_sfloat:
 		case format_e::d16_unorm:
 			return 2;
-		case format_e::d32_sfloat:
-			return 4;
-		case format_e::r16g16b16a16_sfloat:
-			return 8;
-		case format_e::r10g0b10a2_unorm:
-			return 4;
-		case format_e::r8g8_unorm:
-			return 2;
+		case format_e::r8g8b8a8_sint:
+		case format_e::r8g8b8a8_uint:
+		case format_e::r8g8b8a8_unorm:
+		case format_e::r8g8b8a8_snorm:
+		case format_e::r8g8b8a8_srgb:
+		case format_e::b8g8r8a8_unorm:
+		case format_e::b8g8r8a8_srgb:
+		case format_e::r16g16_sint:
+		case format_e::r16g16_uint:
+		case format_e::r16g16_unorm:
+		case format_e::r16g16_snorm:
 		case format_e::r16g16_sfloat:
-			return 4;
+		case format_e::r32_sint:
 		case format_e::r32_uint:
+		case format_e::r32_sfloat:
+		case format_e::d32_sfloat:
+		case format_e::d24_unorm_s8_uint:
 		case format_e::r11g11b10_sfloat:
+		case format_e::r10g10b10a2_int:
+		case format_e::r10g10b10a2_unorm:
 			return 4;
+		case format_e::r16g16b16a16_sint:
+		case format_e::r16g16b16a16_uint:
+		case format_e::r16g16b16a16_unorm:
+		case format_e::r16g16b16a16_snorm:
+		case format_e::r16g16b16a16_sfloat:
+		case format_e::r32g32_sint:
+		case format_e::r32g32_uint:
+		case format_e::r32g32_sfloat:
+			return 8;
+		case format_e::r32g32b32_sfloat:
+		case format_e::r32g32b32_sint:
+		case format_e::r32g32b32_uint:
+			return 12;
+		case format_e::r32g32b32a32_sint:
+		case format_e::r32g32b32a32_uint:
+		case format_e::r32g32b32a32_sfloat:
+			return 16;
 		default:
 			break;
 		}
@@ -63,21 +97,67 @@ namespace sfg
 	{
 		switch (fmt)
 		{
+		case format_e::r8_sint:
+		case format_e::r8_uint:
 		case format_e::r8_unorm:
+		case format_e::r8_snorm:
+		case format_e::r16_sint:
+		case format_e::r16_uint:
+		case format_e::r16_unorm:
+		case format_e::r16_snorm:
+		case format_e::r16_sfloat:
+		case format_e::r32_sint:
+		case format_e::r32_uint:
+		case format_e::r32_sfloat:
+		case format_e::d32_sfloat:
+		case format_e::d16_unorm:
 			return 1;
-		case format_e::r8g8b8a8_unorm:
-		case format_e::r8g8b8a8_srgb:
-			return 4;
+		case format_e::r8g8_sint:
+		case format_e::r8g8_uint:
+		case format_e::r8g8_unorm:
+		case format_e::r8g8_snorm:
+		case format_e::r16g16_sint:
+		case format_e::r16g16_uint:
+		case format_e::r16g16_unorm:
+		case format_e::r16g16_snorm:
 		case format_e::r16g16_sfloat:
+		case format_e::r32g32_sint:
+		case format_e::r32g32_uint:
+		case format_e::r32g32_sfloat:
+		case format_e::d24_unorm_s8_uint:
 			return 2;
-		case format_e::r16g16b16a16_sfloat:
-			return 4;
+		case format_e::r32g32b32_sfloat:
+		case format_e::r32g32b32_sint:
+		case format_e::r32g32b32_uint:
 		case format_e::r11g11b10_sfloat:
 		case format_e::bc6h_block_ufloat:
 			return 3;
+		case format_e::r8g8b8a8_sint:
+		case format_e::r8g8b8a8_uint:
+		case format_e::r8g8b8a8_unorm:
+		case format_e::r8g8b8a8_snorm:
+		case format_e::r8g8b8a8_srgb:
+		case format_e::b8g8r8a8_unorm:
+		case format_e::b8g8r8a8_srgb:
+		case format_e::r16g16b16a16_sint:
+		case format_e::r16g16b16a16_uint:
+		case format_e::r16g16b16a16_unorm:
+		case format_e::r16g16b16a16_snorm:
+		case format_e::r16g16b16a16_sfloat:
+		case format_e::r32g32b32a32_sint:
+		case format_e::r32g32b32a32_uint:
+		case format_e::r32g32b32a32_sfloat:
+		case format_e::r10g10b10a2_int:
+		case format_e::r10g10b10a2_unorm:
+		case format_e::bc3_block_srgb:
+		case format_e::bc3_block_unorm:
+		case format_e::bc7_block_srgb:
+		case format_e::bc7_block_unorm:
+			return 4;
 		default:
 			break;
 		}
+
 		SFG_ASSERT(false);
 		return 0;
 	}
@@ -151,7 +231,7 @@ namespace sfg
 					{.name = "undefined", .display_name = "Undefined"},
 					{.name = "r8_sint", .display_name = "R8 SInt"},
 					{.name = "r8_uint", .display_name = "R8 UInt"},
-					{.name = "r8", .display_name = "R8 UNorm"},
+					{.name = "r8_unorm", .display_name = "R8 UNorm"},
 					{.name = "r8_snorm", .display_name = "R8 SNorm"},
 					{.name = "r8g8_sint", .display_name = "R8G8 SInt"},
 					{.name = "r8g8_uint", .display_name = "R8G8 UInt"},
@@ -195,8 +275,8 @@ namespace sfg
 					{.name = "d24_unorm_s8_uint", .display_name = "D24 UNorm S8 UInt"},
 					{.name = "d16_unorm", .display_name = "D16 UNorm"},
 					{.name = "r11g11b10_sfloat", .display_name = "R11G11B10 SFloat"},
-					{.name = "r10g0b10a2_int", .display_name = "R10G0B10A2 Int"},
-					{.name = "r10g0b10a2_unorm", .display_name = "R10G10B10A2 UNorm"},
+					{.name = "r10g10b10a2_int", .display_name = "R10G10B10A2 Int"},
+					{.name = "r10g10b10a2_unorm", .display_name = "R10G10B10A2 UNorm"},
 					{.name = "bc3_block_srgb", .display_name = "BC3 Block SRGB"},
 					{.name = "bc3_block_unorm", .display_name = "BC3 Block UNorm"},
 					{.name = "bc7_block_srgb", .display_name = "BC7 Block SRGB"},

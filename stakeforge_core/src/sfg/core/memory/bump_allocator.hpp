@@ -86,25 +86,24 @@ namespace sfg
 		}
 
 		/// <summary>
-		/// Copies one or more trivially copyable values sequentially at the current head without alignment padding.
+		/// Allocates aligned storage and copies one or more trivially copyable values sequentially into the buffer.
+		/// Returns <c>nullptr</c> if alignment padding exceeds remaining space.
 		/// </summary>
-		template <typename T, typename... Args> T* emplace_aux(T firstValue, Args&&... remainingValues)
+		template <typename T, typename... Args> T* emplace_aux(T first_value, Args&&... remaining_values)
 		{
 			static_assert(std::is_trivially_copyable_v<T>, "bump_allocator_t::emplace_aux only supports trivially copyable types");
+			static_assert(std::is_trivially_destructible_v<T>, "bump_allocator_t::emplace_aux only supports trivially destructible types");
 
-			u8* initial_head = (u8*)_raw + _head;
+			constexpr size_t count = 1 + sizeof...(Args);
+			T*				 dst   = allocate<T>(count);
 
-			u8* current_head = initial_head;
-			SFG_MEMCPY(current_head, &firstValue, sizeof(T));
-			_head += sizeof(T);
-			SFG_ASSERT(_head < _size);
+			if (dst == nullptr)
+				return nullptr;
 
-			if constexpr (sizeof...(remainingValues) > 0)
-			{
-				emplace_aux<T>(remainingValues...);
-			}
+			const T values[count] = {first_value, static_cast<T>(std::forward<Args>(remaining_values))...};
+			SFG_MEMCPY(dst, values, sizeof(values));
 
-			return reinterpret_cast<T*>(initial_head);
+			return dst;
 		}
 
 		/// <summary>Returns total backing buffer capacity in bytes.</summary>

@@ -34,7 +34,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
-	class ui_context;
+	class ui_context_t;
 	enum class mouse_button_e : u8;
 }
 
@@ -61,9 +61,9 @@ namespace sfg
 		editor_notification_widget_t(const editor_notification_widget_t&)			 = delete;
 		editor_notification_widget_t& operator=(const editor_notification_widget_t&) = delete;
 
-		virtual void			init(ui::ui_context& ui, ui::widget_id_t parent, editor_notification_handle_t handle) = 0;
-		virtual void			uninit()																			  = 0;
-		virtual ui::widget_id_t get_root() const																	  = 0;
+		virtual void			init(ui::ui_context_t& ui, ui::widget_id_t parent, editor_notification_handle_t handle) = 0;
+		virtual void			uninit()																				= 0;
+		virtual ui::widget_id_t get_root() const																		= 0;
 		virtual void			tick(f32 dt_seconds)
 		{
 			(void)dt_seconds;
@@ -89,7 +89,7 @@ namespace sfg
 		explicit editor_notification_log_widget_t(const editor_notification_log_desc_t& desc);
 		~editor_notification_log_widget_t() override = default;
 
-		void			init(ui::ui_context& ui, ui::widget_id_t parent, editor_notification_handle_t handle) override;
+		void			init(ui::ui_context_t& ui, ui::widget_id_t parent, editor_notification_handle_t handle) override;
 		void			uninit() override;
 		ui::widget_id_t get_root() const override;
 
@@ -105,7 +105,7 @@ namespace sfg
 		editor_widget_button_t		   _action_button			  = {};
 		editor_notification_action_fn  _on_action				  = nullptr;
 		void*						   _action_user_data		  = nullptr;
-		ui::ui_context*				   _ui						  = nullptr;
+		ui::ui_context_t*			   _ui						  = nullptr;
 		editor_notification_handle_t   _handle					  = {};
 		ui::widget_id_t				   _root					  = NULL_WIDGET;
 		ui::widget_id_t				   _label					  = NULL_WIDGET;
@@ -135,7 +135,7 @@ namespace sfg
 		explicit editor_notification_work_widget_t(const editor_notification_work_desc_t& desc);
 		~editor_notification_work_widget_t() override = default;
 
-		void			init(ui::ui_context& ui, ui::widget_id_t parent, editor_notification_handle_t handle) override;
+		void			init(ui::ui_context_t& ui, ui::widget_id_t parent, editor_notification_handle_t handle) override;
 		void			uninit() override;
 		ui::widget_id_t get_root() const override;
 
@@ -153,7 +153,7 @@ namespace sfg
 		editor_widget_progress_bar_t _progress_bar			   = {};
 		vec4f_t						 _spinner_outer			   = {};
 		vec4f_t						 _spinner_inner			   = {};
-		ui::ui_context*				 _ui					   = nullptr;
+		ui::ui_context_t*			 _ui					   = nullptr;
 		editor_notification_handle_t _handle				   = {};
 		ui::widget_id_t				 _root					   = NULL_WIDGET;
 		ui::widget_id_t				 _label					   = NULL_WIDGET;

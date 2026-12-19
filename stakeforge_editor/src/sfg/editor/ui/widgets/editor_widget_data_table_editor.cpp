@@ -72,7 +72,7 @@ namespace sfg
 			{.text = "Resource", .value = static_cast<u64>(data_table_value_type_e::resource)},
 		};
 
-		ui::widget_id_t add_column_divider(ui::ui_context& ui, ui::widget_id_t parent)
+		ui::widget_id_t add_column_divider(ui::ui_context_t& ui, ui::widget_id_t parent)
 		{
 			ui::layout_tree_t&	  tree	= ui.get_tree();
 			const editor_theme_t& theme = editor_theme_t::get();
@@ -95,7 +95,7 @@ namespace sfg
 			return divider;
 		}
 
-		ui::widget_id_t add_header_cell(ui::ui_context& ui, ui::widget_id_t parent, const char* label, ui::axis_mode_e mode_x, f32 size_x, f32 pad_x)
+		ui::widget_id_t add_header_cell(ui::ui_context_t& ui, ui::widget_id_t parent, const char* label, ui::axis_mode_e mode_x, f32 size_x, f32 pad_x)
 		{
 			ui::layout_tree_t&	  tree	= ui.get_tree();
 			const editor_theme_t& theme = editor_theme_t::get();
@@ -118,7 +118,7 @@ namespace sfg
 			const ui::widget_id_t text = ui.allocate_widget();
 			ui.set_widget_debug_name(text, "data_table_header_label");
 			tree.attach(cell, text);
-			tree.draw_order(text) = tree.draw_order_const(parent) + 1;
+			tree.draw_order(text) = tree.draw_order(parent) + 1;
 
 			ui::layout_in_t& text_in = tree.in(text);
 			text_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
@@ -142,7 +142,7 @@ namespace sfg
 		}
 	}
 
-	void editor_widget_data_table_editor_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_widget_data_table_editor_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		_ui = &ui;
 
@@ -290,7 +290,7 @@ namespace sfg
 		entries_in.child_spacing	= 0.0f;
 	}
 
-	void editor_widget_data_table_editor_t::init_table_header(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_widget_data_table_editor_t::init_table_header(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		const editor_theme_t& theme = editor_theme_t::get();
@@ -995,7 +995,7 @@ namespace sfg
 		return true;
 	}
 
-	void editor_widget_data_table_editor_t::on_pre_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_widget_data_table_editor_t::on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_widget_data_table_editor_t& editor = *static_cast<editor_widget_data_table_editor_t*>(user_data);
 

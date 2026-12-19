@@ -32,12 +32,12 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void log_t::log_impl(log_source_e source, log_level level, const char* msg)
+	void log_t::log_impl(log_source_e source, log_level_e level, const char* msg)
 	{
 		log_impl(source, level, nullptr, msg);
 	}
 
-	void log_t::log_impl(log_source_e source, log_level level, const char* func, const char* msg)
+	void log_t::log_impl(log_source_e source, log_level_e level, const char* func, const char* msg)
 	{
 		LOCK_GUARD(_mtx);
 
@@ -53,33 +53,32 @@ namespace sfg
 		DWORD  console_mode = 0;
 		int	   color_t		= 15;
 
-		if (level == log_level::trace)
+		if (level == log_level_e::trace)
 			color_t = 3;
-		else if (level == log_level::info)
+		else if (level == log_level_e::info)
 			color_t = 15;
-		else if ((level == log_level::warning))
+		else if (level == log_level_e::warning)
 			color_t = 6;
-		else if (level == log_level::error)
+		else if (level == log_level_e::error)
 			color_t = 4;
-		else if (level == log_level::progress)
+		else if (level == log_level_e::progress)
 			color_t = 8;
 
 		hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
+
 		if (hConsole != INVALID_HANDLE_VALUE && GetConsoleMode(hConsole, &console_mode))
 		{
 			SetConsoleTextAttribute(hConsole, color_t);
 			WriteConsoleA(hConsole, msg_str.c_str(), static_cast<DWORD>(strlen(msg_str.c_str())), NULL, NULL);
 		}
 		else
-		{
 			std::cout << msg_str.c_str();
-		}
 #else
 		std::cout << msg_str.c_str();
 #endif
 	}
 
-	void log_t::add_listener(unsigned int id, callback_function f, void* user_data)
+	void log_t::add_listener(u32 id, callback_function f, void* user_data)
 	{
 		LOCK_GUARD(_mtx);
 
@@ -90,30 +89,10 @@ namespace sfg
 		});
 	}
 
-	void log_t::remove_listener(unsigned int id)
+	void log_t::remove_listener(u32 id)
 	{
 		LOCK_GUARD(_mtx);
 
 		std::erase_if(_listeners, [id](const listener_t& l) -> bool { return l.id == id; });
 	}
-
-	const char* log_t::get_level(log_level level)
-	{
-		switch (level)
-		{
-		case log_level::error:
-			return "Error";
-		case log_level::info:
-			return "Info";
-		case log_level::trace:
-			return "Trace";
-		case log_level::warning:
-			return "Warn";
-		case log_level::progress:
-			return "Progress";
-		default:
-			return "";
-		}
-	}
-
 }

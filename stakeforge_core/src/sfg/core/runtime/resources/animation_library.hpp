@@ -109,6 +109,8 @@ namespace sfg
 	class SFG_API animation_library_loader_t final
 	{
 	public:
+		animation_library_loader_t() = delete;
+
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('A', 'L', 'I', 'B');
 		static constexpr u32 WIRE_VERSION = 0;
 

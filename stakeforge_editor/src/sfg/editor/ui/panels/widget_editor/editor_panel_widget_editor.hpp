@@ -102,7 +102,7 @@ namespace sfg
 
 		void serialize(nlohmann::json& j) const override;
 		void deserialize(const nlohmann::json& j) override;
-		void init(ui::ui_context& ui, ui::widget_id_t parent) override;
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent) override;
 		void uninit() override;
 
 		// -----------------------------------------------------------------------------
@@ -163,9 +163,9 @@ namespace sfg
 			u8							  row	= 0;
 		};
 
-		void init_hierarchy_pane(ui::ui_context& ui);
-		void init_stage_pane(ui::ui_context& ui);
-		void init_inspector_pane(ui::ui_context& ui);
+		void init_hierarchy_pane(ui::ui_context_t& ui);
+		void init_stage_pane(ui::ui_context_t& ui);
+		void init_inspector_pane(ui::ui_context_t& ui);
 		void apply_pane_splits();
 
 		void			sync_required_resources();
@@ -230,7 +230,7 @@ namespace sfg
 		void clear_inspector();
 		void apply_anchor_preset(u8 col, u8 row, bool snap_position);
 
-		static void on_panel_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_panel_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void on_split_border_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
 		static void on_assets_action(editor_asset_manager_t& manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data);
 
@@ -300,7 +300,7 @@ namespace sfg
 		vector_t<anchor_cell_context_t*>	 _inspector_anchor_cells = {};
 		vector_t<ui::widget_id_t>			 _inspector_misc_widgets = {};
 
-		ui::ui_context		   _preview_ui		   = {};
+		ui::ui_context_t	   _preview_ui		   = {};
 		editor_split_border_t  _left_split_border  = {};
 		editor_split_border_t  _right_split_border = {};
 		editor_scrollbar_t	   _left_scrollbar	   = {};

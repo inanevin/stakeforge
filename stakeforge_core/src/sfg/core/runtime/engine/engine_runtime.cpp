@@ -1,4 +1,24 @@
-// Copyright (c) 2025 Inan Evin
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+
+*/
 
 #include "core/runtime/engine/engine_runtime.hpp"
 #include "core/runtime/engine/engine_runtime_config.hpp"
@@ -24,35 +44,15 @@ namespace sfg
 		return s_instance;
 	}
 
-	void engine_runtime_t::init_globals()
-	{
-		init_globals(engine_global_config_t{});
-	}
-
-	void engine_runtime_t::init_globals(size_t resource_manager_memory)
-	{
-		init_globals(_resource_file_system, resource_manager_memory);
-	}
-
-	void engine_runtime_t::init_globals(resource_file_system_t& resource_file_system, size_t resource_manager_memory)
-	{
-		init_globals(resource_file_system, {.resource_manager = {.memory_page_size_bytes = resource_manager_memory}});
-	}
-
 	void engine_runtime_t::init_globals(const engine_global_config_t& config)
-	{
-		init_globals(_resource_file_system, config);
-	}
-
-	void engine_runtime_t::init_globals(resource_file_system_t& resource_file_system, const engine_global_config_t& config)
 	{
 		_audio_config					   = config.audio;
 		g_engine_thread_ids.main_thread_id = SFG_THIS_THREAD_ID();
 		physics_runtime_t::init();
 		time_t::init();
-		process::init();
+		process_t::init();
 		freetype_runtime_t::init();
-		resource_manager_t::get().init(resource_file_system, config.resource_manager);
+		resource_manager_t::get().init(_resource_file_system, config.resource_manager);
 	}
 
 	void engine_runtime_t::uninit_globals()
@@ -61,17 +61,13 @@ namespace sfg
 		freetype_runtime_t::uninit();
 		physics_runtime_t::uninit();
 		time_t::uninit();
-		process::uninit();
-	}
-
-	bool engine_runtime_t::init_backend()
-	{
-		return init_backend(engine_backend_config_t{});
+		process_t::uninit();
+		g_engine_thread_ids.main_thread_id = 0;
 	}
 
 	bool engine_runtime_t::init_backend(const engine_backend_config_t& config)
 	{
-		if (!gfx_backend::get().init(config.gfx))
+		if (!gfx_backend_t::get().init(config.gfx))
 			return false;
 
 		render_globals_t::s_global_bind_layout		   = gfx_util_t::create_bind_layout_global(false);
@@ -82,17 +78,16 @@ namespace sfg
 		return true;
 	}
 
-	bool engine_runtime_t::init_backend(const ui::glyph_atlas_config_t& glyph_atlas_config)
-	{
-		return init_backend(engine_backend_config_t{.glyph_atlas = glyph_atlas_config});
-	}
-
 	void engine_runtime_t::uninit_backend()
 	{
-		resource_manager_t::get().uninit_atlases();
+		resource_manager_t& rm = resource_manager_t::get();
+		rm.flush();
+		rm.unload_all();
+		rm.uninit_atlases();
+
 		render_resources_t::get().uninit();
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		backend.destroy_bind_layout(render_globals_t::s_global_bind_layout);
 		render_globals_t::s_global_bind_layout = {};
@@ -100,7 +95,6 @@ namespace sfg
 		render_globals_t::s_global_compute_bind_layout = {};
 
 		backend.uninit();
-		g_engine_thread_ids.main_thread_id = 0;
 	}
 
 	bool engine_runtime_t::init()

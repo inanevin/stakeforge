@@ -45,10 +45,10 @@ namespace sfg
 	/// <summary>Rasterization viewport bounds in pixels and normalized depth range.</summary>
 	struct viewport_t
 	{
-		vec2f_t	  pos	   = vec2f_t::zero;
-		vec2u16_t size	   = vec2u16_t::zero;
-		f32		  minDepth = 0.0f;
-		f32		  maxDepth = 1.0f;
+		vec2f_t	  pos		= vec2f_t::zero;
+		vec2u16_t size		= vec2u16_t::zero;
+		f32		  min_depth = 0.0f;
+		f32		  max_depth = 1.0f;
 	};
 
 	/// <summary>Pixel-space scissor clipping rectangle.</summary>
@@ -59,7 +59,7 @@ namespace sfg
 	};
 
 	/// <summary>Selects the GPU command queue and command buffer family.</summary>
-	enum class command_type : u8
+	enum class command_type_e : u8
 	{
 		graphics,
 		transfer,
@@ -67,7 +67,7 @@ namespace sfg
 	};
 
 	/// <summary>Bitflags describing GPU buffer usage, memory residency, and access capabilities.</summary>
-	enum resource_flags
+	enum resource_flags_e : u16
 	{
 		rf_vertex_buffer   = 1 << 0,
 		rf_index_buffer	   = 1 << 1,
@@ -81,7 +81,7 @@ namespace sfg
 	};
 
 	/// <summary>Bitflags controlling swapchain presentation mode and synchronization.</summary>
-	enum swapchain_flags
+	enum swapchain_flags_e : u8
 	{
 		sf_is_full_screen		= 1 << 0,
 		sf_vsync_every_v_blank	= 1 << 1,
@@ -102,7 +102,7 @@ namespace sfg
 	};
 
 	/// <summary>Bitflags describing bind layout parameter kinds and descriptor-table options.</summary>
-	enum binding_flags
+	enum binding_flags_e : u8
 	{
 		bf_ubo		 = 1 << 0,
 		bf_ssbo		 = 1 << 1,
@@ -115,7 +115,7 @@ namespace sfg
 	};
 
 	/// <summary>Bitflags describing texture dimensionality, allowed views, transfer usage, and layout hints.</summary>
-	enum texture_flags
+	enum texture_flags_e : u16
 	{
 		tf_render_target			= 1 << 0,
 		tf_depth_texture			= 1 << 1,
@@ -144,7 +144,7 @@ namespace sfg
 		linear,
 	};
 
-	/// <summary>Static border color used when a sampler's <see cref="address_mode"/> is <c>border</c>.</summary>
+	/// <summary>Static border color used when a sampler's <see cref="address_mode_e"/> is <c>border</c>.</summary>
 	enum class sampler_border_e : u8
 	{
 		transparent,
@@ -152,7 +152,7 @@ namespace sfg
 	};
 
 	/// <summary>Texture coordinate wrapping behavior outside the [0, 1] UV range.</summary>
-	enum class address_mode : u8
+	enum class address_mode_e : u8
 	{
 		repeat,
 		border,
@@ -164,23 +164,23 @@ namespace sfg
 	/// <summary>Parameters for creating a presentation swapchain bound to a native OS window.</summary>
 	struct swapchain_desc_t
 	{
-		void*	  window_t	= nullptr;
+		void*	  window	= nullptr;
 		void*	  os_handle = nullptr;
 		f32		  scaling	= 1.0f;
 		format_e  format	= format_e::undefined;
 		vec2u16_t pos		= vec2u16_t::zero;
 		vec2u16_t size		= vec2u16_t::zero;
-		/// <summary>Bitmask of <see cref="swapchain_flags"/>.</summary>
+		/// <summary>Bitmask of <see cref="swapchain_flags_e"/>.</summary>
 		bitmask_t<u8> flags = 0;
 	};
 
 	/// <summary>Parameters for resizing or reconfiguring an existing swapchain.</summary>
 	struct swapchain_recreate_desc_t
 	{
-		vec2u16_t	 size		 = vec2u16_t::zero;
-		gfx_handle_t swapchain_t = {};
-		f32			 scaling	 = 1.0f;
-		/// <summary>Bitmask of <see cref="swapchain_flags"/>.</summary>
+		vec2u16_t	 size	   = vec2u16_t::zero;
+		gfx_handle_t swapchain = {};
+		f32			 scaling   = 1.0f;
+		/// <summary>Bitmask of <see cref="swapchain_flags_e"/>.</summary>
 		bitmask_t<u8> flags = 0;
 	};
 
@@ -208,7 +208,7 @@ namespace sfg
 	};
 
 	/// <summary>Kind of GPU descriptor view to create for a texture subresource range.</summary>
-	enum class view_type : u8
+	enum class view_type_e : u8
 	{
 		sampled,
 		render_target,
@@ -219,12 +219,12 @@ namespace sfg
 	/// <summary>Describes a single descriptor view (SRV, RTV, DSV, or UAV) attached to a <see cref="texture_desc_t"/>.</summary>
 	struct view_desc_t
 	{
-		view_type type			 = view_type::sampled;
-		u8		  base_arr_level = 0;
-		u8		  level_count	 = 1;
-		u8		  base_mip_level = 0;
-		u8		  mip_count		 = 1;
-		u8		  is_cubemap	 = 0;
+		view_type_e type		   = view_type_e::sampled;
+		u8			base_arr_level = 0;
+		u8			level_count	   = 1;
+		u8			base_mip_level = 0;
+		u8			mip_count	   = 1;
+		u8			is_cubemap	   = 0;
 		/// <summary>Non-zero creates a read-only depth-stencil view (valid when <see cref="type"/> is <c>depth_stencil</c>).</summary>
 		u8 read_only = 0;
 	};
@@ -271,14 +271,14 @@ namespace sfg
 		f32				 min_lod					= 0.0f;
 		f32				 max_lod					= 1.0f;
 		f32				 lod_bias					= 0.0f;
-		address_mode	 address_u					= address_mode::clamp;
-		address_mode	 address_v					= address_mode::clamp;
-		address_mode	 address_w					= address_mode::clamp;
+		address_mode_e	 address_u					= address_mode_e::clamp;
+		address_mode_e	 address_v					= address_mode_e::clamp;
+		address_mode_e	 address_w					= address_mode_e::clamp;
 		sampler_filter_e min_filter					= sampler_filter_e::anisotropic;
 		sampler_filter_e mag_filter					= sampler_filter_e::anisotropic;
 		sampler_filter_e mip_filter					= sampler_filter_e::linear;
 		sampler_border_e border						= sampler_border_e::transparent;
-		compare_op		 compare					= compare_op::less;
+		compare_op_e	 compare					= compare_op_e::less;
 		bool			 use_compare				= false;
 
 		/// <summary>Compares sampler state fields for equality (ignoring <see cref="debug_name"/>; uses approximate float comparison for LOD values).</summary>
@@ -296,7 +296,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(sampler_filter_e);
 	SFG_DEFINE_TYPE_ID(sampler_border_e);
-	SFG_DEFINE_TYPE_ID(address_mode);
+	SFG_DEFINE_TYPE_ID(address_mode_e);
 	SFG_DEFINE_TYPE_ID(sampler_desc_t);
 
 	/// <summary>Single binding entry inside a <see cref="binding_t"/> descriptor table or root parameter list.</summary>
@@ -305,7 +305,7 @@ namespace sfg
 		binding_type_e type					  = binding_type_e::constant;
 		u8			   count				  = 1;
 		u8			   set					  = 0;
-		u8			   binding_t			  = 0;
+		u8			   binding				  = 0;
 		sampler_desc_t immutable_sampler_desc = {};
 	};
 
@@ -321,7 +321,7 @@ namespace sfg
 	{
 		binding_type_e type		   = binding_type_e::ubo;
 		u8			   set		   = 0;
-		u8			   binding_t   = 0;
+		u8			   binding	   = 0;
 		u8			   count	   = 0;
 		u8			   is_volatile = 0;
 	};
@@ -329,9 +329,9 @@ namespace sfg
 	/// <summary>Binds a concrete GPU buffer, texture view, or sampler to a root pointer parameter in a bind group.</summary>
 	struct bind_group_pointer_t
 	{
-		gfx_handle_t   resource_t	 = {};
-		gfx_handle_t   texture_t	 = {};
-		gfx_handle_t   sampler_t	 = {};
+		gfx_handle_t   resource		 = {};
+		gfx_handle_t   texture		 = {};
+		gfx_handle_t   sampler		 = {};
 		u8			   view			 = 0;
 		u8			   pointer_index = 0;
 		binding_type_e type			 = binding_type_e::ubo;
@@ -346,35 +346,18 @@ namespace sfg
 		binding_type_e type		  = binding_type_e::constant;
 	};
 
-	/// <summary>[Engine Internal] Legacy descriptor-table update payload (unused by current bindless backend).</summary>
-	struct binding_update_t
-	{
-		u32						 binding_index	= 0;
-		vector_t<binding_type_e> resource_types = {};
-		vector_t<gfx_handle_t>	 resources		= {};
-		vector_t<gfx_handle_t>	 textures		= {};
-		vector_t<gfx_handle_t>	 samplers		= {};
-		vector_t<u32>			 resource_views = {};
-	};
-
-	/// <summary>[Engine Internal] Legacy batch of <see cref="binding_update_t"/> entries (unused by current bindless backend).</summary>
-	struct bind_group_update_desc_t
-	{
-		vector_t<binding_update_t> updates;
-	};
-
 	/// <summary>Creation descriptor for a GPU command queue.</summary>
 	struct queue_desc_t
 	{
-		command_type type			= command_type::graphics;
-		char		 debug_name[16] = {"Debug Name"};
+		command_type_e type			  = command_type_e::graphics;
+		char		   debug_name[16] = {"Debug Name"};
 	};
 
 	/// <summary>Creation descriptor for a GPU command buffer.</summary>
 	struct command_buffer_desc_t
 	{
-		command_type type			= command_type::graphics;
-		char		 debug_name[32] = {"CmdBuffer"};
+		command_type_e type			  = command_type_e::graphics;
+		char		   debug_name[32] = {"CmdBuffer"};
 		/// <summary>When true, allocates timestamp queries so GPU pass durations can be profiled on this command buffer.</summary>
 		bool record_timings = false;
 	};
@@ -427,7 +410,7 @@ namespace sfg
 		sampler_border_reflection_t();
 	};
 
-	/// <summary>[Engine Internal] Static reflection registrar for <see cref="address_mode"/>.</summary>
+	/// <summary>[Engine Internal] Static reflection registrar for <see cref="address_mode_e"/>.</summary>
 	struct address_mode_reflection_t
 	{
 		address_mode_reflection_t();

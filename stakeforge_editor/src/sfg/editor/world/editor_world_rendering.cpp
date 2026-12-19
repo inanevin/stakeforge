@@ -44,7 +44,7 @@ namespace sfg
 	void editor_world_rendering_t::render_world(
 		const editor_world_render_context_t& ctx, const world_renderer_t& world_renderer, const editor_world_snapshot_data_t& snapshot_data, f32 interpolation_alpha, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout)
 	{
-		gfx_backend&	   backend		  = gfx_backend::get();
+		gfx_backend_t&	   backend		  = gfx_backend_t::get();
 		const gfx_handle_t cmd			  = ctx.get_command_buffer(frame_index);
 		const gfx_handle_t editor_texture = ctx.get_world_texture(frame_index);
 
@@ -71,7 +71,7 @@ namespace sfg
 			.from_states = resource_state_render_target,
 			.to_states	 = resource_state_ps_resource,
 			.texture	 = editor_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+			.flags		 = barrier_flags_e::baf_is_texture,
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = &end_barrier, .barrier_count = 1});
@@ -86,7 +86,7 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		const gfx_handle_t cmd				 = ctx.get_command_buffer(frame_index);
 		const gfx_handle_t selection_texture = ctx.get_selection_texture(frame_index);
@@ -96,7 +96,7 @@ namespace sfg
 			.from_states = resource_state_ps_resource,
 			.to_states	 = resource_state_render_target,
 			.texture	 = selection_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+			.flags		 = barrier_flags_e::baf_is_texture,
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = &begin_barrier, .barrier_count = 1});
@@ -104,8 +104,8 @@ namespace sfg
 		const render_pass_color_attachment_t selection_attachment = {
 			.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 0.0f),
 			.texture	 = selection_texture,
-			.load_op	 = load_op::clear,
-			.store_op	 = store_op::store,
+			.load_op	 = load_op_e::clear,
+			.store_op	 = store_op_e::store,
 			.view_index	 = 0,
 		};
 
@@ -124,7 +124,7 @@ namespace sfg
 			.from_states = resource_state_render_target,
 			.to_states	 = resource_state_ps_resource,
 			.texture	 = selection_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+			.flags		 = barrier_flags_e::baf_is_texture,
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = &end_barrier, .barrier_count = 1});
@@ -134,7 +134,7 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		const gfx_handle_t cmd				 = ctx.get_command_buffer(frame_index);
 		const gfx_handle_t object_id_texture = ctx.get_object_id_texture(frame_index);
@@ -149,7 +149,7 @@ namespace sfg
 			.from_states = resource_state_copy_source,
 			.to_states	 = resource_state_render_target,
 			.texture	 = object_id_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+			.flags		 = barrier_flags_e::baf_is_texture,
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = &begin_barrier, .barrier_count = 1});
@@ -157,8 +157,8 @@ namespace sfg
 		const render_pass_color_attachment_t color_attachment = {
 			.clear_color = vec4f_t(static_cast<f32>(NULL_ENTITY_ID), 0.0f, 0.0f, 0.0f),
 			.texture	 = object_id_texture,
-			.load_op	 = load_op::clear,
-			.store_op	 = store_op::store,
+			.load_op	 = load_op_e::clear,
+			.store_op	 = store_op_e::store,
 			.view_index	 = 0,
 		};
 
@@ -171,10 +171,10 @@ namespace sfg
 																  .texture			= depth_texture,
 																  .clear_stencil	= 0,
 																  .clear_depth		= 0.0f,
-																  .depth_load_op	= load_op::load,
-																  .stencil_load_op	= load_op::none,
-																  .depth_store_op	= store_op::store,
-																  .stencil_store_op = store_op::none,
+																  .depth_load_op	= load_op_e::load,
+																  .stencil_load_op	= load_op_e::none,
+																  .depth_store_op	= store_op_e::store,
+																  .stencil_store_op = store_op_e::none,
 																  .view_index		= 1,
 															  },
 														  .color_attachment_count = 1,
@@ -197,13 +197,13 @@ namespace sfg
 				.from_states = resource_state_render_target,
 				.to_states	 = resource_state_copy_source,
 				.texture	 = object_id_texture,
-				.flags		 = barrier_flags::baf_is_texture,
+				.flags		 = barrier_flags_e::baf_is_texture,
 			},
 			{
 				.from_states = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource,
 				.to_states	 = resource_state_copy_source,
 				.texture	 = depth_texture,
-				.flags		 = barrier_flags::baf_is_texture,
+				.flags		 = barrier_flags_e::baf_is_texture,
 			},
 		};
 
@@ -229,7 +229,7 @@ namespace sfg
 			.from_states = resource_state_copy_source,
 			.to_states	 = resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource,
 			.texture	 = depth_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+			.flags		 = barrier_flags_e::baf_is_texture,
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = &depth_restore_barrier, .barrier_count = 1});
@@ -260,7 +260,7 @@ namespace sfg
 		if (icon_count == 0)
 			return;
 
-		gfx_backend&	   backend				 = gfx_backend::get();
+		gfx_backend_t&	   backend				 = gfx_backend_t::get();
 		const gfx_handle_t cmd					 = ctx.get_command_buffer(frame_index);
 		const vec2u16_t	   size					 = ctx.get_size();
 		const gpu_index_t  buffer_constants[2]	 = {ctx.get_icon_buffer_index(frame_index), depth_texture_index};
@@ -363,7 +363,7 @@ namespace sfg
 			SFG_MEMCPY(ctx.get_mapped_gizmo_data(frame_index), &gizmo_data, sizeof(editor_world_gizmo_gpu_data_t));
 		}
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		const gfx_handle_t cmd					   = ctx.get_command_buffer(frame_index);
 		const gfx_handle_t editor_texture		   = ctx.get_world_texture(frame_index);
@@ -374,7 +374,7 @@ namespace sfg
 			.from_states = resource_state_ps_resource,
 			.to_states	 = resource_state_render_target,
 			.texture	 = editor_texture,
-			.flags		 = barrier_flags::baf_is_texture,
+			.flags		 = barrier_flags_e::baf_is_texture,
 		};
 
 		backend.cmd_barrier(cmd, {.barriers = &begin_barrier, .barrier_count = 1});
@@ -382,8 +382,8 @@ namespace sfg
 		const render_pass_color_attachment_t color_attachment = {
 			.clear_color = vec4f_t(0.0f, 0.0f, 0.0f, 1.0f),
 			.texture	 = editor_texture,
-			.load_op	 = load_op::clear,
-			.store_op	 = store_op::store,
+			.load_op	 = load_op_e::clear,
+			.store_op	 = store_op_e::store,
 			.view_index	 = 0,
 		};
 

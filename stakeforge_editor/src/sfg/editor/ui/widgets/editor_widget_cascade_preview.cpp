@@ -35,7 +35,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_widget_cascade_preview_t::init(ui::ui_context& ui, ui::widget_id_t parent, span_t<directional_shadow_settings_t*> settings, editor_world_handle_t world, f32 indentation)
+	void editor_widget_cascade_preview_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, span_t<directional_shadow_settings_t*> settings, editor_world_handle_t world, f32 indentation)
 	{
 		_ui	   = &ui;
 		_world = world;
@@ -102,7 +102,7 @@ namespace sfg
 		_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_label, "cascade_preview_range");
 		tree.attach(_root, _label);
-		tree.draw_order(_label)	  = tree.draw_order_const(_root) + 1;
+		tree.draw_order(_label)	  = tree.draw_order(_root) + 1;
 		ui::layout_in_t& label_in = tree.in(_label);
 		label_in.size_mode_x	  = ui::axis_mode_e::parent_relative;
 		label_in.size_value		  = {1.0f, theme.text_small_px_size + theme.margin_vertical};
@@ -186,7 +186,7 @@ namespace sfg
 		f32 split_depths[directional_shadow_settings_t::MAX_CASCADES + 1] = {};
 
 		for (u8 i = 0; i <= cascade_count; ++i)
-			split_depths[i] = shadow_util_t::get_directional_split_depth(settings, near_plane, far_plane, i, cascade_count);
+			split_depths[i] = shadow_util::get_directional_split_depth(settings, near_plane, far_plane, i, cascade_count);
 
 		for (size_t light_index = 1; light_index < _settings.size(); ++light_index)
 		{
@@ -202,7 +202,7 @@ namespace sfg
 
 			for (u8 i = 1; i <= cascade_count; ++i)
 			{
-				const f32 depth = shadow_util_t::get_directional_split_depth(light_settings, near_plane, light_far_plane, i, cascade_count);
+				const f32 depth = shadow_util::get_directional_split_depth(light_settings, near_plane, light_far_plane, i, cascade_count);
 
 				if (depth != split_depths[i])
 				{
@@ -262,7 +262,7 @@ namespace sfg
 		_ui->set_widget_text(_label, text);
 	}
 
-	void editor_widget_cascade_preview_t::on_pre_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_widget_cascade_preview_t::on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		static_cast<editor_widget_cascade_preview_t*>(user_data)->refresh();
 	}

@@ -34,7 +34,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_main_toolbar_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_main_toolbar_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		_ui						= &ui;
 		_pending_world_view		= editor_world_view_e::lit;
@@ -383,7 +383,7 @@ namespace sfg
 		}
 	}
 
-	void editor_main_toolbar_t::on_play_controls_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_main_toolbar_t::on_play_controls_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_main_toolbar_t&		toolbar			 = *static_cast<editor_main_toolbar_t*>(user_data);
 		editor_world_controller_t&	world_controller = editor_world_controller_t::get();

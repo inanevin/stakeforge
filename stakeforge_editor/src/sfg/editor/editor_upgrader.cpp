@@ -191,9 +191,9 @@ namespace sfg
 		json["data_table_wire_version"]						 = data_table_loader_t::WIRE_VERSION;
 		json["widget_wire_version"]							 = widget_loader_t::WIRE_VERSION;
 		json["world_wire_version"]							 = world_cooker_t::WIRE_VERSION;
-		json["mesh_raw_blob_wire_version"]					 = mesh_cooker::RAW_BLOB_WIRE_VERSION;
-		json["animation_raw_blob_wire_version"]				 = animation_cooker::RAW_BLOB_WIRE_VERSION;
-		json["physics_collision_mesh_raw_blob_wire_version"] = physics_collision_mesh_cooker::RAW_BLOB_WIRE_VERSION;
+		json["mesh_raw_blob_wire_version"]					 = mesh_cooker_t::RAW_BLOB_WIRE_VERSION;
+		json["animation_raw_blob_wire_version"]				 = animation_cooker_t::RAW_BLOB_WIRE_VERSION;
+		json["physics_collision_mesh_raw_blob_wire_version"] = physics_collision_mesh_cooker_t::RAW_BLOB_WIRE_VERSION;
 		json["project_package_wire_version"]				 = project_package_meta_t::WIRE_VERSION;
 		json["resource_stream_wire_version"]				 = project_package_meta_t::RESOURCE_STREAM_WIRE_VERSION;
 	}

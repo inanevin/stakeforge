@@ -45,7 +45,7 @@ namespace sfg
 		modal.request_modal("Cook Project", "Configure the packaged worlds, resources, window, and optional executable icon.", true, buttons, static_cast<u16>(std::size(buttons)), &content);
 	}
 
-	void editor_modal_project_cooker_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_modal_project_cooker_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		void* object = &_options;
 
@@ -57,7 +57,7 @@ namespace sfg
 		_reflection.uninit();
 	}
 
-	void editor_modal_project_cooker_t::init_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	void editor_modal_project_cooker_t::init_content(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data)
 	{
 		static_cast<editor_modal_project_cooker_t*>(user_data)->init(ui, parent);
 	}

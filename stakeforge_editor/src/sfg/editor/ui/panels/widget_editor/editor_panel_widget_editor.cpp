@@ -163,7 +163,7 @@ namespace sfg
 			set_widget(guid, name.c_str());
 	}
 
-	void editor_panel_widget_editor_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_widget_editor_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
 
@@ -519,7 +519,7 @@ namespace sfg
 			if (parent_wid == tree.get_root())
 				_preview_root_widgets.push_back(id);
 
-			const u32 parent_order = tree.draw_order_const(parent_wid);
+			const u32 parent_order = tree.draw_order(parent_wid);
 			i64		  target_order = static_cast<i64>(parent_order) + static_cast<i64>(node->draw_order_offset);
 
 			if (node->paint_kind == ui::paint_kind_e::text && node->draw_order_offset == 0 && paint.def(parent_wid).kind == ui::paint_kind_e::rect)
@@ -1139,7 +1139,7 @@ namespace sfg
 			_inspector_dirty = true;
 	}
 
-	void editor_panel_widget_editor_t::on_panel_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_panel_widget_editor_t::on_panel_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_panel_widget_editor_t& panel = *static_cast<editor_panel_widget_editor_t*>(user_data);
 

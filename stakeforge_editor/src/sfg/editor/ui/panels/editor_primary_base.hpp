@@ -35,7 +35,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 }
 
 namespace sfg
@@ -57,7 +57,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, window_runtime_t& runtime);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, window_runtime_t& runtime);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -74,11 +74,11 @@ namespace sfg
 		// accessors
 		// -----------------------------------------------------------------------------
 
-		inline ui::ui_context& get_ui()
+		inline ui::ui_context_t& get_ui()
 		{
 			return *_ui;
 		}
-		inline const ui::ui_context& get_ui() const
+		inline const ui::ui_context_t& get_ui() const
 		{
 			return *_ui;
 		}
@@ -101,7 +101,7 @@ namespace sfg
 
 	private:
 		static void on_before_open_file_menu(u32 index, void* user_data);
-		static void init_project_switcher_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
+		static void init_project_switcher_content(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
 		static void uninit_project_switcher_content(void* user_data);
 		static void on_project_switcher_selected(const char* path, void* user_data);
 		static void on_project_switcher_cancel(void* user_data);
@@ -117,7 +117,7 @@ namespace sfg
 		vector_t<sid_t>							_menu_panel_commands				  = {};
 		editor_file_menu_item_desc_t			_file_menu_items[FILE_MENU_TOP_COUNT] = {};
 		u64										_view_menu_revision					  = 0;
-		ui::ui_context*							_ui									  = nullptr;
+		ui::ui_context_t*						_ui									  = nullptr;
 		ui::widget_id_t							_base								  = NULL_WIDGET;
 		ui::widget_id_t							_project_label						  = NULL_WIDGET;
 		ui::widget_id_t							_top_row_left						  = NULL_WIDGET;

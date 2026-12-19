@@ -211,7 +211,7 @@ namespace sfg
 		frame_vector_t<entity_id_t>		detached		 = {};
 		bool							changed			 = false;
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
 			component_system_animation_slot_t&	 attachment = row.get_mutable<component_system_animation_slot_t>();
 			const entity_id_t					 source		= attachment.animated_entity;
@@ -447,7 +447,7 @@ namespace sfg
 		frame_vector_t<decomposed_bone_t> temp2_decomposed = {};
 		frame_vector_t<decomposed_bone_t> clip_decomposed  = {};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
 			const component_animation_library_t&  lib	  = row.get<component_animation_library_t>();
 			component_system_animation_library_t& sys_lib = row.get_mutable<component_system_animation_library_t>();
@@ -709,7 +709,7 @@ namespace sfg
 
 		ecs_component_table_ref_t skinned_refs[] = {table_lib.ref(), table_sys_lib.ref(), table_sys_skinned.ref(), !table_disabled.ref(), !table_ragdoll.ref()};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = skinned_refs, .size = std::size(skinned_refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = skinned_refs, .size = std::size(skinned_refs)}))
 		{
 			const bool									in_place	= row.get<component_animation_library_t>().in_place;
 			const component_system_animation_library_t& sys_lib		= row.get<component_system_animation_library_t>();
@@ -753,7 +753,7 @@ namespace sfg
 		ecs_component_table_ref_t	 player_refs[]	  = {table_player.ref(), table_sys_player.ref(), table_sys_skinned.ref(), !table_lib.ref(), !table_disabled.ref(), !table_ragdoll.ref()};
 		resource_manager_t&			 rm				  = resource_manager_t::get();
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = player_refs, .size = std::size(player_refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = player_refs, .size = std::size(player_refs)}))
 		{
 			const bool								   in_place = row.get<component_animation_player_t>().in_place;
 			const component_system_animation_player_t& player	= row.get<component_system_animation_player_t>();
@@ -797,7 +797,7 @@ namespace sfg
 
 		const ecs_component_table_ref_t ragdoll_refs[] = {table_ragdoll.ref(), table_sys_skinned.ref(), !table_disabled.ref()};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = ragdoll_refs, .size = std::size(ragdoll_refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = ragdoll_refs, .size = std::size(ragdoll_refs)}))
 		{
 			const component_system_ragdoll_t&		  ragdoll  = row.get<component_system_ragdoll_t>();
 			component_system_skinned_mesh_renderer_t& renderer = row.get_mutable<component_system_skinned_mesh_renderer_t>();
@@ -1010,7 +1010,7 @@ namespace sfg
 			ecs_component_table_t&			slots  = processor._world->get_component_table<component_system_animation_slot_t>();
 			const ecs_component_table_ref_t refs[] = {slots.ref()};
 
-			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+			for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 			{
 				component_system_animation_slot_t& attachment = row.get_mutable<component_system_animation_slot_t>();
 
@@ -1289,7 +1289,7 @@ namespace sfg
 	{
 		const ecs_component_table_t& table_player	   = _world->get_component_table<component_animation_player_t>();
 		const ecs_component_table_t& table_sys_player  = _world->get_component_table<component_system_animation_player_t>();
-		const ecs_component_table_t& table_sys_skinned = _world->get_component_table<component_system_skinned_mesh_renderer_t>();
+		ecs_component_table_t&		 table_sys_skinned = _world->get_component_table<component_system_skinned_mesh_renderer_t>();
 		const ecs_component_table_t& table_lib		   = _world->get_component_table<component_animation_library_t>();
 		const ecs_component_table_t& table_disabled	   = _world->get_component_table<component_disabled_t>();
 		resource_manager_t&			 rm				   = resource_manager_t::get();
@@ -1339,7 +1339,7 @@ namespace sfg
 		// sample only when the pose or playback time changes
 		ecs_component_table_ref_t refs[] = {table_player.ref(), table_sys_player.ref(), table_sys_skinned.ref(), !table_lib.ref(), !table_disabled.ref()};
 
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 		{
 			const component_animation_player_t&		  player   = row.get<component_animation_player_t>();
 			component_system_animation_player_t&	  sys	   = row.get_mutable<component_system_animation_player_t>();

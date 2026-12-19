@@ -43,7 +43,7 @@ namespace sfg
 		s_instance					= this;
 		_runtime					= surface.runtime.get();
 		_ui							= surface.ui.get();
-		ui::ui_context&		  ui	= *surface.ui;
+		ui::ui_context_t&	  ui	= *surface.ui;
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
@@ -85,7 +85,7 @@ namespace sfg
 
 		surface.payload_root = _frame;
 		surface.payload_text = _text_widget;
-		process::set_window_visible(surface.runtime->window_handle, false);
+		process_t::set_window_visible(surface.runtime->window_handle, false);
 	}
 
 	void editor_payload_controller_t::uninit()
@@ -117,7 +117,7 @@ namespace sfg
 
 		follow_cursor();
 
-		const vec2i16_t		   cursor  = process::get_cursor_position();
+		const vec2i16_t		   cursor  = process_t::get_cursor_position();
 		const editor_payload_t payload = make_payload(cursor);
 		tick_listeners(payload, cursor);
 
@@ -174,7 +174,7 @@ namespace sfg
 	{
 		SFG_ASSERT(_active);
 
-		const editor_payload_t payload = make_payload(process::get_cursor_position());
+		const editor_payload_t payload = make_payload(process_t::get_cursor_position());
 
 		bool accepted = false;
 		for (const listener_t& listener : _listeners)
@@ -204,7 +204,7 @@ namespace sfg
 	{
 		SFG_ASSERT(_active);
 
-		const editor_payload_t payload = make_payload(process::get_cursor_position());
+		const editor_payload_t payload = make_payload(process_t::get_cursor_position());
 		end_listeners(payload);
 
 		_active			= false;
@@ -217,7 +217,7 @@ namespace sfg
 
 	bool editor_payload_controller_t::is_any_mouse_down() const
 	{
-		return process::is_mouse_down(static_cast<u16>(input_code::mouse_0)) || process::is_mouse_down(static_cast<u16>(input_code::mouse_1)) || process::is_mouse_down(static_cast<u16>(input_code::mouse_2));
+		return process_t::is_mouse_down(input_code_e::mouse_0) || process_t::is_mouse_down(input_code_e::mouse_1) || process_t::is_mouse_down(input_code_e::mouse_2);
 	}
 
 	editor_payload_t editor_payload_controller_t::make_payload(const vec2i16_t& pos) const
@@ -254,12 +254,12 @@ namespace sfg
 		ui::layout_tree_t& tree		= _ui->get_tree();
 		tree.in(_frame).flags		= visible ? static_cast<u16>(ui::wf_visible) : 0;
 		tree.in(_text_widget).flags = visible ? static_cast<u16>(ui::wf_visible) : 0;
-		process::set_window_visible(_runtime->window_handle, visible);
+		process_t::set_window_visible(_runtime->window_handle, visible);
 	}
 
 	void editor_payload_controller_t::follow_cursor()
 	{
-		const vec2i16_t pos = process::get_cursor_position() + PAYLOAD_CURSOR_OFFSET;
-		process::set_window_position(_runtime->window_handle, pos);
+		const vec2i16_t pos = process_t::get_cursor_position() + PAYLOAD_CURSOR_OFFSET;
+		process_t::set_window_position(_runtime->window_handle, pos);
 	}
 }

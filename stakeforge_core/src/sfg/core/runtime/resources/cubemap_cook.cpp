@@ -40,8 +40,8 @@ namespace sfg
 {
 	cubemap_cook_config_reflection_t g_reflect_cubemap_cook_config = {};
 
-#define CUBEMAP_MIN_RESOLUTION 16.0f
-#define CUBEMAP_MAX_RESOLUTION 8192.0f
+#define CUBEMAP_MIN_RESOLUTION 16u
+#define CUBEMAP_MAX_RESOLUTION 8192u
 
 	namespace
 	{
@@ -225,32 +225,34 @@ namespace sfg
 		}
 	}
 
-	bool cubemap_cooker::cook_from_file(const cubemap_cook_config_t& config, const char* full_path, resource_header_t& out_header, ostream_t& stream)
+	bool cubemap_cooker_t::cook_from_file(const cubemap_cook_config_t& config, const char* full_path, resource_header_t& out_header, ostream_t& stream)
 	{
-		if (math::is_nan(config.resolution) || config.resolution < CUBEMAP_MIN_RESOLUTION || config.resolution > CUBEMAP_MAX_RESOLUTION)
+		if (config.resolution < CUBEMAP_MIN_RESOLUTION || config.resolution > CUBEMAP_MAX_RESOLUTION)
 		{
 			SFG_ERR("invalid cubemap cook config");
 			return false;
 		}
 
 		format_e format = format_e::undefined;
+
 		switch (config.compression)
 		{
-		case cubemap_compression_e::block:
-			format = format_e::bc6h_block_ufloat;
+		case cubemap_compression_e::uncompressed:
+			format = format_e::r16g16b16a16_sfloat;
 			break;
-		case cubemap_compression_e::compressed:
+		case cubemap_compression_e::packed:
 			format = format_e::r11g11b10_sfloat;
 			break;
-		case cubemap_compression_e::raw:
-			format = format_e::r16g16b16a16_sfloat;
+		case cubemap_compression_e::block:
+			format = format_e::bc6h_block_ufloat;
 			break;
 		default:
 			SFG_ERR("invalid cubemap compression for {0}", full_path);
 			return false;
 		}
 
-		const u16 resolution = static_cast<u16>(math::round(config.resolution));
+		const u16 resolution = config.resolution;
+
 		if (format_is_block_compressed(format) && resolution % 4 != 0)
 		{
 			SFG_ERR("BC6H cubemap resolution must be a multiple of 4: {0}", full_path);
@@ -330,16 +332,16 @@ namespace sfg
 			.fields =
 				{
 					{
-						.name		  = "block",
-						.display_name = "Block (BC6H)",
+						.name		  = "uncompressed",
+						.display_name = "Uncompressed (RGBA16F)",
 					},
 					{
-						.name		  = "compressed",
+						.name		  = "packed",
 						.display_name = "Packed (R11G11B10F)",
 					},
 					{
-						.name		  = "raw",
-						.display_name = "Raw (RGBA16F)",
+						.name		  = "block",
+						.display_name = "Block (BC6H)",
 					},
 				},
 			.type_id   = type_id_t<cubemap_compression_e>::value,
@@ -366,12 +368,12 @@ namespace sfg
 					 .display_name		= "Resolution",
 					 .tooltip			= "Requested square width and height of each generated cubemap face.",
 					 .offset			= offsetof(cubemap_cook_config_t, resolution),
-					 .size				= sizeof(f32),
+					 .size				= sizeof(u16),
 					 .flags				= reflected_field_flag_clamped,
-					 .min_clamp			= CUBEMAP_MIN_RESOLUTION,
-					 .max_clamp			= CUBEMAP_MAX_RESOLUTION,
+					 .min_clamp			= static_cast<f32>(CUBEMAP_MIN_RESOLUTION),
+					 .max_clamp			= static_cast<f32>(CUBEMAP_MAX_RESOLUTION),
 					 .clamp_granularity = 16.0f,
-					 .type				= reflected_value_type_e::f32},
+					 .type				= reflected_value_type_e::u16},
 					{
 						.name		  = "generate_mipmaps",
 						.display_name = "Generate Mipmaps",

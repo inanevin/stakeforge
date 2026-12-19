@@ -41,7 +41,7 @@ namespace sfg
 		editor_modal_component_add_t(const editor_modal_component_add_t&)			 = delete;
 		editor_modal_component_add_t& operator=(const editor_modal_component_add_t&) = delete;
 
-		void open(ui::ui_context& ui, editor_world_handle_t world, span_t<const entity_id_t> entities);
+		void open(ui::ui_context_t& ui, editor_world_handle_t world, span_t<const entity_id_t> entities);
 		void close();
 
 	private:
@@ -56,14 +56,14 @@ namespace sfg
 			ui::widget_id_t row			= NULL_WIDGET;
 		};
 
-		void		init(ui::ui_context& ui, ui::widget_id_t parent);
+		void		init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void		uninit();
 		void		rebuild();
 		void		refresh_selection();
-		static void init_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
+		static void init_content(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
 		static void uninit_content(void* user_data);
 		static void on_search_changed(void* user_data);
-		static void on_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void on_item_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
 		static void on_item_double_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
 		static void on_button_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
@@ -79,7 +79,7 @@ namespace sfg
 		vector_t<entity_id_t>  _entities		  = {};
 		string_t			   _search_text		  = {};
 		string_t			   _search_lower	  = {};
-		ui::ui_context*		   _ui				  = nullptr;
+		ui::ui_context_t*	   _ui				  = nullptr;
 		editor_world_handle_t  _world			  = {};
 		sid_t				   _selected		  = 0;
 		ui::widget_id_t		   _root			  = NULL_WIDGET;

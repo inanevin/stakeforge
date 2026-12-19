@@ -25,15 +25,19 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/world/ecs_defs.hpp"
 
 /// <summary>Export qualifier applied to the game plugin DLL entry function <c>sfg_get_game_plugin_callbacks</c>.</summary>
+#ifdef SFG_PLATFORM_WINDOWS
 #define SFG_GAME_PLUGIN_ENTRY extern "C" __declspec(dllexport)
+#else
+#define SFG_GAME_PLUGIN_ENTRY extern "C" __attribute__((visibility("default")))
+#endif
 
 namespace sfg
 {
 	class world_t;
 	class world_renderer_t;
 	class plugin_type_schema_t;
-	enum input_code : unsigned short;
-	enum class input_action;
+	enum class input_code_e : u16;
+	enum class input_action_e : u8;
 	struct physics_contact_event_t;
 	struct canvas_event_t;
 	struct vec2u16_t;
@@ -91,14 +95,14 @@ namespace sfg
 		/// <summary>Fixed-step tick run immediately after skeletal animation evaluation; <paramref name="dt"/> is in seconds.</summary>
 		void (*tick_post_animation)(world_t& world, f32 dt) = nullptr;
 
-		void (*key_event)(world_t& world, input_code key, u16 scan_code, input_action action)							   = nullptr;
-		void (*mouse_button_event)(world_t& world, input_code button, input_action action, f32 position_x, f32 position_y) = nullptr;
-		void (*mouse_move_event)(world_t& world, f32 position_x, f32 position_y, f32 delta_x, f32 delta_y)				   = nullptr;
-		void (*mouse_wheel_event)(world_t& world, f32 position_x, f32 position_y, f32 delta)							   = nullptr;
-		void (*focus_event)(world_t& world, bool focused)																   = nullptr;
-		void (*physics_contact)(world_t& world, const physics_contact_event_t& contact)									   = nullptr;
-		void (*animation_event)(world_t& world, entity_id_t entity, sid_t event)										   = nullptr;
-		void (*canvas_event)(world_t& world, const canvas_event_t& event)												   = nullptr;
+		void (*key_event)(world_t& world, input_code_e key, u16 scan_code, input_action_e action)							   = nullptr;
+		void (*mouse_button_event)(world_t& world, input_code_e button, input_action_e action, f32 position_x, f32 position_y) = nullptr;
+		void (*mouse_move_event)(world_t& world, f32 position_x, f32 position_y, f32 delta_x, f32 delta_y)					   = nullptr;
+		void (*mouse_wheel_event)(world_t& world, f32 position_x, f32 position_y, f32 delta)								   = nullptr;
+		void (*focus_event)(world_t& world, bool focused)																	   = nullptr;
+		void (*physics_contact)(world_t& world, const physics_contact_event_t& contact)										   = nullptr;
+		void (*animation_event)(world_t& world, entity_id_t entity, sid_t event)											   = nullptr;
+		void (*canvas_event)(world_t& world, const canvas_event_t& event)													   = nullptr;
 
 		/// <summary>Late fixed-step tick run after animation and events; <paramref name="dt"/> is in seconds.</summary>
 		void (*tick_post)(world_t& world, f32 dt) = nullptr;

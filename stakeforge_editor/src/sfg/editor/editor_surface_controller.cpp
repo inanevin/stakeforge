@@ -214,8 +214,8 @@ namespace sfg
 
 		editor_surface_t& surface = _surfaces.get(surface_handle);
 
-		process::set_cursor_confinement(surface.runtime->window_handle, window_cursor_confinement_e::pointer);
-		process::set_cursor_visible(surface.runtime->window_handle, false);
+		process_t::set_cursor_confinement(surface.runtime->window_handle, window_cursor_confinement_e::pointer);
+		process_t::set_cursor_visible(surface.runtime->window_handle, false);
 		_cursor_capture_surface = surface_handle;
 		_cursor_capture			= capture;
 	}
@@ -226,8 +226,8 @@ namespace sfg
 
 		editor_surface_t& surface = _surfaces.get(_cursor_capture_surface);
 
-		process::set_cursor_confinement(surface.runtime->window_handle, window_cursor_confinement_e::none);
-		process::set_cursor_visible(surface.runtime->window_handle, true);
+		process_t::set_cursor_confinement(surface.runtime->window_handle, window_cursor_confinement_e::none);
+		process_t::set_cursor_visible(surface.runtime->window_handle, true);
 		_cursor_capture_surface = {};
 		_cursor_capture			= editor_cursor_capture_e::none;
 	}
@@ -274,7 +274,7 @@ namespace sfg
 		return false;
 	}
 
-	void editor_surface_controller_t::on_surface_root_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_surface_controller_t::on_surface_root_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		window_runtime_t& runtime	= *static_cast<window_runtime_t*>(user_data);
 		runtime.resize_border_width = runtime.has_flag(window_runtime_flags_e::maximized) ? 0 : static_cast<u16>(math::ceil(SURFACE_RESIZE_BORDER_WIDTH * ui.get_dpi_scale()));
@@ -333,7 +333,7 @@ namespace sfg
 		unique_t<window_runtime_t> runtime		= make_unique<window_runtime_t>();
 		const window_style_e	   window_style = type == editor_surface_type_e::payload ? window_style_e::alpha : window_style_e::borderless;
 
-		if (!process::create_window("Stakeforge Editor", pos, size, window_style, 0.75f, type == editor_surface_type_e::payload, *runtime))
+		if (!process_t::create_window("Stakeforge Editor", pos, size, window_style, 0.75f, type == editor_surface_type_e::payload, *runtime))
 		{
 			SFG_ERR("failed creating editor surface window!");
 			return {};
@@ -346,7 +346,7 @@ namespace sfg
 		surface.runtime = std::move(runtime);
 		surface.runtime->set_flag(window_runtime_flags_e::high_frequency_input);
 
-		surface.ui = make_unique<ui::ui_context>();
+		surface.ui = make_unique<ui::ui_context_t>();
 
 		surface.ui->init({
 			.canvas =
@@ -539,7 +539,7 @@ namespace sfg
 		surface.ui.reset();
 		_renderer->destroy_swapchain(surface.swapchain);
 		surface.swapchain = {};
-		process::destroy_window(surface.runtime->window_handle);
+		process_t::destroy_window(surface.runtime->window_handle);
 		_surfaces.remove(handle);
 	}
 
@@ -640,9 +640,9 @@ namespace sfg
 
 			if (!minimized && !hidden)
 			{
-				const vec4f_t		  screen	 = {0.0f, 0.0f, static_cast<f32>(surface.swapchain_size.x), static_cast<f32>(surface.swapchain_size.y)};
-				const f32			  dpi_scale	 = surface.runtime->monitor_info.dpi_scale > 0.0f ? surface.runtime->monitor_info.dpi_scale : 1.0f;
-				ui::ui_context* const surface_ui = surface.ui.get();
+				const vec4f_t			screen	   = {0.0f, 0.0f, static_cast<f32>(surface.swapchain_size.x), static_cast<f32>(surface.swapchain_size.y)};
+				const f32				dpi_scale  = surface.runtime->monitor_info.dpi_scale > 0.0f ? surface.runtime->monitor_info.dpi_scale : 1.0f;
+				ui::ui_context_t* const surface_ui = surface.ui.get();
 
 				surface_ui->set_user_ui_scale(editor_ui_scale);
 				surface_ui->tick(screen, dpi_scale, dt);
@@ -802,7 +802,7 @@ namespace sfg
 					if (!select_panel_in_surface(surface, panel))
 						continue;
 
-					process::bring_to_front(surface.runtime->window_handle);
+					process_t::bring_to_front(surface.runtime->window_handle);
 					return panel;
 				}
 
@@ -826,7 +826,7 @@ namespace sfg
 
 				if (add_panel_to_existing_type_leaf(surface, panel))
 				{
-					process::bring_to_front(surface.runtime->window_handle);
+					process_t::bring_to_front(surface.runtime->window_handle);
 					return panel;
 				}
 			}
@@ -835,7 +835,7 @@ namespace sfg
 			{
 				if (add_panel_to_existing_type_leaf(surface, panel))
 				{
-					process::bring_to_front(surface.runtime->window_handle);
+					process_t::bring_to_front(surface.runtime->window_handle);
 					return panel;
 				}
 			}
@@ -872,7 +872,7 @@ namespace sfg
 		const dock_node_handle_t leaf	 = dock.create_leaf_node(dock.get_root());
 		dock.set_root_node(leaf);
 		dock.dock_node_add_panel(leaf, panel);
-		process::bring_to_front(surface.runtime->window_handle);
+		process_t::bring_to_front(surface.runtime->window_handle);
 
 		return panel;
 	}
@@ -896,7 +896,7 @@ namespace sfg
 				if (!select_panel_in_surface(surface, panel))
 					continue;
 
-				process::bring_to_front(surface.runtime->window_handle);
+				process_t::bring_to_front(surface.runtime->window_handle);
 				return panel;
 			}
 
@@ -982,7 +982,7 @@ namespace sfg
 		return _surfaces.get(get_surface_handle_by_runtime(runtime));
 	}
 
-	editor_surface_t& editor_surface_controller_t::get_surface_by_ui(ui::ui_context& ui)
+	editor_surface_t& editor_surface_controller_t::get_surface_by_ui(ui::ui_context_t& ui)
 	{
 		for (editor_surface_t& surface : _surfaces)
 		{

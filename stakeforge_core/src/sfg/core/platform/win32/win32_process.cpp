@@ -597,7 +597,7 @@ namespace
 							   .button	 = static_cast<u16>(key),
 							   .type	 = sfg::window_event_type_e::key,
 							   .sub_type = is_release ? sfg::window_event_sub_type_e::release : (is_repeat ? sfg::window_event_sub_type_e::repeat : sfg::window_event_sub_type_e::press),
-							   .flags	 = sfg::wef_high_freq,
+							   .flags	 = static_cast<u8>(sfg::window_event_flags_e::high_freq),
 						   });
 				return 0;
 			}
@@ -615,7 +615,7 @@ namespace
 				sfg::window_event_t ev = {
 					.value = runtime->mouse_position,
 					.type  = sfg::window_event_type_e::mouse,
-					.flags = sfg::wef_high_freq,
+					.flags = static_cast<u8>(sfg::window_event_flags_e::high_freq),
 				};
 
 				bool		 emit_mouse				  = false;
@@ -629,43 +629,43 @@ namespace
 
 				if ((mouse_flags & RI_MOUSE_LEFT_BUTTON_DOWN) != 0)
 				{
-					set_key_down(static_cast<u32>(sfg::input_code::mouse_0), true);
-					ev.button	= static_cast<u16>(sfg::input_code::mouse_0);
+					set_key_down(static_cast<u32>(sfg::input_code_e::mouse_0), true);
+					ev.button	= static_cast<u16>(sfg::input_code_e::mouse_0);
 					ev.sub_type = sfg::window_event_sub_type_e::press;
 					emit_mouse	= true;
 				}
 				if ((mouse_flags & RI_MOUSE_LEFT_BUTTON_UP) != 0)
 				{
-					set_key_down(static_cast<u32>(sfg::input_code::mouse_0), false);
-					ev.button	= static_cast<u16>(sfg::input_code::mouse_0);
+					set_key_down(static_cast<u32>(sfg::input_code_e::mouse_0), false);
+					ev.button	= static_cast<u16>(sfg::input_code_e::mouse_0);
 					ev.sub_type = sfg::window_event_sub_type_e::release;
 					emit_mouse	= true;
 				}
 				if ((mouse_flags & RI_MOUSE_RIGHT_BUTTON_DOWN) != 0)
 				{
-					set_key_down(static_cast<u32>(sfg::input_code::mouse_1), true);
-					ev.button	= static_cast<u16>(sfg::input_code::mouse_1);
+					set_key_down(static_cast<u32>(sfg::input_code_e::mouse_1), true);
+					ev.button	= static_cast<u16>(sfg::input_code_e::mouse_1);
 					ev.sub_type = sfg::window_event_sub_type_e::press;
 					emit_mouse	= true;
 				}
 				if ((mouse_flags & RI_MOUSE_RIGHT_BUTTON_UP) != 0)
 				{
-					set_key_down(static_cast<u32>(sfg::input_code::mouse_1), false);
-					ev.button	= static_cast<u16>(sfg::input_code::mouse_1);
+					set_key_down(static_cast<u32>(sfg::input_code_e::mouse_1), false);
+					ev.button	= static_cast<u16>(sfg::input_code_e::mouse_1);
 					ev.sub_type = sfg::window_event_sub_type_e::release;
 					emit_mouse	= true;
 				}
 				if ((mouse_flags & RI_MOUSE_MIDDLE_BUTTON_DOWN) != 0)
 				{
-					set_key_down(static_cast<u32>(sfg::input_code::mouse_2), true);
-					ev.button	= static_cast<u16>(sfg::input_code::mouse_2);
+					set_key_down(static_cast<u32>(sfg::input_code_e::mouse_2), true);
+					ev.button	= static_cast<u16>(sfg::input_code_e::mouse_2);
 					ev.sub_type = sfg::window_event_sub_type_e::press;
 					emit_mouse	= true;
 				}
 				if ((mouse_flags & RI_MOUSE_MIDDLE_BUTTON_UP) != 0)
 				{
-					set_key_down(static_cast<u32>(sfg::input_code::mouse_2), false);
-					ev.button	= static_cast<u16>(sfg::input_code::mouse_2);
+					set_key_down(static_cast<u32>(sfg::input_code_e::mouse_2), false);
+					ev.button	= static_cast<u16>(sfg::input_code_e::mouse_2);
 					ev.sub_type = sfg::window_event_sub_type_e::release;
 					emit_mouse	= true;
 				}
@@ -692,7 +692,7 @@ namespace
 							   {
 								   .value = sfg::vec2i16_t(0, static_cast<i16>(raw->data.mouse.usButtonData)),
 								   .type  = sfg::window_event_type_e::wheel,
-								   .flags = sfg::wef_high_freq,
+								   .flags = static_cast<u8>(sfg::window_event_flags_e::high_freq),
 							   });
 					return 0;
 				}
@@ -701,7 +701,7 @@ namespace
 						   {
 							   .value = sfg::vec2i16_t(static_cast<i16>(raw->data.mouse.lLastX), static_cast<i16>(raw->data.mouse.lLastY)),
 							   .type  = sfg::window_event_type_e::delta,
-							   .flags = sfg::wef_high_freq,
+							   .flags = static_cast<u8>(sfg::window_event_flags_e::high_freq),
 						   });
 				return 0;
 			}
@@ -790,11 +790,11 @@ namespace
 		case WM_MBUTTONDOWN:
 		case WM_MBUTTONDBLCLK:
 		case WM_MBUTTONUP: {
-			u16 button = static_cast<u16>(sfg::input_code::mouse_0);
+			u16 button = static_cast<u16>(sfg::input_code_e::mouse_0);
 			if (msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK || msg == WM_RBUTTONUP)
-				button = static_cast<u16>(sfg::input_code::mouse_1);
+				button = static_cast<u16>(sfg::input_code_e::mouse_1);
 			else if (msg == WM_MBUTTONDOWN || msg == WM_MBUTTONDBLCLK || msg == WM_MBUTTONUP)
-				button = static_cast<u16>(sfg::input_code::mouse_2);
+				button = static_cast<u16>(sfg::input_code_e::mouse_2);
 
 			sfg::window_event_sub_type_e sub_type = sfg::window_event_sub_type_e::press;
 			if (msg == WM_LBUTTONUP || msg == WM_RBUTTONUP || msg == WM_MBUTTONUP)
@@ -844,7 +844,7 @@ namespace
 
 namespace sfg
 {
-	bool process::get_memory_usage_bytes(u64& bytes)
+	bool process_t::get_memory_usage_bytes(u64& bytes)
 	{
 		PROCESS_MEMORY_COUNTERS counters{.cb = sizeof(PROCESS_MEMORY_COUNTERS)};
 		const bool				queried = K32GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters)) != FALSE;
@@ -859,7 +859,7 @@ namespace sfg
 		return true;
 	}
 
-	void* process::load_library(const char* path, string_t& diagnostics)
+	void* process_t::load_library(const char* path, string_t& diagnostics)
 	{
 		const wstring_t absolute_path = string_util::to_wstr(file_system_t::get_absolute_path(path));
 		const HMODULE	library		  = LoadLibraryExW(absolute_path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
@@ -873,7 +873,7 @@ namespace sfg
 		return library;
 	}
 
-	void* process::get_library_symbol(void* library, const char* name, string_t& diagnostics)
+	void* process_t::get_library_symbol(void* library, const char* name, string_t& diagnostics)
 	{
 		SFG_ASSERT(library != nullptr);
 
@@ -888,7 +888,7 @@ namespace sfg
 		return reinterpret_cast<void*>(symbol);
 	}
 
-	bool process::unload_library(void* library, string_t& diagnostics)
+	bool process_t::unload_library(void* library, string_t& diagnostics)
 	{
 		SFG_ASSERT(library != nullptr);
 
@@ -902,7 +902,7 @@ namespace sfg
 		return true;
 	}
 
-	void process::init()
+	void process_t::init()
 	{
 		SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 		SetProcessPriorityBoost(GetCurrentProcess(), FALSE);
@@ -916,12 +916,12 @@ namespace sfg
 		const HRESULT res = CoInitialize(nullptr);
 	}
 
-	void process::uninit()
+	void process_t::uninit()
 	{
 		CoUninitialize();
 	}
 
-	void process::pump_os_messages()
+	void process_t::pump_os_messages()
 	{
 		ZoneScoped;
 		MSG msg	   = {0};
@@ -933,7 +933,7 @@ namespace sfg
 		}
 	}
 
-	void process::open_url(const char* url)
+	void process_t::open_url(const char* url)
 	{
 		SHELLEXECUTEINFOA execute_info = {
 			.cbSize = sizeof(SHELLEXECUTEINFOA),
@@ -950,7 +950,7 @@ namespace sfg
 		}
 	}
 
-	void process::open_file(const char* path)
+	void process_t::open_file(const char* path)
 	{
 		wchar_t	   system_directory[MAX_PATH] = {};
 		const UINT system_directory_length	  = GetSystemDirectoryW(system_directory, MAX_PATH);
@@ -988,7 +988,7 @@ namespace sfg
 		CloseHandle(process_info.hProcess);
 	}
 
-	void process::open_file_in_vscode(const char* workspace_path, const char* path)
+	void process_t::open_file_in_vscode(const char* workspace_path, const char* path)
 	{
 		const wstring_t workspace_path_wide = string_util::to_wstr(workspace_path);
 		const wstring_t path_wide			= string_util::to_wstr(path);
@@ -1015,7 +1015,7 @@ namespace sfg
 		}
 	}
 
-	bool process::open_directory(const char* dir)
+	bool process_t::open_directory(const char* dir)
 	{
 		if (!dir || !*dir)
 			return false;
@@ -1025,12 +1025,12 @@ namespace sfg
 		return (reinterpret_cast<INT_PTR>(r) > 32);
 	}
 
-	void process::message_box(const char* title, const char* msg)
+	void process_t::message_box(const char* title, const char* msg)
 	{
 		MessageBox(nullptr, msg, title, MB_OK | MB_ICONERROR);
 	}
 
-	void process::select_files(const char* title, const char* extension, vector_t<string_t>& out_files)
+	void process_t::select_files(const char* title, const char* extension, vector_t<string_t>& out_files)
 	{
 		out_files.clear();
 
@@ -1162,7 +1162,7 @@ namespace sfg
 		dialog->Release();
 	}
 
-	string_t process::select_folder(const char* title)
+	string_t process_t::select_folder(const char* title)
 	{
 		string_t result;
 
@@ -1200,7 +1200,7 @@ namespace sfg
 		return result;
 	}
 
-	string_t process::select_file(const char* title, const char* extension)
+	string_t process_t::select_file(const char* title, const char* extension)
 	{
 		string_t result;
 
@@ -1308,7 +1308,7 @@ namespace sfg
 		return result;
 	}
 
-	string_t process::save_file(const char* title, const char* extension)
+	string_t process_t::save_file(const char* title, const char* extension)
 	{
 		string_t result;
 
@@ -1396,7 +1396,7 @@ namespace sfg
 		return result;
 	}
 
-	string_t process::get_clipboard()
+	string_t process_t::get_clipboard()
 	{
 		if (!OpenClipboard(nullptr))
 			return string_t();
@@ -1433,7 +1433,7 @@ namespace sfg
 		return string_t(out.c_str());
 	}
 
-	void process::push_clipboard(const char* cp)
+	void process_t::push_clipboard(const char* cp)
 	{
 		if (!cp)
 			cp = "";
@@ -1479,12 +1479,12 @@ namespace sfg
 		CloseClipboard();
 	}
 
-	void process::get_all_monitors(vector_t<monitor_info_t>& out)
+	void process_t::get_all_monitors(vector_t<monitor_info_t>& out)
 	{
 		EnumDisplayMonitors(NULL, NULL, enumerate_monitors, (LPARAM)&out);
 	}
 
-	const monitor_info_t& process::find_primary_monitor(const vector_t<monitor_info_t>& monitors)
+	const monitor_info_t& process_t::find_primary_monitor(const vector_t<monitor_info_t>& monitors)
 	{
 		SFG_ASSERT(!monitors.empty());
 		for (const monitor_info_t& monitor : monitors)
@@ -1495,7 +1495,7 @@ namespace sfg
 		return monitors[0];
 	}
 
-	char process::get_character_from_key(u32 vk)
+	char process_t::get_character_from_key(u32 vk)
 	{
 		BYTE ks[256];
 		if (!GetKeyboardState(ks))
@@ -1533,70 +1533,74 @@ namespace sfg
 		return 0;
 	}
 
-	u16 process::get_character_mask_from_key(u32 keycode, char ch)
+	u16 process_t::get_character_mask_from_key(u32 keycode, char ch)
 	{
 		u16 mask = 0;
 
 		if (ch == L' ')
-			mask |= whitespace;
+			mask |= static_cast<u16>(character_mask_e::whitespace);
 		else
 		{
 			if (IsCharAlphaNumericA(ch))
 			{
 				if (keycode >= '0' && keycode <= '9')
-					mask |= number;
+					mask |= static_cast<u16>(character_mask_e::number);
 				else if ((keycode >= '0' && keycode <= '9') || (keycode >= VK_NUMPAD0 && keycode <= VK_NUMPAD9))
-				{
-					mask |= number;
-				}
+					mask |= static_cast<u16>(character_mask_e::number);
 				else
-					mask |= letter;
+					mask |= static_cast<u16>(character_mask_e::letter);
 			}
 			else if (iswctype(ch, _PUNCT))
 			{
-				mask |= symbol;
+				mask |= static_cast<u16>(character_mask_e::symbol);
 
 				if (ch == '-' || ch == '+' || ch == '*' || ch == '/')
-					mask |= op;
+					mask |= static_cast<u16>(character_mask_e::op);
 
 				if (ch == L'-' || ch == L'+')
-					mask |= sign;
+					mask |= static_cast<u16>(character_mask_e::sign);
 			}
 			else
-				mask |= control;
+				mask |= static_cast<u16>(character_mask_e::control);
 		}
 
 		if (ch == L'.' || ch == L',')
-			mask |= separator;
+			mask |= static_cast<u16>(character_mask_e::separator);
 
-		if (mask & (letter | number | whitespace | separator | symbol))
-			mask |= printable;
+		constexpr u16 printable_mask =
+			static_cast<u16>(character_mask_e::letter) | static_cast<u16>(character_mask_e::number) | static_cast<u16>(character_mask_e::whitespace) | static_cast<u16>(character_mask_e::separator) | static_cast<u16>(character_mask_e::symbol);
+
+		if ((mask & printable_mask) != 0)
+			mask |= static_cast<u16>(character_mask_e::printable);
 
 		return mask;
 	}
 
-	bool process::is_key_down(u16 key)
+	bool process_t::is_key_down(input_code_e key)
 	{
-		if (key >= static_cast<u16>(sizeof(g_key_down_map)))
+		const u16 code = static_cast<u16>(key);
+
+		if (code >= static_cast<u16>(sizeof(g_key_down_map)))
 			return false;
-		const bool down = (GetAsyncKeyState(static_cast<int>(key)) & 0x8000) != 0;
-		set_key_down(key, down);
+
+		const bool down = (GetAsyncKeyState(static_cast<int>(code)) & 0x8000) != 0;
+		set_key_down(code, down);
 		return down;
 	}
 
-	bool process::is_mouse_down(u16 button)
+	bool process_t::is_mouse_down(input_code_e button)
 	{
 		return is_key_down(button);
 	}
 
-	vec2i16_t process::get_cursor_position()
+	vec2i16_t process_t::get_cursor_position()
 	{
 		POINT pt{};
 		GetCursorPos(&pt);
 		return {static_cast<i16>(pt.x), static_cast<i16>(pt.y)};
 	}
 
-	void process::set_cursor_position(void* window_handle, const vec2i16_t& position)
+	void process_t::set_cursor_position(void* window_handle, const vec2i16_t& position)
 	{
 		HWND hwnd = static_cast<HWND>(window_handle);
 		SFG_ASSERT(hwnd != nullptr);
@@ -1605,7 +1609,7 @@ namespace sfg
 		SetCursorPos(point.x, point.y);
 	}
 
-	bool process::create_window(const char* title, const vec2i16_t& pos, const vec2u16_t& size, window_style_e window_style, f32 window_alpha, bool always_on_top, window_runtime_t& runtime)
+	bool process_t::create_window(const char* title, const vec2i16_t& pos, const vec2u16_t& size, window_style_e window_style, f32 window_alpha, bool always_on_top, window_runtime_t& runtime)
 	{
 		HINSTANCE  instance = GetModuleHandle(nullptr);
 		WNDCLASSEX class_info{};
@@ -1707,7 +1711,7 @@ namespace sfg
 		return true;
 	}
 
-	void process::destroy_window(void* window_handle)
+	void process_t::destroy_window(void* window_handle)
 	{
 		HWND hwnd = static_cast<HWND>(window_handle);
 		SFG_ASSERT(hwnd != nullptr);
@@ -1733,22 +1737,22 @@ namespace sfg
 		}
 	}
 
-	void process::set_window_runtime(void* window_handle, window_runtime_t& runtime)
+	void process_t::set_window_runtime(void* window_handle, window_runtime_t& runtime)
 	{
 		HWND hwnd = static_cast<HWND>(window_handle);
 		SFG_ASSERT(hwnd != nullptr);
 		SetWindowLongPtr(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&runtime));
 	}
 
-	void process::set_window_position(void* window, const sfg::vec2i16_t& pos)
+	void process_t::set_window_position(void* window_handle, const sfg::vec2i16_t& pos)
 	{
-		HWND hwnd = static_cast<HWND>(window);
+		HWND hwnd = static_cast<HWND>(window_handle);
 		SetWindowPos(hwnd, nullptr, pos.x, pos.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 	}
 
-	void process::set_window_visible(void* window, bool visible)
+	void process_t::set_window_visible(void* window_handle, bool visible)
 	{
-		HWND hwnd = static_cast<HWND>(window);
+		HWND hwnd = static_cast<HWND>(window_handle);
 		SFG_ASSERT(hwnd != nullptr);
 		window_runtime_t* runtime = reinterpret_cast<window_runtime_t*>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
 		SFG_ASSERT(runtime != nullptr);
@@ -1756,9 +1760,9 @@ namespace sfg
 		ShowWindow(hwnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
 	}
 
-	void process::set_window_size(void* window, const sfg::vec2u16_t& size, window_style_e style)
+	void process_t::set_window_size(void* window_handle, const sfg::vec2u16_t& size, window_style_e style)
 	{
-		HWND hwnd = static_cast<HWND>(window);
+		HWND hwnd = static_cast<HWND>(window_handle);
 
 		if (IsZoomed(hwnd))
 			return;
@@ -1767,9 +1771,9 @@ namespace sfg
 		SetWindowPos(hwnd, nullptr, 0, 0, outer_size.x, outer_size.y, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 	}
 
-	void process::set_window_style(void* window, const vec2u16_t& size, window_style_e style)
+	void process_t::set_window_style(void* window_handle, const vec2u16_t& size, window_style_e style)
 	{
-		HWND			  hwnd		 = static_cast<HWND>(window);
+		HWND			  hwnd		 = static_cast<HWND>(window_handle);
 		const DWORD		  stylew	 = get_style(style);
 		const DWORD		  ex_style	 = get_ex_style(style);
 		const auto		  outer_size = get_outer_size_for_config(size, style);
@@ -1778,49 +1782,55 @@ namespace sfg
 		runtime->style = style;
 		SetWindowLongPtr(hwnd, GWL_STYLE, static_cast<LONG_PTR>(stylew));
 		SetWindowLongPtr(hwnd, GWL_EXSTYLE, static_cast<LONG_PTR>(ex_style));
+
 		if (style == window_style_e::alpha)
 			configure_alpha_window(hwnd, 0.5f);
 
 		UINT window_pos_flags = SWP_NOMOVE | SWP_FRAMECHANGED | SWP_SHOWWINDOW;
+
 		if (style != window_style_e::alpha)
 			window_pos_flags |= SWP_NOZORDER;
+
 		SetWindowPos(hwnd, style == window_style_e::alpha ? HWND_TOPMOST : nullptr, 0, 0, outer_size.x, outer_size.y, window_pos_flags);
 	}
 
-	void process::minimize_window(void* window)
+	void process_t::minimize_window(void* window_handle)
 	{
-		HWND hwnd = static_cast<HWND>(window);
+		HWND hwnd = static_cast<HWND>(window_handle);
 		SFG_ASSERT(hwnd != nullptr);
 		ShowWindow(hwnd, SW_MINIMIZE);
 	}
 
-	void process::toggle_maximize_window(void* window)
+	void process_t::toggle_maximize_window(void* window_handle)
 	{
-		HWND hwnd = static_cast<HWND>(window);
+		HWND hwnd = static_cast<HWND>(window_handle);
 		SFG_ASSERT(hwnd != nullptr);
 		ShowWindow(hwnd, IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
 	}
 
-	void process::set_window_maximized(void* window, bool maximized)
+	void process_t::set_window_maximized(void* window_handle, bool maximized)
 	{
-		HWND hwnd = static_cast<HWND>(window);
+		HWND hwnd = static_cast<HWND>(window_handle);
 		SFG_ASSERT(hwnd != nullptr);
 		const bool is_maximized = IsZoomed(hwnd) != FALSE;
+
 		if (is_maximized != maximized)
 			ShowWindow(hwnd, maximized ? SW_MAXIMIZE : SW_RESTORE);
 	}
 
-	void process::bring_to_front(void* window)
+	void process_t::bring_to_front(void* window_handle)
 	{
-		HWND hwnd = static_cast<HWND>(window);
+		HWND hwnd = static_cast<HWND>(window_handle);
 		SFG_ASSERT(hwnd != nullptr);
+
 		if (IsIconic(hwnd))
 			ShowWindow(hwnd, SW_RESTORE);
+
 		SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
 		SetForegroundWindow(hwnd);
 	}
 
-	void process::set_cursor_confinement(void* window_handle, window_cursor_confinement_e conf)
+	void process_t::set_cursor_confinement(void* window_handle, window_cursor_confinement_e conf)
 	{
 		HWND hwnd = static_cast<HWND>(window_handle);
 		SFG_ASSERT(hwnd != nullptr);
@@ -1837,7 +1847,7 @@ namespace sfg
 			apply_cursor_confinement(hwnd, conf, runtime->cursor_confinement_position);
 	}
 
-	void process::set_cursor_confinement_position(void* window_handle, const vec2i16_t& position)
+	void process_t::set_cursor_confinement_position(void* window_handle, const vec2i16_t& position)
 	{
 		HWND hwnd = static_cast<HWND>(window_handle);
 		SFG_ASSERT(hwnd != nullptr);
@@ -1855,13 +1865,13 @@ namespace sfg
 			apply_cursor_confinement(hwnd, runtime->cursor_confinement, runtime->cursor_confinement_position);
 	}
 
-	void process::set_cursor_state(window_cursor_state_e state)
+	void process_t::set_cursor_state(window_cursor_state_e state)
 	{
 		g_cursor_state = state;
 		apply_cursor_state();
 	}
 
-	void process::set_cursor_visible(void* window_handle, bool visible)
+	void process_t::set_cursor_visible(void* window_handle, bool visible)
 	{
 		HWND hwnd = static_cast<HWND>(window_handle);
 		SFG_ASSERT(hwnd != nullptr);
@@ -1878,7 +1888,7 @@ namespace sfg
 			apply_cursor_visibility(visible);
 	}
 
-	string_t process::get_executable_path()
+	string_t process_t::get_executable_path()
 	{
 		wstring_t	path(32768, L'\0');
 		const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
@@ -1909,7 +1919,7 @@ namespace sfg
 		return result;
 	}
 
-	process_execute_result_t process::execute(const char* command_line)
+	process_execute_result_t process_t::execute(const char* command_line)
 	{
 		process_execute_result_t result = {};
 		SECURITY_ATTRIBUTES		 security_attributes{

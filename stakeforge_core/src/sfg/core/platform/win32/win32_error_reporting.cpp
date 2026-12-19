@@ -94,14 +94,14 @@ namespace sfg
 		previous_invalid_parameter =
 			_set_invalid_parameter_handler([](const wchar_t* expression, const wchar_t* function, const wchar_t* file, unsigned int line, uintptr_t reserved) { error_reporting_t::get().report_crash("Invalid parameter passed to the C runtime."); });
 
-		log_t::instance().add_listener(ERROR_REPORTING_LISTENER_ID, on_log, this);
+		log_t::get().add_listener(ERROR_REPORTING_LISTENER_ID, on_log, this);
 
 		return true;
 	}
 
 	void error_reporting_t::uninit()
 	{
-		log_t::instance().remove_listener(ERROR_REPORTING_LISTENER_ID);
+		log_t::get().remove_listener(ERROR_REPORTING_LISTENER_ID);
 
 		LOCK_GUARD(_mutex);
 
@@ -182,9 +182,9 @@ namespace sfg
 		_file = nullptr;
 	}
 
-	void error_reporting_t::on_log(log_source_e source, log_level level, const char* message, void* user_data)
+	void error_reporting_t::on_log(log_source_e source, log_level_e level, const char* message, void* user_data)
 	{
-		if (level != log_level::warning && level != log_level::error)
+		if (level != log_level_e::warning && level != log_level_e::error)
 			return;
 
 		error_reporting_t& reporting = *static_cast<error_reporting_t*>(user_data);
@@ -193,7 +193,7 @@ namespace sfg
 		if (reporting._io_failed)
 			return;
 
-		if (!reporting.write_line(level == log_level::warning ? "Warn" : "Error", message))
+		if (!reporting.write_line(level == log_level_e::warning ? "Warn" : "Error", message))
 		{
 			reporting._io_failed = true;
 			report_file_failure("write", reporting._log_path.c_str(), GetLastError());

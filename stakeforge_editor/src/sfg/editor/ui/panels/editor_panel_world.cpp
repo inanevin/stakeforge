@@ -34,7 +34,7 @@ namespace sfg
 		set_icon(ICON_GLOBE);
 	}
 
-	void editor_panel_world_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_world_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
 		_world_view.init(ui, _root);

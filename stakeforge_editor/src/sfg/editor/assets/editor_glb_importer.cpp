@@ -1041,7 +1041,7 @@ namespace sfg
 			// Note: mesh optimization runs during cooking, not import — raw .sfg_mesh stays unoptimized.
 			ostream_t raw_stream = {};
 
-			if (!mesh_cooker::serialize_raw_blob(mesh_def, raw_stream))
+			if (!mesh_cooker_t::serialize_raw_blob(mesh_def, raw_stream))
 				return false;
 
 			const string_t blob_path = make_file_path(target_directory, asset_name.c_str(), "sfg_mesh");
@@ -1117,7 +1117,7 @@ namespace sfg
 
 			ostream_t raw_stream = {};
 
-			if (!physics_collision_mesh_cooker::serialize_raw_blob(collision_def, raw_stream))
+			if (!physics_collision_mesh_cooker_t::serialize_raw_blob(collision_def, raw_stream))
 				return false;
 
 			const string_t blob_path = make_file_path(target_directory, asset_name.c_str(), "sfg_col");
@@ -1372,7 +1372,7 @@ namespace sfg
 
 			ostream_t raw_stream = {};
 
-			if (!animation_cooker::serialize_raw_blob(animation_def, raw_stream))
+			if (!animation_cooker_t::serialize_raw_blob(animation_def, raw_stream))
 				return false;
 
 			const string_t blob_path = make_file_path(target_directory, asset_name.c_str(), "sfg_anim");
@@ -1897,11 +1897,10 @@ namespace sfg
 		status += glb_base_name;
 		callbacks.report_progress(0.05f, status.c_str());
 
-		char*  glb_data = nullptr;
-		size_t glb_size = 0;
-		file_system_t::read_file(source_full_path, glb_data, glb_size);
+		vector_t<u8> glb_data = {};
+		const bool	 read_ok  = file_system_t::read_file(source_full_path, glb_data);
 
-		if (glb_data == nullptr || glb_size == 0)
+		if (!read_ok || glb_data.empty())
 		{
 			SFG_ERR("failed to read GLB file {0}", source_full_path);
 			return false;
@@ -1914,8 +1913,7 @@ namespace sfg
 		tg3_parse_options_init(&parse_options);
 
 		const string_t		 base_dir	  = file_system_t::get_directory_of_file(source_full_path);
-		const tg3_error_code parse_result = tg3_parse_glb(&model, &errors, reinterpret_cast<const u8*>(glb_data), static_cast<u64>(glb_size), base_dir.c_str(), static_cast<u32>(base_dir.size()), &parse_options);
-		delete[] glb_data;
+		const tg3_error_code parse_result = tg3_parse_glb(&model, &errors, glb_data.data(), static_cast<u64>(glb_data.size()), base_dir.c_str(), static_cast<u32>(base_dir.size()), &parse_options);
 
 		bool result = parse_result == TG3_OK;
 

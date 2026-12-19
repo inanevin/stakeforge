@@ -40,10 +40,10 @@ namespace sfg
 	using entity_guid_t = u64;
 
 	/// <summary>Sentinel value representing an invalid or unassigned <see cref="entity_id_t"/>.</summary>
-#define NULL_ENTITY_ID std::numeric_limits<entity_id_t>::max()
+	static inline constexpr entity_id_t NULL_ENTITY_ID = UINT32_MAX;
 
 	/// <summary>Sentinel value representing an invalid or unassigned <see cref="entity_guid_t"/>.</summary>
-#define NULL_ENTITY_GUID std::numeric_limits<entity_guid_t>::max()
+	static inline constexpr entity_guid_t NULL_ENTITY_GUID = UINT64_MAX;
 
 	/// <summary>Maximum number of concurrent entities supported per <see cref="world_t"/>.</summary>
 	static inline constexpr entity_id_t ECS_MAX_ENTITIES = 256000;
@@ -120,7 +120,7 @@ namespace sfg
 		}
 
 		/// <summary>Returns a mutable reference to component <typeparamref name="T"/> in this row by type lookup. Asserts the type is present.</summary>
-		template <typename T> T& get_mutable() const
+		template <typename T> T& get_mutable()
 		{
 			const u32 idx = get_index(type_id_t<T>::value);
 
@@ -132,7 +132,7 @@ namespace sfg
 		}
 
 		/// <summary>Returns a mutable reference to component <typeparamref name="T"/> at query table slot <paramref name="index"/>.</summary>
-		template <typename T> T& get_mutable(u32 index) const
+		template <typename T> T& get_mutable(u32 index)
 		{
 			T* ptr = reinterpret_cast<T*>(components[index]);
 

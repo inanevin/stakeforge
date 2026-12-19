@@ -41,14 +41,14 @@ namespace sfg
 	{
 		void draw_outliner_top_row(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
 		{
-			const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
+			const ui::ui_context_t& ui	  = *static_cast<const ui::ui_context_t*>(user_data);
 			const editor_theme_t&	theme = editor_theme_t::get();
 			const ui::layout_out_t& out	  = ui.get_tree().out(id);
 
 			if (out.size.x <= 0.0f || out.size.y <= 0.0f)
 				return;
 
-			const u32					draw_order = ui.get_tree().draw_order_const(id);
+			const u32					draw_order = ui.get_tree().draw_order(id);
 			const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 
 			const ui::vg_rect_paint_t border_rect{
@@ -59,7 +59,7 @@ namespace sfg
 			canvas.add_rect({out.pos.x, out.pos.y + out.size.y - 1.0f}, {out.pos.x + out.size.x, out.pos.y + out.size.y}, border_rect, state, draw_order);
 		}
 	}
-	void editor_widget_outliner_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_widget_outliner_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		_ui	  = &ui;
 		_root = parent;

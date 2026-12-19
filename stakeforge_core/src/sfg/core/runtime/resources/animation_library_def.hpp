@@ -63,11 +63,11 @@ namespace sfg
 	/// </summary>
 	struct SFG_API animation_library_layer_def_t
 	{
-		char									name[256] = "New Layer";
-		sid_t									mask	  = NULL_SID;
-		vector_t<animation_library_state_def_t> states;
+		char									name[256]			 = "New Layer";
+		sid_t									mask				 = NULL_SID;
+		vector_t<animation_library_state_def_t> states				 = {};
 		u32										default_active_state = UINT32_MAX;
-		float									weight				 = 1.0f;
+		f32										weight				 = 1.0f;
 	};
 
 	/// <summary>

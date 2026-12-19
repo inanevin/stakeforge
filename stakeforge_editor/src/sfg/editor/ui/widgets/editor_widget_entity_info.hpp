@@ -63,7 +63,7 @@ namespace sfg
 		editor_widget_entity_info_t(const editor_widget_entity_info_t&)			   = delete;
 		editor_widget_entity_info_t& operator=(const editor_widget_entity_info_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_entity_info_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_entity_info_config_t& config);
 		void uninit();
 		void set_entity(world_t& world, entity_id_t entity);
 		void set_entities(world_t& world, span_t<const entity_id_t> entities);
@@ -83,7 +83,7 @@ namespace sfg
 		static void on_scale_changed(void* user_data);
 		static void on_edit_submitted(void* user_data);
 		static void on_break_prefab_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
-		static void on_pre_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 
 		void refresh_controls();
 		void refresh_transform_controls(bool preserve_edits);
@@ -102,7 +102,7 @@ namespace sfg
 		editor_input_field_t						_name_input				  = {};
 		char										_name_fallback[64]		  = {};
 		vector_t<entity_id_t>						_entities				  = {};
-		ui::ui_context*								_ui						  = nullptr;
+		ui::ui_context_t*							_ui						  = nullptr;
 		world_t*									_world					  = nullptr;
 		editor_widget_entity_info_name_submitted_fn _name_submitted_callback  = nullptr;
 		editor_widget_entity_info_break_prefab_fn	_break_prefab_callback	  = nullptr;

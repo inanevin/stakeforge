@@ -48,7 +48,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_popup_world_view_settings_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_popup_world_view_settings_config_t& config);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -67,7 +67,7 @@ namespace sfg
 
 	private:
 		editor_widget_reflection_t _reflection = {};
-		ui::ui_context*			   _ui		   = nullptr;
+		ui::ui_context_t*		   _ui		   = nullptr;
 		ui::widget_id_t			   _root	   = NULL_WIDGET;
 	};
 }

@@ -36,7 +36,6 @@ namespace sfg
 		gfx_id_t shader_initial_capacity			 = 2048;
 		gfx_id_t indirect_signature_initial_capacity = 256;
 		gfx_id_t swapchain_initial_capacity			 = 8;
-		gfx_id_t bind_group_initial_capacity		 = 512;
 		gfx_id_t bind_layout_initial_capacity		 = 128;
 		gfx_id_t command_buffer_initial_capacity	 = 256;
 		gfx_id_t queue_initial_capacity				 = 8;

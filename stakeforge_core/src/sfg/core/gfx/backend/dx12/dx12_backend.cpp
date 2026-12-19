@@ -59,9 +59,11 @@ namespace sfg
 
 #ifdef SFG_PROFILE
 #define NAME_DX12_OBJECT_CSTR(x, NAME)                                                                                                                                                                                                                             \
-	auto wcharConverted = string_util::char_to_wchar(NAME);                                                                                                                                                                                                        \
-	x->SetName(wcharConverted);                                                                                                                                                                                                                                    \
-	delete[] wcharConverted;
+	do                                                                                                                                                                                                                                                             \
+	{                                                                                                                                                                                                                                                              \
+		const wstring_t wchar_converted = string_util::char_to_wchar(NAME);                                                                                                                                                                                        \
+		x->SetName(wchar_converted.c_str());                                                                                                                                                                                                                       \
+	} while (0)
 
 #define NAME_DX12_OBJECT(x, NAME) x->SetName(NAME)
 #else
@@ -73,17 +75,17 @@ namespace sfg
 
 	namespace
 	{
-		D3D12_TEXTURE_ADDRESS_MODE get_address_mode(address_mode mode)
+		D3D12_TEXTURE_ADDRESS_MODE get_address_mode(address_mode_e mode)
 		{
-			if (mode == address_mode::repeat)
+			if (mode == address_mode_e::repeat)
 				return D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-			else if (mode == address_mode::border)
+			else if (mode == address_mode_e::border)
 				return D3D12_TEXTURE_ADDRESS_MODE_BORDER;
-			else if (mode == address_mode::clamp)
+			else if (mode == address_mode_e::clamp)
 				return D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
-			else if (mode == address_mode::mirrored_clamp)
+			else if (mode == address_mode_e::mirrored_clamp)
 				return D3D12_TEXTURE_ADDRESS_MODE_MIRROR_ONCE;
-			else if (mode == address_mode::mirrored_repeat)
+			else if (mode == address_mode_e::mirrored_repeat)
 				return D3D12_TEXTURE_ADDRESS_MODE_MIRROR;
 
 			return D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
@@ -133,15 +135,15 @@ namespace sfg
 			return D3D12_STATIC_BORDER_COLOR_OPAQUE_WHITE;
 		}
 
-		D3D12_COMMAND_LIST_TYPE get_command_type(command_type type)
+		D3D12_COMMAND_LIST_TYPE get_command_type(command_type_e type)
 		{
 			switch (type)
 			{
-			case command_type::graphics:
+			case command_type_e::graphics:
 				return D3D12_COMMAND_LIST_TYPE_DIRECT;
-			case command_type::transfer:
+			case command_type_e::transfer:
 				return D3D12_COMMAND_LIST_TYPE_COPY;
-			case command_type::compute:
+			case command_type_e::compute:
 				return D3D12_COMMAND_LIST_TYPE_COMPUTE;
 			default:
 				return D3D12_COMMAND_LIST_TYPE_DIRECT;
@@ -264,9 +266,9 @@ namespace sfg
 				// misc
 			case format_e::r11g11b10_sfloat:
 				return DXGI_FORMAT_R11G11B10_FLOAT;
-			case format_e::r10g0b10a2_int:
+			case format_e::r10g10b10a2_int:
 				return DXGI_FORMAT_R10G10B10A2_UINT;
-			case format_e::r10g0b10a2_unorm:
+			case format_e::r10g10b10a2_unorm:
 				return DXGI_FORMAT_R10G10B10A2_UNORM;
 			case format_e::bc3_block_srgb:
 				return DXGI_FORMAT_BC3_UNORM_SRGB;
@@ -290,221 +292,221 @@ namespace sfg
 		{
 			return comp_flags.value(); // 1-1 map
 		}
-		D3D12_BLEND get_blend(blend_factor factor)
+		D3D12_BLEND get_blend(blend_factor_e factor)
 		{
 			switch (factor)
 			{
-			case blend_factor::zero:
+			case blend_factor_e::zero:
 				return D3D12_BLEND_ZERO;
-			case blend_factor::one:
+			case blend_factor_e::one:
 				return D3D12_BLEND_ONE;
-			case blend_factor::src_color:
+			case blend_factor_e::src_color:
 				return D3D12_BLEND_SRC_COLOR;
-			case blend_factor::one_minus_src_color:
+			case blend_factor_e::one_minus_src_color:
 				return D3D12_BLEND_INV_SRC_COLOR;
-			case blend_factor::dst_color:
+			case blend_factor_e::dst_color:
 				return D3D12_BLEND_DEST_COLOR;
-			case blend_factor::one_minus_dst_color:
+			case blend_factor_e::one_minus_dst_color:
 				return D3D12_BLEND_INV_DEST_COLOR;
-			case blend_factor::src_alpha:
+			case blend_factor_e::src_alpha:
 				return D3D12_BLEND_SRC_ALPHA;
-			case blend_factor::one_minus_src_alpha:
+			case blend_factor_e::one_minus_src_alpha:
 				return D3D12_BLEND_INV_SRC_ALPHA;
-			case blend_factor::dst_alpha:
+			case blend_factor_e::dst_alpha:
 				return D3D12_BLEND_DEST_ALPHA;
-			case blend_factor::one_minus_dst_alpha:
+			case blend_factor_e::one_minus_dst_alpha:
 				return D3D12_BLEND_INV_DEST_ALPHA;
 			default:
 				return D3D12_BLEND_ZERO;
 			}
 		}
 
-		D3D12_BLEND_OP get_blend_op(blend_op op)
+		D3D12_BLEND_OP get_blend_op(blend_op_e op)
 		{
 			switch (op)
 			{
-			case blend_op::add:
+			case blend_op_e::add:
 				return D3D12_BLEND_OP_ADD;
-			case blend_op::subtract:
+			case blend_op_e::subtract:
 				return D3D12_BLEND_OP_SUBTRACT;
-			case blend_op::reverse_subtract:
+			case blend_op_e::reverse_subtract:
 				return D3D12_BLEND_OP_REV_SUBTRACT;
-			case blend_op::min:
+			case blend_op_e::min:
 				return D3D12_BLEND_OP_MIN;
-			case blend_op::max:
+			case blend_op_e::max:
 				return D3D12_BLEND_OP_MAX;
 			default:
 				return D3D12_BLEND_OP_ADD;
 			}
 		}
 
-		D3D12_LOGIC_OP get_logic_op(logic_op op)
+		D3D12_LOGIC_OP get_logic_op(logic_op_e op)
 		{
 			switch (op)
 			{
-			case logic_op::clear:
+			case logic_op_e::clear:
 				return D3D12_LOGIC_OP_CLEAR;
-			case logic_op::and_:
+			case logic_op_e::and_:
 				return D3D12_LOGIC_OP_AND;
-			case logic_op::and_reverse:
+			case logic_op_e::and_reverse:
 				return D3D12_LOGIC_OP_AND_REVERSE;
-			case logic_op::copy:
+			case logic_op_e::copy:
 				return D3D12_LOGIC_OP_COPY;
-			case logic_op::and_inverted:
+			case logic_op_e::and_inverted:
 				return D3D12_LOGIC_OP_AND_INVERTED;
-			case logic_op::no_op:
+			case logic_op_e::no_op:
 				return D3D12_LOGIC_OP_NOOP;
-			case logic_op::xor_:
+			case logic_op_e::xor_:
 				return D3D12_LOGIC_OP_XOR;
-			case logic_op::or_:
+			case logic_op_e::or_:
 				return D3D12_LOGIC_OP_OR;
-			case logic_op::nor:
+			case logic_op_e::nor:
 				return D3D12_LOGIC_OP_NOR;
-			case logic_op::equivalent:
+			case logic_op_e::equivalent:
 				return D3D12_LOGIC_OP_EQUIV;
 			default:
 				return D3D12_LOGIC_OP_CLEAR;
 			}
 		}
 
-		D3D12_CULL_MODE get_cull_mode(cull_mode cm)
+		D3D12_CULL_MODE get_cull_mode(cull_mode_e cm)
 		{
 			switch (cm)
 			{
-			case cull_mode::none:
+			case cull_mode_e::none:
 				return D3D12_CULL_MODE_NONE;
-			case cull_mode::front:
+			case cull_mode_e::front:
 				return D3D12_CULL_MODE_FRONT;
-			case cull_mode::back:
+			case cull_mode_e::back:
 				return D3D12_CULL_MODE_BACK;
 			default:
 				return D3D12_CULL_MODE_NONE;
 			}
 		}
 
-		D3D12_COMPARISON_FUNC get_compare_op(compare_op op)
+		D3D12_COMPARISON_FUNC get_compare_op(compare_op_e op)
 		{
 			switch (op)
 			{
-			case compare_op::never:
+			case compare_op_e::never:
 				return D3D12_COMPARISON_FUNC_NEVER;
-			case compare_op::less:
+			case compare_op_e::less:
 				return D3D12_COMPARISON_FUNC_LESS;
-			case compare_op::equal:
+			case compare_op_e::equal:
 				return D3D12_COMPARISON_FUNC_EQUAL;
-			case compare_op::lequal:
+			case compare_op_e::lequal:
 				return D3D12_COMPARISON_FUNC_LESS_EQUAL;
-			case compare_op::greater:
+			case compare_op_e::greater:
 				return D3D12_COMPARISON_FUNC_GREATER;
-			case compare_op::nequal:
+			case compare_op_e::nequal:
 				return D3D12_COMPARISON_FUNC_NOT_EQUAL;
-			case compare_op::gequal:
+			case compare_op_e::gequal:
 				return D3D12_COMPARISON_FUNC_GREATER_EQUAL;
-			case compare_op::always:
+			case compare_op_e::always:
 				return D3D12_COMPARISON_FUNC_ALWAYS;
 			default:
 				return D3D12_COMPARISON_FUNC_ALWAYS;
 			}
 		}
 
-		D3D12_STENCIL_OP get_stencil_op(stencil_op op)
+		D3D12_STENCIL_OP get_stencil_op(stencil_op_e op)
 		{
 			switch (op)
 			{
-			case stencil_op::keep:
+			case stencil_op_e::keep:
 				return D3D12_STENCIL_OP_KEEP;
-			case stencil_op::zero:
+			case stencil_op_e::zero:
 				return D3D12_STENCIL_OP_ZERO;
-			case stencil_op::replace:
+			case stencil_op_e::replace:
 				return D3D12_STENCIL_OP_REPLACE;
-			case stencil_op::increment_clamp:
+			case stencil_op_e::increment_clamp:
 				return D3D12_STENCIL_OP_INCR_SAT;
-			case stencil_op::decrement_clamp:
+			case stencil_op_e::decrement_clamp:
 				return D3D12_STENCIL_OP_DECR_SAT;
-			case stencil_op::invert:
+			case stencil_op_e::invert:
 				return D3D12_STENCIL_OP_INVERT;
-			case stencil_op::increment_wrap:
+			case stencil_op_e::increment_wrap:
 				return D3D12_STENCIL_OP_INCR;
-			case stencil_op::decrement_wrap:
+			case stencil_op_e::decrement_wrap:
 				return D3D12_STENCIL_OP_DECR;
 			default:
 				return D3D12_STENCIL_OP_KEEP;
 			}
 		}
 
-		D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE get_load_op(load_op op)
+		D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE get_load_op(load_op_e op)
 		{
 			switch (op)
 			{
-			case load_op::load:
+			case load_op_e::load:
 				return D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_PRESERVE;
-			case load_op::clear:
+			case load_op_e::clear:
 				return D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_CLEAR;
-			case load_op::dont_care:
+			case load_op_e::dont_care:
 				return D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_DISCARD;
-			case load_op::none:
+			case load_op_e::none:
 			default:
 				return D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_NO_ACCESS;
 			}
 		}
 
-		D3D12_RENDER_PASS_ENDING_ACCESS_TYPE get_store_op(store_op op)
+		D3D12_RENDER_PASS_ENDING_ACCESS_TYPE get_store_op(store_op_e op)
 		{
 			switch (op)
 			{
-			case store_op::store:
+			case store_op_e::store:
 				return D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE;
-			case store_op::dont_care:
+			case store_op_e::dont_care:
 				return D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_DISCARD;
-			case store_op::none:
+			case store_op_e::none:
 			default:
 				return D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_NO_ACCESS;
 			}
 		}
 
-		D3D12_FILL_MODE get_fill_mode(fill_mode fm)
+		D3D12_FILL_MODE get_fill_mode(fill_mode_e fm)
 		{
 			switch (fm)
 			{
-			case fill_mode::wireframe:
+			case fill_mode_e::wireframe:
 				return D3D12_FILL_MODE_WIREFRAME;
 			default:
 				return D3D12_FILL_MODE_SOLID;
 			}
 		}
 
-		D3D12_PRIMITIVE_TOPOLOGY_TYPE get_topology_type(topology tp)
+		D3D12_PRIMITIVE_TOPOLOGY_TYPE get_topology_type(topology_e tp)
 		{
 			switch (tp)
 			{
-			case topology::point_list:
+			case topology_e::point_list:
 				return D3D12_PRIMITIVE_TOPOLOGY_TYPE_POINT;
-			case topology::line_list:
-			case topology::line_strip:
+			case topology_e::line_list:
+			case topology_e::line_strip:
 				return D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE;
-			case topology::triangle_list:
-			case topology::triangle_strip:
-			case topology::triangle_fan:
+			case topology_e::triangle_list:
+			case topology_e::triangle_strip:
+			case topology_e::triangle_fan:
 			default:
 				return D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 			}
 		}
 
-		D3D12_PRIMITIVE_TOPOLOGY get_topology(topology tp)
+		D3D12_PRIMITIVE_TOPOLOGY get_topology(topology_e tp)
 		{
 			switch (tp)
 			{
-			case topology::point_list:
+			case topology_e::point_list:
 				return D3D_PRIMITIVE_TOPOLOGY_POINTLIST;
-			case topology::line_list:
+			case topology_e::line_list:
 				return D3D_PRIMITIVE_TOPOLOGY_LINELIST;
-			case topology::line_strip:
+			case topology_e::line_strip:
 				return D3D_PRIMITIVE_TOPOLOGY_LINESTRIP;
-			case topology::triangle_list:
+			case topology_e::triangle_list:
 				return D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
-			case topology::triangle_strip:
+			case topology_e::triangle_strip:
 				return D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
-			case topology::triangle_fan:
+			case topology_e::triangle_fan:
 				return D3D_PRIMITIVE_TOPOLOGY_TRIANGLEFAN;
 			default:
 				return D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
@@ -516,37 +518,37 @@ namespace sfg
 			bitmask_t<u32>		  mask			= states;
 			D3D12_RESOURCE_STATES target_states = {};
 
-			if (mask.is_set((u32)resource_state::resource_state_common))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_common))
 				target_states |= D3D12_RESOURCE_STATE_COMMON;
-			if (mask.is_set((u32)resource_state::resource_state_vertex_cbv))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_vertex_cbv))
 				target_states |= D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
-			if (mask.is_set((u32)resource_state::resource_state_index_buffer))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_index_buffer))
 				target_states |= D3D12_RESOURCE_STATE_INDEX_BUFFER;
-			if (mask.is_set((u32)resource_state::resource_state_render_target))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_render_target))
 				target_states |= D3D12_RESOURCE_STATE_RENDER_TARGET;
-			if (mask.is_set((u32)resource_state::resource_state_uav))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_uav))
 				target_states |= D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-			if (mask.is_set((u32)resource_state::resource_state_depth_write))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_depth_write))
 				target_states |= D3D12_RESOURCE_STATE_DEPTH_WRITE;
-			if (mask.is_set((u32)resource_state::resource_state_depth_read))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_depth_read))
 				target_states |= D3D12_RESOURCE_STATE_DEPTH_READ;
-			if (mask.is_set((u32)resource_state::resource_state_non_ps_resource))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_non_ps_resource))
 				target_states |= D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-			if (mask.is_set((u32)resource_state::resource_state_ps_resource))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_ps_resource))
 				target_states |= D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-			if (mask.is_set((u32)resource_state::resource_state_indirect_arg))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_indirect_arg))
 				target_states |= D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT;
-			if (mask.is_set((u32)resource_state::resource_state_copy_dest))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_copy_dest))
 				target_states |= D3D12_RESOURCE_STATE_COPY_DEST;
-			if (mask.is_set((u32)resource_state::resource_state_copy_source))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_copy_source))
 				target_states |= D3D12_RESOURCE_STATE_COPY_SOURCE;
-			if (mask.is_set((u32)resource_state::resource_state_resolve_dest))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_resolve_dest))
 				target_states |= D3D12_RESOURCE_STATE_RESOLVE_DEST;
-			if (mask.is_set((u32)resource_state::resource_state_resolve_source))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_resolve_source))
 				target_states |= D3D12_RESOURCE_STATE_RESOLVE_SOURCE;
-			if (mask.is_set((u32)resource_state::resource_state_generic_read))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_generic_read))
 				target_states |= D3D12_RESOURCE_STATE_GENERIC_READ;
-			if (mask.is_set((u32)resource_state::resource_state_present))
+			if (mask.is_set((u32)gfx_resource_state_e::resource_state_present))
 				target_states |= D3D12_RESOURCE_STATE_PRESENT;
 
 			return target_states;
@@ -595,9 +597,8 @@ namespace sfg
 						// actual device yet.
 						if (SUCCEEDED(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, _uuidof(ID3D12Device), nullptr)))
 						{
-							char* buf = string_util::wchar_to_char(desc.Description);
+							const string_t buf = string_util::wchar_to_char(desc.Description);
 							SFG_INFO("selected hardware adapter {0}, dedicated video memory {1} mb", buf, desc.DedicatedVideoMemory * 0.000001);
-							delete[] buf;
 							break;
 						}
 					}
@@ -740,7 +741,6 @@ namespace sfg
 		_swapchains.reserve(config.swapchain_initial_capacity);
 		_semaphores.reserve(config.semaphore_initial_capacity);
 		_shaders.reserve(config.shader_initial_capacity);
-		_bind_groups.reserve(config.bind_group_initial_capacity);
 		_command_buffers.reserve(config.command_buffer_initial_capacity);
 		_command_allocators.reserve(config.command_buffer_initial_capacity);
 		_queues.reserve(config.queue_initial_capacity);
@@ -749,15 +749,15 @@ namespace sfg
 		_bind_layouts.reserve(config.bind_layout_initial_capacity);
 
 		_queue_graphics = create_queue({
-			.type		= command_type::graphics,
+			.type		= command_type_e::graphics,
 			.debug_name = {"GfxQueue"},
 		});
 		_queue_transfer = create_queue({
-			.type		= command_type::transfer,
+			.type		= command_type_e::transfer,
 			.debug_name = {"TransferQueue"},
 		});
 		_queue_compute	= create_queue({
-			.type		= command_type::compute,
+			.type		= command_type_e::compute,
 			.debug_name = {"CmpQueue"},
 		});
 
@@ -771,12 +771,7 @@ namespace sfg
 		_heap_gpu_buffer.init(_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, config.resource_descriptor_max_count, size_cbv_srv_uav, config.descriptor_free_block_initial_capacity, true);
 		_heap_gpu_sampler.init(_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, config.sampler_descriptor_max_count, size_sampler, config.descriptor_free_block_initial_capacity, true);
 
-		_reuse_dest_descriptors_buffer.reserve(config.scratch_initial_capacity);
-		_reuse_dest_descriptors_sampler.reserve(config.scratch_initial_capacity);
-		_reuse_src_descriptors_buffer.reserve(config.scratch_initial_capacity);
-		_reuse_src_descriptors_sampler.reserve(config.scratch_initial_capacity);
 		_reuse_root_params.reserve(config.scratch_initial_capacity);
-		_reuse_root_ranges.reserve(config.scratch_initial_capacity);
 		_reuse_static_samplers.reserve(config.scratch_initial_capacity);
 
 		return true;
@@ -797,7 +792,6 @@ namespace sfg
 		SFG_ASSERT(_swapchains.empty());
 		SFG_ASSERT(_semaphores.empty());
 		SFG_ASSERT(_shaders.empty());
-		SFG_ASSERT(_bind_groups.empty());
 		SFG_ASSERT(_command_buffers.empty());
 		SFG_ASSERT(_command_allocators.empty());
 		SFG_ASSERT(_queues.empty());
@@ -954,7 +948,7 @@ namespace sfg
 		resource_t&		   res = _resources.get(id);
 
 		const u32 aligned_size = ALIGN_SIZE_POW(desc.size, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
-		res.size			   = desc.flags.is_set(resource_flags::rf_constant_buffer) ? aligned_size : desc.size;
+		res.size			   = desc.flags.is_set(resource_flags_e::rf_constant_buffer) ? aligned_size : desc.size;
 
 		const D3D12_RESOURCE_DESC resource_desc_t = {
 			.Dimension		  = D3D12_RESOURCE_DIMENSION_BUFFER,
@@ -970,28 +964,28 @@ namespace sfg
 					.Quality = 0,
 				},
 			.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
-			.Flags	= desc.flags.is_set(resource_flags::rf_gpu_write) ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS : D3D12_RESOURCE_FLAG_NONE,
+			.Flags	= desc.flags.is_set(resource_flags_e::rf_gpu_write) ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS : D3D12_RESOURCE_FLAG_NONE,
 		};
 
 		D3D12MA::ALLOCATION_DESC allocation_desc = {};
 		D3D12_RESOURCE_STATES	 state			 = {};
 
-		if (desc.flags.is_set(resource_flags::rf_gpu_only))
+		if (desc.flags.is_set(resource_flags_e::rf_gpu_only))
 		{
 			allocation_desc.HeapType = D3D12_HEAP_TYPE_DEFAULT;
 			state					 = D3D12_RESOURCE_STATE_COMMON;
 
-			// if (desc.flags.is_set(resource_flags::rf_vertex_buffer) || desc.flags.is_set(resource_flags::rf_constant_buffer))
+			// if (desc.flags.is_set(resource_flags_e::rf_vertex_buffer) || desc.flags.is_set(resource_flags_e::rf_constant_buffer))
 			//	state = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
-			// else if (desc.flags.is_set(resource_flags::rf_index_buffer))
+			// else if (desc.flags.is_set(resource_flags_e::rf_index_buffer))
 			//	state = D3D12_RESOURCE_STATE_INDEX_BUFFER;
 		}
-		else if (desc.flags.is_set(resource_flags::rf_cpu_visible))
+		else if (desc.flags.is_set(resource_flags_e::rf_cpu_visible))
 		{
 			allocation_desc.HeapType = D3D12_HEAP_TYPE_UPLOAD;
 			state					 = D3D12_RESOURCE_STATE_GENERIC_READ;
 		}
-		else if (desc.flags.is_set(resource_flags::rf_readback))
+		else if (desc.flags.is_set(resource_flags_e::rf_readback))
 		{
 			allocation_desc.HeapType = D3D12_HEAP_TYPE_READBACK;
 			state					 = D3D12_RESOURCE_STATE_COPY_DEST;
@@ -1005,7 +999,7 @@ namespace sfg
 		if (res.is_vram)
 			perf_metrics_t::get().add_vram_usage_bytes(res.size);
 
-		if (desc.flags.is_set(resource_flags::rf_constant_buffer))
+		if (desc.flags.is_set(resource_flags_e::rf_constant_buffer))
 		{
 			const D3D12_CONSTANT_BUFFER_VIEW_DESC desc = {
 				.BufferLocation = res.ptr->GetResource()->GetGPUVirtualAddress(),
@@ -1019,7 +1013,7 @@ namespace sfg
 		}
 		else
 		{
-			if (desc.flags.is_set(resource_flags::rf_storage_buffer))
+			if (desc.flags.is_set(resource_flags_e::rf_storage_buffer))
 			{
 				const D3D12_SHADER_RESOURCE_VIEW_DESC srv = {
 					.Format					 = desc.structure_size == 0 ? DXGI_FORMAT_R32_TYPELESS : DXGI_FORMAT_UNKNOWN,
@@ -1041,7 +1035,7 @@ namespace sfg
 				_device->CreateShaderResourceView(res.ptr->GetResource(), &srv, {dh.cpu});
 			}
 
-			if (desc.flags.is_set(resource_flags::rf_gpu_write))
+			if (desc.flags.is_set(resource_flags_e::rf_gpu_write))
 			{
 				const D3D12_UNORDERED_ACCESS_VIEW_DESC uav = {
 					.Format		   = desc.structure_size == 0 ? DXGI_FORMAT_R32_TYPELESS : DXGI_FORMAT_UNKNOWN,
@@ -1091,11 +1085,6 @@ namespace sfg
 		res.ptr->GetResource()->Unmap(0, &range);
 	}
 
-	HANDLE dx12_backend_t::get_shared_handle_for_texture(gfx_handle_t id)
-	{
-		return _texture_shared_handles.get(_textures.get(id).shared_handle).handle;
-	}
-
 	void dx12_backend_t::destroy_resource(gfx_handle_t id)
 	{
 		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
@@ -1138,7 +1127,7 @@ namespace sfg
 		txt.format					   = static_cast<u8>(color_format);
 		txt.state					   = desc.initial_states;
 		txt.mip_levels				   = desc.mip_levels;
-		txt.array_length			   = desc.flags.is_set(texture_flags::tf_is_3d) ? 1 : desc.array_length;
+		txt.array_length			   = desc.flags.is_set(texture_flags_e::tf_is_3d) ? 1 : desc.array_length;
 
 		D3D12_RESOURCE_DESC resource_desc_t = {};
 		resource_desc_t.Dimension			= D3D12_RESOURCE_DIMENSION_TEXTURE2D;
@@ -1151,13 +1140,13 @@ namespace sfg
 		resource_desc_t.SampleDesc.Quality	= 0;
 		resource_desc_t.Layout				= D3D12_TEXTURE_LAYOUT_UNKNOWN;
 		resource_desc_t.Flags				= D3D12_RESOURCE_FLAG_NONE;
-		resource_desc_t.Format				= desc.flags.is_set(texture_flags::tf_typeless) ? DXGI_FORMAT_R32_TYPELESS : color_format;
-		resource_desc_t.Dimension			= desc.flags.is_set(texture_flags::tf_is_1d) ? D3D12_RESOURCE_DIMENSION_TEXTURE1D : (desc.flags.is_set(texture_flags::tf_is_3d) ? D3D12_RESOURCE_DIMENSION_TEXTURE3D : D3D12_RESOURCE_DIMENSION_TEXTURE2D);
+		resource_desc_t.Format				= desc.flags.is_set(texture_flags_e::tf_typeless) ? DXGI_FORMAT_R32_TYPELESS : color_format;
+		resource_desc_t.Dimension			= desc.flags.is_set(texture_flags_e::tf_is_1d) ? D3D12_RESOURCE_DIMENSION_TEXTURE1D : (desc.flags.is_set(texture_flags_e::tf_is_3d) ? D3D12_RESOURCE_DIMENSION_TEXTURE3D : D3D12_RESOURCE_DIMENSION_TEXTURE2D);
 
 		D3D12_CLEAR_VALUE  clear_value	   = {};
 		D3D12_CLEAR_VALUE* clear_value_ptr = nullptr;
 
-		if (desc.flags.is_set(texture_flags::tf_depth_texture) || desc.flags.is_set(texture_flags::tf_stencil_texture))
+		if (desc.flags.is_set(texture_flags_e::tf_depth_texture) || desc.flags.is_set(texture_flags_e::tf_stencil_texture))
 		{
 			clear_value.Format				 = depth_format;
 			clear_value.DepthStencil.Depth	 = desc.clear_values[0];
@@ -1166,7 +1155,7 @@ namespace sfg
 			resource_desc_t.Flags |= D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
 		}
 
-		if (desc.flags.is_set(texture_flags::tf_render_target))
+		if (desc.flags.is_set(texture_flags_e::tf_render_target))
 		{
 			resource_desc_t.Flags |= D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
 			clear_value.Format	 = color_format;
@@ -1177,15 +1166,16 @@ namespace sfg
 			clear_value_ptr		 = &clear_value;
 		}
 
-		if (desc.samples == 1 && !desc.flags.is_set(texture_flags::tf_sampled) && !desc.flags.is_set(texture_flags::tf_sampled_outside_fragment) && (desc.flags.is_set(texture_flags::tf_depth_texture) || desc.flags.is_set(texture_flags::tf_stencil_texture)))
+		if (desc.samples == 1 && !desc.flags.is_set(texture_flags_e::tf_sampled) && !desc.flags.is_set(texture_flags_e::tf_sampled_outside_fragment) &&
+			(desc.flags.is_set(texture_flags_e::tf_depth_texture) || desc.flags.is_set(texture_flags_e::tf_stencil_texture)))
 			resource_desc_t.Flags |= D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;
 
-		if (desc.flags.is_set(texture_flags::tf_gpu_write))
+		if (desc.flags.is_set(texture_flags_e::tf_gpu_write))
 			resource_desc_t.Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 
 		const D3D12MA::ALLOCATION_DESC allocation_desc = {
 			.HeapType		= D3D12_HEAP_TYPE_DEFAULT,
-			.ExtraHeapFlags = desc.flags.is_set(texture_flags::tf_shared) ? D3D12_HEAP_FLAG_SHARED : D3D12_HEAP_FLAG_NONE,
+			.ExtraHeapFlags = desc.flags.is_set(texture_flags_e::tf_shared) ? D3D12_HEAP_FLAG_SHARED : D3D12_HEAP_FLAG_NONE,
 		};
 
 		const D3D12_RESOURCE_STATES state = get_resource_state(desc.initial_states);
@@ -1198,7 +1188,7 @@ namespace sfg
 		SFG_MEMTRACE_ALLOC(txt.ptr, txt.ptr->GetSize());
 		perf_metrics_t::get().add_vram_usage_bytes(txt.ptr->GetSize());
 
-		if (desc.flags.is_set(texture_flags::tf_shared))
+		if (desc.flags.is_set(texture_flags_e::tf_shared))
 		{
 			txt.shared_handle				= _texture_shared_handles.add();
 			texture_shared_handle_t& handle = _texture_shared_handles.get(txt.shared_handle);
@@ -1232,13 +1222,13 @@ namespace sfg
 				srv_desc.TextureCube.MostDetailedMip = baseMipLevel;
 				srv_desc.TextureCube.MipLevels		 = mipLevels;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_1d) && desc.array_length == 1)
+			else if (desc.flags.is_set(texture_flags_e::tf_is_1d) && desc.array_length == 1)
 			{
 				srv_desc.ViewDimension			   = D3D12_SRV_DIMENSION_TEXTURE1D;
 				srv_desc.Texture1D.MipLevels	   = mipLevels;
 				srv_desc.Texture1D.MostDetailedMip = baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_1d) && desc.array_length > 1)
+			else if (desc.flags.is_set(texture_flags_e::tf_is_1d) && desc.array_length > 1)
 			{
 				srv_desc.ViewDimension					= D3D12_SRV_DIMENSION_TEXTURE1DARRAY;
 				srv_desc.Texture1DArray.MipLevels		= mipLevels;
@@ -1246,13 +1236,13 @@ namespace sfg
 				srv_desc.Texture1DArray.ArraySize		= layerCount;
 				srv_desc.Texture1DArray.FirstArraySlice = baseArrayLayer;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_2d) && desc.array_length == 1)
+			else if (desc.flags.is_set(texture_flags_e::tf_is_2d) && desc.array_length == 1)
 			{
 				srv_desc.ViewDimension			   = desc.samples > 1 ? D3D12_SRV_DIMENSION_TEXTURE2DMS : D3D12_SRV_DIMENSION_TEXTURE2D;
 				srv_desc.Texture2D.MipLevels	   = mipLevels;
 				srv_desc.Texture2D.MostDetailedMip = baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_2d) && desc.array_length > 1)
+			else if (desc.flags.is_set(texture_flags_e::tf_is_2d) && desc.array_length > 1)
 			{
 				srv_desc.ViewDimension					= desc.samples > 1 ? D3D12_SRV_DIMENSION_TEXTURE2DMSARRAY : D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
 				srv_desc.Texture2DArray.MipLevels		= mipLevels;
@@ -1260,7 +1250,7 @@ namespace sfg
 				srv_desc.Texture2DArray.ArraySize		= layerCount;
 				srv_desc.Texture2DArray.FirstArraySlice = baseArrayLayer;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_3d))
+			else if (desc.flags.is_set(texture_flags_e::tf_is_3d))
 			{
 				srv_desc.ViewDimension			   = D3D12_SRV_DIMENSION_TEXTURE3D;
 				srv_desc.Texture3D.MipLevels	   = mipLevels;
@@ -1274,31 +1264,31 @@ namespace sfg
 			D3D12_RENDER_TARGET_VIEW_DESC rtv_desc = {};
 			rtv_desc.Format						   = format;
 
-			if (desc.flags.is_set(texture_flags::tf_is_1d) && desc.array_length == 1)
+			if (desc.flags.is_set(texture_flags_e::tf_is_1d) && desc.array_length == 1)
 			{
 				rtv_desc.ViewDimension		= D3D12_RTV_DIMENSION_TEXTURE1D;
 				rtv_desc.Texture1D.MipSlice = baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_1d) && desc.array_length == 1)
+			else if (desc.flags.is_set(texture_flags_e::tf_is_1d) && desc.array_length == 1)
 			{
 				rtv_desc.ViewDimension					= D3D12_RTV_DIMENSION_TEXTURE1DARRAY;
 				rtv_desc.Texture1DArray.ArraySize		= layerCount;
 				rtv_desc.Texture1DArray.FirstArraySlice = baseArrayLayer;
 				rtv_desc.Texture1DArray.MipSlice		= baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_2d) && desc.array_length == 1)
+			else if (desc.flags.is_set(texture_flags_e::tf_is_2d) && desc.array_length == 1)
 			{
 				rtv_desc.ViewDimension		= desc.samples > 1 ? D3D12_RTV_DIMENSION_TEXTURE2DMS : D3D12_RTV_DIMENSION_TEXTURE2D;
 				rtv_desc.Texture2D.MipSlice = baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_2d) && desc.array_length > 1)
+			else if (desc.flags.is_set(texture_flags_e::tf_is_2d) && desc.array_length > 1)
 			{
 				rtv_desc.ViewDimension					= desc.samples > 1 ? D3D12_RTV_DIMENSION_TEXTURE2DMSARRAY : D3D12_RTV_DIMENSION_TEXTURE2DARRAY;
 				rtv_desc.Texture2DArray.ArraySize		= layerCount;
 				rtv_desc.Texture2DArray.FirstArraySlice = baseArrayLayer;
 				rtv_desc.Texture2DArray.MipSlice		= baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_3d))
+			else if (desc.flags.is_set(texture_flags_e::tf_is_3d))
 			{
 				rtv_desc.ViewDimension		= D3D12_RTV_DIMENSION_TEXTURE3D;
 				rtv_desc.Texture3D.MipSlice = baseMipLevel;
@@ -1312,31 +1302,31 @@ namespace sfg
 			depthStencilDesc.Format						   = format;
 			depthStencilDesc.Flags						   = read_only ? D3D12_DSV_FLAGS::D3D12_DSV_FLAG_READ_ONLY_DEPTH : D3D12_DSV_FLAGS::D3D12_DSV_FLAG_NONE;
 
-			if (desc.flags.is_set(texture_flags::tf_is_1d) && desc.array_length == 1)
+			if (desc.flags.is_set(texture_flags_e::tf_is_1d) && desc.array_length == 1)
 			{
 				depthStencilDesc.ViewDimension		= D3D12_DSV_DIMENSION_TEXTURE1D;
 				depthStencilDesc.Texture1D.MipSlice = baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_1d) && desc.array_length == 1)
+			else if (desc.flags.is_set(texture_flags_e::tf_is_1d) && desc.array_length == 1)
 			{
 				depthStencilDesc.ViewDimension					= D3D12_DSV_DIMENSION_TEXTURE1DARRAY;
 				depthStencilDesc.Texture1DArray.ArraySize		= layerCount;
 				depthStencilDesc.Texture1DArray.FirstArraySlice = baseArrayLayer;
 				depthStencilDesc.Texture1DArray.MipSlice		= baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_2d) && desc.array_length == 1)
+			else if (desc.flags.is_set(texture_flags_e::tf_is_2d) && desc.array_length == 1)
 			{
 				depthStencilDesc.ViewDimension		= desc.samples > 1 ? D3D12_DSV_DIMENSION_TEXTURE2DMS : D3D12_DSV_DIMENSION_TEXTURE2D;
 				depthStencilDesc.Texture2D.MipSlice = baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_2d) && desc.array_length > 1)
+			else if (desc.flags.is_set(texture_flags_e::tf_is_2d) && desc.array_length > 1)
 			{
 				depthStencilDesc.ViewDimension					= desc.samples > 1 ? D3D12_DSV_DIMENSION_TEXTURE2DMSARRAY : D3D12_DSV_DIMENSION_TEXTURE2DARRAY;
 				depthStencilDesc.Texture2DArray.ArraySize		= layerCount;
 				depthStencilDesc.Texture2DArray.FirstArraySlice = baseArrayLayer;
 				depthStencilDesc.Texture2DArray.MipSlice		= baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_3d))
+			else if (desc.flags.is_set(texture_flags_e::tf_is_3d))
 			{
 				SFG_ASSERT(false, "Can't create a depth Texture 3D!");
 			}
@@ -1348,31 +1338,31 @@ namespace sfg
 			D3D12_UNORDERED_ACCESS_VIEW_DESC uav_desc = {};
 			uav_desc.Format							  = format;
 
-			if (desc.flags.is_set(texture_flags::tf_is_1d) && desc.array_length == 1)
+			if (desc.flags.is_set(texture_flags_e::tf_is_1d) && desc.array_length == 1)
 			{
 				uav_desc.ViewDimension		= D3D12_UAV_DIMENSION_TEXTURE1D;
 				uav_desc.Texture1D.MipSlice = baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_1d) && desc.array_length == 1)
+			else if (desc.flags.is_set(texture_flags_e::tf_is_1d) && desc.array_length == 1)
 			{
 				uav_desc.ViewDimension					= D3D12_UAV_DIMENSION_TEXTURE1DARRAY;
 				uav_desc.Texture1DArray.ArraySize		= layerCount;
 				uav_desc.Texture1DArray.FirstArraySlice = baseArrayLayer;
 				uav_desc.Texture1DArray.MipSlice		= baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_2d) && desc.array_length == 1)
+			else if (desc.flags.is_set(texture_flags_e::tf_is_2d) && desc.array_length == 1)
 			{
 				uav_desc.ViewDimension		= desc.samples > 1 ? D3D12_UAV_DIMENSION_TEXTURE2DMS : D3D12_UAV_DIMENSION_TEXTURE2D;
 				uav_desc.Texture2D.MipSlice = baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_2d) && desc.array_length > 1)
+			else if (desc.flags.is_set(texture_flags_e::tf_is_2d) && desc.array_length > 1)
 			{
 				uav_desc.ViewDimension					= desc.samples > 1 ? D3D12_UAV_DIMENSION_TEXTURE2DMSARRAY : D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
 				uav_desc.Texture2DArray.ArraySize		= layerCount;
 				uav_desc.Texture2DArray.FirstArraySlice = baseArrayLayer;
 				uav_desc.Texture2DArray.MipSlice		= baseMipLevel;
 			}
-			else if (desc.flags.is_set(texture_flags::tf_is_3d))
+			else if (desc.flags.is_set(texture_flags_e::tf_is_3d))
 			{
 				uav_desc.ViewDimension		= D3D12_UAV_DIMENSION_TEXTURE3D;
 				uav_desc.Texture3D.MipSlice = baseMipLevel;
@@ -1397,22 +1387,22 @@ namespace sfg
 
 			descriptor_handle_t& dh = _descriptors.get(v.handle);
 
-			if (view.type == view_type::sampled)
+			if (view.type == view_type_e::sampled)
 			{
 				dh = _heap_gpu_buffer.get_heap_handle_block(1);
 				create_srv(color_format, view.is_cubemap, base_level, remaining_level, base_mip, remaining_mip, dh);
 			}
-			else if (view.type == view_type::depth_stencil)
+			else if (view.type == view_type_e::depth_stencil)
 			{
 				dh = _heap_dsv.get_heap_handle_block(1);
 				create_dsv(depth_format, base_level, remaining_level, base_mip, remaining_mip, dh, view.read_only);
 			}
-			else if (view.type == view_type::render_target)
+			else if (view.type == view_type_e::render_target)
 			{
 				dh = _heap_rtv.get_heap_handle_block(1);
 				create_rtv(color_format, base_level, remaining_level, base_mip, remaining_mip, dh);
 			}
-			else if (view.type == view_type::gpu_write)
+			else if (view.type == view_type_e::gpu_write)
 			{
 				dh = _heap_gpu_buffer.get_heap_handle_block(1);
 				create_uav(color_format, base_level, remaining_level, base_mip, remaining_mip, dh);
@@ -1447,13 +1437,13 @@ namespace sfg
 		{
 			texture_view_t&			   v  = txt.views[i];
 			const descriptor_handle_t& dh = _descriptors.get(v.handle);
-			const view_type			   vt = static_cast<view_type>(v.type);
+			const view_type_e		   vt = static_cast<view_type_e>(v.type);
 
-			if (vt == view_type::render_target)
+			if (vt == view_type_e::render_target)
 				_heap_rtv.remove_handle(dh);
-			else if (vt == view_type::sampled || vt == view_type::gpu_write)
+			else if (vt == view_type_e::sampled || vt == view_type_e::gpu_write)
 				_heap_gpu_buffer.remove_handle(dh);
-			else if (vt == view_type::depth_stencil)
+			else if (vt == view_type_e::depth_stencil)
 				_heap_dsv.remove_handle(dh);
 			else
 			{
@@ -1514,9 +1504,9 @@ namespace sfg
 		const gfx_handle_t id  = _swapchains.add();
 		swapchain_t&	   swp = _swapchains.get(id);
 
-		if (desc.flags.is_set(swapchain_flags::sf_vsync_every_v_blank))
+		if (desc.flags.is_set(swapchain_flags_e::sf_vsync_every_v_blank))
 			swp.vsync = 1;
-		else if (desc.flags.is_set(swapchain_flags::sf_vsync_every_2v_blank))
+		else if (desc.flags.is_set(swapchain_flags_e::sf_vsync_every_2v_blank))
 			swp.vsync = 2;
 		else
 			swp.vsync = 0;
@@ -1539,8 +1529,8 @@ namespace sfg
 		// this is view(rtv) format_e
 		swp.format = static_cast<u8>(get_format(desc.format));
 
-		const bool vsync_on = desc.flags.is_set(swapchain_flags::sf_vsync_every_v_blank) || desc.flags.is_set(swapchain_flags::sf_vsync_every_2v_blank);
-		const bool tearing	= _tearing_supported && !vsync_on && desc.flags.is_set(swapchain_flags::sf_allow_tearing);
+		const bool vsync_on = desc.flags.is_set(swapchain_flags_e::sf_vsync_every_v_blank) || desc.flags.is_set(swapchain_flags_e::sf_vsync_every_2v_blank);
+		const bool tearing	= _tearing_supported && !vsync_on && desc.flags.is_set(swapchain_flags_e::sf_allow_tearing);
 		swp.tearing			= tearing;
 
 #ifdef USE_WAITABLE_SWAPCHAIN
@@ -1564,8 +1554,8 @@ namespace sfg
 		};
 
 		ComPtr<IDXGISwapChain1> swapchain_t = {};
-		throw_if_failed(_factory->CreateSwapChainForHwnd(_queues.get(_queue_graphics).ptr.Get(), (HWND)desc.window_t, &swapchain_desc_t, nullptr, nullptr, &swapchain_t));
-		throw_if_failed(_factory->MakeWindowAssociation((HWND)desc.window_t, DXGI_MWA_NO_ALT_ENTER));
+		throw_if_failed(_factory->CreateSwapChainForHwnd(_queues.get(_queue_graphics).ptr.Get(), (HWND)desc.window, &swapchain_desc_t, nullptr, nullptr, &swapchain_t));
+		throw_if_failed(_factory->MakeWindowAssociation((HWND)desc.window, DXGI_MWA_NO_ALT_ENTER));
 		throw_if_failed(swapchain_t.As(&swp.ptr));
 
 #ifdef USE_WAITABLE_SWAPCHAIN
@@ -1609,7 +1599,7 @@ namespace sfg
 	{
 		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
 
-		swapchain_t& swp = _swapchains.get(desc.swapchain_t);
+		swapchain_t& swp = _swapchains.get(desc.swapchain);
 
 		DXGI_SWAP_CHAIN_DESC swp_desc = {};
 		throw_if_failed(swp.ptr->GetDesc(&swp_desc));
@@ -1622,13 +1612,13 @@ namespace sfg
 			swp.textures[i].Reset();
 		}
 
-		const bool vsync_on = desc.flags.is_set(swapchain_flags::sf_vsync_every_v_blank) || desc.flags.is_set(swapchain_flags::sf_vsync_every_2v_blank);
-		const bool tearing	= _tearing_supported && !vsync_on && desc.flags.is_set(swapchain_flags::sf_allow_tearing);
+		const bool vsync_on = desc.flags.is_set(swapchain_flags_e::sf_vsync_every_v_blank) || desc.flags.is_set(swapchain_flags_e::sf_vsync_every_2v_blank);
+		const bool tearing	= _tearing_supported && !vsync_on && desc.flags.is_set(swapchain_flags_e::sf_allow_tearing);
 		swp.tearing			= tearing;
 
-		if (desc.flags.is_set(swapchain_flags::sf_vsync_every_v_blank))
+		if (desc.flags.is_set(swapchain_flags_e::sf_vsync_every_v_blank))
 			swp.vsync = 1;
-		else if (desc.flags.is_set(swapchain_flags::sf_vsync_every_2v_blank))
+		else if (desc.flags.is_set(swapchain_flags_e::sf_vsync_every_2v_blank))
 			swp.vsync = 2;
 		else
 			swp.vsync = 0;
@@ -1675,7 +1665,7 @@ namespace sfg
 		SFG_MEMTRACE_ALLOC(swp.ptr.Get(), swp.size);
 		perf_metrics_t::get().add_vram_usage_bytes(swp.size);
 
-		return desc.swapchain_t;
+		return desc.swapchain;
 	}
 
 	void dx12_backend_t::destroy_swapchain(gfx_handle_t id)
@@ -2139,7 +2129,7 @@ namespace sfg
 		};
 
 		pso_desc.BlendState						   = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
-		pso_desc.BlendState.AlphaToCoverageEnable  = desc.flags.is_set(shader_flags::shf_enable_alpha_to_cov);
+		pso_desc.BlendState.AlphaToCoverageEnable  = desc.flags.is_set(shader_flags_e::shf_enable_alpha_to_cov);
 		pso_desc.BlendState.IndependentBlendEnable = false;
 
 		const u32 attachment_count = static_cast<u32>(desc.attachment_count);
@@ -2154,16 +2144,16 @@ namespace sfg
 			pso_desc.BlendState.RenderTarget[i].DestBlendAlpha		  = get_blend(att.blend_attachment.dst_alpha_blend_factor);
 			pso_desc.BlendState.RenderTarget[i].BlendOp				  = get_blend_op(att.blend_attachment.color_blend_op);
 			pso_desc.BlendState.RenderTarget[i].BlendOpAlpha		  = get_blend_op(att.blend_attachment.alpha_blend_op);
-			pso_desc.BlendState.RenderTarget[i].LogicOpEnable		  = desc.flags.is_set(shader_flags::shf_enable_blend_logic_op);
+			pso_desc.BlendState.RenderTarget[i].LogicOpEnable		  = desc.flags.is_set(shader_flags_e::shf_enable_blend_logic_op);
 			pso_desc.BlendState.RenderTarget[i].LogicOp				  = get_logic_op(desc.blend_logic_op);
 			pso_desc.BlendState.RenderTarget[i].RenderTargetWriteMask = get_color_mask(att.blend_attachment.color_comp_flags);
 			pso_desc.RTVFormats[i]									  = get_format(att.format);
 		}
 
-		pso_desc.DepthStencilState.DepthEnable		   = desc.depth_stencil_desc.flags.is_set(depth_stencil_flags::dsf_depth_test);
-		pso_desc.DepthStencilState.DepthWriteMask	   = desc.depth_stencil_desc.flags.is_set(depth_stencil_flags::dsf_depth_write) ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
+		pso_desc.DepthStencilState.DepthEnable		   = desc.depth_stencil_desc.flags.is_set(depth_stencil_flags_e::dsf_depth_test);
+		pso_desc.DepthStencilState.DepthWriteMask	   = desc.depth_stencil_desc.flags.is_set(depth_stencil_flags_e::dsf_depth_write) ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
 		pso_desc.DepthStencilState.DepthFunc		   = get_compare_op(desc.depth_stencil_desc.depth_compare);
-		pso_desc.DepthStencilState.StencilEnable	   = desc.depth_stencil_desc.flags.is_set(depth_stencil_flags::dsf_enable_stencil);
+		pso_desc.DepthStencilState.StencilEnable	   = desc.depth_stencil_desc.flags.is_set(depth_stencil_flags_e::dsf_enable_stencil);
 		pso_desc.DepthStencilState.StencilReadMask	   = desc.depth_stencil_desc.stencil_compare_mask;
 		pso_desc.DepthStencilState.StencilWriteMask	   = desc.depth_stencil_desc.stencil_write_mask;
 		pso_desc.DepthStencilState.FrontFace		   = {get_stencil_op(desc.depth_stencil_desc.front_stencil_state.fail_op),
@@ -2180,7 +2170,7 @@ namespace sfg
 		pso_desc.NumRenderTargets					   = attachment_count;
 		pso_desc.RasterizerState.FillMode			   = get_fill_mode(desc.fill);
 		pso_desc.RasterizerState.CullMode			   = get_cull_mode(desc.cull);
-		pso_desc.RasterizerState.FrontCounterClockwise = desc.front == front_face::ccw;
+		pso_desc.RasterizerState.FrontCounterClockwise = desc.front == front_face_e::ccw;
 		pso_desc.RasterizerState.DepthBias			   = static_cast<u32>(desc.depth_bias_constant);
 		pso_desc.RasterizerState.DepthBiasClamp		   = desc.depth_bias_clamp;
 		pso_desc.RasterizerState.SlopeScaledDepthBias  = desc.depth_bias_slope;
@@ -2225,184 +2215,6 @@ namespace sfg
 		_shaders.remove(id);
 	}
 
-	gfx_handle_t dx12_backend_t::create_empty_bind_group()
-	{
-		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
-
-		const gfx_handle_t id = _bind_groups.add();
-		return id;
-	}
-
-	void dx12_backend_t::bind_group_add_descriptor(gfx_handle_t group, u8 root_param_index, u8 type)
-	{
-		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
-
-		bind_group_t& bind_group_t = _bind_groups.get(group);
-		bind_group_t.bindings.push_back({});
-		group_binding_t& gbinding = bind_group_t.bindings.back();
-		gbinding.descriptor_index = _descriptors.add();
-		gbinding.root_param_index = root_param_index;
-		gbinding.count			  = 1;
-		gbinding.binding_type	  = type;
-
-		const binding_type_e tp = static_cast<binding_type_e>(type);
-		SFG_ASSERT(tp != binding_type_e::pointer && tp != binding_type_e::sampler_t);
-	}
-
-	void dx12_backend_t::bind_group_add_constant(gfx_handle_t group, u8 root_param_index, u8* data, u8 count)
-	{
-		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
-
-		bind_group_t& bind_group_t = _bind_groups.get(group);
-		bind_group_t.bindings.push_back({});
-		group_binding_t& gbinding = bind_group_t.bindings.back();
-		gbinding.descriptor_index = _descriptors.add();
-		gbinding.root_param_index = root_param_index;
-		gbinding.count			  = count;
-		gbinding.binding_type	  = binding_type_e::constant;
-		gbinding.constants		  = data;
-	}
-
-	void dx12_backend_t::bind_group_add_pointer(gfx_handle_t group, u8 root_param_index, u8 count, bool is_sampler)
-	{
-		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
-
-		bind_group_t& bind_group_t = _bind_groups.get(group);
-		bind_group_t.bindings.push_back({});
-		group_binding_t& gbinding = bind_group_t.bindings.back();
-		gbinding.descriptor_index = _descriptors.add();
-		gbinding.root_param_index = root_param_index;
-		gbinding.count			  = count;
-
-		if (is_sampler)
-		{
-			descriptor_handle_t& dh = _descriptors.get(gbinding.descriptor_index);
-			dh						= _heap_gpu_sampler.get_heap_handle_block(count);
-			gbinding.binding_type	= binding_type_e::sampler_t;
-		}
-		else
-		{
-			descriptor_handle_t& dh = _descriptors.get(gbinding.descriptor_index);
-			dh						= _heap_gpu_buffer.get_heap_handle_block(count);
-			gbinding.binding_type	= binding_type_e::pointer;
-		}
-	}
-
-	void dx12_backend_t::bind_group_update_constants(gfx_handle_t id, u8 binding_index, u8* constants, u8 count)
-	{
-		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
-
-		bind_group_t&	 group	   = _bind_groups.get(id);
-		group_binding_t& binding_t = group.bindings[binding_index];
-		binding_t.constants		   = constants;
-		binding_t.count			   = count;
-	}
-
-	void dx12_backend_t::bind_group_update_descriptor(gfx_handle_t id, u8 binding_index, gfx_handle_t res_id)
-	{
-		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
-
-		bind_group_t&	 group	   = _bind_groups.get(id);
-		group_binding_t& binding_t = group.bindings[binding_index];
-
-		descriptor_handle_t& dh	 = _descriptors.get(binding_t.descriptor_index);
-		const resource_t&	 res = _resources.get(res_id);
-		dh.gpu					 = res.ptr->GetResource()->GetGPUVirtualAddress();
-	}
-
-	void dx12_backend_t::bind_group_update_pointer(gfx_handle_t id, u8 binding_index, const bind_group_pointer_t* updates, u16 update_count)
-	{
-		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
-
-		bind_group_t&	 group	   = _bind_groups.get(id);
-		group_binding_t& binding_t = group.bindings[binding_index];
-
-		_reuse_dest_descriptors_buffer.resize(0);
-		_reuse_dest_descriptors_sampler.resize(0);
-		_reuse_src_descriptors_buffer.resize(0);
-		_reuse_src_descriptors_sampler.resize(0);
-
-		descriptor_handle_t& binding_dh = _descriptors.get(binding_t.descriptor_index);
-
-		for (u8 i = 0; i < update_count; i++)
-		{
-			const bind_group_pointer_t& p = updates[i];
-			if (p.type == binding_type_e::texture_binding)
-			{
-				const texture_t& txt = _textures.get(p.texture_t);
-				SFG_ASSERT(txt.view_count > p.view);
-				const texture_view_t& view = txt.views[p.view];
-				SFG_ASSERT(view.type == static_cast<u8>(view_type::sampled));
-
-				const descriptor_handle_t& dh = _descriptors.get(view.handle);
-				_reuse_src_descriptors_buffer.push_back({dh.cpu});
-				_reuse_dest_descriptors_buffer.push_back({binding_dh.cpu + p.pointer_index * _heap_gpu_buffer.get_descriptor_size()});
-			}
-			else if (p.type == binding_type_e::sampler_t)
-			{
-				const sampler_t&		   smp = _samplers.get(p.sampler_t);
-				const descriptor_handle_t& dh  = _descriptors.get(smp.descriptor_index);
-				_reuse_src_descriptors_sampler.push_back({dh.cpu});
-				_reuse_dest_descriptors_sampler.push_back({binding_dh.cpu + p.pointer_index * _heap_gpu_sampler.get_descriptor_size()});
-			}
-			else if (p.type == binding_type_e::ubo || p.type == binding_type_e::ssbo || p.type == binding_type_e::uav)
-			{
-				const resource_t&	 res = _resources.get(p.resource_t);
-				descriptor_handle_t& dh	 = _descriptors.get(res.descriptor_index);
-				_reuse_src_descriptors_buffer.push_back({dh.cpu});
-				_reuse_dest_descriptors_buffer.push_back({binding_dh.cpu + p.pointer_index * _heap_gpu_buffer.get_descriptor_size()});
-			}
-			else
-			{
-				SFG_ASSERT(false);
-			}
-		}
-
-		const u32 descriptor_count_buffer  = static_cast<u32>(_reuse_dest_descriptors_buffer.size());
-		const u32 descriptor_count_sampler = static_cast<u32>(_reuse_dest_descriptors_sampler.size());
-
-		if (descriptor_count_buffer != 0)
-			_device->CopyDescriptors(descriptor_count_buffer, _reuse_dest_descriptors_buffer.data(), NULL, descriptor_count_buffer, _reuse_src_descriptors_buffer.data(), NULL, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-
-		if (descriptor_count_sampler != 0)
-			_device->CopyDescriptors(descriptor_count_sampler, _reuse_dest_descriptors_sampler.data(), NULL, descriptor_count_sampler, _reuse_src_descriptors_sampler.data(), NULL, D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
-	}
-
-	void dx12_backend_t::bind_group_update_pointer(gfx_handle_t group, u8 binding_index, const vector_t<bind_group_pointer_t>& updates)
-	{
-		bind_group_update_pointer(group, binding_index, updates.data(), static_cast<u16>(updates.size()));
-	}
-
-	void dx12_backend_t::destroy_bind_group(gfx_handle_t id)
-	{
-		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
-
-		bind_group_t& group = _bind_groups.get(id);
-
-		const u8 sz = static_cast<u8>(group.bindings.size());
-		for (u8 i = 0; i < sz; i++)
-		{
-			const group_binding_t& binding_t = group.bindings[i];
-
-			const binding_type_e type = static_cast<binding_type_e>(binding_t.binding_type);
-
-			if (type == binding_type_e::sampler_t)
-			{
-				const descriptor_handle_t& dh = _descriptors.get(binding_t.descriptor_index);
-				_heap_gpu_sampler.remove_handle(dh);
-			}
-			else if (type == binding_type_e::pointer)
-			{
-				const descriptor_handle_t& dh = _descriptors.get(binding_t.descriptor_index);
-				_heap_gpu_buffer.remove_handle(dh);
-			}
-
-			_descriptors.remove(binding_t.descriptor_index);
-		}
-
-		_bind_groups.remove(id);
-	}
-
 	gfx_handle_t dx12_backend_t::create_command_buffer(const command_buffer_desc_t& desc)
 	{
 		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
@@ -2422,18 +2234,18 @@ namespace sfg
 
 		switch (desc.type)
 		{
-		case command_type::graphics:
+		case command_type_e::graphics:
 			cmd.gpu_timing_queue = gpu_timing_queue_e::graphics;
 			break;
-		case command_type::compute:
+		case command_type_e::compute:
 			cmd.gpu_timing_queue = gpu_timing_queue_e::compute;
 			break;
-		case command_type::transfer:
+		case command_type_e::transfer:
 			cmd.gpu_timing_queue = gpu_timing_queue_e::transfer;
 			break;
 		}
 
-		if (desc.type == command_type::transfer)
+		if (desc.type == command_type_e::transfer)
 		{
 			D3D12_FEATURE_DATA_D3D12_OPTIONS3 options = {};
 			const HRESULT					  result  = _device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS3, &options, sizeof(options));
@@ -2452,7 +2264,7 @@ namespace sfg
 		}
 
 		const D3D12_QUERY_HEAP_DESC query_desc{
-			.Type  = desc.type == command_type::transfer ? D3D12_QUERY_HEAP_TYPE_COPY_QUEUE_TIMESTAMP : D3D12_QUERY_HEAP_TYPE_TIMESTAMP,
+			.Type  = desc.type == command_type_e::transfer ? D3D12_QUERY_HEAP_TYPE_COPY_QUEUE_TIMESTAMP : D3D12_QUERY_HEAP_TYPE_TIMESTAMP,
 			.Count = 2,
 		};
 
@@ -2466,7 +2278,7 @@ namespace sfg
 
 		const resource_desc_t readback_desc{
 			.size		= 2 * sizeof(u64),
-			.flags		= resource_flags::rf_readback,
+			.flags		= resource_flags_e::rf_readback,
 			.debug_name = "gpu_timing_readback",
 		};
 
@@ -2497,7 +2309,7 @@ namespace sfg
 
 		const gfx_handle_t	 id	   = _command_allocators.add();
 		command_allocator_t& alloc = _command_allocators.get(id);
-		throw_if_failed(_device->CreateCommandAllocator(get_command_type(static_cast<command_type>(type)), IID_PPV_ARGS(alloc.ptr.GetAddressOf())));
+		throw_if_failed(_device->CreateCommandAllocator(get_command_type(static_cast<command_type_e>(type)), IID_PPV_ARGS(alloc.ptr.GetAddressOf())));
 		return id;
 	}
 
@@ -2545,7 +2357,6 @@ namespace sfg
 		const gfx_handle_t id = _bind_layouts.add();
 		_reuse_root_params.resize(0);
 		_reuse_static_samplers.resize(0);
-		_reuse_root_ranges.resize(0);
 		return id;
 	}
 
@@ -2628,68 +2439,6 @@ namespace sfg
 		param.InitAsConstants(count, binding, set, visibility);
 	}
 
-	void dx12_backend_t::bind_layout_add_descriptor(gfx_handle_t layout, u8 type, u32 set, u32 binding_t, u8 vis)
-	{
-		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
-
-		const D3D12_SHADER_VISIBILITY visibility = get_visibility(static_cast<shader_stage_e>(vis));
-		_reuse_root_params.push_back({});
-		CD3DX12_ROOT_PARAMETER1& param = _reuse_root_params.back();
-
-		const binding_type_e tp = static_cast<binding_type_e>(type);
-
-		if (tp == binding_type_e::ubo)
-			param.InitAsConstantBufferView(binding_t, set, D3D12_ROOT_DESCRIPTOR_FLAG_NONE, visibility);
-		else if (tp == binding_type_e::ssbo)
-			param.InitAsShaderResourceView(binding_t, set, D3D12_ROOT_DESCRIPTOR_FLAG_NONE, visibility);
-		else if (tp == binding_type_e::uav)
-			param.InitAsUnorderedAccessView(binding_t, set, D3D12_ROOT_DESCRIPTOR_FLAG_NONE, visibility);
-		else
-			SFG_ASSERT(false);
-	}
-
-	void dx12_backend_t::bind_layout_add_pointer(gfx_handle_t layout, const vector_t<bind_layout_pointer_param_t>& pointer_params, u8 vis)
-	{
-		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
-
-		const u32 start = static_cast<u32>(_reuse_root_ranges.size());
-
-		UINT offset = 0;
-
-		for (const bind_layout_pointer_param_t& p : pointer_params)
-		{
-			_reuse_root_ranges.push_back({});
-			CD3DX12_DESCRIPTOR_RANGE1& range = _reuse_root_ranges.back();
-
-			const D3D12_DESCRIPTOR_RANGE_FLAGS flags = p.is_volatile ? D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE : D3D12_DESCRIPTOR_RANGE_FLAG_NONE;
-
-			if (p.type == binding_type_e::ubo)
-			{
-				range.Init(D3D12_DESCRIPTOR_RANGE_TYPE_CBV, p.count, p.binding_t, p.set, flags, offset);
-			}
-			else if (p.type == binding_type_e::ssbo || p.type == binding_type_e::texture_binding)
-			{
-				range.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, p.count, p.binding_t, p.set, flags, offset);
-			}
-			else if (p.type == binding_type_e::uav)
-			{
-				range.Init(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, p.count, p.binding_t, p.set, flags, offset);
-			}
-			else if (p.type == binding_type_e::sampler_t)
-			{
-				range.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER, p.count, p.binding_t, p.set, D3D12_DESCRIPTOR_RANGE_FLAG_NONE, offset);
-			}
-
-			offset += p.count;
-		}
-
-		const u32					  size_now	 = static_cast<u32>(_reuse_root_ranges.size());
-		const D3D12_SHADER_VISIBILITY visibility = get_visibility(static_cast<shader_stage_e>(vis));
-		_reuse_root_params.push_back({});
-		CD3DX12_ROOT_PARAMETER1& param = _reuse_root_params.back();
-		param.InitAsDescriptorTable(size_now - start, &_reuse_root_ranges[start], visibility);
-	}
-
 	void dx12_backend_t::bind_layout_add_immutable_sampler(gfx_handle_t layout, u32 set, u32 binding_t, const sampler_desc_t& desc, u8 vis)
 	{
 		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
@@ -2749,7 +2498,6 @@ namespace sfg
 		error.Reset();
 		_reuse_root_params.resize(0);
 		_reuse_static_samplers.resize(0);
-		_reuse_root_ranges.resize(0);
 	}
 
 	void dx12_backend_t::destroy_bind_layout(gfx_handle_t id)
@@ -2790,7 +2538,7 @@ namespace sfg
 					CloseHandle(event_handle);
 				}
 			}
-			catch (HrException e)
+			catch (const hr_exception_t& e)
 			{
 				SFG_ERR("Error while waiting for fence! {0}", e.what());
 			}
@@ -2811,7 +2559,7 @@ namespace sfg
 			const texture_t&					  txt = _textures.get(att.texture);
 
 			const texture_view_t& view = txt.views[att.view_index];
-			SFG_ASSERT(view.type == static_cast<u8>(view_type::render_target));
+			SFG_ASSERT(view.type == static_cast<u8>(view_type_e::render_target));
 			const descriptor_handle_t& dh = _descriptors.get(view.handle);
 
 			CD3DX12_CLEAR_VALUE cv;
@@ -2842,7 +2590,7 @@ namespace sfg
 			const texture_t&					  txt = _textures.get(att.texture);
 
 			const texture_view_t& view = txt.views[att.view_index];
-			SFG_ASSERT(view.type == static_cast<u8>(view_type::render_target));
+			SFG_ASSERT(view.type == static_cast<u8>(view_type_e::render_target));
 			const descriptor_handle_t& dh = _descriptors.get(view.handle);
 
 			CD3DX12_CLEAR_VALUE cv;
@@ -2860,7 +2608,7 @@ namespace sfg
 		const texture_t& depth_txt = _textures.get(cmd.depth_stencil_attachment.texture);
 
 		const texture_view_t& depth_view = depth_txt.views[cmd.depth_stencil_attachment.view_index];
-		SFG_ASSERT(depth_view.type == static_cast<u8>(view_type::depth_stencil));
+		SFG_ASSERT(depth_view.type == static_cast<u8>(view_type_e::depth_stencil));
 		const descriptor_handle_t& depth_dh = _descriptors.get(depth_view.handle);
 
 		const CD3DX12_CLEAR_VALUE				   clear_depth_stencil{static_cast<DXGI_FORMAT>(depth_txt.format), cmd.depth_stencil_attachment.clear_depth, cmd.depth_stencil_attachment.clear_stencil};
@@ -2900,7 +2648,7 @@ namespace sfg
 		D3D12_RENDER_PASS_FLAGS flags	   = D3D12_RENDER_PASS_FLAG_NONE;
 		const texture_t&		depth_txt  = _textures.get(cmd.depth_stencil_attachment.texture);
 		const texture_view_t&	depth_view = depth_txt.views[cmd.depth_stencil_attachment.view_index];
-		SFG_ASSERT(depth_view.type == static_cast<u8>(view_type::depth_stencil));
+		SFG_ASSERT(depth_view.type == static_cast<u8>(view_type_e::depth_stencil));
 		const descriptor_handle_t& depth_dh = _descriptors.get(depth_view.handle);
 
 		const CD3DX12_CLEAR_VALUE				   clear_depth_stencil{static_cast<DXGI_FORMAT>(depth_txt.format), cmd.depth_stencil_attachment.clear_depth, cmd.depth_stencil_attachment.clear_stencil};
@@ -2919,7 +2667,7 @@ namespace sfg
 
 		const texture_t&	  depth_txt	 = _textures.get(cmd.depth_stencil_attachment.texture);
 		const texture_view_t& depth_view = depth_txt.views[cmd.depth_stencil_attachment.view_index];
-		SFG_ASSERT(depth_view.type == static_cast<u8>(view_type::depth_stencil));
+		SFG_ASSERT(depth_view.type == static_cast<u8>(view_type_e::depth_stencil));
 		const descriptor_handle_t& depth_dh = _descriptors.get(depth_view.handle);
 
 		const CD3DX12_CLEAR_VALUE				   clear_depth_stencil{static_cast<DXGI_FORMAT>(depth_txt.format), cmd.depth_stencil_attachment.clear_depth, cmd.depth_stencil_attachment.clear_stencil};
@@ -2988,7 +2736,7 @@ namespace sfg
 
 		const texture_t&	  depth_txt	 = _textures.get(cmd.depth_stencil_attachment.texture);
 		const texture_view_t& depth_view = depth_txt.views[cmd.depth_stencil_attachment.view_index];
-		SFG_ASSERT(depth_view.type == static_cast<u8>(view_type::depth_stencil));
+		SFG_ASSERT(depth_view.type == static_cast<u8>(view_type_e::depth_stencil));
 		const descriptor_handle_t& depth_dh = _descriptors.get(depth_view.handle);
 
 		const CD3DX12_CLEAR_VALUE				   clear_depth_stencil{static_cast<DXGI_FORMAT>(depth_txt.format), cmd.depth_stencil_attachment.clear_depth, cmd.depth_stencil_attachment.clear_stencil};
@@ -3141,13 +2889,6 @@ namespace sfg
 		cmd_list->CopyBufferRegion(dest_res.ptr->GetResource(), cmd.dst_offset, src_res.ptr->GetResource(), cmd.src_offset, cmd.size);
 	}
 
-	u32 dx12_backend_t::get_texture_size(u32 width, u32 height, u32 bpp)
-	{
-		const u32 row_pitch	  = static_cast<u32>((width * bpp + (D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1)) & ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1));
-		const u32 slice_pitch = row_pitch * height;
-		return slice_pitch;
-	}
-
 	u32 dx12_backend_t::align_texture_size(u32 size)
 	{
 		return (size + D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT - 1) & ~(D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT - 1);
@@ -3156,29 +2897,6 @@ namespace sfg
 	u32 dx12_backend_t::align_texture_size_pitch(u32 size)
 	{
 		return (size + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) & ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
-	}
-
-	void* dx12_backend_t::adjust_buffer_pitch(void* data, u32 width, u32 height, u8 bpp, u32& out_total_size)
-	{
-		const u32 _bpp		= static_cast<u32>(bpp);
-		const u32 alignment = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
-		const u32 row_pitch = (width * _bpp + (alignment - 1)) & ~(alignment - 1);
-		out_total_size		= row_pitch * height;
-		char* buffer_t		= reinterpret_cast<char*>(new u8[out_total_size]);
-		char* src			= reinterpret_cast<char*>(data);
-		char* dst			= buffer_t;
-
-		if (dst != 0)
-		{
-			for (u32 i = 0; i < height; ++i)
-			{
-				SFG_MEMCPY(dst, src, width * _bpp);
-				dst += row_pitch;
-				src += width * _bpp;
-			}
-		}
-
-		return buffer_t;
 	}
 
 	bool dx12_backend_t::get_timing(gfx_handle_t cmd_buffer, perf_metric_t& metric)
@@ -3380,58 +3098,6 @@ namespace sfg
 		cmd_list->SetComputeRootSignature(layout.root_signature.Get());
 	}
 
-	void dx12_backend_t::cmd_bind_group(gfx_handle_t cmd_id, const command_bind_group_t& cmd) const
-	{
-		const command_buffer_t&		buffer_t = _command_buffers.get(cmd_id);
-		ID3D12GraphicsCommandList4* cmd_list = buffer_t.ptr.Get();
-		const bind_group_t&			group	 = _bind_groups.get(cmd.group);
-		const u8					sz		 = static_cast<u8>(group.bindings.size());
-
-		for (u8 i = 0; i < sz; i++)
-		{
-			const group_binding_t&	   binding_t = group.bindings[i];
-			const descriptor_handle_t& dh		 = _descriptors.get(binding_t.descriptor_index);
-			const binding_type_e	   type		 = static_cast<binding_type_e>(binding_t.binding_type);
-
-			if (type == binding_type_e::sampler_t || type == binding_type_e::pointer)
-				cmd_list->SetGraphicsRootDescriptorTable(binding_t.root_param_index, {dh.gpu});
-			else if (type == binding_type_e::ubo)
-				cmd_list->SetGraphicsRootConstantBufferView(binding_t.root_param_index, dh.gpu);
-			else if (type == binding_type_e::ssbo)
-				cmd_list->SetGraphicsRootShaderResourceView(binding_t.root_param_index, dh.gpu);
-			else if (type == binding_type_e::uav)
-				cmd_list->SetGraphicsRootUnorderedAccessView(binding_t.root_param_index, dh.gpu);
-			else if (type == binding_type_e::constant)
-				cmd_list->SetGraphicsRoot32BitConstants(binding_t.root_param_index, binding_t.count, binding_t.constants, 0);
-		}
-	}
-
-	void dx12_backend_t::cmd_bind_group_compute(gfx_handle_t cmd_id, const command_bind_group_t& cmd) const
-	{
-		const command_buffer_t&		buffer_t = _command_buffers.get(cmd_id);
-		ID3D12GraphicsCommandList4* cmd_list = buffer_t.ptr.Get();
-		const bind_group_t&			group	 = _bind_groups.get(cmd.group);
-		const u8					sz		 = static_cast<u8>(group.bindings.size());
-
-		for (u8 i = 0; i < sz; i++)
-		{
-			const group_binding_t&	   binding_t = group.bindings[i];
-			const descriptor_handle_t& dh		 = _descriptors.get(binding_t.descriptor_index);
-			const binding_type_e	   type		 = static_cast<binding_type_e>(binding_t.binding_type);
-
-			if (type == binding_type_e::sampler_t || type == binding_type_e::pointer)
-				cmd_list->SetComputeRootDescriptorTable(binding_t.root_param_index, {dh.gpu});
-			else if (type == binding_type_e::ubo)
-				cmd_list->SetComputeRootConstantBufferView(binding_t.root_param_index, dh.gpu);
-			else if (type == binding_type_e::ssbo)
-				cmd_list->SetComputeRootShaderResourceView(binding_t.root_param_index, dh.gpu);
-			else if (type == binding_type_e::uav)
-				cmd_list->SetComputeRootUnorderedAccessView(binding_t.root_param_index, dh.gpu);
-			else if (type == binding_type_e::constant)
-				cmd_list->SetComputeRoot32BitConstants(binding_t.root_param_index, binding_t.count, binding_t.constants, 0);
-		}
-	}
-
 	void dx12_backend_t::cmd_dispatch(gfx_handle_t cmd_id, const command_dispatch_t& cmd) const
 	{
 		const command_buffer_t&		buffer_t = _command_buffers.get(cmd_id);
@@ -3453,13 +3119,13 @@ namespace sfg
 			ID3D12Resource* res		= nullptr;
 			texture_t*		texture = nullptr;
 
-			if (bar.flags.is_set(barrier_flags::baf_is_resource))
+			if (bar.flags.is_set(barrier_flags_e::baf_is_resource))
 			{
-				res = _resources.get(bar.resource_t).ptr->GetResource();
+				res = _resources.get(bar.resource).ptr->GetResource();
 			}
-			else if (bar.flags.is_set(barrier_flags::baf_is_swapchain))
+			else if (bar.flags.is_set(barrier_flags_e::baf_is_swapchain))
 			{
-				swapchain_t& swp = _swapchains.get(bar.swapchain_t);
+				swapchain_t& swp = _swapchains.get(bar.swapchain);
 				res				 = swp.textures[swp.image_index].Get();
 			}
 			else
@@ -3468,7 +3134,7 @@ namespace sfg
 				res		= texture->ptr->GetResource();
 			}
 
-			if (bar.flags.is_set(barrier_flags::baf_is_uav))
+			if (bar.flags.is_set(barrier_flags_e::baf_is_uav))
 			{
 				barriers.push_back(CD3DX12_RESOURCE_BARRIER::UAV(res));
 			}
@@ -3491,7 +3157,7 @@ namespace sfg
 						}
 					}
 				}
-				if (bar.flags.is_set(barrier_flags::baf_is_texture) && bar.mip_count == 0)
+				if (bar.flags.is_set(barrier_flags_e::baf_is_texture) && bar.mip_count == 0)
 					set_texture_state(bar.texture, bar.to_states);
 			}
 		}

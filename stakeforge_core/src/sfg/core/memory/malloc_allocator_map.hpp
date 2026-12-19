@@ -42,57 +42,55 @@ namespace sfg
 		typedef const T&  const_reference;
 		typedef T		  value_type;
 
-		template <class U> struct rebind_t
+		template <class U> struct rebind
 		{
 			typedef malloc_allocator_map_t<U> other;
 		};
-		malloc_allocator_map_t() throw()
-		{
-		}
-		malloc_allocator_map_t(const malloc_allocator_map_t&) throw()
+
+		malloc_allocator_map_t() noexcept									 = default;
+		malloc_allocator_map_t(const malloc_allocator_map_t& other) noexcept = default;
+		~malloc_allocator_map_t() noexcept									 = default;
+
+		template <class U> malloc_allocator_map_t(const malloc_allocator_map_t<U>& other) noexcept
 		{
 		}
 
-		template <class U> malloc_allocator_map_t(const malloc_allocator_map_t<U>&) throw()
-		{
-		}
-
-		~malloc_allocator_map_t() throw()
-		{
-		}
-
-		pointer address(reference x) const
-		{
-			return &x;
-		}
-		const_pointer address(const_reference x) const
+		pointer address(reference x) const noexcept
 		{
 			return &x;
 		}
 
-		pointer allocate(size_type s, void const* = 0)
+		const_pointer address(const_reference x) const noexcept
 		{
-			if (0 == s)
-				return NULL;
-			pointer temp = (pointer)malloc(s * sizeof(T));
-			if (temp == NULL)
+			return &x;
+		}
+
+		pointer allocate(size_type s, const void* hint = nullptr)
+		{
+			if (s == 0)
+				return nullptr;
+
+			pointer temp = static_cast<pointer>(malloc(s * sizeof(T)));
+
+			if (temp == nullptr)
 				throw std::bad_alloc();
+
 			return temp;
 		}
 
-		void deallocate(pointer p, size_type)
+		void deallocate(pointer p, size_type count) noexcept
 		{
 			free(p);
 		}
 
-		size_type max_size() const throw()
+		size_type max_size() const noexcept
 		{
 			return std::numeric_limits<size_t>::max() / sizeof(T);
 		}
 
 		void construct(pointer p, const T& val)
 		{
-			new ((void*)p) T(val);
+			new (static_cast<void*>(p)) T(val);
 		}
 
 		void destroy(pointer p)

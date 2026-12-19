@@ -25,7 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_secondary_base_t::init(ui::ui_context& ui, ui::widget_id_t parent, window_runtime_t& runtime)
+	void editor_secondary_base_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, window_runtime_t& runtime)
 	{
 		_ui						= &ui;
 		ui::layout_tree_t& tree = ui.get_tree();

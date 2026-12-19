@@ -30,7 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 }
 
 namespace sfg
@@ -54,7 +54,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -81,7 +81,7 @@ namespace sfg
 		editor_widget_callbacks_t				 _callbacks												  = {};
 		vector_t<directional_shadow_settings_t*> _settings												  = {};
 		editor_input_field_t*					 _inputs[directional_shadow_settings_t::MAX_CASCADES + 3] = {};
-		ui::ui_context*							 _ui													  = nullptr;
+		ui::ui_context_t*						 _ui													  = nullptr;
 		editor_widget_fold_label_t*				 _fold													  = nullptr;
 		editor_checkbox_t*						 _distribution											  = nullptr;
 		editor_dropdown_t*						 _filter												  = nullptr;

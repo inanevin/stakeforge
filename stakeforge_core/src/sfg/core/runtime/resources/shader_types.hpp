@@ -1,4 +1,25 @@
-// Copyright (c) 2025 Inan Evin
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+
+*/
+
 #pragma once
 
 #include "core/common/type_id.hpp"
@@ -59,26 +80,27 @@ namespace sfg
 	/// <summary>
 	/// Bitmask flags identifying a specific compiled pipeline state variant within a cooked shader resource.
 	/// </summary>
-	enum shader_variant_flags_e
+	enum shader_variant_flags_e : u32
 	{
-		shader_variant_flags_gi							  = 1 << 16,
-		shader_variant_flags_wireframe					  = 1 << 17,
-		shader_variant_flags_skinned					  = 1 << 0,
-		shader_variant_flags_alpha_cutoff				  = 1 << 1,
-		shader_variant_flags_z_prepass					  = 1 << 2,
-		shader_variant_flags_double_sided				  = 1 << 3,
-		shader_variant_flags_shadow_rendering			  = 1 << 4,
-		shader_variant_flags_selection_outline			  = 1 << 5,
-		shader_variant_flags_id_write					  = 1 << 6,
-		shader_variant_flags_gbuffer					  = 1 << 7,
-		shader_variant_flags_particle_alpha				  = 1 << 8,
-		shader_variant_flags_particle_premultiplied_alpha = 1 << 9,
-		shader_variant_flags_particle_additive			  = 1 << 10,
-		shader_variant_flags_canvas_hdr					  = 1 << 11,
-		shader_variant_flags_canvas_ldr					  = 1 << 12,
-		shader_variant_flags_text_lcd					  = 1 << 13,
-		shader_variant_flags_canvas_3d					  = 1 << 15,
-		shader_variant_flags_text_sdf					  = 1 << 14,
+		shader_variant_flags_none						  = 0,
+		shader_variant_flags_skinned					  = 1u << 0,
+		shader_variant_flags_alpha_cutoff				  = 1u << 1,
+		shader_variant_flags_z_prepass					  = 1u << 2,
+		shader_variant_flags_double_sided				  = 1u << 3,
+		shader_variant_flags_shadow_rendering			  = 1u << 4,
+		shader_variant_flags_selection_outline			  = 1u << 5,
+		shader_variant_flags_id_write					  = 1u << 6,
+		shader_variant_flags_gbuffer					  = 1u << 7,
+		shader_variant_flags_particle_alpha				  = 1u << 8,
+		shader_variant_flags_particle_premultiplied_alpha = 1u << 9,
+		shader_variant_flags_particle_additive			  = 1u << 10,
+		shader_variant_flags_canvas_hdr					  = 1u << 11,
+		shader_variant_flags_canvas_ldr					  = 1u << 12,
+		shader_variant_flags_text_lcd					  = 1u << 13,
+		shader_variant_flags_text_sdf					  = 1u << 14,
+		shader_variant_flags_canvas_3d					  = 1u << 15,
+		shader_variant_flags_gi							  = 1u << 16,
+		shader_variant_flags_wireframe					  = 1u << 17,
 	};
 
 	SFG_DEFINE_TYPE_ID(shader_type_e);

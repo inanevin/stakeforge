@@ -68,16 +68,16 @@ namespace sfg
 
 	void editor_log_store_t::init()
 	{
-		log_t::instance().add_listener(EDITOR_LOG_LISTENER_ID, on_log, this);
+		log_t::get().add_listener(EDITOR_LOG_LISTENER_ID, on_log, this);
 	}
 
 	void editor_log_store_t::uninit()
 	{
-		log_t::instance().remove_listener(EDITOR_LOG_LISTENER_ID);
+		log_t::get().remove_listener(EDITOR_LOG_LISTENER_ID);
 		clear();
 	}
 
-	void editor_log_store_t::on_log(log_source_e source, log_level level, const char* message, void* user_data)
+	void editor_log_store_t::on_log(log_source_e source, log_level_e level, const char* message, void* user_data)
 	{
 		editor_log_store_t& store  = *static_cast<editor_log_store_t*>(user_data);
 		u32					length = 0;
@@ -108,18 +108,18 @@ namespace sfg
 		store._has_pending = true;
 	}
 
-	u32 editor_log_store_t::get_category_index(log_level level)
+	u32 editor_log_store_t::get_category_index(log_level_e level)
 	{
 		switch (level)
 		{
-		case log_level::error:
+		case log_level_e::error:
 			return 0;
-		case log_level::warning:
+		case log_level_e::warning:
 			return 1;
-		case log_level::info:
-		case log_level::progress:
+		case log_level_e::info:
+		case log_level_e::progress:
 			return 2;
-		case log_level::trace:
+		case log_level_e::trace:
 			return 3;
 		}
 

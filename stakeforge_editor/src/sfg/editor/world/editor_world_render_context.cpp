@@ -43,7 +43,7 @@ namespace sfg
 				.mesh_handle   = mesh->mesh_handle,
 				.index_count   = mesh->index_count,
 				.vertex_stride = static_cast<u16>(mesh->vertex_stride),
-				.index_stride  = static_cast<u8>(sizeof(primitive_index)),
+				.index_stride  = static_cast<u8>(sizeof(primitive_index_t)),
 			};
 		}
 	}
@@ -55,36 +55,36 @@ namespace sfg
 
 		resource_desc_t view_data_desc{
 			.size  = static_cast<u32>(sizeof(editor_world_view_data_t)),
-			.flags = resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible,
+			.flags = resource_flags_e::rf_constant_buffer | resource_flags_e::rf_cpu_visible,
 		};
 
 		view_data_desc.set_name("editor_world_view_data");
 
 		resource_desc_t composite_data_desc = {};
 		composite_data_desc.size			= static_cast<u32>(sizeof(editor_world_composite_data_t));
-		composite_data_desc.flags			= resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible;
+		composite_data_desc.flags			= resource_flags_e::rf_constant_buffer | resource_flags_e::rf_cpu_visible;
 		composite_data_desc.set_name("editor_world_composite_data");
 
 		resource_desc_t gizmo_data_desc = {};
 		gizmo_data_desc.size			= static_cast<u32>(sizeof(editor_world_gizmo_gpu_data_t));
-		gizmo_data_desc.flags			= resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible;
+		gizmo_data_desc.flags			= resource_flags_e::rf_constant_buffer | resource_flags_e::rf_cpu_visible;
 		gizmo_data_desc.set_name("editor_world_gizmo_data");
 
 		resource_desc_t icon_buffer_desc{
 			.size			 = ICON_MAX_COUNT * static_cast<u32>(sizeof(editor_world_icon_gpu_t)),
 			.structure_size	 = static_cast<u32>(sizeof(editor_world_icon_gpu_t)),
 			.structure_count = ICON_MAX_COUNT,
-			.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible,
+			.flags			 = resource_flags_e::rf_storage_buffer | resource_flags_e::rf_cpu_visible,
 		};
 
 		icon_buffer_desc.set_name("editor_world_icons");
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
 			_pfd[i].cmd_gfx = backend.create_command_buffer({
-				.type		= command_type::graphics,
+				.type		= command_type_e::graphics,
 				.debug_name = "editor_world",
 			});
 
@@ -128,7 +128,7 @@ namespace sfg
 
 		destroy_texture();
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
@@ -215,10 +215,10 @@ namespace sfg
 		desc.texture_format = format_e::r8g8b8a8_srgb;
 		desc.initial_states = resource_state_ps_resource;
 		desc.size			= size;
-		desc.flags			= texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d;
+		desc.flags			= texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_is_2d;
 		desc.view_count		= 2;
-		desc.views[0]		= {.type = view_type::render_target};
-		desc.views[1]		= {.type = view_type::sampled};
+		desc.views[0]		= {.type = view_type_e::render_target};
+		desc.views[1]		= {.type = view_type_e::sampled};
 		desc.set_name("editor_world_texture");
 
 		texture_desc_t selection_desc  = desc;
@@ -237,25 +237,25 @@ namespace sfg
 		object_id_desc.texture_format  = format_e::r32_uint;
 		object_id_desc.initial_states  = resource_state_copy_source;
 		object_id_desc.size			   = size;
-		object_id_desc.flags		   = texture_flags::tf_render_target | texture_flags::tf_transfer_source | texture_flags::tf_is_2d;
+		object_id_desc.flags		   = texture_flags_e::tf_render_target | texture_flags_e::tf_transfer_source | texture_flags_e::tf_is_2d;
 		object_id_desc.view_count	   = 1;
-		object_id_desc.views[0]		   = {.type = view_type::render_target};
+		object_id_desc.views[0]		   = {.type = view_type_e::render_target};
 		object_id_desc.set_name("editor_world_object_id");
 
-		_object_id_readback_row_pitch = gfx_backend::align_texture_size_pitch(static_cast<u32>(size.x) * sizeof(entity_id_t));
-		_depth_readback_row_pitch	  = gfx_backend::align_texture_size_pitch(static_cast<u32>(size.x) * sizeof(f32));
+		_object_id_readback_row_pitch = gfx_backend_t::align_texture_size_pitch(static_cast<u32>(size.x) * sizeof(entity_id_t));
+		_depth_readback_row_pitch	  = gfx_backend_t::align_texture_size_pitch(static_cast<u32>(size.x) * sizeof(f32));
 
 		resource_desc_t object_id_readback_desc = {};
 		object_id_readback_desc.size			= _object_id_readback_row_pitch * static_cast<u32>(size.y);
-		object_id_readback_desc.flags			= resource_flags::rf_readback;
+		object_id_readback_desc.flags			= resource_flags_e::rf_readback;
 		object_id_readback_desc.set_name("editor_world_object_id_readback");
 
 		resource_desc_t depth_readback_desc = {};
 		depth_readback_desc.size			= _depth_readback_row_pitch * static_cast<u32>(size.y);
-		depth_readback_desc.flags			= resource_flags::rf_readback;
+		depth_readback_desc.flags			= resource_flags_e::rf_readback;
 		depth_readback_desc.set_name("editor_world_depth_readback");
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
@@ -281,7 +281,7 @@ namespace sfg
 
 	void editor_world_render_context_t::destroy_texture()
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
 			SFG_ASSERT(!_pfd[i].world_texture.is_null());

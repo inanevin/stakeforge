@@ -30,7 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	enum class log_source_e : u8;
-	enum class log_level;
+	enum class log_level_e : u8;
 
 	/// <summary>
 	/// [Engine Internal] Process-wide crash handler and warning/error log file writer.
@@ -103,7 +103,7 @@ namespace sfg
 		}
 
 	private:
-		static void on_log(log_source_e source, log_level level, const char* message, void* user_data);
+		static void on_log(log_source_e source, log_level_e level, const char* message, void* user_data);
 		bool		write_line(const char* level, const char* message) noexcept;
 		void		close_file();
 

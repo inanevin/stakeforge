@@ -210,7 +210,7 @@ namespace sfg
 				const nlohmann::json json_data = asset;
 				const string_t		 data	   = json_data.dump(4);
 
-				return serializer_t::write_to_file(string_view_t(data.data(), data.size()), full_path);
+				return serializer_t::write_to_file(full_path, string_view_t(data.data(), data.size()));
 			}
 			catch (const nlohmann::json::exception& error)
 			{
@@ -1146,7 +1146,7 @@ namespace sfg
 				full_path = assets_path;
 				full_path += asset.runtime.relative_path;
 
-				if (file_system_t::exists(full_path.c_str()) && file_system_t::delete_file(full_path.c_str()))
+				if (file_system_t::exists(full_path.c_str()) && !file_system_t::delete_file(full_path.c_str()))
 				{
 					SFG_ERR("failed to delete asset file {0}", full_path);
 					delete_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
@@ -1182,7 +1182,7 @@ namespace sfg
 			{
 				make_cache_path(cache_path, asset.guid, full_path);
 
-				if (file_system_t::exists(full_path.c_str()) && file_system_t::delete_file(full_path.c_str()))
+				if (file_system_t::exists(full_path.c_str()) && !file_system_t::delete_file(full_path.c_str()))
 				{
 					SFG_ERR("failed to delete asset cache {0}", full_path);
 					cleanup_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
@@ -1193,7 +1193,7 @@ namespace sfg
 				{
 					make_cache_path(cache_path, asset.thumbnail_guid, full_path);
 
-					if (file_system_t::exists(full_path.c_str()) && file_system_t::delete_file(full_path.c_str()))
+					if (file_system_t::exists(full_path.c_str()) && !file_system_t::delete_file(full_path.c_str()))
 					{
 						SFG_ERR("failed to delete asset thumbnail cache {0}", full_path);
 						cleanup_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
@@ -1224,7 +1224,7 @@ namespace sfg
 			full_path = assets_path;
 			full_path += source_it->second.relative_path;
 
-			if (file_system_t::exists(full_path.c_str()) && file_system_t::delete_file(full_path.c_str()))
+			if (file_system_t::exists(full_path.c_str()) && !file_system_t::delete_file(full_path.c_str()))
 			{
 				SFG_ERR("failed to delete source file {0}", full_path);
 				cleanup_failed_issues.record(get_leaf_name(source_it->second.relative_path));

@@ -33,7 +33,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 
 	if (!reporting.init("Editor"))
 	{
-		sfg::process::message_box("Stakeforge Editor", "Failed to initialize error reporting.");
+		sfg::process_t::message_box("Stakeforge Editor", "Failed to initialize error reporting.");
 		return 1;
 	}
 
@@ -48,7 +48,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 		if (!app.init())
 		{
 			SFG_ERR("failed initializing editor app");
-			sfg::process::message_box("Stakeforge Editor", "Failed to initialize the editor. Check the error log.");
+			sfg::process_t::message_box("Stakeforge Editor", "Failed to initialize the editor. Check the error log.");
 			reporting.uninit();
 #ifdef SFG_DEBUG
 			FreeConsole();

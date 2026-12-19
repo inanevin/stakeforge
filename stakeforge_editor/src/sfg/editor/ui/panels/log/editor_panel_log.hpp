@@ -40,7 +40,7 @@ namespace sfg::ui
 namespace sfg
 {
 	struct editor_log_record_t;
-	enum class log_level;
+	enum class log_level_e : u8;
 	enum class log_source_e : u8;
 
 	enum class log_source_filter_e : u8
@@ -71,7 +71,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent) override;
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent) override;
 		void uninit() override;
 		void serialize(nlohmann::json& j) const override;
 		void deserialize(const nlohmann::json& j) override;
@@ -91,7 +91,7 @@ namespace sfg
 			ui::widget_id_t		source_text = NULL_WIDGET;
 			ui::widget_id_t		text		= NULL_WIDGET;
 			u32					row_index	= 0;
-			log_level			level		= {};
+			log_level_e			level		= {};
 			log_source_e		source		= {};
 			bool				visible		= false;
 		};
@@ -139,7 +139,7 @@ namespace sfg
 		static void on_search_changed(void* user_data);
 		static void on_log_row_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_log_body_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
-		static void on_log_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_log_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void draw_log_row(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
 	private:

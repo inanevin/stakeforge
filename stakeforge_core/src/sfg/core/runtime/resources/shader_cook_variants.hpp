@@ -1,4 +1,25 @@
-// Copyright (c) 2025 Inan Evin
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+
+*/
+
 #pragma once
 
 #include "core/common/sfg_exports.hpp"
@@ -64,9 +85,11 @@ namespace sfg
 	/// <summary>
 	/// Built-in shader variant cooking recipes for every engine <see cref="shader_type_e"/>.
 	/// </summary>
-	class SFG_API shader_cook_variants_t
+	class SFG_API shader_cook_variants_t final
 	{
 	public:
+		shader_cook_variants_t() = delete;
+
 		/// <summary>Compiles variants for deferred decal shaders.</summary>
 		static bool cook_decal_shader(const string_t& source, const vector_t<string_t>& include_paths, vector_t<cook_compile_variant_t>& out_compiles, vector_t<cook_pso_variant_t>& out_psos);
 

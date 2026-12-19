@@ -57,7 +57,7 @@ namespace sfg::ui
 		bool		 shift	   = false;
 	};
 
-	struct input_router_t;
+	class input_router_t;
 	class layout_tree_t;
 
 	/// <summary>Callback invoked for widget press, release, click, and double-click events.</summary>
@@ -123,9 +123,14 @@ namespace sfg::ui
 	/// <summary>
 	/// Handles hit testing, hover, press/click/double-click/drag gestures, focus cycling, focus scopes, and modal popup scopes for a <see cref="layout_tree_t"/>.
 	/// </summary>
-	class SFG_API input_router_t
+	class SFG_API input_router_t final
 	{
 	public:
+		input_router_t()								 = default;
+		~input_router_t()								 = default;
+		input_router_t(const input_router_t&)			 = delete;
+		input_router_t& operator=(const input_router_t&) = delete;
+
 		// -----------------------------------------------------------------------------
 		// lifetime
 		// -----------------------------------------------------------------------------
@@ -203,7 +208,7 @@ namespace sfg::ui
 		/// <summary>Explicitly sets keyboard focus to <paramref name="id"/> (or clears focus when <c>NULL_WIDGET</c>), firing focus gain/lose listeners.</summary>
 		void set_focus(widget_id_t id, bool from_nav);
 
-		/// <summary>Maps an engine <c>input_code</c> mouse button value to <see cref="mouse_button_e"/>.</summary>
+		/// <summary>Maps an engine <c>input_code_e</c> mouse button value to <see cref="mouse_button_e"/>.</summary>
 		static mouse_button_e map_button(u16 button);
 
 		// -----------------------------------------------------------------------------

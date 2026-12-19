@@ -110,7 +110,7 @@ namespace sfg
 		editor_vec2_field_t(const editor_vec2_field_t&)			   = delete;
 		editor_vec2_field_t& operator=(const editor_vec2_field_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_vec2_field_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_vec2_field_config_t& config);
 		void uninit();
 		void set_value(const vec2f_t& value);
 		void set_mixed(bool mixed);
@@ -139,8 +139,8 @@ namespace sfg
 		vector_t<u8*>			   _fields[2] = {};
 		vec2f_t					   _value	  = {0.0f, 0.0f};
 
-		ui::ui_context* _ui	  = nullptr;
-		ui::widget_id_t _root = NULL_WIDGET;
+		ui::ui_context_t* _ui	= nullptr;
+		ui::widget_id_t	  _root = NULL_WIDGET;
 	};
 
 	class SFG_EDITOR_API editor_vec2u16_field_t final
@@ -151,7 +151,7 @@ namespace sfg
 		editor_vec2u16_field_t(const editor_vec2u16_field_t&)			 = delete;
 		editor_vec2u16_field_t& operator=(const editor_vec2u16_field_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_vec2u16_field_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_vec2u16_field_config_t& config);
 		void uninit();
 		void set_value(const vec2u16_t& value);
 		void set_mixed(bool mixed);
@@ -180,8 +180,8 @@ namespace sfg
 		vector_t<u8*>				  _fields[2] = {};
 		vec2u16_t					  _value	 = vec2u16_t::zero;
 
-		ui::ui_context* _ui	  = nullptr;
-		ui::widget_id_t _root = NULL_WIDGET;
+		ui::ui_context_t* _ui	= nullptr;
+		ui::widget_id_t	  _root = NULL_WIDGET;
 	};
 
 	class SFG_EDITOR_API editor_vec3_field_t final
@@ -192,7 +192,7 @@ namespace sfg
 		editor_vec3_field_t(const editor_vec3_field_t&)			   = delete;
 		editor_vec3_field_t& operator=(const editor_vec3_field_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_vec3_field_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_vec3_field_config_t& config);
 		void uninit();
 		void set_value(const vec3f_t& value);
 		void set_mixed(bool mixed);
@@ -221,8 +221,8 @@ namespace sfg
 		vector_t<u8*>			   _fields[3] = {};
 		vec3f_t					   _value	  = {0.0f, 0.0f, 0.0f};
 
-		ui::ui_context* _ui	  = nullptr;
-		ui::widget_id_t _root = NULL_WIDGET;
+		ui::ui_context_t* _ui	= nullptr;
+		ui::widget_id_t	  _root = NULL_WIDGET;
 	};
 
 	class SFG_EDITOR_API editor_vec4_field_t final
@@ -233,7 +233,7 @@ namespace sfg
 		editor_vec4_field_t(const editor_vec4_field_t&)			   = delete;
 		editor_vec4_field_t& operator=(const editor_vec4_field_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_vec4_field_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_vec4_field_config_t& config);
 		void uninit();
 		void set_value(const vec4f_t& value);
 		void set_mixed(bool mixed);
@@ -262,8 +262,8 @@ namespace sfg
 		vector_t<u8*>			   _fields[4] = {};
 		vec4f_t					   _value	  = {0.0f, 0.0f, 0.0f, 0.0f};
 
-		ui::ui_context* _ui	  = nullptr;
-		ui::widget_id_t _root = NULL_WIDGET;
+		ui::ui_context_t* _ui	= nullptr;
+		ui::widget_id_t	  _root = NULL_WIDGET;
 	};
 
 	class SFG_EDITOR_API editor_quat_field_t final
@@ -274,7 +274,7 @@ namespace sfg
 		editor_quat_field_t(const editor_quat_field_t&)			   = delete;
 		editor_quat_field_t& operator=(const editor_quat_field_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_quat_field_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_quat_field_config_t& config);
 		void uninit();
 		void set_value(const quat_t& value);
 		void set_mixed(bool mixed);
@@ -311,7 +311,7 @@ namespace sfg
 		vector_t<u8*>			   _fields[3] = {};
 		quat_t					   _value	  = {};
 
-		ui::ui_context* _ui	  = nullptr;
-		ui::widget_id_t _root = NULL_WIDGET;
+		ui::ui_context_t* _ui	= nullptr;
+		ui::widget_id_t	  _root = NULL_WIDGET;
 	};
 }

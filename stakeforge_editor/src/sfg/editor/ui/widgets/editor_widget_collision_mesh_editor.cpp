@@ -55,7 +55,7 @@ namespace sfg
 		constexpr u32 COLLISION_VIEWER_DEBUG_TRIANGLE_INDEX_MAX = 164000 / 3 * 3;
 	}
 
-	void editor_widget_collision_mesh_editor_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_widget_collision_mesh_editor_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		_ui = &ui;
 
@@ -475,7 +475,7 @@ namespace sfg
 
 		const chunk_allocator_t& aux		 = resource_manager_t::get().get_memory();
 		const vec3f_t*			 vertices	 = aux.get<vec3f_t>(collision_mesh->vertices);
-		const primitive_index*	 indices	 = aux.get<primitive_index>(collision_mesh->indices);
+		const primitive_index_t* indices	 = aux.get<primitive_index_t>(collision_mesh->indices);
 		const u32				 index_count = math::min(collision_mesh->index_count, COLLISION_VIEWER_DEBUG_TRIANGLE_INDEX_MAX);
 
 		world_debug_draw_t& debug_draw = world.get_debug_draw();

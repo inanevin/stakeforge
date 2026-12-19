@@ -28,7 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_widget_fold_label_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_fold_label_config_t& config)
+	void editor_widget_fold_label_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_fold_label_config_t& config)
 	{
 		_ui			 = &ui;
 		_indentation = config.indentation;
@@ -93,12 +93,12 @@ namespace sfg
 		icon_frame_in.size_value	   = {theme.item_height * 0.75f, 1.0f};
 
 		_icon				   = editor_icon_widgets_t::add_icon(ui, icon_frame, ICON_DD_DOWN, theme.icon_default_px_size, theme.color_accent0_light);
-		tree.draw_order(_icon) = tree.draw_order_const(_header) + 1;
+		tree.draw_order(_icon) = tree.draw_order(_header) + 1;
 
 		const ui::widget_id_t label = ui.allocate_widget();
 		ui.set_widget_debug_name(label, "fold_label_text");
 		tree.attach(_header, label);
-		tree.draw_order(label) = tree.draw_order_const(_root) + 1;
+		tree.draw_order(label) = tree.draw_order(_root) + 1;
 
 		ui::layout_in_t& label_in = tree.in(label);
 		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
@@ -215,7 +215,7 @@ namespace sfg
 		if (out.size.x <= 0.0f || out.size.y <= 0.0f)
 			return;
 
-		const u32					draw_order = fold._ui->get_tree().draw_order_const(id);
+		const u32					draw_order = fold._ui->get_tree().draw_order(id);
 		const f32					scale	   = ui::get_valid_scale(fold._ui->get_ui_scale());
 		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 

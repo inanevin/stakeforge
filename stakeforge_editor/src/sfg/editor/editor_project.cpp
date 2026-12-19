@@ -74,7 +74,7 @@ namespace sfg
 			return false;
 		}
 
-		if (!serializer_t::write_to_file(contents, path))
+		if (!serializer_t::write_to_file(path, contents))
 		{
 			SFG_ERR("failed to write project {0}", path);
 			return false;
@@ -161,7 +161,7 @@ namespace sfg
 
 	bool editor_project_t::ensure_plugin_project()
 	{
-		const string_t executable_path = process::get_executable_path();
+		const string_t executable_path = process_t::get_executable_path();
 
 		if (executable_path.empty())
 			return false;
@@ -272,11 +272,11 @@ namespace sfg
 
 		SFG_INFO("generating plugin game solution in {0}", build_path);
 
-		const process_execute_result_t result	= process::execute(command.c_str());
+		const process_execute_result_t result	= process_t::execute(command.c_str());
 		const string_t				   log_path = _runtime.plugin_intermediate_path + "generation.log";
 		const string_t				   log		= command + "\n\n" + result.output;
 
-		if (!serializer_t::write_to_file(log, log_path.c_str()))
+		if (!serializer_t::write_to_file(log_path.c_str(), log))
 			SFG_ERR("could not save plugin project generation log to {0}", log_path);
 
 		if (!result.started || result.exit_code != 0)
@@ -290,7 +290,7 @@ namespace sfg
 			return false;
 		}
 
-		if (!serializer_t::write_to_file(signature, signature_path.c_str()))
+		if (!serializer_t::write_to_file(signature_path.c_str(), signature))
 		{
 			SFG_ERR("could not save plugin project generation settings to {0}", signature_path);
 			return false;

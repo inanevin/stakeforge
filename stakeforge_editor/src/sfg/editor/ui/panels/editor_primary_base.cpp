@@ -205,7 +205,7 @@ namespace sfg
 			{.text = "Help", .rows = HELP_ROWS, .row_count = static_cast<u16>(sizeof(HELP_ROWS) / sizeof(HELP_ROWS[0]))},
 		};
 
-		void on_bottom_section_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+		void on_bottom_section_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 		{
 			const editor_theme_t& theme	  = editor_theme_t::get();
 			const bool			  playing = editor_world_controller_t::get().get_play_session().is_playing();
@@ -216,7 +216,7 @@ namespace sfg
 
 		void draw_top_row_strikes(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
 		{
-			ui::ui_context&			ui	  = *static_cast<ui::ui_context*>(user_data);
+			ui::ui_context_t&		ui	  = *static_cast<ui::ui_context_t*>(user_data);
 			const editor_theme_t&	theme = editor_theme_t::get();
 			const ui::layout_out_t& out	  = ui.get_tree().out(id);
 
@@ -237,14 +237,14 @@ namespace sfg
 				const f32 x_start = out.pos.x;
 				const f32 y_start = out.pos.y + out.size.y * 0.5f;
 				const f32 y_end	  = out.pos.y + out.size.y;
-				editor_custom_draws_t::add_leaned_convex_rect(canvas, {x_start, y_start}, {width, y_end - y_start}, lean, p, state, ui.get_tree().draw_order_const(id));
+				editor_custom_draws_t::add_leaned_convex_rect(canvas, {x_start, y_start}, {width, y_end - y_start}, lean, p, state, ui.get_tree().draw_order(id));
 			}
 
 			{
 				const f32 x_start = out.pos.x + width + width * 0.3f;
 				const f32 y_start = out.pos.y;
 				const f32 y_end	  = out.pos.y + out.size.y;
-				editor_custom_draws_t::add_leaned_convex_rect(canvas, {x_start, y_start}, {width, y_end - y_start}, lean, p, state, ui.get_tree().draw_order_const(id));
+				editor_custom_draws_t::add_leaned_convex_rect(canvas, {x_start, y_start}, {width, y_end - y_start}, lean, p, state, ui.get_tree().draw_order(id));
 			}
 
 			canvas.pop_clip(ui::clip_mode_e::scissor_rect);
@@ -255,7 +255,7 @@ namespace sfg
 			if (btn != ui::mouse_button_e::left)
 				return;
 
-			process::minimize_window(editor_surface_controller_t::get().get_main_surface().runtime->window_handle);
+			process_t::minimize_window(editor_surface_controller_t::get().get_main_surface().runtime->window_handle);
 		}
 
 		void on_maximize_window(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, ui::mouse_button_e btn, void*)
@@ -263,7 +263,7 @@ namespace sfg
 			if (btn != ui::mouse_button_e::left)
 				return;
 
-			process::toggle_maximize_window(editor_surface_controller_t::get().get_main_surface().runtime->window_handle);
+			process_t::toggle_maximize_window(editor_surface_controller_t::get().get_main_surface().runtime->window_handle);
 		}
 
 		void on_close_window(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, ui::mouse_button_e btn, void*)
@@ -333,10 +333,10 @@ namespace sfg
 				static_cast<editor_primary_base_t*>(user_data)->show_about();
 				break;
 			case editor_file_menu_commands_e::help_github:
-				process::open_url("https://github.com/inanevin/stakeforge");
+				process_t::open_url("https://github.com/inanevin/stakeforge");
 				break;
 			case editor_file_menu_commands_e::help_website:
-				process::open_url("https://www.inanevin.com");
+				process_t::open_url("https://www.inanevin.com");
 				break;
 			default:
 				break;
@@ -344,7 +344,7 @@ namespace sfg
 		}
 	}
 
-	void editor_primary_base_t::init(ui::ui_context& ui, ui::widget_id_t parent, window_runtime_t& runtime)
+	void editor_primary_base_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, window_runtime_t& runtime)
 	{
 		_ui													 = &ui;
 		const editor_theme_t& theme							 = editor_theme_t::get();
@@ -702,7 +702,7 @@ namespace sfg
 			editor_modal_controller_t::find(*_ui)->close_modal();
 	}
 
-	void editor_primary_base_t::init_project_switcher_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	void editor_primary_base_t::init_project_switcher_content(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data)
 	{
 		constexpr vec2f_t	   MODAL_SIZE = {780.0f, 520.0f};
 		editor_primary_base_t& primary	  = *static_cast<editor_primary_base_t*>(user_data);

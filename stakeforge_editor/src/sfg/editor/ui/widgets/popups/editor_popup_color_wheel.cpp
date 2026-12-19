@@ -31,7 +31,7 @@ namespace sfg
 {
 #define COLOR_WHEEL_POPUP_MIN_WIDTH 280.0f
 
-	void editor_popup_color_wheel_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_popup_color_wheel_config_t& config)
+	void editor_popup_color_wheel_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_popup_color_wheel_config_t& config)
 	{
 		SFG_ASSERT(config.fields.size > 0);
 
@@ -70,7 +70,7 @@ namespace sfg
 		_root = NULL_WIDGET;
 	}
 
-	vec2f_t editor_popup_color_wheel_t::calculate_size(ui::ui_context& ui, bool hdr)
+	vec2f_t editor_popup_color_wheel_t::calculate_size(ui::ui_context_t& ui, bool hdr)
 	{
 		const ui::layout_tree_t& tree	  = ui.get_tree();
 		const ui::layout_out_t&	 screen	  = tree.out(tree.get_root());
@@ -81,7 +81,7 @@ namespace sfg
 		return {math::min(math::max(screen_w * 0.2f, COLOR_WHEEL_POPUP_MIN_WIDTH), max_w), editor_widget_color_wheel_t::calculate_min_height(hdr)};
 	}
 
-	vec2f_t editor_popup_color_wheel_t::calculate_position(ui::ui_context& ui, const vec2f_t& requested_position, bool hdr)
+	vec2f_t editor_popup_color_wheel_t::calculate_position(ui::ui_context_t& ui, const vec2f_t& requested_position, bool hdr)
 	{
 		const ui::layout_tree_t& tree	  = ui.get_tree();
 		const ui::layout_out_t&	 screen	  = tree.out(tree.get_root());

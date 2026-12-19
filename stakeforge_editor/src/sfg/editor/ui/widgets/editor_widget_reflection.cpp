@@ -81,7 +81,7 @@ namespace sfg
 		}
 	}
 
-	void editor_widget_reflection_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_reflection_config_t& config)
+	void editor_widget_reflection_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_reflection_config_t& config)
 	{
 		_ui = &ui;
 
@@ -102,7 +102,7 @@ namespace sfg
 		root_in.flow			 = ui::flow_e::column;
 
 		if (config.elevate_draw_order)
-			tree.draw_order(_root) = tree.draw_order_const(parent) + 1;
+			tree.draw_order(_root) = tree.draw_order(parent) + 1;
 
 		set_reflection(config);
 	}
@@ -670,9 +670,9 @@ namespace sfg
 		const bool is_slider	 = field->flags.is_set(reflected_field_flags_e::reflected_field_flag_clamped);
 		const bool integer		 = field->value_type != reflected_value_type_e::f32;
 		const bool signed_number = field->value_type == reflected_value_type_e::i64 || field->value_type == reflected_value_type_e::i32 || field->value_type == reflected_value_type_e::i16 || field->value_type == reflected_value_type_e::i8;
-		const f32  increment	 = is_slider ? field->ui_definition.clamp_granularity : (integer ? 1.0f : field->ui_definition.clamp_granularity);
-		const f32  min_value	 = is_slider ? field->ui_definition.min_clamp : (signed_number ? -1.0f : 0.0f);
-		const f32  max_value	 = is_slider ? field->ui_definition.max_clamp : 1.0f;
+		const f32  increment	 = is_slider ? field->clamp_granularity : (integer ? 1.0f : field->clamp_granularity);
+		const f32  min_value	 = is_slider ? field->min_clamp : (signed_number ? -1.0f : 0.0f);
+		const f32  max_value	 = is_slider ? field->max_clamp : 1.0f;
 
 		editor_input_field_t* input = new editor_input_field_t();
 
@@ -1556,7 +1556,7 @@ namespace sfg
 			return;
 
 		path_picker_user_data_t& data = *static_cast<path_picker_user_data_t*>(user_data);
-		const string_t			 path = data.sub_type_id == REFLECTION_SUB_TYPE_IDENTIFIER_DIRECTORY ? process::select_folder("Select Directory") : process::select_file("Select File", "");
+		const string_t			 path = data.sub_type_id == REFLECTION_SUB_TYPE_IDENTIFIER_DIRECTORY ? process_t::select_folder("Select Directory") : process_t::select_file("Select File", "");
 		if (path.empty())
 			return;
 

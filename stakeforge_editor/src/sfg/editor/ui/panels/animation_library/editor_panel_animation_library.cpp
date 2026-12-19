@@ -100,7 +100,7 @@ namespace sfg
 		refresh_title(_asset_name.c_str(), "AL: ");
 	}
 
-	void editor_panel_animation_library_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_animation_library_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
 
@@ -171,7 +171,7 @@ namespace sfg
 		const ui::widget_id_t left_content = ui.allocate_widget();
 
 		tree.attach(_left_pane, left_content);
-		tree.draw_order(left_content) = tree.draw_order_const(_left_pane) + 1;
+		tree.draw_order(left_content) = tree.draw_order(_left_pane) + 1;
 
 		ui::layout_in_t& content_in = tree.in(left_content);
 
@@ -270,7 +270,7 @@ namespace sfg
 
 		_right_content = ui.allocate_widget();
 		tree.attach(_right_pane, _right_content);
-		tree.draw_order(_right_content) = tree.draw_order_const(_right_pane) + 1;
+		tree.draw_order(_right_content) = tree.draw_order(_right_pane) + 1;
 
 		ui::layout_in_t& states_in = tree.in(_right_content);
 		states_in.flow			   = ui::flow_e::column;
@@ -293,7 +293,7 @@ namespace sfg
 		_missing_skeleton_frame = ui.allocate_widget();
 		tree.attach(_mid_pane, _missing_skeleton_frame);
 		ui.set_widget_debug_name(_missing_skeleton_frame, "animation_library_missing_skeleton");
-		tree.draw_order(_missing_skeleton_frame) = tree.draw_order_const(_world_view.get_view_widget()) + 3;
+		tree.draw_order(_missing_skeleton_frame) = tree.draw_order(_world_view.get_view_widget()) + 3;
 
 		ui::layout_in_t& frame_in = tree.in(_missing_skeleton_frame);
 
@@ -1000,7 +1000,7 @@ namespace sfg
 		panel.refresh_skeleton_overlay();
 	}
 
-	void editor_panel_animation_library_t::on_refresh_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_panel_animation_library_t::on_refresh_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_panel_animation_library_t& panel = *static_cast<editor_panel_animation_library_t*>(user_data);
 

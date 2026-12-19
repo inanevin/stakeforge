@@ -24,34 +24,34 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/sfg_exports.hpp"
 
 /// <summary>[Engine Internal] Logs an engine error message prefixed with the calling function name using <c>{0}</c>-style positional placeholders.</summary>
-#define SFG_ERR(...) sfg::log_t::instance().log_msg_func(sfg::log_source_e::engine, sfg::log_level::error, __FUNCTION__, __VA_ARGS__)
+#define SFG_ERR(...) sfg::log_t::get().log_msg_func(sfg::log_source_e::engine, sfg::log_level_e::error, __FUNCTION__, __VA_ARGS__)
 
 /// <summary>[Engine Internal] Logs an engine warning message prefixed with the calling function name using <c>{0}</c>-style positional placeholders.</summary>
-#define SFG_WARN(...) sfg::log_t::instance().log_msg_func(sfg::log_source_e::engine, sfg::log_level::warning, __FUNCTION__, __VA_ARGS__)
+#define SFG_WARN(...) sfg::log_t::get().log_msg_func(sfg::log_source_e::engine, sfg::log_level_e::warning, __FUNCTION__, __VA_ARGS__)
 
 /// <summary>[Engine Internal] Logs an engine info message prefixed with the calling function name using <c>{0}</c>-style positional placeholders.</summary>
-#define SFG_INFO(...) sfg::log_t::instance().log_msg_func(sfg::log_source_e::engine, sfg::log_level::info, __FUNCTION__, __VA_ARGS__)
+#define SFG_INFO(...) sfg::log_t::get().log_msg_func(sfg::log_source_e::engine, sfg::log_level_e::info, __FUNCTION__, __VA_ARGS__)
 
 /// <summary>[Engine Internal] Logs an engine trace message using <c>{0}</c>-style positional placeholders.</summary>
-#define SFG_TRACE(...) sfg::log_t::instance().log_msg(sfg::log_source_e::engine, sfg::log_level::trace, __VA_ARGS__)
+#define SFG_TRACE(...) sfg::log_t::get().log_msg(sfg::log_source_e::engine, sfg::log_level_e::trace, __VA_ARGS__)
 
 /// <summary>[Engine Internal] Logs an engine error with the calling function name and throws the provided exception or a formatted <c>std::runtime_error</c>.</summary>
-#define SFG_THROW(...) sfg::log_t::instance().throw_msg_func(__FUNCTION__, __VA_ARGS__)
+#define SFG_THROW(...) sfg::log_t::get().throw_msg_func(__FUNCTION__, __VA_ARGS__)
 
 /// <summary>[Engine Internal] Logs an engine progress message using <c>{0}</c>-style positional placeholders.</summary>
-#define SFG_PROG(...) sfg::log_t::instance().log_msg(sfg::log_source_e::engine, sfg::log_level::progress, __VA_ARGS__)
+#define SFG_PROG(...) sfg::log_t::get().log_msg(sfg::log_source_e::engine, sfg::log_level_e::progress, __VA_ARGS__)
 
-/// <summary>Logs a game-channel error message using <c>{0}</c>-style positional placeholders (e.g. <c>SFG_GAME_ERR("failed id={0}", id)</c>).</summary>
-#define SFG_GAME_ERR(...) sfg::log_t::instance().log_msg(sfg::log_source_e::game, sfg::log_level::error, __VA_ARGS__)
+/// <summary>Logs a game-channel error message prefixed with the calling function name using <c>{0}</c>-style positional placeholders (e.g. <c>SFG_GAME_ERR("failed id={0}", id)</c>).</summary>
+#define SFG_GAME_ERR(...) sfg::log_t::get().log_msg_func(sfg::log_source_e::game, sfg::log_level_e::error, __FUNCTION__, __VA_ARGS__)
 
-/// <summary>Logs a game-channel warning message using <c>{0}</c>-style positional placeholders.</summary>
-#define SFG_GAME_WARN(...) sfg::log_t::instance().log_msg(sfg::log_source_e::game, sfg::log_level::warning, __VA_ARGS__)
+/// <summary>Logs a game-channel warning message prefixed with the calling function name using <c>{0}</c>-style positional placeholders.</summary>
+#define SFG_GAME_WARN(...) sfg::log_t::get().log_msg_func(sfg::log_source_e::game, sfg::log_level_e::warning, __FUNCTION__, __VA_ARGS__)
 
-/// <summary>Logs a game-channel info message using <c>{0}</c>-style positional placeholders.</summary>
-#define SFG_GAME_INFO(...) sfg::log_t::instance().log_msg(sfg::log_source_e::game, sfg::log_level::info, __VA_ARGS__)
+/// <summary>Logs a game-channel info message prefixed with the calling function name using <c>{0}</c>-style positional placeholders.</summary>
+#define SFG_GAME_INFO(...) sfg::log_t::get().log_msg_func(sfg::log_source_e::game, sfg::log_level_e::info, __FUNCTION__, __VA_ARGS__)
 
 /// <summary>Logs a game-channel trace message using <c>{0}</c>-style positional placeholders.</summary>
-#define SFG_GAME_TRACE(...) sfg::log_t::instance().log_msg(sfg::log_source_e::game, sfg::log_level::trace, __VA_ARGS__)
+#define SFG_GAME_TRACE(...) sfg::log_t::get().log_msg(sfg::log_source_e::game, sfg::log_level_e::trace, __VA_ARGS__)
 
 #include "core/common/size_definitions.hpp"
 #include "core/data/mutex.hpp"
@@ -74,7 +74,7 @@ namespace sfg
 	/// <summary>
 	/// Severity/channel of a log entry.
 	/// </summary>
-	enum class log_level
+	enum class log_level_e : u8
 	{
 		info,
 		error,
@@ -87,31 +87,33 @@ namespace sfg
 	/// Thread-safe process-wide logger with console output and pluggable listener callbacks.
 	/// Game code should normally log via <see cref="SFG_GAME_INFO"/>, <see cref="SFG_GAME_WARN"/>, <see cref="SFG_GAME_ERR"/>, and <see cref="SFG_GAME_TRACE"/>.
 	/// </summary>
-	class SFG_API log_t
+	class SFG_API log_t final
 	{
 	public:
 		/// <summary>
 		/// Callback invoked synchronously under the logger mutex for each emitted log message.
 		/// Do not call back into <see cref="log_t"/> (logging or adding/removing listeners) from inside a listener callback.
 		/// </summary>
-		typedef void (*callback_function)(log_source_e source, log_level lvl, const char* msg, void* user_data);
+		typedef void (*callback_function)(log_source_e source, log_level_e lvl, const char* msg, void* user_data);
 
 		/// <summary>Returns the process-wide <see cref="log_t"/> singleton.</summary>
-		static log_t& instance()
+		static log_t& get()
 		{
-			static log_t log_t = {};
+			static log_t instance = {};
 
-			return log_t;
+			return instance;
 		}
 
-		log_t()	 = default;
-		~log_t() = default;
+		log_t()						   = default;
+		~log_t()					   = default;
+		log_t(const log_t&)			   = delete;
+		log_t& operator=(const log_t&) = delete;
 
 		/// <summary>
 		/// Formats and emits a log message using <c>{0}</c>-style positional placeholders.
 		/// Prefer the <c>SFG_GAME_*</c> macros in game code.
 		/// </summary>
-		template <typename... Args> void log_msg(log_source_e source, log_level level, const Args&... args)
+		template <typename... Args> void log_msg(log_source_e source, log_level_e level, const Args&... args)
 		{
 			log_impl(source, level, format_str(args...).c_str());
 		}
@@ -119,7 +121,7 @@ namespace sfg
 		/// <summary>
 		/// Formats and emits a log message prefixed with <paramref name="func"/> (<c>"func() -&gt; msg"</c>).
 		/// </summary>
-		template <typename... Args> void log_msg_func(log_source_e source, log_level level, const char* func, const Args&... args)
+		template <typename... Args> void log_msg_func(log_source_e source, log_level_e level, const char* func, const Args&... args)
 		{
 			log_impl(source, level, func, format_str(args...).c_str());
 		}
@@ -129,7 +131,7 @@ namespace sfg
 		/// </summary>
 		template <typename Exception> [[noreturn]] void throw_msg_func(const char* func, const Exception& exception)
 		{
-			log_impl(log_source_e::engine, log_level::error, func, exception.what());
+			log_impl(log_source_e::engine, log_level_e::error, func, exception.what());
 
 			throw exception;
 		}
@@ -151,26 +153,26 @@ namespace sfg
 		/// <param name="id">Caller-chosen identifier used later to unregister the listener.</param>
 		/// <param name="f">Non-null callback function pointer.</param>
 		/// <param name="user_data">Opaque pointer forwarded to <paramref name="f"/> on every log call.</param>
-		void add_listener(unsigned int id, callback_function f, void* user_data);
+		void add_listener(u32 id, callback_function f, void* user_data);
 
 		/// <summary>
 		/// Unregisters all listeners matching <paramref name="id"/>. Thread-safe.
 		/// </summary>
-		void remove_listener(unsigned int id);
+		void remove_listener(u32 id);
 
 	private:
 		struct listener_t
 		{
 			void*			  user_data = nullptr;
 			callback_function f			= nullptr;
-			unsigned int	  id		= 0;
+			u32				  id		= 0;
 		};
 
 	private:
 		// Helper to convert various types to string
 		template <typename T> std::string to_str(const T& value)
 		{
-			std::ostringstream oss;
+			std::ostringstream oss = {};
 			oss << value;
 			return oss.str();
 		}
@@ -178,8 +180,8 @@ namespace sfg
 		template <typename... Args> std::string format_str(const std::string& format, const Args&... args)
 		{
 			std::vector<std::string> argList{to_str(args)...}; // Convert args to strings
-			std::ostringstream		 result;
-			size_t					 i = 0;
+			std::ostringstream		 result = {};
+			size_t					 i		= 0;
 
 			while (i < format.size())
 			{
@@ -215,9 +217,8 @@ namespace sfg
 			return result.str();
 		}
 
-		const char* get_level(log_level lvl);
-		void		log_impl(log_source_e source, log_level level, const char* msg);
-		void		log_impl(log_source_e source, log_level level, const char* func, const char* msg);
+		void log_impl(log_source_e source, log_level_e level, const char* msg);
+		void log_impl(log_source_e source, log_level_e level, const char* func, const char* msg);
 
 	private:
 		template <typename T> using vector_malloc = std::vector<T, malloc_allocator_stl_t<T>>;

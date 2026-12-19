@@ -34,7 +34,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
-	class ui_context;
+	class ui_context_t;
 	enum class mouse_button_e : u8;
 }
 
@@ -64,7 +64,7 @@ namespace sfg
 		editor_color_field_t(const editor_color_field_t&)			 = delete;
 		editor_color_field_t& operator=(const editor_color_field_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_color_field_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_color_field_config_t& config);
 		void uninit();
 		void set_color(const color_t& color);
 		void update_field_data(editor_color_field_field_t field);
@@ -91,8 +91,8 @@ namespace sfg
 		static void on_hex_edit_begin(void* user_data);
 		static void on_hex_changed(void* user_data);
 		static void on_hex_submitted(void* user_data);
-		static void on_color_wheel_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
-		static void on_color_wheel_popup_uninstall(ui::ui_context& ui, void* user_data);
+		static void on_color_wheel_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
+		static void on_color_wheel_popup_uninstall(ui::ui_context_t& ui, void* user_data);
 		static void on_color_wheel_edit_begin(void* user_data);
 		static void on_color_wheel_data_changed(void* user_data);
 
@@ -101,7 +101,7 @@ namespace sfg
 		editor_color_field_config_t _config			   = {};
 		vector_t<color_t*>			_fields			   = {};
 		vector_t<f32*>				_float4_fields	   = {};
-		ui::ui_context*				_ui				   = nullptr;
+		ui::ui_context_t*			_ui				   = nullptr;
 		editor_popup_color_wheel_t* _color_wheel_popup = nullptr;
 		color_t						_color			   = {};
 		char						_hex_value[16]	   = {};

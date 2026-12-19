@@ -53,14 +53,14 @@ namespace sfg
 		static const vec3f_t forward;
 		static const vec3f_t right;
 
-		/// <summary>Clamps each component of <paramref name="vector_t"/> independently between <paramref name="min"/> and <paramref name="max"/>.</summary>
-		static vec3f_t clamp(const vec3f_t& vector_t, const vec3f_t& min, const vec3f_t& max);
+		/// <summary>Clamps each component of <paramref name="vec"/> independently between <paramref name="min"/> and <paramref name="max"/>.</summary>
+		static vec3f_t clamp(const vec3f_t& vec, const vec3f_t& min, const vec3f_t& max);
 
 		/// <summary>Returns the right-handed cross product <c>a x b</c>.</summary>
 		static vec3f_t cross(const vec3f_t& a, const vec3f_t& b);
 
 		/// <summary>Returns component-wise absolute values.</summary>
-		static vec3f_t abs(const vec3f_t& vector_t);
+		static vec3f_t abs(const vec3f_t& vec);
 
 		/// <summary>Returns component-wise minimum of <paramref name="a"/> and <paramref name="b"/>.</summary>
 		static vec3f_t min(const vec3f_t& a, const vec3f_t& b);
@@ -199,9 +199,9 @@ namespace sfg
 		}
 	};
 
-	inline vec3f_t operator*(f32 scalar, const vec3f_t& vector_t)
+	inline vec3f_t operator*(f32 scalar, const vec3f_t& vec)
 	{
-		return vector_t * scalar;
+		return vec * scalar;
 	}
 
 	SFG_DEFINE_TYPE_ID(vec3f_t);

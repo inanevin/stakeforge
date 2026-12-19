@@ -58,9 +58,11 @@ namespace sfg
 	/// <summary>
 	/// [Engine Internal] Loader callbacks for <see cref="resource_type_e::ragdoll"/> assets.
 	/// </summary>
-	class SFG_API ragdoll_loader_t
+	class SFG_API ragdoll_loader_t final
 	{
 	public:
+		ragdoll_loader_t() = delete;
+
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('R', 'A', 'G', 'D');
 		static constexpr u32 WIRE_VERSION = 0;
 

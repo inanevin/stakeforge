@@ -53,9 +53,9 @@ namespace sfg
 
 		void push_tri(primitive_static_def_t& primitive, u32 a, u32 b, u32 c)
 		{
-			primitive.indices.push_back(static_cast<primitive_index>(a));
-			primitive.indices.push_back(static_cast<primitive_index>(b));
-			primitive.indices.push_back(static_cast<primitive_index>(c));
+			primitive.indices.push_back(static_cast<primitive_index_t>(a));
+			primitive.indices.push_back(static_cast<primitive_index_t>(b));
+			primitive.indices.push_back(static_cast<primitive_index_t>(c));
 		}
 
 		void push_quad(primitive_static_def_t& primitive, const vec3f_t& normal, const vec3f_t& a, const vec3f_t& b, const vec3f_t& c, const vec3f_t& d)
@@ -181,7 +181,7 @@ namespace sfg
 			def.static_primitives.push_back(std::move(primitive));
 
 			resource_header_t header = {};
-			return mesh_cooker::cook_from_def(def, header, out, false);
+			return mesh_cooker_t::cook_from_def(def, header, out, false);
 		}
 	}
 

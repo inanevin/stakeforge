@@ -29,22 +29,29 @@ namespace sfg
 {
 	color_reflection_t g_reflect_color = {};
 
-	color_t color_t::red	= color_t(1, 0, 0, 1);
-	color_t color_t::green	= color_t(0, 1, 0);
-	color_t color_t::blue	= color_t(0, 0, 1);
-	color_t color_t::cyan	= color_t(0, 1, 1);
-	color_t color_t::yellow = color_t(1, 1, 0);
-	color_t color_t::black	= color_t(0, 0, 0);
-	color_t color_t::white	= color_t(1, 1, 1);
-	color_t color_t::purple = color_t(1, 0, 1);
-	color_t color_t::maroon = color_t(0.5f, 0, 0);
-	color_t color_t::beige	= color_t(0.96f, 0.96f, 0.862f);
-	color_t color_t::brown	= color_t(0.647f, 0.164f, 0.164f);
-	color_t color_t::gray	= color_t(0.5f, 0.5f, 0.5f);
+	const color_t color_t::red		  = color_t(1.0f, 0.0f, 0.0f, 1.0f);
+	const color_t color_t::green	  = color_t(0.0f, 1.0f, 0.0f);
+	const color_t color_t::light_blue = color_t(0.678f, 0.847f, 0.902f);
+	const color_t color_t::blue		  = color_t(0.0f, 0.0f, 1.0f);
+	const color_t color_t::dark_blue  = color_t(0.0f, 0.0f, 0.545f);
+	const color_t color_t::cyan		  = color_t(0.0f, 1.0f, 1.0f);
+	const color_t color_t::yellow	  = color_t(1.0f, 1.0f, 0.0f);
+	const color_t color_t::black	  = color_t(0.0f, 0.0f, 0.0f);
+	const color_t color_t::white	  = color_t(1.0f, 1.0f, 1.0f);
+	const color_t color_t::purple	  = color_t(1.0f, 0.0f, 1.0f);
+	const color_t color_t::maroon	  = color_t(0.5f, 0.0f, 0.0f);
+	const color_t color_t::beige	  = color_t(0.96f, 0.96f, 0.862f);
+	const color_t color_t::brown	  = color_t(0.647f, 0.164f, 0.164f);
+	const color_t color_t::gray		  = color_t(0.5f, 0.5f, 0.5f);
 
 	color_t color_t::from255(f32 r, f32 g, f32 b, f32 a)
 	{
 		return color_t(r / 255.0f, g / 255.0f, b / 255.0f, a / 255.0f);
+	}
+
+	bool color_t::equals(const color_t& other, f32 epsilon) const
+	{
+		return math::abs(x - other.x) < epsilon && math::abs(y - other.y) < epsilon && math::abs(z - other.z) < epsilon && math::abs(w - other.w) < epsilon;
 	}
 
 	void color_t::round()

@@ -25,7 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	ui::widget_id_t editor_dividers_t::add_divider_hor(ui::ui_context& ui, ui::widget_id_t parent, f32 thickness, const vec4f_t& color_a, const vec4f_t& color_b, ui::vg_gradient_e gradient)
+	ui::widget_id_t editor_dividers_t::add_divider_hor(ui::ui_context_t& ui, ui::widget_id_t parent, f32 thickness, const vec4f_t& color_a, const vec4f_t& color_b, ui::vg_gradient_e gradient)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -45,7 +45,7 @@ namespace sfg
 		return id;
 	}
 
-	ui::widget_id_t editor_dividers_t::add_divider_ver(ui::ui_context& ui, ui::widget_id_t parent, f32 thickness, const vec4f_t& color_a, const vec4f_t& color_b, ui::vg_gradient_e gradient)
+	ui::widget_id_t editor_dividers_t::add_divider_ver(ui::ui_context_t& ui, ui::widget_id_t parent, f32 thickness, const vec4f_t& color_a, const vec4f_t& color_b, ui::vg_gradient_e gradient)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -64,7 +64,7 @@ namespace sfg
 		paint.set_rect(id, rect);
 		return id;
 	}
-	ui::widget_id_t editor_dividers_t::add_divider_ver(ui::ui_context& ui, ui::widget_id_t parent, f32 thickness, f32 height, const vec4f_t& color_a, const vec4f_t& color_b, ui::vg_gradient_e gradient)
+	ui::widget_id_t editor_dividers_t::add_divider_ver(ui::ui_context_t& ui, ui::widget_id_t parent, f32 thickness, f32 height, const vec4f_t& color_a, const vec4f_t& color_b, ui::vg_gradient_e gradient)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -87,7 +87,7 @@ namespace sfg
 		return id;
 	}
 
-	ui::widget_id_t editor_dividers_t::add_rail_divider(ui::ui_context& ui, ui::widget_id_t parent, const char* debug_name, f32 width, f32 height)
+	ui::widget_id_t editor_dividers_t::add_rail_divider(ui::ui_context_t& ui, ui::widget_id_t parent, const char* debug_name, f32 width, f32 height)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		const editor_theme_t& theme = editor_theme_t::get();

@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
+#include "core/common/sfg_exports.hpp"
 #include "core/math/vec3f.hpp"
 #include "core/math/quat.hpp"
 
@@ -30,7 +31,7 @@ namespace sfg
 	/// <summary>
 	/// Snapshot camera state storing current and previous poses for render-time interpolation.
 	/// </summary>
-	struct world_renderer_camera_t
+	struct SFG_API world_renderer_camera_t
 	{
 		vec3f_t pos			= vec3f_t::zero;
 		quat_t	rot			= quat_t::identity;

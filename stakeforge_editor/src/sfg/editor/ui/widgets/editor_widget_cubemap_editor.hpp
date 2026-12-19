@@ -36,7 +36,7 @@ namespace sfg
 {
 	namespace ui
 	{
-		class ui_context;
+		class ui_context_t;
 	}
 
 	class SFG_EDITOR_API editor_widget_cubemap_editor_t final
@@ -47,7 +47,7 @@ namespace sfg
 		editor_widget_cubemap_editor_t(const editor_widget_cubemap_editor_t&)			 = delete;
 		editor_widget_cubemap_editor_t& operator=(const editor_widget_cubemap_editor_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void uninit();
 		void set_cubemaps(span_t<const sid_t> cubemaps);
 
@@ -67,7 +67,7 @@ namespace sfg
 		static void on_edit_submitted(void* user_data);
 
 	private:
-		ui::ui_context*									_ui						= nullptr;
+		ui::ui_context_t*								_ui						= nullptr;
 		ui::widget_id_t									_root					= NULL_WIDGET;
 		editor_widget_fold_t							_fold					= {};
 		editor_widget_reflection_t						_reflection				= {};

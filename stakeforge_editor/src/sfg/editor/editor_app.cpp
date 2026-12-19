@@ -97,8 +97,8 @@ namespace sfg
 
 		if (!runtime.init())
 		{
-			runtime.uninit_globals();
 			runtime.uninit_backend();
+			runtime.uninit_globals();
 			return false;
 		}
 
@@ -119,12 +119,12 @@ namespace sfg
 		{
 			_world_controller.uninit();
 			runtime.uninit();
-			runtime.uninit_globals();
 			runtime.uninit_backend();
+			runtime.uninit_globals();
 			return false;
 		}
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 		render_resources_t::get().drain_requests(0x80);
 		resource_manager_t::get().flush();
 
@@ -133,8 +133,8 @@ namespace sfg
 			_resource_preload.uninit();
 			_world_controller.uninit();
 			runtime.uninit();
-			runtime.uninit_globals();
 			runtime.uninit_backend();
+			runtime.uninit_globals();
 			return false;
 		}
 
@@ -171,8 +171,8 @@ namespace sfg
 			_renderer.uninit();
 			_resource_preload.uninit();
 			runtime.uninit();
-			runtime.uninit_globals();
 			runtime.uninit_backend();
+			runtime.uninit_globals();
 			frame_allocator_tls_t::uninit();
 			return false;
 		}
@@ -212,8 +212,8 @@ namespace sfg
 		editor_asset_manager_t::get().uninit();
 		surfaces.uninit();
 		runtime.uninit();
-		runtime.uninit_globals();
 		runtime.uninit_backend();
+		runtime.uninit_globals();
 		editor_log_store_t::get().uninit();
 
 		frame_allocator_tls_t::uninit();
@@ -294,7 +294,7 @@ namespace sfg
 			return false;
 		}
 
-		process::set_window_maximized(surfaces.get_surface(primary_handle).runtime->window_handle, primary_window->maximized);
+		process_t::set_window_maximized(surfaces.get_surface(primary_handle).runtime->window_handle, primary_window->maximized);
 
 		if (layout.windows.empty())
 			editor_layout_t::load_surface_default_layout(surfaces.get_surface(primary_handle));
@@ -319,7 +319,7 @@ namespace sfg
 					return false;
 				}
 
-				process::set_window_maximized(surfaces.get_surface(secondary_handle).runtime->window_handle, window.maximized);
+				process_t::set_window_maximized(surfaces.get_surface(secondary_handle).runtime->window_handle, window.maximized);
 
 				if (!surfaces.load_surface_dock_layout(surfaces.get_surface(secondary_handle), window.dock_layout))
 					surfaces.destroy_surface(secondary_handle);
@@ -454,8 +454,8 @@ namespace sfg
 		else if (mode == editor_app_mode_e::splash || mode == editor_app_mode_e::project_creator)
 		{
 			vector_t<monitor_info_t> monitors = {};
-			process::get_all_monitors(monitors);
-			const monitor_info_t& monitor = process::find_primary_monitor(monitors);
+			process_t::get_all_monitors(monitors);
+			const monitor_info_t& monitor = process_t::find_primary_monitor(monitors);
 
 			const u16		height = static_cast<u16>(static_cast<f32>(monitor.work_size.y) * EDITOR_SPLASH_MONITOR_SCALE);
 			const u16		width  = static_cast<u16>(static_cast<f32>(height) * EDITOR_SPLASH_ASPECT_X / EDITOR_SPLASH_ASPECT_Y);
@@ -591,7 +591,7 @@ namespace sfg
 			if (main_thread_start_us >= next_memory_query_cpu_microseconds)
 			{
 				u64		   ram_usage_bytes = 0;
-				const bool queried		   = process::get_memory_usage_bytes(ram_usage_bytes);
+				const bool queried		   = process_t::get_memory_usage_bytes(ram_usage_bytes);
 
 				if (queried)
 					perf_metrics_t::get().set_ram_usage_bytes(ram_usage_bytes);
@@ -612,7 +612,7 @@ namespace sfg
 				switch_mode(pending_mode);
 			}
 
-			process::pump_os_messages();
+			process_t::pump_os_messages();
 
 			resource_manager_t::get().flush();
 			_work_controller.tick();

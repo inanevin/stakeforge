@@ -30,7 +30,7 @@ namespace sfg
 		_pending_material_parameter_updates.reserve(config.pending_material_update_initial_capacity);
 		_texture_region_upload_staging_capacity = (config.texture_region_upload_staging_budget_bytes + TEXTURE_REGION_UPLOAD_PLACEMENT_ALIGNMENT - 1u) & ~(TEXTURE_REGION_UPLOAD_PLACEMENT_ALIGNMENT - 1u);
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		_retirement_semaphore.sem = backend.create_semaphore();
 		_mesh_context.init();
@@ -39,7 +39,7 @@ namespace sfg
 		{
 			resource_desc_t staging_desc = {};
 			staging_desc.size			 = _texture_region_upload_staging_capacity;
-			staging_desc.flags			 = resource_flags::rf_cpu_visible;
+			staging_desc.flags			 = resource_flags_e::rf_cpu_visible;
 			staging_desc.set_name("texture_region_upload_staging");
 			_texture_region_upload_staging[frame_index] = backend.create_resource(staging_desc);
 		}
@@ -82,7 +82,7 @@ namespace sfg
 		release_texture(_brdf_lut);
 		release_resource(_brdf_lut_staging);
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 		drain_requests(0x80);
 
 		for (request_t& request : _pending_texture_region_data_uploads)
@@ -489,13 +489,13 @@ namespace sfg
 		_material_parameter_update_q.enqueue(std::move(update));
 	}
 
-	gfx_handle_t render_resources_t::get_resource(render_resource_handle_t handle) const
+	gfx_handle_t render_resources_t::get_resource_hw(render_resource_handle_t handle) const
 	{
 		SFG_ASSERT(is_render_access_thread());
 		return get_render_thread_resource_entry(_rt_resources, handle).hw_handle;
 	}
 
-	gfx_handle_t render_resources_t::get_texture(render_resource_handle_t handle) const
+	gfx_handle_t render_resources_t::get_texture_hw(render_resource_handle_t handle) const
 	{
 		SFG_ASSERT(is_render_access_thread());
 		return get_render_thread_resource_entry(_rt_textures, handle).hw_handle;
@@ -591,7 +591,7 @@ namespace sfg
 			}
 		}
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		bool copies_recorded = false;
 
@@ -858,7 +858,7 @@ namespace sfg
 
 		if (signal)
 		{
-			gfx_backend& backend		= gfx_backend::get();
+			gfx_backend_t& backend		= gfx_backend_t::get();
 			_retirement_semaphore.value = completion_value;
 			backend.queue_signal(backend.get_queue_gfx(), &_retirement_semaphore.sem, &_retirement_semaphore.value, 1);
 		}
@@ -868,8 +868,8 @@ namespace sfg
 
 	void render_resources_t::release_retired_resources(bool force)
 	{
-		gfx_backend& backend   = gfx_backend::get();
-		const u64	 completed = force ? UINT64_MAX : backend.get_completed_semaphore_value(_retirement_semaphore.sem);
+		gfx_backend_t& backend	 = gfx_backend_t::get();
+		const u64	   completed = force ? UINT64_MAX : backend.get_completed_semaphore_value(_retirement_semaphore.sem);
 
 		for (size_t i = 0; i < _retired_resources.size();)
 		{
@@ -952,7 +952,7 @@ namespace sfg
 		render_thread_resource_t& resource = resources[render_handle.index];
 		SFG_ASSERT(desc.view_count <= TEXTURE_MAX_VIEWS);
 		for (u8 i = 0; i < desc.view_count; ++i)
-			resource.texture_gpu_indices[i] = gfx_backend::get().get_texture_gpu_index(hw_handle, i);
+			resource.texture_gpu_indices[i] = gfx_backend_t::get().get_texture_gpu_index(hw_handle, i);
 		resource.gpu_index = resource.texture_gpu_indices[0];
 	}
 

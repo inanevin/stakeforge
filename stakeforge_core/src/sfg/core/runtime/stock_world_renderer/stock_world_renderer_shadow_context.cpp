@@ -46,17 +46,17 @@ namespace sfg
 
 		resource_desc_t staging_desc = {};
 		staging_desc.size			 = byte_size;
-		staging_desc.flags			 = resource_flags::rf_cpu_visible;
+		staging_desc.flags			 = resource_flags_e::rf_cpu_visible;
 		staging_desc.set_name("world_shadow_views_staging");
 
 		resource_desc_t gpu_desc = {};
 		gpu_desc.size			 = byte_size;
 		gpu_desc.structure_size	 = static_cast<u32>(sizeof(stock_world_renderer_gpu_shadow_view_t));
 		gpu_desc.structure_count = view_count;
-		gpu_desc.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
+		gpu_desc.flags			 = resource_flags_e::rf_storage_buffer | resource_flags_e::rf_gpu_only;
 		gpu_desc.set_name("world_shadow_views");
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
@@ -68,7 +68,7 @@ namespace sfg
 			if (config.view_max > 0)
 			{
 				frame.cmd_shadows = backend.create_command_buffer({
-					.type			= command_type::graphics,
+					.type			= command_type_e::graphics,
 					.debug_name		= "world_shadows",
 					.record_timings = config.record_timings,
 				});
@@ -80,7 +80,7 @@ namespace sfg
 	{
 		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (stock_world_renderer_shadow_allocation_t& allocation : _allocations)
 		{
@@ -109,7 +109,7 @@ namespace sfg
 	{
 		++_id_counter;
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (stock_world_renderer_shadow_allocation_t& allocation : _allocations)
 		{
@@ -163,22 +163,22 @@ namespace sfg
 		desc.depth_stencil_format = format_e::d32_sfloat;
 		desc.initial_states		  = resource_state_ps_resource;
 		desc.size				  = resolution;
-		desc.flags				  = texture_flags::tf_depth_texture | texture_flags::tf_typeless | texture_flags::tf_is_2d | texture_flags::tf_sampled;
+		desc.flags				  = texture_flags_e::tf_depth_texture | texture_flags_e::tf_typeless | texture_flags_e::tf_is_2d | texture_flags_e::tf_sampled;
 
 		if (is_cubemap)
-			desc.flags.set(texture_flags::tf_cubemap);
+			desc.flags.set(texture_flags_e::tf_cubemap);
 
 		desc.array_length = layer_count;
 		desc.view_count	  = static_cast<u8>(layer_count + 1);
 
 		for (u8 layer = 0; layer < layer_count; ++layer)
-			desc.views[layer] = {.type = view_type::depth_stencil, .base_arr_level = layer, .level_count = 1};
+			desc.views[layer] = {.type = view_type_e::depth_stencil, .base_arr_level = layer, .level_count = 1};
 
-		desc.views[layer_count] = {.type = view_type::sampled, .base_arr_level = 0, .level_count = layer_count, .is_cubemap = is_cubemap};
+		desc.views[layer_count] = {.type = view_type_e::sampled, .base_arr_level = 0, .level_count = layer_count, .is_cubemap = is_cubemap};
 		desc.clear_values[0]	= 1.0f;
 		desc.set_name("world_shadow_map");
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		allocation->texture = backend.create_texture(desc);
 

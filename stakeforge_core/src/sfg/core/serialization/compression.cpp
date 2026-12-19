@@ -38,6 +38,12 @@ namespace sfg
 
 	ostream_t compressor_t::compress(const ostream_t& stream)
 	{
+		if (stream.get_size() > UINT32_MAX)
+		{
+			SFG_WARN("stream size {0} exceeds 4 GB compression header limit!", stream.get_size());
+			return {};
+		}
+
 		const u32 streamSize	   = static_cast<u32>(stream.get_size());
 		const u8  shouldCompress   = (streamSize < 150000000 && streamSize > 750000) ? 1 : 0;
 		const u32 uncompressedSize = streamSize;

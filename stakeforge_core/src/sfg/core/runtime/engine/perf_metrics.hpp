@@ -29,40 +29,40 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-#define SFG_PERF_METRIC_COUNT_MAX		  512
-#define SFG_PERF_METRIC_ENGINE_MAIN_MAX	  63
-#define SFG_PERF_METRIC_ENGINE_RENDER_MAX 63
-#define SFG_PERF_METRIC_GAME_MAIN_MIN	  64
-#define SFG_PERF_METRIC_GAME_RENDER_MIN	  64
-#define SFG_PERF_METRIC_GAME_MAIN_MAX	  (SFG_PERF_METRIC_COUNT_MAX - 1)
-#define SFG_PERF_METRIC_GAME_RENDER_MAX	  (SFG_PERF_METRIC_COUNT_MAX - 1)
+	inline constexpr u32 SFG_PERF_METRIC_COUNT_MAX		   = 512;
+	inline constexpr u32 SFG_PERF_METRIC_ENGINE_MAIN_MAX   = 63;
+	inline constexpr u32 SFG_PERF_METRIC_ENGINE_RENDER_MAX = 63;
+	inline constexpr u32 SFG_PERF_METRIC_GAME_MAIN_MIN	   = 64;
+	inline constexpr u32 SFG_PERF_METRIC_GAME_RENDER_MIN   = 64;
+	inline constexpr u32 SFG_PERF_METRIC_GAME_MAIN_MAX	   = SFG_PERF_METRIC_COUNT_MAX - 1;
+	inline constexpr u32 SFG_PERF_METRIC_GAME_RENDER_MAX   = SFG_PERF_METRIC_COUNT_MAX - 1;
 
-#define SFG_PERF_METRIC_MAIN_THREAD_TIME		  0
-#define SFG_PERF_METRIC_MAIN_THREAD_FPS			  1
-#define SFG_PERF_METRIC_RENDER_THREAD_TIME		  0
-#define SFG_PERF_METRIC_RENDER_THREAD_WORK_TIME	  1
-#define SFG_PERF_METRIC_RENDER_THREAD_FPS		  2
-#define SFG_PERF_METRIC_WORLD_DRAW_CALLS		  3
-#define SFG_PERF_METRIC_WORLD_VISIBLE_RENDERABLES 4
-#define SFG_PERF_METRIC_WORLD_BONES				  5
-#define SFG_PERF_METRIC_WORLD_LIGHTS			  6
-#define SFG_PERF_METRIC_WORLD_PROBES			  7
-#define SFG_PERF_METRIC_GPU_PREPARE				  8
-#define SFG_PERF_METRIC_GPU_DEPTH				  9
-#define SFG_PERF_METRIC_GPU_GBUFFER				  10
-#define SFG_PERF_METRIC_GPU_CLUSTERED_LIGHTING	  11
-#define SFG_PERF_METRIC_GPU_LIGHTING			  12
-#define SFG_PERF_METRIC_GPU_FORWARD				  13
-#define SFG_PERF_METRIC_GPU_POST				  14
-#define SFG_PERF_METRIC_GPU_FINALIZE			  15
-#define SFG_PERF_METRIC_GPU_REFLECTION_GRAPHICS	  16
-#define SFG_PERF_METRIC_GPU_REFLECTION_COMPUTE	  17
-#define SFG_PERF_METRIC_GPU_SHADOWS				  18
-#define SFG_PERF_METRIC_GPU_SSAO				  19
-#define SFG_PERF_METRIC_GPU_BLOOM				  20
-#define SFG_PERF_METRIC_GPU_GI					  21
-#define SFG_PERF_METRIC_GPU_GI_HISTORY			  22
-#define SFG_PERF_METRIC_GPU_GRAPHICS_TOTAL		  23
+	inline constexpr u32 SFG_PERF_METRIC_MAIN_THREAD_TIME		   = 0;
+	inline constexpr u32 SFG_PERF_METRIC_MAIN_THREAD_FPS		   = 1;
+	inline constexpr u32 SFG_PERF_METRIC_RENDER_THREAD_TIME		   = 0;
+	inline constexpr u32 SFG_PERF_METRIC_RENDER_THREAD_WORK_TIME   = 1;
+	inline constexpr u32 SFG_PERF_METRIC_RENDER_THREAD_FPS		   = 2;
+	inline constexpr u32 SFG_PERF_METRIC_WORLD_DRAW_CALLS		   = 3;
+	inline constexpr u32 SFG_PERF_METRIC_WORLD_VISIBLE_RENDERABLES = 4;
+	inline constexpr u32 SFG_PERF_METRIC_WORLD_BONES			   = 5;
+	inline constexpr u32 SFG_PERF_METRIC_WORLD_LIGHTS			   = 6;
+	inline constexpr u32 SFG_PERF_METRIC_WORLD_PROBES			   = 7;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_PREPARE			   = 8;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_DEPTH				   = 9;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_GBUFFER			   = 10;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_CLUSTERED_LIGHTING	   = 11;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_LIGHTING			   = 12;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_FORWARD			   = 13;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_POST				   = 14;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_FINALIZE			   = 15;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_REFLECTION_GRAPHICS   = 16;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_REFLECTION_COMPUTE	   = 17;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_SHADOWS			   = 18;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_SSAO				   = 19;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_BLOOM				   = 20;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_GI					   = 21;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_GI_HISTORY			   = 22;
+	inline constexpr u32 SFG_PERF_METRIC_GPU_GRAPHICS_TOTAL		   = 23;
 
 	/// <summary>
 	/// Lock-free performance telemetry hub collecting main-thread metrics, triple-buffered render-thread metrics, frame counters, and RAM/VRAM usage.
@@ -113,12 +113,6 @@ namespace sfg
 		u64 get_ram_usage_bytes() const
 		{
 			return _ram_usage_bytes.load(std::memory_order_relaxed);
-		}
-
-		/// <summary>[Engine Internal] Sets tracked GPU VRAM usage in bytes.</summary>
-		void set_vram_usage_bytes(u64 value)
-		{
-			_vram_usage_bytes.store(value, std::memory_order_relaxed);
 		}
 
 		/// <summary>[Engine Internal] Increments tracked GPU VRAM usage by <paramref name="value"/> bytes.</summary>

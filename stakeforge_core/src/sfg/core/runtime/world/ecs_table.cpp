@@ -159,7 +159,12 @@ namespace sfg
 		return (l1_node->mask & (1llu << bit)) != 0;
 	}
 
-	void* ecs_component_table_t::get(entity_id_t id) const
+	void* ecs_component_table_t::get(entity_id_t id)
+	{
+		return const_cast<void*>(static_cast<const ecs_component_table_t*>(this)->get(id));
+	}
+
+	const void* ecs_component_table_t::get(entity_id_t id) const
 	{
 		SFG_ASSERT(_l0_nodes != nullptr);
 		SFG_ASSERT(id < ECS_MAX_ENTITIES);
@@ -186,7 +191,7 @@ namespace sfg
 
 		const u32 prefix = static_cast<u32>(std::popcount(l1_node->mask & (bitmask - 1ull)));
 
-		return static_cast<u8*>(l1_node->child) + prefix * _component_struct_stride;
+		return static_cast<const u8*>(l1_node->child) + prefix * _component_struct_stride;
 	}
 
 	void* ecs_component_table_t::add(entity_id_t id)

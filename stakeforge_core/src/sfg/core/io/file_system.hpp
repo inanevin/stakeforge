@@ -56,16 +56,18 @@ namespace sfg
 	};
 
 	/// <summary>
-	/// Static filesystem, path manipulation, file I/O, and timestamp formatting utilities.
+	/// Static filesystem, path manipulation, and file I/O utilities.
 	/// Engine paths canonically use forward slashes (<c>'/'</c>).
 	/// </summary>
-	class SFG_API file_system_t
+	class SFG_API file_system_t final
 	{
 	public:
+		file_system_t() = delete;
+
 		/// <summary>
-		/// Deletes the file at <paramref name="path"/> via <c>std::remove</c>.
-		/// Note: returns <c>false</c> on success and <c>true</c> on failure (raw <c>remove()</c> return value converted to <c>bool</c>).
+		/// Deletes the file at <paramref name="path"/>.
 		/// </summary>
+		/// <returns><c>true</c> if the file was deleted; <c>false</c> on failure.</returns>
 		static bool delete_file(const char* path);
 
 		/// <summary>
@@ -84,17 +86,17 @@ namespace sfg
 		/// <summary>
 		/// Recursively removes a directory and all of its contents.
 		/// </summary>
-		/// <returns><c>true</c> if no filesystem exception occurred; <c>false</c> on error.</returns>
+		/// <returns><c>true</c> if at least one entry was deleted without error; <c>false</c> if the path did not exist or removal failed.</returns>
 		static bool delete_directory(const char* path);
 
 		/// <summary>Returns <c>true</c> if <paramref name="path"/> exists and refers to a directory.</summary>
 		static bool is_directory(const char* path);
 
 		/// <summary>
-		/// Renames a directory or file from <paramref name="oldPath"/> to <paramref name="new_path"/>.
+		/// Renames a directory or file from <paramref name="old_path"/> to <paramref name="new_path"/>.
 		/// </summary>
 		/// <returns><c>true</c> on success; <c>false</c> if <c>std::rename</c> fails.</returns>
-		static bool change_directory_name(const char* oldPath, const char* new_path);
+		static bool change_directory_name(const char* old_path, const char* new_path);
 
 		/// <summary>Returns <c>true</c> if a file or directory exists at <paramref name="path"/>.</summary>
 		static bool exists(const char* path);
@@ -108,8 +110,7 @@ namespace sfg
 		static bool is_absolute_path(const char* path);
 
 		/// <summary>
-		/// Returns the local last-write timestamp of <paramref name="path"/> formatted via <c>std::asctime</c> (includes trailing newline).
-		/// Throws if <paramref name="path"/> cannot be queried.
+		/// Returns the local last-write timestamp of <paramref name="path"/> formatted as <c>YYYY-MM-DD HH:MM:SS</c>, or an empty string if the query fails.
 		/// </summary>
 		static string_t get_last_modified_date(const char* path);
 
@@ -134,8 +135,7 @@ namespace sfg
 		static string_t get_absolute_path(const char* path);
 
 		/// <summary>
-		/// Returns the directory prefix of <paramref name="path"/> up to and including the last <c>'/'</c>.
-		/// Expects forward-slash separators and a non-empty string; returns <paramref name="path"/> unchanged if no <c>'/'</c> is found.
+		/// Returns the directory prefix of <paramref name="path"/> up to and including the last <c>'/'</c> or <c>'\\'</c>, or an empty string if no separator is present.
 		/// </summary>
 		static string_t get_directory_of_file(const char* path);
 
@@ -150,8 +150,7 @@ namespace sfg
 		static string_t get_filename_and_extension_from_path(const string_t& filename);
 
 		/// <summary>
-		/// Returns the substring after the last <c>'.'</c> (without the leading dot), or an empty string if <paramref name="file"/> is empty.
-		/// If <paramref name="file"/> has no <c>'.'</c>, returns <paramref name="file"/> unchanged.
+		/// Returns the substring after the last <c>'.'</c> in the filename component (without the leading dot), or an empty string if no extension exists.
 		/// </summary>
 		static string_t get_file_extension(const string_t& file);
 
@@ -203,24 +202,14 @@ namespace sfg
 		/// <param name="target">Target file or directory path to express relative to <paramref name="src"/>.</param>
 		static string_t get_relative(const char* src, const char* target);
 
-		/// <summary>Returns the current local wall-clock time formatted as <c>HH:MM:SS</c>.</summary>
-		static string_t get_system_time_str();
-
-		/// <summary>Returns the current local time tag formatted as <c>[HH:MM:SS]</c> (or <c>[HH:MM:SSxN]</c> when <paramref name="count"/> &gt; 1).</summary>
-		static string_t get_system_time_tag_str(u32 count = 1);
-
-		/// <summary>Formats a duration in <paramref name="microseconds"/> as <c>HH:MM:SS</c> (hours modulo 24).</summary>
-		static string_t get_time_str_from_microseconds(i64 microseconds);
-
 		/// <summary>
-		/// Reads a binary file into a newly allocated <c>char[]</c> buffer.
-		/// Caller owns <paramref name="out_data"/> and must free it with <c>delete[]</c> when <paramref name="out_size"/> &gt; 0.
-		/// Leaves <paramref name="out_data"/> untouched if the file fails to open or is empty.
+		/// Reads the entire binary contents of <paramref name="file_path"/> into <paramref name="out_data"/>.
+		/// Clears <paramref name="out_data"/> before reading.
 		/// </summary>
 		/// <param name="file_path">Path to the file to read.</param>
-		/// <param name="out_data">Receives the heap-allocated buffer on non-empty read.</param>
-		/// <param name="out_size">Receives the file length in bytes (untouched if opening fails).</param>
-		static void read_file(const char* file_path, char*& out_data, size_t& out_size);
+		/// <param name="out_data">Destination byte buffer populated on success.</param>
+		/// <returns><c>true</c> if the file was opened and read completely; <c>false</c> on I/O error.</returns>
+		static bool read_file(const char* file_path, vector_t<u8>& out_data);
 
 		/// <summary>
 		/// Scans a text file line-by-line and appends every line containing <paramref name="keyword"/> as a substring to <paramref name="out_lines"/>.
@@ -232,13 +221,10 @@ namespace sfg
 		/// </summary>
 		static void perform_move(const char* target_file, const char* target_dir);
 
-		/// <summary>Writes the current local wall-clock hours (0..23), minutes (0..59), and seconds (0..59) to the output parameters.</summary>
-		static void get_sys_time_ints(i32& hours, i32& minutes, i32& seconds);
-
 		/// <summary>
-		/// Recursively copies <paramref name="copyDir"/> into <paramref name="target_parent_folder"/> under the same folder name, replacing any existing destination folder.
+		/// Recursively copies <paramref name="copy_dir"/> into <paramref name="target_parent_folder"/> under the same folder name, replacing any existing destination folder.
 		/// </summary>
-		static void copy_directory(const char* copyDir, const char* target_parent_folder);
+		static void copy_directory(const char* copy_dir, const char* target_parent_folder);
 
 		/// <summary>
 		/// Copies regular file <paramref name="file"/> to <paramref name="target_file"/>, overwriting if the destination exists.

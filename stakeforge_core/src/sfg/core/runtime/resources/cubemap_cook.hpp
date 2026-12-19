@@ -37,18 +37,18 @@ namespace sfg
 	/// </summary>
 	enum class cubemap_compression_e : u8
 	{
+		uncompressed,
+		packed,
 		block,
-		compressed,
-		raw,
 	};
 
 	/// <summary>
 	/// Asset cooking options controlling face resolution, compression, and mipmap generation for a cubemap.
 	/// </summary>
-	struct cubemap_cook_config_t
+	struct SFG_API cubemap_cook_config_t
 	{
 		/// <summary>Per-face width and height in pixels.</summary>
-		f32 resolution = 512.0f;
+		u16 resolution = 512;
 
 		cubemap_compression_e compression	   = cubemap_compression_e::block;
 		bool				  generate_mipmaps = true;
@@ -57,9 +57,11 @@ namespace sfg
 	/// <summary>
 	/// Cooks HDR/equirectangular environment images into 6-face mipmapped binary cubemap resources.
 	/// </summary>
-	class SFG_API cubemap_cooker final
+	class SFG_API cubemap_cooker_t final
 	{
 	public:
+		cubemap_cooker_t() = delete;
+
 		/// <summary>Cooks the environment image at <paramref name="full_path"/> using <paramref name="config"/> into <paramref name="out_header"/> and <paramref name="stream"/>.</summary>
 		static bool cook_from_file(const cubemap_cook_config_t& config, const char* full_path, resource_header_t& out_header, ostream_t& stream);
 	};

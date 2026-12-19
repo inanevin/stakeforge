@@ -31,7 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 }
 
 namespace sfg
@@ -48,7 +48,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, span_t<directional_shadow_settings_t*> settings, editor_world_handle_t world, f32 indentation);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, span_t<directional_shadow_settings_t*> settings, editor_world_handle_t world, f32 indentation);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -69,11 +69,11 @@ namespace sfg
 
 		void		refresh();
 		void		show_message(const char* text);
-		static void on_pre_layout_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 
 	private:
 		vector_t<directional_shadow_settings_t*> _settings														= {};
-		ui::ui_context*							 _ui															= nullptr;
+		ui::ui_context_t*						 _ui															= nullptr;
 		segment_t								 _segments[directional_shadow_settings_t::MAX_CASCADES]			= {};
 		f32										 _split_depths[directional_shadow_settings_t::MAX_CASCADES + 1] = {};
 		editor_world_handle_t					 _world															= {};

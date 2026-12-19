@@ -42,7 +42,7 @@ namespace sfg
 {
 #define PICKER_MAX_WIDTH 520.0f
 
-	void editor_popup_resource_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_popup_resource_config_t& config)
+	void editor_popup_resource_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_popup_resource_config_t& config)
 	{
 		_ui							= &ui;
 		_config						= config;
@@ -239,7 +239,7 @@ namespace sfg
 				row.root = _ui->allocate_widget();
 				_ui->set_widget_debug_name(row.root, "resource_picker_item");
 				tree.attach(_list, row.root);
-				tree.draw_order(row.root) = tree.draw_order_const(_list) + 1;
+				tree.draw_order(row.root) = tree.draw_order(_list) + 1;
 
 				ui::layout_in_t& row_in = tree.in(row.root);
 				row_in.flags			= 0;
@@ -404,7 +404,7 @@ namespace sfg
 
 	void editor_popup_resource_t::on_row_key(ui::input_router_t& router, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data)
 	{
-		if (ev.action != ui::key_action_e::press || ev.key != static_cast<u16>(input_code::key_return))
+		if (ev.action != ui::key_action_e::press || ev.key != static_cast<u16>(input_code_e::key_return))
 			return;
 
 		static_cast<editor_popup_resource_t*>(user_data)->activate_row(id);
@@ -426,7 +426,7 @@ namespace sfg
 		editor_popup_controller_t::find(*popup._ui)->close_popup();
 	}
 
-	void editor_popup_resource_t::on_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_popup_resource_t::on_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_popup_resource_t& popup = *static_cast<editor_popup_resource_t*>(user_data);
 		popup.refresh_layout();

@@ -43,16 +43,16 @@ namespace sfg
 	void vertex_inputs_t::get_pos_normal_tangent_uv(shader_desc_t& out_desc)
 	{
 		out_desc.add_input(make_input("POSITION", offsetof(vertex_static_gpu_t, pos), sizeof(vec3f_t), format_e::r32g32b32_sfloat));
-		out_desc.add_input(make_input("NORMAL", offsetof(vertex_static_gpu_t, normal), sizeof(u32), format_e::r10g0b10a2_unorm));
-		out_desc.add_input(make_input("TANGENT", offsetof(vertex_static_gpu_t, tangent), sizeof(u32), format_e::r10g0b10a2_unorm));
+		out_desc.add_input(make_input("NORMAL", offsetof(vertex_static_gpu_t, normal), sizeof(u32), format_e::r10g10b10a2_unorm));
+		out_desc.add_input(make_input("TANGENT", offsetof(vertex_static_gpu_t, tangent), sizeof(u32), format_e::r10g10b10a2_unorm));
 		out_desc.add_input(make_input("TEXCOORD", offsetof(vertex_static_gpu_t, uv), sizeof(vec2f_t), format_e::r32g32_sfloat));
 	}
 
 	void vertex_inputs_t::get_pos_normal_tangent_uv_skinned(shader_desc_t& out_desc)
 	{
 		out_desc.add_input(make_input("POSITION", offsetof(vertex_skinned_gpu_t, pos), sizeof(vec3f_t), format_e::r32g32b32_sfloat));
-		out_desc.add_input(make_input("NORMAL", offsetof(vertex_skinned_gpu_t, normal), sizeof(u32), format_e::r10g0b10a2_unorm));
-		out_desc.add_input(make_input("TANGENT", offsetof(vertex_skinned_gpu_t, tangent), sizeof(u32), format_e::r10g0b10a2_unorm));
+		out_desc.add_input(make_input("NORMAL", offsetof(vertex_skinned_gpu_t, normal), sizeof(u32), format_e::r10g10b10a2_unorm));
+		out_desc.add_input(make_input("TANGENT", offsetof(vertex_skinned_gpu_t, tangent), sizeof(u32), format_e::r10g10b10a2_unorm));
 		out_desc.add_input(make_input("TEXCOORD", offsetof(vertex_skinned_gpu_t, uv), sizeof(vec2f_t), format_e::r32g32_sfloat));
 		out_desc.add_input(make_input("BLENDWEIGHT", offsetof(vertex_skinned_gpu_t, bone_weights), sizeof(vec4f_t), format_e::r32g32b32a32_sfloat));
 		out_desc.add_input(make_input("BLENDINDICES", offsetof(vertex_skinned_gpu_t, bone_indices), sizeof(vec4u_t), format_e::r32g32b32a32_uint));
@@ -92,6 +92,13 @@ namespace sfg
 		out_desc.add_input(make_input("TEXCOORD", sizeof(f32) * 9, sizeof(f32) * 2, format_e::r32g32_sfloat));
 		out_desc.add_input(make_input("COLOR", 0, sizeof(f32) * 4, format_e::r32g32b32a32_sfloat));
 		out_desc.add_input(make_input("TEXCOORD", sizeof(f32) * 11, sizeof(f32), format_e::r32_sfloat, 1));
+	}
+
+	void vertex_inputs_t::get_debug_triangle(shader_desc_t& out_desc)
+	{
+		out_desc.add_input(make_input("POSITION", offsetof(vertex_debug_triangle_t, position), sizeof(vec3f_t), format_e::r32g32b32_sfloat));
+		out_desc.add_input(make_input("COLOR", offsetof(vertex_debug_triangle_t, color), sizeof(vec4f_t), format_e::r32g32b32a32_sfloat));
+		out_desc.add_input(make_input("TEXCOORD", offsetof(vertex_debug_triangle_t, depth_mode), sizeof(f32), format_e::r32_sfloat));
 	}
 
 	void vertex_inputs_t::get_pos_color(shader_desc_t& out_desc)

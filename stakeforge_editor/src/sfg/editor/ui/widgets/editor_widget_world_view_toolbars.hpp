@@ -68,7 +68,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -117,14 +117,14 @@ namespace sfg
 		static void		   on_debug_view_pressed(u16 value, void* user_data);
 		static const char* on_debug_view_build_title(u64 value, void* user_data);
 		static void		   on_game_view_toggled(bool toggled, void* user_data);
-		static void		   on_shading_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void		   on_shading_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void		   on_settings_pressed(bool toggled, void* user_data);
 		static void		   on_settings_edit_submitted(void* user_data);
-		static void		   on_settings_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
-		static void		   on_settings_popup_uninstall(ui::ui_context& ui, void* user_data);
+		static void		   on_settings_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
+		static void		   on_settings_popup_uninstall(ui::ui_context_t& ui, void* user_data);
 		static void		   on_transform_tools_pressed(bool toggled, void* user_data);
-		static void		   on_transform_tools_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
-		static void		   on_transform_tools_popup_uninstall(ui::ui_context& ui, void* user_data);
+		static void		   on_transform_tools_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
+		static void		   on_transform_tools_popup_uninstall(ui::ui_context_t& ui, void* user_data);
 		static void		   on_locality_toggled(bool toggled, void* user_data);
 		static void		   on_pivot_toggled(bool toggled, void* user_data);
 		static void		   on_snapping_toggled(bool toggled, void* user_data);
@@ -166,7 +166,7 @@ namespace sfg
 		editor_world_view_ragdoll_callbacks_t _ragdoll_callbacks		= {};
 		transform_button_data_t				  _transform_button_data[3] = {};
 		shading_button_data_t				  _shading_button_data[2]	= {};
-		ui::ui_context*						  _ui						= nullptr;
+		ui::ui_context_t*					  _ui						= nullptr;
 		editor_world_handle_t				  _edit_world				= {};
 		ui::widget_id_t						  _root						= NULL_WIDGET;
 		ui::widget_id_t						  _bar						= NULL_WIDGET;

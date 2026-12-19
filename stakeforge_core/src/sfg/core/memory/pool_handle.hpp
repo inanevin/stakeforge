@@ -48,7 +48,7 @@ namespace sfg
 		}
 	};
 
-	typedef pool_handle_t<u16> pool_handle16;
-	typedef pool_handle_t<u32> pool_handle32;
+	typedef pool_handle_t<u16> pool_handle16_t;
+	typedef pool_handle_t<u32> pool_handle32_t;
 
 }

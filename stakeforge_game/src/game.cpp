@@ -83,15 +83,15 @@ namespace sfg
 
 			u8 button = UINT8_MAX;
 
-			if (event.button == static_cast<u16>(input_code::mouse_0))
+			if (event.button == static_cast<u16>(input_code_e::mouse_0))
 				button = 0;
-			else if (event.button == static_cast<u16>(input_code::mouse_1))
+			else if (event.button == static_cast<u16>(input_code_e::mouse_1))
 				button = 1;
-			else if (event.button == static_cast<u16>(input_code::mouse_2))
+			else if (event.button == static_cast<u16>(input_code_e::mouse_2))
 				button = 2;
-			else if (event.button == static_cast<u16>(input_code::mouse_3))
+			else if (event.button == static_cast<u16>(input_code_e::mouse_3))
 				button = 3;
-			else if (event.button == static_cast<u16>(input_code::mouse_4))
+			else if (event.button == static_cast<u16>(input_code_e::mouse_4))
 				button = 4;
 
 			world.mouse_button_event(button, static_cast<u8>(event.sub_type), static_cast<f32>(game._window.mouse_position.x), static_cast<f32>(game._window.mouse_position.y));
@@ -105,7 +105,7 @@ namespace sfg
 			if (!game._window.has_flag(window_runtime_flags_e::has_focus))
 				break;
 
-			const f32 delta = event.flags.is_set(static_cast<u8>(wef_high_freq)) ? static_cast<f32>(event.value.y) / GAME_RAW_WHEEL_DELTA : static_cast<f32>(event.value.y);
+			const f32 delta = event.flags.is_set(static_cast<u8>(window_event_flags_e::high_freq)) ? static_cast<f32>(event.value.y) / GAME_RAW_WHEEL_DELTA : static_cast<f32>(event.value.y);
 
 			world.mouse_wheel_event(static_cast<f32>(game._window.mouse_position.x), static_cast<f32>(game._window.mouse_position.y), delta);
 			break;
@@ -125,7 +125,7 @@ namespace sfg
 		SFG_ASSERT(!_initialized);
 		_config = config;
 		_init_failure_reason.resize(0);
-		_package_directory = file_system_t::get_directory_of_file(process::get_executable_path().c_str());
+		_package_directory = file_system_t::get_directory_of_file(process_t::get_executable_path().c_str());
 
 		const string_t resource_path = _package_directory + project_package_meta_t::RESOURCE_FILE_NAME;
 		const string_t meta_path	 = _package_directory + project_package_meta_t::FILE_NAME;
@@ -175,13 +175,13 @@ namespace sfg
 		if (!load_package_resources())
 			return false;
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 		render_resources_t::get().drain_requests(0x80);
 		vector_t<monitor_info_t> monitors = {};
-		process::get_all_monitors(monitors);
+		process_t::get_all_monitors(monitors);
 		SFG_ASSERT(!monitors.empty());
 
-		const monitor_info_t& monitor		  = process::find_primary_monitor(monitors);
+		const monitor_info_t& monitor		  = process_t::find_primary_monitor(monitors);
 		const vec2u16_t		  window_size	  = _package_meta.is_fullscreen ? monitor.size : _package_meta.window_resolution;
 		const vec2i16_t		  window_position = _package_meta.is_fullscreen ? monitor.position
 																			: vec2i16_t{
@@ -192,7 +192,7 @@ namespace sfg
 
 		_window.set_flag(window_runtime_flags_e::high_frequency_input);
 
-		if (!process::create_window("Stakeforge Game", window_position, window_size, window_style, 1.0f, false, _window))
+		if (!process_t::create_window("Stakeforge Game", window_position, window_size, window_style, 1.0f, false, _window))
 			return fail_init("Failed to create the game window.");
 
 		_window_initialized				 = true;
@@ -247,7 +247,7 @@ namespace sfg
 			if (main_thread_start_us >= next_memory_query_cpu_microseconds)
 			{
 				u64		   ram_usage_bytes = 0;
-				const bool queried		   = process::get_memory_usage_bytes(ram_usage_bytes);
+				const bool queried		   = process_t::get_memory_usage_bytes(ram_usage_bytes);
 
 				if (queried)
 					perf_metrics_t::get().set_ram_usage_bytes(ram_usage_bytes);
@@ -258,7 +258,7 @@ namespace sfg
 			render_resources_t::get().recycle_handles();
 			frame_allocator_tls_t::reset();
 			perf_metrics_t::get().acquire_render_metrics();
-			process::pump_os_messages();
+			process_t::pump_os_messages();
 
 			if (_window.has_flag(window_runtime_flags_e::close_requested))
 				break;
@@ -441,7 +441,7 @@ namespace sfg
 
 		if (_window_initialized)
 		{
-			process::destroy_window(_window.window_handle);
+			process_t::destroy_window(_window.window_handle);
 			_window				= {};
 			_window_initialized = false;
 		}
@@ -460,16 +460,16 @@ namespace sfg
 			_runtime_initialized = false;
 		}
 
-		if (_globals_initialized)
-		{
-			runtime.uninit_globals();
-			_globals_initialized = false;
-		}
-
 		if (_backend_initialized)
 		{
 			runtime.uninit_backend();
 			_backend_initialized = false;
+		}
+
+		if (_globals_initialized)
+		{
+			runtime.uninit_globals();
+			_globals_initialized = false;
 		}
 
 		if (_frame_allocator_initialized)

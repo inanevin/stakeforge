@@ -30,7 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 	class paint_layer_t;
 	class vg_canvas_t;
 }
@@ -51,7 +51,7 @@ namespace sfg
 		editor_widget_spinner_t(const editor_widget_spinner_t&)			   = delete;
 		editor_widget_spinner_t& operator=(const editor_widget_spinner_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_spinner_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_spinner_config_t& config);
 		void uninit();
 
 		inline ui::widget_id_t get_root() const
@@ -63,9 +63,9 @@ namespace sfg
 		static void draw(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
 	private:
-		vec4f_t			_outer_color = {};
-		vec4f_t			_inner_color = {};
-		ui::ui_context* _ui			 = nullptr;
-		ui::widget_id_t _root		 = NULL_WIDGET;
+		vec4f_t			  _outer_color = {};
+		vec4f_t			  _inner_color = {};
+		ui::ui_context_t* _ui		   = nullptr;
+		ui::widget_id_t	  _root		   = NULL_WIDGET;
 	};
 }

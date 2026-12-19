@@ -14,7 +14,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 
 	if (!reporting.init("Game"))
 	{
-		sfg::process::message_box("Stakeforge Game", "Failed to initialize error reporting.");
+		sfg::process_t::message_box("Stakeforge Game", "Failed to initialize error reporting.");
 		return 1;
 	}
 
@@ -24,7 +24,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 
 		if (!game.init())
 		{
-			sfg::process::message_box("Stakeforge Game", game.get_init_failure_reason());
+			sfg::process_t::message_box("Stakeforge Game", game.get_init_failure_reason());
 			reporting.uninit();
 			return 1;
 		}

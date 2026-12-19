@@ -32,7 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_widget_window_frame_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_window_frame_config_t& config)
+	void editor_widget_window_frame_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_window_frame_config_t& config)
 	{
 		_ui		= &ui;
 		_config = config;
@@ -152,7 +152,7 @@ namespace sfg
 			return;
 
 		editor_widget_window_frame_t& frame = *static_cast<editor_widget_window_frame_t*>(user_data);
-		process::minimize_window(frame._config.runtime->window_handle);
+		process_t::minimize_window(frame._config.runtime->window_handle);
 	}
 
 	void editor_widget_window_frame_t::on_maximize_window(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, ui::mouse_button_e btn, void* user_data)
@@ -161,7 +161,7 @@ namespace sfg
 			return;
 
 		editor_widget_window_frame_t& frame = *static_cast<editor_widget_window_frame_t*>(user_data);
-		process::toggle_maximize_window(frame._config.runtime->window_handle);
+		process_t::toggle_maximize_window(frame._config.runtime->window_handle);
 	}
 
 	void editor_widget_window_frame_t::on_close_window(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, ui::mouse_button_e btn, void* user_data)

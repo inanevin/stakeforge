@@ -92,7 +92,7 @@ namespace sfg
 
 	void stock_world_renderer_t::collect_timings(u8 frame_index)
 	{
-		gfx_backend&	backend			 = gfx_backend::get();
+		gfx_backend_t&	backend			 = gfx_backend_t::get();
 		perf_metrics_t& metrics			 = perf_metrics_t::get();
 		i64				graphics_time_us = 0;
 
@@ -291,7 +291,7 @@ namespace sfg
 
 		stock_world_renderer_passes_t::record_prepare(_core_context, _prepare, snapshot, view, interpolation_alpha, frame_index);
 
-		gfx_backend&	   backend						= gfx_backend::get();
+		gfx_backend_t&	   backend						= gfx_backend_t::get();
 		const gfx_handle_t queue_gfx					= backend.get_queue_gfx();
 		const gfx_handle_t queue_compute				= backend.get_queue_compute();
 		const gfx_handle_t cmd_prepare					= _core_context.get_command_buffer_prepare(frame_index);
@@ -378,9 +378,9 @@ namespace sfg
 
 		if (ssao_active)
 		{
-			const stock_world_renderer_ssao_context_t& ssao_context	 = _core_context.get_ssao_context();
-			const gfx_handle_t						   cmd_ssao		 = ssao_context.get_command_buffer(frame_index);
-			const u64								   gbuffer_ready = ssao_context.next_semaphore_value(frame_index);
+			stock_world_renderer_ssao_context_t& ssao_context  = _core_context.get_ssao_context();
+			const gfx_handle_t					 cmd_ssao	   = ssao_context.get_command_buffer(frame_index);
+			const u64							 gbuffer_ready = ssao_context.next_semaphore_value(frame_index);
 
 			ssao_semaphore = ssao_context.get_semaphore(frame_index);
 			ssao_ready	   = ssao_context.next_semaphore_value(frame_index);
@@ -404,10 +404,10 @@ namespace sfg
 
 		if (has_reflection)
 		{
-			const stock_world_renderer_reflection_context_t& reflection_context		  = _core_context.get_reflection_context();
-			const gfx_handle_t								 cmd_reflection_graphics  = reflection_context.get_command_buffer_graphics(frame_index);
-			const gfx_handle_t								 cmd_reflection_compute	  = reflection_context.get_command_buffer_compute(frame_index);
-			const u64										 reflection_capture_ready = reflection_context.next_semaphore_value(frame_index);
+			stock_world_renderer_reflection_context_t& reflection_context		= _core_context.get_reflection_context();
+			const gfx_handle_t						   cmd_reflection_graphics	= reflection_context.get_command_buffer_graphics(frame_index);
+			const gfx_handle_t						   cmd_reflection_compute	= reflection_context.get_command_buffer_compute(frame_index);
+			const u64								   reflection_capture_ready = reflection_context.next_semaphore_value(frame_index);
 
 			reflection_semaphore	= reflection_context.get_semaphore(frame_index);
 			reflection_filter_ready = reflection_context.next_semaphore_value(frame_index);
@@ -447,11 +447,11 @@ namespace sfg
 
 		if (bloom_active)
 		{
-			const stock_world_renderer_post_context_t& post_context	   = _core_context.get_post_context();
-			const gfx_handle_t						   bloom_semaphore = post_context.get_bloom_semaphore(frame_index);
-			const u64								   lighting_ready  = post_context.next_bloom_semaphore_value(frame_index);
-			const u64								   bloom_ready	   = post_context.next_bloom_semaphore_value(frame_index);
-			const gfx_handle_t						   cmd_bloom	   = post_context.get_bloom_command_buffer(frame_index);
+			stock_world_renderer_post_context_t& post_context	 = _core_context.get_post_context();
+			const gfx_handle_t					 bloom_semaphore = post_context.get_bloom_semaphore(frame_index);
+			const u64							 lighting_ready	 = post_context.next_bloom_semaphore_value(frame_index);
+			const u64							 bloom_ready	 = post_context.next_bloom_semaphore_value(frame_index);
+			const gfx_handle_t					 cmd_bloom		 = post_context.get_bloom_command_buffer(frame_index);
 
 			backend.queue_signal(queue_gfx, &bloom_semaphore, &lighting_ready, 1);
 
@@ -470,7 +470,7 @@ namespace sfg
 
 		_draw_call_count += stock_world_renderer_passes_t::record_post_process(_core_context, _shaders, _snapshot_slots[_consumer_slot], frame_index, global_cbv_index, global_layout);
 
-		gfx_backend&	   backend = gfx_backend::get();
+		gfx_backend_t&	   backend = gfx_backend_t::get();
 		const gfx_handle_t command = _core_context.get_command_buffer_post(frame_index);
 		backend.submit_commands(backend.get_queue_gfx(), &command, 1);
 	}
@@ -481,7 +481,7 @@ namespace sfg
 
 		_draw_call_count += stock_world_renderer_passes_t::record_finalize(_core_context, _shaders, _snapshot_slots[_consumer_slot], frame_index, global_cbv_index, global_layout);
 
-		gfx_backend&	   backend = gfx_backend::get();
+		gfx_backend_t&	   backend = gfx_backend_t::get();
 		const gfx_handle_t command = _core_context.get_command_buffer_finalize(frame_index);
 		backend.submit_commands(backend.get_queue_gfx(), &command, 1);
 

@@ -45,15 +45,15 @@ namespace sfg
 		texture_desc_t texture_desc = {};
 		texture_desc.texture_format = format;
 		texture_desc.size			= size;
-		texture_desc.flags			= texture_flags::tf_sampled | texture_flags::tf_transfer_dest | texture_flags::tf_is_2d;
+		texture_desc.flags			= texture_flags_e::tf_sampled | texture_flags_e::tf_transfer_dest | texture_flags_e::tf_is_2d;
 		texture_desc.mip_levels		= 1;
 		texture_desc.array_length	= 1;
 		texture_desc.samples		= 1;
 		texture_desc.set_name(name);
 
 		resource_desc_t staging_desc = {};
-		staging_desc.size			 = gfx_backend::align_texture_size(gfx_backend::align_texture_size_pitch(row_pitch) * row_count);
-		staging_desc.flags			 = resource_flags::rf_cpu_visible;
+		staging_desc.size			 = gfx_backend_t::align_texture_size(gfx_backend_t::align_texture_size_pitch(row_pitch) * row_count);
+		staging_desc.flags			 = resource_flags_e::rf_cpu_visible;
 		staging_desc.set_name("default_texture_upload_staging");
 
 		const texture_buffer_t mip = {

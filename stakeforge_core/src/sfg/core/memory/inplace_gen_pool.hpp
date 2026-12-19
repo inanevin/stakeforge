@@ -60,6 +60,11 @@ namespace sfg
 			_free_count = 0;
 		}
 
+		inplace_gen_pool_t(const inplace_gen_pool_t& other)			   = delete;
+		inplace_gen_pool_t& operator=(const inplace_gen_pool_t& other) = delete;
+		inplace_gen_pool_t(inplace_gen_pool_t&& other)				   = delete;
+		inplace_gen_pool_t& operator=(inplace_gen_pool_t&& other)	   = delete;
+
 		// -----------------------------------------------------------------------------
 		// lifecycle
 		// -----------------------------------------------------------------------------
@@ -166,7 +171,27 @@ namespace sfg
 		{
 			SFG_ASSERT(index < N);
 			return _generations[index];
-		};
+		}
+
+		inline SIZE_TYPE size() const
+		{
+			return _size;
+		}
+
+		inline SIZE_TYPE head() const
+		{
+			return _head;
+		}
+
+		inline SIZE_TYPE capacity() const
+		{
+			return static_cast<SIZE_TYPE>(N);
+		}
+
+		inline bool empty() const
+		{
+			return _size == 0;
+		}
 
 		// -----------------------------------------------------------------------------
 		// iterator
@@ -297,24 +322,14 @@ namespace sfg
 			SIZE_TYPE		 _end	  = 0;
 		};
 
-		handle_iterator_t handles_begin() const
+		handle_iterator_t begin_handle() const
 		{
 			return handle_iterator_t(_generations, _actives, 0, _head);
 		}
 
-		handle_iterator_t handles_end() const
-		{
-			return handle_iterator_t(_generations, _actives, _head, _head);
-		}
-
-		handle_iterator_t begin_handle() const
-		{
-			return handles_begin();
-		}
-
 		handle_iterator_t end_handle() const
 		{
-			return handles_end();
+			return handle_iterator_t(_generations, _actives, _head, _head);
 		}
 
 	private:

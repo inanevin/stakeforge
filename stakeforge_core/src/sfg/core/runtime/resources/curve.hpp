@@ -55,9 +55,11 @@ namespace sfg
 	/// <summary>
 	/// [Engine Internal] Loader callbacks for <see cref="resource_type_e::curve"/> assets.
 	/// </summary>
-	class SFG_API curve_loader_t
+	class SFG_API curve_loader_t final
 	{
 	public:
+		curve_loader_t() = delete;
+
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('C', 'U', 'R', 'V');
 		static constexpr u32 WIRE_VERSION = 0;
 

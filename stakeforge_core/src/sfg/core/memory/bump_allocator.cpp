@@ -42,10 +42,12 @@ namespace sfg
 	void bump_allocator_t::uninit()
 	{
 		if (_owns)
-		{
 			SFG_ALIGNED_FREE(_raw);
-		}
-		_raw = nullptr;
+
+		_raw  = nullptr;
+		_size = 0;
+		_head = 0;
+		_owns = 0;
 	}
 
 	void* bump_allocator_t::allocate(size_t size, size_t alignment)

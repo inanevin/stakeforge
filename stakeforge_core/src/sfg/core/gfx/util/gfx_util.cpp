@@ -28,7 +28,7 @@ namespace sfg
 {
 	gfx_handle_t gfx_util_t::create_bind_layout_global(bool is_compute)
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		gfx_handle_t layout = backend.create_empty_bind_layout();
 
@@ -58,8 +58,8 @@ namespace sfg
 			.min_lod	= 0.0f,
 			.max_lod	= 16.0f,
 			.lod_bias	= 0.0f,
-			.address_u	= address_mode::clamp,
-			.address_v	= address_mode::clamp,
+			.address_u	= address_mode_e::clamp,
+			.address_v	= address_mode_e::clamp,
 			.min_filter = sampler_filter_e::linear,
 			.mag_filter = sampler_filter_e::linear,
 			.mip_filter = sampler_filter_e::linear,
@@ -74,8 +74,8 @@ namespace sfg
 			.min_lod	= 0.0f,
 			.max_lod	= 16.0f,
 			.lod_bias	= 0.0f,
-			.address_u	= address_mode::clamp,
-			.address_v	= address_mode::clamp,
+			.address_u	= address_mode_e::clamp,
+			.address_v	= address_mode_e::clamp,
 			.min_filter = sampler_filter_e::nearest,
 			.mag_filter = sampler_filter_e::nearest,
 			.mip_filter = sampler_filter_e::nearest,
@@ -90,8 +90,8 @@ namespace sfg
 			.min_lod	= 0.0f,
 			.max_lod	= 16.0f,
 			.lod_bias	= 0.0f,
-			.address_u	= address_mode::repeat,
-			.address_v	= address_mode::repeat,
+			.address_u	= address_mode_e::repeat,
+			.address_v	= address_mode_e::repeat,
 			.min_filter = sampler_filter_e::nearest,
 			.mag_filter = sampler_filter_e::nearest,
 			.mip_filter = sampler_filter_e::nearest,
@@ -106,13 +106,13 @@ namespace sfg
 			.min_lod	 = 0.0f,
 			.max_lod	 = 0.0f,
 			.lod_bias	 = 0.0f,
-			.address_u	 = address_mode::clamp,
-			.address_v	 = address_mode::clamp,
+			.address_u	 = address_mode_e::clamp,
+			.address_v	 = address_mode_e::clamp,
 			.min_filter	 = sampler_filter_e::linear,
 			.mag_filter	 = sampler_filter_e::linear,
 			.mip_filter	 = sampler_filter_e::nearest,
 			.border		 = sampler_border_e::white,
-			.compare	 = compare_op::lequal,
+			.compare	 = compare_op_e::lequal,
 			.use_compare = true,
 		};
 	}
@@ -124,13 +124,13 @@ namespace sfg
 			.min_lod	 = 0.0f,
 			.max_lod	 = 0.0f,
 			.lod_bias	 = 0.0f,
-			.address_u	 = address_mode::clamp,
-			.address_v	 = address_mode::clamp,
+			.address_u	 = address_mode_e::clamp,
+			.address_v	 = address_mode_e::clamp,
 			.min_filter	 = sampler_filter_e::linear,
 			.mag_filter	 = sampler_filter_e::linear,
 			.mip_filter	 = sampler_filter_e::nearest,
 			.border		 = sampler_border_e::white,
-			.compare	 = compare_op::lequal,
+			.compare	 = compare_op_e::lequal,
 			.use_compare = true,
 		};
 	}

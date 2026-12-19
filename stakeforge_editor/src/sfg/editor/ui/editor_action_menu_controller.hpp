@@ -30,7 +30,7 @@ namespace sfg::ui
 {
 	class input_router_t;
 	class paint_layer_t;
-	class ui_context;
+	class ui_context_t;
 	class vg_canvas_t;
 	enum class mouse_button_e : u8;
 }
@@ -66,7 +66,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui);
+		void init(ui::ui_context_t& ui);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -77,7 +77,7 @@ namespace sfg
 		void close_action_menu();
 		bool is_open() const;
 
-		static editor_action_menu_controller_t* find(ui::ui_context& ui);
+		static editor_action_menu_controller_t* find(ui::ui_context_t& ui);
 
 	private:
 		static constexpr u32 MAX_DEPTH = 4;
@@ -105,7 +105,7 @@ namespace sfg
 		ui::widget_id_t						 _row_icon_labels[MAX_DEPTH][MAX_ROWS] = {};
 		ui::widget_id_t						 _row_title_lines[MAX_DEPTH][MAX_ROWS] = {};
 		u16									 _active_row_counts[MAX_DEPTH]		   = {};
-		ui::ui_context*						 _ui								   = nullptr;
+		ui::ui_context_t*					 _ui								   = nullptr;
 		u32									 _active_depth						   = 0;
 		bool								 _open								   = false;
 		bool								 _closing							   = false;

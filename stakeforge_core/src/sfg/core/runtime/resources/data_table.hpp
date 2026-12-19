@@ -103,6 +103,8 @@ namespace sfg
 	class SFG_API data_table_loader_t final
 	{
 	public:
+		data_table_loader_t() = delete;
+
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('D', 'T', 'B', 'L');
 		static constexpr u32 WIRE_VERSION = 0;
 

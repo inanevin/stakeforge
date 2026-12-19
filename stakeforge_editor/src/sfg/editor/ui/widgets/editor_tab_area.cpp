@@ -29,7 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_tab_area_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_tab_area_config_t& config)
+	void editor_tab_area_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_tab_area_config_t& config)
 	{
 		_ui							= &ui;
 		_config						= config;
@@ -156,7 +156,7 @@ namespace sfg
 
 	void editor_tab_area_t::add_tab(sid_t identifier, const char* title, const char* icon)
 	{
-		ui::ui_context&		  ui	= *_ui;
+		ui::ui_context_t&	  ui	= *_ui;
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
@@ -285,7 +285,7 @@ namespace sfg
 	void editor_tab_area_t::rename_tab(sid_t identifier, const char* title)
 	{
 		editor_tab_t&		  tab	= _tabs[find_tab_index(identifier)];
-		ui::ui_context&		  ui	= *_ui;
+		ui::ui_context_t&	  ui	= *_ui;
 		ui::paint_layer_t&	  paint = ui.get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
 
@@ -429,7 +429,7 @@ namespace sfg
 		return _tabs.front();
 	}
 
-	void editor_tab_area_t::on_pre_layout_tick(ui::ui_context&, ui::widget_id_t, f32 dt, void* user_data)
+	void editor_tab_area_t::on_pre_layout_tick(ui::ui_context_t&, ui::widget_id_t, f32 dt, void* user_data)
 	{
 		editor_tab_area_t& tab_area = *static_cast<editor_tab_area_t*>(user_data);
 		tab_area.update_markers(dt);
@@ -478,7 +478,7 @@ namespace sfg
 
 		ui::ui_render_state_t state = {};
 		state.pipeline				= paint.get_pipelines().default_pipeline;
-		canvas.add_convex({path, 5}, convex, state, tab_area._ui->get_tree().draw_order_const(id));
+		canvas.add_convex({path, 5}, convex, state, tab_area._ui->get_tree().draw_order(id));
 	}
 
 	void editor_tab_area_t::on_tab_click(ui::input_router_t&, ui::widget_id_t id, const vec2f_t&, ui::mouse_button_e btn, void* user_data)

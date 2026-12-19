@@ -318,7 +318,7 @@ namespace sfg
 				.initial_states = resource_state_non_ps_resource,
 				.size			= {128, 128},
 				.flags			= tf_is_2d | tf_sampled,
-				.views			= {{.type = view_type::sampled}},
+				.views			= {{.type = view_type_e::sampled}},
 				.view_count		= 1,
 			};
 
@@ -455,6 +455,12 @@ namespace sfg
 			SFG_FREE(host_scratch);
 		}
 	};
+
+	brixelizer_gi_backend_t::~brixelizer_gi_backend_t()
+	{
+		if (_state != nullptr)
+			uninit();
+	}
 
 	bool brixelizer_gi_backend_t::init(vec2u16_t resolution, const brixelizer_gi_settings_t& config)
 	{

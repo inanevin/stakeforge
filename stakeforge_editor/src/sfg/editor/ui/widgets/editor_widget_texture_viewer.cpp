@@ -58,7 +58,7 @@ namespace sfg
 		}
 	}
 
-	void editor_widget_texture_viewer_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_widget_texture_viewer_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		_ui = &ui;
 
@@ -183,7 +183,7 @@ namespace sfg
 		_texture_display = ui.allocate_widget();
 		ui.set_widget_debug_name(_texture_display, "texture_viewer_texture_display");
 		tree.attach(_bottom_pane, _texture_display);
-		tree.draw_order(_texture_display) = tree.draw_order_const(_bottom_pane) + 1;
+		tree.draw_order(_texture_display) = tree.draw_order(_bottom_pane) + 1;
 
 		ui::layout_in_t& texture_in = tree.in(_texture_display);
 		texture_in.pos_mode_x		= ui::pos_mode_e::relative_in_parent;
@@ -623,7 +623,7 @@ namespace sfg
 		return row.right;
 	}
 
-	void editor_widget_texture_viewer_t::on_texture_display_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_widget_texture_viewer_t::on_texture_display_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_widget_texture_viewer_t& viewer = *static_cast<editor_widget_texture_viewer_t*>(user_data);
 

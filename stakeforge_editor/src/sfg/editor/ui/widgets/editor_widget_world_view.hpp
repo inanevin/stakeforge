@@ -41,7 +41,7 @@ namespace sfg
 		struct input_router_t;
 		struct key_event_t;
 		class paint_layer_t;
-		class ui_context;
+		class ui_context_t;
 		class vg_canvas_t;
 	}
 
@@ -53,7 +53,7 @@ namespace sfg
 		editor_widget_world_view_t(const editor_widget_world_view_t&)			 = delete;
 		editor_widget_world_view_t& operator=(const editor_widget_world_view_t&) = delete;
 
-		void		init(ui::ui_context& ui, ui::widget_id_t parent);
+		void		init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void		uninit();
 		void		set_edit_world(editor_world_handle_t world);
 		void		show_toast(const char* text, f32 hold_seconds = 1.4f);
@@ -92,7 +92,7 @@ namespace sfg
 		void	apply_toast_visuals(f32 alpha);
 		vec2f_t calculate_relative_position(const vec2f_t& position) const;
 
-		static void on_world_view_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_world_view_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		static void on_world_view_press(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_world_view_release(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_world_view_hover_move(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
@@ -113,7 +113,7 @@ namespace sfg
 	private:
 		editor_widget_world_view_toolbars_t _toolbars;
 		string_t							_toast_text			 = {};
-		ui::ui_context*						_ui					 = nullptr;
+		ui::ui_context_t*					_ui					 = nullptr;
 		editor_world_handle_t				_edit_world			 = {};
 		f32									_toast_elapsed		 = 0.0f;
 		f32									_toast_hold_duration = 0.0f;

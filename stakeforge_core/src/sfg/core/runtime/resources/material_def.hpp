@@ -36,19 +36,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	/// <summary>
-	/// Surface blending mode controlling whether a material renders in the deferred opaque pass or the sorted forward pass.
-	/// </summary>
-	enum class material_blend_mode_e : u8
-	{
-		opaque,
-		alpha,
-		premultiplied_alpha,
-		additive,
-	};
-
-	SFG_DEFINE_TYPE_ID(material_blend_mode_e);
-
 	class istream_t;
 	class ostream_t;
 

@@ -40,6 +40,8 @@ namespace sfg
 	class SFG_API texture_loader_t final
 	{
 	public:
+		texture_loader_t() = delete;
+
 		static constexpr u8	 MAX_MIPS	  = 16;
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('T', 'E', 'X', 'R');
 		static constexpr u32 WIRE_VERSION = 0;

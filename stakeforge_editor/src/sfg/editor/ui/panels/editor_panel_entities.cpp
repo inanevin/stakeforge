@@ -32,7 +32,7 @@ namespace sfg
 		set_icon(ICON_CUBE);
 	}
 
-	void editor_panel_entities_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_entities_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
 		_outliner.init(ui, _root);

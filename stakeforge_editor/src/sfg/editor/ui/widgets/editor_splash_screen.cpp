@@ -50,7 +50,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_splash_screen_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_splash_screen_config_t& config)
+	void editor_splash_screen_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_splash_screen_config_t& config)
 	{
 		_ui = &ui;
 
@@ -93,7 +93,7 @@ namespace sfg
 		_column = ui.allocate_widget();
 		ui.set_widget_debug_name(_column, "splash_column");
 		tree.attach(_root, _column);
-		tree.draw_order(_column) = tree.draw_order_const(_root) + 1;
+		tree.draw_order(_column) = tree.draw_order(_root) + 1;
 
 		ui::layout_in_t& column_in = tree.in(_column);
 		column_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
@@ -106,7 +106,7 @@ namespace sfg
 		_title = ui.allocate_widget();
 		ui.set_widget_debug_name(_title, "splash_title");
 		tree.attach(_column, _title);
-		tree.draw_order(_title) = tree.draw_order_const(_column);
+		tree.draw_order(_title) = tree.draw_order(_column);
 		tree.set_visible(_title, true);
 
 		ui.set_widget_text(_title, "stakeforge");
@@ -118,7 +118,7 @@ namespace sfg
 		_version = ui.allocate_widget();
 		ui.set_widget_debug_name(_version, "splash_version");
 		tree.attach(_column, _version);
-		tree.draw_order(_version) = tree.draw_order_const(_column);
+		tree.draw_order(_version) = tree.draw_order(_column);
 		tree.set_visible(_version, true);
 
 		ui.set_widget_text(_version, SFG_EDITOR_SPLASH_VERSION_TEXT);
@@ -130,7 +130,7 @@ namespace sfg
 		_build = ui.allocate_widget();
 		ui.set_widget_debug_name(_build, "splash_build");
 		tree.attach(_column, _build);
-		tree.draw_order(_build) = tree.draw_order_const(_column);
+		tree.draw_order(_build) = tree.draw_order(_column);
 		tree.set_visible(_build, true);
 
 		ui.set_widget_text(_build, SFG_EDITOR_SPLASH_BUILD_TEXT);
@@ -144,7 +144,7 @@ namespace sfg
 		_project_path = ui.allocate_widget();
 		ui.set_widget_debug_name(_project_path, "splash_project_path");
 		tree.attach(_column, _project_path);
-		tree.draw_order(_project_path) = tree.draw_order_const(_column);
+		tree.draw_order(_project_path) = tree.draw_order(_column);
 		tree.set_visible(_project_path, true);
 
 		ui.set_widget_text(_project_path, project_path.c_str());
@@ -156,7 +156,7 @@ namespace sfg
 		_project_name = ui.allocate_widget();
 		ui.set_widget_debug_name(_project_name, "splash_project_name");
 		tree.attach(_column, _project_name);
-		tree.draw_order(_project_name) = tree.draw_order_const(_column);
+		tree.draw_order(_project_name) = tree.draw_order(_column);
 		tree.set_visible(_project_name, true);
 
 		ui.set_widget_text(_project_name, project_name.c_str());
@@ -171,7 +171,7 @@ namespace sfg
 		progress_in.pos_mode_y				  = ui::pos_mode_e::relative_in_parent;
 		progress_in.pos_value.y				  = 1.0f;
 		progress_in.anchor_y				  = ui::anchor_e::end;
-		tree.draw_order(_progress.get_root()) = tree.draw_order_const(_column);
+		tree.draw_order(_progress.get_root()) = tree.draw_order(_column);
 	}
 
 	void editor_splash_screen_t::uninit()

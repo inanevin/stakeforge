@@ -29,7 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	class ostrem;
+	class ostream_t;
 	class istream_t;
 
 	/// <summary>

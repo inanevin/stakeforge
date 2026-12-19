@@ -127,11 +127,14 @@ namespace sfg
 		/// <summary>Returns true if entity <paramref name="id"/> currently has a component in this table.</summary>
 		bool has(entity_id_t id) const;
 
-		/// <summary>Returns a raw pointer to entity <paramref name="id"/>'s component storage, or nullptr if absent or tag-only.</summary>
-		void* get(entity_id_t id) const;
+		/// <summary>Returns a mutable raw pointer to entity <paramref name="id"/>'s component storage, or nullptr if absent or tag-only.</summary>
+		void* get(entity_id_t id);
+
+		/// <summary>Returns a read-only raw pointer to entity <paramref name="id"/>'s component storage, or nullptr if absent or tag-only.</summary>
+		const void* get(entity_id_t id) const;
 
 		/// <summary>Returns a mutable reference to entity <paramref name="id"/>'s component as <typeparamref name="T"/>. Asserts the entity has the component.</summary>
-		template <typename T> T& get_as(entity_id_t id) const
+		template <typename T> T& get_as(entity_id_t id)
 		{
 			void* ptr = get(id);
 
@@ -143,7 +146,7 @@ namespace sfg
 		/// <summary>Returns a const reference to entity <paramref name="id"/>'s component as <typeparamref name="T"/>. Asserts the entity has the component.</summary>
 		template <typename T> const T& get_as_const(entity_id_t id) const
 		{
-			void* ptr = get(id);
+			const void* ptr = get(id);
 
 			SFG_ASSERT(ptr != nullptr);
 
@@ -151,7 +154,7 @@ namespace sfg
 		}
 
 		/// <summary>Returns a mutable pointer to entity <paramref name="id"/>'s component as <typeparamref name="T"/>, or nullptr if absent.</summary>
-		template <typename T> T* find_as(entity_id_t id) const
+		template <typename T> T* find_as(entity_id_t id)
 		{
 			return reinterpret_cast<T*>(get(id));
 		}

@@ -76,7 +76,7 @@ namespace sfg
 		chunk_handle32_t allocate_text(const char* src);
 
 		/// <summary>Returns the null-terminated string stored at <paramref name="handle"/>, or <c>nullptr</c> if <paramref name="handle"/> is null.</summary>
-		const char* get_text(chunk_handle32_t handle);
+		const char* get_text(chunk_handle32_t handle) const;
 
 		/// <summary>Frees <paramref name="handle"/>, zero-fills its bytes, coalesces adjacent free blocks, and reclaims the page if it becomes empty.</summary>
 		void free(chunk_handle32_t handle);
@@ -118,12 +118,12 @@ namespace sfg
 			return reinterpret_cast<T*>(_pages[handle.page].raw + handle.head);
 		}
 
-		/// <summary>Resolves a live non-null <paramref name="handle"/> to a typed pointer. Asserts that <paramref name="handle"/> is non-null.</summary>
-		template <typename T> T* get(chunk_handle32_t handle) const
+		/// <summary>Resolves a live non-null <paramref name="handle"/> to a const typed pointer. Asserts that <paramref name="handle"/> is non-null.</summary>
+		template <typename T> const T* get(chunk_handle32_t handle) const
 		{
 			SFG_ASSERT(handle.size != 0);
 
-			return reinterpret_cast<T*>(_pages[handle.page].raw + handle.head);
+			return reinterpret_cast<const T*>(_pages[handle.page].raw + handle.head);
 		}
 
 		/// <summary>Returns total currently allocated page capacity across all active pages in bytes.</summary>

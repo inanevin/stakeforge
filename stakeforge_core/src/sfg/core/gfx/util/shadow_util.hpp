@@ -35,7 +35,7 @@ namespace sfg
 	struct directional_shadow_settings_t;
 
 	/// <summary>Cascaded directional shadow-map frustum splitting and texel-stabilized matrix helpers.</summary>
-	namespace shadow_util_t
+	namespace shadow_util
 	{
 		/// <summary>
 		/// Computes the view-space split depth for cascade boundary <paramref name="split_index"/> in <c>[0, cascade_count]</c> using either manual or practical logarithmic/linear blending from <paramref name="settings"/>.

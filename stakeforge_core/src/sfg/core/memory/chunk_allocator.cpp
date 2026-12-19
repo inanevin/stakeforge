@@ -269,7 +269,7 @@ namespace sfg
 		return handle;
 	}
 
-	const char* chunk_allocator_t::get_text(chunk_handle32_t handle)
+	const char* chunk_allocator_t::get_text(chunk_handle32_t handle) const
 	{
 		if (handle.size == 0)
 			return nullptr;

@@ -57,7 +57,7 @@ namespace sfg::ui
 		return _defs[id];
 	}
 
-	const paint_def_t& paint_layer_t::def_const(widget_id_t id) const
+	const paint_def_t& paint_layer_t::def(widget_id_t id) const
 	{
 		SFG_ASSERT(id < _defs.size());
 		return _defs[id];
@@ -295,7 +295,7 @@ namespace sfg::ui
 				canvas.pop_clip(mode);
 			}
 
-			const layout_in_t&	in = tree.in_const(id);
+			const layout_in_t&	in = tree.in(id);
 			const layout_out_t& o  = tree.out(id);
 
 			if ((in.flags & wf_visible) == 0)
@@ -323,7 +323,7 @@ namespace sfg::ui
 			}
 
 			const paint_def_t& pd		  = _defs[id];
-			const u32		   draw_order = tree.draw_order_const(id);
+			const u32		   draw_order = tree.draw_order(id);
 			const widget_id_t  state_id	  = pd.state_source != NULL_WIDGET ? pd.state_source : id;
 			const bool		   disabled	  = tree.is_disabled(id) || (state_id != id && tree.is_disabled(state_id));
 

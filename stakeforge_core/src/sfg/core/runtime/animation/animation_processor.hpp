@@ -74,8 +74,8 @@ namespace sfg
 	struct animator_state_switch_t
 	{
 		animator_state_handle_t target_state = {};
-		float					duration	 = 0.0f;
-		float					current_time = 0.0f;
+		f32						duration	 = 0.0f;
+		f32						current_time = 0.0f;
 		bool					active		 = false;
 	};
 
@@ -95,13 +95,6 @@ namespace sfg
 		bool						   loop					= false;
 	};
 
-	/// <summary>[Engine Internal] Scratch pose buffer holding skinning matrices and their bone write mask.</summary>
-	struct animator_pose_t
-	{
-		mat4x3_t		bone[MAX_SKELETON_BONES];
-		skeleton_mask_t write_mask = {};
-	};
-
 	/// <summary>[Engine Internal] Runtime animation layer holding its bone mask, active state, transition switch, and blend weight.</summary>
 	struct animator_layer_t
 	{
@@ -114,12 +107,12 @@ namespace sfg
 		f32						weight		   = 0.0f;
 	};
 
-	/// <summary>[Engine Internal] Runtime animation library instance bound to a skeleton and up to 6 blend layers.</summary>
+	/// <summary>[Engine Internal] Runtime animation library instance bound to a skeleton and up to <see cref="MAX_ANIMATION_LIBRARY_LAYERS"/> blend layers.</summary>
 	struct animator_library_t
 	{
-		resource_handle_t skeleton_handle = NULL_RESOURCE_HANDLE;
-		animator_layer_t  layers[6]		  = {};
-		u32				  layer_count	  = 0;
+		resource_handle_t skeleton_handle					   = NULL_RESOURCE_HANDLE;
+		animator_layer_t  layers[MAX_ANIMATION_LIBRARY_LAYERS] = {};
+		u32				  layer_count						   = 0;
 	};
 
 	/// <summary>

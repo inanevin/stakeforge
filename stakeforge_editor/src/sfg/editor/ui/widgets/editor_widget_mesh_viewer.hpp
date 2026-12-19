@@ -41,7 +41,7 @@ namespace sfg
 {
 	namespace ui
 	{
-		class ui_context;
+		class ui_context_t;
 	}
 
 	class SFG_EDITOR_API editor_widget_mesh_viewer_t final
@@ -56,7 +56,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -111,7 +111,7 @@ namespace sfg
 		string_t										_primitive_count_text  = {};
 		string_t										_vertex_stride_text	   = {};
 		string_t										_is_skinned_text	   = {};
-		ui::ui_context*									_ui					   = nullptr;
+		ui::ui_context_t*								_ui					   = nullptr;
 		editor_world_handle_t							_world				   = {};
 		sid_t											_preview_mesh_guid	   = NULL_SID;
 		u64												_preview_skeleton	   = NULL_SID;

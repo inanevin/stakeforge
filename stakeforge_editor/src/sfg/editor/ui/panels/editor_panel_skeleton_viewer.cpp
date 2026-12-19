@@ -106,7 +106,7 @@ namespace sfg
 		refresh_title(_asset_name.c_str(), "S: ");
 	}
 
-	void editor_panel_skeleton_viewer_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_skeleton_viewer_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
 
@@ -162,7 +162,7 @@ namespace sfg
 		_right_content = ui.allocate_widget();
 		ui.set_widget_debug_name(_right_content, "skeleton_viewer_right_content");
 		tree.attach(_right_pane, _right_content);
-		tree.draw_order(_right_content) = tree.draw_order_const(_right_pane) + 1;
+		tree.draw_order(_right_content) = tree.draw_order(_right_pane) + 1;
 
 		ui::layout_in_t& right_content_in = tree.in(_right_content);
 		right_content_in.flow			  = ui::flow_e::column;
@@ -670,7 +670,7 @@ namespace sfg
 		const ui::widget_id_t controls = _ui->allocate_widget();
 		_ui->set_widget_debug_name(controls, "skeleton_animation_controls");
 		tree.attach(controls_row, controls);
-		tree.draw_order(controls) = tree.draw_order_const(controls_row) + 1;
+		tree.draw_order(controls) = tree.draw_order(controls_row) + 1;
 
 		ui::layout_in_t& in = tree.in(controls);
 		in.flow				= ui::flow_e::row;
@@ -1628,11 +1628,11 @@ namespace sfg
 		if (ev.action != ui::key_action_e::press || viewer._selected_slot_index == UINT32_MAX || router.is_popup_scope_active())
 			return;
 
-		const bool ctrl = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+		const bool ctrl = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 
-		if (ev.key == static_cast<u16>(input_code::key_delete))
+		if (ev.key == static_cast<u16>(input_code_e::key_delete))
 			viewer.delete_slot();
-		else if (ev.key == static_cast<u16>(input_code::key_d) && ctrl)
+		else if (ev.key == static_cast<u16>(input_code_e::key_d) && ctrl)
 			viewer.duplicate_slot();
 	}
 
@@ -1962,7 +1962,7 @@ namespace sfg
 		row.root = _ui->allocate_widget();
 		_ui->set_widget_debug_name(row.root, "skeleton_joint_row");
 		tree.attach(_joint_list_area, row.root);
-		tree.draw_order(row.root) = tree.draw_order_const(_joint_list_area) + 1;
+		tree.draw_order(row.root) = tree.draw_order(_joint_list_area) + 1;
 
 		ui::layout_in_t& row_in = tree.in(row.root);
 
@@ -2001,7 +2001,7 @@ namespace sfg
 		row.fold_icon_text = _ui->allocate_widget();
 		_ui->set_widget_debug_name(row.fold_icon_text, "skeleton_joint_fold_icon");
 		tree.attach(row.fold_icon, row.fold_icon_text);
-		tree.draw_order(row.fold_icon_text) = tree.draw_order_const(row.root) + 1;
+		tree.draw_order(row.fold_icon_text) = tree.draw_order(row.root) + 1;
 
 		ui::layout_in_t& icon_text_in = tree.in(row.fold_icon_text);
 
@@ -2034,7 +2034,7 @@ namespace sfg
 		row.label = _ui->allocate_widget();
 		_ui->set_widget_debug_name(row.label, "skeleton_joint_name");
 		tree.attach(row.root, row.label);
-		tree.draw_order(row.label) = tree.draw_order_const(row.root) + 1;
+		tree.draw_order(row.label) = tree.draw_order(row.root) + 1;
 
 		ui::layout_in_t& label_in = tree.in(row.label);
 
@@ -2111,7 +2111,7 @@ namespace sfg
 			return;
 		}
 
-		const bool ctrl = button == ui::mouse_button_e::left && (process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl)));
+		const bool ctrl = button == ui::mouse_button_e::left && (process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl));
 
 		viewer.select_row(static_cast<u32>(row - viewer._joint_rows.begin()), ctrl);
 

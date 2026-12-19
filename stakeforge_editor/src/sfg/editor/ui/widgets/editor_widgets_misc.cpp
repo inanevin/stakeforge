@@ -34,14 +34,14 @@ namespace sfg
 	{
 		void draw_property_row(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data, bool alternate)
 		{
-			const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
+			const ui::ui_context_t& ui	  = *static_cast<const ui::ui_context_t*>(user_data);
 			const editor_theme_t&	theme = editor_theme_t::get();
 			const ui::layout_out_t& out	  = ui.get_tree().out(id);
 
 			if (out.size.x <= 0.0f || out.size.y <= 0.0f)
 				return;
 
-			const u32					draw_order = ui.get_tree().draw_order_const(id);
+			const u32					draw_order = ui.get_tree().draw_order(id);
 			const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 
 			if (alternate)
@@ -74,14 +74,14 @@ namespace sfg
 
 		void draw_tree_row(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data, editor_tree_row_style_e style)
 		{
-			ui::ui_context&			ui	  = *static_cast<ui::ui_context*>(user_data);
+			ui::ui_context_t&		ui	  = *static_cast<ui::ui_context_t*>(user_data);
 			const editor_theme_t&	theme = editor_theme_t::get();
 			const ui::layout_out_t& out	  = ui.get_tree().out(id);
 
 			if (out.size.x <= 0.0f || out.size.y <= 0.0f)
 				return;
 
-			const u32					draw_order = ui.get_tree().draw_order_const(id);
+			const u32					draw_order = ui.get_tree().draw_order(id);
 			const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 			const ui::input_router_t&	input	= ui.get_input();
 			const bool					hovered = input.get_hovered() == id;
@@ -158,7 +158,7 @@ namespace sfg
 			draw_tree_row(paint, id, canvas, user_data, editor_tree_row_style_e::selected_unfocused);
 		}
 
-		ui::widget_id_t add_window_button_frame(ui::ui_context& ui, ui::widget_id_t parent, const vec4f_t& frame_color, const vec4f_t& hover_color, const vec4f_t& press_color)
+		ui::widget_id_t add_window_button_frame(ui::ui_context_t& ui, ui::widget_id_t parent, const vec4f_t& frame_color, const vec4f_t& hover_color, const vec4f_t& press_color)
 		{
 			ui::layout_tree_t&	   tree			 = ui.get_tree();
 			ui::paint_layer_t&	   paint		 = ui.get_paint();
@@ -187,14 +187,14 @@ namespace sfg
 
 		void draw_status_footer(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
 		{
-			const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
+			const ui::ui_context_t& ui	  = *static_cast<const ui::ui_context_t*>(user_data);
 			const editor_theme_t&	theme = editor_theme_t::get();
 			const ui::layout_out_t& out	  = ui.get_tree().out(id);
 
 			if (out.size.x <= 0.0f || out.size.y <= 0.0f)
 				return;
 
-			const u32					draw_order = ui.get_tree().draw_order_const(id);
+			const u32					draw_order = ui.get_tree().draw_order(id);
 			const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 
 			const ui::vg_rect_paint_t bg_rect{
@@ -240,7 +240,7 @@ namespace sfg
 
 		void draw_notice_box(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data, editor_notice_severity_e severity)
 		{
-			const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
+			const ui::ui_context_t& ui	  = *static_cast<const ui::ui_context_t*>(user_data);
 			const editor_theme_t&	theme = editor_theme_t::get();
 			const ui::layout_out_t& out	  = ui.get_tree().out(id);
 
@@ -248,7 +248,7 @@ namespace sfg
 				return;
 
 			const f32					scale	   = ui::get_valid_scale(ui.get_ui_scale());
-			const u32					draw_order = ui.get_tree().draw_order_const(id);
+			const u32					draw_order = ui.get_tree().draw_order(id);
 			const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 			const vec4f_t				accent	   = get_notice_accent_color(theme, severity);
 			const vec4f_t				fill_col   = {accent.x, accent.y, accent.z, 0.09f};
@@ -287,7 +287,7 @@ namespace sfg
 		}
 	}
 
-	f32 editor_misc_widgets_t::measure_text_width(const ui::ui_context& ui, const char* text, resource_handle_t font_handle, f32 point_size)
+	f32 editor_misc_widgets_t::measure_text_width(const ui::ui_context_t& ui, const char* text, resource_handle_t font_handle, f32 point_size)
 	{
 		const u32 len = text != nullptr ? static_cast<u32>(strlen(text)) : 0;
 
@@ -309,7 +309,7 @@ namespace sfg
 		return ui::vg_canvas_t::measure_text(text, len, paint).x;
 	}
 
-	ui::widget_id_t editor_misc_widgets_t::add_edit_blocker(ui::ui_context& ui, ui::widget_id_t parent)
+	ui::widget_id_t editor_misc_widgets_t::add_edit_blocker(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		ui::layout_tree_t&	  tree	  = ui.get_tree();
 		const ui::widget_id_t blocker = ui.allocate_widget();
@@ -324,7 +324,7 @@ namespace sfg
 		blocker_in.size_mode_x		= ui::axis_mode_e::parent_relative;
 		blocker_in.size_mode_y		= ui::axis_mode_e::parent_relative;
 		blocker_in.size_value		= {1.0f, 1.0f};
-		tree.draw_order(blocker)	= tree.draw_order_const(parent) + 10;
+		tree.draw_order(blocker)	= tree.draw_order(parent) + 10;
 
 		ui::vg_rect_paint_t rect = {};
 		rect.fill_color_a		 = {0.01f, 0.01f, 0.01f, 0.65f};
@@ -334,7 +334,7 @@ namespace sfg
 		return blocker;
 	}
 
-	editor_status_footer_t editor_misc_widgets_t::make_status_footer(ui::ui_context& ui, ui::widget_id_t parent, const char* debug_name)
+	editor_status_footer_t editor_misc_widgets_t::make_status_footer(ui::ui_context_t& ui, ui::widget_id_t parent, const char* debug_name)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -354,7 +354,7 @@ namespace sfg
 		footer_in.child_margins	   = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
 		paint.set_custom(footer.root, draw_status_footer, &ui);
 
-		const u32 label_order = tree.draw_order_const(footer.root) + 1;
+		const u32 label_order = tree.draw_order(footer.root) + 1;
 
 		footer.left_label = ui.allocate_widget();
 		ui.set_widget_debug_name(footer.left_label, "status_footer_left");
@@ -381,7 +381,7 @@ namespace sfg
 		return footer;
 	}
 
-	editor_notice_box_t editor_misc_widgets_t::make_notice_box(ui::ui_context& ui, ui::widget_id_t parent, const char* text, editor_notice_severity_e severity, const char* debug_name)
+	editor_notice_box_t editor_misc_widgets_t::make_notice_box(ui::ui_context_t& ui, ui::widget_id_t parent, const char* text, editor_notice_severity_e severity, const char* debug_name)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -412,7 +412,7 @@ namespace sfg
 		paint.set_custom(box.root, draw_fn, &ui);
 
 		const vec4f_t accent	  = get_notice_accent_color(theme, severity);
-		const u32	  child_order = tree.draw_order_const(box.root) + 1;
+		const u32	  child_order = tree.draw_order(box.root) + 1;
 
 		box.icon = ui.allocate_widget();
 		ui.set_widget_debug_name(box.icon, "notice_box_icon");
@@ -464,7 +464,7 @@ namespace sfg
 		return box;
 	}
 
-	void editor_misc_widgets_t::set_notice_box_text(ui::ui_context& ui, const editor_notice_box_t& box, const char* text)
+	void editor_misc_widgets_t::set_notice_box_text(ui::ui_context_t& ui, const editor_notice_box_t& box, const char* text)
 	{
 		if (box.label == NULL_WIDGET)
 			return;
@@ -473,7 +473,7 @@ namespace sfg
 		ui.get_paint().mark_text_layout_dirty(box.label);
 	}
 
-	void editor_misc_widgets_t::apply_alternating_row_backgrounds(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_misc_widgets_t::apply_alternating_row_backgrounds(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		ui::layout_tree_t& tree				 = ui.get_tree();
 		ui::paint_layer_t& paint			 = ui.get_paint();
@@ -499,7 +499,7 @@ namespace sfg
 		}
 	}
 
-	void editor_misc_widgets_t::set_tree_row_background(ui::ui_context& ui, ui::widget_id_t row, editor_tree_row_style_e style)
+	void editor_misc_widgets_t::set_tree_row_background(ui::ui_context_t& ui, ui::widget_id_t row, editor_tree_row_style_e style)
 	{
 		ui::paint_layer_t& paint = ui.get_paint();
 
@@ -520,7 +520,7 @@ namespace sfg
 		}
 	}
 
-	void editor_misc_widgets_t::set_tree_fold_icon(ui::ui_context& ui, ui::widget_id_t icon_text, bool has_children, bool expanded, const vec4f_t& color)
+	void editor_misc_widgets_t::set_tree_fold_icon(ui::ui_context_t& ui, ui::widget_id_t icon_text, bool has_children, bool expanded, const vec4f_t& color)
 	{
 		const editor_theme_t& theme		= editor_theme_t::get();
 		const char*			  icon		= has_children ? (expanded ? ICON_DD_DOWN : ICON_DD_RIGHT) : ICON_FILLED_CIRCLE;
@@ -541,7 +541,7 @@ namespace sfg
 								});
 	}
 
-	editor_property_row_t editor_misc_widgets_t::make_property_row(ui::ui_context& ui, ui::widget_id_t parent, f32 indentation)
+	editor_property_row_t editor_misc_widgets_t::make_property_row(ui::ui_context_t& ui, ui::widget_id_t parent, f32 indentation)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		const editor_theme_t& theme = editor_theme_t::get();
@@ -584,7 +584,7 @@ namespace sfg
 		return row;
 	}
 
-	editor_property_row_t editor_misc_widgets_t::make_property_row_with_label(ui::ui_context& ui, ui::widget_id_t parent, const char* label, bool sub_item, bool remove_button, f32 indentation)
+	editor_property_row_t editor_misc_widgets_t::make_property_row_with_label(ui::ui_context_t& ui, ui::widget_id_t parent, const char* label, bool sub_item, bool remove_button, f32 indentation)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -597,7 +597,7 @@ namespace sfg
 		row.label = ui.allocate_widget();
 		ui.set_widget_debug_name(row.label, "property_row_label");
 		tree.attach(row.left, row.label);
-		tree.draw_order(row.label) = tree.draw_order_const(row.left) + 1;
+		tree.draw_order(row.label) = tree.draw_order(row.left) + 1;
 
 		ui::layout_in_t& label_in = tree.in(row.label);
 		label_in.flags			  = ui::wf_visible | ui::wf_input;
@@ -627,7 +627,7 @@ namespace sfg
 		return row;
 	}
 
-	ui::widget_id_t editor_misc_widgets_t::make_property_value_label(ui::ui_context& ui, ui::widget_id_t parent)
+	ui::widget_id_t editor_misc_widgets_t::make_property_value_label(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		const editor_theme_t& theme = editor_theme_t::get();
@@ -635,7 +635,7 @@ namespace sfg
 		const ui::widget_id_t label = ui.allocate_widget();
 		ui.set_widget_debug_name(label, "property_row_value");
 		tree.attach(parent, label);
-		tree.draw_order(label) = tree.draw_order_const(parent) + 1;
+		tree.draw_order(label) = tree.draw_order(parent) + 1;
 
 		ui::layout_in_t& label_in = tree.in(label);
 		label_in.flags			  = ui::wf_visible;
@@ -654,7 +654,7 @@ namespace sfg
 		return label;
 	}
 
-	editor_vector_property_row_t editor_misc_widgets_t::make_vector_property_row_with_label(ui::ui_context& ui, ui::widget_id_t parent, const char* label, u32 item_count, bool unfolded, bool sub_item, f32 indentation)
+	editor_vector_property_row_t editor_misc_widgets_t::make_vector_property_row_with_label(ui::ui_context_t& ui, ui::widget_id_t parent, const char* label, u32 item_count, bool unfolded, bool sub_item, f32 indentation)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -680,7 +680,7 @@ namespace sfg
 		vector_row.row.label = vector_row.label;
 		ui.set_widget_debug_name(vector_row.label, "property_row_vector_label");
 		tree.attach(vector_row.row.left, vector_row.label);
-		tree.draw_order(vector_row.label) = tree.draw_order_const(vector_row.row.left) + 1;
+		tree.draw_order(vector_row.label) = tree.draw_order(vector_row.row.left) + 1;
 
 		ui::layout_in_t& label_in = tree.in(vector_row.label);
 		label_in.flags			  = ui::wf_visible | ui::wf_input;
@@ -715,7 +715,7 @@ namespace sfg
 		vector_row.count_label = ui.allocate_widget();
 		ui.set_widget_debug_name(vector_row.count_label, "property_row_vector_count");
 		tree.attach(vector_row.row.right, vector_row.count_label);
-		tree.draw_order(vector_row.count_label) = tree.draw_order_const(vector_row.row.right) + 1;
+		tree.draw_order(vector_row.count_label) = tree.draw_order(vector_row.row.right) + 1;
 
 		ui::layout_in_t& count_label_in = tree.in(vector_row.count_label);
 		count_label_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
@@ -736,7 +736,7 @@ namespace sfg
 		return vector_row;
 	}
 
-	ui::widget_id_t editor_misc_widgets_t::add_spacer(ui::ui_context& ui, ui::widget_id_t parent, const vec2f_t& size)
+	ui::widget_id_t editor_misc_widgets_t::add_spacer(ui::ui_context_t& ui, ui::widget_id_t parent, const vec2f_t& size)
 	{
 		ui::layout_tree_t& tree = ui.get_tree();
 
@@ -752,7 +752,7 @@ namespace sfg
 		return id;
 	}
 
-	editor_window_buttons_t editor_misc_widgets_t::add_window_buttons(ui::ui_context&						ui,
+	editor_window_buttons_t editor_misc_widgets_t::add_window_buttons(ui::ui_context_t&						ui,
 																	  ui::widget_id_t						parent,
 																	  const vec4f_t&						frame_color,
 																	  const vec4f_t&						alternative_frame_color,

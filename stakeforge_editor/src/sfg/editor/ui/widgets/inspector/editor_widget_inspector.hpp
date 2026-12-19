@@ -39,7 +39,7 @@ namespace sfg
 	namespace ui
 	{
 		class input_router_t;
-		class ui_context;
+		class ui_context_t;
 		enum class mouse_button_e : u8;
 	}
 
@@ -67,7 +67,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_inspector_config_t& config = {});
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_inspector_config_t& config = {});
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -147,7 +147,7 @@ namespace sfg
 		static void													  on_component_edit_begin(void* user_data);
 		static void													  on_component_edit_submitted(void* user_data);
 		static span_t<const editor_widget_reflection_dropdown_item_t> resolve_dropdown_items(sid_t field_id, sid_t owner_field_id, u32 element_index, void* user_data);
-		static editor_widget_reflection_field_override_t			  override_field(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context, void* user_data);
+		static editor_widget_reflection_field_override_t			  override_field(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context, void* user_data);
 		static void													  on_command_system_event(editor_command_system_t& system, const editor_command_t& command, void* user_data);
 
 	private:
@@ -165,7 +165,7 @@ namespace sfg
 		editor_widget_entity_info_t*					   _entity_info					= nullptr;
 		editor_widget_button_t*							   _add_component_button		= nullptr;
 		editor_modal_component_add_t*					   _component_modal				= nullptr;
-		ui::ui_context*									   _ui							= nullptr;
+		ui::ui_context_t*								   _ui							= nullptr;
 		ui::widget_id_t									   _root						= NULL_WIDGET;
 		ui::widget_id_t									   _column						= NULL_WIDGET;
 		ui::widget_id_t									   _add_component_row			= NULL_WIDGET;

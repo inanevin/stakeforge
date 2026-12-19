@@ -1,4 +1,24 @@
-// Copyright (c) 2025 Inan Evin
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+*/
+
 #pragma once
 
 #include "core/common/sfg_exports.hpp"
@@ -16,12 +36,6 @@
 
 namespace sfg
 {
-	/// <summary>[Engine Internal] Pool slot entry storing the main-thread reference count of a managed render resource.</summary>
-	struct render_resource_t
-	{
-		u32 reference_count = 1;
-	};
-
 	/// <summary>[Engine Internal] Startup capacities and staging budgets passed to <see cref="render_resources_t::init"/>.</summary>
 	struct render_resources_config_t
 	{
@@ -117,7 +131,7 @@ namespace sfg
 		/// <summary>Vertex array bytes (<c>vertex_static_gpu_t</c> or <c>vertex_skinned_gpu_t</c>; copied immediately).</summary>
 		const void* vertex_data = nullptr;
 
-		/// <summary>Index array bytes (<c>primitive_index</c>; copied immediately).</summary>
+		/// <summary>Index array bytes (<c>primitive_index_t</c>; copied immediately).</summary>
 		const void* index_data = nullptr;
 
 		u32	 vertex_data_size = 0;
@@ -253,10 +267,10 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		/// <summary>Resolves <paramref name="handle"/> to its native GPU buffer handle. Render-access thread only.</summary>
-		gfx_handle_t get_resource(render_resource_handle_t handle) const;
+		gfx_handle_t get_resource_hw(render_resource_handle_t handle) const;
 
 		/// <summary>Resolves <paramref name="handle"/> to its native GPU texture handle. Render-access thread only.</summary>
-		gfx_handle_t get_texture(render_resource_handle_t handle) const;
+		gfx_handle_t get_texture_hw(render_resource_handle_t handle) const;
 
 		/// <summary>Resolves <paramref name="handle"/> to its native GPU sampler handle. Render-access thread only.</summary>
 		gfx_handle_t get_sampler_hw(render_resource_handle_t handle) const;
@@ -323,6 +337,11 @@ namespace sfg
 
 	private:
 		static constexpr u8 MAX_SHADER_STAGES = 4;
+
+		struct render_resource_t
+		{
+			u32 reference_count = 1;
+		};
 
 		enum class request_kind_e : u8
 		{

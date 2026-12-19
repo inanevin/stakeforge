@@ -164,8 +164,9 @@ namespace sfg
 	/// </summary>
 	struct vertex_debug_triangle_t
 	{
-		vec3f_t position = vec3f_t::zero;
-		vec4f_t color	 = vec4f_t::zero;
+		vec3f_t position   = vec3f_t::zero;
+		vec4f_t color	   = vec4f_t::zero;
+		f32		depth_mode = 0.0f;
 	};
 
 	/// <summary>

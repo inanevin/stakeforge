@@ -55,10 +55,10 @@ namespace sfg
 			_mask |= m;
 		}
 
-		/// <summary>Sets or clears all bits in <paramref name="m"/> according to <paramref name="isSet"/>.</summary>
-		inline void set(T m, bool isSet)
+		/// <summary>Sets or clears all bits in <paramref name="m"/> according to <paramref name="is_set"/>.</summary>
+		inline void set(T m, bool is_set)
 		{
-			if (isSet)
+			if (is_set)
 				_mask |= m;
 			else
 				_mask &= ~m;
@@ -85,7 +85,7 @@ namespace sfg
 		T _mask = 0;
 	};
 
-	typedef bitmask_t<u8>  bitmask8;
-	typedef bitmask_t<u16> bitmask16;
-	typedef bitmask_t<u32> bitmask32;
+	typedef bitmask_t<u8>  bitmask8_t;
+	typedef bitmask_t<u16> bitmask16_t;
+	typedef bitmask_t<u32> bitmask32_t;
 }

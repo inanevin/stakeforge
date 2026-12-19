@@ -27,28 +27,28 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	std::mt19937& random_t::rng()
+	std::mt19937& random::rng()
 	{
 		thread_local std::mt19937 engine_t{[] {
-			std::seed_seq seq{static_cast<uint32_t>(std::random_device{}()), static_cast<uint32_t>(std::chrono::high_resolution_clock::now().time_since_epoch().count()), 0x9E3779B9u, 0x85EBCA6Bu, 0xC2B2AE35u};
+			std::seed_seq seq{static_cast<u32>(std::random_device{}()), static_cast<u32>(std::chrono::high_resolution_clock::now().time_since_epoch().count()), 0x9E3779B9u, 0x85EBCA6Bu, 0xC2B2AE35u};
 			return std::mt19937{seq};
 		}()};
 		return engine_t;
 	}
 
-	void random_t::seed_rng(uint64_t seed)
+	void random::seed_rng(u64 seed)
 	{
-		std::seed_seq seq{static_cast<uint32_t>(seed), static_cast<uint32_t>(seed >> 32), 0x9E3779B9u, 0x85EBCA6Bu, 0xC2B2AE35u};
+		std::seed_seq seq{static_cast<u32>(seed), static_cast<u32>(seed >> 32), 0x9E3779B9u, 0x85EBCA6Bu, 0xC2B2AE35u};
 		rng() = std::mt19937{seq};
 	}
 
-	f32 random_t::random_01()
+	f32 random::random_01()
 	{
 		static thread_local std::uniform_real_distribution<f32> dist(0.0f, 1.0f);
 		return dist(rng());
 	}
 
-	int random_t::random_int(int min_inclusive, int max_inclusive)
+	int random::random_int(int min_inclusive, int max_inclusive)
 	{
 		SFG_ASSERT(min_inclusive <= max_inclusive);
 		std::uniform_int_distribution<int> dist(min_inclusive, max_inclusive);
@@ -56,7 +56,7 @@ namespace sfg
 	}
 
 	// Chris Wellons, lowbias32 - https://nullprogram.com/blog/2018/07/31/
-	u32 random_t::next_u32(u32& state)
+	u32 random::next_u32(u32& state)
 	{
 		state ^= state >> 16;
 		state *= 0x7feb352du;
@@ -67,12 +67,12 @@ namespace sfg
 		return state;
 	}
 
-	f32 random_t::random_01(u32& state)
+	f32 random::random_01(u32& state)
 	{
 		return static_cast<f32>(next_u32(state) >> 8) * (1.0f / 16777216.0f);
 	}
 
-	f32 random_t::random_range(u32& state, f32 minimum, f32 maximum)
+	f32 random::random_range(u32& state, f32 minimum, f32 maximum)
 	{
 		return minimum + (maximum - minimum) * random_01(state);
 	}

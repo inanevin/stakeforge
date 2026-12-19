@@ -35,7 +35,7 @@ namespace sfg
 namespace sfg::ui
 {
 
-	/// <summary>Compact 16-bit identifier referencing a widget node within a <see cref="ui_context"/> / <see cref="layout_tree_t"/>.</summary>
+	/// <summary>Compact 16-bit identifier referencing a widget node within a <see cref="ui_context_t"/> / <see cref="layout_tree_t"/>.</summary>
 	using widget_id_t = u16;
 
 	/// <summary>Sentinel value representing an invalid or unassigned <see cref="widget_id_t"/>.</summary>

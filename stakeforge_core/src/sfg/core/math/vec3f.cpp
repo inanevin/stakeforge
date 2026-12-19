@@ -37,9 +37,9 @@ namespace sfg
 	const vec3f_t vec3f_t::forward = {0.0f, 0.0f, -1.0f};
 	const vec3f_t vec3f_t::right   = {1.0f, 0.0f, 0.0f};
 
-	vec3f_t vec3f_t::clamp(const vec3f_t& vector_t, const vec3f_t& min_vec, const vec3f_t& max_vec)
+	vec3f_t vec3f_t::clamp(const vec3f_t& vec, const vec3f_t& min_vec, const vec3f_t& max_vec)
 	{
-		return {math::clamp(vector_t.x, min_vec.x, max_vec.x), math::clamp(vector_t.y, min_vec.y, max_vec.y), math::clamp(vector_t.z, min_vec.z, max_vec.z)};
+		return {math::clamp(vec.x, min_vec.x, max_vec.x), math::clamp(vec.y, min_vec.y, max_vec.y), math::clamp(vec.z, min_vec.z, max_vec.z)};
 	}
 
 	vec3f_t vec3f_t::cross(const vec3f_t& a, const vec3f_t& b)
@@ -47,9 +47,9 @@ namespace sfg
 		return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 	}
 
-	vec3f_t vec3f_t::abs(const vec3f_t& vector_t)
+	vec3f_t vec3f_t::abs(const vec3f_t& vec)
 	{
-		return {math::abs(vector_t.x), math::abs(vector_t.y), math::abs(vector_t.z)};
+		return {math::abs(vec.x), math::abs(vec.y), math::abs(vec.z)};
 	}
 
 	vec3f_t vec3f_t::min(const vec3f_t& a, const vec3f_t& b)

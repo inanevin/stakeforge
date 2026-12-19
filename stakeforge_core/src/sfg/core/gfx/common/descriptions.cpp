@@ -116,14 +116,14 @@ namespace sfg
 		stream >> border_val;
 		stream >> compare_op;
 		stream >> use_compare;
-		address_u  = static_cast<address_mode>(addr_u);
-		address_v  = static_cast<address_mode>(addr_v);
-		address_w  = static_cast<address_mode>(addr_w);
+		address_u  = static_cast<address_mode_e>(addr_u);
+		address_v  = static_cast<address_mode_e>(addr_v);
+		address_w  = static_cast<address_mode_e>(addr_w);
 		min_filter = static_cast<sampler_filter_e>(min);
 		mag_filter = static_cast<sampler_filter_e>(mag);
 		mip_filter = static_cast<sampler_filter_e>(mip);
 		border	   = static_cast<sampler_border_e>(border_val);
-		compare	   = static_cast<sfg::compare_op>(compare_op);
+		compare	   = static_cast<sfg::compare_op_e>(compare_op);
 	}
 
 	sampler_filter_reflection_t::sampler_filter_reflection_t()
@@ -170,7 +170,7 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name		  = "address_mode",
+			.name		  = "address_mode_e",
 			.display_name = "Address Mode",
 			.fields =
 				{
@@ -180,9 +180,9 @@ namespace sfg
 					{.name = "mirrored_repeat", .display_name = "Mirrored Repeat"},
 					{.name = "mirrored_clamp", .display_name = "Mirrored Clamp"},
 				},
-			.type_id   = type_id_t<address_mode>::value,
-			.size	   = sizeof(address_mode),
-			.alignment = alignof(address_mode),
+			.type_id   = type_id_t<address_mode_e>::value,
+			.size	   = sizeof(address_mode_e),
+			.alignment = alignof(address_mode_e),
 			.flags	   = reflected_type_flag_enum,
 		});
 	}
@@ -251,25 +251,25 @@ namespace sfg
 					{
 						.name		  = "address_u",
 						.display_name = "Address U",
-						.sub_type_id  = type_id_t<address_mode>::value,
+						.sub_type_id  = type_id_t<address_mode_e>::value,
 						.offset		  = offsetof(sampler_desc_t, address_u),
-						.size		  = sizeof(address_mode),
+						.size		  = sizeof(address_mode_e),
 						.type		  = reflected_value_type_e::u8,
 					},
 					{
 						.name		  = "address_v",
 						.display_name = "Address V",
-						.sub_type_id  = type_id_t<address_mode>::value,
+						.sub_type_id  = type_id_t<address_mode_e>::value,
 						.offset		  = offsetof(sampler_desc_t, address_v),
-						.size		  = sizeof(address_mode),
+						.size		  = sizeof(address_mode_e),
 						.type		  = reflected_value_type_e::u8,
 					},
 					{
 						.name		  = "address_w",
 						.display_name = "Address W",
-						.sub_type_id  = type_id_t<address_mode>::value,
+						.sub_type_id  = type_id_t<address_mode_e>::value,
 						.offset		  = offsetof(sampler_desc_t, address_w),
-						.size		  = sizeof(address_mode),
+						.size		  = sizeof(address_mode_e),
 						.type		  = reflected_value_type_e::u8,
 					},
 					{
@@ -307,9 +307,9 @@ namespace sfg
 					{
 						.name		  = "compare",
 						.display_name = "Compare",
-						.sub_type_id  = type_id_t<compare_op>::value,
+						.sub_type_id  = type_id_t<compare_op_e>::value,
 						.offset		  = offsetof(sampler_desc_t, compare),
-						.size		  = sizeof(compare_op),
+						.size		  = sizeof(compare_op_e),
 						.type		  = reflected_value_type_e::u8,
 					},
 					{

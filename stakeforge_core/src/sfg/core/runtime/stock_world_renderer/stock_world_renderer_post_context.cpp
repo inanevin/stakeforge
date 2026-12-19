@@ -65,7 +65,7 @@ namespace sfg
 
 		resource_desc_t tonemap_desc = {};
 		tonemap_desc.size			 = static_cast<u32>(sizeof(stock_world_renderer_gpu_tonemap_t));
-		tonemap_desc.flags			 = resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible;
+		tonemap_desc.flags			 = resource_flags_e::rf_constant_buffer | resource_flags_e::rf_cpu_visible;
 		tonemap_desc.set_name("world_tonemap_cbv");
 
 		for (buffer_gpu_t& cbv : _tonemap_cbvs)
@@ -111,14 +111,14 @@ namespace sfg
 	{
 		SFG_ASSERT(!_bloom_created);
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u8 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
 			bloom_frame_data_t& frame = _bloom_pfd[i];
 
 			frame.cmd_bloom		  = backend.create_command_buffer({
-				.type			= command_type::compute,
+				.type			= command_type_e::compute,
 				.debug_name		= "world_bloom",
 				.record_timings = _record_timings,
 			});
@@ -136,7 +136,7 @@ namespace sfg
 
 		destroy_bloom_textures();
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u8 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
@@ -162,14 +162,14 @@ namespace sfg
 	{
 		SFG_ASSERT(!_exposure_created);
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		texture_desc_t desc{
 			.texture_format = format_e::r32_uint,
 			.initial_states = resource_state_non_ps_resource,
 			.size			= {256, 1},
-			.flags			= texture_flags::tf_sampled | texture_flags::tf_gpu_write | texture_flags::tf_is_2d,
-			.views			= {{.type = view_type::sampled}, {.type = view_type::gpu_write}},
+			.flags			= texture_flags_e::tf_sampled | texture_flags_e::tf_gpu_write | texture_flags_e::tf_is_2d,
+			.views			= {{.type = view_type_e::sampled}, {.type = view_type_e::gpu_write}},
 			.view_count		= 2,
 		};
 		desc.set_name("world_exposure_histogram");
@@ -207,7 +207,7 @@ namespace sfg
 
 		resource_desc_t cbv_desc = {};
 		cbv_desc.size			 = static_cast<u32>(sizeof(stock_world_renderer_gpu_exposure_t));
-		cbv_desc.flags			 = resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible;
+		cbv_desc.flags			 = resource_flags_e::rf_constant_buffer | resource_flags_e::rf_cpu_visible;
 		cbv_desc.set_name("world_exposure_cbv");
 
 		for (buffer_gpu_t& cbv : _exposure_cbvs)
@@ -222,7 +222,7 @@ namespace sfg
 	{
 		SFG_ASSERT(_exposure_created);
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (buffer_gpu_t& cbv : _exposure_cbvs)
 			cbv.destroy();
@@ -345,19 +345,19 @@ namespace sfg
 			static_cast<u16>(std::max<u32>(1u, size.x / 2u)),
 			static_cast<u16>(std::max<u32>(1u, size.y / 2u)),
 		};
-		downsample_desc.flags	   = texture_flags::tf_sampled | texture_flags::tf_gpu_write | texture_flags::tf_is_2d;
+		downsample_desc.flags	   = texture_flags_e::tf_sampled | texture_flags_e::tf_gpu_write | texture_flags_e::tf_is_2d;
 		downsample_desc.view_count = STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT * 2;
 		downsample_desc.mip_levels = STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT;
 
 		for (u8 level = 0; level < STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT; ++level)
 		{
 			downsample_desc.views[level] = {
-				.type			= view_type::sampled,
+				.type			= view_type_e::sampled,
 				.base_mip_level = level,
 				.mip_count		= 1,
 			};
 			downsample_desc.views[STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT + level] = {
-				.type			= view_type::gpu_write,
+				.type			= view_type_e::gpu_write,
 				.base_mip_level = level,
 				.mip_count		= 1,
 			};
@@ -368,7 +368,7 @@ namespace sfg
 		texture_desc_t upsample_desc = downsample_desc;
 		upsample_desc.set_name("world_bloom_upsample");
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u8 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
@@ -388,7 +388,7 @@ namespace sfg
 
 	void stock_world_renderer_post_context_t::destroy_bloom_textures()
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u8 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
@@ -410,14 +410,14 @@ namespace sfg
 
 	void stock_world_renderer_post_context_t::create_smaa_textures(vec2u16_t size)
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		texture_desc_t input_desc{
 			.texture_format = format_e::r8g8b8a8_srgb,
 			.initial_states = resource_state_ps_resource,
 			.size			= size,
-			.flags			= texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d,
-			.views			= {{.type = view_type::sampled}, {.type = view_type::render_target}},
+			.flags			= texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_is_2d,
+			.views			= {{.type = view_type_e::sampled}, {.type = view_type_e::render_target}},
 			.view_count		= 2,
 		};
 		input_desc.set_name("world_smaa_input");
@@ -426,8 +426,8 @@ namespace sfg
 			.texture_format = format_e::r8g8_unorm,
 			.initial_states = resource_state_ps_resource,
 			.size			= size,
-			.flags			= texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d,
-			.views			= {{.type = view_type::sampled}, {.type = view_type::render_target}},
+			.flags			= texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_is_2d,
+			.views			= {{.type = view_type_e::sampled}, {.type = view_type_e::render_target}},
 			.view_count		= 2,
 			.clear_values	= {0.0f, 0.0f, 0.0f, 0.0f},
 		};
@@ -456,7 +456,7 @@ namespace sfg
 
 	void stock_world_renderer_post_context_t::destroy_smaa_textures()
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u8 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{

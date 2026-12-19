@@ -232,7 +232,7 @@ namespace sfg
 		if (index < rows.size())
 			return rows[index];
 
-		ui::ui_context&		  ui	= *_ui;
+		ui::ui_context_t&	  ui	= *_ui;
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
@@ -242,7 +242,7 @@ namespace sfg
 		row.root = ui.allocate_widget();
 		ui.set_widget_debug_name(row.root, "outliner_row");
 		tree.attach(_entity_list_area, row.root);
-		tree.draw_order(row.root) = tree.draw_order_const(_entity_list_area) + 1;
+		tree.draw_order(row.root) = tree.draw_order(_entity_list_area) + 1;
 
 		ui::layout_in_t& row_in = tree.in(row.root);
 		row_in.flags |= ui::wf_input | ui::wf_focusable;
@@ -282,7 +282,7 @@ namespace sfg
 		row.fold_icon_text = ui.allocate_widget();
 		ui.set_widget_debug_name(row.fold_icon_text, "outliner_row_fold_icon");
 		tree.attach(row.fold_icon, row.fold_icon_text);
-		tree.draw_order(row.fold_icon_text) = tree.draw_order_const(row.root) + 1;
+		tree.draw_order(row.fold_icon_text) = tree.draw_order(row.root) + 1;
 
 		ui::layout_in_t& icon_text_in = tree.in(row.fold_icon_text);
 		icon_text_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
@@ -308,7 +308,7 @@ namespace sfg
 		row.type_icon_text = ui.allocate_widget();
 		ui.set_widget_debug_name(row.type_icon_text, "outliner_row_type_icon");
 		tree.attach(row.type_icon, row.type_icon_text);
-		tree.draw_order(row.type_icon_text) = tree.draw_order_const(row.root) + 1;
+		tree.draw_order(row.type_icon_text) = tree.draw_order(row.root) + 1;
 
 		ui::layout_in_t& type_icon_text_in = tree.in(row.type_icon_text);
 		type_icon_text_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
@@ -322,7 +322,7 @@ namespace sfg
 		row.label = ui.allocate_widget();
 		ui.set_widget_debug_name(row.label, "outliner_row_label");
 		tree.attach(row.root, row.label);
-		tree.draw_order(row.label) = tree.draw_order_const(row.root) + 1;
+		tree.draw_order(row.label) = tree.draw_order(row.root) + 1;
 
 		ui::layout_in_t& label_in = tree.in(row.label);
 		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
@@ -334,7 +334,7 @@ namespace sfg
 		row.actions = ui.allocate_widget();
 		ui.set_widget_debug_name(row.actions, "outliner_row_actions");
 		tree.attach(row.root, row.actions);
-		tree.draw_order(row.actions) = tree.draw_order_const(row.root) + 1;
+		tree.draw_order(row.actions) = tree.draw_order(row.root) + 1;
 
 		ui::layout_in_t& actions_in = tree.in(row.actions);
 		actions_in.pos_mode_x		= ui::pos_mode_e::relative_in_parent;
@@ -371,8 +371,8 @@ namespace sfg
 		row.lock_button->init(ui, row.actions, lock_button_config);
 		const ui::widget_id_t lock_button_root = row.lock_button->get_root();
 		ui.set_widget_debug_name(lock_button_root, "outliner_row_lock_button");
-		tree.draw_order(lock_button_root)						 = tree.draw_order_const(row.actions);
-		tree.draw_order(tree.node(lock_button_root).first_child) = tree.draw_order_const(lock_button_root) + 1;
+		tree.draw_order(lock_button_root)						 = tree.draw_order(row.actions);
+		tree.draw_order(tree.node(lock_button_root).first_child) = tree.draw_order(lock_button_root) + 1;
 
 		editor_icon_button_config_t disable_button_config = {};
 		disable_button_config.frame_color				  = vec4f_t::zero;
@@ -398,8 +398,8 @@ namespace sfg
 		row.disable_button->init(ui, row.actions, disable_button_config);
 		const ui::widget_id_t disable_button_root = row.disable_button->get_root();
 		ui.set_widget_debug_name(disable_button_root, "outliner_row_disable_button");
-		tree.draw_order(disable_button_root)						= tree.draw_order_const(row.actions);
-		tree.draw_order(tree.node(disable_button_root).first_child) = tree.draw_order_const(disable_button_root) + 1;
+		tree.draw_order(disable_button_root)						= tree.draw_order(row.actions);
+		tree.draw_order(tree.node(disable_button_root).first_child) = tree.draw_order(disable_button_root) + 1;
 
 		rows.push_back(row);
 		return rows.back();
@@ -478,14 +478,14 @@ namespace sfg
 		if (row == nullptr)
 			return;
 
-		ui::ui_context&			ui	  = *panel._ui;
+		ui::ui_context_t&		ui	  = *panel._ui;
 		const editor_theme_t&	theme = editor_theme_t::get();
 		const ui::layout_out_t& out	  = ui.get_tree().out(id);
 
 		if (out.size.x <= 0.0f || out.size.y <= 0.0f)
 			return;
 
-		const u32					draw_order = ui.get_tree().draw_order_const(id);
+		const u32					draw_order = ui.get_tree().draw_order(id);
 		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 		const ui::input_router_t&	input	   = ui.get_input();
 		const bool					hovered	   = input.get_hovered() == id;

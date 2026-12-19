@@ -275,17 +275,17 @@ namespace sfg
 		if (ev.sub_type != window_event_sub_type_e::press && ev.sub_type != window_event_sub_type_e::repeat)
 			return false;
 
-		const bool ctrl = process::is_key_down(static_cast<u16>(input_code::key_lctrl)) || process::is_key_down(static_cast<u16>(input_code::key_rctrl));
+		const bool ctrl = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 		if (!ctrl)
 			return false;
 
-		if (ev.button == static_cast<u16>(input_code::key_z))
+		if (ev.button == static_cast<u16>(input_code_e::key_z))
 		{
 			undo();
 			return true;
 		}
 
-		if (ev.button == static_cast<u16>(input_code::key_r))
+		if (ev.button == static_cast<u16>(input_code_e::key_r))
 		{
 			redo();
 			return true;

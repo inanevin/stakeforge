@@ -103,7 +103,7 @@ namespace sfg
 		}
 	}
 
-	void editor_action_menu_controller_t::init(ui::ui_context& ui)
+	void editor_action_menu_controller_t::init(ui::ui_context_t& ui)
 	{
 		SFG_ASSERT(s_controller_count < MAX_CONTROLLERS);
 
@@ -161,7 +161,7 @@ namespace sfg
 				_row_frames[d][r] = ui.allocate_widget();
 				ui.set_widget_debug_name(_row_frames[d][r], "action_menu_row");
 				tree.attach(_panels[d], _row_frames[d][r]);
-				tree.draw_order(_row_frames[d][r]) = tree.draw_order_const(_panels[d]) + 1;
+				tree.draw_order(_row_frames[d][r]) = tree.draw_order(_panels[d]) + 1;
 
 				ui::layout_in_t& row_in = tree.in(_row_frames[d][r]);
 				row_in.flags			= 0;
@@ -331,7 +331,7 @@ namespace sfg
 		return _open;
 	}
 
-	editor_action_menu_controller_t* editor_action_menu_controller_t::find(ui::ui_context& ui)
+	editor_action_menu_controller_t* editor_action_menu_controller_t::find(ui::ui_context_t& ui)
 	{
 		for (u32 i = 0; i < s_controller_count; ++i)
 		{

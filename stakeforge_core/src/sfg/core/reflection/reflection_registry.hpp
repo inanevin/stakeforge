@@ -93,12 +93,12 @@ namespace sfg
 	/// <summary>
 	/// Bit flags controlling inspector visibility, serialization, and numeric clamping for a reflected field.
 	/// </summary>
-	enum reflected_field_flags_e
+	enum reflected_field_flags_e : u32
 	{
-		reflected_field_flag_none			  = 1 << 0,
-		reflected_field_flag_no_ui			  = 1 << 1,
-		reflected_field_flag_no_serialization = 1 << 2,
-		reflected_field_flag_clamped		  = 1 << 3,
+		reflected_field_flag_none			  = 0,
+		reflected_field_flag_no_ui			  = 1 << 0,
+		reflected_field_flag_no_serialization = 1 << 1,
+		reflected_field_flag_clamped		  = 1 << 2,
 	};
 
 	typedef u8* (*fn_container_get_element_ptr)(void* obj, u32 index);
@@ -163,13 +163,10 @@ namespace sfg
 	};
 
 	/// <summary>
-	/// Inspector clamping and conditional visibility rules for a reflected field.
+	/// Inspector conditional visibility rules for a reflected field.
 	/// </summary>
 	struct reflected_field_ui_definition_t
 	{
-		f32 min_clamp		  = 0.0f;
-		f32 max_clamp		  = 0.0f;
-		f32 clamp_granularity = 0.1f;
 		/// <summary><see cref="sid_t"/> of a sibling field whose value controls whether this field is displayed (<c>0</c> = always visible).</summary>
 		sid_t							  dependency_field			 = 0;
 		u32								  dependency_value			 = 0;
@@ -195,7 +192,10 @@ namespace sfg
 		sid_t								   filter_type_id		= 0;
 		size_t								   offset				= 0;
 		size_t								   size					= 0;
-		bitmask32							   flags				= 0;
+		bitmask32_t							   flags				= 0;
+		f32									   min_clamp			= 0.0f;
+		f32									   max_clamp			= 0.0f;
+		f32									   clamp_granularity	= 0.1f;
 		reflected_value_type_e				   value_type			= reflected_value_type_e::invalid;
 	};
 
@@ -206,7 +206,7 @@ namespace sfg
 	{
 		reflected_field_container_ops_t		   container_ops		= {};
 		reflected_field_custom_serialization_t custom_serialization = {};
-		/// <summary>Inspector dependency settings. Note: <c>min_clamp</c>, <c>max_clamp</c>, and <c>clamp_granularity</c> are overwritten from the top-level fields on this struct during registration.</summary>
+		/// <summary>Inspector conditional visibility dependency settings.</summary>
 		reflected_field_ui_definition_t ui_definition = {};
 		const char*						name		  = "";
 		const char*						display_name  = nullptr;
@@ -219,27 +219,27 @@ namespace sfg
 		sid_t				   filter_type_id	 = 0;
 		size_t				   offset			 = 0;
 		size_t				   size				 = 0;
-		bitmask32			   flags			 = 0;
+		bitmask32_t			   flags			 = 0;
 		f32					   min_clamp		 = 0.0f;
 		f32					   max_clamp		 = 0.0f;
 		f32					   clamp_granularity = 0.1f;
 		reflected_value_type_e type				 = reflected_value_type_e::invalid;
-		reflected_value_type_e sub_type			 = reflected_value_type_e::invalid;
 	};
 
 	/// <summary>
 	/// Bit flags categorizing a reflected type (ECS component, resource, enum, inspector/serialization exclusions).
 	/// </summary>
-	enum reflected_type_flags_e
+	enum reflected_type_flags_e : u32
 	{
+		reflected_type_flag_none			 = 0,
 		reflected_type_flag_component		 = 1 << 0,
 		reflected_type_flag_resource		 = 1 << 1,
-		reflected_type_flag_no_ui			 = 1 << 3,
-		reflected_type_flag_no_serialization = 1 << 4,
-		reflected_type_flag_enum			 = 1 << 5,
-		reflected_type_flag_system_component = 1 << 6,
-		reflected_type_flag_tag_component	 = 1 << 7,
-		reflected_type_flag_renderable		 = 1 << 8,
+		reflected_type_flag_no_ui			 = 1 << 2,
+		reflected_type_flag_no_serialization = 1 << 3,
+		reflected_type_flag_enum			 = 1 << 4,
+		reflected_type_flag_system_component = 1 << 5,
+		reflected_type_flag_tag_component	 = 1 << 6,
+		reflected_type_flag_renderable		 = 1 << 7,
 	};
 
 	/// <summary>
@@ -279,7 +279,7 @@ namespace sfg
 		sid_t				   type_id		   = 0;
 		size_t				   size			   = 0;
 		size_t				   alignment	   = 0;
-		bitmask32			   flags		   = 0;
+		bitmask32_t			   flags		   = 0;
 		reflection_owner_e	   owner		   = reflection_owner_e::engine;
 	};
 
@@ -300,7 +300,7 @@ namespace sfg
 		sid_t								   type_id		= 0;
 		size_t								   size			= 0;
 		size_t								   alignment	= 0;
-		bitmask32							   flags		= 0;
+		bitmask32_t							   flags		= 0;
 		reflection_owner_e					   owner		= reflection_owner_e::engine;
 	};
 
@@ -308,7 +308,7 @@ namespace sfg
 	/// Process-wide reflection registry storing engine and game-plugin type metadata and driving generic binary/JSON serialization.
 	/// Game plugins should register types through <see cref="plugin_type_schema_t::register_type"/> rather than mutating this registry directly.
 	/// </summary>
-	class SFG_API reflection_registry_t
+	class SFG_API reflection_registry_t final
 	{
 	public:
 		// size_t reflected as u64 from most users atm.
@@ -327,6 +327,10 @@ namespace sfg
 
 		reflection_registry_t();
 		~reflection_registry_t();
+		reflection_registry_t(const reflection_registry_t&)			   = delete;
+		reflection_registry_t& operator=(const reflection_registry_t&) = delete;
+		reflection_registry_t(reflection_registry_t&&)				   = delete;
+		reflection_registry_t& operator=(reflection_registry_t&&)	   = delete;
 
 		/// <summary>[Engine Internal] Allocates internal type/field/text storage pools. Managed by the engine runtime.</summary>
 		void init();
@@ -388,7 +392,7 @@ namespace sfg
 		}
 
 		/// <summary>[Engine Internal] Convenience wrapper registering an engine-owned reflected type <typeparamref name="T"/>.</summary>
-		template <typename T> void register_type(const char* name, const char* tooltip, bitmask32 flags, const vector_t<reflected_field_descriptor_t>& fields)
+		template <typename T> void register_type(const char* name, const char* tooltip, bitmask32_t flags, const vector_t<reflected_field_descriptor_t>& fields)
 		{
 			const reflected_type_descriptor_t desc = {
 				.name	   = name,
@@ -404,11 +408,6 @@ namespace sfg
 		}
 
 	private:
-		void type_field_to_stream(sid_t type_id, sid_t field_id, void* obj, void* user_data, ostream_t& out_stream);
-		bool type_field_to_json(sid_t type_id, sid_t field_id, void* obj, void* user_data, nlohmann::json& out_json);
-		void type_field_from_stream(sid_t type_id, sid_t field_id, void* obj, void* user_data, istream_t& in_stream);
-		bool type_field_from_json(sid_t type_id, sid_t field_id, void* obj, void* user_data, const nlohmann::json& in_json);
-
 		vector_t<reflected_type_t>	_game_plugin_types			= {};
 		vector_t<reflected_field_t> _game_plugin_fields			= {};
 		text_allocator_t			_game_plugin_text_allocator = {};

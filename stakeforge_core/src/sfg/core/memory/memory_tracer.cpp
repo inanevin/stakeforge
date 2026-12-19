@@ -190,7 +190,7 @@ namespace sfg
 			head << "Total: " << total_leak << " bytes, " << (static_cast<double>(total_leak) / (double)(1024 * 1024)) << " mbs \n";
 			head << leak_stream.str();
 
-			process::message_box("Leak detected!", head.str().c_str());
+			process_t::message_box("Leak detected!", head.str().c_str());
 			leak_stream.clear();
 			head.clear();
 			__debugbreak();

@@ -94,7 +94,7 @@ namespace sfg
 			}
 
 			for (const primitive_t& primitive : primitives)
-				stream.write_raw(reinterpret_cast<const u8*>(primitive.indices.data()), primitive.indices.size() * sizeof(primitive_index));
+				stream.write_raw(reinterpret_cast<const u8*>(primitive.indices.data()), primitive.indices.size() * sizeof(primitive_index_t));
 		}
 
 		template <typename depth_vertex_t, typename primitive_t> void write_depth_vertices(const vector_t<primitive_t>& primitives, ostream_t& stream)
@@ -120,7 +120,7 @@ namespace sfg
 		}
 	}
 
-	bool mesh_cooker::serialize_def_blob(const mesh_def_t& def, ostream_t& stream)
+	bool mesh_cooker_t::serialize_def_blob(const mesh_def_t& def, ostream_t& stream)
 	{
 		stream << static_cast<u32>(MESH_DEF_BLOB_MAGIC);
 		stream << static_cast<u32>(BLOB_WIRE_VERSION);
@@ -141,7 +141,7 @@ namespace sfg
 		return true;
 	}
 
-	bool mesh_cooker::deserialize_def_blob(istream_t& stream, mesh_def_t& out)
+	bool mesh_cooker_t::deserialize_def_blob(istream_t& stream, mesh_def_t& out)
 	{
 		u32 magic	= 0;
 		u32 version = 0;
@@ -178,7 +178,7 @@ namespace sfg
 		return true;
 	}
 
-	bool mesh_cooker::serialize_raw_blob(const mesh_def_t& def, ostream_t& stream)
+	bool mesh_cooker_t::serialize_raw_blob(const mesh_def_t& def, ostream_t& stream)
 	{
 		if (def.static_primitives.empty() == def.skinned_primitives.empty())
 		{
@@ -208,7 +208,7 @@ namespace sfg
 					stream.write_raw(reinterpret_cast<const u8*>(primitive.vertices.data()), primitive.vertices.size() * sizeof(vertex_skinned_t));
 
 				if (index_count != 0)
-					stream.write_raw(reinterpret_cast<const u8*>(primitive.indices.data()), primitive.indices.size() * sizeof(primitive_index));
+					stream.write_raw(reinterpret_cast<const u8*>(primitive.indices.data()), primitive.indices.size() * sizeof(primitive_index_t));
 			}
 		}
 		else
@@ -224,14 +224,14 @@ namespace sfg
 					stream.write_raw(reinterpret_cast<const u8*>(primitive.vertices.data()), primitive.vertices.size() * sizeof(vertex_static_t));
 
 				if (index_count != 0)
-					stream.write_raw(reinterpret_cast<const u8*>(primitive.indices.data()), primitive.indices.size() * sizeof(primitive_index));
+					stream.write_raw(reinterpret_cast<const u8*>(primitive.indices.data()), primitive.indices.size() * sizeof(primitive_index_t));
 			}
 		}
 
 		return true;
 	}
 
-	bool mesh_cooker::deserialize_raw_blob(istream_t& stream, mesh_def_t& out)
+	bool mesh_cooker_t::deserialize_raw_blob(istream_t& stream, mesh_def_t& out)
 	{
 		if (stream.get_size() - stream.tellg() < sizeof(u32) * 2 + sizeof(aabb_t) + sizeof(u8) + sizeof(u32))
 			return false;
@@ -268,7 +268,7 @@ namespace sfg
 				stream >> primitive.material_index >> vertex_count >> index_count;
 
 				const size_t vertex_bytes = static_cast<size_t>(vertex_count) * sizeof(vertex_skinned_t);
-				const size_t index_bytes  = static_cast<size_t>(index_count) * sizeof(primitive_index);
+				const size_t index_bytes  = static_cast<size_t>(index_count) * sizeof(primitive_index_t);
 
 				if (stream.get_size() - stream.tellg() < vertex_bytes + index_bytes)
 					return false;
@@ -299,7 +299,7 @@ namespace sfg
 				stream >> primitive.material_index >> vertex_count >> index_count;
 
 				const size_t vertex_bytes = static_cast<size_t>(vertex_count) * sizeof(vertex_static_t);
-				const size_t index_bytes  = static_cast<size_t>(index_count) * sizeof(primitive_index);
+				const size_t index_bytes  = static_cast<size_t>(index_count) * sizeof(primitive_index_t);
 
 				if (stream.get_size() - stream.tellg() < vertex_bytes + index_bytes)
 					return false;
@@ -343,7 +343,7 @@ namespace sfg
 		});
 	}
 
-	bool mesh_cooker::cook_from_file(const char* full_path, resource_header_t& out_header, ostream_t& stream)
+	bool mesh_cooker_t::cook_from_file(const char* full_path, resource_header_t& out_header, ostream_t& stream)
 	{
 		istream_t mesh_def_stream = serializer_t::load_from_file_compressed(full_path);
 
@@ -364,7 +364,7 @@ namespace sfg
 		return cook_from_def(def, out_header, stream);
 	}
 
-	bool mesh_cooker::cook_from_def(const mesh_def_t& def, resource_header_t& out_header, ostream_t& stream, bool compress)
+	bool mesh_cooker_t::cook_from_def(const mesh_def_t& def, resource_header_t& out_header, ostream_t& stream, bool compress)
 	{
 		if (def.static_primitives.empty() == def.skinned_primitives.empty())
 		{

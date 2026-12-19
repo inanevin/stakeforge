@@ -29,7 +29,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	texture_queue_t::~texture_queue_t() = default;
+	texture_queue_t::~texture_queue_t()
+	{
+		uninit();
+	}
 
 	void texture_queue_t::init(u32 reserve_count)
 	{
@@ -113,7 +116,7 @@ namespace sfg
 		if (_uploads.empty() && _regions.empty())
 			return false;
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		bool emitted = false;
 		for (const entry_t& e : _uploads)
@@ -125,7 +128,7 @@ namespace sfg
 					.from_states = current_states,
 					.to_states	 = resource_state_common,
 					.texture	 = e.texture,
-					.flags		 = barrier_flags::baf_is_texture,
+					.flags		 = barrier_flags_e::baf_is_texture,
 				};
 				backend.cmd_barrier(cmd, {.barriers = &b, .barrier_count = 1});
 				emitted = true;
@@ -141,7 +144,7 @@ namespace sfg
 					.from_states = current_states,
 					.to_states	 = resource_state_common,
 					.texture	 = r.dst_texture,
-					.flags		 = barrier_flags::baf_is_texture,
+					.flags		 = barrier_flags_e::baf_is_texture,
 				};
 				backend.cmd_barrier(cmd, {.barriers = &b, .barrier_count = 1});
 				emitted = true;
@@ -156,7 +159,7 @@ namespace sfg
 		if (_uploads.empty() && _regions.empty())
 			return false;
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (entry_t& e : _uploads)
 		{
@@ -207,7 +210,7 @@ namespace sfg
 		if (_transits.empty())
 			return;
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (const transit_entry_t& te : _transits)
 		{
@@ -218,7 +221,7 @@ namespace sfg
 					.from_states = current_states,
 					.to_states	 = te.target_states,
 					.texture	 = te.texture,
-					.flags		 = barrier_flags::baf_is_texture,
+					.flags		 = barrier_flags_e::baf_is_texture,
 				};
 				backend.cmd_barrier(cmd, {.barriers = &b, .barrier_count = 1});
 			}
@@ -241,8 +244,8 @@ namespace sfg
 		if (!has_uploads())
 			return false;
 
-		gfx_backend& backend   = gfx_backend::get();
-		bool		 submitted = false;
+		gfx_backend_t& backend	 = gfx_backend_t::get();
+		bool		   submitted = false;
 
 		backend.reset_command_buffer(desc.cmd_prepare);
 		const bool prepare_emitted = prepare(desc.cmd_prepare);

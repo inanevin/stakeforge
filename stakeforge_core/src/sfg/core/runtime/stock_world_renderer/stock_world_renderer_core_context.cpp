@@ -45,7 +45,7 @@ namespace sfg
 
 			resource_desc_t staging_desc = {};
 			staging_desc.size			 = byte_size;
-			staging_desc.flags			 = resource_flags::rf_cpu_visible;
+			staging_desc.flags			 = resource_flags_e::rf_cpu_visible;
 			staging_desc.set_name(staging_name);
 
 			resource_desc_t gpu_desc = {};
@@ -105,14 +105,14 @@ namespace sfg
 
 		render_util_t::ensure_world_resolution(_config.size);
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		resource_desc_t scene_cbv_desc = {};
 		scene_cbv_desc.size			   = static_cast<u32>(sizeof(stock_world_renderer_gpu_scene_t));
-		scene_cbv_desc.flags		   = resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible;
+		scene_cbv_desc.flags		   = resource_flags_e::rf_constant_buffer | resource_flags_e::rf_cpu_visible;
 		scene_cbv_desc.set_name("world_scene_cbv");
 
-		const bitmask_t<u16> srv_gpu_flags = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only;
+		const bitmask_t<u16> srv_gpu_flags = resource_flags_e::rf_storage_buffer | resource_flags_e::rf_gpu_only;
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
@@ -129,49 +129,49 @@ namespace sfg
 			SFG_ASSERT(frame.clustered_lighting_semaphore.is_null());
 
 			frame.cmd_prepare = backend.create_command_buffer({
-				.type			= command_type::graphics,
+				.type			= command_type_e::graphics,
 				.debug_name		= "world_prepare",
 				.record_timings = config.record_timings,
 			});
 
 			frame.cmd_depth = backend.create_command_buffer({
-				.type			= command_type::graphics,
+				.type			= command_type_e::graphics,
 				.debug_name		= "world_depth",
 				.record_timings = config.record_timings,
 			});
 
 			frame.cmd_gbuffer = backend.create_command_buffer({
-				.type			= command_type::graphics,
+				.type			= command_type_e::graphics,
 				.debug_name		= "world_gbuffer",
 				.record_timings = config.record_timings,
 			});
 
 			frame.cmd_lighting = backend.create_command_buffer({
-				.type			= command_type::graphics,
+				.type			= command_type_e::graphics,
 				.debug_name		= "world_lighting",
 				.record_timings = config.record_timings,
 			});
 
 			frame.cmd_forward = backend.create_command_buffer({
-				.type			= command_type::graphics,
+				.type			= command_type_e::graphics,
 				.debug_name		= "world_forward",
 				.record_timings = config.record_timings,
 			});
 
 			frame.cmd_post = backend.create_command_buffer({
-				.type			= command_type::graphics,
+				.type			= command_type_e::graphics,
 				.debug_name		= "world_post",
 				.record_timings = config.record_timings,
 			});
 
 			frame.cmd_finalize = backend.create_command_buffer({
-				.type			= command_type::graphics,
+				.type			= command_type_e::graphics,
 				.debug_name		= "world_finalize",
 				.record_timings = config.record_timings,
 			});
 
 			frame.cmd_clustered_lighting = backend.create_command_buffer({
-				.type			= command_type::compute,
+				.type			= command_type_e::compute,
 				.debug_name		= "world_clusters",
 				.record_timings = config.record_timings,
 			});
@@ -201,7 +201,7 @@ namespace sfg
 				desc.size			 = static_cast<u32>(sizeof(stock_world_renderer_gpu_debug_texture_t)) * debug_draw_config.texture_max_count;
 				desc.structure_size	 = static_cast<u32>(sizeof(stock_world_renderer_gpu_debug_texture_t));
 				desc.structure_count = debug_draw_config.texture_max_count;
-				desc.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_cpu_visible;
+				desc.flags			 = resource_flags_e::rf_storage_buffer | resource_flags_e::rf_cpu_visible;
 				desc.set_name("world_debug_textures");
 				frame.debug_textures.create(desc);
 			}
@@ -210,13 +210,13 @@ namespace sfg
 			{
 				resource_desc_t vb_desc = {};
 				vb_desc.size			= debug_draw_config.line_vertex_max_count * static_cast<u32>(sizeof(vertex_debug_line_t));
-				vb_desc.flags			= resource_flags::rf_vertex_buffer | resource_flags::rf_cpu_visible;
+				vb_desc.flags			= resource_flags_e::rf_vertex_buffer | resource_flags_e::rf_cpu_visible;
 				vb_desc.set_name("world_debug_line_vb");
 				frame.debug_line_vb.create(vb_desc);
 
 				resource_desc_t ib_desc = {};
-				ib_desc.size			= debug_draw_config.line_index_max_count * static_cast<u32>(sizeof(primitive_index));
-				ib_desc.flags			= resource_flags::rf_index_buffer | resource_flags::rf_cpu_visible;
+				ib_desc.size			= debug_draw_config.line_index_max_count * static_cast<u32>(sizeof(primitive_index_t));
+				ib_desc.flags			= resource_flags_e::rf_index_buffer | resource_flags_e::rf_cpu_visible;
 				ib_desc.set_name("world_debug_line_ib");
 				frame.debug_line_ib.create(ib_desc);
 			}
@@ -225,13 +225,13 @@ namespace sfg
 			{
 				resource_desc_t vb_desc = {};
 				vb_desc.size			= debug_draw_config.triangle_vertex_max_count * static_cast<u32>(sizeof(vertex_debug_triangle_t));
-				vb_desc.flags			= resource_flags::rf_vertex_buffer | resource_flags::rf_cpu_visible;
+				vb_desc.flags			= resource_flags_e::rf_vertex_buffer | resource_flags_e::rf_cpu_visible;
 				vb_desc.set_name("world_debug_triangle_vb");
 				frame.debug_triangle_vb.create(vb_desc);
 
 				resource_desc_t ib_desc = {};
-				ib_desc.size			= debug_draw_config.triangle_index_max_count * static_cast<u32>(sizeof(primitive_index));
-				ib_desc.flags			= resource_flags::rf_index_buffer | resource_flags::rf_cpu_visible;
+				ib_desc.size			= debug_draw_config.triangle_index_max_count * static_cast<u32>(sizeof(primitive_index_t));
+				ib_desc.flags			= resource_flags_e::rf_index_buffer | resource_flags_e::rf_cpu_visible;
 				ib_desc.set_name("world_debug_triangle_ib");
 				frame.debug_triangle_ib.create(ib_desc);
 			}
@@ -240,13 +240,13 @@ namespace sfg
 			{
 				resource_desc_t vb_desc = {};
 				vb_desc.size			= debug_draw_config.text_vertex_max_count * static_cast<u32>(sizeof(vertex_debug_text_t));
-				vb_desc.flags			= resource_flags::rf_vertex_buffer | resource_flags::rf_cpu_visible;
+				vb_desc.flags			= resource_flags_e::rf_vertex_buffer | resource_flags_e::rf_cpu_visible;
 				vb_desc.set_name("world_debug_text_vb");
 				frame.debug_text_vb.create(vb_desc);
 
 				resource_desc_t ib_desc = {};
-				ib_desc.size			= debug_draw_config.text_index_max_count * static_cast<u32>(sizeof(primitive_index));
-				ib_desc.flags			= resource_flags::rf_index_buffer | resource_flags::rf_cpu_visible;
+				ib_desc.size			= debug_draw_config.text_index_max_count * static_cast<u32>(sizeof(primitive_index_t));
+				ib_desc.flags			= resource_flags_e::rf_index_buffer | resource_flags_e::rf_cpu_visible;
 				ib_desc.set_name("world_debug_text_ib");
 				frame.debug_text_ib.create(ib_desc);
 			}
@@ -290,7 +290,7 @@ namespace sfg
 	{
 		SFG_ASSERT(!SFG_IS_RENDER_RUNNING() || SFG_IS_RENDER_THREAD());
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		if (!_retire_semaphore.is_null())
 		{
@@ -453,9 +453,9 @@ namespace sfg
 			_post_context.is_exposure_created(),
 		};
 
-		gfx_backend& backend	  = gfx_backend::get();
-		u8			 release_mask = 0;
-		u8			 retire_mask  = 0;
+		gfx_backend_t& backend		= gfx_backend_t::get();
+		u8			   release_mask = 0;
+		u8			   retire_mask	= 0;
 
 		for (u8 i = 0; i < 5; ++i)
 		{
@@ -546,7 +546,7 @@ namespace sfg
 		cluster_desc.size			 = static_cast<u32>(sizeof(stock_world_renderer_gpu_light_cluster_t)) * safe_count;
 		cluster_desc.structure_size	 = static_cast<u32>(sizeof(stock_world_renderer_gpu_light_cluster_t));
 		cluster_desc.structure_count = safe_count;
-		cluster_desc.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only | resource_flags::rf_gpu_write;
+		cluster_desc.flags			 = resource_flags_e::rf_storage_buffer | resource_flags_e::rf_gpu_only | resource_flags_e::rf_gpu_write;
 		cluster_desc.set_name("world_light_clusters");
 
 		const u32		index_count	 = safe_count * STOCK_WORLD_RENDERER_CLUSTER_LIGHT_CAPACITY;
@@ -554,10 +554,10 @@ namespace sfg
 		indices_desc.size			 = static_cast<u32>(sizeof(u32)) * index_count;
 		indices_desc.structure_size	 = static_cast<u32>(sizeof(u32));
 		indices_desc.structure_count = index_count;
-		indices_desc.flags			 = resource_flags::rf_storage_buffer | resource_flags::rf_gpu_only | resource_flags::rf_gpu_write;
+		indices_desc.flags			 = resource_flags_e::rf_storage_buffer | resource_flags_e::rf_gpu_only | resource_flags_e::rf_gpu_write;
 		indices_desc.set_name("world_light_cluster_indices");
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		frame.light_cluster_buffer					 = backend.create_resource(cluster_desc);
 		frame.light_cluster_indices_buffer			 = backend.create_resource(indices_desc);
@@ -574,7 +574,7 @@ namespace sfg
 		SFG_ASSERT(!frame.light_cluster_buffer.is_null());
 		SFG_ASSERT(!frame.light_cluster_indices_buffer.is_null());
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 		backend.destroy_resource(frame.light_cluster_buffer);
 		backend.destroy_resource(frame.light_cluster_indices_buffer);
 
@@ -594,11 +594,11 @@ namespace sfg
 		depth_desc.depth_stencil_format = format_e::d32_sfloat;
 		depth_desc.initial_states		= resource_state_depth_read | resource_state_non_ps_resource | resource_state_ps_resource;
 		depth_desc.size					= size;
-		depth_desc.flags				= texture_flags::tf_depth_texture | texture_flags::tf_typeless | texture_flags::tf_is_2d | texture_flags::tf_sampled | texture_flags::tf_transfer_source;
+		depth_desc.flags				= texture_flags_e::tf_depth_texture | texture_flags_e::tf_typeless | texture_flags_e::tf_is_2d | texture_flags_e::tf_sampled | texture_flags_e::tf_transfer_source;
 		depth_desc.view_count			= 3;
-		depth_desc.views[0]				= {.type = view_type::depth_stencil};
-		depth_desc.views[1]				= {.type = view_type::depth_stencil, .read_only = 1};
-		depth_desc.views[2]				= {.type = view_type::sampled};
+		depth_desc.views[0]				= {.type = view_type_e::depth_stencil};
+		depth_desc.views[1]				= {.type = view_type_e::depth_stencil, .read_only = 1};
+		depth_desc.views[2]				= {.type = view_type_e::sampled};
 		depth_desc.clear_values[0]		= 0.0f;
 		depth_desc.set_name("world_depth");
 
@@ -607,10 +607,10 @@ namespace sfg
 		view_model_depth_desc.depth_stencil_format = format_e::d32_sfloat;
 		view_model_depth_desc.initial_states	   = resource_state_depth_read;
 		view_model_depth_desc.size				   = size;
-		view_model_depth_desc.flags				   = texture_flags::tf_depth_texture | texture_flags::tf_is_2d;
+		view_model_depth_desc.flags				   = texture_flags_e::tf_depth_texture | texture_flags_e::tf_is_2d;
 		view_model_depth_desc.view_count		   = 2;
-		view_model_depth_desc.views[0]			   = {.type = view_type::depth_stencil};
-		view_model_depth_desc.views[1]			   = {.type = view_type::depth_stencil, .read_only = 1};
+		view_model_depth_desc.views[0]			   = {.type = view_type_e::depth_stencil};
+		view_model_depth_desc.views[1]			   = {.type = view_type_e::depth_stencil, .read_only = 1};
 		view_model_depth_desc.clear_values[0]	   = 0.0f;
 		view_model_depth_desc.set_name("world_view_model_depth");
 
@@ -618,67 +618,67 @@ namespace sfg
 		gbuffer_albedo_desc.texture_format = format_e::r8g8b8a8_srgb;
 		gbuffer_albedo_desc.initial_states = resource_state_ps_resource;
 		gbuffer_albedo_desc.size		   = size;
-		gbuffer_albedo_desc.flags		   = texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d;
+		gbuffer_albedo_desc.flags		   = texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_is_2d;
 		gbuffer_albedo_desc.view_count	   = 2;
-		gbuffer_albedo_desc.views[0]	   = {.type = view_type::render_target};
-		gbuffer_albedo_desc.views[1]	   = {.type = view_type::sampled};
+		gbuffer_albedo_desc.views[0]	   = {.type = view_type_e::render_target};
+		gbuffer_albedo_desc.views[1]	   = {.type = view_type_e::sampled};
 		gbuffer_albedo_desc.set_name("world_gbuffer_albedo");
 
 		texture_desc_t gbuffer_normal_desc = {};
-		gbuffer_normal_desc.texture_format = format_e::r10g0b10a2_unorm;
+		gbuffer_normal_desc.texture_format = format_e::r10g10b10a2_unorm;
 		gbuffer_normal_desc.initial_states = resource_state_non_ps_resource | resource_state_ps_resource;
 		gbuffer_normal_desc.size		   = size;
-		gbuffer_normal_desc.flags		   = texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d;
+		gbuffer_normal_desc.flags		   = texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_is_2d;
 		gbuffer_normal_desc.view_count	   = 2;
-		gbuffer_normal_desc.views[0]	   = {.type = view_type::render_target};
-		gbuffer_normal_desc.views[1]	   = {.type = view_type::sampled};
+		gbuffer_normal_desc.views[0]	   = {.type = view_type_e::render_target};
+		gbuffer_normal_desc.views[1]	   = {.type = view_type_e::sampled};
 		gbuffer_normal_desc.set_name("world_gbuffer_normal");
 
 		texture_desc_t gbuffer_orm_desc = {};
 		gbuffer_orm_desc.texture_format = format_e::r8g8b8a8_unorm;
 		gbuffer_orm_desc.initial_states = resource_state_ps_resource;
 		gbuffer_orm_desc.size			= size;
-		gbuffer_orm_desc.flags			= texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d;
+		gbuffer_orm_desc.flags			= texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_is_2d;
 		gbuffer_orm_desc.view_count		= 2;
-		gbuffer_orm_desc.views[0]		= {.type = view_type::render_target};
-		gbuffer_orm_desc.views[1]		= {.type = view_type::sampled};
+		gbuffer_orm_desc.views[0]		= {.type = view_type_e::render_target};
+		gbuffer_orm_desc.views[1]		= {.type = view_type_e::sampled};
 		gbuffer_orm_desc.set_name("world_gbuffer_orm");
 
 		texture_desc_t gbuffer_emissive_desc = {};
 		gbuffer_emissive_desc.texture_format = format_e::r11g11b10_sfloat;
 		gbuffer_emissive_desc.initial_states = resource_state_ps_resource;
 		gbuffer_emissive_desc.size			 = size;
-		gbuffer_emissive_desc.flags			 = texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d;
+		gbuffer_emissive_desc.flags			 = texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_is_2d;
 		gbuffer_emissive_desc.view_count	 = 2;
-		gbuffer_emissive_desc.views[0]		 = {.type = view_type::render_target};
-		gbuffer_emissive_desc.views[1]		 = {.type = view_type::sampled};
+		gbuffer_emissive_desc.views[0]		 = {.type = view_type_e::render_target};
+		gbuffer_emissive_desc.views[1]		 = {.type = view_type_e::sampled};
 		gbuffer_emissive_desc.set_name("world_gbuffer_emissive");
 
 		texture_desc_t lighting_desc = {};
 		lighting_desc.texture_format = format_e::r16g16b16a16_sfloat;
 		lighting_desc.initial_states = resource_state_ps_resource;
 		lighting_desc.size			 = size;
-		lighting_desc.flags			 = texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d;
+		lighting_desc.flags			 = texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_is_2d;
 		lighting_desc.view_count	 = 2;
-		lighting_desc.views[0]		 = {.type = view_type::sampled};
-		lighting_desc.views[1]		 = {.type = view_type::render_target};
+		lighting_desc.views[0]		 = {.type = view_type_e::sampled};
+		lighting_desc.views[1]		 = {.type = view_type_e::render_target};
 		lighting_desc.set_name("world_lighting");
 
 		texture_desc_t world_desc = {};
 		world_desc.texture_format = format_e::r8g8b8a8_srgb;
 		world_desc.initial_states = resource_state_ps_resource;
 		world_desc.size			  = size;
-		world_desc.flags		  = texture_flags::tf_render_target | texture_flags::tf_sampled | texture_flags::tf_is_2d;
+		world_desc.flags		  = texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_is_2d;
 		world_desc.view_count	  = 2;
-		world_desc.views[0]		  = {.type = view_type::sampled};
-		world_desc.views[1]		  = {.type = view_type::render_target};
+		world_desc.views[0]		  = {.type = view_type_e::sampled};
+		world_desc.views[1]		  = {.type = view_type_e::render_target};
 		world_desc.set_name("world_final");
 
 		const u32 cluster_count_x = (static_cast<u32>(size.x) + STOCK_WORLD_RENDERER_CLUSTER_TILE_SIZE - 1u) / STOCK_WORLD_RENDERER_CLUSTER_TILE_SIZE;
 		const u32 cluster_count_y = (static_cast<u32>(size.y) + STOCK_WORLD_RENDERER_CLUSTER_TILE_SIZE - 1u) / STOCK_WORLD_RENDERER_CLUSTER_TILE_SIZE;
 		const u32 cluster_count	  = cluster_count_x * cluster_count_y * STOCK_WORLD_RENDERER_CLUSTER_DEPTH_SLICE_COUNT;
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
@@ -718,7 +718,7 @@ namespace sfg
 
 	void stock_world_renderer_core_context_t::destroy_textures()
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u32 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{

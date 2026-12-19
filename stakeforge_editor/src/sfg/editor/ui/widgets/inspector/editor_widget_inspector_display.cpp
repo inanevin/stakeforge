@@ -190,8 +190,10 @@ namespace sfg
 			display.type_id				 = component_table.get_type_desc().type_id;
 			display.objects.reserve(_display_entities.size());
 
+			ecs_component_table_t& mutable_table = world.get_component_table(display.type_id);
+
 			for (entity_id_t entity : _display_entities)
-				display.objects.push_back(component_table.get(entity));
+				display.objects.push_back(mutable_table.get(entity));
 
 			component_display_state_t* state = find_component_display_state(display.type_id);
 
@@ -273,7 +275,7 @@ namespace sfg
 			refresh_component_reflection(type_id_t<component_animation_player_t>::value);
 	}
 
-	editor_widget_reflection_field_override_t editor_widget_inspector_t::override_field(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context, void* user_data)
+	editor_widget_reflection_field_override_t editor_widget_inspector_t::override_field(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context, void* user_data)
 	{
 		const component_edit_callback_data_t& data = *static_cast<const component_edit_callback_data_t*>(user_data);
 

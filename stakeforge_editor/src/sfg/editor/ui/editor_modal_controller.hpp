@@ -29,14 +29,14 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
-	class ui_context;
+	class ui_context_t;
 	enum class mouse_button_e : u8;
 }
 
 namespace sfg
 {
 	using editor_modal_button_fn		 = void (*)(void* user_data);
-	using editor_modal_content_init_fn	 = void (*)(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
+	using editor_modal_content_init_fn	 = void (*)(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
 	using editor_modal_content_uninit_fn = void (*)(void* user_data);
 
 	enum class editor_modal_severity_e : u8
@@ -81,7 +81,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui);
+		void init(ui::ui_context_t& ui);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -94,7 +94,7 @@ namespace sfg
 		void set_body_text(const char* text);
 		void close_modal();
 
-		static editor_modal_controller_t* find(ui::ui_context& ui);
+		static editor_modal_controller_t* find(ui::ui_context_t& ui);
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -106,7 +106,7 @@ namespace sfg
 		static constexpr u32 MAX_BUTTONS = 4;
 
 		static void handle_button_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
-		static void on_foreground_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_foreground_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 		void		on_button_click(ui::widget_id_t id, ui::mouse_button_e btn);
 		void		set_visible(bool visible);
 		void		update_window_width();
@@ -116,7 +116,7 @@ namespace sfg
 	private:
 		editor_modal_button_desc_t	_buttons[MAX_BUTTONS]		 = {};
 		editor_modal_content_desc_t _content					 = {};
-		ui::ui_context*				_ui							 = nullptr;
+		ui::ui_context_t*			_ui							 = nullptr;
 		ui::widget_id_t				_foreground					 = NULL_WIDGET;
 		ui::widget_id_t				_window						 = NULL_WIDGET;
 		ui::widget_id_t				_title						 = NULL_WIDGET;

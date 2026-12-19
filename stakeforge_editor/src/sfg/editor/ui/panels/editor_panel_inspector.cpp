@@ -38,7 +38,7 @@ namespace sfg
 		set_icon(ICON_GLASSES);
 	}
 
-	void editor_panel_inspector_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_inspector_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
 		_command_listener	   = editor_command_system_t::get().add_listener(on_command_system_event, this);
@@ -63,7 +63,7 @@ namespace sfg
 		_content = ui.allocate_widget();
 		ui.set_widget_debug_name(_content, "inspector_content");
 		tree.attach(_scroll_area, _content);
-		tree.draw_order(_content) = tree.draw_order_const(_scroll_area) + 1;
+		tree.draw_order(_content) = tree.draw_order(_scroll_area) + 1;
 
 		ui::layout_in_t& content_in = tree.in(_content);
 		content_in.size_mode_x		= ui::axis_mode_e::parent_relative;

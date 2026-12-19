@@ -38,7 +38,7 @@ namespace sfg
 	class istream_t;
 
 	/// <summary>Arithmetic operation combining source and destination blend terms.</summary>
-	enum class blend_op : u8
+	enum class blend_op_e : u8
 	{
 		add,
 		subtract,
@@ -48,7 +48,7 @@ namespace sfg
 	};
 
 	/// <summary>Scaling factor applied to source or destination color/alpha during blending.</summary>
-	enum class blend_factor : u16
+	enum class blend_factor_e : u16
 	{
 		zero,
 		one,
@@ -63,7 +63,7 @@ namespace sfg
 	};
 
 	/// <summary>Bitwise logical blend operation used when <c>shf_enable_blend_logic_op</c> is set.</summary>
-	enum class logic_op : u16
+	enum class logic_op_e : u16
 	{
 		clear,
 		and_,
@@ -78,7 +78,7 @@ namespace sfg
 	};
 
 	/// <summary>Input-assembler primitive topology for a graphics pipeline.</summary>
-	enum class topology : u8
+	enum class topology_e : u8
 	{
 		point_list,
 		line_list,
@@ -89,14 +89,14 @@ namespace sfg
 	};
 
 	/// <summary>Rasterizer polygon fill mode.</summary>
-	enum class fill_mode : u8
+	enum class fill_mode_e : u8
 	{
 		solid,
 		wireframe
 	};
 
 	/// <summary>Polygon rasterization representation mode.</summary>
-	enum class polygon_mode : u8
+	enum class polygon_mode_e : u8
 	{
 		fill,
 		line,
@@ -104,7 +104,7 @@ namespace sfg
 	};
 
 	/// <summary>Face-culling policy applied during rasterization.</summary>
-	enum class cull_mode : u8
+	enum class cull_mode_e : u8
 	{
 		none,
 		front,
@@ -112,14 +112,14 @@ namespace sfg
 	};
 
 	/// <summary>Vertex winding order defining front-facing triangles.</summary>
-	enum class front_face : u8
+	enum class front_face_e : u8
 	{
 		ccw,
 		cw,
 	};
 
 	/// <summary>Action taken on the stencil buffer value after a stencil or depth test.</summary>
-	enum class stencil_op : u8
+	enum class stencil_op_e : u8
 	{
 		keep,
 		zero,
@@ -132,7 +132,7 @@ namespace sfg
 	};
 
 	/// <summary>Action performed on a render-pass attachment at pass begin.</summary>
-	enum class load_op : u8
+	enum class load_op_e : u8
 	{
 		load,
 		clear,
@@ -141,7 +141,7 @@ namespace sfg
 	};
 
 	/// <summary>Comparison function used by depth tests, stencil tests, and comparison samplers.</summary>
-	enum class compare_op : u8
+	enum class compare_op_e : u8
 	{
 		never,
 		less,
@@ -154,7 +154,7 @@ namespace sfg
 	};
 
 	/// <summary>Action performed on a render-pass attachment at pass end.</summary>
-	enum class store_op : u8
+	enum class store_op_e : u8
 	{
 		store,
 		dont_care,
@@ -171,7 +171,7 @@ namespace sfg
 	};
 
 	/// <summary>Bitflags enabling optional rasterizer and blend features on a <see cref="shader_desc_t"/>.</summary>
-	enum shader_flags
+	enum shader_flags_e : u16
 	{
 		shf_enable_sample_shading = 1 << 0,
 		shf_enable_depth_bias	  = 1 << 1,
@@ -213,7 +213,7 @@ namespace sfg
 	};
 
 	/// <summary>Bitflags selecting which RGBA channels may be written to a color render target.</summary>
-	enum color_comp_flags
+	enum color_comp_flags_e : u8
 	{
 		ccf_red	  = 1 << 0,
 		ccf_green = 1 << 1,
@@ -226,14 +226,14 @@ namespace sfg
 	/// <summary>Per-render-target blend equations, factors, and channel write mask.</summary>
 	struct color_blend_attachment_t
 	{
-		bool		 blend_enabled			= false;
-		blend_factor src_color_blend_factor = blend_factor::src_alpha;
-		blend_factor dst_color_blend_factor = blend_factor::one_minus_src_alpha;
-		blend_op	 color_blend_op			= blend_op::add;
-		blend_factor src_alpha_blend_factor = blend_factor::one;
-		blend_factor dst_alpha_blend_factor = blend_factor::zero;
-		blend_op	 alpha_blend_op			= blend_op::add;
-		/// <summary>Bitmask of <see cref="color_comp_flags"/>.</summary>
+		bool		   blend_enabled		  = false;
+		blend_factor_e src_color_blend_factor = blend_factor_e::src_alpha;
+		blend_factor_e dst_color_blend_factor = blend_factor_e::one_minus_src_alpha;
+		blend_op_e	   color_blend_op		  = blend_op_e::add;
+		blend_factor_e src_alpha_blend_factor = blend_factor_e::one;
+		blend_factor_e dst_alpha_blend_factor = blend_factor_e::zero;
+		blend_op_e	   alpha_blend_op		  = blend_op_e::add;
+		/// <summary>Bitmask of <see cref="color_comp_flags_e"/>.</summary>
 		bitmask_t<u8> color_comp_flags = ccf_red | ccf_green | ccf_blue | ccf_alpha;
 	};
 
@@ -245,7 +245,7 @@ namespace sfg
 	};
 
 	/// <summary>Bitflags enabling depth testing, depth writes, and stencil testing on a <see cref="shader_depth_stencil_desc_t"/>.</summary>
-	enum depth_stencil_flags
+	enum depth_stencil_flags_e : u8
 	{
 		dsf_depth_write	   = 1 << 0,
 		dsf_depth_test	   = 1 << 1,
@@ -255,22 +255,22 @@ namespace sfg
 	/// <summary>Stencil test function and buffer operations for a single triangle facing.</summary>
 	struct stencil_state_t
 	{
-		stencil_op fail_op		 = stencil_op::keep;
-		stencil_op pass_op		 = stencil_op::keep;
-		stencil_op depth_fail_op = stencil_op::keep;
-		compare_op compare_op	 = compare_op::always;
+		stencil_op_e fail_op	   = stencil_op_e::keep;
+		stencil_op_e pass_op	   = stencil_op_e::keep;
+		stencil_op_e depth_fail_op = stencil_op_e::keep;
+		compare_op_e compare_op	   = compare_op_e::always;
 	};
 
 	/// <summary>Depth-stencil format, comparison function, stencil states, masks, and enable flags for a graphics pipeline.</summary>
 	struct shader_depth_stencil_desc_t
 	{
 		format_e		attachment_format	 = format_e::d32_sfloat;
-		compare_op		depth_compare		 = compare_op::lequal;
+		compare_op_e	depth_compare		 = compare_op_e::lequal;
 		stencil_state_t back_stencil_state	 = {};
 		stencil_state_t front_stencil_state	 = {};
 		u32				stencil_compare_mask = 0xFF;
 		u32				stencil_write_mask	 = 0xFF;
-		/// <summary>Bitmask of <see cref="depth_stencil_flags"/>.</summary>
+		/// <summary>Bitmask of <see cref="depth_stencil_flags_e"/>.</summary>
 		bitmask_t<u8> flags = 0;
 	};
 
@@ -285,7 +285,7 @@ namespace sfg
 		char vertex_entry[MAX_ENTRY_NAME]  = {"VSMain"};
 		char pixel_entry[MAX_ENTRY_NAME]   = {"PSMain"};
 		char compute_entry[MAX_ENTRY_NAME] = {"CSMain"};
-		/// <summary>Bitmask of <see cref="shader_flags"/>.</summary>
+		/// <summary>Bitmask of <see cref="shader_flags_e"/>.</summary>
 		bitmask_t<u16>			  flags						   = 0;
 		shader_color_attachment_t attachments[MAX_ATTACHMENTS] = {};
 		vertex_input_t			  inputs[MAX_VERTEX_INPUTS]	   = {};
@@ -293,12 +293,12 @@ namespace sfg
 		u8						  input_count				   = 0;
 
 		shader_depth_stencil_desc_t depth_stencil_desc = {};
-		logic_op					blend_logic_op	   = logic_op::and_;
-		topology					topo			   = topology::triangle_list;
-		fill_mode					fill			   = fill_mode::solid;
-		cull_mode					cull			   = cull_mode::back;
-		front_face					front			   = front_face::cw;
-		polygon_mode				poly_mode		   = polygon_mode::fill;
+		logic_op_e					blend_logic_op	   = logic_op_e::and_;
+		topology_e					topo			   = topology_e::triangle_list;
+		fill_mode_e					fill			   = fill_mode_e::solid;
+		cull_mode_e					cull			   = cull_mode_e::back;
+		front_face_e				front			   = front_face_e::cw;
+		polygon_mode_e				poly_mode		   = polygon_mode_e::fill;
 
 		u32 samples				= 1;
 		f32 depth_bias_constant = 0.0f;
@@ -333,15 +333,15 @@ namespace sfg
 	};
 
 	SFG_DEFINE_TYPE_ID(vertex_input_t);
-	SFG_DEFINE_TYPE_ID(cull_mode);
-	SFG_DEFINE_TYPE_ID(fill_mode);
-	SFG_DEFINE_TYPE_ID(front_face);
-	SFG_DEFINE_TYPE_ID(blend_factor);
-	SFG_DEFINE_TYPE_ID(blend_op);
-	SFG_DEFINE_TYPE_ID(stencil_op);
-	SFG_DEFINE_TYPE_ID(compare_op);
-	SFG_DEFINE_TYPE_ID(store_op);
-	SFG_DEFINE_TYPE_ID(load_op);
+	SFG_DEFINE_TYPE_ID(cull_mode_e);
+	SFG_DEFINE_TYPE_ID(fill_mode_e);
+	SFG_DEFINE_TYPE_ID(front_face_e);
+	SFG_DEFINE_TYPE_ID(blend_factor_e);
+	SFG_DEFINE_TYPE_ID(blend_op_e);
+	SFG_DEFINE_TYPE_ID(stencil_op_e);
+	SFG_DEFINE_TYPE_ID(compare_op_e);
+	SFG_DEFINE_TYPE_ID(store_op_e);
+	SFG_DEFINE_TYPE_ID(load_op_e);
 	SFG_DEFINE_TYPE_ID(stencil_state_t);
 
 	/// <summary>Holds the compiled shader bytecode blobs for a single shader permutation.</summary>
@@ -364,8 +364,8 @@ namespace sfg
 	{
 		shader_desc_t desc;
 		/// <summary>Index into the owning shader asset's compiled variants array.</summary>
-		u32			   compile_variant_t = 0;
-		bitmask_t<u32> variant_flags	 = 0;
+		u32			   compile_variant = 0;
+		bitmask_t<u32> variant_flags   = 0;
 
 		/// <summary>Serializes the PSO variant descriptor to a binary stream.</summary>
 		void serialize(ostream_t& stream) const;

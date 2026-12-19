@@ -31,7 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
-	class ui_context;
+	class ui_context_t;
 	struct key_event_t;
 	enum class mouse_button_e : u8;
 }
@@ -99,7 +99,7 @@ namespace sfg
 		editor_dropdown_t(const editor_dropdown_t&)			   = delete;
 		editor_dropdown_t& operator=(const editor_dropdown_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_dropdown_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_dropdown_config_t& config);
 		void uninit();
 		void close();
 		void update_field_data(editor_dropdown_field_t field);
@@ -133,7 +133,7 @@ namespace sfg
 		editor_dropdown_config_t		 _config = {};
 		vector_t<editor_dropdown_item_t> _items;
 		vector_t<u8*>					 _fields;
-		ui::ui_context*					 _ui				  = nullptr;
+		ui::ui_context_t*				 _ui				  = nullptr;
 		u64								 _selected_value	  = 0;
 		ui::widget_id_t					 _root				  = NULL_WIDGET;
 		ui::widget_id_t					 _title				  = NULL_WIDGET;

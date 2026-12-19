@@ -34,7 +34,7 @@ namespace sfg
 		set_icon(ICON_SETTINGS);
 	}
 
-	void editor_panel_project_settings_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_panel_project_settings_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		editor_panel_t::init(ui, parent);
 
@@ -59,7 +59,7 @@ namespace sfg
 		_content = ui.allocate_widget();
 		ui.set_widget_debug_name(_content, "project_settings_content");
 		tree.attach(_scroll_area, _content);
-		tree.draw_order(_content) = tree.draw_order_const(_scroll_area) + 1;
+		tree.draw_order(_content) = tree.draw_order(_scroll_area) + 1;
 
 		ui::layout_in_t& content_in = tree.in(_content);
 		content_in.size_mode_x		= ui::axis_mode_e::parent_relative;
@@ -208,7 +208,7 @@ namespace sfg
 			panel._refresh_pending = true;
 	}
 
-	void editor_panel_project_settings_t::on_refresh_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_panel_project_settings_t::on_refresh_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_panel_project_settings_t& panel = *static_cast<editor_panel_project_settings_t*>(user_data);
 

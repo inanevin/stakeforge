@@ -34,7 +34,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
-	class ui_context;
+	class ui_context_t;
 	struct key_event_t;
 	enum class mouse_button_e : u8;
 }
@@ -75,7 +75,7 @@ namespace sfg
 		editor_widget_reference_t(const editor_widget_reference_t&)			   = delete;
 		editor_widget_reference_t& operator=(const editor_widget_reference_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_reference_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_reference_config_t& config);
 		void uninit();
 		void set_reference(const editor_widget_reference_config_t& config);
 
@@ -101,10 +101,10 @@ namespace sfg
 		static void on_root_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_root_key(ui::input_router_t& router, ui::widget_id_t id, const ui::key_event_t& ev, void* user_data);
 		static void on_show_button_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
-		static void on_resource_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
-		static void on_resource_popup_uninstall(ui::ui_context& ui, void* user_data);
-		static void on_entity_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data);
-		static void on_entity_popup_uninstall(ui::ui_context& ui, void* user_data);
+		static void on_resource_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
+		static void on_resource_popup_uninstall(ui::ui_context_t& ui, void* user_data);
+		static void on_entity_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
+		static void on_entity_popup_uninstall(ui::ui_context_t& ui, void* user_data);
 		static void on_popup_asset_pressed(sid_t guid, void* user_data);
 		static void on_popup_entity_pressed(entity_guid_t guid, void* user_data);
 		static bool on_payload_drop(const editor_payload_t& payload, void* user_data);
@@ -116,7 +116,7 @@ namespace sfg
 		vector_t<u64*>					 _fields			= {};
 		editor_popup_resource_t*		 _resource_popup	= nullptr;
 		editor_popup_entity_t*			 _entity_popup		= nullptr;
-		ui::ui_context*					 _ui				= nullptr;
+		ui::ui_context_t*				 _ui				= nullptr;
 		ui::widget_id_t					 _root				= NULL_WIDGET;
 		ui::widget_id_t					 _frame				= NULL_WIDGET;
 		ui::widget_id_t					 _show_button		= NULL_WIDGET;

@@ -47,17 +47,17 @@ namespace sfg
 		f32 x;
 		f32 y;
 
-		static vec2f_t zero;
-		static vec2f_t one;
+		static const vec2f_t zero;
+		static const vec2f_t one;
 
-		/// <summary>Clamps each component of <paramref name="vector_t"/> independently between <paramref name="min"/> and <paramref name="max"/>.</summary>
-		static vec2f_t clamp(const vec2f_t& vector_t, const vec2f_t& min, const vec2f_t& max);
+		/// <summary>Clamps each component of <paramref name="vec"/> independently between <paramref name="min"/> and <paramref name="max"/>.</summary>
+		static vec2f_t clamp(const vec2f_t& vec, const vec2f_t& min, const vec2f_t& max);
 
-		/// <summary>Returns <paramref name="vector_t"/> with its length clamped to at most <paramref name="max_length"/>.</summary>
-		static vec2f_t clamp_magnitude(const vec2f_t& vector_t, f32 max_length);
+		/// <summary>Returns <paramref name="vec"/> with its length clamped to at most <paramref name="max_length"/>.</summary>
+		static vec2f_t clamp_magnitude(const vec2f_t& vec, f32 max_length);
 
 		/// <summary>Returns component-wise absolute values.</summary>
-		static vec2f_t abs(const vec2f_t& vector_t);
+		static vec2f_t abs(const vec2f_t& vec);
 
 		/// <summary>Returns component-wise minimum of <paramref name="a"/> and <paramref name="b"/>.</summary>
 		static vec2f_t min(const vec2f_t& a, const vec2f_t& b);

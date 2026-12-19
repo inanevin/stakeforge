@@ -148,17 +148,18 @@ namespace sfg
 		}
 
 		/// <summary>Destroys the element at <paramref name="handle"/>, advances its generation, and recycles its slot. Asserts that <paramref name="handle"/> is valid.</summary>
-		inline bool remove(HANDLE handle)
+		inline void remove(HANDLE handle)
 		{
 			SFG_ASSERT(is_valid(handle));
 			_free_list[_free_list_head] = handle.index;
 			_free_list_head++;
+
 			if constexpr (!std::is_trivially_destructible_v<T>)
 				std::destroy_at(&_data[handle.index]);
+
 			_actives[handle.index] = 0;
 			increment_generation(_generations[handle.index]);
 			_size--;
-			return true;
 		}
 
 		/// <summary>Ensures capacity for at least <paramref name="desired_cap"/> elements without shrinking.</summary>

@@ -31,8 +31,8 @@ namespace sfg
 	class SFG_API easing_t
 	{
 	public:
-		/// <summary>Critically damped spring-damper moving <paramref name="current"/> toward <paramref name="target"/> over <paramref name="deltaTime"/> seconds, updating <paramref name="currentVelocity"/> in place.</summary>
-		static f32 smooth_damp(f32 current, f32 target, f32* currentVelocity, f32 smoothTime, f32 maxSpeed, f32 deltaTime);
+		/// <summary>Critically damped spring-damper moving <paramref name="current"/> toward <paramref name="target"/> over <paramref name="delta_time"/> seconds, updating <paramref name="current_velocity"/> in place.</summary>
+		static f32 smooth_damp(f32 current, f32 target, f32* current_velocity, f32 smooth_time, f32 max_speed, f32 delta_time);
 
 		/// <summary>Linearly interpolates from <paramref name="val1"/> to <paramref name="val2"/> by <paramref name="amt"/>.</summary>
 		static f32 lerp(f32 val1, f32 val2, f32 amt);
@@ -46,8 +46,8 @@ namespace sfg
 		/// <summary>Cubic Hermite interpolation between <paramref name="val1"/> and <paramref name="val2"/> with explicit tangents <paramref name="tan1"/> and <paramref name="tan2"/>.</summary>
 		static f32 cubic_interp_tangents(f32 val1, f32 tan1, f32 val2, f32 tan2, f32 amt);
 
-		/// <summary>Bilinear interpolation across four corner samples by <paramref name="amtX"/> and <paramref name="amtY"/>.</summary>
-		static f32 bilerp(f32 val00, f32 val10, f32 val01, f32 val11, f32 amtX, f32 amtY);
+		/// <summary>Bilinear interpolation across four corner samples by <paramref name="amt_x"/> and <paramref name="amt_y"/>.</summary>
+		static f32 bilerp(f32 val00, f32 val10, f32 val01, f32 val11, f32 amt_x, f32 amt_y);
 
 		/// <summary>Returns <c>0.0f</c> if <paramref name="x"/> &lt; <paramref name="edge"/>, otherwise <c>1.0f</c>.</summary>
 		static f32 step(f32 edge, f32 x);
@@ -71,6 +71,6 @@ namespace sfg
 		static f32 bounce(f32 start, f32 end, f32 alpha);
 
 		/// <summary>Sinusoidal ease-in-out interpolation from <paramref name="start"/> to <paramref name="end"/>.</summary>
-		static f32 sinusodial(f32 start, f32 end, f32 alpha);
+		static f32 sinusoidal(f32 start, f32 end, f32 alpha);
 	};
 }

@@ -43,6 +43,8 @@ namespace sfg
 	class SFG_API stock_world_renderer_passes_t final
 	{
 	public:
+		stock_world_renderer_passes_t() = delete;
+
 		/// <summary>Uploads interpolated transforms, lights, materials, draw instances, and scene CBVs on the prepare command buffer.</summary>
 		static void record_prepare(stock_world_renderer_core_context_t& core, stock_world_renderer_prepare_t& prepare, const stock_world_renderer_snapshot_t& snapshot, const world_renderer_view_t& main_view, f32 interpolation_alpha, u8 frame_index);
 
@@ -75,7 +77,7 @@ namespace sfg
 		static u32 record_lighting(stock_world_renderer_core_context_t& core, const stock_world_renderer_shaders_t& shaders, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout);
 
 		/// <summary>Records transparent/forward primitives, skybox, view-model geometry, and pre-post-process UI canvases.</summary>
-		static u32 record_forward(const stock_world_renderer_core_context_t& core, const stock_world_renderer_prepare_t& prepare, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout);
+		static u32 record_forward(stock_world_renderer_core_context_t& core, const stock_world_renderer_prepare_t& prepare, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout);
 
 		/// <summary>Records the mip-chain bloom downsample and upsample compute passes.</summary>
 		static void record_bloom(const stock_world_renderer_core_context_t& core, const stock_world_renderer_shaders_t& shaders, u8 frame_index, gpu_index_t global_cbv_index);
@@ -84,7 +86,7 @@ namespace sfg
 		static u32 record_post_process(const stock_world_renderer_core_context_t& core, const stock_world_renderer_shaders_t& shaders, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout);
 
 		/// <summary>Records post-process UI canvases and 3D/2D debug draw overlays onto the final world texture.</summary>
-		static u32 record_finalize(const stock_world_renderer_core_context_t& core, const stock_world_renderer_shaders_t& shaders, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout);
+		static u32 record_finalize(stock_world_renderer_core_context_t& core, const stock_world_renderer_shaders_t& shaders, const stock_world_renderer_snapshot_t& snapshot, u8 frame_index, gpu_index_t global_cbv_index, gfx_handle_t global_layout);
 
 		/// <summary>Records selection mask draws for <paramref name="selected_entities"/> onto <paramref name="cmd"/>.</summary>
 		static u32 record_selection(

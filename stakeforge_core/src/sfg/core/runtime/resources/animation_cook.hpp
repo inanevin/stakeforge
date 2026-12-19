@@ -52,9 +52,11 @@ namespace sfg
 	/// <summary>
 	/// Serializes intermediate <see cref="animation_def_t"/> blobs and cooks them into compressed binary animation resources.
 	/// </summary>
-	class SFG_API animation_cooker
+	class SFG_API animation_cooker_t final
 	{
 	public:
+		animation_cooker_t() = delete;
+
 		static constexpr u32 BLOB_WIRE_VERSION	   = 0;
 		static constexpr u32 RAW_BLOB_WIRE_VERSION = 1;
 

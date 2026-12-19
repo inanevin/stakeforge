@@ -93,7 +93,7 @@ namespace sfg
 			{.text = "SDF", .value = static_cast<u64>(ui::glyph_raster_mode_e::sdf)},
 		};
 
-		void fit_row_control(ui::ui_context& ui, ui::widget_id_t widget)
+		void fit_row_control(ui::ui_context_t& ui, ui::widget_id_t widget)
 		{
 			ui::layout_in_t& in = ui.get_tree().in(widget);
 			in.size_mode_x		= ui::axis_mode_e::fill;
@@ -102,7 +102,7 @@ namespace sfg
 			in.anchor_y			= ui::anchor_e::center;
 		}
 
-		void center_row_control(ui::ui_context& ui, ui::widget_id_t widget)
+		void center_row_control(ui::ui_context_t& ui, ui::widget_id_t widget)
 		{
 			ui::layout_in_t& in = ui.get_tree().in(widget);
 			in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
@@ -135,7 +135,7 @@ namespace sfg
 		}
 	}
 
-	void editor_panel_widget_editor_t::init_inspector_pane(ui::ui_context& ui)
+	void editor_panel_widget_editor_t::init_inspector_pane(ui::ui_context_t& ui)
 	{
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -163,7 +163,7 @@ namespace sfg
 		const ui::widget_id_t title_lbl = ui.allocate_widget();
 		ui.set_widget_debug_name(title_lbl, "widget_inspector_title_lbl");
 		tree.attach(title_bar, title_lbl);
-		tree.draw_order(title_lbl) = tree.draw_order_const(title_bar) + 1;
+		tree.draw_order(title_lbl) = tree.draw_order(title_bar) + 1;
 
 		ui::layout_in_t& tlbl_in = tree.in(title_lbl);
 		tlbl_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
@@ -208,7 +208,7 @@ namespace sfg
 		_inspector_header_name = ui.allocate_widget();
 		ui.set_widget_debug_name(_inspector_header_name, "widget_inspector_header_name");
 		tree.attach(_inspector_header, _inspector_header_name);
-		tree.draw_order(_inspector_header_name) = tree.draw_order_const(_inspector_header) + 1;
+		tree.draw_order(_inspector_header_name) = tree.draw_order(_inspector_header) + 1;
 
 		ui::layout_in_t& hname_in = tree.in(_inspector_header_name);
 		hname_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
@@ -233,7 +233,7 @@ namespace sfg
 		_inspector_header_badge = ui.allocate_widget();
 		ui.set_widget_debug_name(_inspector_header_badge, "widget_inspector_header_badge");
 		tree.attach(_inspector_header, _inspector_header_badge);
-		tree.draw_order(_inspector_header_badge) = tree.draw_order_const(_inspector_header) + 1;
+		tree.draw_order(_inspector_header_badge) = tree.draw_order(_inspector_header) + 1;
 
 		ui::layout_in_t& hbadge_in = tree.in(_inspector_header_badge);
 		hbadge_in.flags			   = 0;
@@ -257,7 +257,7 @@ namespace sfg
 		_inspector_header_badge_tx = ui.allocate_widget();
 		ui.set_widget_debug_name(_inspector_header_badge_tx, "widget_inspector_header_badge_tx");
 		tree.attach(_inspector_header_badge, _inspector_header_badge_tx);
-		tree.draw_order(_inspector_header_badge_tx) = tree.draw_order_const(_inspector_header_badge) + 1;
+		tree.draw_order(_inspector_header_badge_tx) = tree.draw_order(_inspector_header_badge) + 1;
 
 		ui::layout_in_t& hbtx_in = tree.in(_inspector_header_badge_tx);
 		hbtx_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
@@ -291,7 +291,7 @@ namespace sfg
 		_inspector_content = ui.allocate_widget();
 		ui.set_widget_debug_name(_inspector_content, "widget_inspector_content");
 		tree.attach(_inspector_scroll, _inspector_content);
-		tree.draw_order(_inspector_content) = tree.draw_order_const(_inspector_scroll) + 1;
+		tree.draw_order(_inspector_content) = tree.draw_order(_inspector_scroll) + 1;
 
 		ui::layout_in_t& cnt_in = tree.in(_inspector_content);
 		cnt_in.size_mode_x		= ui::axis_mode_e::parent_relative;
@@ -737,7 +737,7 @@ namespace sfg
 					const ui::widget_id_t cell	 = _ui->allocate_widget();
 					_ui->set_widget_debug_name(cell, "widget_inspector_anchor_cell");
 					tree.attach(grid_row, cell);
-					tree.draw_order(cell) = tree.draw_order_const(grid) + 1;
+					tree.draw_order(cell) = tree.draw_order(grid) + 1;
 
 					ui::layout_in_t& cell_in = tree.in(cell);
 					cell_in.flags			 = ui::wf_visible | ui::wf_input;
@@ -1045,7 +1045,7 @@ namespace sfg
 		if (btn != ui::mouse_button_e::left)
 			return;
 
-		const bool					 snap_pos = process::is_key_down(static_cast<u16>(input_code::key_lshift)) || process::is_key_down(static_cast<u16>(input_code::key_rshift));
+		const bool					 snap_pos = process_t::is_key_down(input_code_e::key_lshift) || process_t::is_key_down(input_code_e::key_rshift);
 		const anchor_cell_context_t& ctx	  = *static_cast<const anchor_cell_context_t*>(user_data);
 		ctx.owner->apply_anchor_preset(ctx.col, ctx.row, snap_pos);
 	}

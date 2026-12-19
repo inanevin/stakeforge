@@ -32,13 +32,14 @@ namespace sfg
 	namespace vector_util
 	{
 
-		/// <summary>Finds the first element matching <paramref name="pred"/>, copies it to <paramref name="outValue"/>, and returns <c>true</c>; otherwise returns <c>false</c>.</summary>
-		template <typename T, class Predicate> inline bool find(const vector_t<T>& vec, T& outValue, Predicate pred)
+		/// <summary>Finds the first element matching <paramref name="pred"/>, copies it to <paramref name="out_value"/>, and returns <c>true</c>; otherwise returns <c>false</c>.</summary>
+		template <typename T, class Predicate> inline bool find(const vector_t<T>& vec, T& out_value, Predicate pred)
 		{
 			auto it = std::find_if(vec.begin(), vec.end(), pred);
+
 			if (it != vec.end())
 			{
-				outValue = *it;
+				out_value = *it;
 				return true;
 			}
 
@@ -64,7 +65,7 @@ namespace sfg
 		}
 
 		/// <summary>Erases all elements equal to <paramref name="value"/> using erase-remove and returns the new <c>end()</c> iterator.</summary>
-		template <typename T> inline typename vector_t<T>::iterator remove(vector_t<T>& vec, T& value)
+		template <typename T> inline typename vector_t<T>::iterator remove(vector_t<T>& vec, const T& value)
 		{
 			return vec.erase(std::remove(vec.begin(), vec.end(), value), vec.end());
 		}
@@ -100,25 +101,33 @@ namespace sfg
 		}
 
 		/// <summary>Moves <paramref name="src"/> directly after <paramref name="target"/> in <paramref name="vec"/>.</summary>
-		template <typename T> inline void place_after(vector_t<T>& vec, T& src, T& target)
+		template <typename T> inline void place_after(vector_t<T>& vec, const T& src, const T& target)
 		{
-			auto itSrc	  = std::find_if(vec.begin(), vec.end(), [src](const T& child) { return child == src; });
-			auto itTarget = std::find_if(vec.begin(), vec.end(), [target](const T& child) { return child == target; });
-			vec.erase(itSrc);
-			vec.insert(itTarget + 1, *itSrc);
+			auto it_src	   = std::find(vec.begin(), vec.end(), src);
+			auto it_target = std::find(vec.begin(), vec.end(), target);
+
+			if (it_src == vec.end() || it_target == vec.end() || it_src == it_target)
+				return;
+
+			if (it_src < it_target)
+				std::rotate(it_src, it_src + 1, it_target + 1);
+			else
+				std::rotate(it_target + 1, it_src, it_src + 1);
 		}
 
 		/// <summary>Moves <paramref name="src"/> directly before <paramref name="target"/> in <paramref name="vec"/>.</summary>
 		template <typename T> inline void place_before(vector_t<T>& vec, const T& src, const T& target)
 		{
-			auto itSrc	  = std::find_if(vec.begin(), vec.end(), [src](const T& child) { return child == src; });
-			auto itTarget = std::find_if(vec.begin(), vec.end(), [target](const T& child) { return child == target; });
+			auto it_src	   = std::find(vec.begin(), vec.end(), src);
+			auto it_target = std::find(vec.begin(), vec.end(), target);
 
-			vec.insert(itTarget, *itSrc);
-			if (itSrc < itTarget)
-				vec.erase(itSrc);
+			if (it_src == vec.end() || it_target == vec.end() || it_src == it_target)
+				return;
+
+			if (it_src < it_target)
+				std::rotate(it_src, it_src + 1, it_target);
 			else
-				vec.erase(itSrc + 1);
+				std::rotate(it_target, it_src, it_src + 1);
 		}
 
 		/// <summary>Returns <c>true</c> if <paramref name="vec"/> contains an element equal to <paramref name="data"/>.</summary>

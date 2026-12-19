@@ -32,7 +32,7 @@ namespace sfg::ui
 {
 	class input_router_t;
 	class paint_layer_t;
-	class ui_context;
+	class ui_context_t;
 	class vg_canvas_t;
 	enum class mouse_button_e : u8;
 }
@@ -49,7 +49,7 @@ namespace sfg
 		editor_widget_curve_edit_t(const editor_widget_curve_edit_t&)			 = delete;
 		editor_widget_curve_edit_t& operator=(const editor_widget_curve_edit_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, span_t<curve_def_t> curves, const editor_widget_callbacks_t& callbacks);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, span_t<curve_def_t> curves, const editor_widget_callbacks_t& callbacks);
 		void uninit();
 		void set_curves(span_t<curve_def_t> curves);
 
@@ -68,7 +68,7 @@ namespace sfg
 		static void draw(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
 	private:
-		ui::ui_context*			  _ui				= nullptr;
+		ui::ui_context_t*		  _ui				= nullptr;
 		span_t<curve_def_t>		  _curves			= {};
 		editor_widget_callbacks_t _callbacks		= {};
 		ui::widget_id_t			  _root				= NULL_WIDGET;

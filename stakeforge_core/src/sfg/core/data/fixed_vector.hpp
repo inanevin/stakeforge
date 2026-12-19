@@ -89,21 +89,13 @@ namespace sfg
 
 		inline reference at(size_type index)
 		{
-			if (index >= size())
-			{
-				SFG_ASSERT(false, "");
-				return *_data;
-			}
+			SFG_ASSERT(index < _head);
 			return _data[index];
 		}
 
 		inline const_reference at(size_type index) const
 		{
-			if (index >= size())
-			{
-				SFG_ASSERT(false, "");
-				return *_data;
-			}
+			SFG_ASSERT(index < _head);
 			return _data[index];
 		}
 

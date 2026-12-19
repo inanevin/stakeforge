@@ -42,7 +42,7 @@ namespace sfg
 #define COMPONENT_PICKER_ICON_BOX_SIZE	 22.0f
 #define COMPONENT_PICKER_DESC_BOX_HEIGHT 34.0f
 
-	void editor_modal_component_add_t::open(ui::ui_context& ui, editor_world_handle_t handle, span_t<const entity_id_t> entities)
+	void editor_modal_component_add_t::open(ui::ui_context_t& ui, editor_world_handle_t handle, span_t<const entity_id_t> entities)
 	{
 		close();
 
@@ -99,7 +99,7 @@ namespace sfg
 			editor_modal_controller_t::find(*_ui)->close_modal();
 	}
 
-	void editor_modal_component_add_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_modal_component_add_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		_ui = &ui;
 
@@ -196,7 +196,7 @@ namespace sfg
 		_description_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_description_label, "component_picker_description_label");
 		tree.attach(desc_box, _description_label);
-		tree.draw_order(_description_label) = tree.draw_order_const(desc_box) + 1;
+		tree.draw_order(_description_label) = tree.draw_order(desc_box) + 1;
 
 		ui::layout_in_t& desc_label_in = tree.in(_description_label);
 		desc_label_in.pos_mode_y	   = ui::pos_mode_e::relative_in_parent;
@@ -265,7 +265,7 @@ namespace sfg
 
 	void editor_modal_component_add_t::rebuild()
 	{
-		ui::ui_context&		  ui	= *_ui;
+		ui::ui_context_t&	  ui	= *_ui;
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
 		const editor_theme_t& theme = editor_theme_t::get();
@@ -275,7 +275,7 @@ namespace sfg
 
 		_column = ui.allocate_widget();
 		tree.attach(_area, _column);
-		tree.draw_order(_column) = tree.draw_order_const(_area) + 1;
+		tree.draw_order(_column) = tree.draw_order(_area) + 1;
 
 		ui::layout_in_t& column_in = tree.in(_column);
 		column_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
@@ -402,7 +402,7 @@ namespace sfg
 
 			const ui::widget_id_t icon = ui.allocate_widget();
 			tree.attach(icon_box, icon);
-			tree.draw_order(icon) = tree.draw_order_const(icon_box) + 1;
+			tree.draw_order(icon) = tree.draw_order(icon_box) + 1;
 
 			ui::layout_in_t& icon_in = tree.in(icon);
 			icon_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
@@ -417,7 +417,7 @@ namespace sfg
 
 			const ui::widget_id_t label = ui.allocate_widget();
 			tree.attach(item.row, label);
-			tree.draw_order(label) = tree.draw_order_const(item.row) + 1;
+			tree.draw_order(label) = tree.draw_order(item.row) + 1;
 
 			ui::layout_in_t& label_in = tree.in(label);
 			label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
@@ -498,7 +498,7 @@ namespace sfg
 			add_in.flags &= ~ui::wf_disabled;
 	}
 
-	void editor_modal_component_add_t::init_content(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	void editor_modal_component_add_t::init_content(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data)
 	{
 		static_cast<editor_modal_component_add_t*>(user_data)->init(ui, parent);
 	}
@@ -516,7 +516,7 @@ namespace sfg
 		modal._refresh_pending = true;
 	}
 
-	void editor_modal_component_add_t::on_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_modal_component_add_t::on_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_modal_component_add_t& modal = *static_cast<editor_modal_component_add_t*>(user_data);
 

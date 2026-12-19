@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/io/file_system.hpp"
 #include "core/io/log.hpp"
 #include "core/data/string_util.hpp"
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 
@@ -40,7 +41,7 @@ namespace sfg
 {
 	bool file_system_t::delete_file(const char* path)
 	{
-		return remove(path);
+		return std::remove(path) == 0;
 	}
 
 	bool file_system_t::create_directory(const char* path)
@@ -82,17 +83,16 @@ namespace sfg
 
 	bool file_system_t::delete_directory(const char* path)
 	{
-		try
+		std::error_code		 error	 = {};
+		const std::uintmax_t removed = std::filesystem::remove_all(path, error);
+
+		if (error)
 		{
-			bool success = std::filesystem::remove_all(path);
-		}
-		catch (const std::exception& err)
-		{
-			SFG_ERR("could not delete directory: {0}, {1}", path, err.what());
+			SFG_ERR("could not delete directory: {0}, {1}", path, error.message());
 			return false;
 		}
 
-		return true;
+		return removed > 0;
 	}
 
 	bool file_system_t::is_directory(const char* path)
@@ -130,11 +130,31 @@ namespace sfg
 
 	string_t file_system_t::get_last_modified_date(const char* path)
 	{
-		std::filesystem::file_time_type ftime  = std::filesystem::last_write_time(path);
-		auto							sctp   = std::chrono::time_point_cast<std::chrono::system_clock::duration>(ftime - decltype(ftime)::clock::now() + std::chrono::system_clock::now());
-		std::time_t						cftime = std::chrono::system_clock::to_time_t(sctp);
-		const string_t					str	   = std::asctime(std::localtime(&cftime));
-		return str;
+		std::error_code						  error = {};
+		const std::filesystem::file_time_type ftime = std::filesystem::last_write_time(path, error);
+
+		if (error)
+			return "";
+
+		const auto		  sctp		 = std::chrono::time_point_cast<std::chrono::system_clock::duration>(ftime - decltype(ftime)::clock::now() + std::chrono::system_clock::now());
+		const std::time_t cftime	 = std::chrono::system_clock::to_time_t(sctp);
+		std::tm			  local_time = {};
+
+#ifdef SFG_PLATFORM_WINDOWS
+		if (localtime_s(&local_time, &cftime) != 0)
+			return "";
+#else
+		if (localtime_r(&cftime, &local_time) == nullptr)
+			return "";
+#endif
+
+		char		 buffer[32] = {};
+		const size_t written	= std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", &local_time);
+
+		if (written == 0)
+			return "";
+
+		return string_t(buffer, written);
 	}
 
 	u64 file_system_t::get_creation_ticks(const std::filesystem::path& path)
@@ -188,50 +208,48 @@ namespace sfg
 
 	string_t file_system_t::get_directory_of_file(const char* path)
 	{
-		string_t	 str	 = path;
-		const char*	 cstr	 = path;
-		unsigned int str_len = (unsigned int)str.length();
-		unsigned int end	 = str_len - 1;
+		if (path == nullptr || path[0] == '\0')
+			return "";
 
-		while (end != 0)
-		{
-			if (cstr[end] == '/')
-				break;
+		const string_t str		  = path;
+		const size_t   last_slash = str.find_last_of("/\\");
 
-			end--;
-		}
+		if (last_slash == string_t::npos)
+			return "";
 
-		if (end == 0)
-			return str;
-
-		else
-		{
-			unsigned int start = 0;
-			end				   = end + 1;
-			return str.substr(start, end - start).data();
-		}
+		return str.substr(0, last_slash + 1);
 	}
 
-	string_t file_system_t::remove_extensions_from_path(const string_t& fileName)
+	string_t file_system_t::remove_extensions_from_path(const string_t& filename)
 	{
-		const size_t last_index = fileName.find_last_of(".");
-		string_t	 path		= fileName.substr(0, last_index);
+		const size_t last_index = filename.find_last_of(".");
+		string_t	 path		= filename.substr(0, last_index);
 		fix_path(path);
 		return path;
 	}
 
-	string_t file_system_t::get_filename_and_extension_from_path(const string_t& fileName)
+	string_t file_system_t::get_filename_and_extension_from_path(const string_t& filename)
 	{
-		string_t path = fileName.substr(fileName.find_last_of("/\\") + 1);
-		return path;
+		const size_t last_slash = filename.find_last_of("/\\");
+
+		if (last_slash == string_t::npos)
+			return filename;
+
+		return filename.substr(last_slash + 1);
 	}
 
 	string_t file_system_t::get_file_extension(const string_t& file)
 	{
 		if (file.empty())
 			return "";
-		string_t path = file.substr(file.find_last_of(".") + 1);
-		return path;
+
+		const size_t dot   = file.find_last_of('.');
+		const size_t slash = file.find_last_of("/\\");
+
+		if (dot == string_t::npos || (slash != string_t::npos && dot < slash))
+			return "";
+
+		return file.substr(dot + 1);
 	}
 
 	string_t file_system_t::get_filename_from_path(const string_t& file)
@@ -261,25 +279,42 @@ namespace sfg
 		return std::string(a, b);
 	}
 
-	void file_system_t::read_file(const char* file_path, char*& out_data, size_t& out_size)
+	bool file_system_t::read_file(const char* file_path, vector_t<u8>& out_data)
 	{
-		std::ifstream file(file_path, std::ios::binary);
+		out_data.clear();
+
+		std::ifstream file(file_path, std::ios::binary | std::ios::ate);
+
 		if (!file)
 		{
-			SFG_ERR("Could not open file! {0}", file_path);
-			return;
+			SFG_ERR("could not open file {0}", file_path);
+			return false;
 		}
 
-		file.seekg(0, std::ios::end);
-		std::streampos length = file.tellg();
-		file.seekg(0, std::ios::beg);
-		out_size = length;
+		const std::streampos length = file.tellg();
 
-		if (out_size > 0)
+		if (length < 0)
 		{
-			out_data = new char[length];
-			file.read(out_data, length);
+			SFG_ERR("could not determine size of file {0}", file_path);
+			return false;
 		}
+
+		if (length == 0)
+			return true;
+
+		const size_t byte_count = static_cast<size_t>(length);
+		out_data.resize(byte_count);
+		file.seekg(0, std::ios::beg);
+		file.read(reinterpret_cast<char*>(out_data.data()), static_cast<std::streamsize>(byte_count));
+
+		if (!file || static_cast<size_t>(file.gcount()) != byte_count)
+		{
+			out_data.clear();
+			SFG_ERR("could not read full contents of file {0}", file_path);
+			return false;
+		}
+
+		return true;
 	}
 
 	void file_system_t::find_lines_with_keyword(const char* file, const char* keyword, vector_t<string_t>& out_lines)
@@ -403,7 +438,10 @@ namespace sfg
 				size_t inster_before_ext = final_path.length();
 				if (!is_dir)
 				{
-					final_path += "." + file_system_t::get_file_extension(path);
+					const string_t ext = file_system_t::get_file_extension(path);
+
+					if (!ext.empty())
+						final_path += "." + ext;
 				}
 
 				while (file_system_t::exists(final_path.c_str()))
@@ -473,71 +511,27 @@ namespace sfg
 		}
 	}
 
-	string_t file_system_t::get_system_time_str()
+	void file_system_t::copy_directory(const char* copy_dir, const char* target_parent_folder)
 	{
-		std::time_t		   now		 = std::time(nullptr);
-		std::tm*		   localTime = std::localtime(&now);
-		std::ostringstream oss;
-		oss << std::setw(2) << std::setfill('0') << localTime->tm_hour << ":" << std::setw(2) << std::setfill('0') << localTime->tm_min << ":" << std::setw(2) << std::setfill('0') << localTime->tm_sec;
-		return oss.str();
-	}
-
-	string_t file_system_t::get_system_time_tag_str(u32 count)
-	{
-		string_t out = "[";
-		out += get_system_time_str();
-		if (count > 1)
-			out += "x" + std::to_string(count);
-		out += "]";
-		return out;
-	}
-
-	void file_system_t::get_sys_time_ints(i32& hours, i32& minutes, i32& seconds)
-	{
-		std::time_t now		   = std::time(nullptr);
-		std::tm*	local_time = std::localtime(&now);
-		hours				   = local_time->tm_hour;
-		minutes				   = local_time->tm_min;
-		seconds				   = local_time->tm_sec;
-	}
-
-	string_t file_system_t::get_time_str_from_microseconds(i64 microseconds)
-	{
-		i64 total_seconds = microseconds / 1000000;
-
-		int hours	= (total_seconds / 3600) % 24;
-		int minutes = (total_seconds / 60) % 60;
-		int seconds = total_seconds % 60;
-
-		std::ostringstream oss;
-		oss << std::setw(2) << std::setfill('0') << hours << ":" << std::setw(2) << std::setfill('0') << minutes << ":" << std::setw(2) << std::setfill('0') << seconds;
-
-		return oss.str();
-	}
-
-	void file_system_t::copy_directory(const char* directory, const char* targetParentFolder)
-	{
-		namespace fs = std::filesystem;
-
 		try
 		{
-			std::filesystem::path source(directory);
-			if (!std::filesystem::exists(source))
-			{
-				throw std::runtime_error("Source directory does not exist or is not a directory.");
-			}
+			const std::filesystem::path source(copy_dir);
 
-			std::filesystem::path destination = std::filesystem::path(targetParentFolder) / source.filename();
+			if (!std::filesystem::exists(source))
+				throw std::runtime_error("Source directory does not exist or is not a directory.");
+
+			const std::filesystem::path destination = std::filesystem::path(target_parent_folder) / source.filename();
 
 			if (std::filesystem::exists(destination))
 				std::filesystem::remove_all(destination);
 
 			std::filesystem::create_directories(destination);
+
 			for (const auto& entry_t : std::filesystem::recursive_directory_iterator(source))
 			{
 				const auto& src_path	  = entry_t.path();
-				auto		relative_path = std::filesystem::relative(src_path, source);
-				auto		dest_path	  = destination / relative_path;
+				const auto	relative_path = std::filesystem::relative(src_path, source);
+				const auto	dest_path	  = destination / relative_path;
 
 				if (std::filesystem::is_directory(src_path))
 					std::filesystem::create_directory(dest_path);
@@ -594,38 +588,37 @@ namespace sfg
 		return true;
 	}
 
-	void file_system_t::copy_file_to_directory(const char* file, const char* targetParentFolder)
+	void file_system_t::copy_file_to_directory(const char* file, const char* target_parent_folder)
 	{
 		try
 		{
-			std::filesystem::path src_file = file;
-			std::filesystem::path dest_dir = targetParentFolder;
+			const std::filesystem::path src_file = file;
+			const std::filesystem::path dest_dir = target_parent_folder;
 
 			if (!std::filesystem::exists(src_file) || !std::filesystem::is_regular_file(src_file))
 			{
-				SFG_ERR("source file does not exist or is not a valid file. {0} {1}", file, targetParentFolder);
+				SFG_ERR("source file does not exist or is not a valid file. {0} {1}", file, target_parent_folder);
 				return;
 			}
 
 			if (!std::filesystem::exists(dest_dir))
 			{
-				SFG_ERR("target directory does not exist. {0} {1}", file, targetParentFolder);
+				SFG_ERR("target directory does not exist. {0} {1}", file, target_parent_folder);
 				return;
 			}
 
 			if (!std::filesystem::is_directory(dest_dir))
 			{
-				SFG_ERR("target path is not a directory. {0} {1}", file, targetParentFolder);
+				SFG_ERR("target path is not a directory. {0} {1}", file, target_parent_folder);
 				return;
 			}
 
-			std::filesystem::path destinationFile = dest_dir / src_file.filename();
-
-			std::filesystem::copy_file(src_file, destinationFile, std::filesystem::copy_options::overwrite_existing);
+			const std::filesystem::path destination_file = dest_dir / src_file.filename();
+			std::filesystem::copy_file(src_file, destination_file, std::filesystem::copy_options::overwrite_existing);
 		}
 		catch (const std::filesystem::filesystem_error& e)
 		{
-			SFG_ERR("Filesystem error : {0} { 1 }", file, targetParentFolder);
+			SFG_ERR("filesystem error copying {0} to {1}: {2}", file, target_parent_folder, e.what());
 		}
 	}
 

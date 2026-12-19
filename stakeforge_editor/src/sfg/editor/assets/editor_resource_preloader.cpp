@@ -128,7 +128,7 @@ namespace sfg
 					return false;
 				}
 
-				return texture_cooker::cook_from_file(cfg, full_path, out_header, stream);
+				return texture_cooker_t::cook_from_file(cfg, full_path, out_header, stream);
 			}
 
 			if (schema == "sfg.schema.shader")
@@ -144,7 +144,7 @@ namespace sfg
 
 				shader_data_definition_t definition = {};
 
-				return shader_cooker::cook_from_file(cfg, full_path, out_header, stream, definition);
+				return shader_cooker_t::cook_from_file(cfg, full_path, out_header, stream, definition);
 			}
 
 			if (schema == "sfg.schema.audio")
@@ -158,7 +158,7 @@ namespace sfg
 					return false;
 				}
 
-				return audio_cooker::cook_from_file(cfg, full_path, out_header, stream);
+				return audio_cooker_t::cook_from_file(cfg, full_path, out_header, stream);
 			}
 
 			if (schema == "sfg.schema.font")
@@ -172,7 +172,7 @@ namespace sfg
 					return false;
 				}
 
-				return font_cooker::cook_from_file(cfg, full_path, out_header, stream);
+				return font_cooker_t::cook_from_file(cfg, full_path, out_header, stream);
 			}
 
 			if (schema == "sfg.schema.material")
@@ -181,7 +181,7 @@ namespace sfg
 
 				config.get_to(def);
 
-				return material_cooker::cook_from_def(def, out_header, stream);
+				return material_cooker_t::cook_from_def(def, out_header, stream);
 			}
 
 			if (schema == "sfg.schema.animation")
@@ -195,7 +195,7 @@ namespace sfg
 					return false;
 				}
 
-				return animation_cooker::cook_from_def(def, out_header, stream);
+				return animation_cooker_t::cook_from_def(def, out_header, stream);
 			}
 
 			if (schema == "sfg.schema.texture_sampler")
@@ -209,7 +209,7 @@ namespace sfg
 					return false;
 				}
 
-				return texture_sampler_cooker::cook_from_desc(desc, out_header, stream);
+				return texture_sampler_cooker_t::cook_from_desc(desc, out_header, stream);
 			}
 
 			if (schema == "sfg.schema.curve")
@@ -223,7 +223,7 @@ namespace sfg
 					return false;
 				}
 
-				return curve_cooker::cook_from_def(def, out_header, stream);
+				return curve_cooker_t::cook_from_def(def, out_header, stream);
 			}
 
 			if (schema == "sfg.schema.ragdoll")
@@ -236,7 +236,7 @@ namespace sfg
 					return false;
 				}
 
-				return ragdoll_cooker::cook_from_def(def, out_header, stream);
+				return ragdoll_cooker_t::cook_from_def(def, out_header, stream);
 			}
 
 			if (schema == "sfg.schema.cubemap")
@@ -250,7 +250,7 @@ namespace sfg
 					return false;
 				}
 
-				return cubemap_cooker::cook_from_file(cfg, full_path, out_header, stream);
+				return cubemap_cooker_t::cook_from_file(cfg, full_path, out_header, stream);
 			}
 
 			if (schema == "sfg.schema.prefab")
@@ -369,7 +369,7 @@ namespace sfg
 
 				entry.config.get_to(def);
 
-				if (!material_cooker::collect_source_tick(def, expected.fingerprint))
+				if (!material_cooker_t::collect_source_tick(def, expected.fingerprint))
 				{
 					SFG_ERR("failed to collect material source tick for {0}", entry.path.c_str());
 					return false;

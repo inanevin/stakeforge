@@ -31,10 +31,10 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	/// <summary>Hard upper bound on per-frame shadow views supported by <see cref="stock_world_renderer_shadow_context_t"/>.</summary>
-	static constexpr u32 STOCK_WORLD_RENDERER_SHADOW_VIEW_CAPACITY = 64;
+	static inline constexpr u32 STOCK_WORLD_RENDERER_SHADOW_VIEW_CAPACITY = 64;
 
 	/// <summary>Maximum number of concurrent shadow-map texture allocations managed by <see cref="stock_world_renderer_shadow_context_t"/>.</summary>
-	static constexpr u32 STOCK_WORLD_RENDERER_SHADOW_ALLOCATION_CAPACITY = 32;
+	static inline constexpr u32 STOCK_WORLD_RENDERER_SHADOW_ALLOCATION_CAPACITY = 32;
 
 	/// <summary>
 	/// Initialization settings for <see cref="stock_world_renderer_shadow_context_t"/>.

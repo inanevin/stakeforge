@@ -104,7 +104,7 @@ namespace sfg
 		}
 	}
 
-	bool animation_cooker::serialize_def_blob(const animation_def_t& def, ostream_t& stream)
+	bool animation_cooker_t::serialize_def_blob(const animation_def_t& def, ostream_t& stream)
 	{
 		stream << static_cast<u32>(ANIMATION_DEF_BLOB_MAGIC);
 		stream << static_cast<u32>(BLOB_WIRE_VERSION);
@@ -118,7 +118,7 @@ namespace sfg
 		return true;
 	}
 
-	bool animation_cooker::deserialize_def_blob(istream_t& stream, animation_def_t& out)
+	bool animation_cooker_t::deserialize_def_blob(istream_t& stream, animation_def_t& out)
 	{
 		u32 magic	= 0;
 		u32 version = 0;
@@ -131,7 +131,7 @@ namespace sfg
 		return reflection_registry_t::get().type_from_stream(type_id_t<animation_def_t>::value, &out, nullptr, stream);
 	}
 
-	bool animation_cooker::serialize_raw_blob(const animation_def_t& def, ostream_t& stream)
+	bool animation_cooker_t::serialize_raw_blob(const animation_def_t& def, ostream_t& stream)
 	{
 		stream << static_cast<u32>(ANIMATION_RAW_BLOB_MAGIC);
 		stream << static_cast<u32>(RAW_BLOB_WIRE_VERSION);
@@ -144,7 +144,7 @@ namespace sfg
 		return true;
 	}
 
-	bool animation_cooker::deserialize_raw_blob(istream_t& stream, animation_def_t& out)
+	bool animation_cooker_t::deserialize_raw_blob(istream_t& stream, animation_def_t& out)
 	{
 		if (stream.get_size() - stream.tellg() < sizeof(u32) * 2 + sizeof(f32))
 			return false;
@@ -197,7 +197,7 @@ namespace sfg
 		});
 	}
 
-	bool animation_cooker::cook_from_file(const char* full_path, resource_header_t& out_header, ostream_t& stream)
+	bool animation_cooker_t::cook_from_file(const char* full_path, resource_header_t& out_header, ostream_t& stream)
 	{
 		istream_t animation_def_stream = serializer_t::load_from_file_compressed(full_path);
 
@@ -218,7 +218,7 @@ namespace sfg
 		return cook_from_def(def, out_header, stream);
 	}
 
-	bool animation_cooker::cook_from_def(const animation_def_t& def, resource_header_t& out_header, ostream_t& stream)
+	bool animation_cooker_t::cook_from_def(const animation_def_t& def, resource_header_t& out_header, ostream_t& stream)
 	{
 		if (def.position_channels.empty() && def.rotation_channels.empty() && def.scale_channels.empty() && def.event_count == 0)
 		{

@@ -32,7 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
-	class ui_context;
+	class ui_context_t;
 	enum class axis_mode_e : u8;
 	enum class flow_e : u8;
 	enum class mouse_button_e : u8;
@@ -71,7 +71,7 @@ namespace sfg
 		// lifetime
 		// -----------------------------------------------------------------------------
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_color_wheel_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_color_wheel_config_t& config);
 		void uninit();
 
 		// -----------------------------------------------------------------------------
@@ -125,7 +125,7 @@ namespace sfg
 		editor_input_field_t		_inputs[ROW_COUNT]							  = {};
 		editor_color_wheel_config_t _config										  = {};
 		vector_t<color_t*>			_fields										  = {};
-		ui::ui_context*				_ui											  = nullptr;
+		ui::ui_context_t*			_ui											  = nullptr;
 		color_t						_display_color								  = {};
 		color_t						_top_right_base_colors[TOP_RIGHT_FRAME_COUNT] = {};
 		ui::widget_id_t				_root										  = NULL_WIDGET;

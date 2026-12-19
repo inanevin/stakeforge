@@ -38,9 +38,11 @@ namespace sfg
 	/// <summary>
 	/// Binary and JSON serialization, deserialization, and prefab instantiation helpers for <see cref="world_t"/> and entity hierarchies.
 	/// </summary>
-	class SFG_API world_cooker_t
+	class SFG_API world_cooker_t final
 	{
 	public:
+		world_cooker_t() = delete;
+
 		/// <summary>Binary wire format version written and expected by world and entity streams.</summary>
 		static constexpr u32 WIRE_VERSION = 8;
 

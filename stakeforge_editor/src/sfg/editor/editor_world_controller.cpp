@@ -276,7 +276,7 @@ namespace sfg
 		if (!rendered)
 			return false;
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		backend.queue_signal(queue, &signal, &signal_value, 1);
 
@@ -423,7 +423,7 @@ namespace sfg
 
 		if (_pending_discard_action.active)
 		{
-			process::bring_to_front(editor_surface_controller_t::get().get_main_surface().runtime->window_handle);
+			process_t::bring_to_front(editor_surface_controller_t::get().get_main_surface().runtime->window_handle);
 			return false;
 		}
 
@@ -449,7 +449,7 @@ namespace sfg
 
 		if (_pending_discard_action.active)
 		{
-			process::bring_to_front(editor_surface_controller_t::get().get_main_surface().runtime->window_handle);
+			process_t::bring_to_front(editor_surface_controller_t::get().get_main_surface().runtime->window_handle);
 			return false;
 		}
 
@@ -480,7 +480,7 @@ namespace sfg
 		};
 
 		editor_surface_t& main_surface = editor_surface_controller_t::get().get_main_surface();
-		process::bring_to_front(main_surface.runtime->window_handle);
+		process_t::bring_to_front(main_surface.runtime->window_handle);
 		main_surface.modal_controller->request_modal("Save World", message, buttons, static_cast<u16>(sizeof(buttons) / sizeof(buttons[0])), editor_modal_severity_e::warning);
 		return false;
 	}
@@ -608,7 +608,7 @@ namespace sfg
 			}
 			else
 			{
-				string_t asset_path = process::save_file("Save World", "sfg_asset");
+				string_t asset_path = process_t::save_file("Save World", "sfg_asset");
 
 				if (asset_path.empty())
 				{

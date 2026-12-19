@@ -200,8 +200,8 @@ namespace sfg
 			u8						   flags = 0;
 			stream >> att.format;
 			stream >> att.blend_attachment.blend_enabled;
-			stream >> att.blend_attachment.src_alpha_blend_factor;
-			stream >> att.blend_attachment.dst_alpha_blend_factor;
+			stream >> att.blend_attachment.src_color_blend_factor;
+			stream >> att.blend_attachment.dst_color_blend_factor;
 			stream >> att.blend_attachment.color_blend_op;
 			stream >> att.blend_attachment.src_alpha_blend_factor;
 			stream >> att.blend_attachment.dst_alpha_blend_factor;
@@ -337,7 +337,7 @@ namespace sfg
 	void pso_variant_t::serialize(ostream_t& stream) const
 	{
 		stream << desc;
-		stream << compile_variant_t;
+		stream << compile_variant;
 		stream << variant_flags.value();
 	}
 
@@ -345,7 +345,7 @@ namespace sfg
 	{
 		u32 flags_val = 0;
 		stream >> desc;
-		stream >> compile_variant_t;
+		stream >> compile_variant;
 		stream >> flags_val;
 		variant_flags = flags_val;
 	}
@@ -417,7 +417,7 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name		  = "cull_mode",
+			.name		  = "cull_mode_e",
 			.display_name = "Cull Mode",
 			.fields =
 				{
@@ -425,9 +425,9 @@ namespace sfg
 					{.name = "front", .display_name = "Front"},
 					{.name = "back", .display_name = "Back"},
 				},
-			.type_id   = type_id_t<cull_mode>::value,
-			.size	   = sizeof(cull_mode),
-			.alignment = alignof(cull_mode),
+			.type_id   = type_id_t<cull_mode_e>::value,
+			.size	   = sizeof(cull_mode_e),
+			.alignment = alignof(cull_mode_e),
 			.flags	   = reflected_type_flag_enum,
 		});
 	}
@@ -437,16 +437,16 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name		  = "fill_mode",
+			.name		  = "fill_mode_e",
 			.display_name = "Fill Mode",
 			.fields =
 				{
 					{.name = "solid", .display_name = "Solid"},
 					{.name = "wireframe", .display_name = "Wireframe"},
 				},
-			.type_id   = type_id_t<fill_mode>::value,
-			.size	   = sizeof(fill_mode),
-			.alignment = alignof(fill_mode),
+			.type_id   = type_id_t<fill_mode_e>::value,
+			.size	   = sizeof(fill_mode_e),
+			.alignment = alignof(fill_mode_e),
 			.flags	   = reflected_type_flag_enum,
 		});
 	}
@@ -456,16 +456,16 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name		  = "front_face",
+			.name		  = "front_face_e",
 			.display_name = "Front Face",
 			.fields =
 				{
 					{.name = "ccw", .display_name = "Counter Clockwise"},
 					{.name = "cw", .display_name = "Clockwise"},
 				},
-			.type_id   = type_id_t<front_face>::value,
-			.size	   = sizeof(front_face),
-			.alignment = alignof(front_face),
+			.type_id   = type_id_t<front_face_e>::value,
+			.size	   = sizeof(front_face_e),
+			.alignment = alignof(front_face_e),
 			.flags	   = reflected_type_flag_enum,
 		});
 	}
@@ -475,7 +475,7 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name		  = "blend_factor",
+			.name		  = "blend_factor_e",
 			.display_name = "Blend Factor",
 			.fields =
 				{
@@ -490,9 +490,9 @@ namespace sfg
 					{.name = "dst_alpha", .display_name = "Dst Alpha"},
 					{.name = "one_minus_dst_alpha", .display_name = "One Minus Dst Alpha"},
 				},
-			.type_id   = type_id_t<blend_factor>::value,
-			.size	   = sizeof(blend_factor),
-			.alignment = alignof(blend_factor),
+			.type_id   = type_id_t<blend_factor_e>::value,
+			.size	   = sizeof(blend_factor_e),
+			.alignment = alignof(blend_factor_e),
 			.flags	   = reflected_type_flag_enum,
 		});
 	}
@@ -502,7 +502,7 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name		  = "blend_op",
+			.name		  = "blend_op_e",
 			.display_name = "Blend Op",
 			.fields =
 				{
@@ -512,9 +512,9 @@ namespace sfg
 					{.name = "min", .display_name = "Min"},
 					{.name = "max", .display_name = "Max"},
 				},
-			.type_id   = type_id_t<blend_op>::value,
-			.size	   = sizeof(blend_op),
-			.alignment = alignof(blend_op),
+			.type_id   = type_id_t<blend_op_e>::value,
+			.size	   = sizeof(blend_op_e),
+			.alignment = alignof(blend_op_e),
 			.flags	   = reflected_type_flag_enum,
 		});
 	}
@@ -524,7 +524,7 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name		  = "stencil_op",
+			.name		  = "stencil_op_e",
 			.display_name = "Stencil Op",
 			.fields =
 				{
@@ -537,9 +537,9 @@ namespace sfg
 					{.name = "increment_wrap", .display_name = "Increment Wrap"},
 					{.name = "decrement_wrap", .display_name = "Decrement Wrap"},
 				},
-			.type_id   = type_id_t<stencil_op>::value,
-			.size	   = sizeof(stencil_op),
-			.alignment = alignof(stencil_op),
+			.type_id   = type_id_t<stencil_op_e>::value,
+			.size	   = sizeof(stencil_op_e),
+			.alignment = alignof(stencil_op_e),
 			.flags	   = reflected_type_flag_enum,
 		});
 	}
@@ -549,7 +549,7 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name		  = "compare_op",
+			.name		  = "compare_op_e",
 			.display_name = "Compare Op",
 			.fields =
 				{
@@ -562,9 +562,9 @@ namespace sfg
 					{.name = "gequal", .display_name = "Greater Equal"},
 					{.name = "always", .display_name = "Always"},
 				},
-			.type_id   = type_id_t<compare_op>::value,
-			.size	   = sizeof(compare_op),
-			.alignment = alignof(compare_op),
+			.type_id   = type_id_t<compare_op_e>::value,
+			.size	   = sizeof(compare_op_e),
+			.alignment = alignof(compare_op_e),
 			.flags	   = reflected_type_flag_enum,
 		});
 	}
@@ -574,7 +574,7 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name		  = "store_op",
+			.name		  = "store_op_e",
 			.display_name = "Store Op",
 			.fields =
 				{
@@ -582,9 +582,9 @@ namespace sfg
 					{.name = "dont_care", .display_name = "Dont Care"},
 					{.name = "none", .display_name = "None"},
 				},
-			.type_id   = type_id_t<store_op>::value,
-			.size	   = sizeof(store_op),
-			.alignment = alignof(store_op),
+			.type_id   = type_id_t<store_op_e>::value,
+			.size	   = sizeof(store_op_e),
+			.alignment = alignof(store_op_e),
 			.flags	   = reflected_type_flag_enum,
 		});
 	}
@@ -594,7 +594,7 @@ namespace sfg
 		reflection_registry_t& registry = reflection_registry_t::get();
 
 		registry.register_type({
-			.name		  = "load_op",
+			.name		  = "load_op_e",
 			.display_name = "Load Op",
 			.fields =
 				{
@@ -603,9 +603,9 @@ namespace sfg
 					{.name = "dont_care", .display_name = "Dont Care"},
 					{.name = "none", .display_name = "None"},
 				},
-			.type_id   = type_id_t<load_op>::value,
-			.size	   = sizeof(load_op),
-			.alignment = alignof(load_op),
+			.type_id   = type_id_t<load_op_e>::value,
+			.size	   = sizeof(load_op_e),
+			.alignment = alignof(load_op_e),
 			.flags	   = reflected_type_flag_enum,
 		});
 	}
@@ -622,33 +622,33 @@ namespace sfg
 					{
 						.name		  = "fail_op",
 						.display_name = "Fail Op",
-						.sub_type_id  = type_id_t<stencil_op>::value,
+						.sub_type_id  = type_id_t<stencil_op_e>::value,
 						.offset		  = offsetof(stencil_state_t, fail_op),
-						.size		  = sizeof(stencil_op),
+						.size		  = sizeof(stencil_op_e),
 						.type		  = reflected_value_type_e::u8,
 					},
 					{
 						.name		  = "pass_op",
 						.display_name = "Pass Op",
-						.sub_type_id  = type_id_t<stencil_op>::value,
+						.sub_type_id  = type_id_t<stencil_op_e>::value,
 						.offset		  = offsetof(stencil_state_t, pass_op),
-						.size		  = sizeof(stencil_op),
+						.size		  = sizeof(stencil_op_e),
 						.type		  = reflected_value_type_e::u8,
 					},
 					{
 						.name		  = "depth_fail_op",
 						.display_name = "Depth Fail Op",
-						.sub_type_id  = type_id_t<stencil_op>::value,
+						.sub_type_id  = type_id_t<stencil_op_e>::value,
 						.offset		  = offsetof(stencil_state_t, depth_fail_op),
-						.size		  = sizeof(stencil_op),
+						.size		  = sizeof(stencil_op_e),
 						.type		  = reflected_value_type_e::u8,
 					},
 					{
 						.name		  = "compare_op",
 						.display_name = "Compare Op",
-						.sub_type_id  = type_id_t<compare_op>::value,
+						.sub_type_id  = type_id_t<compare_op_e>::value,
 						.offset		  = offsetof(stencil_state_t, compare_op),
-						.size		  = sizeof(compare_op),
+						.size		  = sizeof(compare_op_e),
 						.type		  = reflected_value_type_e::u8,
 					},
 				},

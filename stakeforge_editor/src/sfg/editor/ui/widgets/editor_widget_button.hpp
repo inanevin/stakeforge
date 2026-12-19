@@ -28,7 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg::ui
 {
-	class ui_context;
+	class ui_context_t;
 }
 
 namespace sfg
@@ -57,7 +57,7 @@ namespace sfg
 		editor_widget_button_t(const editor_widget_button_t&)			 = delete;
 		editor_widget_button_t& operator=(const editor_widget_button_t&) = delete;
 
-		void init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_button_config_t& config);
+		void init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_button_config_t& config);
 		void uninit();
 		void set_text(const char* text, const vec4f_t& color = vec4f_t::zero);
 		void set_style(editor_widget_button_style_e style);
@@ -69,7 +69,7 @@ namespace sfg
 
 	private:
 		editor_widget_button_config_t _config = {};
-		ui::ui_context*				  _ui	  = nullptr;
+		ui::ui_context_t*			  _ui	  = nullptr;
 		ui::widget_id_t				  _root	  = NULL_WIDGET;
 		ui::widget_id_t				  _label  = NULL_WIDGET;
 	};

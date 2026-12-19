@@ -39,7 +39,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	/// <summary>Maximum null-terminated byte length for an authored widget node name.</summary>
-	static constexpr u32 WIDGET_NODE_NAME_CAPACITY = 128;
+	static inline constexpr u32 WIDGET_NODE_NAME_CAPACITY = 128;
 
 	/// <summary>
 	/// Semantic UI control template type for an authored widget tree node.

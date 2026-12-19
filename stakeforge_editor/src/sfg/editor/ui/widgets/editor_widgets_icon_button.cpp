@@ -28,7 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	void editor_icon_button_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_icon_button_config_t& config)
+	void editor_icon_button_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_icon_button_config_t& config)
 	{
 		const editor_theme_t& theme = editor_theme_t::get();
 
@@ -80,7 +80,7 @@ namespace sfg
 		_icon = ui.allocate_widget();
 		ui.set_widget_debug_name(_icon, "icon_button_icon");
 		tree.attach(_root, _icon);
-		tree.draw_order(_icon) = tree.draw_order_const(_root) + 1;
+		tree.draw_order(_icon) = tree.draw_order(_root) + 1;
 
 		ui::layout_in_t& icon_in = tree.in(_icon);
 		icon_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;

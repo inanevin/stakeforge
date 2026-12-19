@@ -21,7 +21,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 #pragma once
 
-#include "core/common/sfg_exports.hpp"
+#ifndef SFG_CORE_BUILDING
+#error "physics_world_util.hpp is internal to stakeforge_core and must not be included externally"
+#endif
 
 #include "core/math/quat.hpp"
 #include "core/math/vec3f.hpp"
@@ -59,7 +61,7 @@ namespace sfg
 	struct component_vehicle_constraint_t;
 
 	/// <summary>[Engine Internal] Jolt shape builders, constraint builders, and math/layer conversion helpers used internally by <see cref="physics_world_t"/>.</summary>
-	class SFG_API physics_world_util_t final
+	class physics_world_util_t final
 	{
 	public:
 		physics_world_util_t() = delete;

@@ -141,7 +141,7 @@ namespace sfg
 		}
 	}
 
-	void editor_widget_project_creator_t::init(ui::ui_context& ui, ui::widget_id_t parent, const editor_widget_project_creator_config_t& config)
+	void editor_widget_project_creator_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_project_creator_config_t& config)
 	{
 		_ui				   = &ui;
 		_creator_config	   = config;
@@ -161,7 +161,7 @@ namespace sfg
 		_root = ui.allocate_widget();
 		ui.set_widget_debug_name(_root, "project_creator");
 		tree.attach(parent, _root);
-		tree.draw_order(_root) = tree.draw_order_const(parent) + 1;
+		tree.draw_order(_root) = tree.draw_order(parent) + 1;
 
 		ui::layout_in_t& root_in = tree.in(_root);
 		root_in.flow			 = ui::flow_e::column;
@@ -242,7 +242,7 @@ namespace sfg
 		const ui::widget_id_t wordmark = ui.allocate_widget();
 		ui.set_widget_debug_name(wordmark, "project_creator_wordmark");
 		tree.attach(title_group, wordmark);
-		tree.draw_order(wordmark) = tree.draw_order_const(_header_bar) + 1;
+		tree.draw_order(wordmark) = tree.draw_order(_header_bar) + 1;
 		ui.set_widget_text(wordmark, "stakeforge");
 
 		const ui::ui_render_state_t wordmark_state{.pipeline = theme.shader_glitch_text};
@@ -251,7 +251,7 @@ namespace sfg
 		const ui::widget_id_t version_label = ui.allocate_widget();
 		ui.set_widget_debug_name(version_label, "project_creator_version");
 		tree.attach(title_group, version_label);
-		tree.draw_order(version_label) = tree.draw_order_const(_header_bar) + 1;
+		tree.draw_order(version_label) = tree.draw_order(_header_bar) + 1;
 		ui.set_widget_text(version_label, SFG_PROJECT_CREATOR_VERSION_TEXT);
 
 		paint.set_text(version_label,
@@ -262,7 +262,7 @@ namespace sfg
 		const ui::widget_id_t strikes = ui.allocate_widget();
 		ui.set_widget_debug_name(strikes, "project_creator_strikes");
 		tree.attach(_header_bar, strikes);
-		tree.draw_order(strikes) = tree.draw_order_const(_header_bar) + 1;
+		tree.draw_order(strikes) = tree.draw_order(_header_bar) + 1;
 
 		ui::layout_in_t& strikes_in = tree.in(strikes);
 		strikes_in.size_mode_x		= ui::axis_mode_e::fixed;
@@ -369,7 +369,7 @@ namespace sfg
 		_recent_list = ui.allocate_widget();
 		ui.set_widget_debug_name(_recent_list, "project_creator_recent_list");
 		tree.attach(_recent_scroll_area, _recent_list);
-		tree.draw_order(_recent_list) = tree.draw_order_const(_recent_scroll_area) + 1;
+		tree.draw_order(_recent_list) = tree.draw_order(_recent_scroll_area) + 1;
 
 		ui::layout_in_t& recent_list_in = tree.in(_recent_list);
 		recent_list_in.size_mode_x		= ui::axis_mode_e::parent_relative;
@@ -381,7 +381,7 @@ namespace sfg
 		_recent_empty_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_recent_empty_label, "project_creator_recent_empty");
 		tree.attach(_recent_scroll_area, _recent_empty_label);
-		tree.draw_order(_recent_empty_label) = tree.draw_order_const(_recent_scroll_area) + 1;
+		tree.draw_order(_recent_empty_label) = tree.draw_order(_recent_scroll_area) + 1;
 
 		ui::layout_in_t& empty_in = tree.in(_recent_empty_label);
 		empty_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
@@ -414,7 +414,7 @@ namespace sfg
 		_recent_footer_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_recent_footer_label, "project_creator_recent_footer_label");
 		tree.attach(_recent_footer, _recent_footer_label);
-		tree.draw_order(_recent_footer_label) = tree.draw_order_const(_recent_footer) + 1;
+		tree.draw_order(_recent_footer_label) = tree.draw_order(_recent_footer) + 1;
 
 		ui::layout_in_t& recent_footer_lbl_in = tree.in(_recent_footer_label);
 		recent_footer_lbl_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
@@ -474,7 +474,7 @@ namespace sfg
 		_create_content = ui.allocate_widget();
 		ui.set_widget_debug_name(_create_content, "project_creator_create_content");
 		tree.attach(_create_scroll_area, _create_content);
-		tree.draw_order(_create_content) = tree.draw_order_const(_create_scroll_area) + 1;
+		tree.draw_order(_create_content) = tree.draw_order(_create_scroll_area) + 1;
 
 		ui::layout_in_t& create_content_in = tree.in(_create_content);
 		create_content_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
@@ -546,7 +546,7 @@ namespace sfg
 		const ui::widget_id_t subfolder_hint = ui.allocate_widget();
 		ui.set_widget_debug_name(subfolder_hint, "project_creator_subfolder_hint");
 		tree.attach(subfolder_row.right, subfolder_hint);
-		tree.draw_order(subfolder_hint) = tree.draw_order_const(subfolder_row.right) + 1;
+		tree.draw_order(subfolder_hint) = tree.draw_order(subfolder_row.right) + 1;
 
 		ui::layout_in_t& hint_in = tree.in(subfolder_hint);
 		hint_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
@@ -601,7 +601,7 @@ namespace sfg
 		_output_path_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_output_path_label, "project_creator_output_path");
 		tree.attach(_output_strip, _output_path_label);
-		tree.draw_order(_output_path_label) = tree.draw_order_const(_output_strip) + 1;
+		tree.draw_order(_output_path_label) = tree.draw_order(_output_strip) + 1;
 
 		ui::layout_in_t& output_lbl_in = tree.in(_output_path_label);
 		output_lbl_in.pos_mode_y	   = ui::pos_mode_e::relative_in_parent;
@@ -656,7 +656,7 @@ namespace sfg
 				card_in.child_margins	 = {10.0f, 10.0f, 10.0f, 10.0f};
 				ui.get_input().set_listener(card.root, {.on_click = on_pack_card_clicked, .user_data = &card});
 
-				const u32 card_order = tree.draw_order_const(card.root);
+				const u32 card_order = tree.draw_order(card.root);
 
 				card.icon_box = ui.allocate_widget();
 				ui.set_widget_debug_name(card.icon_box, "project_creator_pack_icon_box");
@@ -762,7 +762,7 @@ namespace sfg
 		_create_error_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_create_error_label, "project_creator_create_error");
 		tree.attach(_create_footer, _create_error_label);
-		tree.draw_order(_create_error_label) = tree.draw_order_const(_create_footer) + 1;
+		tree.draw_order(_create_error_label) = tree.draw_order(_create_footer) + 1;
 
 		ui::layout_in_t& create_err_in = tree.in(_create_error_label);
 		create_err_in.pos_mode_y	   = ui::pos_mode_e::relative_in_parent;
@@ -925,7 +925,7 @@ namespace sfg
 	{
 		clear_recent_rows();
 
-		ui::ui_context&							 ui		 = *_ui;
+		ui::ui_context_t&						 ui		 = *_ui;
 		ui::layout_tree_t&						 tree	 = ui.get_tree();
 		ui::paint_layer_t&						 paint	 = ui.get_paint();
 		const editor_theme_t&					 theme	 = editor_theme_t::get();
@@ -962,7 +962,7 @@ namespace sfg
 			ui.set_widget_debug_name(row.root, "project_creator_recent_row");
 			tree.attach(_recent_list, row.root);
 
-			const u32 row_order = tree.draw_order_const(row.root);
+			const u32 row_order = tree.draw_order(row.root);
 
 			ui::layout_in_t& row_in = tree.in(row.root);
 			row_in.flags			= ui::wf_visible | ui::wf_input | ui::wf_focusable;
@@ -1221,7 +1221,7 @@ namespace sfg
 
 	void editor_widget_project_creator_t::refresh_recent_selection()
 	{
-		ui::ui_context&		  ui		 = *_ui;
+		ui::ui_context_t&	  ui		 = *_ui;
 		ui::paint_layer_t&	  paint		 = ui.get_paint();
 		const editor_theme_t& theme		 = editor_theme_t::get();
 		bool				  can_launch = false;
@@ -1514,7 +1514,7 @@ namespace sfg
 		notify_project_selected(path.c_str());
 	}
 
-	void editor_widget_project_creator_t::on_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_widget_project_creator_t::on_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_widget_project_creator_t& widget = *static_cast<editor_widget_project_creator_t*>(user_data);
 
@@ -1531,7 +1531,7 @@ namespace sfg
 			return;
 
 		editor_widget_project_creator_t& widget	  = *static_cast<editor_widget_project_creator_t*>(user_data);
-		const string_t					 selected = process::select_file("Open Stakeforge Project", "sfg_project");
+		const string_t					 selected = process_t::select_file("Open Stakeforge Project", "sfg_project");
 
 		if (!selected.empty())
 			widget.try_load_path(selected.c_str());
@@ -1587,7 +1587,7 @@ namespace sfg
 			return;
 
 		editor_widget_project_creator_t& widget	  = *static_cast<editor_widget_project_creator_t*>(user_data);
-		string_t						 selected = process::select_folder("Select Project Location");
+		string_t						 selected = process_t::select_folder("Select Project Location");
 
 		if (selected.empty())
 			return;
@@ -1638,7 +1638,7 @@ namespace sfg
 		const string_t		dir = file_system_t::get_directory_of_file(row.path.c_str());
 
 		if (!dir.empty())
-			process::open_directory(dir.c_str());
+			process_t::open_directory(dir.c_str());
 	}
 
 	void editor_widget_project_creator_t::on_recent_remove_pressed(bool toggled, void* user_data)
@@ -1663,14 +1663,14 @@ namespace sfg
 
 	void editor_widget_project_creator_t::draw_header_strikes(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
 	{
-		const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
+		const ui::ui_context_t& ui	  = *static_cast<const ui::ui_context_t*>(user_data);
 		const editor_theme_t&	theme = editor_theme_t::get();
 		const ui::layout_out_t& out	  = ui.get_tree().out(id);
 
 		if (out.size.x <= 0.0f || out.size.y <= 0.0f)
 			return;
 
-		const u32					draw_order = ui.get_tree().draw_order_const(id);
+		const u32					draw_order = ui.get_tree().draw_order(id);
 		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 
 		ui::vg_convex_paint_t convex = {};
@@ -1692,14 +1692,14 @@ namespace sfg
 
 	void editor_widget_project_creator_t::draw_footer_bar(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
 	{
-		const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
+		const ui::ui_context_t& ui	  = *static_cast<const ui::ui_context_t*>(user_data);
 		const editor_theme_t&	theme = editor_theme_t::get();
 		const ui::layout_out_t& out	  = ui.get_tree().out(id);
 
 		if (out.size.x <= 0.0f || out.size.y <= 0.0f)
 			return;
 
-		const u32					draw_order = ui.get_tree().draw_order_const(id);
+		const u32					draw_order = ui.get_tree().draw_order(id);
 		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 
 		const ui::vg_rect_paint_t bg_rect{
@@ -1719,7 +1719,7 @@ namespace sfg
 
 	void editor_widget_project_creator_t::draw_output_strip(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
 	{
-		const ui::ui_context&	ui	  = *static_cast<const ui::ui_context*>(user_data);
+		const ui::ui_context_t& ui	  = *static_cast<const ui::ui_context_t*>(user_data);
 		const editor_theme_t&	theme = editor_theme_t::get();
 		const ui::layout_out_t& out	  = ui.get_tree().out(id);
 
@@ -1727,7 +1727,7 @@ namespace sfg
 			return;
 
 		const f32					scale	   = ui::get_valid_scale(ui.get_ui_scale());
-		const u32					draw_order = ui.get_tree().draw_order_const(id);
+		const u32					draw_order = ui.get_tree().draw_order(id);
 		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
 
 		const ui::vg_rect_paint_t bg_rect{

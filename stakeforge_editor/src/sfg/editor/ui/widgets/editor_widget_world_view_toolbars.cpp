@@ -58,7 +58,7 @@ namespace sfg
 		};
 	}
 
-	void editor_widget_world_view_toolbars_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_widget_world_view_toolbars_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		_ui = &ui;
 
@@ -106,7 +106,7 @@ namespace sfg
 		_left_group = ui.allocate_widget();
 		ui.set_widget_debug_name(_left_group, "world_view_toolbar_left_group");
 		tree.attach(_bar, _left_group);
-		tree.draw_order(_left_group) = tree.draw_order_const(_bar) + 1;
+		tree.draw_order(_left_group) = tree.draw_order(_bar) + 1;
 
 		ui::layout_in_t& left_in = tree.in(_left_group);
 		left_in.size_mode_x		 = ui::axis_mode_e::sum_children;
@@ -127,7 +127,7 @@ namespace sfg
 		_right_group = ui.allocate_widget();
 		ui.set_widget_debug_name(_right_group, "world_view_toolbar_right_group");
 		tree.attach(_bar, _right_group);
-		tree.draw_order(_right_group) = tree.draw_order_const(_bar) + 1;
+		tree.draw_order(_right_group) = tree.draw_order(_bar) + 1;
 
 		ui::layout_in_t& right_in = tree.in(_right_group);
 		right_in.size_mode_x	  = ui::axis_mode_e::sum_children;
@@ -628,7 +628,7 @@ namespace sfg
 		editor_world.get_edit_context().set_game_view_enabled(toggled);
 	}
 
-	void editor_widget_world_view_toolbars_t::on_shading_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_widget_world_view_toolbars_t::on_shading_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
 
@@ -672,7 +672,7 @@ namespace sfg
 			SFG_ERR("failed to save world view settings");
 	}
 
-	void editor_widget_world_view_toolbars_t::on_settings_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	void editor_widget_world_view_toolbars_t::on_settings_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data)
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
 
@@ -688,7 +688,7 @@ namespace sfg
 									 });
 	}
 
-	void editor_widget_world_view_toolbars_t::on_settings_popup_uninstall(ui::ui_context& ui, void* user_data)
+	void editor_widget_world_view_toolbars_t::on_settings_popup_uninstall(ui::ui_context_t& ui, void* user_data)
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
 		toolbar._settings_popup.uninit();
@@ -709,7 +709,7 @@ namespace sfg
 			});
 	}
 
-	void editor_widget_world_view_toolbars_t::on_transform_tools_popup_install(ui::ui_context& ui, ui::widget_id_t parent, void* user_data)
+	void editor_widget_world_view_toolbars_t::on_transform_tools_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data)
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
 
@@ -721,7 +721,7 @@ namespace sfg
 											});
 	}
 
-	void editor_widget_world_view_toolbars_t::on_transform_tools_popup_uninstall(ui::ui_context& ui, void* user_data)
+	void editor_widget_world_view_toolbars_t::on_transform_tools_popup_uninstall(ui::ui_context_t& ui, void* user_data)
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
 		toolbar._transform_tools_popup.uninit();

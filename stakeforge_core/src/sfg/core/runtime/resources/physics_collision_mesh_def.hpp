@@ -34,8 +34,8 @@ namespace sfg
 	/// </summary>
 	struct physics_collision_mesh_def_t
 	{
-		vector_t<vec3f_t>		  vertices = {};
-		vector_t<primitive_index> indices  = {};
+		vector_t<vec3f_t>			vertices = {};
+		vector_t<primitive_index_t> indices	 = {};
 	};
 
 	SFG_DEFINE_TYPE_ID(physics_collision_mesh_def_t);

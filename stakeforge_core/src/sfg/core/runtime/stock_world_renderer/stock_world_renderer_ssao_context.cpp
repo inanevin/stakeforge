@@ -49,10 +49,10 @@ namespace sfg
 	{
 		SFG_ASSERT(!_resources_created);
 
-		gfx_backend&	backend	 = gfx_backend::get();
+		gfx_backend_t&	backend	 = gfx_backend_t::get();
 		resource_desc_t cbv_desc = {};
 		cbv_desc.size			 = static_cast<u32>(sizeof(stock_world_renderer_gpu_ssao_t));
-		cbv_desc.flags			 = resource_flags::rf_constant_buffer | resource_flags::rf_cpu_visible;
+		cbv_desc.flags			 = resource_flags_e::rf_constant_buffer | resource_flags_e::rf_cpu_visible;
 		cbv_desc.set_name("world_ssao_cbv");
 
 		for (u8 i = 0; i < BACK_BUFFER_COUNT; ++i)
@@ -60,7 +60,7 @@ namespace sfg
 			frame_data_t& frame = _pfd[i];
 
 			frame.cmd_ssao	= backend.create_command_buffer({
-				.type			= command_type::compute,
+				.type			= command_type_e::compute,
 				.debug_name		= "world_ssao",
 				.record_timings = _record_timings,
 			});
@@ -78,7 +78,7 @@ namespace sfg
 
 		destroy_textures();
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u8 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
@@ -138,10 +138,10 @@ namespace sfg
 		ao_desc.texture_format	= format_e::r8_unorm;
 		ao_desc.initial_states	= resource_state_non_ps_resource;
 		ao_desc.size			= size;
-		ao_desc.flags			= texture_flags::tf_sampled | texture_flags::tf_gpu_write | texture_flags::tf_is_2d;
+		ao_desc.flags			= texture_flags_e::tf_sampled | texture_flags_e::tf_gpu_write | texture_flags_e::tf_is_2d;
 		ao_desc.view_count		= 2;
-		ao_desc.views[0]		= {.type = view_type::sampled};
-		ao_desc.views[1]		= {.type = view_type::gpu_write};
+		ao_desc.views[0]		= {.type = view_type_e::sampled};
+		ao_desc.views[1]		= {.type = view_type_e::gpu_write};
 		ao_desc.clear_values[0] = 1.0f;
 		ao_desc.set_name("world_ao");
 
@@ -156,11 +156,11 @@ namespace sfg
 		ssao_depth_desc.texture_format = format_e::r32_sfloat;
 		ssao_depth_desc.size		   = {static_cast<u16>((size.x + 3u) / 4u), static_cast<u16>((size.y + 3u) / 4u)};
 		ssao_depth_desc.array_length   = 16;
-		ssao_depth_desc.views[0]	   = {.type = view_type::sampled, .level_count = 16};
-		ssao_depth_desc.views[1]	   = {.type = view_type::gpu_write, .level_count = 16};
+		ssao_depth_desc.views[0]	   = {.type = view_type_e::sampled, .level_count = 16};
+		ssao_depth_desc.views[1]	   = {.type = view_type_e::gpu_write, .level_count = 16};
 		ssao_depth_desc.set_name("world_ssao_depth");
 
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u8 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{
@@ -188,7 +188,7 @@ namespace sfg
 
 	void stock_world_renderer_ssao_context_t::destroy_textures()
 	{
-		gfx_backend& backend = gfx_backend::get();
+		gfx_backend_t& backend = gfx_backend_t::get();
 
 		for (u8 i = 0; i < BACK_BUFFER_COUNT; ++i)
 		{

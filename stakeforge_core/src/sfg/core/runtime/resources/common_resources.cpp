@@ -1,4 +1,24 @@
-// Copyright (c) 2025 Inan Evin
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+
+*/
 
 #include "core/runtime/resources/common_resources.hpp"
 #include "core/reflection/reflection_registry.hpp"
@@ -29,6 +49,7 @@
 #include "core/runtime/resources/texture.hpp"
 #include "core/runtime/resources/texture_sampler.hpp"
 #include "core/runtime/resources/widget.hpp"
+#include "core/vendor/nhlohmann/json.hpp"
 
 namespace sfg
 {
@@ -161,6 +182,120 @@ namespace sfg
 		default:
 			return "Invalid";
 		}
+	}
+
+	void to_json(nlohmann::json& j, resource_type_e value)
+	{
+		switch (value)
+		{
+		case resource_type_e::audio:
+			j = "audio";
+			return;
+		case resource_type_e::font:
+			j = "font";
+			return;
+		case resource_type_e::mesh:
+			j = "mesh";
+			return;
+		case resource_type_e::skeleton:
+			j = "skeleton";
+			return;
+		case resource_type_e::animation:
+			j = "animation";
+			return;
+		case resource_type_e::material:
+			j = "material";
+			return;
+		case resource_type_e::shader:
+			j = "shader";
+			return;
+		case resource_type_e::texture:
+			j = "texture";
+			return;
+		case resource_type_e::texture_sampler:
+			j = "texture_sampler";
+			return;
+		case resource_type_e::physical_material:
+			j = "physical_material";
+			return;
+		case resource_type_e::prefab:
+			j = "prefab";
+			return;
+		case resource_type_e::cubemap:
+			j = "cubemap";
+			return;
+		case resource_type_e::physics_collision_mesh:
+			j = "physics_collision_mesh";
+			return;
+		case resource_type_e::curve:
+			j = "curve";
+			return;
+		case resource_type_e::ragdoll:
+			j = "ragdoll";
+			return;
+		case resource_type_e::animation_library:
+			j = "animation_library";
+			return;
+		case resource_type_e::data_table:
+			j = "data_table";
+			return;
+		case resource_type_e::widget:
+			j = "widget";
+			return;
+		default:
+			j = "invalid";
+			return;
+		}
+	}
+
+	void from_json(const nlohmann::json& j, resource_type_e& value)
+	{
+		if (!j.is_string())
+		{
+			value = resource_type_e::invalid;
+			return;
+		}
+
+		const string_t text = j.get<string_t>();
+
+		if (text == "audio")
+			value = resource_type_e::audio;
+		else if (text == "font")
+			value = resource_type_e::font;
+		else if (text == "mesh")
+			value = resource_type_e::mesh;
+		else if (text == "skeleton")
+			value = resource_type_e::skeleton;
+		else if (text == "animation")
+			value = resource_type_e::animation;
+		else if (text == "material")
+			value = resource_type_e::material;
+		else if (text == "shader")
+			value = resource_type_e::shader;
+		else if (text == "texture")
+			value = resource_type_e::texture;
+		else if (text == "texture_sampler")
+			value = resource_type_e::texture_sampler;
+		else if (text == "physical_material")
+			value = resource_type_e::physical_material;
+		else if (text == "prefab")
+			value = resource_type_e::prefab;
+		else if (text == "cubemap")
+			value = resource_type_e::cubemap;
+		else if (text == "physics_collision_mesh")
+			value = resource_type_e::physics_collision_mesh;
+		else if (text == "curve")
+			value = resource_type_e::curve;
+		else if (text == "ragdoll")
+			value = resource_type_e::ragdoll;
+		else if (text == "animation_library")
+			value = resource_type_e::animation_library;
+		else if (text == "data_table")
+			value = resource_type_e::data_table;
+		else if (text == "widget")
+			value = resource_type_e::widget;
+		else
+			value = resource_type_e::invalid;
 	}
 
 	void resource_dependency_t::serialize(ostream_t& stream) const

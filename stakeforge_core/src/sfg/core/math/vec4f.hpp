@@ -49,8 +49,8 @@ namespace sfg
 		static const vec4f_t zero;
 		static const vec4f_t one;
 
-		/// <summary>Clamps each component of <paramref name="vector_t"/> independently between <paramref name="min"/> and <paramref name="max"/>.</summary>
-		static vec4f_t clamp(const vec4f_t& vector_t, const vec4f_t& min, const vec4f_t& max);
+		/// <summary>Clamps each component of <paramref name="vec"/> independently between <paramref name="min"/> and <paramref name="max"/>.</summary>
+		static vec4f_t clamp(const vec4f_t& vec, const vec4f_t& min, const vec4f_t& max);
 
 		/// <summary>Returns component-wise absolute values.</summary>
 		static vec4f_t abs(const vec4f_t& vector);

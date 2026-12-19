@@ -66,7 +66,7 @@ namespace sfg
 		}
 	}
 
-	void editor_widget_world_view_t::init(ui::ui_context& ui, ui::widget_id_t parent)
+	void editor_widget_world_view_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
 		_ui	  = &ui;
 		_root = parent;
@@ -113,7 +113,7 @@ namespace sfg
 		_box_select_overlay = ui.allocate_widget();
 		ui.set_widget_debug_name(_box_select_overlay, "world_view_box_select");
 		tree.attach(_world_view, _box_select_overlay);
-		tree.draw_order(_box_select_overlay) = tree.draw_order_const(_world_view) + 1;
+		tree.draw_order(_box_select_overlay) = tree.draw_order(_world_view) + 1;
 
 		ui::layout_in_t& box_in = tree.in(_box_select_overlay);
 		box_in.pos_mode_x		= ui::pos_mode_e::relative_in_parent;
@@ -130,7 +130,7 @@ namespace sfg
 		_toast_frame = ui.allocate_widget();
 		ui.set_widget_debug_name(_toast_frame, "world_view_toast");
 		tree.attach(_world_view, _toast_frame);
-		tree.draw_order(_toast_frame) = tree.draw_order_const(_world_view) + 2;
+		tree.draw_order(_toast_frame) = tree.draw_order(_world_view) + 2;
 
 		ui::layout_in_t& toast_in = tree.in(_toast_frame);
 		toast_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
@@ -157,7 +157,7 @@ namespace sfg
 		_toast_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_toast_label, "world_view_toast_label");
 		tree.attach(_toast_frame, _toast_label);
-		tree.draw_order(_toast_label) = tree.draw_order_const(_toast_frame) + 1;
+		tree.draw_order(_toast_label) = tree.draw_order(_toast_frame) + 1;
 
 		ui::layout_in_t& toast_label_in = tree.in(_toast_label);
 		toast_label_in.pos_mode_x		= ui::pos_mode_e::flow;
@@ -174,7 +174,7 @@ namespace sfg
 		_world_axes = ui.allocate_widget();
 		ui.set_widget_debug_name(_world_axes, "world_view_axes");
 		tree.attach(_world_view, _world_axes);
-		tree.draw_order(_world_axes) = tree.draw_order_const(_world_view) + 1;
+		tree.draw_order(_world_axes) = tree.draw_order(_world_view) + 1;
 
 		ui::layout_in_t& axes_in = tree.in(_world_axes);
 		axes_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
@@ -196,7 +196,7 @@ namespace sfg
 			_axis_frames[i]				= frame;
 			ui.set_widget_debug_name(frame, "world_axis_frame");
 			tree.attach(_world_axes, frame);
-			tree.draw_order(frame) = tree.draw_order_const(_world_axes);
+			tree.draw_order(frame) = tree.draw_order(_world_axes);
 
 			ui::layout_in_t& frame_in = tree.in(frame);
 			frame_in.size_mode_x	  = ui::axis_mode_e::fixed;
@@ -223,7 +223,7 @@ namespace sfg
 			const ui::widget_id_t label = ui.allocate_widget();
 			ui.set_widget_debug_name(label, "world_axis_label");
 			tree.attach(frame, label);
-			tree.draw_order(label) = tree.draw_order_const(frame);
+			tree.draw_order(label) = tree.draw_order(frame);
 
 			ui::layout_in_t& label_in = tree.in(label);
 			label_in.pos_mode_x		  = ui::pos_mode_e::relative_in_parent;
@@ -470,7 +470,7 @@ namespace sfg
 		def.render_state.constants[0] = texture_ref;
 	}
 
-	void editor_widget_world_view_t::on_world_view_tick(ui::ui_context& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	void editor_widget_world_view_t::on_world_view_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_widget_world_view_t& widget = *static_cast<editor_widget_world_view_t*>(user_data);
 
@@ -725,7 +725,7 @@ namespace sfg
 		const f32				scale	   = ui::get_valid_scale(widget._ui->get_ui_scale());
 		const vec2f_t			center	   = {out.pos.x + out.size.x * 0.5f, out.pos.y + out.size.y * 0.5f};
 		const f32				length	   = theme.item_height * EDITOR_WORLD_VIEW_AXIS_LENGTH_SCALE * scale;
-		const u32				draw_order = widget._ui->get_tree().draw_order_const(id);
+		const u32				draw_order = widget._ui->get_tree().draw_order(id);
 
 		const quat_t  view_inverse = editor_world->get_view_rotation().inverse();
 		const vec3f_t world_axes[] = {vec3f_t::right, vec3f_t::up, vec3f_t::forward};
@@ -779,7 +779,7 @@ namespace sfg
 
 		const editor_theme_t& theme		 = editor_theme_t::get();
 		const f32			  scale		 = ui::get_valid_scale(widget._ui->get_ui_scale());
-		const u32			  draw_order = widget._ui->get_tree().draw_order_const(id);
+		const u32			  draw_order = widget._ui->get_tree().draw_order(id);
 
 		vec4f_t fill_color	  = theme.color_accent0;
 		fill_color.w		  = 0.16f;

@@ -61,10 +61,10 @@ namespace sfg
 		/// <summary>Returns a repeating point/nearest sampler descriptor (LOD 0..16).</summary>
 		static sampler_desc_t get_sampler_desc_nearest_repeat();
 
-		/// <summary>Returns a clamped linear comparison sampler (<c>compare_op::lequal</c>, white border) for 2D shadow maps.</summary>
+		/// <summary>Returns a clamped linear comparison sampler (<c>compare_op_e::lequal</c>, white border) for 2D shadow maps.</summary>
 		static sampler_desc_t get_sampler_desc_shadow_2d();
 
-		/// <summary>Returns a clamped linear comparison sampler (<c>compare_op::lequal</c>, white border) for cubemap shadow maps.</summary>
+		/// <summary>Returns a clamped linear comparison sampler (<c>compare_op_e::lequal</c>, white border) for cubemap shadow maps.</summary>
 		static sampler_desc_t get_sampler_desc_shadow_cube();
 	};
 }

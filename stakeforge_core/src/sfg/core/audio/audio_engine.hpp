@@ -81,12 +81,12 @@ namespace sfg
 	};
 
 	/// <summary>
-	/// Playback, mix bus, and 3D spatialization parameters for an audio voice (distances in meters, linear gain where 1.0 is unity).
+	/// Playback and 3D spatialization parameters for an audio voice (distances in meters, linear gain where 1.0 is unity).
 	/// </summary>
 	struct audio_voice_settings_t
 	{
 		vec3f_t				position	   = vec3f_t::zero;
-		vec3f_t				direction	   = {0.0f, 0.0f, -1.0f};
+		vec3f_t				direction	   = vec3f_t::forward;
 		vec3f_t				velocity	   = vec3f_t::zero;
 		f32					volume		   = 1.0f;
 		f32					pitch		   = 1.0f;
@@ -95,10 +95,8 @@ namespace sfg
 		f32					rolloff		   = 1.0f;
 		f32					doppler_factor = 1.0f;
 		audio_attenuation_e attenuation	   = audio_attenuation_e::inverse;
-		/// <summary>Target mix bus. Applied only at voice creation; ignored by <see cref="audio_engine_t::set_voice_settings"/>.</summary>
-		audio_bus_e bus			= audio_bus_e::sfx;
-		bool		spatialized = true;
-		bool		looping		= false;
+		bool				spatialized	   = true;
+		bool				looping		   = false;
 	};
 
 	/// <summary>
@@ -109,6 +107,8 @@ namespace sfg
 		audio_voice_settings_t settings = {};
 		/// <summary>Owning audio resource handle (must not be <c>NULL_RESOURCE_HANDLE</c>; used to auto-destroy voices when the resource unloads).</summary>
 		resource_handle_t resource = NULL_RESOURCE_HANDLE;
+		/// <summary>Target mix bus for the voice.</summary>
+		audio_bus_e bus = audio_bus_e::sfx;
 		/// <summary>[Engine Internal] Routes the voice to the isolated editor preview bus, bypassing normal mix bus volumes.</summary>
 		bool preview = false;
 		/// <summary>Automatically destroys the voice during <see cref="audio_engine_t::tick"/> once playback reaches the end.</summary>
@@ -212,7 +212,6 @@ namespace sfg
 
 		/// <summary>
 		/// Updates live playback and spatialization settings on <paramref name="handle"/>.
-		/// Note: <see cref="audio_voice_settings_t::bus"/> cannot be reassigned after voice creation and is ignored here.
 		/// Asserts that <paramref name="handle"/> is valid.
 		/// </summary>
 		void set_voice_settings(audio_voice_handle_t handle, const audio_voice_settings_t& settings);

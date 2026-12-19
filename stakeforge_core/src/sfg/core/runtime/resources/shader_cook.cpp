@@ -1,4 +1,24 @@
-// Copyright (c) 2025 Inan Evin
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+
+*/
 
 #include "core/runtime/resources/shader_cook.hpp"
 #include "core/runtime/resources/shader.hpp"
@@ -456,7 +476,7 @@ namespace sfg
 		}
 	}
 
-	bool shader_cooker::parse_data_definition_from_file(const char* full_path, shader_data_definition_t& out_definition)
+	bool shader_cooker_t::parse_data_definition_from_file(const char* full_path, shader_data_definition_t& out_definition)
 	{
 		out_definition = {};
 
@@ -475,7 +495,7 @@ namespace sfg
 		return parse_shader_data_definition(source, full_path, out_definition);
 	}
 
-	bool shader_cooker::cook_from_file(const shader_cook_config_t& cfg, const char* full_path, resource_header_t& out_header, ostream_t& stream, shader_data_definition_t& out_definition)
+	bool shader_cooker_t::cook_from_file(const shader_cook_config_t& cfg, const char* full_path, resource_header_t& out_header, ostream_t& stream, shader_data_definition_t& out_definition)
 	{
 		if (cfg.type == shader_type_e::invalid)
 		{
@@ -769,13 +789,13 @@ namespace sfg
 		return true;
 	}
 
-	u64 shader_cooker::collect_source_tick(const char* full_path)
+	u64 shader_cooker_t::collect_source_tick(const char* full_path)
 	{
 		const shader_cook_config_t cfg = {};
 		return collect_source_tick(cfg, full_path);
 	}
 
-	u64 shader_cooker::collect_source_tick(const shader_cook_config_t& cfg, const char* full_path)
+	u64 shader_cooker_t::collect_source_tick(const shader_cook_config_t& cfg, const char* full_path)
 	{
 		u64 source_tick = hashing_t::hash_u64_combine(file_system_t::get_last_modified_ticks(full_path), static_cast<u64>(cfg.type));
 

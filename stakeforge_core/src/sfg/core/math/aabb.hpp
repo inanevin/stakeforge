@@ -52,8 +52,8 @@ namespace sfg
 		vec3f_t bounds_min		   = vec3f_t::zero;
 		vec3f_t bounds_max		   = vec3f_t::zero;
 
-		/// <summary>Returns <c>true</c> if the AABB centered at <paramref name="center"/> lies on or in front of <paramref name="plane_t"/>.</summary>
-		bool is_inside_plane(const vec3f_t& center, const plane_t& plane_t);
+		/// <summary>Returns <c>true</c> if the AABB centered at <paramref name="center"/> lies on or in front of <paramref name="plane"/>.</summary>
+		bool is_inside_plane(const vec3f_t& center, const plane_t& plane) const;
 
 		/// <summary>Returns the AABB corner furthest along <paramref name="normal"/> (positive p-vertex for plane culling).</summary>
 		vec3f_t get_positive(const vec3f_t& normal) const;

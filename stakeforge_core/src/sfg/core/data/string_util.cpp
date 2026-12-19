@@ -23,7 +23,12 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/memory/memory.hpp"
 #include "core/io/assert.hpp"
 #include <charconv>
-#include <codecvt>
+#include <cstdlib>
+
+#ifdef SFG_PLATFORM_WINDOWS
+#define WIN32_LEAN_AND_MEAN
+#include <Windows.h>
+#endif
 
 #ifdef SFG_COMPILER_MSVC
 #pragma warning(push)
@@ -49,48 +54,60 @@ namespace sfg
 			return match != text + text_size;
 		}
 
-		wstring_t to_wstr(const string_t& string_t)
+		wstring_t to_wstr(const string_t& str)
 		{
-			std::string												  str = string_t.c_str();
-			std::wstring_convert<std::codecvt_utf8<wchar_t>, wchar_t> converter;
-			return converter.from_bytes(str);
+			return char_to_wchar(str.c_str());
 		}
 
-		char* wchar_to_char(const wchar_t* wch)
+		string_t wchar_to_char(const wchar_t* wch)
 		{
-			size_t size		= (wcslen(wch) + 1) * sizeof(wchar_t);
-			char*  buffer_t = new char[size];
+			if (wch == nullptr || wch[0] == L'\0')
+				return {};
 
-#ifdef __STDC_LIB_EXT1__
-			size_t convertedSize;
-			std::wcstombs_s(&convertedSize, buffer_t, size, input, size);
-#else
-#pragma warning(disable : 4996)
-			std::wcstombs(buffer_t, wch, size);
-#endif
-			return buffer_t;
-		}
-
-		const wchar_t* char_to_wchar(const char* ch)
-		{
 #ifdef SFG_PLATFORM_WINDOWS
-			std::wstring_convert<std::codecvt_utf8<wchar_t>> converter;
-			std::wstring									 wide_str = converter.from_bytes(ch);
+			const int needed = WideCharToMultiByte(CP_UTF8, 0, wch, -1, nullptr, 0, nullptr, nullptr);
 
-			wchar_t* wide_copy = new wchar_t[wide_str.size() + 1];
-			wcscpy_s(wide_copy, wide_str.size() + 1, wide_str.c_str());
+			if (needed <= 1)
+				return {};
 
-			return wide_copy;
+			string_t result(static_cast<size_t>(needed - 1), '\0');
+			WideCharToMultiByte(CP_UTF8, 0, wch, -1, result.data(), needed, nullptr, nullptr);
+			return result;
+#else
+			const size_t needed = std::wcstombs(nullptr, wch, 0);
+
+			if (needed == static_cast<size_t>(-1) || needed == 0)
+				return {};
+
+			string_t result(needed, '\0');
+			std::wcstombs(result.data(), wch, needed + 1);
+			return result;
 #endif
+		}
 
-#ifdef SFG_PLATFORM_OSX
-			size_t	 length	   = strlen(ch);
-			wchar_t* wide_copy = new wchar_t[length + 1];
+		wstring_t char_to_wchar(const char* ch)
+		{
+			if (ch == nullptr || ch[0] == '\0')
+				return {};
 
-			mbstowcs(wide_copy, ch, length);
-			wide_copy[length] = L'\0';
+#ifdef SFG_PLATFORM_WINDOWS
+			const int needed = MultiByteToWideChar(CP_UTF8, 0, ch, -1, nullptr, 0);
 
-			return wide_copy;
+			if (needed <= 1)
+				return {};
+
+			wstring_t result(static_cast<size_t>(needed - 1), L'\0');
+			MultiByteToWideChar(CP_UTF8, 0, ch, -1, result.data(), needed);
+			return result;
+#else
+			const size_t needed = std::mbstowcs(nullptr, ch, 0);
+
+			if (needed == static_cast<size_t>(-1) || needed == 0)
+				return {};
+
+			wstring_t result(needed, L'\0');
+			std::mbstowcs(result.data(), ch, needed + 1);
+			return result;
 #endif
 		}
 
@@ -118,13 +135,14 @@ namespace sfg
 			str = result;
 		}
 
-		bool to_float(const string_t& str, f32& out_f, u32& outDecimals, char seperator)
+		bool to_float(const string_t& str, f32& out_f, u32& out_decimals, char separator)
 		{
 			try
 			{
-				std::size_t pos = str.find(seperator);
+				const std::size_t pos = str.find(separator);
+
 				if (pos != std::string::npos)
-					outDecimals = static_cast<u32>(str.length() - pos - 1);
+					out_decimals = static_cast<u32>(str.length() - pos - 1);
 
 				out_f = std::stof(str);
 				return true;
@@ -178,16 +196,22 @@ namespace sfg
 
 		string_t remove_all_except_first(const string_t& str, const string_t& delimiter)
 		{
-			string_t	result = str;
-			std::size_t pos	   = result.find(delimiter);
+			string_t result = str;
+
+			if (delimiter.empty())
+				return result;
+
+			std::size_t pos = result.find(delimiter);
 
 			if (pos != std::string::npos)
 			{
-				pos++;
-				std::size_t next;
-				while ((next = result.find('.', pos)) != std::string::npos)
+				pos += delimiter.size();
+				std::size_t next = result.find(delimiter, pos);
+
+				while (next != std::string::npos)
 				{
-					result.erase(next, 1);
+					result.erase(next, delimiter.size());
+					next = result.find(delimiter, next);
 				}
 			}
 

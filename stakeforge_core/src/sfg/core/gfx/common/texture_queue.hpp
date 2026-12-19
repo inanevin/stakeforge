@@ -58,8 +58,6 @@ namespace sfg
 	/// <summary>Describes a partial 2D rectangular region upload from a pre-populated staging buffer into a destination texture.</summary>
 	struct texture_region_upload_desc_t
 	{
-		/// <summary>Unused field; region uploads read from <see cref="src_buffer"/>.</summary>
-		gfx_handle_t src_texture   = {};
 		gfx_handle_t dst_texture   = {};
 		gfx_handle_t src_buffer	   = {};
 		u64			 src_offset	   = 0;
@@ -70,7 +68,7 @@ namespace sfg
 		u16			 height		   = 0;
 		u8			 bpp		   = 0;
 		u8			 dst_mip	   = 0;
-		/// <summary>Post-upload <see cref="resource_state"/> bitmask to transition <see cref="dst_texture"/> into; 0 skips the post-upload barrier.</summary>
+		/// <summary>Post-upload <see cref="gfx_resource_state_e"/> bitmask to transition <see cref="dst_texture"/> into; 0 skips the post-upload barrier.</summary>
 		u32 target_states = 0;
 	};
 
@@ -88,9 +86,9 @@ namespace sfg
 
 	/// <summary>
 	/// Batches CPU-to-GPU texture uploads and partial region copies across graphics and transfer queues.
-	/// Callers must invoke <see cref="uninit"/> before destruction if owned CPU pixel buffers may still be queued.
+	/// Destructor releases any remaining owned CPU pixel buffers via <see cref="uninit"/>.
 	/// </summary>
-	class SFG_API texture_queue_t
+	class SFG_API texture_queue_t final
 	{
 	public:
 		static constexpr u32 MAX_MIPS = 16;
