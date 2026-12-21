@@ -29,7 +29,9 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/common/size_definitions.hpp>
 #include <sfg/core/data/span.hpp>
 #include <sfg/core/data/vector.hpp>
+#include <sfg/core/runtime/resources/sequence_def.hpp>
 #include <sfg/core/runtime/ui/ui_common.hpp>
+#include <sfg/core/runtime/world/ecs_defs.hpp>
 
 namespace sfg::ui
 {
@@ -98,6 +100,7 @@ namespace sfg
 		editor_widget_callbacks_t						 callbacks				  = {};
 		span_t<const sid_t>								 excluded_fields		  = {};
 		span_t<void*>									 objects				  = {};
+		span_t<const entity_id_t>						 entities				  = {};
 		sid_t											 type_id				  = 0;
 		editor_world_handle_t							 world					  = {};
 		editor_widget_reflection_dropdown_items_fn		 dropdown_items			  = nullptr;
@@ -173,13 +176,27 @@ namespace sfg
 			ui::widget_id_t divider = NULL_WIDGET;
 		};
 
-		void clear_widgets();
-		void clear_field_overrides(ui::widget_id_t parent);
-		void set_block_edits(bool block_edits);
-		void fit_control(ui::widget_id_t widget);
-		bool is_field_visible(const reflected_type_t& type, const reflected_field_t& field, span_t<void*> objects, u32 dependency_depth) const;
-		void refresh_dependency_visibility();
-		void create_fields(ui::widget_id_t parent, span_t<void*> objects, sid_t type_id, editor_world_handle_t world, bool track_rows, bool sub_item, f32 indentation, bool add_divider, u32 element_index = 0);
+		struct keyframe_field_t
+		{
+			editor_widget_reflection_t* owner									  = nullptr;
+			sid_t						field_path[SEQUENCE_MAX_FIELD_PATH_DEPTH] = {};
+			sid_t						resource_sub_type_id					  = NULL_SID;
+			ui::widget_id_t				button									  = NULL_WIDGET;
+			ui::widget_id_t				icon									  = NULL_WIDGET;
+			sequence_value_type_e		value_type								  = sequence_value_type_e::f32;
+			u8							field_path_depth						  = 0;
+		};
+
+		void					  clear_widgets();
+		void					  clear_field_overrides(ui::widget_id_t parent);
+		void					  set_block_edits(bool block_edits);
+		void					  fit_control(ui::widget_id_t widget);
+		bool					  is_field_visible(const reflected_type_t& type, const reflected_field_t& field, span_t<void*> objects, u32 dependency_depth) const;
+		void					  refresh_dependency_visibility();
+		void					  refresh_keyframe_buttons();
+		editor_widget_callbacks_t prepare_keyable_field(const reflected_field_t& field, bool is_resource_ref, keyframe_field_t*& out_entry);
+		void					  attach_keyframe_button(ui::widget_id_t row_right, keyframe_field_t* entry);
+		void					  create_fields(ui::widget_id_t parent, span_t<void*> objects, sid_t type_id, editor_world_handle_t world, bool track_rows, bool sub_item, f32 indentation, bool add_divider, u32 element_index = 0);
 		void create_checkbox(ui::widget_id_t parent, const reflected_field_t* const field, span_t<u8*> fields, bool track_row, bool sub_item, bool removable_item, f32 indentation, container_user_data_t* container_data = nullptr, u32 element_index = 0);
 		bool create_dropdown(
 			ui::widget_id_t parent, const reflected_field_t* const field, sid_t owner_field_id, span_t<u8*> fields, bool track_row, bool sub_item, bool removable_item, f32 indentation, container_user_data_t* container_data = nullptr, u32 element_index = 0);
@@ -233,11 +250,17 @@ namespace sfg
 		static void on_field_edit_begin(void* user_data);
 		static void on_field_edited(void* user_data);
 		static void on_field_edit_submitted(void* user_data);
+		static void on_keyable_field_edit_begin(void* user_data);
+		static void on_keyable_field_edited(void* user_data);
+		static void on_keyable_field_edit_submitted(void* user_data);
+		static void on_keyframe_button_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 
 	private:
 		editor_widget_callbacks_t							_callbacks		 = {};
 		editor_widget_callbacks_t							_field_callbacks = {};
 		vector_t<void*>										_objects;
+		vector_t<entity_id_t>								_entities		 = {};
 		vector_t<sid_t>										_excluded_fields = {};
 		vector_t<editor_input_field_t*>						_inputs;
 		vector_t<editor_checkbox_t*>						_checkboxes;
@@ -253,6 +276,7 @@ namespace sfg
 		vector_t<container_user_data_t*>					_container_user_data;
 		vector_t<container_element_user_data_t*>			_container_element_user_data;
 		vector_t<path_picker_user_data_t*>					_path_picker_user_data;
+		vector_t<keyframe_field_t*>							_keyframe_fields = {};
 		vector_t<field_fold_t>								_field_folds;
 		vector_t<dependent_field_t>							_dependent_fields;
 		vector_t<field_divider_t>							_field_dividers;
@@ -260,15 +284,19 @@ namespace sfg
 		vector_t<ui::widget_id_t>							_dividers;
 		vector_t<ui::widget_id_t>							_rows;
 		vector_t<ui::widget_id_t>							_tooltip_owners;
-		vector_t<editor_widget_reflection_fold_state_t>*	_fold_states			  = nullptr;
-		editor_widget_reflection_dropdown_items_fn			_dropdown_items			  = nullptr;
-		void*												_dropdown_items_user_data = nullptr;
-		editor_widget_reflection_override_field_fn			_override_field			  = nullptr;
-		void*												_override_field_user_data = nullptr;
-		ui::ui_context_t*									_ui						  = nullptr;
-		sid_t												_type_id				  = 0;
-		editor_world_handle_t								_world					  = {};
-		ui::widget_id_t										_root					  = NULL_WIDGET;
-		ui::widget_id_t										_blocker				  = NULL_WIDGET;
+		vector_t<editor_widget_reflection_fold_state_t>*	_fold_states									 = nullptr;
+		editor_widget_reflection_dropdown_items_fn			_dropdown_items									 = nullptr;
+		void*												_dropdown_items_user_data						 = nullptr;
+		editor_widget_reflection_override_field_fn			_override_field									 = nullptr;
+		void*												_override_field_user_data						 = nullptr;
+		ui::ui_context_t*									_ui												 = nullptr;
+		sid_t												_type_id										 = 0;
+		sid_t												_build_field_path[SEQUENCE_MAX_FIELD_PATH_DEPTH] = {};
+		u64													_last_sequencer_revision						 = 0;
+		editor_world_handle_t								_world											 = {};
+		ui::widget_id_t										_root											 = NULL_WIDGET;
+		ui::widget_id_t										_blocker										 = NULL_WIDGET;
+		u8													_build_field_path_depth							 = 0;
+		bool												_last_sequencer_visible							 = false;
 	};
 }

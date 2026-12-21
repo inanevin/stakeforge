@@ -335,6 +335,14 @@ namespace sfg
 		toggle_config.on_clicked   = on_ragdoll_limits_toggled;
 		_ragdoll_limits_button.init(ui, _left_group, toggle_config);
 
+		toggle_config.icon		   = ICON_ANIMATION;
+		toggle_config.toggled_icon = ICON_ANIMATION;
+		toggle_config.tooltip	   = "Sequencer";
+		toggle_config.toggled	   = false;
+		toggle_config.on_clicked   = on_sequencer_toggled;
+		_sequencer_button.init(ui, _right_group, toggle_config);
+		tree.set_visible(_sequencer_button.get_root(), false);
+
 		toggle_config.icon		   = ICON_GAUGE;
 		toggle_config.toggled_icon = ICON_GAUGE;
 		toggle_config.tooltip	   = "Performance Metrics";
@@ -381,6 +389,7 @@ namespace sfg
 		for (editor_icon_button_t& button : _shading_buttons)
 			button.uninit();
 
+		_sequencer_button.uninit();
 		_perf_metrics_button.uninit();
 		_settings_button.uninit();
 
@@ -389,6 +398,8 @@ namespace sfg
 		_ui					   = nullptr;
 		_edit_world			   = {};
 		_ragdoll_callbacks	   = {};
+		_on_sequencer_toggled  = nullptr;
+		_sequencer_user_data   = nullptr;
 		_root				   = NULL_WIDGET;
 		_bar				   = NULL_WIDGET;
 		_left_group			   = NULL_WIDGET;
@@ -469,6 +480,28 @@ namespace sfg
 		_ragdoll_skeleton_button.set_toggled(state.show_skeleton);
 		_ragdoll_capsules_button.set_toggled(state.show_capsules);
 		_ragdoll_limits_button.set_toggled(state.show_limits);
+	}
+
+	void editor_widget_world_view_toolbars_t::set_sequencer_callback(void (*on_toggled)(bool enabled, void* user_data), void* user_data)
+	{
+		_on_sequencer_toggled = on_toggled;
+		_sequencer_user_data  = user_data;
+
+		if (_ui != nullptr)
+			_ui->get_tree().set_visible(_sequencer_button.get_root(), _on_sequencer_toggled != nullptr);
+	}
+
+	void editor_widget_world_view_toolbars_t::set_sequencer_toggled(bool enabled)
+	{
+		_sequencer_button.set_toggled(enabled);
+	}
+
+	void editor_widget_world_view_toolbars_t::on_sequencer_toggled(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		if (toolbar._on_sequencer_toggled != nullptr)
+			toolbar._on_sequencer_toggled(toggled, toolbar._sequencer_user_data);
 	}
 
 	void editor_widget_world_view_toolbars_t::set_transform_control_type(editor_transform_control_type_e type)

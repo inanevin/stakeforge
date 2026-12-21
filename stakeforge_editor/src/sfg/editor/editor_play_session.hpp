@@ -113,14 +113,15 @@ namespace sfg
 		void refresh_panels();
 
 	private:
-		string_t			  _world_snapshot	 = {};
-		editor_world_handle_t _world			 = {};
-		editor_play_state_e	  _state			 = editor_play_state_e::not_playing;
-		editor_play_state_e	  _requested_state	 = editor_play_state_e::not_playing;
-		bool				  _edit_mode		 = false;
-		bool				  _saved_world_dirty = false;
-		bool				  _paused			 = false;
-		bool				  _pause_requested	 = false;
-		bool				  _step_requested	 = false;
+		string_t			  _world_snapshot		= {};
+		editor_world_handle_t _world				= {};
+		editor_play_state_e	  _state				= editor_play_state_e::not_playing;
+		editor_play_state_e	  _requested_state		= editor_play_state_e::not_playing;
+		bool				  _edit_mode			= false;
+		bool				  _saved_world_dirty	= false;
+		bool				  _saved_sequencer_open = false;
+		bool				  _paused				= false;
+		bool				  _pause_requested		= false;
+		bool				  _step_requested		= false;
 	};
 }

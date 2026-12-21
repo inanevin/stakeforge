@@ -60,7 +60,7 @@ namespace sfg
 		root_in.pos_mode_y		 = config.pos_y == editor_dropdown_pos_y_e::center ? ui::pos_mode_e::relative_in_parent : ui::pos_mode_e::flow;
 		root_in.pos_value.y		 = config.pos_y == editor_dropdown_pos_y_e::center ? 0.5f : 0.0f;
 		root_in.anchor_y		 = config.pos_y == editor_dropdown_pos_y_e::center ? ui::anchor_e::center : ui::anchor_e::start;
-		root_in.flow			 = config.width == editor_dropdown_width_e::sum_children ? ui::flow_e::row : ui::flow_e::none;
+		root_in.flow			 = (config.width == editor_dropdown_width_e::sum_children || config.clip_title) ? ui::flow_e::row : ui::flow_e::none;
 		root_in.child_spacing	 = 0.0f;
 		root_in.child_margins	 = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
 		if (config.width == editor_dropdown_width_e::parent_relative)
@@ -88,16 +88,32 @@ namespace sfg
 		root_listener.on_key				= on_root_key;
 		ui.get_input().set_listener(_root, root_listener);
 
+		ui::widget_id_t title_parent = _root;
+
+		if (config.clip_title)
+		{
+			const ui::widget_id_t title_clip = ui.allocate_widget();
+			ui.set_widget_debug_name(title_clip, "dropdown_title_clip");
+			tree.attach(_root, title_clip);
+
+			ui::layout_in_t& clip_in = tree.in(title_clip);
+			clip_in.child_clip_mode	 = ui::clip_mode_e::scissor_rect;
+			clip_in.size_mode_x		 = ui::axis_mode_e::fill;
+			clip_in.size_mode_y		 = ui::axis_mode_e::parent_relative;
+			clip_in.size_value		 = {1.0f, 1.0f};
+			title_parent			 = title_clip;
+		}
+
 		_title = ui.allocate_widget();
 		ui.set_widget_debug_name(_title, "dropdown_title");
-		tree.attach(_root, _title);
+		tree.attach(title_parent, _title);
 		tree.draw_order(_title) = tree.draw_order(_root) + 1;
 
 		ui::layout_in_t& title_in = tree.in(_title);
 		title_in.size_mode_x	  = ui::axis_mode_e::fixed;
 		title_in.size_mode_y	  = ui::axis_mode_e::parent_relative;
 		title_in.size_value		  = {0.0f, 1.0f};
-		if (config.width != editor_dropdown_width_e::sum_children)
+		if (config.width != editor_dropdown_width_e::sum_children && !config.clip_title)
 		{
 			title_in.pos_mode_x = ui::pos_mode_e::relative_in_parent;
 			title_in.pos_mode_y = ui::pos_mode_e::relative_in_parent;
@@ -122,7 +138,7 @@ namespace sfg
 		icon_in.size_mode_x		 = ui::axis_mode_e::fixed;
 		icon_in.size_mode_y		 = ui::axis_mode_e::fixed;
 		icon_in.size_value		 = {theme.item_height, theme.item_height};
-		if (config.width != editor_dropdown_width_e::sum_children)
+		if (config.width != editor_dropdown_width_e::sum_children && !config.clip_title)
 		{
 			icon_in.pos_mode_x = ui::pos_mode_e::relative_in_parent;
 			icon_in.pos_mode_y = ui::pos_mode_e::relative_in_parent;

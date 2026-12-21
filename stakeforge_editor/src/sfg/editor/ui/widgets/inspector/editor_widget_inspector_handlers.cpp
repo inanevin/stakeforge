@@ -27,6 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/ui/panels/editor_panel_entities.hpp"
+#include "editor/ui/panels/editor_panel_world.hpp"
 #include "editor/commands/editor_command_component_edit.hpp"
 #include "editor/commands/editor_commands_component.hpp"
 #include <sfg/core/reflection/reflection_registry.hpp>
@@ -265,6 +266,23 @@ namespace sfg
 
 			if (payload.world == panel._edit_world && panel.is_displaying_any_entity({.data = entities.data(), .size = payload.count}))
 				panel.refresh_component_reflection(payload.component_type);
+
+			if (payload.component_type == type_id_t<component_sequence_player_t>::value && payload.world == panel._edit_world)
+			{
+				if (editor_world_t* ew = editor_world_controller_t::get().get_editor_world(payload.world))
+					ew->get_world().get_sequence_controller().invalidate_bindings();
+
+				if (editor_panel_world_t* world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD)))
+				{
+					if (world_panel->get_sequencer().get_edit_world() == payload.world)
+						world_panel->get_sequencer().on_player_component_changed();
+				}
+			}
+			break;
+		}
+
+		case editor_command_type_e::sequence_edit: {
+			panel.refresh_component_reflection(type_id_t<component_sequence_player_t>::value);
 			break;
 		}
 

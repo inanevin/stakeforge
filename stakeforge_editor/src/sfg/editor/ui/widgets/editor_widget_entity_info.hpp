@@ -83,10 +83,12 @@ namespace sfg
 		static void on_scale_changed(void* user_data);
 		static void on_edit_submitted(void* user_data);
 		static void on_break_prefab_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void on_keyframe_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
 
 		void refresh_controls();
 		void refresh_transform_controls(bool preserve_edits);
+		void refresh_keyframe_buttons();
 		void begin_edit();
 		void submit_edit();
 		void apply_position_values();
@@ -114,6 +116,11 @@ namespace sfg
 		editor_notice_box_t							_prefab_notice			  = {};
 		ui::widget_id_t								_fields_root			  = NULL_WIDGET;
 		ui::widget_id_t								_blocker				  = NULL_WIDGET;
+		ui::widget_id_t								_keyframe_buttons[3]	  = {NULL_WIDGET, NULL_WIDGET, NULL_WIDGET};
+		ui::widget_id_t								_keyframe_icons[3]		  = {NULL_WIDGET, NULL_WIDGET, NULL_WIDGET};
+		editor_world_handle_t						_edit_world				  = {};
+		u64											_last_sequencer_revision  = 0;
 		entity_id_t									_entity					  = NULL_ENTITY_ID;
+		bool										_last_sequencer_visible	  = false;
 	};
 }

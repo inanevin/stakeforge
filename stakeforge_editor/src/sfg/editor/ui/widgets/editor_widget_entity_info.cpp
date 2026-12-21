@@ -21,11 +21,15 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_entity_info.hpp"
+#include "editor/editor_surface_controller.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
+#include "editor/ui/editor_tooltip_controller.hpp"
+#include "editor/ui/panels/editor_panel_world.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
+#include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
@@ -54,6 +58,7 @@ namespace sfg
 	void editor_widget_entity_info_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_entity_info_config_t& config)
 	{
 		_ui						= &ui;
+		_edit_world				= config.world;
 		_world					= &editor_world_controller_t::get().get_editor_world(config.world)->get_world();
 		_break_prefab_callback	= config.break_prefab;
 		_break_prefab_user_data = config.user_data;
@@ -119,6 +124,17 @@ namespace sfg
 								ui.widget_text_len(_guid_label),
 								{.font = theme.font_default_mono, .color = theme.color_text1, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
+		const auto add_transform_key_btn = [&](u32 idx, ui::widget_id_t row_right, const char* tooltip) {
+			const ui::widget_id_t btn = editor_icon_widgets_t::add_naked_icon_button(ui, row_right, ICON_KEYFRAME, 14.0f, theme.color_text2, theme.color_text0, theme.color_accent2, theme.color_text_disabled);
+			_keyframe_buttons[idx]	  = btn;
+			_keyframe_icons[idx]	  = tree.node(btn).first_child;
+			tree.set_visible(btn, false);
+			ui.get_input().set_listener(btn, {.on_click = on_keyframe_clicked, .user_data = this});
+
+			if (editor_tooltip_controller_t* tc = editor_tooltip_controller_t::find(ui))
+				tc->set_tooltip(btn, {.text = tooltip});
+		};
+
 		const editor_property_row_t position_row	= editor_misc_widgets_t::make_property_row_with_label(ui, _fields_root, "Position");
 		editor_vec3_field_config_t	position_config = {};
 		position_config.callbacks.edit_begin		= on_edit_begin;
@@ -127,6 +143,7 @@ namespace sfg
 		position_config.callbacks.user_data			= this;
 		_position_field.init(ui, position_row.right, position_config);
 		fit_control(ui, _position_field.get_root());
+		add_transform_key_btn(0, position_row.right, "Key Position");
 
 		const editor_property_row_t rotation_row	= editor_misc_widgets_t::make_property_row_with_label(ui, _fields_root, "Rotation");
 		editor_quat_field_config_t	rotation_config = {};
@@ -136,6 +153,7 @@ namespace sfg
 		rotation_config.callbacks.user_data			= this;
 		_rotation_field.init(ui, rotation_row.right, rotation_config);
 		fit_control(ui, _rotation_field.get_root());
+		add_transform_key_btn(1, rotation_row.right, "Key Rotation");
 
 		const editor_property_row_t scale_row	 = editor_misc_widgets_t::make_property_row_with_label(ui, _fields_root, "Scale");
 		editor_vec3_field_config_t	scale_config = {};
@@ -145,6 +163,7 @@ namespace sfg
 		scale_config.callbacks.user_data		 = this;
 		_scale_field.init(ui, scale_row.right, scale_config);
 		fit_control(ui, _scale_field.get_root());
+		add_transform_key_btn(2, scale_row.right, "Key Scale");
 
 		editor_misc_widgets_t::apply_alternating_row_backgrounds(ui, _fields_root);
 
@@ -196,6 +215,15 @@ namespace sfg
 
 	void editor_widget_entity_info_t::uninit()
 	{
+		if (editor_tooltip_controller_t* tc = editor_tooltip_controller_t::find(*_ui))
+		{
+			for (u32 i = 0; i < 3; ++i)
+			{
+				if (_keyframe_buttons[i] != NULL_WIDGET)
+					tc->clear_tooltip(_keyframe_buttons[i]);
+			}
+		}
+
 		if (_break_prefab_button.get_root() != NULL_WIDGET)
 			_break_prefab_button.uninit();
 		_scale_field.uninit();
@@ -204,13 +232,22 @@ namespace sfg
 		_name_input.uninit();
 		_ui->deallocate_widget(_root);
 
-		_ui						  = nullptr;
-		_world					  = nullptr;
-		_root					  = NULL_WIDGET;
-		_guid_label				  = NULL_WIDGET;
-		_prefab_notice			  = {};
-		_fields_root			  = NULL_WIDGET;
-		_blocker				  = NULL_WIDGET;
+		_ui						 = nullptr;
+		_world					 = nullptr;
+		_edit_world				 = {};
+		_root					 = NULL_WIDGET;
+		_guid_label				 = NULL_WIDGET;
+		_prefab_notice			 = {};
+		_fields_root			 = NULL_WIDGET;
+		_blocker				 = NULL_WIDGET;
+		_last_sequencer_revision = 0;
+		_last_sequencer_visible	 = false;
+
+		for (u32 i = 0; i < 3; ++i)
+		{
+			_keyframe_buttons[i] = NULL_WIDGET;
+			_keyframe_icons[i]	 = NULL_WIDGET;
+		}
 		_entity					  = NULL_ENTITY_ID;
 		_name_fallback[0]		  = '\0';
 		_name_submitted_callback  = nullptr;
@@ -375,9 +412,80 @@ namespace sfg
 			entity_info._break_prefab_callback(entity_info._break_prefab_user_data);
 	}
 
+	void editor_widget_entity_info_t::on_keyframe_clicked(ui::input_router_t&, ui::widget_id_t id, const vec2f_t&, ui::mouse_button_e btn, void* user_data)
+	{
+		if (btn != ui::mouse_button_e::left)
+			return;
+
+		editor_widget_entity_info_t& info		 = *static_cast<editor_widget_entity_info_t*>(user_data);
+		editor_panel_world_t* const	 world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
+
+		if (world_panel == nullptr || !world_panel->is_sequencer_open())
+			return;
+
+		editor_widget_sequencer_t& seq = world_panel->get_sequencer();
+
+		if (!seq.has_active_sequence() || seq.get_edit_world() != info._edit_world)
+			return;
+
+		const bool key_pos	 = id == info._keyframe_buttons[0];
+		const bool key_rot	 = id == info._keyframe_buttons[1];
+		const bool key_scale = id == info._keyframe_buttons[2];
+
+		for (entity_id_t entity : info._entities)
+			seq.key_entity_transform(entity, key_pos, key_rot, key_scale);
+
+		info.refresh_keyframe_buttons();
+	}
+
 	void editor_widget_entity_info_t::on_pre_layout_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
-		static_cast<editor_widget_entity_info_t*>(user_data)->refresh_transform_controls(true);
+		editor_widget_entity_info_t& info = *static_cast<editor_widget_entity_info_t*>(user_data);
+		info.refresh_transform_controls(true);
+		info.refresh_keyframe_buttons();
+	}
+
+	void editor_widget_entity_info_t::refresh_keyframe_buttons()
+	{
+		if (_ui == nullptr || _keyframe_buttons[0] == NULL_WIDGET)
+			return;
+
+		editor_panel_world_t* const world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
+		const bool					visible		= world_panel != nullptr && world_panel->is_sequencer_open() && world_panel->get_sequencer().has_active_sequence() && world_panel->get_sequencer().get_edit_world() == _edit_world && !_entities.empty();
+		const u64					rev			= visible ? world_panel->get_sequencer().get_visual_revision() : 0;
+
+		if (visible == _last_sequencer_visible && rev == _last_sequencer_revision)
+			return;
+
+		_last_sequencer_visible	 = visible;
+		_last_sequencer_revision = rev;
+
+		ui::layout_tree_t&	  tree	= _ui->get_tree();
+		ui::paint_layer_t&	  paint = _ui->get_paint();
+		const editor_theme_t& theme = editor_theme_t::get();
+
+		static constexpr sequence_track_kind_e kinds[3] = {
+			sequence_track_kind_e::transform_pos,
+			sequence_track_kind_e::transform_rot,
+			sequence_track_kind_e::transform_scale,
+		};
+
+		for (u32 i = 0; i < 3; ++i)
+		{
+			tree.set_visible(_keyframe_buttons[i], visible);
+
+			if (!visible || _keyframe_icons[i] == NULL_WIDGET)
+				continue;
+
+			bool		   at_cursor = false;
+			const bool	   tracked	 = world_panel->get_sequencer().has_transform_track(_entities[0], kinds[i], at_cursor);
+			const vec4f_t& col		 = at_cursor ? theme.color_accent2 : (tracked ? theme.color_accent1 : theme.color_text2);
+
+			paint.set_text(_keyframe_icons[i],
+						   _ui->widget_text(_keyframe_icons[i]),
+						   _ui->widget_text_len(_keyframe_icons[i]),
+						   {.font = theme.font_icons, .color = col, .point_size = 14.0f, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type(), .tight_bounds = true});
+		}
 	}
 
 	void editor_widget_entity_info_t::begin_edit()

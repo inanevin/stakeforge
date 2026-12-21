@@ -256,16 +256,26 @@ namespace sfg
 	{
 		ZoneScoped;
 
-		const ecs_component_table_t&	alive_table		= world.get_component_table(type_id_t<component_alive_t>::value);
-		const ecs_component_table_t&	camera_table	= world.get_component_table(type_id_t<component_camera_t>::value);
-		const ecs_component_table_t&	transform_table = world.get_component_table(type_id_t<component_system_transform_t>::value);
-		const ecs_component_table_t&	disabled_table	= world.get_component_table(type_id_t<component_disabled_t>::value);
-		const ecs_component_table_ref_t table_refs[]	= {
+		const ecs_component_table_t& alive_table	 = world.get_component_table(type_id_t<component_alive_t>::value);
+		const ecs_component_table_t& camera_table	 = world.get_component_table(type_id_t<component_camera_t>::value);
+		const ecs_component_table_t& transform_table = world.get_component_table(type_id_t<component_system_transform_t>::value);
+		const ecs_component_table_t& disabled_table	 = world.get_component_table(type_id_t<component_disabled_t>::value);
+
+		const auto is_valid_camera = [&](entity_id_t entity) -> bool { return entity != NULL_ENTITY_ID && alive_table.has(entity) && !disabled_table.has(entity) && camera_table.has(entity) && transform_table.has(entity); };
+
+		const world_sequence_controller_t& seq_ctrl	  = world.get_sequence_controller();
+		const entity_id_t				   editor_cam = seq_ctrl.get_editor_camera_override();
+
+		if (is_valid_camera(editor_cam))
+			return editor_cam;
+
+		const ecs_component_table_ref_t table_refs[] = {
 			alive_table.ref(),
 			camera_table.ref(),
 			transform_table.ref(),
 			!disabled_table.ref(),
 		};
+
 		entity_id_t main_camera_entity = NULL_ENTITY_ID;
 		i8			min_priority	   = 0;
 
@@ -279,6 +289,13 @@ namespace sfg
 				main_camera_entity = row.id;
 			}
 		}
+
+		// sequence camera cut overrides gameplay cameras, while detached editor fly camera (priority == -1) still wins in edit-in-play
+		const entity_id_t runtime_cam			  = seq_ctrl.get_runtime_camera_override();
+		const bool		  editor_fly_cam_override = main_camera_entity != NULL_ENTITY_ID && min_priority == -1;
+
+		if (!editor_fly_cam_override && is_valid_camera(runtime_cam))
+			return runtime_cam;
 
 		return main_camera_entity;
 	}

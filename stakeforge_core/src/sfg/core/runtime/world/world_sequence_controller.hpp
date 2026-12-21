@@ -108,6 +108,12 @@ namespace sfg
 		/// <summary>[Engine Internal] Evaluates an in-memory <see cref="sequence_def_t"/> for <paramref name="entity"/> at <paramref name="time"/> seconds (used by live editor scrubbing).</summary>
 		void evaluate_def_at_time(entity_id_t entity, const sequence_def_t& def, f32 time, entity_id_t* out_camera_entity = nullptr);
 
+		/// <summary>[Engine Internal] Overrides the active world camera during editor sequence piloting, or clears it when <see cref="NULL_ENTITY_ID"/>.</summary>
+		inline void set_editor_camera_override(entity_id_t camera_entity)
+		{
+			_editor_camera_override = camera_entity;
+		}
+
 		// -----------------------------------------------------------------------------
 		// queries
 		// -----------------------------------------------------------------------------
@@ -120,6 +126,18 @@ namespace sfg
 
 		/// <summary>Returns the camera entity currently overriding the main world camera via an active sequence Camera Cut track, or <see cref="NULL_ENTITY_ID"/> if none.</summary>
 		inline entity_id_t get_camera_override() const
+		{
+			return _editor_camera_override != NULL_ENTITY_ID ? _editor_camera_override : _camera_override;
+		}
+
+		/// <summary>[Engine Internal] Returns the editor Pilot Cam override entity, or <see cref="NULL_ENTITY_ID"/> if none.</summary>
+		inline entity_id_t get_editor_camera_override() const
+		{
+			return _editor_camera_override;
+		}
+
+		/// <summary>[Engine Internal] Returns the runtime sequence Camera Cut override entity, or <see cref="NULL_ENTITY_ID"/> if none.</summary>
+		inline entity_id_t get_runtime_camera_override() const
 		{
 			return _camera_override;
 		}
@@ -173,7 +191,7 @@ namespace sfg
 		bool		apply_track_state(const resolved_track_t& resolved, const sequence_key_t* keys, u32 key_count, f32 time);
 		void		apply_track_triggers(const resolved_track_t& resolved, const sequence_key_t* keys, u32 key_count, f32 prev_time, f32 curr_time);
 		void		dispatch_events(entity_id_t player_entity, const sequence_event_t* events, u32 event_count, f32 prev_time, f32 curr_time);
-		void		refresh_camera_override();
+		bool		refresh_camera_override();
 		entity_id_t resolve_slot_entity(entity_id_t player_entity, const component_sequence_player_t& player, const sequence_slot_t& slot) const;
 		bool		resolve_reflected_property(sid_t component_type_id, const sid_t* field_path, u8 field_path_depth, ecs_component_table_t*& out_table, size_t& out_offset, u8& out_size) const;
 
@@ -182,5 +200,6 @@ namespace sfg
 		world_t*						  _world					= nullptr;
 		resource_reload_listener_handle_t _resource_reload_listener = {};
 		entity_id_t						  _camera_override			= NULL_ENTITY_ID;
+		entity_id_t						  _editor_camera_override	= NULL_ENTITY_ID;
 	};
 }

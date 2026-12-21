@@ -89,6 +89,7 @@ namespace sfg
 		f32							   fixed_width			= 0.0f;
 		bool						   title_from_selection = true;
 		bool						   is_bitmask			= false;
+		bool						   clip_title			= false;
 	};
 
 	class SFG_EDITOR_API editor_dropdown_t final

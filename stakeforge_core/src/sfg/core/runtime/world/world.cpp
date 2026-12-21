@@ -569,13 +569,9 @@ namespace sfg
 	bool world_t::refresh_main_camera(world_renderer_camera_t& out_view)
 	{
 		const entity_id_t			 previous_camera = _main_camera_entity;
-		const entity_id_t			 override_camera = _sequence_controller.get_camera_override();
 		const ecs_component_table_t& camera_table	 = get_component_table(type_id_t<component_camera_t>::value);
 
-		if (override_camera != NULL_ENTITY_ID && is_alive(override_camera) && is_entity_enabled(override_camera) && camera_table.has(override_camera))
-			_main_camera_entity = override_camera;
-		else
-			_main_camera_entity = world_util_t::get_active_camera(*this);
+		_main_camera_entity = world_util_t::get_active_camera(*this);
 
 		if (_main_camera_entity == NULL_ENTITY_ID)
 			return false;

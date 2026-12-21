@@ -29,6 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "ui/editor_tooltip_controller.hpp"
 #include "ui/panels/editor_panel_entities.hpp"
 #include "ui/panels/editor_panel_inspector.hpp"
+#include "ui/panels/editor_panel_world.hpp"
 #include "world/editor_world.hpp"
 
 #include <sfg/core/common/hashing.hpp>
@@ -121,13 +122,24 @@ namespace sfg
 		editor_world.get_world().set_world_name(world_name.empty() ? NULL_SID : TO_SID(world_name));
 		editor_world.reset_input();
 
+		editor_panel_world_t* const world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
+		_saved_sequencer_open					= world_panel != nullptr && world_panel->is_sequencer_open();
+
+		if (_saved_sequencer_open)
+			world_panel->set_sequencer_open(false);
+
 		if (!capture_snapshot(editor_world))
 		{
 			SFG_ERR("failed to capture world snapshot; play was not started");
-			_requested_state = editor_play_state_e::not_playing;
-			_pause_requested = false;
-			_step_requested	 = false;
-			_world			 = {};
+
+			if (_saved_sequencer_open && world_panel != nullptr)
+				world_panel->set_sequencer_open(true);
+
+			_saved_sequencer_open = false;
+			_requested_state	  = editor_play_state_e::not_playing;
+			_pause_requested	  = false;
+			_step_requested		  = false;
+			_world				  = {};
 			return;
 		}
 
@@ -235,6 +247,16 @@ namespace sfg
 		worlds.set_main_world_dirty(_saved_world_dirty || !restored);
 		_saved_world_dirty = false;
 		_world			   = {};
+
+		if (_saved_sequencer_open)
+		{
+			editor_panel_world_t* const world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
+
+			if (world_panel != nullptr)
+				world_panel->set_sequencer_open(true);
+
+			_saved_sequencer_open = false;
+		}
 
 		refresh_panels();
 

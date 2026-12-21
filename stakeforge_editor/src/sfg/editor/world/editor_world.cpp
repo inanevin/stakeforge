@@ -26,8 +26,10 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world_util.hpp"
 #include "editor/assets/editor_asset_spawn.hpp"
 #include "editor/editor_settings.hpp"
+#include "editor/editor_surface_controller.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
+#include "editor/ui/panels/editor_panel_world.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 
 #include <sfg/core/io/log.hpp>
@@ -1143,6 +1145,14 @@ namespace sfg
 
 		if (_edit_context.is_bounding_boxes_enabled())
 			editor_world_util_t::draw_bounding_boxes(_world, editor_camera_entity);
+
+		if (is_editor_control_enabled() && _edit_context.get_edit_type() == editor_world_edit_type_e::full_control)
+		{
+			editor_panel_world_t* const world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
+
+			if (world_panel != nullptr && world_panel->is_sequencer_open() && world_panel->get_sequencer().get_edit_world() == _edit_context.get_world())
+				world_panel->get_sequencer().draw_viewport_debug(_world, selected);
+		}
 
 		if (is_editor_control_enabled() && _pending_surface_request.active && _last_surface_hit.valid)
 		{

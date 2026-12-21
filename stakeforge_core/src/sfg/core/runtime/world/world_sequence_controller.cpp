@@ -249,6 +249,7 @@ namespace sfg
 		_world					  = &world;
 		_resource_reload_listener = resource_manager_t::get().add_reload_listener(on_resource_reload, this);
 		_camera_override		  = NULL_ENTITY_ID;
+		_editor_camera_override	  = NULL_ENTITY_ID;
 		_runtimes.reserve(16);
 	}
 
@@ -257,14 +258,16 @@ namespace sfg
 		resource_manager_t::get().remove_reload_listener(_resource_reload_listener);
 		_resource_reload_listener = {};
 		_runtimes.clear();
-		_camera_override = NULL_ENTITY_ID;
-		_world			 = nullptr;
+		_camera_override		= NULL_ENTITY_ID;
+		_editor_camera_override = NULL_ENTITY_ID;
+		_world					= nullptr;
 	}
 
 	void world_sequence_controller_t::clear()
 	{
 		_runtimes.resize(0);
-		_camera_override = NULL_ENTITY_ID;
+		_camera_override		= NULL_ENTITY_ID;
+		_editor_camera_override = NULL_ENTITY_ID;
 	}
 
 	void world_sequence_controller_t::begin_play()
@@ -302,7 +305,8 @@ namespace sfg
 		ecs_component_table_t& system_table = _world->get_component_table<component_system_sequence_player_t>();
 		system_table.clear();
 		_runtimes.resize(0);
-		_camera_override = NULL_ENTITY_ID;
+		_camera_override		= NULL_ENTITY_ID;
+		_editor_camera_override = NULL_ENTITY_ID;
 	}
 
 	void world_sequence_controller_t::destroy_entity(entity_id_t entity)
@@ -348,6 +352,9 @@ namespace sfg
 				}
 			}
 		}
+
+		if (_editor_camera_override == entity)
+			_editor_camera_override = NULL_ENTITY_ID;
 
 		if (camera_changed || _camera_override == entity)
 			refresh_camera_override();
@@ -536,7 +543,8 @@ namespace sfg
 			}
 		}
 
-		refresh_camera_override();
+		if (refresh_camera_override())
+			any_transform_dirty = true;
 
 		if (any_transform_dirty)
 			_world->update_world_transforms();
@@ -750,7 +758,8 @@ namespace sfg
 		else
 			runtime.active_camera_entity = NULL_ENTITY_ID;
 
-		refresh_camera_override();
+		if (refresh_camera_override())
+			any_transform_dirty = true;
 
 		if (any_transform_dirty)
 			_world->update_world_transforms();
@@ -1228,9 +1237,10 @@ namespace sfg
 		}
 	}
 
-	void world_sequence_controller_t::refresh_camera_override()
+	bool world_sequence_controller_t::refresh_camera_override()
 	{
-		_camera_override = NULL_ENTITY_ID;
+		const entity_id_t previous = _camera_override;
+		_camera_override		   = NULL_ENTITY_ID;
 
 		for (const player_runtime_t& runtime : _runtimes)
 		{
@@ -1240,6 +1250,14 @@ namespace sfg
 			if (_world->is_alive(runtime.active_camera_entity))
 				_camera_override = runtime.active_camera_entity;
 		}
+
+		if (_camera_override != NULL_ENTITY_ID && _camera_override != previous)
+		{
+			_world->mark_entity_teleported(_camera_override);
+			return true;
+		}
+
+		return false;
 	}
 
 	entity_id_t world_sequence_controller_t::resolve_slot_entity(entity_id_t player_entity, const component_sequence_player_t& player, const sequence_slot_t& slot) const

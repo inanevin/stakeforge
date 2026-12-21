@@ -73,6 +73,7 @@ namespace sfg
 		ragdoll_edit,
 		data_table_edit,
 		widget_edit,
+		sequence_edit,
 	};
 
 	struct editor_command_tag_t;

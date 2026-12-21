@@ -581,7 +581,18 @@ namespace sfg
 			if (_play_session.is_playing() || _play_session.is_play_requested())
 				return false;
 
-			if (!world_cooker_t::world_to_json(editor_world->get_world(), world_json))
+			editor_panel_world_t* const world_panel		  = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
+			const bool					restore_sequencer = world_panel != nullptr && world_panel->is_sequencer_open();
+
+			if (restore_sequencer)
+				world_panel->get_sequencer().restore_base_state();
+
+			const bool serialized = world_cooker_t::world_to_json(editor_world->get_world(), world_json);
+
+			if (restore_sequencer)
+				world_panel->get_sequencer().apply_preview_state();
+
+			if (!serialized)
 				return false;
 
 			editor_world->get_edit_context().write_folders_to_json(world_json["folders"]);
