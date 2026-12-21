@@ -142,7 +142,7 @@ namespace sfg
 			const entity_id_t entity = world.create_entity(payload.name, payload.guid);
 
 			if (parent != NULL_ENTITY_ID)
-				world.attach_to(entity, parent);
+				world.attach_to(entity, parent, false);
 
 			switch (payload.preset)
 			{
@@ -332,7 +332,7 @@ namespace sfg
 				guids[i] = world.get_entity_guid(entity);
 
 				if (parents[i] != NULL_ENTITY_ID)
-					world.attach_to(entity, parents[i]);
+					world.attach_to(entity, parents[i], false);
 
 				if (first_spawn)
 				{

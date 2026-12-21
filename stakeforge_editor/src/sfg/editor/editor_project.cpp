@@ -240,6 +240,8 @@ namespace sfg
 								 "game_plugin_type_registry.cpp",
 								 "editor/game_editor.hpp",
 								 "editor/game_editor.cpp",
+								 "editor/game_editor_example_panel.hpp",
+								 "editor/game_editor_example_panel.cpp",
 								 "editor/game_editor_type_registry.hpp",
 								 "editor/game_editor_type_registry.cpp"})
 		{

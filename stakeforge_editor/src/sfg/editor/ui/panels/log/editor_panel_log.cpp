@@ -38,7 +38,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 #define EDITOR_LOG_AUTO_SCROLL_SLOP		1.0f
-#define EDITOR_LOG_ROW_HEIGHT			22.0f
+#define EDITOR_LOG_ROW_PADDING_Y		3.0f
 #define EDITOR_LOG_FILTER_BUTTON_HEIGHT 24.0f
 #define EDITOR_LOG_SOURCE_SLOT_WIDTH	36.0f
 #define EDITOR_LOG_COPIED_FEEDBACK_SECS 2.0f
@@ -557,7 +557,7 @@ namespace sfg
 			{
 				ui::layout_tree_t& tree = _ui->get_tree();
 				tree.attach(_body, row.root);
-				tree.draw_order(row.root) = tree.draw_order(_body) + 1;
+				tree.draw_order(row.root) = tree.draw_order(_body) + 2;
 			}
 
 			set_row_visible(row, true);
@@ -603,17 +603,26 @@ namespace sfg
 
 		ui::layout_in_t& row_in = tree.in(row.root);
 		row_in.size_mode_x		= ui::axis_mode_e::sum_children;
-		row_in.size_mode_y		= ui::axis_mode_e::fixed;
-		row_in.size_value		= {0.0f, EDITOR_LOG_ROW_HEIGHT};
+		row_in.size_mode_y		= ui::axis_mode_e::max_children;
 		row_in.flow				= ui::flow_e::row;
 		row_in.child_spacing	= 8.0f;
-		row_in.child_margins	= {0.0f, 10.0f, 0.0f, 10.0f};
+		row_in.child_margins	= {EDITOR_LOG_ROW_PADDING_Y, 10.0f, EDITOR_LOG_ROW_PADDING_Y, 10.0f};
 		paint.set_custom(row.root, draw_log_row, &row);
 		ui.get_input().set_listener(row.root, {.on_click = on_log_row_clicked, .user_data = &row});
 
+		row.meta = ui.allocate_widget();
+		ui.set_widget_debug_name(row.meta, "log_row_meta");
+		tree.attach(row.root, row.meta);
+
+		ui::layout_in_t& meta_in = tree.in(row.meta);
+		meta_in.size_mode_x		 = ui::axis_mode_e::sum_children;
+		meta_in.size_mode_y		 = ui::axis_mode_e::max_children;
+		meta_in.flow			 = ui::flow_e::row;
+		meta_in.child_spacing	 = 8.0f;
+
 		row.icon = ui.allocate_widget();
 		ui.set_widget_debug_name(row.icon, "log_row_icon");
-		tree.attach(row.root, row.icon);
+		tree.attach(row.meta, row.icon);
 		tree.draw_order(row.icon) = row_order + 1;
 
 		ui::layout_in_t& icon_in = tree.in(row.icon);
@@ -624,7 +633,7 @@ namespace sfg
 
 		row.timestamp = ui.allocate_widget();
 		ui.set_widget_debug_name(row.timestamp, "log_row_timestamp");
-		tree.attach(row.root, row.timestamp);
+		tree.attach(row.meta, row.timestamp);
 		tree.draw_order(row.timestamp) = row_order + 1;
 
 		ui::layout_in_t& ts_in = tree.in(row.timestamp);
@@ -635,7 +644,7 @@ namespace sfg
 
 		row.source_slot = ui.allocate_widget();
 		ui.set_widget_debug_name(row.source_slot, "log_row_source_slot");
-		tree.attach(row.root, row.source_slot);
+		tree.attach(row.meta, row.source_slot);
 
 		ui::layout_in_t& source_slot_in = tree.in(row.source_slot);
 		source_slot_in.size_mode_x		= ui::axis_mode_e::fixed;
@@ -658,10 +667,6 @@ namespace sfg
 		tree.attach(row.root, row.text);
 		tree.draw_order(row.text) = row_order + 1;
 
-		ui::layout_in_t& text_in = tree.in(row.text);
-		text_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
-		text_in.pos_value.y		 = 0.5f;
-		text_in.anchor_y		 = ui::anchor_e::center;
 		paint.set_text(row.text, nullptr, 0, {.font = theme.font_default_mono, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 	}
 
@@ -697,16 +702,21 @@ namespace sfg
 		paint.def(row.source_text).text.color = is_game ? theme.color_button_accent_text : theme.color_text1;
 		_ui->set_widget_text(row.source_text, is_game ? "GAME" : "ENG");
 
+		u32 text_size = record.text_size;
+
+		while (text_size > 0 && (text[text_size - 1] == '\n' || text[text_size - 1] == '\r'))
+			--text_size;
+
 		if (record.truncated)
 		{
 			frame_string_t<char> display_text = {};
-			display_text.reserve(record.text_size + 12);
-			display_text.append(text, record.text_size);
+			display_text.reserve(text_size + 12);
+			display_text.append(text, text_size);
 			display_text += " [truncated]";
 			_ui->set_widget_text(row.text, display_text.c_str(), static_cast<u32>(display_text.size()));
 		}
 		else
-			_ui->set_widget_text(row.text, text, record.text_size);
+			_ui->set_widget_text(row.text, text, text_size);
 
 		row.level	 = record.level;
 		row.source	 = record.source;
@@ -721,6 +731,7 @@ namespace sfg
 		ui::layout_tree_t& tree		   = _ui->get_tree();
 		const u16		   child_flags = visible ? ui::wf_visible : 0;
 		tree.in(row.root).flags		   = visible ? ui::wf_visible | ui::wf_input : 0;
+		tree.in(row.meta).flags		   = child_flags;
 		tree.in(row.icon).flags		   = child_flags;
 		tree.in(row.timestamp).flags   = child_flags;
 		tree.in(row.source_slot).flags = child_flags;

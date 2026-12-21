@@ -298,7 +298,7 @@ namespace sfg
 			const entity_id_t entity = world.create_entity(system.get_aux_data().get_text(payload.name), payload.guid);
 
 			if (parent != NULL_ENTITY_ID)
-				world.attach_to(entity, parent);
+				world.attach_to(entity, parent, false);
 
 			if (payload.place)
 			{

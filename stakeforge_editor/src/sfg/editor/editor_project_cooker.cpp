@@ -153,7 +153,14 @@ namespace sfg
 
 		if (options.main_world == NULL_SID || options.main_world == 0)
 		{
-			modal.request_modal("Cook Project", "Select a main world.", buttons, static_cast<u16>(std::size(buttons)), editor_modal_severity_e::error);
+			modal.request_modal({
+				.title		  = "Cook Project",
+				.description  = "Select a main world.",
+				.buttons	  = buttons,
+				.button_count = static_cast<u16>(std::size(buttons)),
+				.severity	  = editor_modal_severity_e::error,
+			});
+
 			return;
 		}
 
@@ -161,7 +168,14 @@ namespace sfg
 
 		if (!plugin_manager.is_loaded() || !plugin_manager.is_idle())
 		{
-			modal.request_modal("Cook Project", "Load the plugin game plugin and wait for its build to finish before cooking.", buttons, static_cast<u16>(std::size(buttons)), editor_modal_severity_e::error);
+			modal.request_modal({
+				.title		  = "Cook Project",
+				.description  = "Load the plugin game plugin and wait for its build to finish before cooking.",
+				.buttons	  = buttons,
+				.button_count = static_cast<u16>(std::size(buttons)),
+				.severity	  = editor_modal_severity_e::error,
+			});
+
 			return;
 		}
 
@@ -169,13 +183,27 @@ namespace sfg
 
 		if (world_controller.get_play_session().is_playing() || world_controller.get_play_session().is_play_requested())
 		{
-			modal.request_modal("Cook Project", "Stop play mode before cooking.", buttons, static_cast<u16>(std::size(buttons)), editor_modal_severity_e::error);
+			modal.request_modal({
+				.title		  = "Cook Project",
+				.description  = "Stop play mode before cooking.",
+				.buttons	  = buttons,
+				.button_count = static_cast<u16>(std::size(buttons)),
+				.severity	  = editor_modal_severity_e::error,
+			});
+
 			return;
 		}
 
 		if (!world_controller.get_main_world_handle().is_null() && !world_controller.save_main_world())
 		{
-			modal.request_modal("Cook Project", "The main world could not be saved.", buttons, static_cast<u16>(std::size(buttons)), editor_modal_severity_e::error);
+			modal.request_modal({
+				.title		  = "Cook Project",
+				.description  = "The main world could not be saved.",
+				.buttons	  = buttons,
+				.button_count = static_cast<u16>(std::size(buttons)),
+				.severity	  = editor_modal_severity_e::error,
+			});
+
 			return;
 		}
 
@@ -188,7 +216,7 @@ namespace sfg
 
 		_progress_modal->set_progress(0.0f);
 		const editor_modal_content_desc_t content = _progress_modal->get_content_desc();
-		modal.request_modal("Cooking Project", "Compiling the packaged C++ plugin.", false, nullptr, 0, &content);
+		modal.request_modal({.title = "Cooking Project", .description = "Compiling the packaged C++ plugin.", .content = &content});
 
 		_work_handle = editor_app_t::get().get_work_controller().submit_work({
 			.fn				= [](editor_work_context_t& context, void* user_data) { return static_cast<editor_project_cooker_t*>(user_data)->compile_plugin_worker(); },
@@ -639,7 +667,14 @@ namespace sfg
 				{.text = "Close"},
 			};
 
-			modal.request_modal("Cook Project Failed", _cook_failure_reason.c_str(), buttons, static_cast<u16>(std::size(buttons)), editor_modal_severity_e::error);
+			modal.request_modal({
+				.title			  = "Cook Project Failed",
+				.description	  = _cook_failure_reason.c_str(),
+				.buttons		  = buttons,
+				.button_count	  = static_cast<u16>(std::size(buttons)),
+				.severity		  = editor_modal_severity_e::error,
+				.show_copy_button = true,
+			});
 		}
 	}
 

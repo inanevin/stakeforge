@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 #include "editor/ui/widgets/editor_widget_button.hpp"
 
+#include <sfg/core/data/string.hpp>
 #include <sfg/core/runtime/ui/ui_common.hpp>
 
 namespace sfg::ui
@@ -64,6 +65,17 @@ namespace sfg
 		bool						   frameless	  = false;
 	};
 
+	struct editor_modal_desc_t
+	{
+		const char*						   title			= nullptr;
+		const char*						   description		= nullptr;
+		const editor_modal_button_desc_t*  buttons			= nullptr;
+		const editor_modal_content_desc_t* content			= nullptr;
+		u16								   button_count		= 0;
+		editor_modal_severity_e			   severity			= editor_modal_severity_e::normal;
+		bool							   show_copy_button = false;
+	};
+
 	class SFG_EDITOR_API editor_modal_controller_t final
 	{
 	public:
@@ -88,9 +100,7 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		void request_modal(const char* title, const char* description, const editor_modal_button_desc_t* buttons, u16 button_count, editor_modal_severity_e severity = editor_modal_severity_e::normal);
-		void request_modal(
-			const char* title, const char* description, bool show_buttons, const editor_modal_button_desc_t* buttons, u16 button_count, const editor_modal_content_desc_t* content = nullptr, editor_modal_severity_e severity = editor_modal_severity_e::normal);
+		void request_modal(const editor_modal_desc_t& desc);
 		void set_body_text(const char* text);
 		void close_modal();
 
@@ -116,17 +126,21 @@ namespace sfg
 	private:
 		editor_modal_button_desc_t	_buttons[MAX_BUTTONS]		 = {};
 		editor_modal_content_desc_t _content					 = {};
+		string_t					_copy_text					 = {};
 		ui::ui_context_t*			_ui							 = nullptr;
+		editor_widget_button_t*		_copy_button				 = nullptr;
+		editor_widget_button_t*		_button_widgets[MAX_BUTTONS] = {};
 		ui::widget_id_t				_foreground					 = NULL_WIDGET;
 		ui::widget_id_t				_window						 = NULL_WIDGET;
 		ui::widget_id_t				_title						 = NULL_WIDGET;
 		ui::widget_id_t				_description				 = NULL_WIDGET;
 		ui::widget_id_t				_container					 = NULL_WIDGET;
 		ui::widget_id_t				_button_row					 = NULL_WIDGET;
-		editor_widget_button_t*		_button_widgets[MAX_BUTTONS] = {};
 		f32							_target_frame_width_px		 = DEFAULT_FRAME_WIDTH_PX;
+		f32							_copy_feedback_timer		 = 0.0f;
 		u16							_button_count				 = 0;
 		bool						_buttons_visible			 = false;
+		bool						_copy_button_visible		 = false;
 		bool						_content_active				 = false;
 		bool						_visible					 = false;
 	};

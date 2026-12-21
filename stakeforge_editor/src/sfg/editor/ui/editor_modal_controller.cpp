@@ -26,12 +26,14 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_frames.hpp"
 
 #include <sfg/core/math/math.hpp>
+#include <sfg/core/platform/process.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 
 namespace sfg
 {
 #define MODAL_TITLE_TEXT_CAPACITY		256u
 #define MODAL_DESCRIPTION_TEXT_CAPACITY 4096u
+#define MODAL_COPIED_FEEDBACK_SECS		2.0f
 
 	namespace
 	{
@@ -67,6 +69,17 @@ namespace sfg
 
 		if (controller._visible && controller._target_frame_width_px > 0.0f)
 			controller.update_window_width();
+
+		if (controller._copy_feedback_timer > 0.0f)
+		{
+			controller._copy_feedback_timer -= dt_seconds;
+
+			if (controller._copy_feedback_timer <= 0.0f)
+			{
+				controller._copy_feedback_timer = 0.0f;
+				controller._copy_button->set_text("Copy");
+			}
+		}
 	}
 
 	void editor_modal_controller_t::init(ui::ui_context_t& ui)
@@ -167,6 +180,11 @@ namespace sfg
 		button_listener.user_data			  = this;
 		button_listener.on_click			  = handle_button_click;
 
+		_copy_button = new editor_widget_button_t();
+		_copy_button->init(ui, _button_row, {.text = "Copy", .width = {.mode = editor_widget_width_e::fixed, .value = theme.item_width}, .height = theme.action_button_height});
+		ui.set_widget_debug_name(_copy_button->get_root(), "modal_copy_button");
+		ui.get_input().set_listener(_copy_button->get_root(), button_listener);
+
 		for (u32 i = 0; i < MAX_BUTTONS; ++i)
 		{
 			_button_widgets[i] = new editor_widget_button_t();
@@ -185,6 +203,10 @@ namespace sfg
 			close_modal();
 		else
 			close_content();
+
+		_copy_button->uninit();
+		delete _copy_button;
+		_copy_button = nullptr;
 
 		for (u32 i = 0; i < MAX_BUTTONS; ++i)
 		{
@@ -207,6 +229,7 @@ namespace sfg
 			}
 		}
 
+		_copy_text.resize(0);
 		_ui					   = nullptr;
 		_foreground			   = NULL_WIDGET;
 		_window				   = NULL_WIDGET;
@@ -215,45 +238,46 @@ namespace sfg
 		_container			   = NULL_WIDGET;
 		_button_row			   = NULL_WIDGET;
 		_target_frame_width_px = DEFAULT_FRAME_WIDTH_PX;
+		_copy_feedback_timer   = 0.0f;
 		_button_count		   = 0;
 		_buttons_visible	   = false;
+		_copy_button_visible   = false;
 		_visible			   = false;
 	}
 
-	void editor_modal_controller_t::request_modal(const char* title, const char* description, const editor_modal_button_desc_t* buttons, u16 button_count, editor_modal_severity_e severity)
+	void editor_modal_controller_t::request_modal(const editor_modal_desc_t& desc)
 	{
-		request_modal(title, description, true, buttons, button_count, nullptr, severity);
-	}
-
-	void editor_modal_controller_t::request_modal(const char* title, const char* description, bool show_buttons, const editor_modal_button_desc_t* buttons, u16 button_count, const editor_modal_content_desc_t* content, editor_modal_severity_e severity)
-	{
-		SFG_ASSERT(button_count <= MAX_BUTTONS);
+		SFG_ASSERT(desc.button_count <= MAX_BUTTONS);
+		SFG_ASSERT(desc.button_count == 0 || desc.buttons != nullptr);
 
 		_ui->get_input().set_focus_scope(_window);
 		close_content();
 
-		_button_count	 = button_count;
-		_buttons_visible = show_buttons;
+		_button_count		 = desc.button_count;
+		_buttons_visible	 = desc.button_count != 0;
+		_copy_button_visible = desc.show_copy_button;
+		_copy_feedback_timer = 0.0f;
+		_copy_button->set_text("Copy");
 
 		for (u32 i = 0; i < MAX_BUTTONS; ++i)
-			_buttons[i] = i < button_count ? buttons[i] : editor_modal_button_desc_t{};
+			_buttons[i] = i < desc.button_count ? desc.buttons[i] : editor_modal_button_desc_t{};
 
-		const char*	 title_text		  = title != nullptr ? title : "";
+		const char*	 title_text		  = desc.title != nullptr ? desc.title : "";
 		const size_t title_len		  = strlen(title_text);
 		const u32	 stored_title_len = title_len > MODAL_TITLE_TEXT_CAPACITY ? MODAL_TITLE_TEXT_CAPACITY : static_cast<u32>(title_len);
 
 		_ui->set_widget_text(_title, title_text, stored_title_len);
-		set_body_text(description);
-		_ui->get_paint().def(_title).text.color = get_title_color(severity);
+		set_body_text(desc.description);
+		_ui->get_paint().def(_title).text.color = get_title_color(desc.severity);
 
 		for (u32 i = 0; i < MAX_BUTTONS; ++i)
 		{
-			const bool visible = show_buttons && i < button_count;
+			const bool visible = _buttons_visible && i < desc.button_count;
 
 			if (visible)
 			{
-				_button_widgets[i]->set_style(buttons[i].style);
-				_button_widgets[i]->set_text(buttons[i].text);
+				_button_widgets[i]->set_style(desc.buttons[i].style);
+				_button_widgets[i]->set_text(desc.buttons[i].text);
 			}
 			else
 			{
@@ -265,9 +289,9 @@ namespace sfg
 		ui::layout_tree_t& tree		 = _ui->get_tree();
 		ui::layout_in_t&   window_in = tree.in(_window);
 
-		if (content != nullptr && content->init != nullptr)
+		if (desc.content != nullptr && desc.content->init != nullptr)
 		{
-			_content		= *content;
+			_content		= *desc.content;
 			_content_active = true;
 
 			if (_content.frameless && _content.frame_width_px <= 0.0f)
@@ -307,13 +331,13 @@ namespace sfg
 
 		set_visible(true);
 
-		if (show_buttons && button_count != 0 && !_content_active)
+		if (_buttons_visible && !_content_active)
 		{
 			u32 focus_index = 0;
 
-			for (u32 i = 0; i < button_count; ++i)
+			for (u32 i = 0; i < desc.button_count; ++i)
 			{
-				if (buttons[i].style == editor_widget_button_style_e::accent_subtle)
+				if (desc.buttons[i].style == editor_widget_button_style_e::accent_subtle)
 				{
 					focus_index = i;
 					break;
@@ -331,6 +355,11 @@ namespace sfg
 		const u32	 stored_description_len = description_len > MODAL_DESCRIPTION_TEXT_CAPACITY ? MODAL_DESCRIPTION_TEXT_CAPACITY : static_cast<u32>(description_len);
 
 		_ui->set_widget_text(_description, description_text, stored_description_len);
+
+		if (_copy_button_visible)
+			_copy_text.assign(description_text, description_len);
+		else
+			_copy_text.resize(0);
 	}
 
 	void editor_modal_controller_t::close_modal()
@@ -341,8 +370,12 @@ namespace sfg
 		close_content();
 		set_visible(false);
 		_ui->get_input().clear_focus_scope();
-		_button_count	 = 0;
-		_buttons_visible = false;
+		_copy_text.resize(0);
+		_copy_feedback_timer = 0.0f;
+		_copy_button->set_text("Copy");
+		_button_count		 = 0;
+		_buttons_visible	 = false;
+		_copy_button_visible = false;
 
 		for (editor_modal_button_desc_t& button : _buttons)
 			button = {};
@@ -365,15 +398,17 @@ namespace sfg
 
 	void editor_modal_controller_t::set_visible(bool visible)
 	{
-		ui::layout_tree_t& tree			  = _ui->get_tree();
-		const bool		   header_visible = visible && (!_content_active || !_content.frameless);
+		ui::layout_tree_t& tree				  = _ui->get_tree();
+		const bool		   header_visible	  = visible && (!_content_active || !_content.frameless);
+		const bool		   button_row_visible = visible && (_buttons_visible || _copy_button_visible);
 
 		_visible = visible;
 		tree.set_visible(_foreground, visible, false);
 		tree.set_visible(_title, header_visible, false);
 		tree.set_visible(_description, header_visible, false);
 		tree.set_visible(_container, visible && _content_active, false);
-		tree.set_visible(_button_row, visible && _buttons_visible, false);
+		tree.set_visible(_button_row, button_row_visible, false);
+		tree.set_visible(_copy_button->get_root(), visible && _copy_button_visible);
 
 		for (u32 i = 0; i < MAX_BUTTONS; ++i)
 		{
@@ -431,9 +466,18 @@ namespace sfg
 		if (btn != ui::mouse_button_e::left)
 			return;
 
+		if (id == _copy_button->get_root())
+		{
+			process_t::push_clipboard(_copy_text.c_str());
+			_copy_feedback_timer = MODAL_COPIED_FEEDBACK_SECS;
+			_copy_button->set_text("Copied");
+			return;
+		}
+
 		const u32				   index  = find_button_index(id);
 		editor_modal_button_desc_t button = _buttons[index];
 		close_modal();
+
 		if (button.callback)
 			button.callback(button.user_data);
 	}

@@ -214,11 +214,11 @@ namespace sfg
 			return find_by_component(type_id_t<T>::value);
 		}
 
-		/// <summary>Parents entity <paramref name="id"/> under <paramref name="parent"/> (detaching from any previous parent) and marks transforms dirty.</summary>
-		void attach_to(entity_id_t id, entity_id_t parent);
+		/// <summary>Parents entity <paramref name="id"/> under <paramref name="parent"/> (detaching from any previous parent), optionally recalculating its local transform to preserve its world-space transform, and marks transforms dirty.</summary>
+		void attach_to(entity_id_t id, entity_id_t parent, bool keep_world_transform = true);
 
-		/// <summary>Detaches entity <paramref name="id"/> from its current parent so it becomes a root entity.</summary>
-		void detach(entity_id_t id);
+		/// <summary>Detaches entity <paramref name="id"/> from its current parent so it becomes a root entity, optionally recalculating its local transform to preserve its world-space transform, and marks transforms dirty.</summary>
+		void detach(entity_id_t id, bool keep_world_transform = true);
 
 		// -----------------------------------------------------------------------------
 		// resource
@@ -303,7 +303,11 @@ namespace sfg
 		/// <summary>Converts a world-space scale <paramref name="scale"/> into local space relative to <paramref name="parent_abs_scale"/>.</summary>
 		static inline vec3f_t abs_scale_to_local(const vec3f_t& scale, const vec3f_t& parent_abs_scale)
 		{
-			return {scale.x / parent_abs_scale.x, scale.y / parent_abs_scale.y, scale.z / parent_abs_scale.z};
+			return {
+				parent_abs_scale.x != 0.0f ? scale.x / parent_abs_scale.x : 0.0f,
+				parent_abs_scale.y != 0.0f ? scale.y / parent_abs_scale.y : 0.0f,
+				parent_abs_scale.z != 0.0f ? scale.z / parent_abs_scale.z : 0.0f,
+			};
 		}
 
 		/// <summary>Walks the ancestor chain to compute the up-to-date world-space position, rotation, scale, and 4x3 matrix of <paramref name="id"/>.</summary>

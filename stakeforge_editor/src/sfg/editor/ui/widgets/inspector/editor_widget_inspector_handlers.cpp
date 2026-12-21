@@ -30,6 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_panel_world.hpp"
 #include "editor/commands/editor_command_component_edit.hpp"
 #include "editor/commands/editor_commands_component.hpp"
+#include "editor/commands/editor_commands_entity.hpp"
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
@@ -309,6 +310,19 @@ namespace sfg
 
 			if (payload.world == panel._edit_world && panel.is_displaying_any_entity({.data = entities.data(), .size = payload.count}))
 				panel.refresh_display();
+			break;
+		}
+
+		case editor_command_type_e::entity_reparent: {
+			const editor_command_reparent_entity_payload_t& payload	 = system.get_payload_as<editor_command_reparent_entity_payload_t>(command);
+			frame_vector_t<entity_id_t>						entities = {};
+			const world_t&									world	 = editor_world_controller_t::get().get_editor_world(payload.world)->get_world();
+			const bool										resolved = editor_command_entity_util_t::resolve_entities(world, system.get_aux_data(), payload.entity_guids, entities);
+
+			SFG_ASSERT(resolved);
+
+			if (payload.world == panel._edit_world && panel.is_displaying_any_entity({.data = entities.data(), .size = payload.count}))
+				panel.refresh_component_reflection(type_id_t<component_transform_t>::value);
 			break;
 		}
 

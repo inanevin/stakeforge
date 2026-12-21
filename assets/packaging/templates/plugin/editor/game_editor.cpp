@@ -1,29 +1,33 @@
-/*
-This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
-Copyright [2025-] Inan Evin
+#include "editor/game_editor.hpp"
+#include "editor/game_editor_example_panel.hpp"
 
-Stakeforge is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, version 3 of the License.
-
-Stakeforge is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
-
-As an additional permission under section 7 of GPLv3, the copyright
-holders grant the Stakeforge Game Linking Exception, version 1.0,
-in GAME-LINKING-EXCEPTION.md.
-
-*/
-#include "game_editor.hpp"
+#include <sfg/editor/ui/panels/editor_panel_registry.hpp>
 
 namespace game
 {
+	void game_editor_t::init()
+	{
+		// Register custom dockable panels into the editor's View -> Panels menu.
+		// Using dropdown placement with menu_category = "Game" places this under View -> Panels -> Game -> Example Panel.
+		sfg::editor_panel_registry_t::get().register_descriptor({
+			.create_fn		= [](void* user_data) -> sfg::editor_panel_t* { return new game_editor_example_panel_t(); },
+			.destroy_fn		= [](sfg::editor_panel_t* panel, void* user_data) { delete panel; },
+			.type_id		= game_editor_example_panel_t::PANEL_TYPE_ID,
+			.menu_order		= 0,
+			.display_name	= "Example Panel",
+			.menu_category	= "Game",
+			.menu_placement = sfg::editor_panel_menu_placement_e::dropdown,
+		});
+	}
+
+	void game_editor_t::uninit()
+	{
+		// Always unregister plugin panels on unload so hot-reload can snapshot, close, and restore them safely.
+		sfg::editor_panel_registry_t::get().unregister_descriptor(game_editor_example_panel_t::PANEL_TYPE_ID);
+	}
+
 	void game_editor_t::tick(sfg::world_t& world, f32 dt)
 	{
+		// Add edit-time debug draw overlays, gizmo helpers, or world inspection logic here.
 	}
 }

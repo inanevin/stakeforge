@@ -106,7 +106,12 @@ namespace sfg
 		result.m[7] = m[6] * m[1] - m[0] * m[7];
 		result.m[8] = m[0] * m[4] - m[3] * m[1]; // Row 2 -> Col 2
 
-		const f32 inv_det = 1.0f / (m[0] * result.m[0] + m[3] * result.m[1] + m[6] * result.m[2]);
+		const f32 det = m[0] * result.m[0] + m[3] * result.m[1] + m[6] * result.m[2];
+
+		if (math::abs(det) <= 1e-12f)
+			return mat4x3_t::identity;
+
+		const f32 inv_det = 1.0f / det;
 
 		for (u32 i = 0; i < 9; ++i)
 			result.m[i] *= inv_det;

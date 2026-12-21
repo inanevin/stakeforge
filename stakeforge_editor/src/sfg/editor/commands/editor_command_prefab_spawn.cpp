@@ -90,7 +90,7 @@ namespace sfg
 			}
 
 			if (parent != NULL_ENTITY_ID)
-				world.attach_to(root, parent);
+				world.attach_to(root, parent, false);
 
 			if (payload.place)
 			{

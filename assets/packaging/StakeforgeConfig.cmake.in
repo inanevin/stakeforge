@@ -90,13 +90,28 @@ if(CMAKE_GENERATOR MATCHES "^Visual Studio ")
                 "${_stakeforge_sdk_root}/include/sfg/${_stakeforge_module}/*.cpp"
                 "${_stakeforge_sdk_root}/include/sfg/${_stakeforge_module}/*.cxx"
             )
-            set_source_files_properties(${_stakeforge_sources} PROPERTIES HEADER_FILE_ONLY TRUE)
-            add_custom_target(stakeforge_${_stakeforge_module} SOURCES ${_stakeforge_sources})
+            file(GLOB_RECURSE _stakeforge_c_sources CONFIGURE_DEPENDS
+                "${_stakeforge_sdk_root}/include/sfg/${_stakeforge_module}/*.c"
+            )
+            if(_stakeforge_c_sources)
+                set_source_files_properties(${_stakeforge_c_sources} PROPERTIES HEADER_FILE_ONLY TRUE)
+            endif()
+            add_library(stakeforge_${_stakeforge_module} STATIC EXCLUDE_FROM_ALL ${_stakeforge_sources})
+            target_link_libraries(stakeforge_${_stakeforge_module} PRIVATE Stakeforge::${_stakeforge_module})
+            string(TOUPPER "${_stakeforge_module}" _stakeforge_module_upper)
+            target_compile_definitions(stakeforge_${_stakeforge_module} PRIVATE "SFG_${_stakeforge_module_upper}_BUILDING")
             source_group(TREE "${_stakeforge_sdk_root}/include" PREFIX src FILES ${_stakeforge_sources})
-            set_target_properties(stakeforge_${_stakeforge_module} PROPERTIES FOLDER stakeforge)
+            set_target_properties(stakeforge_${_stakeforge_module} PROPERTIES
+                FOLDER stakeforge
+                LINKER_LANGUAGE CXX
+                EXCLUDE_FROM_DEFAULT_BUILD TRUE
+                NO_SYSTEM_FROM_IMPORTED TRUE
+            )
         endif()
     endforeach()
 
+    unset(_stakeforge_c_sources)
+    unset(_stakeforge_module_upper)
     unset(_stakeforge_sources)
     unset(_stakeforge_module)
 endif()

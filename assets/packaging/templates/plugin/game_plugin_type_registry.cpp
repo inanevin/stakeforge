@@ -1,25 +1,3 @@
-/*
-This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
-Copyright [2025-] Inan Evin
-
-Stakeforge is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, version 3 of the License.
-
-Stakeforge is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
-
-As an additional permission under section 7 of GPLv3, the copyright
-holders grant the Stakeforge Game Linking Exception, version 1.0,
-in GAME-LINKING-EXCEPTION.md.
-
-*/
-
 #include "game_plugin_type_registry.hpp"
 #include "game_components.hpp"
 
@@ -27,9 +5,9 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/game_editor_type_registry.hpp"
 #endif
 
+#include <sfg/core/reflection/plugin_type_schema.hpp>
 #include <sfg/core/reflection/reflection_container_ops.hpp>
 #include <sfg/core/runtime/resources/resource_type.hpp>
-#include <sfg/core/reflection/plugin_type_schema.hpp>
 
 namespace game
 {
@@ -37,6 +15,7 @@ namespace game
 	{
 		using namespace sfg;
 
+		// Register enum types before any struct or component that references them.
 		schema.register_type<example_mode_e>({
 			.name		  = "game::example_mode_e",
 			.display_name = "Mode",
@@ -58,6 +37,7 @@ namespace game
 			.flags = reflected_type_flag_enum,
 		});
 
+		// Register nested POD structs before components that embed them as object or array fields.
 		schema.register_type<example_settings_t>({
 			.name		  = "game::example_settings_t",
 			.display_name = "Settings",
@@ -80,6 +60,8 @@ namespace game
 				},
 		});
 
+		// Register ECS components with reflected_type_flag_component so they can be attached to entities,
+		// serialized with worlds/prefabs, and edited in the inspector.
 		schema
 			.register_type<component_example_t>(
 				{
@@ -88,6 +70,7 @@ namespace game
 					.category	  = "Game",
 					.fields =
 						{
+							// Fixed-size null-terminated character buffer.
 							{
 								.name		  = "label",
 								.display_name = "Label",
@@ -95,6 +78,7 @@ namespace game
 								.size		  = sizeof(component_example_t::label),
 								.type		  = reflected_value_type_e::char_array,
 							},
+							// Primitive scalar fields.
 							{
 								.name		  = "enabled",
 								.display_name = "Enabled",
@@ -165,6 +149,7 @@ namespace game
 								.size		  = sizeof(component_example_t::signed_64),
 								.type		  = reflected_value_type_e::i64,
 							},
+							// Reflected enum field (underlying integer type + enum sub_type_id).
 							{
 								.name		  = "mode",
 								.display_name = "Mode",
@@ -173,6 +158,7 @@ namespace game
 								.size		  = sizeof(component_example_t::mode),
 								.type		  = reflected_value_type_e::u32,
 							},
+							// Bitmask field whose selectable options are supplied via bitmask_opts below.
 							{
 								.name		  = "abilities",
 								.display_name = "Abilities",
@@ -180,6 +166,7 @@ namespace game
 								.size		  = sizeof(component_example_t::abilities),
 								.type		  = reflected_value_type_e::bitmask,
 							},
+							// Engine math types and custom nested structs (reflected_value_type_e::object + sub_type_id).
 							{
 								.name		  = "vector_2",
 								.display_name = "Vector 2",
@@ -236,6 +223,7 @@ namespace game
 								.size		  = sizeof(component_example_t::settings),
 								.type		  = reflected_value_type_e::object,
 							},
+							// Entity GUID and typed asset handle references (remapped on prefab spawn and picked via editor popups).
 							{
 								.name		  = "target",
 								.display_name = "Target",
@@ -252,6 +240,7 @@ namespace game
 								.size		  = sizeof(component_example_t::mesh),
 								.type		  = reflected_value_type_e::u64,
 							},
+							// Fixed-size array, variable-length sized array, and fixed-size array of nested structs.
 							{
 								.container_ops = reflection_container_ops_t::array_ops<i32, component_example_t::SAMPLE_COUNT>(reflected_value_type_e::i32),
 								.name		   = "samples",
@@ -309,6 +298,7 @@ namespace game
 				});
 
 #ifdef SFG_EDITOR
+		// Register any editor-only types or components (stripped from Packaged builds).
 		game_editor_type_registry_t::register_types(schema);
 #endif
 	}

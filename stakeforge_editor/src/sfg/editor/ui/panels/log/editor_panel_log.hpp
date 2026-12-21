@@ -84,13 +84,14 @@ namespace sfg
 		{
 			editor_panel_log_t* panel		= nullptr;
 			u64					sequence	= 0;
+			u32					row_index	= 0;
 			ui::widget_id_t		root		= NULL_WIDGET;
+			ui::widget_id_t		meta		= NULL_WIDGET;
 			ui::widget_id_t		icon		= NULL_WIDGET;
 			ui::widget_id_t		timestamp	= NULL_WIDGET;
 			ui::widget_id_t		source_slot = NULL_WIDGET;
 			ui::widget_id_t		source_text = NULL_WIDGET;
 			ui::widget_id_t		text		= NULL_WIDGET;
-			u32					row_index	= 0;
 			log_level_e			level		= {};
 			log_source_e		source		= {};
 			bool				visible		= false;

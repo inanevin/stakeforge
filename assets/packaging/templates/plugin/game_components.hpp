@@ -1,25 +1,3 @@
-/*
-This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
-Copyright [2025-] Inan Evin
-
-Stakeforge is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, version 3 of the License.
-
-Stakeforge is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
-
-As an additional permission under section 7 of GPLv3, the copyright
-holders grant the Stakeforge Game Linking Exception, version 1.0,
-in GAME-LINKING-EXCEPTION.md.
-
-*/
-
 #pragma once
 
 #include <sfg/core/common/type_id.hpp>
@@ -35,15 +13,19 @@ in GAME-LINKING-EXCEPTION.md.
 namespace game
 {
 	/*
-		demonstrates the allowed types for game components to have, how to define enums, nest types etc.
-		in a nutshell, the idea is that we like POD types.
-		you won't be able to register a component or type into the component registry if the type is not:
-		- trivially copyable
-		- standard layout
+		Example game components and reflected helper types.
+
+		Requirements for any type registered in game_plugin_type_registry_t:
+		- Must be trivially copyable (std::is_trivially_copyable_v<T>).
+		- Must be standard layout (std::is_standard_layout_v<T>).
+		- Must declare SFG_DEFINE_TYPE_ID(...) inside namespace sfg (see bottom of this file).
 	*/
 
 	using sfg::entity_guid_t;
 
+	/// <summary>
+	/// Example reflected enum displayed as a dropdown in the editor inspector.
+	/// </summary>
 	enum class example_mode_e : u32
 	{
 		idle,
@@ -51,18 +33,27 @@ namespace game
 		chase,
 	};
 
+	/// <summary>
+	/// Example bitflag enum stored in a <c>u32</c> field and exposed via <see cref="sfg::reflected_value_type_e::bitmask"/>.
+	/// </summary>
 	enum class example_ability_e : u32
 	{
 		move = 1 << 0,
 		jump = 1 << 1,
 	};
 
+	/// <summary>
+	/// Example nested POD struct embedded directly inside a component or fixed-size array.
+	/// </summary>
 	struct example_settings_t
 	{
 		f32	 strength = 1.0f;
 		bool enabled  = true;
 	};
 
+	/// <summary>
+	/// Example variable-length inline array backed by fixed storage, compatible with <see cref="sfg::reflection_container_ops_t::sized_array_ops"/>.
+	/// </summary>
 	struct example_integer_list_t
 	{
 		static inline constexpr size_t CAPACITY = 8;
@@ -71,6 +62,10 @@ namespace game
 		i32	   values[CAPACITY] = {1, 2, 3};
 	};
 
+	/// <summary>
+	/// Example ECS component demonstrating every supported reflected field kind:
+	/// primitives, fixed strings, math types, enums, bitmasks, nested structs, entity/resource references, and fixed/sized arrays.
+	/// </summary>
 	struct component_example_t
 	{
 		static inline constexpr size_t SAMPLE_COUNT = 4;
@@ -79,8 +74,8 @@ namespace game
 		example_integer_list_t integers				 = {};
 		u64					   unsigned_64			 = 64;
 		i64					   signed_64			 = -64;
-		entity_guid_t		   target				 = NULL_ENTITY_GUID;
-		sfg::resource_handle_t mesh					 = NULL_RESOURCE_HANDLE;
+		entity_guid_t		   target				 = sfg::NULL_ENTITY_GUID;
+		sfg::resource_handle_t mesh					 = sfg::NULL_RESOURCE_HANDLE;
 		sfg::quat_t			   rotation				 = sfg::quat_t::identity;
 		sfg::vec4f_t		   vector_4				 = sfg::vec4f_t::zero;
 		sfg::color_t		   tint					 = sfg::color_t::white;
@@ -104,6 +99,7 @@ namespace game
 	};
 }
 
+// Every reflected enum, nested struct, and ECS component must define its stable type ID in namespace sfg.
 namespace sfg
 {
 	SFG_DEFINE_TYPE_ID(game::example_mode_e);

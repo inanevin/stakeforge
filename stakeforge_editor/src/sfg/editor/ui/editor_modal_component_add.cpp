@@ -89,7 +89,7 @@ namespace sfg
 		});
 
 		const editor_modal_content_desc_t content{.init = init_content, .uninit = uninit_content, .user_data = this};
-		editor_modal_controller_t::find(ui)->request_modal("Pick Component", "Choose a component to add to the selected entities.", false, nullptr, 0, &content);
+		editor_modal_controller_t::find(ui)->request_modal({.title = "Pick Component", .description = "Choose a component to add to the selected entities.", .content = &content});
 		ui.get_input().set_focus(_search.get_root(), false);
 	}
 

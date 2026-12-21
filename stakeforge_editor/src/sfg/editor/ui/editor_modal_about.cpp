@@ -42,7 +42,13 @@ namespace sfg
 			.user_data = this,
 		};
 
-		editor_modal_controller_t::find(ui)->request_modal("About Stakeforge", "made with love in Helsinki <3", true, &button, 1, &content);
+		editor_modal_controller_t::find(ui)->request_modal({
+			.title		  = "About Stakeforge",
+			.description  = "made with love in Helsinki <3",
+			.buttons	  = &button,
+			.content	  = &content,
+			.button_count = 1,
+		});
 	}
 
 	void editor_modal_about_t::close()

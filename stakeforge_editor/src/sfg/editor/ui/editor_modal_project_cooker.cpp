@@ -42,7 +42,13 @@ namespace sfg
 			.fill_x	   = true,
 		};
 
-		modal.request_modal("Cook Project", "Configure the packaged worlds, resources, window, and optional executable icon.", true, buttons, static_cast<u16>(std::size(buttons)), &content);
+		modal.request_modal({
+			.title		  = "Cook Project",
+			.description  = "Configure the packaged worlds, resources, window, and optional executable icon.",
+			.buttons	  = buttons,
+			.content	  = &content,
+			.button_count = static_cast<u16>(std::size(buttons)),
+		});
 	}
 
 	void editor_modal_project_cooker_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)

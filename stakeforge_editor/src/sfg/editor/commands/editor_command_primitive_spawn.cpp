@@ -115,7 +115,7 @@ namespace sfg
 			const entity_id_t entity = world.create_entity(get_primitive_name(payload.primitive), payload.guid);
 
 			if (parent != NULL_ENTITY_ID)
-				world.attach_to(entity, parent);
+				world.attach_to(entity, parent, false);
 
 			component_mesh_renderer_t& mesh_renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(entity);
 			mesh_renderer.mesh						 = get_primitive_mesh(payload.primitive);

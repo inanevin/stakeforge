@@ -693,7 +693,7 @@ namespace sfg
 			.frameless = true,
 		};
 
-		editor_modal_controller_t::find(*_ui)->request_modal("", "", false, nullptr, 0, &content);
+		editor_modal_controller_t::find(*_ui)->request_modal({.content = &content});
 	}
 
 	void editor_primary_base_t::close_project_switcher()

@@ -481,7 +481,15 @@ namespace sfg
 
 		editor_surface_t& main_surface = editor_surface_controller_t::get().get_main_surface();
 		process_t::bring_to_front(main_surface.runtime->window_handle);
-		main_surface.modal_controller->request_modal("Save World", message, buttons, static_cast<u16>(sizeof(buttons) / sizeof(buttons[0])), editor_modal_severity_e::warning);
+
+		main_surface.modal_controller->request_modal({
+			.title		  = "Save World",
+			.description  = message,
+			.buttons	  = buttons,
+			.button_count = static_cast<u16>(sizeof(buttons) / sizeof(buttons[0])),
+			.severity	  = editor_modal_severity_e::warning,
+		});
+
 		return false;
 	}
 

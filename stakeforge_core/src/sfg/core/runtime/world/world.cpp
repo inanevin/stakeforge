@@ -673,7 +673,7 @@ namespace sfg
 		component_hierarchy_t& hierarchy = _engine_components.hierarchy_table->get_as<component_hierarchy_t>(id);
 		SFG_ASSERT(hierarchy.first_child == NULL_ENTITY_ID);
 
-		detach(id);
+		detach(id, false);
 
 		for (ecs_component_table_t& t : _component_tables)
 		{
@@ -838,7 +838,7 @@ namespace sfg
 		return NULL_ENTITY_ID;
 	}
 
-	void world_t::attach_to(entity_id_t id, entity_id_t parent)
+	void world_t::attach_to(entity_id_t id, entity_id_t parent, bool keep_world_transform)
 	{
 		SFG_ASSERT(id != parent);
 		SFG_ASSERT(is_alive(id));
@@ -856,7 +856,15 @@ namespace sfg
 		if (hierarchy.parent == parent)
 			return;
 
-		detach(id);
+		vec3f_t	 abs_pos	= vec3f_t::zero;
+		quat_t	 abs_rot	= quat_t::identity;
+		vec3f_t	 abs_scale	= vec3f_t::one;
+		mat4x3_t abs_matrix = mat4x3_t::identity;
+
+		if (keep_world_transform)
+			calculate_entity_abs_transform(id, abs_pos, abs_rot, abs_scale, abs_matrix);
+
+		detach(id, false);
 
 		component_hierarchy_t& parent_hierarchy = _engine_components.hierarchy_table->get_as<component_hierarchy_t>(parent);
 		component_hierarchy_t& child_hierarchy	= _engine_components.hierarchy_table->get_as<component_hierarchy_t>(id);
@@ -866,29 +874,43 @@ namespace sfg
 		child_hierarchy.next_sibling = NULL_ENTITY_ID;
 
 		if (parent_hierarchy.first_child == NULL_ENTITY_ID)
-		{
 			parent_hierarchy.first_child = id;
-			return;
+		else
+		{
+			entity_id_t last_child = parent_hierarchy.first_child;
+
+			while (true)
+			{
+				component_hierarchy_t& last_child_hierarchy = _engine_components.hierarchy_table->get_as<component_hierarchy_t>(last_child);
+
+				if (last_child_hierarchy.next_sibling == NULL_ENTITY_ID)
+				{
+					last_child_hierarchy.next_sibling = id;
+					child_hierarchy.prev_sibling	  = last_child;
+					break;
+				}
+
+				last_child = last_child_hierarchy.next_sibling;
+			}
 		}
 
-		entity_id_t last_child = parent_hierarchy.first_child;
-
-		while (true)
+		if (keep_world_transform)
 		{
-			component_hierarchy_t& last_child_hierarchy = _engine_components.hierarchy_table->get_as<component_hierarchy_t>(last_child);
+			vec3f_t	 parent_abs_pos	   = vec3f_t::zero;
+			quat_t	 parent_abs_rot	   = quat_t::identity;
+			vec3f_t	 parent_abs_scale  = vec3f_t::one;
+			mat4x3_t parent_abs_matrix = mat4x3_t::identity;
 
-			if (last_child_hierarchy.next_sibling == NULL_ENTITY_ID)
-			{
-				last_child_hierarchy.next_sibling = id;
-				child_hierarchy.prev_sibling	  = last_child;
-				break;
-			}
+			calculate_entity_abs_transform(parent, parent_abs_pos, parent_abs_rot, parent_abs_scale, parent_abs_matrix);
 
-			last_child = last_child_hierarchy.next_sibling;
+			component_transform_t& transform = _engine_components.transform_table->get_as<component_transform_t>(id);
+			transform.pos					 = abs_pos_to_local(abs_pos, parent_abs_matrix);
+			transform.rot					 = abs_rot_to_local(abs_rot, parent_abs_rot).normalized();
+			transform.scale					 = abs_scale_to_local(abs_scale, parent_abs_scale);
 		}
 	}
 
-	void world_t::detach(entity_id_t id)
+	void world_t::detach(entity_id_t id, bool keep_world_transform)
 	{
 		SFG_ASSERT(is_alive(id));
 
@@ -899,6 +921,21 @@ namespace sfg
 
 		if (parent != NULL_ENTITY_ID)
 		{
+			if (keep_world_transform)
+			{
+				vec3f_t	 abs_pos	= vec3f_t::zero;
+				quat_t	 abs_rot	= quat_t::identity;
+				vec3f_t	 abs_scale	= vec3f_t::one;
+				mat4x3_t abs_matrix = mat4x3_t::identity;
+
+				calculate_entity_abs_transform(id, abs_pos, abs_rot, abs_scale, abs_matrix);
+
+				component_transform_t& transform = _engine_components.transform_table->get_as<component_transform_t>(id);
+				transform.pos					 = abs_pos;
+				transform.rot					 = abs_rot;
+				transform.scale					 = abs_scale;
+			}
+
 			component_hierarchy_t& parent_hierarchy = _engine_components.hierarchy_table->get_as<component_hierarchy_t>(parent);
 
 			if (parent_hierarchy.first_child == id)

@@ -300,7 +300,16 @@ namespace sfg
 		if (_error_pending)
 		{
 			const editor_modal_button_desc_t buttons[] = {{.text = "Close"}};
-			modal.request_modal("C++ Project Failed", _diagnostics.c_str(), buttons, static_cast<u16>(std::size(buttons)), editor_modal_severity_e::error);
+
+			modal.request_modal({
+				.title			  = "C++ Project Failed",
+				.description	  = _diagnostics.c_str(),
+				.buttons		  = buttons,
+				.button_count	  = static_cast<u16>(std::size(buttons)),
+				.severity		  = editor_modal_severity_e::error,
+				.show_copy_button = true,
+			});
+
 			_error_pending = false;
 			return;
 		}
@@ -342,7 +351,7 @@ namespace sfg
 		}
 
 		const editor_modal_content_desc_t content = _progress_modal.get_content_desc();
-		modal.request_modal(title, _displayed_status.c_str(), false, nullptr, 0, &content);
+		modal.request_modal({.title = title, .description = _displayed_status.c_str(), .content = &content});
 		_modal_open = true;
 
 		if (_retry_deadline_us == 0 && operation == state_e::staging)

@@ -265,7 +265,7 @@ namespace sfg
 			const entity_id_t parent = find_parent_entity(world, read_entities, read_entity.header.parent_guid);
 
 			if (parent != NULL_ENTITY_ID)
-				world.attach_to(read_entity.entity, parent);
+				world.attach_to(read_entity.entity, parent, false);
 
 			world.set_entity_pos_local(read_entity.entity, read_entity.header.local_pos);
 			world.set_entity_rot_local(read_entity.entity, read_entity.header.local_rot);
@@ -465,7 +465,7 @@ namespace sfg
 				const entity_id_t parent = find_parent_entity(world, read_entities, read_entity.header.parent_guid);
 
 				if (parent != NULL_ENTITY_ID)
-					world.attach_to(read_entity.entity, parent);
+					world.attach_to(read_entity.entity, parent, false);
 
 				world.set_entity_pos_local(read_entity.entity, read_entity.header.local_pos);
 				world.set_entity_rot_local(read_entity.entity, read_entity.header.local_rot);
@@ -599,7 +599,7 @@ namespace sfg
 				const entity_id_t parent = find_parent_entity(world, read_entities, read_entity.header.parent_guid);
 
 				if (parent != NULL_ENTITY_ID)
-					world.attach_to(read_entity.entity, parent);
+					world.attach_to(read_entity.entity, parent, false);
 
 				world.set_entity_pos_local(read_entity.entity, read_entity.header.local_pos);
 				world.set_entity_rot_local(read_entity.entity, read_entity.header.local_rot);

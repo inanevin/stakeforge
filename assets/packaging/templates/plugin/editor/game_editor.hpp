@@ -1,24 +1,3 @@
-/*
-This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
-Copyright [2025-] Inan Evin
-
-Stakeforge is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, version 3 of the License.
-
-Stakeforge is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
-
-As an additional permission under section 7 of GPLv3, the copyright
-holders grant the Stakeforge Game Linking Exception, version 1.0,
-in GAME-LINKING-EXCEPTION.md.
-
-*/
 #pragma once
 
 #include <sfg/core/common/size_definitions.hpp>
@@ -30,9 +9,22 @@ namespace sfg
 
 namespace game
 {
+	/// <summary>
+	/// Editor-only lifecycle and tick hooks for custom panels, debug visualization, viewport helpers, and edit-time tools.
+	/// Sources under <c>editor/</c> are excluded from <c>Packaged</c> builds automatically by <c>CMakeLists.txt</c>.
+	/// </summary>
 	class game_editor_t final
 	{
 	public:
+		game_editor_t() = delete;
+
+		/// <summary>Called from <c>game::load()</c> in editor builds to register custom editor panels and editor-only tools.</summary>
+		static void init();
+
+		/// <summary>Called from <c>game::unload()</c> in editor builds to unregister custom editor panels before unload or hot-reload.</summary>
+		static void uninit();
+
+		/// <summary>Invoked on the main thread each editor tick while editing (not playing) <paramref name="world"/>; <paramref name="dt"/> is in seconds.</summary>
 		static void tick(sfg::world_t& world, f32 dt);
 	};
 }

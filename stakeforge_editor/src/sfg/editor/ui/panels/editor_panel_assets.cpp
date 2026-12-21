@@ -3284,7 +3284,14 @@ namespace sfg
 
 		editor_modal_controller_t*		  modal	  = editor_modal_controller_t::find(*_ui);
 		const editor_modal_content_desc_t content = _cook_options_modal.get_content_desc();
-		modal->request_modal("Import Options", "Configure import and cook options for the selected assets.", true, buttons, static_cast<u16>(sizeof(buttons) / sizeof(buttons[0])), &content);
+
+		modal->request_modal({
+			.title		  = "Import Options",
+			.description  = "Configure import and cook options for the selected assets.",
+			.buttons	  = buttons,
+			.content	  = &content,
+			.button_count = static_cast<u16>(sizeof(buttons) / sizeof(buttons[0])),
+		});
 	}
 
 	void editor_panel_assets_t::submit_pending_import()
@@ -3307,11 +3314,14 @@ namespace sfg
 					{.text = "Back", .callback = on_import_options_error_ack, .user_data = this},
 				};
 
-				editor_modal_controller_t::find(*_ui)->request_modal(error_title.empty() ? "Invalid Import Options" : error_title.c_str(),
-																	 error_message.empty() ? "The configured import options are invalid." : error_message.c_str(),
-																	 buttons,
-																	 static_cast<u16>(sizeof(buttons) / sizeof(buttons[0])),
-																	 editor_modal_severity_e::error);
+				editor_modal_controller_t::find(*_ui)->request_modal({
+					.title		  = error_title.empty() ? "Invalid Import Options" : error_title.c_str(),
+					.description  = error_message.empty() ? "The configured import options are invalid." : error_message.c_str(),
+					.buttons	  = buttons,
+					.button_count = static_cast<u16>(sizeof(buttons) / sizeof(buttons[0])),
+					.severity	  = editor_modal_severity_e::error,
+				});
+
 				return;
 			}
 		}
