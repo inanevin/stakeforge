@@ -255,6 +255,13 @@ def package(manifest):
     for name in ("FTL.TXT", "GPLv2.TXT"):
         desired[f"licenses/freetype-2.14.3/{name}"] = source_root / "stakeforge_core/deps/freetype-2.14.3/docs" / name
 
+    agent_source = source_root / "assets/packaging/agent"
+
+    if agent_source.is_dir():
+        for path in sorted(agent_source.rglob("*")):
+            if path.is_file():
+                desired[f"agent/{path.relative_to(agent_source).as_posix()}"] = path
+
     desired["build_info.txt"] = info.serialize().encode("utf-8")
     desired["cmake/StakeforgeConfig.cmake"] = sdk_config(settings, definitions, options, flags)
     metadata = {key: settings[key] for key in (
@@ -284,7 +291,10 @@ def package(manifest):
 
         for path in (source_root / "assets").rglob("*"):
             if path.is_file() and "__pycache__" not in path.parts:
-                desired[path.relative_to(source_root / "assets").as_posix()] = path
+                relative = path.relative_to(source_root / "assets").as_posix()
+
+                if not relative.startswith("packaging/agent/"):
+                    desired[relative] = path
 
         desired["packaging/templates/plugin/.clang-format"] = source_root / ".clang-format"
 
