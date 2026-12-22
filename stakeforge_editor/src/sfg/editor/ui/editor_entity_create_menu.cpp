@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/editor_entity_create_menu.hpp"
+#include "editor/blockout/editor_blockout_tool.hpp"
 #include "editor/ui/editor_action_menu_common.hpp"
 #include "editor/commands/editor_commands_entity.hpp"
 #include "editor/commands/editor_command_primitive_spawn.hpp"
@@ -48,12 +49,44 @@ namespace sfg
 			cylinder,
 			capsule,
 			plane,
+			blockout_box,
+			blockout_ramp,
+			blockout_stairs,
+			blockout_cylinder,
+			blockout_arch,
+			blockout_poly,
 			folder,
 		};
 	}
 
 	span_t<const editor_action_menu_row_desc_t> editor_entity_create_menu_t::get_rows(bool allow_folder)
 	{
+		static const editor_action_menu_row_desc_t blockout[] = {
+			{
+				.text	 = "Box Brush",
+				.command = static_cast<u16>(create_command_e::blockout_box),
+			},
+			{
+				.text	 = "Curved Ramp Brush",
+				.command = static_cast<u16>(create_command_e::blockout_ramp),
+			},
+			{
+				.text	 = "Stairs Brush",
+				.command = static_cast<u16>(create_command_e::blockout_stairs),
+			},
+			{
+				.text	 = "Cylinder / Bowl Brush",
+				.command = static_cast<u16>(create_command_e::blockout_cylinder),
+			},
+			{
+				.text	 = "Arch Brush",
+				.command = static_cast<u16>(create_command_e::blockout_arch),
+			},
+			{
+				.text	 = "Poly Extrude Brush",
+				.command = static_cast<u16>(create_command_e::blockout_poly),
+			},
+		};
 		static const editor_action_menu_row_desc_t primitives[] = {
 			{
 				.text	 = "Cube",
@@ -105,6 +138,11 @@ namespace sfg
 				.child_count = 5,
 			},
 			{
+				.text		 = "Blockout",
+				.children	 = blockout,
+				.child_count = 6,
+			},
+			{
 				.text	 = "Camera",
 				.command = static_cast<u16>(create_command_e::camera),
 			},
@@ -131,7 +169,7 @@ namespace sfg
 			},
 		};
 
-		return {.data = rows, .size = allow_folder ? 8u : 7u};
+		return {.data = rows, .size = allow_folder ? 9u : 8u};
 	}
 
 	bool editor_entity_create_menu_t::execute(u16 command, editor_world_handle_t handle, entity_id_t parent, editor_world_folder_handle_t folder)
@@ -157,6 +195,12 @@ namespace sfg
 		{
 			if (parent == NULL_ENTITY_ID)
 				editor_commands_world_edit_context_t::create_folder(handle, "Folder", folder);
+		}
+		else if (command >= static_cast<u16>(create_command_e::blockout_box) && command <= static_cast<u16>(create_command_e::blockout_poly))
+		{
+			const vec3f_t		   spawn_pos = vec3f_t{0.0f, 1.0f, 0.0f};
+			const blockout_shape_e shape	 = static_cast<blockout_shape_e>(command - static_cast<u16>(create_command_e::blockout_box));
+			editor_blockout_tool_t::spawn_brush_entity(handle, shape, spawn_pos, {2.0f, 2.0f, 2.0f}, parent);
 		}
 		else if (command >= static_cast<u16>(create_command_e::cube))
 		{

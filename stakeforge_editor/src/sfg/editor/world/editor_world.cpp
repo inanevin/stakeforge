@@ -103,6 +103,8 @@ namespace sfg
 		_input_controller.init(*this, handle);
 		_entity_gizmo.init(_world, _edit_context);
 		_component_handles.init(_world, _edit_context);
+		_blockout_controller.init();
+		_blockout_tool.init(*this, handle);
 
 		_gizmo_callbacks		 = _entity_gizmo.get_callbacks();
 		_custom_gizmo			 = false;
@@ -185,6 +187,8 @@ namespace sfg
 
 		_gizmo.uninit();
 		_component_handles.uninit();
+		_blockout_tool.uninit();
+		_blockout_controller.uninit();
 		_entity_gizmo.uninit();
 		_gizmo_callbacks = {};
 		_custom_gizmo	 = false;
@@ -1154,6 +1158,14 @@ namespace sfg
 				world_panel->get_sequencer().draw_viewport_debug(_world, selected);
 		}
 
+		if (is_editor_control_enabled() && _edit_context.get_edit_type() == editor_world_edit_type_e::full_control && _render_resolution.x != 0 && _render_resolution.y != 0)
+		{
+			world_renderer_view_t blockout_view = {};
+
+			build_camera_view(blockout_view);
+			_blockout_tool.draw_debug(blockout_view, _render_resolution);
+		}
+
 		if (is_editor_control_enabled() && _pending_surface_request.active && _last_surface_hit.valid)
 		{
 			world_debug_draw_t&	  debug_draw = _world.get_debug_draw();
@@ -1193,6 +1205,10 @@ namespace sfg
 	void editor_world_t::update_world_transforms()
 	{
 		_world.update_world_transforms();
+
+		if (is_editor_control_enabled())
+			_blockout_controller.sync(_world, _component_handles.is_action_active() || _gizmo.is_action_active(), &_edit_context);
+
 		update_screen_camera();
 	}
 

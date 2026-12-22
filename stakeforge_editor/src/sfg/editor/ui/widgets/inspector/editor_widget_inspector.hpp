@@ -99,6 +99,8 @@ namespace sfg
 			editor_widget_reflection_t*		reflect		   = nullptr;
 			editor_widget_fold_t*			fold		   = nullptr;
 			component_edit_callback_data_t* edit_user_data = nullptr;
+			editor_widget_button_t*			action_btn_a   = nullptr;
+			ui::widget_id_t					action_row	   = NULL_WIDGET;
 			sid_t							type_id		   = 0;
 		};
 
@@ -144,6 +146,7 @@ namespace sfg
 		static void													  on_component_settings_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void													  on_component_action_menu_command(u16 command, void* user_data);
 		static void													  on_add_component_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void													  on_blockout_bake_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void													  on_component_edit_begin(void* user_data);
 		static void													  on_component_edit_submitted(void* user_data);
 		static span_t<const editor_widget_reflection_dropdown_item_t> resolve_dropdown_items(sid_t field_id, sid_t owner_field_id, u32 element_index, void* user_data);

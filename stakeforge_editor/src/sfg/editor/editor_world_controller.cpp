@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_world_controller.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
+#include "editor/blockout/editor_blockout_controller.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_notification_controller.hpp"
@@ -541,7 +542,23 @@ namespace sfg
 			world_t&			  world			  = editor_world->get_world();
 			const nlohmann::json  embedded_source = nlohmann::json::parse(asset->embedded_source, nullptr, false);
 
-			if (embedded_source.is_discarded() || !embedded_source.is_object() || !world_cooker_t::world_from_json(world, embedded_source))
+			if (embedded_source.is_discarded() || !embedded_source.is_object())
+			{
+				SFG_ERR("failed to parse world asset {0}", asset_guid);
+				destroy_world(handle);
+				return false;
+			}
+
+			string_t project_cache = editor_project_t::get()._runtime.cache_path;
+
+			if (!project_cache.empty())
+			{
+				file_system_t::fix_path_end_slash(project_cache);
+				vector_t<editor_asset_dependency_t> derived_deps = {};
+				editor_blockout_controller_t::cook_world_json_to_cache(embedded_source, project_cache.c_str(), derived_deps);
+			}
+
+			if (!world_cooker_t::world_from_json(world, embedded_source))
 			{
 				SFG_ERR("failed to deserialize world asset {0}", asset_guid);
 				destroy_world(handle);
@@ -549,6 +566,8 @@ namespace sfg
 			}
 
 			// world.load_all_used_resources();
+			world.update_world_transforms();
+			editor_world->get_blockout_controller().sync(world, false);
 			editor_world->deserialize_camera(embedded_source.value<nlohmann::json>("editor_camera", nlohmann::json::object()));
 			editor_world->get_edit_context().read_folders_from_json(embedded_source.value<nlohmann::json>("folders", nlohmann::json::array()));
 		}
@@ -595,6 +614,9 @@ namespace sfg
 			if (restore_sequencer)
 				world_panel->get_sequencer().restore_base_state();
 
+			editor_world->get_world().update_world_transforms();
+			editor_world->get_blockout_controller().sync(editor_world->get_world(), false);
+
 			const bool serialized = world_cooker_t::world_to_json(editor_world->get_world(), world_json);
 
 			if (restore_sequencer)
@@ -602,6 +624,8 @@ namespace sfg
 
 			if (!serialized)
 				return false;
+
+			editor_blockout_controller_t::cook_world_to_cache(editor_world->get_world(), editor_project_t::get()._runtime.cache_path.c_str());
 
 			editor_world->get_edit_context().write_folders_to_json(world_json["folders"]);
 			editor_world->serialize_camera(world_json["editor_camera"]);

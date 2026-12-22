@@ -285,6 +285,7 @@ namespace sfg
 		vec3f_t				   half_extent				 = {0.5f, 0.5f, 0.5f};
 		vec3f_t				   last_ground_velocity		 = vec3f_t::zero;
 		resource_handle_t	   physical_material		 = NULL_RESOURCE_HANDLE;
+		resource_handle_t	   collision_mesh			 = NULL_RESOURCE_HANDLE;
 		f32					   mass						 = 1.0f;
 		f32					   gravity_factor			 = 1.0f;
 		f32					   linear_damping			 = 0.05f;
@@ -293,7 +294,9 @@ namespace sfg
 		f32					   half_height				 = 0.5f;
 		u32					   body_id					 = UINT32_MAX;
 		entity_id_t			   single_sub_entity		 = NULL_ENTITY_ID;
+		u8					   shape					 = 0;
 		u8					   motion_type				 = 0;
+		u8					   collision_layer			 = 0;
 		bool				   is_sensor				 = false;
 		bool				   motion_quality_continuous = false;
 		bool				   allow_sleep				 = true;

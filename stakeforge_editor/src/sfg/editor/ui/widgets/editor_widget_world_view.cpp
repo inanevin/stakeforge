@@ -145,8 +145,8 @@ namespace sfg
 		const ui::vg_rect_paint_t toast_rect = {
 			.fill_color_a	   = theme.color_frame,
 			.fill_color_b	   = theme.color_frame,
-			.outline_color	   = theme.color_accent0,
-			.rounding		   = theme.item_rounding * 2.0f,
+			.outline_color	   = theme.color_accent2,
+			.rounding		   = 0.0f,
 			.outline_thickness = theme.outline_thickness,
 			.aa_thickness	   = theme.aa_thickness,
 			.filled			   = true,
@@ -170,6 +170,8 @@ namespace sfg
 					   {.font = theme.font_title_bold, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 
 		tree.set_visible(_toast_frame, false);
+
+		_blockout_rail.init(ui, _world_view);
 
 		_world_axes = ui.allocate_widget();
 		ui.set_widget_debug_name(_world_axes, "world_view_axes");
@@ -283,6 +285,7 @@ namespace sfg
 		}
 
 		editor_payload_controller_t::get().unregister_listener(this);
+		_blockout_rail.uninit();
 		_toolbars.uninit();
 
 		_ui->deallocate_widget(_empty_label);
@@ -328,12 +331,16 @@ namespace sfg
 		if (world.is_null())
 		{
 			_toolbars.set_edit_world(world, editor_world_edit_type_e::view_only);
-			_edit_world = world;
+			_blockout_rail.set_edit_world(world);
+			_last_blockout_gen = UINT32_MAX;
+			_edit_world		   = world;
 			clear_world();
 			return;
 		}
 
-		_edit_world = world;
+		_edit_world		   = world;
+		_last_blockout_gen = UINT32_MAX;
+		_blockout_rail.set_edit_world(world);
 
 		editor_world_t* const editor_world = editor_world_controller_t::get().get_editor_world(world);
 		editor_world->get_input_controller().set_toast_callback(on_world_toast, this);
@@ -500,6 +507,16 @@ namespace sfg
 			widget.update_world_axes();
 
 		widget.tick_toast(dt_seconds);
+		widget._blockout_rail.sync();
+
+		const u32 blockout_gen = editor_world->get_blockout_tool().get_state_generation();
+
+		if (blockout_gen != widget._last_blockout_gen)
+		{
+			widget._last_blockout_gen = blockout_gen;
+			widget._toolbars.refresh();
+		}
+
 		tree.set_visible(widget._toolbars.get_root(), editor_controls && editor_world->get_edit_context().get_edit_type() != editor_world_edit_type_e::view_only);
 
 		if (out.size.x > 0.0f && out.size.y > 0.0f)
@@ -661,7 +678,7 @@ namespace sfg
 		ui::paint_def_t& frame_def	 = paint.def(_toast_frame);
 		frame_def.rect.fill_color_a	 = {theme.color_frame.x, theme.color_frame.y, theme.color_frame.z, 0.92f * alpha};
 		frame_def.rect.fill_color_b	 = frame_def.rect.fill_color_a;
-		frame_def.rect.outline_color = {theme.color_accent0.x, theme.color_accent0.y, theme.color_accent0.z, 0.80f * alpha};
+		frame_def.rect.outline_color = {theme.color_accent2.x, theme.color_accent2.y, theme.color_accent2.z, 0.80f * alpha};
 
 		ui::paint_def_t& label_def = paint.def(_toast_label);
 		label_def.text.color	   = {theme.color_text0.x, theme.color_text0.y, theme.color_text0.z, alpha};

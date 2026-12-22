@@ -78,7 +78,7 @@ namespace sfg
 
 	private:
 		static inline constexpr u32 INVALID_HANDLE_ID = 0xFFFFFFFFu;
-		static inline constexpr u32 MAX_HANDLES		  = 48;
+		static inline constexpr u32 MAX_HANDLES		  = 64;
 
 		enum class handle_kind_e : u8
 		{
@@ -110,6 +110,14 @@ namespace sfg
 			particle_cone_length,
 			particle_cone_angle,
 			line_point,
+			blockout_face_pull,
+			blockout_ramp_curve,
+			blockout_stair_steps,
+			blockout_cylinder_inner_radius,
+			blockout_cylinder_bowl_curve,
+			blockout_arch_height,
+			blockout_poly_point,
+			blockout_poly_fillet,
 		};
 
 		enum class drag_mode_e : u8
@@ -120,21 +128,22 @@ namespace sfg
 
 		struct handle_desc_t
 		{
-			vec3f_t		  position		 = vec3f_t::zero;
-			vec3f_t		  drag_axis		 = vec3f_t::up;
-			vec3f_t		  ref_origin	 = vec3f_t::zero;
-			vec3f_t		  ref_axis		 = vec3f_t::forward;
-			sid_t		  component_type = 0;
-			u32			  id			 = INVALID_HANDLE_ID;
-			f32			  value_scale	 = 1.0f;
-			f32			  current_value	 = 0.0f;
-			u8			  axis_index	 = 0;
-			u8			  sub_index		 = 0;
-			i8			  sign			 = 1;
-			handle_kind_e kind			 = handle_kind_e::invalid;
-			drag_mode_e	  drag_mode		 = drag_mode_e::axis_scalar;
-			bool		  supports_alt	 = false;
-			bool		  is_collider	 = false;
+			vec3f_t		  position			= vec3f_t::zero;
+			vec3f_t		  drag_axis			= vec3f_t::up;
+			vec3f_t		  ref_origin		= vec3f_t::zero;
+			vec3f_t		  ref_axis			= vec3f_t::forward;
+			sid_t		  component_type	= 0;
+			u32			  id				= INVALID_HANDLE_ID;
+			f32			  value_scale		= 1.0f;
+			f32			  current_value		= 0.0f;
+			u8			  axis_index		= 0;
+			u8			  sub_index			= 0;
+			i8			  sign				= 1;
+			handle_kind_e kind				= handle_kind_e::invalid;
+			drag_mode_e	  drag_mode			= drag_mode_e::axis_scalar;
+			bool		  supports_alt		= false;
+			bool		  is_collider		= false;
+			bool		  is_accent_magenta = false;
 		};
 
 		entity_id_t resolve_target_entity() const;

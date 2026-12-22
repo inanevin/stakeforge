@@ -121,13 +121,34 @@ Same `local_entities` + `components` structure as a single element of `root_enti
 
 ---
 
-## 5. Built-In Default Asset GUIDs
+## 5. UI Widget Assets (`widget`)
+
+Prefer the MCP tools (`asset_create` with `type: "widget"`, then `widget_add_node` / `widget_set_node` / `widget_reparent_node` / `widget_delete_node`) rather than hand-editing `first_child_guid` / `next_sibling_guid` links.
+
+- **Node template types**: `"container"`, `"rect"`, `"text"`, `"image"`, `"button"`, `"checkbox"`, `"slider"`, `"progress_bar"`, `"scroll_area"`.
+- **`layout` fields**:
+  - `size_mode_x`, `size_mode_y`: `"fixed"`, `"parent_relative"`, `"fill"`, `"sum_children"`, `"max_children"`, `"copy_other"`.
+  - `size_value`: `[w, h]`.
+  - `pos_mode_x`, `pos_mode_y`: `"flow"`, `"offset_in_parent"`, `"relative_in_parent"`, `"absolute_screen"`.
+  - `pos_value`: `[x, y]`; `anchor_x`, `anchor_y`: `"start"`, `"center"`, `"end"`.
+  - `flow`: `"none"`, `"row"`, `"column"`; `child_margins`: `[top, right, bottom, left]`; `child_spacing`: number; `clip_mode`: `"none"`, `"cpu_rect"`, `"scissor_rect"`.
+  - `flags`: array of `"visible"`, `"overlay"`, `"focusable"`, `"input"`, `"scroll_x"`, `"scroll_y"`, `"disabled"`, `"key_click"`.
+- **`paint` fields**:
+  - `kind`: `"none"`, `"rect"`, `"text"`.
+  - For `rect`: `fill_color_a`, `fill_color_b`, `outline_color` (`[r, g, b, a]` linear 0..1), `rounding`, `outline_thickness`, `aa_thickness`, `gradient` (`"none"`, `"horizontal"`, `"vertical"`), `filled` (bool).
+  - For `text`: `text` (string), `font` (resource GUID, e.g. `DEFAULT_FONT_ASSET_GUID = 1054`), `color` (`[r, g, b, a]`), `point_size`, `spacing`, `raster_mode` (`"lcd"`, `"grayscale"`).
+  - Interactive states (optional `[r, g, b, a]`): `hover_color`, `press_color`, `focus_color`, `disabled_color`.
+- **`render` fields**: `shader` (resource GUID), `texture` (resource GUID).
+
+---
+
+## 6. Built-In Default Asset GUIDs
 
 Defined as `static inline constexpr sfg::resource_handle_t` in `<sfg/core/runtime/resources/common_resources.hpp>` (e.g., `DEFAULT_MESH_CUBE_GUID = 1015`, `DEFAULT_MESH_SPHERE_GUID = 1016`, `DEFAULT_MESH_PLANE_GUID = 1047`, `DEFAULT_OPAQUE_MATERIAL_ASSET_GUID = 1031`, `DEFAULT_GRID_MATERIAL_ASSET_GUID = 1048`, `DEFAULT_FONT_ASSET_GUID = 1054`, `DEFAULT_PHYSICAL_MATERIAL_ASSET_GUID = 1008`). Prefer these named constants in C++ rather than raw integers.
 
 ---
 
-## 6. Editing Safety Rules
+## 7. Editing Safety Rules
 
 1. **Never edit `Cache/`, `Cooked/`, or `Library/`** — they are generated outputs.
 2. **Never hand-edit binary blobs** (`.sfg_mesh`, `.sfg_anim`, `.sfg_col`).

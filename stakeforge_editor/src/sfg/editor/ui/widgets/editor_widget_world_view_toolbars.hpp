@@ -125,6 +125,7 @@ namespace sfg
 		static void		   on_settings_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
 		static void		   on_settings_popup_uninstall(ui::ui_context_t& ui, void* user_data);
 		static void		   on_transform_tools_pressed(bool toggled, void* user_data);
+		static void		   on_blockout_toggled(bool toggled, void* user_data);
 		static void		   on_transform_tools_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data);
 		static void		   on_transform_tools_popup_uninstall(ui::ui_context_t& ui, void* user_data);
 		static void		   on_locality_toggled(bool toggled, void* user_data);
@@ -157,6 +158,7 @@ namespace sfg
 		editor_icon_button_t				  _pivot_button			   = {};
 		editor_icon_button_t				  _snapping_button		   = {};
 		editor_icon_button_t				  _transform_tools_button  = {};
+		editor_icon_button_t				  _blockout_button		   = {};
 		editor_icon_button_t				  _grid_button			   = {};
 		editor_icon_button_t				  _bounding_boxes_button   = {};
 		editor_icon_button_t				  _physics_debug_button	   = {};

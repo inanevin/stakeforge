@@ -24,6 +24,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_dependencies.hpp"
 #include "editor/assets/editor_mesh_generator.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
+#include "editor/blockout/editor_blockout_controller.hpp"
+#include "editor/blockout/editor_blockout_mesh_builder.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
@@ -450,6 +452,7 @@ namespace sfg
 		};
 
 		// write worlds and collect their direct resources
+		const string_t& project_cache_path = editor_project_t::get()._runtime.cache_path;
 		resource_stream << static_cast<u32>(_package_meta->worlds.size());
 
 		vector_t<editor_asset_dependency_t> dependencies = {};
@@ -482,6 +485,11 @@ namespace sfg
 				_cook_failure_reason = string_t("Failed to resolve world resources: ") + std::to_string(world.sid);
 				return false;
 			}
+
+			const nlohmann::json parsed_world = nlohmann::json::parse(world_json, nullptr, false);
+
+			if (!parsed_world.is_discarded() && parsed_world.is_object())
+				editor_blockout_controller_t::cook_world_json_to_cache(parsed_world, project_cache_path.c_str(), dependencies);
 
 			for (const editor_asset_dependency_t& dependency : dependencies)
 			{
@@ -518,6 +526,9 @@ namespace sfg
 
 			if (asset == nullptr)
 			{
+				if (editor_blockout_mesh_builder_t::is_derived_guid(resource.sid))
+					continue;
+
 				_cook_failure_reason = string_t("Referenced resource asset does not exist: ") + std::to_string(resource.sid);
 				return false;
 			}
@@ -536,6 +547,14 @@ namespace sfg
 				return false;
 			}
 
+			if (asset->descriptor == "prefab"_hs && !asset->embedded_source.empty())
+			{
+				const nlohmann::json parsed_prefab = nlohmann::json::parse(asset->embedded_source, nullptr, false);
+
+				if (!parsed_prefab.is_discarded() && parsed_prefab.is_object())
+					editor_blockout_controller_t::cook_entity_group_json_to_cache(parsed_prefab, project_cache_path.c_str(), dependencies);
+			}
+
 			for (const editor_asset_dependency_t& dependency : dependencies)
 			{
 				if (!add_project_resource(dependency))
@@ -544,7 +563,6 @@ namespace sfg
 		}
 
 		// write project resources and record their locations
-		const string_t& project_cache_path = editor_project_t::get()._runtime.cache_path;
 		resource_stream << static_cast<u32>(project_resources.size());
 
 		for (const editor_asset_dependency_t& resource : project_resources)

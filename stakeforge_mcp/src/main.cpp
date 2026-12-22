@@ -1107,6 +1107,240 @@ namespace
 			 }},
 		});
 
+		const nlohmann::json brush_common_props = {
+			{"name", {{"type", "string"}, {"description", "Optional entity display name."}}},
+			{"shape", {{"type", "string"}, {"enum", {"box", "ramp", "stairs", "cylinder", "arch", "poly_extrude"}}, {"description", "Parametric brush shape (default: box)."}}},
+			{"space", {{"type", "string"}, {"enum", {"local", "world"}}, {"description", "Transform coordinate space."}}},
+			{"position", {{"description", "Position as [x, y, z] or {x, y, z}."}}},
+			{"rotation_euler_degrees", {{"description", "Euler rotation [pitch_x, yaw_y, roll_z] in degrees."}}},
+			{"rotation_quat", {{"description", "Unit quaternion [x, y, z, w] or {x, y, z, w}."}}},
+			{"scale", {{"description", "Scale as [x, y, z] or {x, y, z}."}}},
+			{"size", {{"description", "Parametric brush dimensions [width_x, height_y, depth_z] in meters (default: [2, 2, 2])."}}},
+			{"curve", {{"type", "number"}, {"minimum", -1.0}, {"maximum", 1.0}, {"description", "Ramp curvature tension in [-1, 1] (negative = concave quarterpipe, positive = convex bank)."}}},
+			{"bowl_curve", {{"type", "number"}, {"minimum", -1.0}, {"maximum", 1.0}, {"description", "Cylinder wall curvature in [-1, 1] for curved bowls/transitions."}}},
+			{"inner_radius", {{"type", "number"}, {"minimum", 0.0}, {"description", "Inner hollow radius in meters for cylinder/tube/bowl (0 = solid)."}}},
+			{"sweep_degrees", {{"type", "number"}, {"minimum", 15.0}, {"maximum", 360.0}, {"description", "Angular sweep in degrees [15, 360] for cylinder/arc/bowl."}}},
+			{"arch_height", {{"type", "number"}, {"minimum", 0.1}, {"maximum", 0.9}, {"description", "Normalized arch spring ratio [0.1, 0.9] along height."}}},
+			{"arch_wall_thickness", {{"type", "number"}, {"minimum", 0.05}, {"description", "Frame pillar/lintel thickness in meters for frame_wall arches."}}},
+			{"arch_mode", {{"type", "string"}, {"enum", {"frame_wall", "solid_plug"}}, {"description", "Arch geometry mode (frame_wall = arched wall opening, solid_plug = solid arch)."}}},
+			{"bevel_size", {{"type", "number"}, {"minimum", 0.0}, {"description", "Edge chamfer width in meters for box and poly_extrude."}}},
+			{"step_count", {{"type", "integer"}, {"minimum", 1}, {"maximum", 64}, {"description", "Number of steps [1, 64] for stairs."}}},
+			{"stair_style", {{"type", "string"}, {"enum", {"solid", "floating"}}, {"description", "Under-stair structure style (solid or floating slab)."}}},
+			{"stair_slab_thickness", {{"type", "number"}, {"minimum", 0.05}, {"description", "Slab thickness in meters for floating stairs."}}},
+			{"segments", {{"type", "integer"}, {"minimum", 3}, {"maximum", 64}, {"description", "Subdivision segments [3, 64] for curved ramps, cylinders, arches, and poly fillets."}}},
+			{"poly_points", {{"type", "array"}, {"minItems", 3}, {"maxItems", 24}, {"description", "Local 2D XZ footprint vertices for poly_extrude (each [x, z] or {x, z, fillet_radius?} or {position: [x, z], fillet_radius?})."}}},
+			{"uv_mode", {{"type", "string"}, {"enum", {"local_box", "world_box"}}, {"description", "Box-projected UV space (default: local_box)."}}},
+			{"uv_scale", {{"description", "UV scale [u, v] or {x, y}."}}},
+			{"uv_offset", {{"description", "UV offset [u, v] or {x, y}."}}},
+			{"uv_rotation", {{"type", "number"}, {"description", "UV rotation in degrees."}}},
+			{"auto_collider", {{"type", "boolean"}, {"description", "Automatically generate and bind static mesh physics collision (default: true)."}}},
+			{"smooth_stair_collision", {{"type", "boolean"}, {"description", "Generate smooth ramp collider for stairs (default: true)."}}},
+			{"material_slot_top", {{"type", "integer"}, {"minimum", 0}, {"maximum", 7}, {"description", "Material slot index [0, 7] for top-facing surfaces."}}},
+			{"material_slot_side", {{"type", "integer"}, {"minimum", 0}, {"maximum", 7}, {"description", "Material slot index [0, 7] for side surfaces."}}},
+			{"material_slot_bottom", {{"type", "integer"}, {"minimum", 0}, {"maximum", 7}, {"description", "Material slot index [0, 7] for bottom surfaces."}}},
+			{"materials", {{"type", "array"}, {"description", "Material asset GUIDs (integer) or relative paths under assets/ (string, or 'default') assigned to material slots."}}},
+			{"cast_shadows", {{"type", "boolean"}, {"description", "Whether the mesh casts shadows."}}},
+			{"dynamic_gi", {{"type", "boolean"}, {"description", "Whether the mesh participates in dynamic GI."}}},
+			{"enabled", {{"type", "boolean"}, {"description", "Initial enabled state (default: true)."}}},
+		};
+
+		nlohmann::json create_brush_props = brush_common_props;
+		create_brush_props["parent_guid"] = {{"type", "integer"}, {"description", "Optional parent entity GUID."}};
+
+		nlohmann::json update_blockout_props	  = brush_common_props;
+		update_blockout_props["guid"]			  = {{"type", "integer"}, {"description", "Target blockout brush entity GUID."}};
+		update_blockout_props["entity_guid"]	  = {{"type", "integer"}, {"description", "Alias for guid."}};
+		update_blockout_props["new_name"]		  = {{"type", "string"}, {"description", "Optional new display name for the entity."}};
+		update_blockout_props["recurse_children"] = {{"type", "boolean"}, {"description", "When updating enabled, also apply to descendants (default: true)."}};
+
+		tools.push_back({
+			{"name", "blockout_list"},
+			{"description", "Lists all parametric blockout brushes in the main world with shapes, transforms, materials, and derived mesh/collision GUIDs."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"filter", {{"type", "string"}, {"description", "Case-insensitive substring filter on entity name."}}},
+					  {"shape", {{"type", "string"}, {"enum", {"box", "ramp", "stairs", "cylinder", "arch", "poly_extrude"}}, {"description", "Filter brushes by shape."}}},
+					  {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 2000}, {"description", "Maximum entries to return (default: 200)."}}},
+					  {"offset", {{"type", "integer"}, {"minimum", 0}, {"description", "Pagination offset (default: 0)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "blockout_get"},
+			{"description", "Returns full parametric recipe, transform, materials, derived GUIDs, and evaluated mesh/collision stats (vertex/triangle counts and bounds) for a blockout brush."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Blockout brush entity GUID."}}},
+					  {"entity_guid", {{"type", "integer"}, {"description", "Alias for guid."}}},
+					  {"name", {{"type", "string"}, {"description", "Exact entity name (if guid omitted)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "blockout_create_brush"},
+			{"description", "Creates a parametric blockout brush (box, curved ramp, stairs, cylinder/bowl, arch, or 2D poly_extrude) in the main world (undo-safe) and immediately builds its derived visual/collision meshes."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties", create_brush_props},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "blockout_update"},
+			{"description", "Updates any parametric brush parameters, transform, materials, or UV/collider settings on an existing blockout brush (undo-safe) and immediately re-evaluates its derived visual/collision meshes."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties", update_blockout_props},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "blockout_bake"},
+			{"description", "Bakes a blockout brush into permanent .sfg_mesh / .sfg_col / .sfg_asset files under assets/blockout/, swaps the entity to the baked static assets, and strips the blockout component."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Blockout brush entity GUID to bake."}}},
+					  {"entity_guid", {{"type", "integer"}, {"description", "Alias for guid."}}},
+					  {"name", {{"type", "string"}, {"description", "Exact entity name (if guid omitted)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "blockout_tool_state"},
+			{"description", "Reads or updates the interactive viewport Blockout Mode state (enabled and active brush placement mode)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"enabled", {{"type", "boolean"}, {"description", "Toggle interactive Blockout Mode on/off in the viewport."}}},
+					  {"mode", {{"type", "string"}, {"enum", {"select_edit", "place_box", "place_ramp", "place_stairs", "place_cylinder", "place_arch", "draw_poly"}}, {"description", "Active viewport placement/edit mode."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "widget_get"},
+			{"description", "Reads a UI widget asset's full hierarchical node tree (layout, paint, render, and nested children) by guid or relative path."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Widget asset GUID."}}},
+					  {"path", {{"type", "string"}, {"description", "Widget asset relative path under assets/."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "widget_add_node"},
+			{"description", "Adds a template UI node (container, rect, text, image, button, checkbox, slider, progress_bar, scroll_area) — and optionally an entire nested 'children' subtree — to a widget asset (undo-safe, updates open Widget Editor live)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Widget asset GUID."}}},
+					  {"path", {{"type", "string"}, {"description", "Widget asset relative path under assets/."}}},
+					  {"replace_root", {{"type", "boolean"}, {"description", "If true, clears existing nodes and makes this node (and its children) the new widget root."}}},
+					  {"parent_guid", {{"type", "integer"}, {"description", "Parent node GUID (0 for new root; defaults to first root node if omitted)."}}},
+					  {"parent_name", {{"type", "string"}, {"description", "Parent node name (alternative to parent_guid)."}}},
+					  {"type", {{"type", "string"}, {"enum", {"container", "rect", "text", "image", "button", "checkbox", "slider", "progress_bar", "scroll_area"}}, {"description", "Widget node template type (default: container)."}}},
+					  {"name", {{"type", "string"}, {"description", "Node display name."}}},
+					  {"text", {{"type", "string"}, {"description", "Convenience text label applied to text nodes or to the first text child of composite controls like button/checkbox."}}},
+					  {"draw_order_offset", {{"type", "integer"}, {"description", "Optional draw-order offset (keep 0 unless layering is required)."}}},
+					  {"layout", {{"type", "object"}, {"description", "Partial layout JSON (size_mode_x/y, size_value, pos_mode_x/y, pos_value, anchor_x/y, flow, child_margins, child_spacing, clip_mode, flags)."}}},
+					  {"paint",
+					   {{"type", "object"}, {"description", "Partial paint JSON (kind, fill_color_a/b, outline_color, rounding, outline_thickness, gradient, filled, text, font, color, point_size, hover_color, press_color, focus_color, disabled_color)."}}},
+					  {"render", {{"type", "object"}, {"description", "Optional render JSON ({shader, texture} resource GUIDs)."}}},
+					  {"children", {{"type", "array"}, {"items", {{"type", "object"}}}, {"description", "Optional recursive child node specs (same type/name/text/layout/paint/render/children fields) to build a whole UI hierarchy in one call."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "widget_set_node"},
+			{"description", "Updates layout, paint, render, text, name (new_name), or draw_order_offset on an existing node in a widget asset while preserving tree links (undo-safe)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Widget asset GUID."}}},
+					  {"path", {{"type", "string"}, {"description", "Widget asset relative path under assets/."}}},
+					  {"node_guid", {{"type", "integer"}, {"description", "Target node GUID."}}},
+					  {"node_name", {{"type", "string"}, {"description", "Target node name (alternative to node_guid)."}}},
+					  {"new_name", {{"type", "string"}, {"description", "New node name."}}},
+					  {"text", {{"type", "string"}, {"description", "Convenience text label update."}}},
+					  {"draw_order_offset", {{"type", "integer"}, {"description", "Draw-order offset."}}},
+					  {"layout", {{"type", "object"}, {"description", "Partial layout JSON to merge."}}},
+					  {"paint", {{"type", "object"}, {"description", "Partial paint JSON to merge."}}},
+					  {"render", {{"type", "object"}, {"description", "Partial render JSON to merge."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "widget_reparent_node"},
+			{"description", "Reparents a node under another parent node (or root when parent_guid=0) and/or shifts its sibling order via move_delta (undo-safe)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Widget asset GUID."}}},
+					  {"path", {{"type", "string"}, {"description", "Widget asset relative path under assets/."}}},
+					  {"node_guid", {{"type", "integer"}, {"description", "Target node GUID."}}},
+					  {"node_name", {{"type", "string"}, {"description", "Target node name (alternative to node_guid)."}}},
+					  {"parent_guid", {{"type", "integer"}, {"description", "New parent node GUID (0 for root)."}}},
+					  {"parent_name", {{"type", "string"}, {"description", "New parent node name (alternative to parent_guid)."}}},
+					  {"move_delta", {{"type", "integer"}, {"description", "Optional sibling index shift (negative = earlier, positive = later)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "widget_delete_node"},
+			{"description", "Deletes a node and its entire descendant subtree from a widget asset (undo-safe)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Widget asset GUID."}}},
+					  {"path", {{"type", "string"}, {"description", "Widget asset relative path under assets/."}}},
+					  {"node_guid", {{"type", "integer"}, {"description", "Target node GUID to delete."}}},
+					  {"node_name", {{"type", "string"}, {"description", "Target node name to delete (alternative to node_guid)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
 		return tools;
 	}
 
@@ -1116,7 +1350,8 @@ namespace
 			   name == "world_load" || name == "world_save" || name == "entity_list" || name == "entity_get" || name == "entity_create" || name == "entity_delete" || name == "entity_duplicate" || name == "entity_reparent" || name == "entity_set_transform" ||
 			   name == "component_add" || name == "component_remove" || name == "component_get" || name == "component_set" || name == "prefab_spawn" || name == "prefab_create" || name == "asset_list" || name == "asset_get" || name == "asset_create" ||
 			   name == "asset_update" || name == "asset_import" || name == "asset_move" || name == "asset_rename" || name == "asset_delete" || name == "asset_recook" || name == "ragdoll_create" || name == "sequencer_get" || name == "sequencer_edit" ||
-			   name == "project_settings_get" || name == "project_settings_set" || name == "project_cook";
+			   name == "project_settings_get" || name == "project_settings_set" || name == "project_cook" || name == "blockout_list" || name == "blockout_get" || name == "blockout_create_brush" || name == "blockout_update" || name == "blockout_bake" ||
+			   name == "blockout_tool_state" || name == "widget_get" || name == "widget_add_node" || name == "widget_set_node" || name == "widget_reparent_node" || name == "widget_delete_node";
 	}
 
 	nlohmann::json make_jsonrpc_result(const nlohmann::json& id, const nlohmann::json& result)

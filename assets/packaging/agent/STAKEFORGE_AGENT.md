@@ -44,8 +44,14 @@ Read `Intermediate/Agent/sdk_paths.txt` to find the exact local paths for this m
 
 ## Detailed Guides (Read Only What You Need)
 
-All guides are synced into `Intermediate/Agent/guides/` alongside this file:
+All guides are synced into `Intermediate/Agent/guides/` alongside this file (and exposed as MCP resources `stakeforge://agent/guides/<name>`):
 
-- **`guides/cpp_plugin.md`** — Plugin callbacks, `world_t` & ECS queries (`ecs_t::inner_join`), reflection registration (`plugin_type_schema_t`), math/containers, custom editor panels, and custom shader cooking.
-- **`guides/assets_and_formats.md`** — `.sfg_asset` envelope, all 19 built-in asset types, world/prefab JSON contracts, materials, HLSL shaders, and embedded JSON asset definitions.
-- **`guides/editor_and_workflows.md`** — `Debug` vs. `Packaged` builds, reading CMake/MSVC build logs, browsing read-only engine headers in the SDK, and verification workflows.
+- **`guides/cpp_plugin.md`** — Plugin callbacks, `world_t` & ECS queries (`ecs_t::inner_join`), reflection registration (`plugin_type_schema_t`), math/containers, and starter plugin layout.
+- **`guides/assets_and_formats.md`** — `.sfg_asset` envelope, all 19 built-in asset types, world/prefab JSON contracts, UI widget JSON layout/paint schema, and default asset GUIDs.
+- **`guides/editor_and_workflows.md`** — `Debug` vs. `Packaged` builds, Stakeforge MCP server (`.mcp.json`) & full live tool index, reading build logs, and SDK header paths.
+- **`guides/shaders_and_materials.md`** — DXC SM 6.6 / HLSL 2021 rules, global root constants & static samplers, bindless helpers, `SFG_MATERIAL_*` macros & cbuffer packing, pass hooks (GBuffer, forward, decals, sprites, particles, lines, skybox), and `custom_shader` cooking (`cook_custom_shader`).
+- **`guides/rendering_and_postprocess.md`** — `world_renderer_t` vs. `stock_world_renderer_t` pipeline, extending the stock renderer via composition, injecting pre-tonemap / post-tonemap / post-finalize post-process passes, exact render target states & view indices, and threading/GPU lifetime rules.
+- **`guides/physics_and_characters.md`** — Exact fixed-step & per-frame tick ordering, `physics_world_t` & Jolt components, `component_character_mover_t` rotation/position ownership rules, kinematic moving platforms, sensor & query filter traps, constraints, vehicles, ragdolls, and collider scaling rules.
+- **`guides/animation_and_audio.md`** — `animation_processor_t` state machines, layers, 1D/2D blend spaces, notifies, bone sockets, `in_place` motion & ragdoll takeover; `audio_engine_t` & `world_audio_controller_t`, buses, resident vs. streamed audio, 3D listeners, and `time_scale`/pause rules.
+- **`guides/editor_extensions_and_assets.md`** — Custom dockable editor panels (`editor_panel_t`), reusable editor widgets, draw-order batching, custom asset types & importers (`cook_fn`, 256×144 thumbnails), undo/redo commands, and mandatory hot-reload cleanup.
+- **`guides/gameplay_systems.md`** — UI Canvas runtime (`world_canvas_controller_t`), Sequencer runtime (`world_sequence_controller_t`), Particles (`world_particle_simulation_t`), event-driven Input & `world_screen_t`, and deferred `world_t::load_level`.

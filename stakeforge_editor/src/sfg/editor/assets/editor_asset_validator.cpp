@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_validator.hpp"
 #include "editor/assets/editor_asset_cooker.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
+#include "editor/blockout/editor_blockout_mesh_builder.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
 #include "editor/editor_upgrader.hpp"
@@ -754,7 +755,7 @@ namespace sfg
 				const auto	   res		   = std::from_chars(stem.data(), stem.data() + stem.size(), parsed_guid);
 				const bool	   valid_parse = res.ec == std::errc{} && res.ptr == stem.data() + stem.size() && parsed_guid != NULL_SID;
 
-				if (!valid_parse || valid_guids.find(parsed_guid) == valid_guids.end())
+				if (!valid_parse || (!editor_blockout_mesh_builder_t::is_derived_guid(parsed_guid) && valid_guids.find(parsed_guid) == valid_guids.end()))
 					should_delete = true;
 			}
 

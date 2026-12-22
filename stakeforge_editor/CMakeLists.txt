@@ -32,6 +32,7 @@ file(GLOB SOURCES
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets/*/*.cpp
+${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/blockout/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/commands/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/mcp/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/plugin/*.cpp
@@ -49,6 +50,7 @@ file(GLOB HEADERS
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets/*/*.hpp
+${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/blockout/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/commands/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/mcp/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/plugin/*.hpp
@@ -61,7 +63,6 @@ ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/widgets/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/widgets/*/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/docking/*.hpp
 )
-
 
 add_library(${SFG_EDITOR_TARGET} SHARED)
 

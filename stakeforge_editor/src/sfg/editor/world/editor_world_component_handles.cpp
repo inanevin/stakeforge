@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/world/editor_world_component_handles.hpp"
+#include "editor/blockout/editor_blockout_mesh_builder.hpp"
 #include "editor/commands/editor_command_component_edit.hpp"
 #include "editor/editor_settings.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
@@ -898,6 +899,200 @@ namespace sfg
 			}
 		}
 
+		const component_blockout_brush_t* brush = world.get_component_table(type_id_t<component_blockout_brush_t>::value).find_as_const<component_blockout_brush_t>(entity);
+
+		if (brush != nullptr)
+		{
+			const vec3f_t right		= transform.abs_rot.get_right();
+			const vec3f_t up		= transform.abs_rot.get_up();
+			const vec3f_t forward	= transform.abs_rot.get_forward();
+			const vec3f_t axes[3]	= {right, up, forward};
+			const f32	  scales[3] = {math::max(abs_scale.x, EDITOR_COMPONENT_HANDLE_MIN_SCALE), math::max(abs_scale.y, EDITOR_COMPONENT_HANDLE_MIN_SCALE), math::max(abs_scale.z, EDITOR_COMPONENT_HANDLE_MIN_SCALE)};
+			const f32	  sizes[3]	= {math::max(brush->size.x, 0.02f), math::max(brush->size.y, 0.02f), math::max(brush->size.z, 0.02f)};
+			const f32	  hx		= sizes[0] * 0.5f;
+			const f32	  hy		= sizes[1] * 0.5f;
+			const f32	  hz		= sizes[2] * 0.5f;
+
+			// 6-face pull handles (Y-only extrude handles for poly_extrude)
+			for (u8 axis = 0; axis < 3; ++axis)
+			{
+				if (brush->shape == blockout_shape_e::poly_extrude && axis != 1)
+					continue;
+
+				for (i8 sign = -1; sign <= 1; sign += 2)
+				{
+					vec3f_t local_pos = vec3f_t::zero;
+
+					if (axis == 0)
+						local_pos.x = static_cast<f32>(sign) * hx;
+					else if (axis == 1)
+						local_pos.y = static_cast<f32>(sign) * hy;
+					else
+						local_pos.z = static_cast<f32>(sign) * hz;
+
+					push({
+						.position		= transform.abs_mat * local_pos,
+						.drag_axis		= axes[axis] * static_cast<f32>(sign),
+						.ref_origin		= transform.abs_pos,
+						.component_type = type_id_t<component_blockout_brush_t>::value,
+						.id				= make_handle_id(static_cast<u8>(handle_kind_e::blockout_face_pull), axis, sign),
+						.value_scale	= scales[axis],
+						.current_value	= sizes[axis],
+						.axis_index		= axis,
+						.sign			= sign,
+						.kind			= handle_kind_e::blockout_face_pull,
+						.supports_alt	= true,
+						.is_collider	= true,
+					});
+				}
+			}
+
+			if (brush->shape == blockout_shape_e::ramp)
+			{
+				const f32	  curve = math::clamp(brush->curve, -1.0f, 1.0f);
+				const vec2f_t p0{hz, -hy};
+				const vec2f_t p2{-hz, hy};
+				const vec2f_t corner = curve < 0.0f ? vec2f_t{-hz, -hy} : vec2f_t{hz, hy};
+				const vec2f_t p1	 = corner * (std::fabs(curve) * 0.92f);
+				const vec2f_t mid	 = p0 * 0.25f + p1 * 0.5f + p2 * 0.25f;
+				const vec3f_t local_mid{0.0f, mid.y, mid.x};
+				const vec3f_t drag_dir = (up * hz + forward * (-hy)).normalized();
+
+				push({
+					.position		   = transform.abs_mat * local_mid,
+					.drag_axis		   = drag_dir.is_zero() ? up : drag_dir,
+					.ref_origin		   = transform.abs_pos,
+					.component_type	   = type_id_t<component_blockout_brush_t>::value,
+					.id				   = make_handle_id(static_cast<u8>(handle_kind_e::blockout_ramp_curve), 1, 1),
+					.value_scale	   = math::max(math::sqrt(hy * hy + hz * hz) * 0.5f * scales[1], 0.1f),
+					.current_value	   = curve,
+					.axis_index		   = 1,
+					.sign			   = 1,
+					.kind			   = handle_kind_e::blockout_ramp_curve,
+					.is_accent_magenta = true,
+				});
+			}
+			else if (brush->shape == blockout_shape_e::stairs)
+			{
+				push({
+					.position		   = transform.abs_mat * vec3f_t{hx + 0.15f, 0.0f, 0.0f},
+					.drag_axis		   = up,
+					.ref_origin		   = transform.abs_pos,
+					.component_type	   = type_id_t<component_blockout_brush_t>::value,
+					.id				   = make_handle_id(static_cast<u8>(handle_kind_e::blockout_stair_steps), 1, 1),
+					.value_scale	   = scales[1],
+					.current_value	   = static_cast<f32>(brush->step_count),
+					.axis_index		   = 1,
+					.sign			   = 1,
+					.kind			   = handle_kind_e::blockout_stair_steps,
+					.is_accent_magenta = true,
+				});
+			}
+			else if (brush->shape == blockout_shape_e::cylinder)
+			{
+				const f32 inner_r = math::clamp(brush->inner_radius, 0.0f, math::min(hx, hz) * 0.94f);
+
+				push({
+					.position		   = transform.abs_mat * vec3f_t{inner_r, hy, 0.0f},
+					.drag_axis		   = right,
+					.ref_origin		   = transform.abs_pos,
+					.component_type	   = type_id_t<component_blockout_brush_t>::value,
+					.id				   = make_handle_id(static_cast<u8>(handle_kind_e::blockout_cylinder_inner_radius), 0, 1),
+					.value_scale	   = scales[0],
+					.current_value	   = inner_r,
+					.axis_index		   = 0,
+					.sign			   = 1,
+					.kind			   = handle_kind_e::blockout_cylinder_inner_radius,
+					.is_accent_magenta = true,
+				});
+
+				push({
+					.position		   = transform.abs_mat * vec3f_t{0.0f, 0.0f, hz},
+					.drag_axis		   = forward * -1.0f,
+					.ref_origin		   = transform.abs_pos,
+					.component_type	   = type_id_t<component_blockout_brush_t>::value,
+					.id				   = make_handle_id(static_cast<u8>(handle_kind_e::blockout_cylinder_bowl_curve), 2, 1),
+					.value_scale	   = math::max(hz * scales[2], 0.1f),
+					.current_value	   = brush->bowl_curve,
+					.axis_index		   = 2,
+					.sign			   = 1,
+					.kind			   = handle_kind_e::blockout_cylinder_bowl_curve,
+					.is_accent_magenta = true,
+				});
+			}
+			else if (brush->shape == blockout_shape_e::arch)
+			{
+				const f32 spring_y = -hy + (hy * 2.0f) * math::clamp(brush->arch_height, 0.1f, 0.9f);
+
+				push({
+					.position		   = transform.abs_mat * vec3f_t{0.0f, spring_y, hz},
+					.drag_axis		   = up,
+					.ref_origin		   = transform.abs_pos,
+					.component_type	   = type_id_t<component_blockout_brush_t>::value,
+					.id				   = make_handle_id(static_cast<u8>(handle_kind_e::blockout_arch_height), 1, 1),
+					.value_scale	   = math::max(sizes[1] * scales[1], 0.05f),
+					.current_value	   = brush->arch_height,
+					.axis_index		   = 1,
+					.sign			   = 1,
+					.kind			   = handle_kind_e::blockout_arch_height,
+					.is_accent_magenta = true,
+				});
+			}
+			else if (brush->shape == blockout_shape_e::poly_extrude)
+			{
+				const u32 pt_count = static_cast<u32>(brush->poly_points.size());
+
+				for (u32 i = 0; i < pt_count; ++i)
+				{
+					const blockout_poly_point_t& p_curr	   = brush->poly_points[i];
+					const vec3f_t				 world_pos = transform.abs_mat * vec3f_t{p_curr.position.x, -hy, p_curr.position.y};
+
+					push({
+						.position		= world_pos,
+						.drag_axis		= up,
+						.ref_origin		= transform.abs_pos,
+						.component_type = type_id_t<component_blockout_brush_t>::value,
+						.id				= make_handle_id(static_cast<u8>(handle_kind_e::blockout_poly_point), 0, 1, static_cast<u8>(i)),
+						.value_scale	= xz_scale,
+						.sub_index		= static_cast<u8>(i),
+						.kind			= handle_kind_e::blockout_poly_point,
+						.drag_mode		= drag_mode_e::free_point,
+						.is_collider	= true,
+					});
+
+					if (pt_count >= 3)
+					{
+						const blockout_poly_point_t& p_prev	  = brush->poly_points[(i + pt_count - 1) % pt_count];
+						const blockout_poly_point_t& p_next	  = brush->poly_points[(i + 1) % pt_count];
+						const vec2f_t				 d_prev	  = (p_prev.position - p_curr.position).normalized();
+						const vec2f_t				 d_next	  = (p_next.position - p_curr.position).normalized();
+						const vec2f_t				 bisector = (d_prev + d_next).normalized();
+
+						if (!bisector.is_zero())
+						{
+							const f32	  offset   = 0.22f + p_curr.fillet_radius * 0.5f;
+							const vec2f_t f_pos_2d = p_curr.position + bisector * offset;
+							const vec3f_t f_world  = transform.abs_mat * vec3f_t{f_pos_2d.x, -hy, f_pos_2d.y};
+							const vec3f_t f_dir_w  = (transform.abs_mat * vec3f_t{bisector.x, 0.0f, bisector.y} - transform.abs_mat.get_translation()).normalized();
+
+							push({
+								.position		   = f_world,
+								.drag_axis		   = f_dir_w.is_zero() ? right : f_dir_w,
+								.ref_origin		   = world_pos,
+								.component_type	   = type_id_t<component_blockout_brush_t>::value,
+								.id				   = make_handle_id(static_cast<u8>(handle_kind_e::blockout_poly_fillet), 0, 1, static_cast<u8>(i)),
+								.value_scale	   = xz_scale,
+								.current_value	   = p_curr.fillet_radius,
+								.sub_index		   = static_cast<u8>(i),
+								.kind			   = handle_kind_e::blockout_poly_fillet,
+								.is_accent_magenta = true,
+							});
+						}
+					}
+				}
+			}
+		}
+
 		return count;
 	}
 
@@ -1019,7 +1214,7 @@ namespace sfg
 			return false;
 		}
 
-		const bool needs_transform_backup = handle.kind == handle_kind_e::decal_half_extent || handle.kind == handle_kind_e::reflection_probe_extent || handle.kind == handle_kind_e::particle_box_extent;
+		const bool needs_transform_backup = handle.kind == handle_kind_e::decal_half_extent || handle.kind == handle_kind_e::reflection_probe_extent || handle.kind == handle_kind_e::particle_box_extent || handle.kind == handle_kind_e::blockout_face_pull;
 		ostream_t  initial_xform_stream	  = {};
 
 		if (needs_transform_backup)
@@ -1091,7 +1286,7 @@ namespace sfg
 		}
 
 		const vec3f_t cam_forward = vec3f_t(-view.inv_view[8], -view.inv_view[9], -view.inv_view[10]).normalized();
-		_initial_plane_normal	  = cam_forward;
+		_initial_plane_normal	  = handle.kind == handle_kind_e::blockout_poly_point ? handle.drag_axis : cam_forward;
 		_plane_valid			  = calculate_plane_point(ray, _initial_handle_position, _initial_plane_normal, _initial_plane_point);
 		_axis_valid				  = calculate_axis_parameter(ray, _initial_handle_position, handle.drag_axis, _initial_axis_param);
 		_action_active			  = true;
@@ -1178,6 +1373,43 @@ namespace sfg
 
 			_active_readout_pos = new_world_pos;
 			format_vec3_readout(_active_readout, sizeof(_active_readout), _active_handle.sub_index, line.positions[_active_handle.sub_index]);
+			return;
+		}
+
+		if (_active_handle.drag_mode == drag_mode_e::free_point && _active_handle.kind == handle_kind_e::blockout_poly_point)
+		{
+			component_blockout_brush_t& brush = comp_table->get_as<component_blockout_brush_t>(_active_entity);
+
+			if (_active_handle.sub_index >= brush.poly_points.size() || !_plane_valid)
+				return;
+
+			vec3f_t current_plane_pt = vec3f_t::zero;
+
+			if (!calculate_plane_point(ray, _initial_handle_position, _initial_plane_normal, current_plane_pt))
+				return;
+
+			vec3f_t new_world_pos = _initial_line_world_pos + (current_plane_pt - _initial_plane_point);
+
+			if (snap_linear > MATH_EPS)
+			{
+				new_world_pos.x = snap_scalar(new_world_pos.x, snap_linear);
+				new_world_pos.z = snap_scalar(new_world_pos.z, snap_linear);
+			}
+
+			const mat4x3_t inv_abs								 = _world->calculate_entity_abs_matrix(_active_entity).inverse();
+			const vec3f_t  local_p								 = inv_abs * new_world_pos;
+			brush.poly_points[_active_handle.sub_index].position = {local_p.x, local_p.z};
+
+			_active_readout_pos = new_world_pos;
+			char* cur			= _active_readout;
+			char* end			= _active_readout + sizeof(_active_readout);
+			char_util::append(cur, end, "Pt ");
+			char_util::append_u64(cur, end, _active_handle.sub_index);
+			char_util::append(cur, end, ": (");
+			char_util::append_double(cur, end, local_p.x, 2);
+			char_util::append(cur, end, ", ");
+			char_util::append_double(cur, end, local_p.z, 2);
+			char_util::append(cur, end, ")");
 			return;
 		}
 
@@ -1528,6 +1760,130 @@ namespace sfg
 			format_scalar_readout(_active_readout, sizeof(_active_readout), "Cone Angle", angle_deg, " deg");
 			break;
 		}
+		case handle_kind_e::blockout_face_pull: {
+			component_blockout_brush_t& brush		= comp_table->get_as<component_blockout_brush_t>(_active_entity);
+			const f32					local_delta = world_delta / _active_handle.value_scale;
+			f32							new_size	= 0.0f;
+
+			if (alt_pressed)
+			{
+				new_size = math::max(_initial_value + local_delta * 2.0f, 0.05f);
+
+				if (snap_linear > MATH_EPS)
+					new_size = math::max(snap_scalar(new_size, snap_linear), 0.05f);
+
+				reset_entity_face_shift();
+			}
+			else
+			{
+				new_size = math::max(_initial_value + local_delta, 0.05f);
+
+				if (snap_linear > MATH_EPS)
+					new_size = math::max(snap_scalar(new_size, snap_linear), 0.05f);
+
+				apply_entity_face_shift((new_size - _initial_value) * 0.5f);
+			}
+
+			if (axis_idx == 0)
+				brush.size.x = new_size;
+			else if (axis_idx == 1)
+				brush.size.y = new_size;
+			else
+				brush.size.z = new_size;
+
+			if (brush.shape == blockout_shape_e::poly_extrude && axis_idx == 1)
+				format_scalar_readout(_active_readout, sizeof(_active_readout), "Extrude H", new_size, "m");
+			else
+			{
+				char  prefix[24] = {};
+				char* cur		 = prefix;
+				char* end		 = prefix + sizeof(prefix);
+				char_util::append(cur, end, "Size ");
+				char_util::append(cur, end, axis_names[axis_idx]);
+				format_scalar_readout(_active_readout, sizeof(_active_readout), prefix, new_size, "m");
+			}
+			break;
+		}
+		case handle_kind_e::blockout_ramp_curve: {
+			component_blockout_brush_t& brush = comp_table->get_as<component_blockout_brush_t>(_active_entity);
+			f32							curve = math::clamp(_initial_value + (world_delta / _active_handle.value_scale), -1.0f, 1.0f);
+
+			if (snap_linear > MATH_EPS)
+				curve = math::clamp(snap_scalar(curve, 0.05f), -1.0f, 1.0f);
+
+			brush.curve = curve;
+			char* cur	= _active_readout;
+			char* end	= _active_readout + sizeof(_active_readout);
+			char_util::append(cur, end, "Curve: ");
+			char_util::append_double(cur, end, curve, 2);
+			char_util::append(cur, end, " | ");
+			char_util::append_u64(cur, end, brush.segments);
+			char_util::append(cur, end, " segs");
+			break;
+		}
+		case handle_kind_e::blockout_stair_steps: {
+			component_blockout_brush_t& brush	  = comp_table->get_as<component_blockout_brush_t>(_active_entity);
+			const f32					raw_steps = _initial_value + (world_delta / _active_handle.value_scale) * 4.0f;
+			const u16					steps	  = static_cast<u16>(math::clamp(static_cast<i32>(std::lround(raw_steps)), 1, 64));
+			brush.step_count					  = steps;
+			const f32 rise						  = math::max(brush.size.y, 0.02f) / static_cast<f32>(steps);
+			char*	  cur						  = _active_readout;
+			char*	  end						  = _active_readout + sizeof(_active_readout);
+			char_util::append_u64(cur, end, steps);
+			char_util::append(cur, end, " steps | Rise: ");
+			char_util::append_double(cur, end, rise, 2);
+			char_util::append(cur, end, "m");
+			break;
+		}
+		case handle_kind_e::blockout_cylinder_inner_radius: {
+			component_blockout_brush_t& brush	  = comp_table->get_as<component_blockout_brush_t>(_active_entity);
+			const f32					max_inner = math::min(brush.size.x, brush.size.z) * 0.47f;
+			f32							inner_r	  = math::clamp(_initial_value + (world_delta / _active_handle.value_scale), 0.0f, max_inner);
+
+			if (snap_linear > MATH_EPS)
+				inner_r = math::clamp(snap_scalar(inner_r, snap_linear), 0.0f, max_inner);
+
+			brush.inner_radius = inner_r;
+			format_scalar_readout(_active_readout, sizeof(_active_readout), "Inner R", inner_r, "m");
+			break;
+		}
+		case handle_kind_e::blockout_cylinder_bowl_curve: {
+			component_blockout_brush_t& brush = comp_table->get_as<component_blockout_brush_t>(_active_entity);
+			f32							curve = math::clamp(_initial_value + (world_delta / _active_handle.value_scale), -1.0f, 1.0f);
+
+			if (snap_linear > MATH_EPS)
+				curve = math::clamp(snap_scalar(curve, 0.05f), -1.0f, 1.0f);
+
+			brush.bowl_curve = curve;
+			format_scalar_readout(_active_readout, sizeof(_active_readout), "Bowl Curve", curve, "");
+			break;
+		}
+		case handle_kind_e::blockout_arch_height: {
+			component_blockout_brush_t& brush  = comp_table->get_as<component_blockout_brush_t>(_active_entity);
+			f32							spring = math::clamp(_initial_value + (world_delta / _active_handle.value_scale), 0.1f, 0.9f);
+
+			if (snap_linear > MATH_EPS)
+				spring = math::clamp(snap_scalar(spring, 0.05f), 0.1f, 0.9f);
+
+			brush.arch_height = spring;
+			format_scalar_readout(_active_readout, sizeof(_active_readout), "Arch Spring", spring * 100.0f, "%");
+			break;
+		}
+		case handle_kind_e::blockout_poly_fillet: {
+			component_blockout_brush_t& brush = comp_table->get_as<component_blockout_brush_t>(_active_entity);
+
+			if (_active_handle.sub_index >= brush.poly_points.size())
+				break;
+
+			f32 radius = math::clamp(_initial_value + (world_delta / _active_handle.value_scale), 0.0f, 50.0f);
+
+			if (snap_linear > MATH_EPS)
+				radius = math::clamp(snap_scalar(radius, snap_linear), 0.0f, 50.0f);
+
+			brush.poly_points[_active_handle.sub_index].fillet_radius = radius;
+			format_scalar_readout(_active_readout, sizeof(_active_readout), "Fillet R", radius, "m");
+			break;
+		}
 		default:
 			break;
 		}
@@ -1672,9 +2028,11 @@ namespace sfg
 		world_debug_draw_t&	  debug_draw   = _world->get_debug_draw();
 		const editor_theme_t& theme		   = editor_theme_t::get();
 		const vec4f_t&		  accent_warn  = theme.color_accent_warn;
+		const vec4f_t&		  accent0	   = theme.color_accent0_light;
 		const vec4f_t&		  accent1	   = theme.color_accent1;
 		const vec4f_t&		  accent2	   = theme.color_accent2;
 		const color_t		  volume_col   = {accent_warn.x, accent_warn.y, accent_warn.z, accent_warn.w};
+		const color_t		  magenta_col  = {accent0.x, accent0.y, accent0.z, 1.0f};
 		const color_t		  collider_col = {accent1.x, accent1.y, accent1.z, accent1.w};
 		const color_t		  active_col   = {accent2.x, accent2.y, accent2.z, accent2.w};
 		const vec3f_t		  cam_right	   = vec3f_t(view.inv_view[0], view.inv_view[1], view.inv_view[2]).normalized();
@@ -1698,6 +2056,45 @@ namespace sfg
 			debug_draw.draw_polyline({.data = pts, .size = pt_count}, volume_col, 2.0f, debug_draw_depth_e::always_visible, line->closed);
 		}
 
+		const component_blockout_brush_t* brush = _world->get_component_table(type_id_t<component_blockout_brush_t>::value).find_as_const<component_blockout_brush_t>(entity);
+
+		if (brush != nullptr)
+		{
+			const component_system_transform_t& transform = _world->get_component_table(type_id_t<component_system_transform_t>::value).get_as_const<component_system_transform_t>(entity);
+			const f32							hy		  = math::max(brush->size.y, 0.02f) * 0.5f;
+			const f32							hz		  = math::max(brush->size.z, 0.02f) * 0.5f;
+
+			if (brush->shape == blockout_shape_e::ramp)
+			{
+				const f32	  curve = math::clamp(brush->curve, -1.0f, 1.0f);
+				const vec2f_t p0{hz, -hy};
+				const vec2f_t p2{-hz, hy};
+				const vec2f_t corner  = curve < 0.0f ? vec2f_t{-hz, -hy} : vec2f_t{hz, hy};
+				const vec2f_t p1	  = corner * (std::fabs(curve) * 0.92f);
+				vec3f_t		  arc[25] = {};
+
+				for (u32 s = 0; s <= 24; ++s)
+				{
+					const f32	  t	  = static_cast<f32>(s) / 24.0f;
+					const f32	  omt = 1.0f - t;
+					const vec2f_t pt  = p0 * (omt * omt) + p1 * (2.0f * omt * t) + p2 * (t * t);
+					arc[s]			  = transform.abs_mat * vec3f_t{0.0f, pt.y, pt.x};
+				}
+
+				debug_draw.draw_polyline({.data = arc, .size = 25}, magenta_col, 2.2f, debug_draw_depth_e::always_visible, false);
+			}
+			else if (brush->shape == blockout_shape_e::poly_extrude && brush->poly_points.size() >= 3)
+			{
+				vec3f_t	  base_pts[component_blockout_brush_t::MAX_POLY_POINTS] = {};
+				const u32 pt_count												= static_cast<u32>(brush->poly_points.size());
+
+				for (u32 i = 0; i < pt_count; ++i)
+					base_pts[i] = transform.abs_mat * vec3f_t{brush->poly_points[i].position.x, -hy, brush->poly_points[i].position.y};
+
+				debug_draw.draw_polyline({.data = base_pts, .size = pt_count}, collider_col, 2.0f, debug_draw_depth_e::always_visible, true);
+			}
+		}
+
 		for (u32 i = 0; i < count; ++i)
 		{
 			const handle_desc_t& handle	   = handles[i];
@@ -1714,7 +2111,8 @@ namespace sfg
 
 			const f32	  world_per_px = 2.0f * clip.w / (static_cast<f32>(resolution.y) * proj_y_abs);
 			const f32	  size_px	   = is_active ? EDITOR_COMPONENT_HANDLE_ACTIVE_SIZE_PX : (is_hover ? EDITOR_COMPONENT_HANDLE_HOVER_SIZE_PX : EDITOR_COMPONENT_HANDLE_IDLE_SIZE_PX);
-			const color_t color		   = is_active ? active_col : (is_hover ? color_t::white : (handle.is_collider ? collider_col : volume_col));
+			const color_t idle_col	   = handle.is_accent_magenta ? magenta_col : (handle.is_collider ? collider_col : volume_col);
+			const color_t color		   = is_active ? active_col : (is_hover ? color_t::white : idle_col);
 			const f32	  thickness	   = (is_active || is_hover) ? 2.5f : 2.0f;
 
 			draw_diamond_marker(debug_draw, handle.position, cam_right, cam_up, size_px * world_per_px, color, thickness, is_active || is_hover);

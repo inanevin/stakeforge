@@ -48,6 +48,12 @@ Whenever Stakeforge Editor opens a project, it:
   - `asset_import` — Import external source files (`.glb`, `.png`, `.hdr`, `.mp3`, `.wav`, `.ttf`, etc.) through the editor importer.
   - `ragdoll_create` — Auto-generate a ragdoll from a skeleton asset (returning the generated `ragdoll_def_t` + skeleton joint table for subsequent edits via `asset_update`).
   - `sequencer_get` / `sequencer_edit` — Inspect and edit sequence assets (`slots`, `tracks`, `keys`, `camera_cuts`, `events`, `duration`, `fps`) and toggle the sequencer panel.
+  - `widget_get` / `widget_add_node` / `widget_set_node` / `widget_reparent_node` / `widget_delete_node` — Author UI widget asset hierarchies using built-in control templates (`container`, `rect`, `text`, `image`, `button`, `checkbox`, `slider`, `progress_bar`, `scroll_area`, with recursive `children` support and undo-safe live Widget Editor sync).
+- **World Blockout Brushes (Undo-Safe)**:
+  - `blockout_list` / `blockout_get` — Inspect all parametric blockout brushes with shapes, materials, derived mesh/collision GUIDs, and evaluated mesh/collider statistics.
+  - `blockout_create_brush` / `blockout_update` — Create and edit parametric whitebox brushes (`box`, `ramp`, `stairs`, `cylinder`, `arch`, `poly_extrude`) with transforms, UVs, material slots, and auto-colliders.
+  - `blockout_bake` — Bake a blockout brush into permanent `.sfg_mesh` / `.sfg_col` / `.sfg_asset` files under `assets/blockout/`.
+  - `blockout_tool_state` — Read or toggle interactive viewport Blockout Mode and active brush placement tool.
 
 ---
 

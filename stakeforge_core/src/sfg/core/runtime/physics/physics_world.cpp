@@ -326,6 +326,29 @@ namespace sfg
 
 		static void on_resource_reload(resource_manager_t& resource_manager, sid_t resource_id, resource_type_e resource_type, void* user_data)
 		{
+			if (resource_type == resource_type_e::physics_collision_mesh)
+			{
+				impl_t&						 impl				  = *static_cast<impl_t*>(user_data);
+				const ecs_component_table_t& system_physics_table = impl._world->get_component_table(type_id_t<component_system_physics_t>::value);
+				impl._sync_entities.resize(0);
+
+				const ecs_component_table_ref_t refs[] = {system_physics_table.ref()};
+
+				for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
+				{
+					const component_system_physics_t& system_physics = row.get<component_system_physics_t>(0);
+
+					if (system_physics.character == nullptr && system_physics.collision_mesh == resource_id)
+						impl._sync_entities.push_back(row.id);
+				}
+
+				for (entity_id_t entity : impl._sync_entities)
+					impl.destroy_entity_physics(entity);
+
+				impl._sync_entities.resize(0);
+				return;
+			}
+
 			if (resource_type != resource_type_e::ragdoll && resource_type != resource_type_e::skeleton && resource_type != resource_type_e::physical_material)
 				return;
 
@@ -826,12 +849,15 @@ namespace sfg
 			system_physics.local_rotation			 = physical.local_rotation;
 			system_physics.half_extent				 = physical.half_extent;
 			system_physics.physical_material		 = physical.physical_material;
+			system_physics.collision_mesh			 = physical.collision_mesh;
 			system_physics.mass						 = physical.mass;
 			system_physics.gravity_factor			 = physical.gravity_factor;
 			system_physics.linear_damping			 = physical.linear_damping;
 			system_physics.angular_damping			 = physical.angular_damping;
 			system_physics.radius					 = physical.radius;
 			system_physics.half_height				 = physical.half_height;
+			system_physics.shape					 = static_cast<u8>(physical.shape);
+			system_physics.collision_layer			 = physical.collision_layer;
 			system_physics.is_sensor				 = physical.is_sensor;
 			system_physics.motion_quality_continuous = physical.motion_quality_continuous;
 			system_physics.allow_sleep				 = physical.allow_sleep;
@@ -996,13 +1022,13 @@ namespace sfg
 			component_system_physics_t* system_physics		 = system_physics_table.find_as<component_system_physics_t>(entity);
 			SFG_ASSERT(system_physics != nullptr);
 
-			if (system_physics->body_id != UINT32_MAX && system_physics->character == 0)
-				destroy_body(entity, *system_physics);
-			else if (system_physics->body_id == UINT32_MAX && system_physics->character != nullptr)
+			if (system_physics->character != nullptr)
 			{
 				destroy_body_constraints(entity);
 				destroy_character(entity, *system_physics);
 			}
+			else if (system_physics->body_id != UINT32_MAX)
+				destroy_body(entity, *system_physics);
 
 			system_physics_table.remove(entity);
 		}
@@ -1185,9 +1211,10 @@ namespace sfg
 						continue;
 
 					if (physical.local_position != system_physics.local_position || physical.local_rotation != system_physics.local_rotation || physical.half_extent != system_physics.half_extent ||
-						physical.physical_material != system_physics.physical_material || physical.mass != system_physics.mass || physical.gravity_factor != system_physics.gravity_factor || physical.linear_damping != system_physics.linear_damping ||
-						physical.angular_damping != system_physics.angular_damping || physical.radius != system_physics.radius || physical.half_height != system_physics.half_height || physical.is_sensor != system_physics.is_sensor ||
-						physical.motion_quality_continuous != system_physics.motion_quality_continuous || physical.allow_sleep != system_physics.allow_sleep)
+						physical.physical_material != system_physics.physical_material || physical.collision_mesh != system_physics.collision_mesh || static_cast<u8>(physical.shape) != system_physics.shape ||
+						static_cast<u8>(physical.motion_type) != system_physics.motion_type || physical.collision_layer != system_physics.collision_layer || physical.mass != system_physics.mass || physical.gravity_factor != system_physics.gravity_factor ||
+						physical.linear_damping != system_physics.linear_damping || physical.angular_damping != system_physics.angular_damping || physical.radius != system_physics.radius || physical.half_height != system_physics.half_height ||
+						physical.is_sensor != system_physics.is_sensor || physical.motion_quality_continuous != system_physics.motion_quality_continuous || physical.allow_sleep != system_physics.allow_sleep)
 						destroy_entities.push_back(row.id);
 				}
 

@@ -21,6 +21,9 @@ in GAME-LINKING-EXCEPTION.md.
 */
 #include "editor/ui/widgets/inspector/editor_widget_inspector.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
+#include "editor/blockout/editor_blockout_controller.hpp"
+#include "editor/blockout/editor_blockout_mesh_builder.hpp"
+#include "editor/ui/panels/editor_theme.hpp"
 #include "editor/world/editor_world_edit_context.hpp"
 #include "editor/editor_surface_controller.hpp"
 #include "editor/editor_world_controller.hpp"
@@ -126,6 +129,15 @@ namespace sfg
 		}
 		for (component_display_t& display : _component_displays)
 		{
+			if (display.action_btn_a != nullptr)
+			{
+				display.action_btn_a->uninit();
+				delete display.action_btn_a;
+			}
+
+			if (display.action_row != NULL_WIDGET)
+				_ui->deallocate_widget(display.action_row);
+
 			display.reflect->uninit();
 			display.fold->uninit();
 			delete display.reflect;
@@ -234,6 +246,34 @@ namespace sfg
 				settings_listener.user_data				= this;
 				settings_listener.on_click				= on_component_settings_clicked;
 				_ui->get_input().set_listener(display.fold->get_settings_button(), settings_listener);
+
+				const bool is_blockout_brush = display.type_id == type_id_t<component_blockout_brush_t>::value;
+
+				if (_display_entities.size() == 1 && is_blockout_brush)
+				{
+					const editor_theme_t& theme = editor_theme_t::get();
+					ui::layout_tree_t&	  tree	= _ui->get_tree();
+
+					display.action_row = _ui->allocate_widget();
+					_ui->set_widget_debug_name(display.action_row, "inspector_blockout_actions");
+					tree.attach(display.fold->get_body(), display.action_row);
+
+					ui::layout_in_t& row_in = tree.in(display.action_row);
+					row_in.flow				= ui::flow_e::row;
+					row_in.size_mode_x		= ui::axis_mode_e::parent_relative;
+					row_in.size_mode_y		= ui::axis_mode_e::fixed;
+					row_in.size_value		= {1.0f, theme.action_button_height + theme.margin_vertical};
+					row_in.child_spacing	= theme.item_spacing;
+					row_in.child_margins	= {theme.margin_vertical, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+
+					display.action_btn_a = new editor_widget_button_t();
+					display.action_btn_a->init(*_ui, display.action_row, {.text = "Bake to Static Mesh", .style = editor_widget_button_style_e::accent_subtle});
+
+					ui::listener_bundle_t bake_listener = {};
+					bake_listener.user_data				= this;
+					bake_listener.on_click				= on_blockout_bake_clicked;
+					_ui->get_input().set_listener(display.action_btn_a->get_root(), bake_listener);
+				}
 			}
 		}
 
@@ -278,6 +318,26 @@ namespace sfg
 
 		if (component_type == type_id_t<component_skinned_mesh_renderer_t>::value)
 			refresh_component_reflection(type_id_t<component_animation_player_t>::value);
+
+		if (component_type == type_id_t<component_blockout_brush_t>::value)
+		{
+			if (editor_world_t* ew = editor_world_controller_t::get().get_editor_world(_edit_world))
+			{
+				world_t&			   world	 = ew->get_world();
+				ecs_component_table_t& brush_tbl = world.get_component_table(type_id_t<component_blockout_brush_t>::value);
+
+				for (entity_id_t entity : _display_entities)
+				{
+					if (world.is_alive(entity) && brush_tbl.has(entity))
+					{
+						component_blockout_brush_t& brush = brush_tbl.get_as<component_blockout_brush_t>(entity);
+
+						if (brush.shape == blockout_shape_e::poly_extrude)
+							editor_blockout_mesh_builder_t::ensure_default_poly_points(brush);
+					}
+				}
+			}
+		}
 	}
 
 	editor_widget_reflection_field_override_t editor_widget_inspector_t::override_field(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context, void* user_data)
@@ -614,6 +674,26 @@ namespace sfg
 		if (component_type == type_id_t<component_skinned_mesh_renderer_t>::value)
 			refresh_component_reflection(type_id_t<component_animation_player_t>::value);
 
+		if (component_type == type_id_t<component_blockout_brush_t>::value)
+		{
+			if (editor_world_t* ew = editor_world_controller_t::get().get_editor_world(_edit_world))
+			{
+				world_t&			   world	 = ew->get_world();
+				ecs_component_table_t& brush_tbl = world.get_component_table(type_id_t<component_blockout_brush_t>::value);
+
+				for (entity_id_t entity : _display_entities)
+				{
+					if (world.is_alive(entity) && brush_tbl.has(entity))
+					{
+						component_blockout_brush_t& brush = brush_tbl.get_as<component_blockout_brush_t>(entity);
+
+						if (brush.shape == blockout_shape_e::poly_extrude)
+							editor_blockout_mesh_builder_t::ensure_default_poly_points(brush);
+					}
+				}
+			}
+		}
+
 		if (component_type == type_id_t<component_sequence_player_t>::value)
 		{
 			if (editor_world_t* ew = editor_world_controller_t::get().get_editor_world(_edit_world))
@@ -664,6 +744,25 @@ namespace sfg
 				return &state;
 		}
 		return nullptr;
+	}
+
+	void editor_widget_inspector_t::on_blockout_bake_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
+	{
+		if (btn != ui::mouse_button_e::left)
+			return;
+
+		editor_widget_inspector_t& inspector = *static_cast<editor_widget_inspector_t*>(user_data);
+
+		if (inspector._display_entities.size() != 1 || inspector._edit_world.is_null())
+			return;
+
+		if (editor_blockout_controller_t::bake_entity_to_static_mesh(inspector._edit_world, inspector._display_entities[0]))
+		{
+			inspector.refresh_display();
+
+			if (editor_panel_t* panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_ENTITIES))
+				static_cast<editor_panel_entities_t*>(panel)->refresh_entities();
+		}
 	}
 
 }

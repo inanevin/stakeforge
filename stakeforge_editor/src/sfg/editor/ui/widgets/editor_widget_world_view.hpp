@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include "editor/ui/widgets/editor_widget_blockout_rail.hpp"
 #include "editor/ui/widgets/editor_widget_world_view_toolbars.hpp"
 #include "editor/world/editor_world_handle.hpp"
 #include <sfg/core/data/string.hpp>
@@ -112,9 +113,11 @@ namespace sfg
 
 	private:
 		editor_widget_world_view_toolbars_t _toolbars;
+		editor_widget_blockout_rail_t		_blockout_rail;
 		string_t							_toast_text			 = {};
 		ui::ui_context_t*					_ui					 = nullptr;
 		editor_world_handle_t				_edit_world			 = {};
+		u32									_last_blockout_gen	 = UINT32_MAX;
 		f32									_toast_elapsed		 = 0.0f;
 		f32									_toast_hold_duration = 0.0f;
 		f32									_toast_alpha		 = 0.0f;

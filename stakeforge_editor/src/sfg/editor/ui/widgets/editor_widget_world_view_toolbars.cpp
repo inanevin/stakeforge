@@ -201,6 +201,17 @@ namespace sfg
 		tools_config.user_data					 = this;
 		_transform_tools_button.init(ui, _left_group, tools_config);
 
+		editor_icon_button_config_t blockout_config = {};
+		blockout_config.style						= editor_icon_button_style_e::rail_mode;
+		blockout_config.toggle_enabled				= true;
+		blockout_config.icon						= ICON_CUBES;
+		blockout_config.toggled_icon				= ICON_CUBES;
+		blockout_config.tooltip						= "Blockout Mode (B) — Parametric Whitebox Brushes & Carving";
+		blockout_config.toggled						= false;
+		blockout_config.on_clicked					= on_blockout_toggled;
+		blockout_config.user_data					= this;
+		_blockout_button.init(ui, _left_group, blockout_config);
+
 		_controls_divider = editor_dividers_t::add_rail_divider(ui, _left_group, "world_view_toolbar_controls_divider");
 
 		const struct
@@ -378,6 +389,7 @@ namespace sfg
 		_grid_button.uninit();
 		_debug_view_dropdown.uninit();
 		_wireframe_button.uninit();
+		_blockout_button.uninit();
 		_transform_tools_button.uninit();
 		_snapping_button.uninit();
 		_pivot_button.uninit();
@@ -434,6 +446,7 @@ namespace sfg
 		tree.set_visible(_pivot_button.get_root(), gizmo_control && full_control);
 		tree.set_visible(_snapping_button.get_root(), gizmo_control);
 		tree.set_visible(_transform_tools_button.get_root(), gizmo_control && full_control);
+		tree.set_visible(_blockout_button.get_root(), gizmo_control && full_control);
 		tree.set_visible(_controls_divider, gizmo_control);
 		tree.set_visible(_wireframe_button.get_root(), _edit_type != editor_world_edit_type_e::view_only);
 		tree.set_visible(_debug_view_dropdown.get_root(), _edit_type != editor_world_edit_type_e::view_only);
@@ -581,6 +594,7 @@ namespace sfg
 
 		_physics_debug_button.set_toggled(context.is_physics_debug_enabled());
 		_perf_metrics_button.set_toggled(editor_world->get_world().get_stats_debug_type() == world_stats_debug_type_e::detailed);
+		_blockout_button.set_toggled(editor_world->get_blockout_tool().is_enabled());
 	}
 
 	void editor_widget_world_view_toolbars_t::save_editor_settings()
@@ -601,6 +615,22 @@ namespace sfg
 	{
 		transform_button_data_t& data = *static_cast<transform_button_data_t*>(user_data);
 		data.toolbar->set_transform_control_type(data.type);
+	}
+
+	void editor_widget_world_view_toolbars_t::on_blockout_toggled(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		if (toolbar._edit_world.is_null())
+			return;
+
+		editor_world_t* const editor_world = editor_world_controller_t::get().get_editor_world(toolbar._edit_world);
+
+		if (editor_world == nullptr)
+			return;
+
+		editor_world->get_blockout_tool().set_enabled(toggled);
+		toolbar.refresh();
 	}
 
 	void editor_widget_world_view_toolbars_t::on_shading_toggled(bool toggled, void* user_data)

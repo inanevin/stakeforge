@@ -251,6 +251,8 @@ namespace sfg
 
 	void editor_world_input_controller_t::pointer_hover_move(const vec2f_t& relative_position)
 	{
+		_world->get_blockout_tool().update_hover(relative_position);
+
 		if (!_pointer_drag_active && !_gizmo_press_consumed && !_component_handle_press_consumed && !_box_select_active)
 		{
 			_world->update_gizmo_hover(relative_position);
@@ -339,6 +341,9 @@ namespace sfg
 	{
 		if (!_world->is_editor_control_enabled())
 			return false;
+
+		if (_world->get_edit_context().get_edit_type() == editor_world_edit_type_e::full_control && _world->get_blockout_tool().key_press(key))
+			return true;
 
 		if (key == static_cast<u16>(input_code_e::key_escape))
 		{

@@ -23,6 +23,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
+#include "editor/blockout/editor_blockout_controller.hpp"
+#include "editor/blockout/editor_blockout_tool.hpp"
 #include "editor/world/editor_world_camera.hpp"
 #include "editor/world/editor_world_component_handles.hpp"
 #include "editor/world/editor_world_edit_context.hpp"
@@ -222,6 +224,26 @@ namespace sfg
 			return _input_controller;
 		}
 
+		inline editor_blockout_controller_t& get_blockout_controller()
+		{
+			return _blockout_controller;
+		}
+
+		inline const editor_blockout_controller_t& get_blockout_controller() const
+		{
+			return _blockout_controller;
+		}
+
+		inline editor_blockout_tool_t& get_blockout_tool()
+		{
+			return _blockout_tool;
+		}
+
+		inline const editor_blockout_tool_t& get_blockout_tool() const
+		{
+			return _blockout_tool;
+		}
+
 		inline vec2u16_t get_render_resolution() const
 		{
 			return _render_resolution;
@@ -312,6 +334,8 @@ namespace sfg
 
 		editor_world_gizmo_t			 _gizmo										  = {};
 		editor_world_component_handles_t _component_handles							  = {};
+		editor_blockout_controller_t	 _blockout_controller						  = {};
+		editor_blockout_tool_t			 _blockout_tool								  = {};
 		editor_world_edit_context_t		 _edit_context								  = {};
 		editor_world_input_controller_t	 _input_controller							  = {};
 		world_t							 _world										  = {};
