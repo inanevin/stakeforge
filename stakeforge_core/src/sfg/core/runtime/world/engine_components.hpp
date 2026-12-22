@@ -34,6 +34,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/math/vec2f.hpp"
 #include "core/math/vec3f.hpp"
 #include "core/math/vec4f.hpp"
+#include "core/runtime/animation/common_animation.hpp"
 #include "core/runtime/physics/physics_types.hpp"
 #include "core/runtime/resources/common_resources.hpp"
 #include "core/runtime/world/ecs_defs.hpp"
@@ -318,6 +319,42 @@ namespace sfg
 	};
 
 	SFG_DEFINE_TYPE_ID(component_animation_library_t);
+
+	SFG_DEFINE_TYPE_ID(bone_override_space_e);
+
+	/// <summary>Single skeleton joint override entry within <see cref="component_bone_overrides_t"/>.</summary>
+	struct bone_override_entry_t
+	{
+		quat_t	rotation = quat_t::identity;
+		vec3f_t position = vec3f_t::zero;
+		vec3f_t scale	 = vec3f_t::one;
+
+		/// <summary>Name hash (<c>sid_t</c>) of the target skeleton joint, or <see cref="NULL_SID"/> when unassigned.</summary>
+		sid_t bone = NULL_SID;
+
+		/// <summary>Blend factor in <c>[0, 1]</c> interpolating from the animated pose (0) to the overridden transform (1).</summary>
+		f32 weight = 1.0f;
+
+		bone_override_space_e space				= bone_override_space_e::world;
+		bool				  override_position = false;
+		bool				  override_rotation = false;
+		bool				  override_scale	= false;
+
+		/// <summary>When true, descendant joints inherit this bone's overridden transform; when false, descendants follow the un-overridden animated parent.</summary>
+		bool propagate_children = true;
+	};
+
+	SFG_DEFINE_TYPE_ID(bone_override_entry_t);
+
+	/// <summary>Applies per-joint absolute transform overrides in model or world space on top of a skinned mesh entity's animated or bind pose.</summary>
+	struct component_bone_overrides_t
+	{
+		static inline constexpr const char* DEBUG_NAME = "component_bone_overrides";
+
+		inplace_vector_t<bone_override_entry_t, MAX_BONE_OVERRIDES> overrides = {};
+	};
+
+	SFG_DEFINE_TYPE_ID(component_bone_overrides_t);
 
 	/// <summary>Binds a named sequence actor slot (<see cref="slot_id"/>) to a target entity in the world via persistent <see cref="entity_guid_t"/>.</summary>
 	struct sequence_slot_binding_t

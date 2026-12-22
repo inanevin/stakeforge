@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widget_checkbox.hpp"
 #include "editor/ui/widgets/editor_widget_fold_label.hpp"
 #include "editor/ui/widgets/editor_widget_input_field.hpp"
+#include "editor/ui/widgets/editor_widget_bone_reference.hpp"
 #include "editor/ui/widgets/editor_widget_reference.hpp"
 #include "editor/ui/widgets/editor_widgets_color_field.hpp"
 #include "editor/ui/widgets/editor_widgets_dropdown.hpp"
@@ -543,6 +544,9 @@ namespace sfg
 						for (size_t idx = 0; idx < objects.size; ++idx)
 							reference_fields.push_back(reinterpret_cast<u64*>(static_cast<u8*>(objects.data[idx]) + field->offset));
 
+						if (create_bone_reference(parent, field, {.data = reference_fields.data(), .size = reference_fields.size()}, world, track_rows, sub_item, false, indentation))
+							break;
+
 						if (create_reference(parent, field, {.data = reference_fields.data(), .size = reference_fields.size()}, world, track_rows, sub_item, false, indentation))
 							break;
 					}
@@ -964,6 +968,39 @@ namespace sfg
 		return true;
 	}
 
+	bool editor_widget_reflection_t::create_bone_reference(
+		ui::widget_id_t parent, const reflected_field_t* field, span_t<u64*> fields, editor_world_handle_t world, bool track_row, bool sub_item, bool removable_item, f32 indentation, container_user_data_t* container_data, u32 element_index)
+	{
+		if (field->sub_type_id != REFLECTION_SUB_TYPE_IDENTIFIER_SKELETON_BONE)
+			return false;
+
+		const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(*_ui, parent, field->display_name ? field->display_name : "missing_display_name", sub_item, false, indentation);
+		install_tooltip(row.label, field->tooltip);
+
+		editor_widget_bone_reference_t* reference = new editor_widget_bone_reference_t();
+
+		reference->init(*_ui,
+						row.right,
+						{
+							.callbacks = _field_callbacks,
+							.fields	   = fields,
+							.entities  = {.data = _entities.data(), .size = _entities.size()},
+							.world	   = world,
+						});
+
+		fit_control(reference->get_root());
+
+		if (removable_item)
+			install_sub_item_button(row.right, reference->get_root(), container_data, element_index);
+
+		_bone_references.push_back(reference);
+
+		if (track_row)
+			_rows.push_back(row.row);
+
+		return true;
+	}
+
 	bool editor_widget_reflection_t::create_quat_field(ui::widget_id_t parent, const reflected_field_t* field, span_t<u8*> fields, bool track_row, bool sub_item, bool removable_item, f32 indentation, container_user_data_t* container_data, u32 element_index)
 	{
 		if (field->sub_type_id != type_id_t<quat_t>::value)
@@ -1303,6 +1340,9 @@ namespace sfg
 					for (size_t i = 0; i < containers.size; ++i)
 						reference_fields.push_back(reinterpret_cast<u64*>(field->container_ops.get_element_ptr_fn(containers.data[i], element_index)));
 
+					if (create_bone_reference(parent, &element_field, {.data = reference_fields.data(), .size = reference_fields.size()}, world, false, true, removable, indentation + editor_theme_t::get().margin_horizontal, container_data, element_index))
+						break;
+
 					if (create_reference(parent, &element_field, {.data = reference_fields.data(), .size = reference_fields.size()}, world, false, true, removable, indentation + editor_theme_t::get().margin_horizontal, container_data, element_index))
 						break;
 				}
@@ -1604,6 +1644,19 @@ namespace sfg
 				_color_fields[i]->uninit();
 				delete _color_fields[i];
 				_color_fields.erase(_color_fields.begin() + i);
+				continue;
+			}
+
+			++i;
+		}
+
+		for (size_t i = 0; i < _bone_references.size();)
+		{
+			if (is_child_widget(_bone_references[i]->get_root(), parent))
+			{
+				_bone_references[i]->uninit();
+				delete _bone_references[i];
+				_bone_references.erase(_bone_references.begin() + i);
 				continue;
 			}
 
@@ -1979,6 +2032,12 @@ namespace sfg
 			delete vec;
 		}
 
+		for (editor_widget_bone_reference_t* reference : _bone_references)
+		{
+			reference->uninit();
+			delete reference;
+		}
+
 		for (editor_widget_reference_t* reference : _references)
 		{
 			reference->uninit();
@@ -2019,6 +2078,7 @@ namespace sfg
 		_vec3_fields.resize(0);
 		_vec4_fields.resize(0);
 		_fold_labels.resize(0);
+		_bone_references.resize(0);
 		_references.resize(0);
 		_container_user_data.resize(0);
 		_container_element_user_data.resize(0);

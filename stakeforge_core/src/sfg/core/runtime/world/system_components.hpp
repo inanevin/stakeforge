@@ -31,6 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/math/vec2u16.hpp"
 #include "core/math/vec3f.hpp"
 #include "core/memory/chunk_handle.hpp"
+#include "core/runtime/animation/common_animation.hpp"
 #include "core/runtime/render/render_resource_handle.hpp"
 #include "core/runtime/world/ecs_defs.hpp"
 #include "world_canvas_types.hpp"
@@ -229,6 +230,19 @@ namespace sfg
 	};
 
 	SFG_DEFINE_TYPE_ID(component_system_animation_slot_t);
+
+	/// <summary>[Engine Internal] Cached joint index resolutions for <see cref="component_bone_overrides_t"/> owned by <see cref="animation_processor_t"/>.</summary>
+	struct component_system_bone_overrides_t
+	{
+		static inline constexpr const char* DEBUG_NAME = "component_system_bone_overrides";
+
+		resource_handle_t skeleton							 = NULL_RESOURCE_HANDLE;
+		sid_t			  resolved_bones[MAX_BONE_OVERRIDES] = {};
+		u32				  joint_indices[MAX_BONE_OVERRIDES]	 = {};
+		u16				  resolved_count					 = 0;
+	};
+
+	SFG_DEFINE_TYPE_ID(component_system_bone_overrides_t);
 
 	/// <summary>[Engine Internal] Runtime playback cursor and controller index owned by <see cref="world_sequence_controller_t"/>.</summary>
 	struct component_system_sequence_player_t

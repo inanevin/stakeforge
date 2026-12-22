@@ -317,7 +317,7 @@ namespace sfg
 							   });
 
 		if (component_type == type_id_t<component_skinned_mesh_renderer_t>::value)
-			refresh_component_reflection(type_id_t<component_animation_player_t>::value);
+			refresh_skeleton_dependent_components();
 
 		if (component_type == type_id_t<component_blockout_brush_t>::value)
 		{
@@ -672,7 +672,7 @@ namespace sfg
 		clear_component_edit();
 
 		if (component_type == type_id_t<component_skinned_mesh_renderer_t>::value)
-			refresh_component_reflection(type_id_t<component_animation_player_t>::value);
+			refresh_skeleton_dependent_components();
 
 		if (component_type == type_id_t<component_blockout_brush_t>::value)
 		{
@@ -705,6 +705,23 @@ namespace sfg
 					world_panel->get_sequencer().on_player_component_changed();
 			}
 		}
+	}
+
+	void editor_widget_inspector_t::refresh_skeleton_dependent_components()
+	{
+		frame_vector_t<sid_t> types_to_refresh = {};
+
+		for (const component_display_t& display : _component_displays)
+		{
+			const bool is_player	  = display.type_id == type_id_t<component_animation_player_t>::value;
+			const bool uses_bone_refs = display.reflect != nullptr && display.reflect->is_using_bone_references();
+
+			if (is_player || uses_bone_refs)
+				types_to_refresh.push_back(display.type_id);
+		}
+
+		for (sid_t type_id : types_to_refresh)
+			refresh_component_reflection(type_id);
 	}
 
 	void editor_widget_inspector_t::clear_component_edit()

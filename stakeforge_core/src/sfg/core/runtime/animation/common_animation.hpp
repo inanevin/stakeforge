@@ -36,6 +36,9 @@ namespace sfg
 	/// <summary>Maximum number of notify events attached to an animation clip.</summary>
 #define MAX_CLIP_EVENTS 8
 
+	/// <summary>Maximum number of per-joint gameplay bone override entries on a single entity.</summary>
+#define MAX_BONE_OVERRIDES 16
+
 	/// <summary>Fixed internal animation sampling resolution in ticks per second.</summary>
 #define ANIMATION_TICKS_PER_SECOND 1000.0f
 
@@ -53,5 +56,25 @@ namespace sfg
 		vec3f_t position = vec3f_t::zero;
 		quat_t	rotation = quat_t::identity;
 		vec3f_t scale	 = vec3f_t::one;
+	};
+
+	/// <summary>Coordinate space in which a <see cref="bone_override_entry_t"/> is authored.</summary>
+	enum class bone_override_space_e : u8
+	{
+		/// <summary>Entity/component space, already incorporating the skeleton's skinning transform and <c>in_place</c> root offset.</summary>
+		model,
+
+		/// <summary>World absolute space, matching <see cref="world_t"/> <c>*_abs</c> entity transforms.</summary>
+		world,
+	};
+
+	/// <summary>Selects which stage of the skeletal pose pipeline a bone transform query reads.</summary>
+	enum class bone_pose_source_e : u8
+	{
+		/// <summary>Final rendered pose including gameplay bone overrides and active ragdolls.</summary>
+		final,
+
+		/// <summary>Pre-override animated pose (or bind pose when no animation is active); safe to read in <c>tick_post_animation</c> without feedback loops.</summary>
+		animated,
 	};
 }

@@ -408,11 +408,13 @@ namespace sfg
 
 		_animation_processor.tick(scaled_dt);
 		_animation_processor.calculate_skinning_matrices(scaled_dt);
-		_animation_processor.sync_slot_attachments();
 		_sequence_controller.tick(scaled_dt);
 
 		if (_is_playing)
 			game_plugin_runtime_t::get().tick_post_animation(*this, scaled_dt);
+
+		_animation_processor.apply_bone_overrides();
+		_animation_processor.sync_slot_attachments();
 	}
 
 	void world_t::on_animation_callback(entity_id_t entity, sid_t event)

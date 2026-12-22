@@ -52,6 +52,7 @@ namespace sfg
 	class editor_vec3_field_t;
 	class editor_vec4_field_t;
 	class editor_widget_fold_label_t;
+	class editor_widget_bone_reference_t;
 	class editor_widget_reference_t;
 	struct reflected_field_t;
 	struct reflected_type_t;
@@ -127,6 +128,11 @@ namespace sfg
 		inline ui::widget_id_t get_root() const
 		{
 			return _root;
+		}
+
+		inline bool is_using_bone_references() const
+		{
+			return !_bone_references.empty();
 		}
 
 	private:
@@ -213,6 +219,16 @@ namespace sfg
 							  f32							 indentation,
 							  container_user_data_t*		 container_data = nullptr,
 							  u32							 element_index	= 0);
+		bool create_bone_reference(ui::widget_id_t				  parent,
+								   const reflected_field_t* const field,
+								   span_t<u64*>					  fields,
+								   editor_world_handle_t		  world,
+								   bool							  track_row,
+								   bool							  sub_item,
+								   bool							  removable_item,
+								   f32							  indentation,
+								   container_user_data_t*		  container_data = nullptr,
+								   u32							  element_index	 = 0);
 		bool create_quat_field(ui::widget_id_t parent, const reflected_field_t* const field, span_t<u8*> fields, bool track_row, bool sub_item, bool removable_item, f32 indentation, container_user_data_t* container_data = nullptr, u32 element_index = 0);
 		bool create_vector_field(ui::widget_id_t parent, const reflected_field_t* const field, span_t<u8*> fields, bool track_row, bool sub_item, bool removable_item, f32 indentation, container_user_data_t* container_data = nullptr, u32 element_index = 0);
 		bool create_color_field(ui::widget_id_t parent, const reflected_field_t* const field, span_t<u8*> fields, bool track_row, bool sub_item, bool removable_item, f32 indentation, container_user_data_t* container_data = nullptr, u32 element_index = 0);
@@ -272,6 +288,7 @@ namespace sfg
 		vector_t<editor_vec3_field_t*>						_vec3_fields;
 		vector_t<editor_vec4_field_t*>						_vec4_fields;
 		vector_t<editor_widget_fold_label_t*>				_fold_labels;
+		vector_t<editor_widget_bone_reference_t*>			_bone_references = {};
 		vector_t<editor_widget_reference_t*>				_references;
 		vector_t<container_user_data_t*>					_container_user_data;
 		vector_t<container_element_user_data_t*>			_container_element_user_data;

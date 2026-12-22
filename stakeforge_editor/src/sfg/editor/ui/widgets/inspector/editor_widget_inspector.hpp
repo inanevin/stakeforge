@@ -135,6 +135,7 @@ namespace sfg
 		bool					   serialize_component_streams(sid_t component_type, span_t<const entity_id_t> entities, vector_t<ostream_t>& out_streams) const;
 		void					   begin_component_edit(sid_t component_type);
 		void					   submit_component_edit(sid_t component_type);
+		void					   refresh_skeleton_dependent_components();
 		void					   clear_component_edit();
 
 		static void													  on_entity_info_settings_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);

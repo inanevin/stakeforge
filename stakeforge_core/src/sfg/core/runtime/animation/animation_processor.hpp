@@ -41,8 +41,10 @@ namespace sfg
 	class world_t;
 	struct skeleton_runtime_t;
 	struct animation_runtime_t;
+	struct component_bone_overrides_t;
 	struct component_system_skinned_mesh_renderer_t;
 	struct component_system_animation_slot_t;
+	struct component_system_bone_overrides_t;
 
 	/// <summary>[Engine Internal] Type tag distinguishing <see cref="animator_state_handle_t"/> from other pool handles.</summary>
 	struct animator_state_tag_t
@@ -149,11 +151,49 @@ namespace sfg
 		/// <summary>[Engine Internal] Computes final GPU skinning matrices for all skinned mesh renderers (integrating active ragdolls when present).</summary>
 		void calculate_skinning_matrices(f32 dt);
 
+		/// <summary>[Engine Internal] Applies pending gameplay bone overrides to skinned mesh renderers and restores clean poses when overrides are cleared.</summary>
+		void apply_bone_overrides();
+
 		/// <summary>Resets the skinned mesh renderer on <paramref name="entity"/> back to its skeleton's bind pose.</summary>
 		void reset_skinning_pose(entity_id_t entity);
 
 		/// <summary>[Engine Internal] Detaches any slot attachments and frees animation allocations associated with <paramref name="id"/>.</summary>
 		void destroy_entity(entity_id_t id);
+
+		/// <summary>
+		/// Searches <paramref name="skeleton_handle"/> for a joint whose name hash matches <paramref name="joint_name_hash"/>.
+		/// Returns <see cref="SKELETON_JOINT_NO_PARENT"/> (<c>UINT32_MAX</c>) if the skeleton is not loaded or no joint matches.
+		/// </summary>
+		u32 find_joint_index(resource_handle_t skeleton_handle, sid_t joint_name_hash) const;
+
+		/// <summary>
+		/// Searches the skeleton bound to <paramref name="entity"/> for a joint whose name hash matches <paramref name="joint_name_hash"/>.
+		/// Works even before the first animation tick (for example inside <c>begin_play</c>). Returns <c>UINT32_MAX</c> if not found.
+		/// </summary>
+		u32 find_joint_index(entity_id_t entity, sid_t joint_name_hash) const;
+
+		/// <summary>
+		/// Writes the entity/model-space transform of <paramref name="joint_index"/> on <paramref name="entity"/> into <paramref name="out_transform"/>.
+		/// Use <see cref="bone_pose_source_e::animated"/> inside <c>tick_post_animation</c> to read the pre-override pose without feedback loops.
+		/// </summary>
+		bool get_bone_transform_model(entity_id_t entity, u32 joint_index, mat4x3_t& out_transform, bone_pose_source_e source = bone_pose_source_e::final) const;
+
+		/// <summary>
+		/// Writes the world-space transform matrix of <paramref name="joint_index"/> on <paramref name="entity"/> into <paramref name="out_transform"/>.
+		/// Use <see cref="bone_pose_source_e::animated"/> inside <c>tick_post_animation</c> to read the pre-override pose without feedback loops.
+		/// </summary>
+		bool get_bone_transform_abs(entity_id_t entity, u32 joint_index, mat4x3_t& out_transform, bone_pose_source_e source = bone_pose_source_e::final) const;
+
+		/// <summary>
+		/// Decomposes the world-space transform of <paramref name="joint_index"/> on <paramref name="entity"/> into <paramref name="out_pos"/>, <paramref name="out_rot"/>, and <paramref name="out_scale"/>.
+		/// </summary>
+		bool get_bone_transform_abs(entity_id_t entity, u32 joint_index, vec3f_t& out_pos, quat_t& out_rot, vec3f_t& out_scale, bone_pose_source_e source = bone_pose_source_e::final) const;
+
+		/// <summary>
+		/// Immediately evaluates <see cref="component_bone_overrides_t"/> for <paramref name="entity"/> into its skinning buffer.
+		/// Useful inside <c>tick_post_animation</c> when chaining dependent overrides (for example overriding a spine bone before reading the updated head transform).
+		/// </summary>
+		void evaluate_bone_overrides(entity_id_t entity);
 
 		/// <summary>
 		/// Attaches <paramref name="attached_entity"/> to the named skeleton socket/slot <paramref name="slot_name"/> on <paramref name="animated_entity"/>.
@@ -247,22 +287,26 @@ namespace sfg
 			f32						 blend;
 		};
 
-		void		alloc_for_entity(entity_id_t id);
-		void		dealloc_entity(entity_id_t id);
-		static bool resolve_slot_attachment(component_system_animation_slot_t& attachment, resource_handle_t skeleton_handle, const skeleton_runtime_t& skeleton);
-		static void on_resource_reload(resource_manager_t& resource_manager, sid_t resource_id, resource_type_e resource_type, void* user_data);
-		void		dealloc_for_entity(entity_id_t id);
-		void		alloc_for_skinned_renderer(entity_id_t id);
-		void		dealloc_for_skinned_renderer(entity_id_t id);
-		void		reset_skinned_renderer_pose(component_system_skinned_mesh_renderer_t& renderer, const skeleton_runtime_t& skeleton);
-		void		tick_players(f32 dt);
-		void		alloc_for_player(entity_id_t id);
-		void		dealloc_for_player(entity_id_t id);
-		void		process_state(const process_state_params_t& params);
-		void		dispatch_animation_events(entity_id_t entity, const animation_runtime_t& animation, const event_interval_t& interval);
-		void		reset_state(animator_state_t& state);
-		u32			get_count_for_lib_alloc(u32 skeleton_joint_count);
-		void		blend_decomposed(const blend_decomposed_params_t& params);
+		void			  alloc_for_entity(entity_id_t id);
+		void			  dealloc_entity(entity_id_t id);
+		resource_handle_t resolve_entity_skeleton(entity_id_t entity) const;
+		static bool		  resolve_slot_attachment(component_system_animation_slot_t& attachment, resource_handle_t skeleton_handle, const skeleton_runtime_t& skeleton);
+		static void		  on_resource_reload(resource_manager_t& resource_manager, sid_t resource_id, resource_type_e resource_type, void* user_data);
+		void			  dealloc_for_entity(entity_id_t id);
+		void			  alloc_for_skinned_renderer(entity_id_t id);
+		void			  dealloc_for_skinned_renderer(entity_id_t id);
+		void			  restore_entity_unoverridden_pose(entity_id_t entity, component_system_skinned_mesh_renderer_t& renderer);
+		void			  evaluate_entity_bone_overrides(
+			entity_id_t entity, const component_bone_overrides_t& comp_overrides, component_system_bone_overrides_t& sys_overrides, component_system_skinned_mesh_renderer_t& renderer, mat4x3_t* propagated_model, mat4x3_t* final_model);
+		void reset_skinned_renderer_pose(component_system_skinned_mesh_renderer_t& renderer, const skeleton_runtime_t& skeleton);
+		void tick_players(f32 dt);
+		void alloc_for_player(entity_id_t id);
+		void dealloc_for_player(entity_id_t id);
+		void process_state(const process_state_params_t& params);
+		void dispatch_animation_events(entity_id_t entity, const animation_runtime_t& animation, const event_interval_t& interval);
+		void reset_state(animator_state_t& state);
+		u32	 get_count_for_lib_alloc(u32 skeleton_joint_count);
+		void blend_decomposed(const blend_decomposed_params_t& params);
 
 	private:
 		world_t*															_world			   = nullptr;

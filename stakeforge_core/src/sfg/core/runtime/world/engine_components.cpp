@@ -1370,6 +1370,162 @@ namespace sfg
 			});
 		}
 
+		void register_component_bone_overrides_reflection(reflection_registry_t& registry)
+		{
+			registry.register_type({
+				.name		  = "bone_override_space_e",
+				.display_name = "Bone Override Space",
+				.tooltip	  = "Coordinate space in which a bone override transform is applied.",
+				.fields =
+					{
+						{
+							.name		  = "model",
+							.display_name = "Model",
+							.tooltip	  = "Entity/component space, including the skeleton skinning transform and in-place root offset.",
+						},
+						{
+							.name		  = "world",
+							.display_name = "World",
+							.tooltip	  = "World absolute space.",
+						},
+					},
+				.type_id   = type_id_t<bone_override_space_e>::value,
+				.size	   = sizeof(bone_override_space_e),
+				.alignment = alignof(bone_override_space_e),
+				.flags	   = reflected_type_flag_enum,
+			});
+
+			registry.register_type({
+				.name			 = "bone_override_entry",
+				.display_name	 = "Bone Override",
+				.tooltip		 = "Overrides a single skeleton bone's absolute transform in model or world space.",
+				.default_init_fn = [](void* ptr) { std::construct_at(static_cast<bone_override_entry_t*>(ptr), bone_override_entry_t{}); },
+				.fields =
+					{
+						{
+							.name		  = "bone",
+							.display_name = "Bone",
+							.tooltip	  = "Target joint on the entity's skeleton.",
+							.sub_type_id  = REFLECTION_SUB_TYPE_IDENTIFIER_SKELETON_BONE,
+							.offset		  = offsetof(bone_override_entry_t, bone),
+							.size		  = sizeof(sid_t),
+							.type		  = reflected_value_type_e::u64,
+						},
+						{
+							.name		  = "space",
+							.display_name = "Space",
+							.tooltip	  = "Coordinate space of the override position, rotation, and scale.",
+							.sub_type_id  = type_id_t<bone_override_space_e>::value,
+							.offset		  = offsetof(bone_override_entry_t, space),
+							.size		  = sizeof(bone_override_space_e),
+							.type		  = reflected_value_type_e::u8,
+						},
+						{
+							.name			   = "weight",
+							.display_name	   = "Weight",
+							.tooltip		   = "Blend weight between the animated pose (0) and the overridden transform (1).",
+							.offset			   = offsetof(bone_override_entry_t, weight),
+							.size			   = sizeof(f32),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.0f,
+							.max_clamp		   = 1.0f,
+							.clamp_granularity = 0.01f,
+							.type			   = reflected_value_type_e::f32,
+						},
+						{
+							.name		  = "propagate_children",
+							.display_name = "Propagate Children",
+							.tooltip	  = "When enabled, child joints inherit this bone's overridden transform.",
+							.offset		  = offsetof(bone_override_entry_t, propagate_children),
+							.size		  = sizeof(bool),
+							.type		  = reflected_value_type_e::boolean,
+						},
+						{
+							.name		  = "override_position",
+							.display_name = "Override Position",
+							.tooltip	  = "Overrides the bone's absolute position.",
+							.offset		  = offsetof(bone_override_entry_t, override_position),
+							.size		  = sizeof(bool),
+							.type		  = reflected_value_type_e::boolean,
+						},
+						{
+							.ui_definition = {.dependency_field = "override_position"_hs, .dependency_value = 1, .dependency_type = reflected_field_dependency_type_e::show_if_equals},
+							.name		   = "position",
+							.display_name  = "Position",
+							.tooltip	   = "Target position in the selected override space.",
+							.sub_type_id   = type_id_t<vec3f_t>::value,
+							.offset		   = offsetof(bone_override_entry_t, position),
+							.size		   = sizeof(vec3f_t),
+							.type		   = reflected_value_type_e::object,
+						},
+						{
+							.name		  = "override_rotation",
+							.display_name = "Override Rotation",
+							.tooltip	  = "Overrides the bone's absolute rotation.",
+							.offset		  = offsetof(bone_override_entry_t, override_rotation),
+							.size		  = sizeof(bool),
+							.type		  = reflected_value_type_e::boolean,
+						},
+						{
+							.ui_definition = {.dependency_field = "override_rotation"_hs, .dependency_value = 1, .dependency_type = reflected_field_dependency_type_e::show_if_equals},
+							.name		   = "rotation",
+							.display_name  = "Rotation",
+							.tooltip	   = "Target rotation in the selected override space.",
+							.sub_type_id   = type_id_t<quat_t>::value,
+							.offset		   = offsetof(bone_override_entry_t, rotation),
+							.size		   = sizeof(quat_t),
+							.type		   = reflected_value_type_e::object,
+						},
+						{
+							.name		  = "override_scale",
+							.display_name = "Override Scale",
+							.tooltip	  = "Overrides the bone's absolute scale.",
+							.offset		  = offsetof(bone_override_entry_t, override_scale),
+							.size		  = sizeof(bool),
+							.type		  = reflected_value_type_e::boolean,
+						},
+						{
+							.ui_definition = {.dependency_field = "override_scale"_hs, .dependency_value = 1, .dependency_type = reflected_field_dependency_type_e::show_if_equals},
+							.name		   = "scale",
+							.display_name  = "Scale",
+							.tooltip	   = "Target scale in the selected override space.",
+							.sub_type_id   = type_id_t<vec3f_t>::value,
+							.offset		   = offsetof(bone_override_entry_t, scale),
+							.size		   = sizeof(vec3f_t),
+							.type		   = reflected_value_type_e::object,
+						},
+					},
+				.type_id   = type_id_t<bone_override_entry_t>::value,
+				.size	   = sizeof(bone_override_entry_t),
+				.alignment = alignof(bone_override_entry_t),
+			});
+
+			registry.register_type({
+				.name			 = "component_bone_overrides",
+				.display_name	 = "Bone Overrides",
+				.category		 = "Animation",
+				.tooltip		 = "Overrides specific skeleton bone transforms in model or world space on top of the animated or bind pose.",
+				.icon			 = ICON_COMPONENT_SKINNED_MESH_RENDERER,
+				.default_init_fn = [](void* ptr) { std::construct_at(static_cast<component_bone_overrides_t*>(ptr), component_bone_overrides_t{}); },
+				.fields =
+					{
+						{
+							.container_ops = reflection_container_ops_t::inplace_vector_ops<bone_override_entry_t, MAX_BONE_OVERRIDES>(reflected_value_type_e::object, type_id_t<bone_override_entry_t>::value),
+							.name		   = "overrides",
+							.display_name  = "Overrides",
+							.tooltip	   = "Per-bone absolute transform overrides evaluated after animation sampling.",
+							.offset		   = offsetof(component_bone_overrides_t, overrides),
+							.size		   = sizeof(component_bone_overrides_t::overrides),
+							.type		   = reflected_value_type_e::container,
+						},
+					},
+				.type_id   = type_id_t<component_bone_overrides_t>::value,
+				.size	   = sizeof(component_bone_overrides_t),
+				.alignment = alignof(component_bone_overrides_t),
+				.flags	   = reflected_type_flag_component,
+			});
+		}
+
 		void register_component_ragdoll_reflection(reflection_registry_t& registry)
 		{
 			registry.register_type({
@@ -5255,6 +5411,7 @@ namespace sfg
 		register_component_ragdoll_reflection(registry);
 		register_component_animation_player_reflection(registry);
 		register_component_animation_library_reflection(registry);
+		register_component_bone_overrides_reflection(registry);
 		register_component_sequence_player_reflection(registry);
 		register_audio_component_reflection(registry);
 		register_component_camera_reflection(registry);
