@@ -33,6 +33,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets/*/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/commands/*.cpp
+${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/mcp/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/plugin/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/world/*.cpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/*.cpp
@@ -49,6 +50,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/assets/*/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/commands/*.hpp
+${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/mcp/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/plugin/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/world/*.hpp
 ${CMAKE_CURRENT_SOURCE_DIR}/src/sfg/editor/ui/*.hpp

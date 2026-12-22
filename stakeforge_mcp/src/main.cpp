@@ -1,0 +1,1354 @@
+/*
+This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
+Copyright [2025-] Inan Evin
+
+Stakeforge is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+Stakeforge is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Stakeforge. If not, see <https://www.gnu.org/licenses/>.
+
+As an additional permission under section 7 of GPLv3, the copyright
+holders grant the Stakeforge Game Linking Exception, version 1.0,
+in GAME-LINKING-EXCEPTION.md.
+*/
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
+#include <fcntl.h>
+#include <io.h>
+
+#include <json.hpp>
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace
+{
+#define SFG_MCP_SERVER_NAME		 "stakeforge"
+#define SFG_MCP_SERVER_VERSION	 "0.3.0"
+#define SFG_MCP_PROTOCOL_DEFAULT "2024-11-05"
+#define SFG_MCP_MAX_FRAME_BYTES	 (16u * 1024u * 1024u)
+#define SFG_MCP_PIPE_WAIT_MS	 2500u
+
+	struct resource_entry_t
+	{
+		std::string			  uri		  = {};
+		std::string			  name		  = {};
+		std::string			  description = {};
+		std::string			  mime_type	  = {};
+		std::filesystem::path file_path	  = {};
+	};
+
+	struct editor_discovery_t
+	{
+		std::string pipe		 = {};
+		std::string token		 = {};
+		std::string project_name = {};
+		uint32_t	pid			 = 0;
+		bool		valid		 = false;
+	};
+
+	std::string normalize_slashes(std::string path)
+	{
+		std::replace(path.begin(), path.end(), '\\', '/');
+		return path;
+	}
+
+	std::string read_text_file(const std::filesystem::path& path, bool& out_ok)
+	{
+		out_ok = false;
+
+		std::ifstream in(path, std::ios::in | std::ios::binary);
+
+		if (!in.is_open())
+			return {};
+
+		std::ostringstream ss = {};
+		ss << in.rdbuf();
+		out_ok = true;
+		return ss.str();
+	}
+
+	bool is_process_alive(uint32_t pid)
+	{
+		if (pid == 0)
+			return false;
+
+		HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
+
+		if (proc == nullptr)
+			return false;
+
+		DWORD	   exit_code = 0;
+		const BOOL queried	 = GetExitCodeProcess(proc, &exit_code);
+		CloseHandle(proc);
+		return queried != FALSE && exit_code == STILL_ACTIVE;
+	}
+
+	std::filesystem::path resolve_project_directory(int argc, char** argv)
+	{
+		std::string arg_project = {};
+
+		for (int i = 1; i < argc; ++i)
+		{
+			const std::string arg = argv[i] != nullptr ? argv[i] : "";
+
+			if (arg == "--project" && i + 1 < argc && argv[i + 1] != nullptr)
+			{
+				arg_project = argv[i + 1];
+				++i;
+			}
+		}
+
+		std::error_code		  ec  = {};
+		std::filesystem::path dir = arg_project.empty() ? std::filesystem::current_path(ec) : std::filesystem::path(arg_project);
+
+		if (!dir.empty() && std::filesystem::is_regular_file(dir, ec))
+			dir = dir.parent_path();
+
+		const std::filesystem::path abs_dir = std::filesystem::weakly_canonical(dir, ec);
+		return ec ? dir : abs_dir;
+	}
+
+	std::string find_project_file(const std::filesystem::path& project_dir)
+	{
+		std::error_code ec = {};
+
+		if (!std::filesystem::is_directory(project_dir, ec))
+			return {};
+
+		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(project_dir, ec))
+		{
+			if (entry.is_regular_file(ec) && entry.path().extension() == ".sfg_proj")
+				return normalize_slashes(entry.path().string());
+		}
+
+		return {};
+	}
+
+	nlohmann::json parse_sdk_paths_txt(const std::filesystem::path& project_dir)
+	{
+		nlohmann::json				result	 = nlohmann::json::object();
+		const std::filesystem::path txt_path = project_dir / "Intermediate" / "Agent" / "sdk_paths.txt";
+		bool						ok		 = false;
+		const std::string			contents = read_text_file(txt_path, ok);
+
+		if (!ok)
+			return result;
+
+		std::istringstream iss(contents);
+		std::string		   line = {};
+
+		while (std::getline(iss, line))
+		{
+			if (!line.empty() && line.back() == '\r')
+				line.pop_back();
+
+			if (line.empty() || line[0] == '#')
+				continue;
+
+			const size_t eq = line.find('=');
+
+			if (eq == std::string::npos)
+				continue;
+
+			std::string key = line.substr(0, eq);
+			std::string val = line.substr(eq + 1);
+
+			while (!key.empty() && (key.back() == ' ' || key.back() == '\t'))
+				key.pop_back();
+
+			size_t val_start = 0;
+
+			while (val_start < val.size() && (val[val_start] == ' ' || val[val_start] == '\t'))
+				++val_start;
+
+			val = val.substr(val_start);
+
+			if (!key.empty())
+				result[key] = val;
+		}
+
+		return result;
+	}
+
+	editor_discovery_t read_editor_discovery(const std::filesystem::path& project_dir)
+	{
+		editor_discovery_t			info	  = {};
+		const std::filesystem::path disc_path = project_dir / "Intermediate" / "editor_mcp.json";
+		bool						ok		  = false;
+		const std::string			contents  = read_text_file(disc_path, ok);
+
+		if (!ok || contents.empty())
+			return info;
+
+		const nlohmann::json doc = nlohmann::json::parse(contents, nullptr, false);
+
+		if (doc.is_discarded() || !doc.is_object())
+			return info;
+
+		info.pipe		  = doc.value<std::string>("pipe", "");
+		info.token		  = doc.value<std::string>("token", "");
+		info.project_name = doc.value<std::string>("project_name", "");
+		info.pid		  = doc.value<uint32_t>("pid", 0u);
+		info.valid		  = !info.pipe.empty() && !info.token.empty() && is_process_alive(info.pid);
+		return info;
+	}
+
+	bool read_exact_pipe(HANDLE pipe, void* dest, uint32_t total_bytes)
+	{
+		uint8_t* dst	   = static_cast<uint8_t*>(dest);
+		uint32_t remaining = total_bytes;
+
+		while (remaining > 0)
+		{
+			DWORD	   bytes_read = 0;
+			const BOOL ok		  = ReadFile(pipe, dst, remaining, &bytes_read, nullptr);
+
+			if (ok == FALSE || bytes_read == 0)
+				return false;
+
+			dst += bytes_read;
+			remaining -= bytes_read;
+		}
+
+		return true;
+	}
+
+	bool write_exact_pipe(HANDLE pipe, const void* src_ptr, uint32_t total_bytes)
+	{
+		const uint8_t* src		 = static_cast<const uint8_t*>(src_ptr);
+		uint32_t	   remaining = total_bytes;
+
+		while (remaining > 0)
+		{
+			DWORD	   bytes_written = 0;
+			const BOOL ok			 = WriteFile(pipe, src, remaining, &bytes_written, nullptr);
+
+			if (ok == FALSE || bytes_written == 0)
+				return false;
+
+			src += bytes_written;
+			remaining -= bytes_written;
+		}
+
+		return true;
+	}
+
+	bool call_editor_pipe(const editor_discovery_t& discovery, const std::string& method, const nlohmann::json& params, nlohmann::json& out_envelope, std::string& out_transport_error)
+	{
+		HANDLE pipe = INVALID_HANDLE_VALUE;
+
+		for (int attempt = 0; attempt < 3; ++attempt)
+		{
+			pipe = CreateFileA(discovery.pipe.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+
+			if (pipe != INVALID_HANDLE_VALUE)
+				break;
+
+			if (GetLastError() == ERROR_PIPE_BUSY)
+				WaitNamedPipeA(discovery.pipe.c_str(), SFG_MCP_PIPE_WAIT_MS);
+			else
+				break;
+		}
+
+		if (pipe == INVALID_HANDLE_VALUE)
+		{
+			out_transport_error = "could not connect to running Stakeforge Editor pipe (" + discovery.pipe + ")";
+			return false;
+		}
+
+		const nlohmann::json request = {
+			{"token", discovery.token},
+			{"method", method},
+			{"params", params.is_object() ? params : nlohmann::json::object()},
+		};
+
+		const std::string payload = request.dump();
+
+		if (payload.size() > SFG_MCP_MAX_FRAME_BYTES)
+		{
+			CloseHandle(pipe);
+			out_transport_error = "request payload exceeds maximum MCP frame size";
+			return false;
+		}
+
+		const uint32_t req_len = static_cast<uint32_t>(payload.size());
+		const bool	   wrote   = write_exact_pipe(pipe, &req_len, sizeof(uint32_t)) && write_exact_pipe(pipe, payload.data(), req_len);
+
+		if (!wrote)
+		{
+			CloseHandle(pipe);
+			out_transport_error = "failed writing request to Stakeforge Editor pipe";
+			return false;
+		}
+
+		uint32_t resp_len = 0;
+
+		if (!read_exact_pipe(pipe, &resp_len, sizeof(uint32_t)) || resp_len == 0 || resp_len > SFG_MCP_MAX_FRAME_BYTES)
+		{
+			CloseHandle(pipe);
+			out_transport_error = "failed reading response header from Stakeforge Editor pipe";
+			return false;
+		}
+
+		std::string resp_payload(resp_len, '\0');
+
+		if (!read_exact_pipe(pipe, resp_payload.data(), resp_len))
+		{
+			CloseHandle(pipe);
+			out_transport_error = "failed reading response body from Stakeforge Editor pipe";
+			return false;
+		}
+
+		CloseHandle(pipe);
+
+		const nlohmann::json parsed = nlohmann::json::parse(resp_payload, nullptr, false);
+
+		if (parsed.is_discarded() || !parsed.is_object())
+		{
+			out_transport_error = "received malformed JSON from Stakeforge Editor pipe";
+			return false;
+		}
+
+		out_envelope = parsed;
+		return true;
+	}
+
+	std::vector<resource_entry_t> discover_resources(const std::filesystem::path& project_dir)
+	{
+		std::vector<resource_entry_t> entries	= {};
+		std::error_code				  ec		= {};
+		const std::filesystem::path	  agent_dir = project_dir / "Intermediate" / "Agent";
+
+		const std::filesystem::path agents_md = project_dir / "AGENTS.md";
+
+		if (std::filesystem::is_regular_file(agents_md, ec))
+		{
+			entries.push_back({
+				.uri		 = "stakeforge://project/agents_md",
+				.name		 = "Project AGENTS.md",
+				.description = "Project-level agent instructions and pointers to Stakeforge docs and MCP workflows.",
+				.mime_type	 = "text/markdown",
+				.file_path	 = agents_md,
+			});
+		}
+
+		const std::filesystem::path overview_md = agent_dir / "STAKEFORGE_AGENT.md";
+
+		if (std::filesystem::is_regular_file(overview_md, ec))
+		{
+			entries.push_back({
+				.uri		 = "stakeforge://agent/overview",
+				.name		 = "Stakeforge Agent Overview",
+				.description = "Engine-synced overview of Stakeforge architecture, project layout, C++ plugins, asset formats, and MCP workflows.",
+				.mime_type	 = "text/markdown",
+				.file_path	 = overview_md,
+			});
+		}
+
+		const std::filesystem::path sdk_paths = agent_dir / "sdk_paths.txt";
+
+		if (std::filesystem::is_regular_file(sdk_paths, ec))
+		{
+			entries.push_back({
+				.uri		 = "stakeforge://agent/sdk_paths",
+				.name		 = "Stakeforge SDK Paths",
+				.description = "Absolute local paths for the installed Stakeforge SDK, engine headers, CMake, plugin build directory, and MCP binary.",
+				.mime_type	 = "text/plain",
+				.file_path	 = sdk_paths,
+			});
+		}
+
+		const std::filesystem::path guides_dir = agent_dir / "guides";
+
+		if (std::filesystem::is_directory(guides_dir, ec))
+		{
+			std::vector<std::filesystem::path> guide_files = {};
+
+			for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(guides_dir, ec))
+			{
+				if (entry.is_regular_file(ec) && entry.path().extension() == ".md")
+					guide_files.push_back(entry.path());
+			}
+
+			std::sort(guide_files.begin(), guide_files.end());
+
+			for (const std::filesystem::path& file : guide_files)
+			{
+				const std::string stem = file.stem().string();
+				entries.push_back({
+					.uri		 = "stakeforge://agent/guides/" + stem,
+					.name		 = "Guide: " + stem,
+					.description = "Stakeforge agent guide (" + stem + ".md).",
+					.mime_type	 = "text/markdown",
+					.file_path	 = file,
+				});
+			}
+		}
+
+		return entries;
+	}
+
+	nlohmann::json build_tools_list()
+	{
+		nlohmann::json tools = nlohmann::json::array();
+
+		tools.push_back({
+			{"name", "project_info"},
+			{"description", "Returns Stakeforge project paths, SDK paths, active main world, play session status, and C++ game plugin state. Works offline when the editor is closed (returning local paths and editor_running=false)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties", nlohmann::json::object()},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "reflection_list_types"},
+			{"description", "Lists reflected engine and game-plugin types (ECS components, resources, enums, structs) registered in the running Stakeforge Editor."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"owner", {{"type", "string"}, {"enum", {"all", "engine", "game_plugin"}}, {"description", "Filter by owner (default: all)."}}},
+					  {"filter", {{"type", "string"}, {"description", "Case-insensitive substring match against type name, display_name, or category."}}},
+					  {"components_only", {{"type", "boolean"}, {"description", "Only return ECS component types."}}},
+					  {"resources_only", {{"type", "boolean"}, {"description", "Only return resource types."}}},
+					  {"enums_only", {{"type", "boolean"}, {"description", "Only return reflected enum types."}}},
+					  {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 2000}, {"description", "Maximum number of results to return (default: 200)."}}},
+					  {"offset", {{"type", "integer"}, {"minimum", 0}, {"description", "Pagination offset (default: 0)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "reflection_get_type"},
+			{"description", "Returns the complete reflected schema (fields, value types, sub-types, sizes, offsets, flags, clamp ranges, container ops, enum values) for a registered engine or game-plugin type."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"name", {{"type", "string"}, {"description", "Exact reflected C++ type name (e.g. transform_component_t or game_player_component_t)."}}},
+					  {"type_id", {{"type", "integer"}, {"description", "Numeric sid_t type ID returned by reflection_list_types."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "logs_read"},
+			{"description", "Reads recent engine, editor, and game log records from the running Stakeforge Editor with cursor pagination and filtering."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"since_sequence", {{"type", "integer"}, {"minimum", 0}, {"description", "Only return records with sequence strictly greater than this value."}}},
+					  {"level", {{"type", "string"}, {"enum", {"all", "info", "warning", "error", "trace", "progress"}}, {"description", "Filter by severity level (default: all)."}}},
+					  {"source", {{"type", "string"}, {"enum", {"all", "engine", "game"}}, {"description", "Filter by log source (default: all)."}}},
+					  {"contains", {{"type", "string"}, {"description", "Case-insensitive substring filter on the log message."}}},
+					  {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 768}, {"description", "Maximum number of most-recent matching records to return (default: 100)."}}},
+					  {"clear", {{"type", "boolean"}, {"description", "If true, clears the editor log buffer after reading."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "plugin_compile"},
+			{"description", "Compiles the project's C++ game plugin in the running Stakeforge Editor, automatically hot-reloads on success, and returns exit code, diagnostics, and build.log."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"timeout_ms", {{"type", "integer"}, {"minimum", 5000}, {"maximum", 600000}, {"description", "Maximum time to wait for build completion in milliseconds (default: 120000)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "plugin_reload"},
+			{"description", "Stages and hot-reloads the compiled C++ game plugin DLL in the running Stakeforge Editor without recompiling."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"timeout_ms", {{"type", "integer"}, {"minimum", 5000}, {"maximum", 300000}, {"description", "Maximum time to wait for reload completion in milliseconds (default: 60000)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "play_control"},
+			{"description", "Controls the running Stakeforge Editor's play-in-editor session (status, start, stop, pause, resume, deterministic step, or toggle edit_mode)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"action", {{"type", "string"}, {"enum", {"status", "start", "stop", "pause", "resume", "step", "set_edit_mode"}}, {"description", "Play session action to execute."}}},
+					  {"edit_mode", {{"type", "boolean"}, {"description", "When action is start or set_edit_mode, selects editor-controlled camera/editing (true) vs game-controlled input (false)."}}},
+					  {"steps", {{"type", "integer"}, {"minimum", 1}, {"maximum", 120}, {"description", "Number of simulation ticks to advance when action is step (default: 1)."}}},
+					  {"dt_seconds", {{"type", "number"}, {"minimum", 0.0001}, {"maximum", 0.25}, {"description", "Delta time per step in seconds when action is step (defaults to 1 / world_tick_rate)."}}},
+				  }},
+				 {"required", {"action"}},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "viewport_capture"},
+			{"description", "Captures the running Stakeforge Editor's main world viewport into a PNG file and returns its file path and pixel dimensions."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"output_path", {{"type", "string"}, {"description", "Optional output PNG path. Relative paths resolve under Intermediate/Agent/captures/. Omit for an auto-timestamped PNG."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "world_load"},
+			{"description", "Loads a world asset into the running Stakeforge Editor's main viewport by guid or relative path."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "World asset GUID."}}},
+					  {"path", {{"type", "string"}, {"description", "World asset relative path under assets/."}}},
+					  {"save_current", {{"type", "boolean"}, {"description", "If true, saves the currently open world before switching when it has unsaved changes."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "world_save"},
+			{"description", "Saves the currently open main world asset to disk."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties", nlohmann::json::object()},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "entity_list"},
+			{"description", "Lists entities in the running editor's main world (GUID, name, enabled, parent, transform, and attached component type names)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"name_contains", {{"type", "string"}, {"description", "Case-insensitive substring match against entity name."}}},
+					  {"component_type", {{"type", "string"}, {"description", "Filter to entities carrying this reflected component type name."}}},
+					  {"parent_guid", {{"type", "integer"}, {"description", "Filter to direct children of this parent GUID (0 for root entities)."}}},
+					  {"include_disabled", {{"type", "boolean"}, {"description", "Include disabled entities (default: true)."}}},
+					  {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 2000}, {"description", "Maximum entities to return (default: 200)."}}},
+					  {"offset", {{"type", "integer"}, {"minimum", 0}, {"description", "Pagination offset (default: 0)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "entity_get"},
+			{"description", "Returns full details for an entity (GUID, name, parent, children, local/world transforms, and full reflected JSON for every attached component)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Entity GUID."}}},
+					  {"name", {{"type", "string"}, {"description", "Exact entity name (used when guid is omitted)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "entity_create"},
+			{"description", "Creates a new entity in the main world (undo-safe), with optional preset, parent, transform, enabled flag, and initial components."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"name", {{"type", "string"}, {"description", "Entity display name."}}},
+					  {"preset", {{"type", "string"}, {"enum", {"empty", "camera", "directional_light", "point_light", "spot_light", "area_light", "ground", "character", "decal"}}, {"description", "Built-in entity preset (default: empty)."}}},
+					  {"parent_guid", {{"type", "integer"}, {"description", "Optional parent entity GUID."}}},
+					  {"space", {{"type", "string"}, {"enum", {"local", "world"}}, {"description", "Transform coordinate space (default: local)."}}},
+					  {"position", {{"description", "Position as [x, y, z] or {x, y, z}."}}},
+					  {"rotation_euler_degrees", {{"description", "Euler rotation [pitch_x, yaw_y, roll_z] in degrees."}}},
+					  {"rotation_quat", {{"description", "Unit quaternion [x, y, z, w] or {x, y, z, w}."}}},
+					  {"scale", {{"description", "Scale as [x, y, z] or {x, y, z}."}}},
+					  {"enabled", {{"type", "boolean"}, {"description", "Initial enabled state (default: true)."}}},
+					  {"components",
+					   {{"type", "array"},
+						{"description", "Optional initial components to attach and configure."},
+						{"items",
+						 {
+							 {"type", "object"},
+							 {"properties",
+							  {
+								  {"type", {{"type", "string"}, {"description", "Reflected component type name."}}},
+								  {"type_id", {{"type", "integer"}, {"description", "Reflected component type_id."}}},
+								  {"fields", {{"type", "object"}, {"description", "JSON field overrides merged onto the component."}}},
+							  }},
+						 }}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "entity_delete"},
+			{"description", "Deletes one or more entities (and their children) from the main world (undo-safe)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Single entity GUID to delete."}}},
+					  {"guids", {{"type", "array"}, {"items", {{"type", "integer"}}}, {"description", "Array of entity GUIDs to delete."}}},
+					  {"name", {{"type", "string"}, {"description", "Exact entity name to delete (if guid/guids omitted)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "entity_duplicate"},
+			{"description", "Duplicates an entity (and its hierarchy) in the main world (undo-safe) and returns the new entity details."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Entity GUID to duplicate."}}},
+					  {"name", {{"type", "string"}, {"description", "Exact entity name (if guid omitted)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "entity_reparent"},
+			{"description", "Reparents an entity under another parent entity (or root when parent_guid is 0) (undo-safe)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Entity GUID to reparent."}}},
+					  {"name", {{"type", "string"}, {"description", "Exact entity name (if guid omitted)."}}},
+					  {"parent_guid", {{"type", "integer"}, {"description", "New parent entity GUID (0 to detach to root)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "entity_set_transform"},
+			{"description", "Updates an entity's transform (position, rotation, scale), display name (new_name), and/or enabled state (undo-safe)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Entity GUID."}}},
+					  {"name", {{"type", "string"}, {"description", "Exact entity name lookup (if guid omitted)."}}},
+					  {"new_name", {{"type", "string"}, {"description", "Optional new display name for the entity."}}},
+					  {"space", {{"type", "string"}, {"enum", {"local", "world"}}, {"description", "Transform space (default: local)."}}},
+					  {"position", {{"description", "Position as [x, y, z] or {x, y, z}."}}},
+					  {"rotation_euler_degrees", {{"description", "Euler rotation [pitch_x, yaw_y, roll_z] in degrees."}}},
+					  {"rotation_quat", {{"description", "Unit quaternion [x, y, z, w] or {x, y, z, w}."}}},
+					  {"scale", {{"description", "Scale as [x, y, z] or {x, y, z}."}}},
+					  {"enabled", {{"type", "boolean"}, {"description", "Enable or disable the entity."}}},
+					  {"recurse_children", {{"type", "boolean"}, {"description", "When setting enabled, also apply to descendants (default: true)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "component_add"},
+			{"description", "Adds any engine or game-plugin reflected ECS component to an entity (undo-safe), with optional initial JSON field overrides."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Target entity GUID."}}},
+					  {"entity_guid", {{"type", "integer"}, {"description", "Alias for guid."}}},
+					  {"name", {{"type", "string"}, {"description", "Target entity name (if guid omitted)."}}},
+					  {"type", {{"type", "string"}, {"description", "Reflected component type name (e.g. component_mesh_renderer_t)."}}},
+					  {"type_id", {{"type", "integer"}, {"description", "Reflected component sid_t type_id."}}},
+					  {"fields", {{"type", "object"}, {"description", "Optional JSON fields merged onto the newly added component."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "component_remove"},
+			{"description", "Removes an ECS component from an entity (undo-safe)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Target entity GUID."}}},
+					  {"entity_guid", {{"type", "integer"}, {"description", "Alias for guid."}}},
+					  {"name", {{"type", "string"}, {"description", "Target entity name (if guid omitted)."}}},
+					  {"type", {{"type", "string"}, {"description", "Reflected component type name."}}},
+					  {"type_id", {{"type", "integer"}, {"description", "Reflected component sid_t type_id."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "component_get"},
+			{"description", "Reads the current reflected JSON field values of an ECS component attached to an entity."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Target entity GUID."}}},
+					  {"entity_guid", {{"type", "integer"}, {"description", "Alias for guid."}}},
+					  {"name", {{"type", "string"}, {"description", "Target entity name (if guid omitted)."}}},
+					  {"type", {{"type", "string"}, {"description", "Reflected component type name."}}},
+					  {"type_id", {{"type", "integer"}, {"description", "Reflected component sid_t type_id."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "component_set"},
+			{"description", "Deep-merges JSON field overrides onto an existing ECS component on an entity (validated on a scratch copy and committed undo-safely)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Target entity GUID."}}},
+					  {"entity_guid", {{"type", "integer"}, {"description", "Alias for guid."}}},
+					  {"name", {{"type", "string"}, {"description", "Target entity name (if guid omitted)."}}},
+					  {"type", {{"type", "string"}, {"description", "Reflected component type name."}}},
+					  {"type_id", {{"type", "integer"}, {"description", "Reflected component sid_t type_id."}}},
+					  {"fields", {{"type", "object"}, {"description", "Partial or full JSON object of component fields to update."}}},
+				  }},
+				 {"required", {"fields"}},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "prefab_spawn"},
+			{"description", "Spawns a prefab asset into the main world (undo-safe) at an optional position, rotation, scale, and parent."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"asset_guid", {{"type", "integer"}, {"description", "Prefab asset GUID."}}},
+					  {"asset_path", {{"type", "string"}, {"description", "Prefab asset relative path under assets/."}}},
+					  {"parent_guid", {{"type", "integer"}, {"description", "Optional parent entity GUID."}}},
+					  {"name", {{"type", "string"}, {"description", "Optional name override for the spawned root entity."}}},
+					  {"position", {{"description", "World position [x, y, z] or {x, y, z}."}}},
+					  {"rotation_euler_degrees", {{"description", "Euler rotation [pitch_x, yaw_y, roll_z] in degrees."}}},
+					  {"rotation_quat", {{"description", "Unit quaternion [x, y, z, w] or {x, y, z, w}."}}},
+					  {"scale", {{"description", "Scale [x, y, z] or {x, y, z}."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "prefab_create"},
+			{"description", "Saves an existing entity hierarchy in the main world as a new prefab asset."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"entity_guid", {{"type", "integer"}, {"description", "Root entity GUID to turn into a prefab."}}},
+					  {"guid", {{"type", "integer"}, {"description", "Alias for entity_guid."}}},
+					  {"folder_path", {{"type", "string"}, {"description", "Target folder relative to assets/ (auto-created if missing)."}}},
+					  {"folder_guid", {{"type", "integer"}, {"description", "Target folder GUID."}}},
+					  {"name", {{"type", "string"}, {"description", "Prefab asset name (defaults to entity name)."}}},
+					  {"allow_overwrite", {{"type", "boolean"}, {"description", "Overwrite existing prefab of the same name (default: false)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "asset_list"},
+			{"description", "Lists project (and optionally built-in engine) assets and folders registered in the running editor."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"type",
+					   {{"type", "string"},
+						{"description", "Filter by asset type (e.g. mesh, material, texture, skeleton, animation, ragdoll, world, prefab, sequence, shader, audio, font, physical_material, data_table, widget, curve, animation_library, cubemap)."}}},
+					  {"filter", {{"type", "string"}, {"description", "Case-insensitive substring filter on relative path."}}},
+					  {"include_engine", {{"type", "boolean"}, {"description", "Include read-only engine assets (default: false)."}}},
+					  {"include_folders", {{"type", "boolean"}, {"description", "Also include folder list in response (default: false)."}}},
+					  {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 2000}, {"description", "Maximum assets to return (default: 200)."}}},
+					  {"offset", {{"type", "integer"}, {"minimum", 0}, {"description", "Pagination offset (default: 0)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "asset_get"},
+			{"description", "Returns full metadata, parsed embedded_source JSON, cook_options JSON, and source path for an asset. For skeleton assets, also returns the joint index/name table."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Asset GUID."}}},
+					  {"path", {{"type", "string"}, {"description", "Asset relative path under assets/."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "asset_create"},
+			{"description", "Creates a folder or any creatable Stakeforge asset (material, shader, world, physical_material, texture_sampler, curve, animation_library, ragdoll, sequence, data_table, widget) with optional variant and initial JSON overrides."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"type", {{"type", "string"}, {"description", "Asset type (folder, material, shader, world, physical_material, texture_sampler, curve, animation_library, ragdoll, sequence, data_table, widget)."}}},
+					  {"name", {{"type", "string"}, {"description", "Asset or folder name."}}},
+					  {"variant",
+					   {{"type", "string"},
+						{"description",
+						 "Template variant (material: opaque/opaque_unlit/transparent/transparent_unlit/skybox/sprite_lit/sprite_unlit/decal/line/particle; shader: lit/unlit/ui/ui_text/ui_texture/skybox/sprite_lit/sprite_unlit/decal/line/particle/custom)."}}},
+					  {"folder_path", {{"type", "string"}, {"description", "Target folder relative to assets/ (auto-created if missing)."}}},
+					  {"folder_guid", {{"type", "integer"}, {"description", "Target folder GUID."}}},
+					  {"embedded_source", {{"description", "Optional JSON object (or raw string) applied to embedded_source immediately after creation."}}},
+					  {"cook_options", {{"description", "Optional JSON object (or raw string) applied to cook_options immediately after creation."}}},
+					  {"merge", {{"type", "boolean"}, {"description", "Deep-merge embedded_source/cook_options with template defaults (default: true)."}}},
+				  }},
+				 {"required", {"type", "name"}},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "asset_update"},
+			{"description", "Updates embedded_source and/or cook_options on a project asset (materials, ragdolls, physics materials, sequences, data tables, curves, animation libraries, widgets, etc.) and triggers re-cook/reload."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Asset GUID."}}},
+					  {"path", {{"type", "string"}, {"description", "Asset relative path under assets/."}}},
+					  {"embedded_source", {{"description", "JSON object or raw string to merge or replace into embedded_source."}}},
+					  {"cook_options", {{"description", "JSON object or raw string to merge or replace into cook_options."}}},
+					  {"merge", {{"type", "boolean"}, {"description", "Deep-merge JSON objects into existing content (true, default) or replace completely (false)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "asset_import"},
+			{"description", "Imports one or more external files from disk (.glb/.gltf models, .png/.jpg/.tga textures, .hdr cubemaps, .wav/.mp3/.ogg audio, .ttf/.otf fonts, etc.) through the editor importer and returns the newly created assets."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"path", {{"type", "string"}, {"description", "Single absolute file path on disk to import."}}},
+					  {"paths", {{"type", "array"}, {"items", {{"type", "string"}}}, {"description", "Array of absolute file paths on disk to import."}}},
+					  {"folder_path", {{"type", "string"}, {"description", "Destination folder relative to assets/ (auto-created if missing)."}}},
+					  {"folder_guid", {{"type", "integer"}, {"description", "Destination folder GUID."}}},
+					  {"options", {{"type", "object"}, {"description", "Optional importer options JSON."}}},
+					  {"timeout_ms", {{"type", "integer"}, {"minimum", 5000}, {"maximum", 600000}, {"description", "Timeout in milliseconds (default: 120000)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "asset_move"},
+			{"description", "Moves one or more project assets to another folder under assets/ while preserving GUID references."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Single asset GUID to move."}}},
+					  {"guids", {{"type", "array"}, {"items", {{"type", "integer"}}}, {"description", "Array of asset GUIDs to move."}}},
+					  {"path", {{"type", "string"}, {"description", "Asset relative path (if guid/guids omitted)."}}},
+					  {"folder_path", {{"type", "string"}, {"description", "Target folder path relative to assets/ (empty for root)."}}},
+					  {"folder_guid", {{"type", "integer"}, {"description", "Target folder GUID."}}},
+					  {"create_folder", {{"type", "boolean"}, {"description", "Create target folder_path if missing (default: true)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "asset_rename"},
+			{"description", "Renames a project asset while preserving its GUID and references."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Asset GUID."}}},
+					  {"path", {{"type", "string"}, {"description", "Asset relative path (if guid omitted)."}}},
+					  {"new_name", {{"type", "string"}, {"description", "New asset name (without extension)."}}},
+				  }},
+				 {"required", {"new_name"}},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "asset_delete"},
+			{"description", "Deletes one or more project assets from the editor and disk."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Single asset GUID to delete."}}},
+					  {"guids", {{"type", "array"}, {"items", {{"type", "integer"}}}, {"description", "Array of asset GUIDs to delete."}}},
+					  {"path", {{"type", "string"}, {"description", "Asset relative path (if guid/guids omitted)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "asset_recook"},
+			{"description", "Enqueues a re-cook of an asset through the editor asset cooker."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Asset GUID."}}},
+					  {"path", {{"type", "string"}, {"description", "Asset relative path under assets/."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "ragdoll_create"},
+			{"description", "Auto-generates a ragdoll asset from a skeleton asset (capsules, masses, and swing-twist limits), optionally applies ragdoll_def_t overrides, and returns the created ragdoll JSON alongside the skeleton joint index/name table."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"skeleton_guid", {{"type", "integer"}, {"description", "Source skeleton asset GUID."}}},
+					  {"skeleton_path", {{"type", "string"}, {"description", "Source skeleton asset relative path under assets/."}}},
+					  {"overrides", {{"type", "object"}, {"description", "Optional ragdoll_def_t JSON overrides to apply immediately."}}},
+					  {"merge", {{"type", "boolean"}, {"description", "Deep-merge overrides onto generated ragdoll_def_t (default: true)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "sequencer_get"},
+			{"description", "Returns the editor sequencer panel state (open/active, cursor time, active player/sequence) and the full sequence_def_t JSON of the active or specified sequence asset."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Optional sequence asset GUID (defaults to the active sequence in the sequencer panel)."}}},
+					  {"path", {{"type", "string"}, {"description", "Optional sequence asset relative path under assets/."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "sequencer_edit"},
+			{"description", "Edits a sequence asset's sequence_def_t JSON (slots, tracks, keyframes, camera cuts, events, duration, fps) via an undo-safe command, and optionally opens or closes the sequencer panel."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Sequence asset GUID."}}},
+					  {"path", {{"type", "string"}, {"description", "Sequence asset relative path under assets/."}}},
+					  {"sequence_def", {{"type", "object"}, {"description", "Full or partial sequence_def_t JSON to validate and apply."}}},
+					  {"merge", {{"type", "boolean"}, {"description", "Deep-merge sequence_def into existing sequence (true, default) or replace (false)."}}},
+					  {"open_panel", {{"type", "boolean"}, {"description", "Optional flag to open or close the editor sequencer panel."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "project_settings_get"},
+			{"description", "Reads the project's project_settings_t (entity tags, physics collision layers and symmetric collision matrix, tick rates, shadow budgets, and rendering/GI settings)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties", nlohmann::json::object()},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "project_settings_set"},
+			{"description",
+			 "Updates and saves project settings (undo-safe), supporting entity tags (add_tags/remove_tags/set_tags), physics collision layers (add_collision_layers/rename_collision_layer/remove_collision_layer/set_collision_matrix), and direct JSON patching "
+			 "of project_settings_t (tick rates, shadows, rendering/GI)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"settings", {{"type", "object"}, {"description", "Partial or full project_settings_t JSON object to deep-merge (world_tick_rate, world_physics_rate, max_sim_steps, shadows, rendering, physics, tags)."}}},
+					  {"add_tags", {{"type", "array"}, {"items", {{"type", "string"}}}, {"description", "Tag names to append if not already present."}}},
+					  {"remove_tags", {{"type", "array"}, {"items", {{"type", "string"}}}, {"description", "Tag names to remove."}}},
+					  {"set_tags", {{"type", "array"}, {"items", {{"type", "string"}}}, {"description", "Replaces the entire project tag list."}}},
+					  {"add_collision_layers", {{"type", "array"}, {"description", "Layer names (string) or objects {name, collides_with?: [layer_name_or_slot, ...]} to add."}}},
+					  {"rename_collision_layer",
+					   {{"type", "object"},
+						{"properties",
+						 {
+							 {"slot", {{"type", "integer"}, {"description", "Existing layer slot index."}}},
+							 {"from", {{"type", "string"}, {"description", "Existing layer name (alternative to slot)."}}},
+							 {"name", {{"type", "string"}, {"description", "New layer name."}}},
+							 {"to", {{"type", "string"}, {"description", "Alias for name."}}},
+						 }}}},
+					  {"remove_collision_layer", {{"description", "Collision layer slot index (integer) or name (string) to remove (slot 0 cannot be removed)."}}},
+					  {"set_collision_matrix",
+					   {{"type", "array"},
+						{"description", "Symmetric collision rules to set between pairs of layers."},
+						{"items",
+						 {
+							 {"type", "object"},
+							 {"properties",
+							  {
+								  {"layer_a", {{"description", "Layer slot index or name."}}},
+								  {"layer_b", {{"description", "Layer slot index or name."}}},
+								  {"collides", {{"type", "boolean"}, {"description", "Whether layer_a and layer_b collide."}}},
+							  }},
+							 {"required", {"layer_a", "layer_b", "collides"}},
+						 }}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "project_cook"},
+			{"description", "Compiles the Packaged C++ plugin and cooks/packages the standalone game build into Cooked/, returning build status, output directory, and executable path."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"main_world_guid", {{"type", "integer"}, {"description", "Startup world asset GUID (defaults to saved cook setting or currently open world)."}}},
+					  {"main_world_path", {{"type", "string"}, {"description", "Startup world asset relative path under assets/."}}},
+					  {"worlds", {{"type", "array"}, {"description", "Array of world asset GUIDs or relative paths to include in the package."}}},
+					  {"extra_resources", {{"type", "array"}, {"items", {{"type", "integer"}}}, {"description", "Additional resource asset GUIDs to force-include."}}},
+					  {"resolution", {{"type", "array"}, {"items", {{"type", "integer"}}}, {"minItems", 2}, {"maxItems", 2}, {"description", "Window resolution [width, height] (e.g. [1920, 1080])."}}},
+					  {"is_borderless", {{"type", "boolean"}, {"description", "Borderless window mode."}}},
+					  {"is_fullscreen", {{"type", "boolean"}, {"description", "Fullscreen window mode."}}},
+					  {"timeout_ms", {{"type", "integer"}, {"minimum", 10000}, {"maximum", 900000}, {"description", "Timeout in milliseconds (default: 300000)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		return tools;
+	}
+
+	bool is_known_tool(const std::string& name)
+	{
+		return name == "project_info" || name == "reflection_list_types" || name == "reflection_get_type" || name == "logs_read" || name == "plugin_compile" || name == "plugin_reload" || name == "play_control" || name == "viewport_capture" ||
+			   name == "world_load" || name == "world_save" || name == "entity_list" || name == "entity_get" || name == "entity_create" || name == "entity_delete" || name == "entity_duplicate" || name == "entity_reparent" || name == "entity_set_transform" ||
+			   name == "component_add" || name == "component_remove" || name == "component_get" || name == "component_set" || name == "prefab_spawn" || name == "prefab_create" || name == "asset_list" || name == "asset_get" || name == "asset_create" ||
+			   name == "asset_update" || name == "asset_import" || name == "asset_move" || name == "asset_rename" || name == "asset_delete" || name == "asset_recook" || name == "ragdoll_create" || name == "sequencer_get" || name == "sequencer_edit" ||
+			   name == "project_settings_get" || name == "project_settings_set" || name == "project_cook";
+	}
+
+	nlohmann::json make_jsonrpc_result(const nlohmann::json& id, const nlohmann::json& result)
+	{
+		return {
+			{"jsonrpc", "2.0"},
+			{"id", id},
+			{"result", result},
+		};
+	}
+
+	nlohmann::json make_jsonrpc_error(const nlohmann::json& id, int code, const std::string& message)
+	{
+		return {
+			{"jsonrpc", "2.0"},
+			{"id", id},
+			{"error", {{"code", code}, {"message", message}}},
+		};
+	}
+
+	nlohmann::json make_tool_result_text(const std::string& text, bool is_error)
+	{
+		return {
+			{"content", nlohmann::json::array({{{"type", "text"}, {"text", text}}})},
+			{"isError", is_error},
+		};
+	}
+
+	nlohmann::json handle_tool_call(const std::filesystem::path& project_dir, const std::string& tool_name, const nlohmann::json& arguments)
+	{
+		if (!is_known_tool(tool_name))
+			return make_tool_result_text("unknown tool: " + tool_name, true);
+
+		const editor_discovery_t discovery = read_editor_discovery(project_dir);
+
+		if (discovery.valid)
+		{
+			nlohmann::json envelope	 = nlohmann::json::object();
+			std::string	   pipe_err	 = {};
+			const bool	   connected = call_editor_pipe(discovery, tool_name, arguments, envelope, pipe_err);
+
+			if (connected)
+			{
+				const bool ok = envelope.value<bool>("ok", false);
+
+				if (ok)
+				{
+					const nlohmann::json res = envelope.contains("result") ? envelope["result"] : nlohmann::json::object();
+					return make_tool_result_text(res.dump(2), false);
+				}
+
+				const std::string err = envelope.value<std::string>("error", "editor returned an error");
+				return make_tool_result_text(err, true);
+			}
+
+			if (tool_name != "project_info")
+				return make_tool_result_text(pipe_err + ". Ensure Stakeforge Editor has this project open.", true);
+		}
+
+		if (tool_name == "project_info")
+		{
+			nlohmann::json offline	  = nlohmann::json::object();
+			offline["editor_running"] = false;
+			offline["project_dir"]	  = normalize_slashes(project_dir.string());
+			offline["project_file"]	  = find_project_file(project_dir);
+			offline["discovery_file"] = normalize_slashes((project_dir / "Intermediate" / "editor_mcp.json").string());
+			offline["sdk_paths"]	  = parse_sdk_paths_txt(project_dir);
+			offline["hint"]			  = "Stakeforge Editor is not currently running for this project. Open the project in Stakeforge Editor to use live tools (compile, reload, logs, play, reflection, viewport capture).";
+			return make_tool_result_text(offline.dump(2), false);
+		}
+
+		const std::string disc_file = normalize_slashes((project_dir / "Intermediate" / "editor_mcp.json").string());
+		return make_tool_result_text("Stakeforge Editor is not running for this project (no live editor found via " + disc_file + "). Open the project in Stakeforge Editor and retry.", true);
+	}
+
+	void send_response(const nlohmann::json& response)
+	{
+		const std::string line = response.dump();
+		std::cout << line << '\n';
+		std::cout.flush();
+	}
+}
+
+int main(int argc, char** argv)
+{
+	_setmode(_fileno(stdin), _O_BINARY);
+	_setmode(_fileno(stdout), _O_BINARY);
+	std::ios::sync_with_stdio(false);
+	std::cin.tie(nullptr);
+
+	const std::filesystem::path project_dir = resolve_project_directory(argc, argv);
+	std::string					line		= {};
+
+	while (std::getline(std::cin, line))
+	{
+		if (!line.empty() && line.back() == '\r')
+			line.pop_back();
+
+		if (line.empty())
+			continue;
+
+		const nlohmann::json msg = nlohmann::json::parse(line, nullptr, false);
+
+		if (msg.is_discarded() || !msg.is_object())
+		{
+			send_response(make_jsonrpc_error(nullptr, -32700, "parse error"));
+			continue;
+		}
+
+		const bool			 has_id = msg.contains("id") && !msg["id"].is_null();
+		const nlohmann::json id		= has_id ? msg["id"] : nlohmann::json(nullptr);
+		const std::string	 method = msg.value<std::string>("method", "");
+		const nlohmann::json params = msg.contains("params") && msg["params"].is_object() ? msg["params"] : nlohmann::json::object();
+
+		if (!has_id)
+			continue;
+
+		if (method == "initialize")
+		{
+			const std::string protocol_version = params.value<std::string>("protocolVersion", SFG_MCP_PROTOCOL_DEFAULT);
+
+			const nlohmann::json result = {
+				{"protocolVersion", protocol_version},
+				{"capabilities",
+				 {
+					 {"tools", nlohmann::json::object()},
+					 {"resources", nlohmann::json::object()},
+					 {"prompts", nlohmann::json::object()},
+				 }},
+				{"serverInfo",
+				 {
+					 {"name", SFG_MCP_SERVER_NAME},
+					 {"version", SFG_MCP_SERVER_VERSION},
+				 }},
+				{"instructions", "Stakeforge Engine MCP server. Read stakeforge://agent/overview and stakeforge://agent/sdk_paths for project architecture and local engine header paths; use live tools when Stakeforge Editor is open."},
+			};
+
+			send_response(make_jsonrpc_result(id, result));
+			continue;
+		}
+
+		if (method == "ping")
+		{
+			send_response(make_jsonrpc_result(id, nlohmann::json::object()));
+			continue;
+		}
+
+		if (method == "prompts/list")
+		{
+			send_response(make_jsonrpc_result(id, {{"prompts", nlohmann::json::array()}}));
+			continue;
+		}
+
+		if (method == "resources/list")
+		{
+			const std::vector<resource_entry_t> entries	  = discover_resources(project_dir);
+			nlohmann::json						resources = nlohmann::json::array();
+
+			for (const resource_entry_t& entry : entries)
+			{
+				resources.push_back({
+					{"uri", entry.uri},
+					{"name", entry.name},
+					{"description", entry.description},
+					{"mimeType", entry.mime_type},
+				});
+			}
+
+			send_response(make_jsonrpc_result(id, {{"resources", resources}}));
+			continue;
+		}
+
+		if (method == "resources/read")
+		{
+			const std::string					uri		= params.value<std::string>("uri", "");
+			const std::vector<resource_entry_t> entries = discover_resources(project_dir);
+			const resource_entry_t*				matched = nullptr;
+
+			for (const resource_entry_t& entry : entries)
+			{
+				if (entry.uri == uri)
+				{
+					matched = &entry;
+					break;
+				}
+			}
+
+			if (matched == nullptr)
+			{
+				send_response(make_jsonrpc_error(id, -32602, "resource not found: " + uri));
+				continue;
+			}
+
+			bool			  ok	   = false;
+			const std::string contents = read_text_file(matched->file_path, ok);
+
+			if (!ok)
+			{
+				send_response(make_jsonrpc_error(id, -32603, "failed reading resource file: " + uri));
+				continue;
+			}
+
+			const nlohmann::json result = {
+				{"contents",
+				 nlohmann::json::array({{
+					 {"uri", matched->uri},
+					 {"mimeType", matched->mime_type},
+					 {"text", contents},
+				 }})},
+			};
+
+			send_response(make_jsonrpc_result(id, result));
+			continue;
+		}
+
+		if (method == "tools/list")
+		{
+			send_response(make_jsonrpc_result(id, {{"tools", build_tools_list()}}));
+			continue;
+		}
+
+		if (method == "tools/call")
+		{
+			const std::string	 tool_name = params.value<std::string>("name", "");
+			const nlohmann::json arguments = params.contains("arguments") && params["arguments"].is_object() ? params["arguments"] : nlohmann::json::object();
+			const nlohmann::json result	   = handle_tool_call(project_dir, tool_name, arguments);
+			send_response(make_jsonrpc_result(id, result));
+			continue;
+		}
+
+		send_response(make_jsonrpc_error(id, -32601, "method not found: " + method));
+	}
+
+	return 0;
+}

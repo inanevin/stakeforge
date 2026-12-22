@@ -14,6 +14,40 @@ Read `Intermediate/Agent/sdk_paths.txt` in this project to find:
 - **`plugin_build_dir`**: The CMake build directory (`Intermediate/Plugin/<build_id>/<config>/`) containing:
   - `generation.log` — CMake configuration output.
   - `build.log` — Most recent MSVC build output from the editor's plugin compiler.
+- **`mcp_exe`**: Path to the standalone `stakeforge_mcp.exe` stdio MCP bridge bundled in the SDK (`<sdk_root>/tools/mcp/stakeforge_mcp.exe`).
+
+---
+
+## 1.5 Stakeforge MCP Server (`.mcp.json`)
+
+Whenever Stakeforge Editor opens a project, it:
+1. Registers `"stakeforge"` inside `<Project>/.mcp.json` pointing to `stakeforge_mcp.exe --project <ProjectDir>` (preserving any other MCP servers you already configured).
+2. Starts a local Named Pipe server and writes `<Project>/Intermediate/editor_mcp.json` while the project is open (automatically cleaned up on close).
+
+### Offline Capabilities (Editor Closed)
+- **MCP Resources**: `stakeforge://agent/overview`, `stakeforge://agent/sdk_paths`, `stakeforge://agent/guides/*`, and `stakeforge://project/agents_md`.
+- **`project_info`**: Returns local project/SDK paths with `editor_running: false`.
+
+### Live Editor Tools (Editor Open)
+- **Project, Settings, Plugin & Runtime Loop**:
+  - `project_info` — Active main world, play session status, plugin state, and project/SDK paths.
+  - `project_settings_get` / `project_settings_set` — Read and edit project settings (entity tags, physics collision layers & symmetric collision matrix, tick rates, shadow budgets, and rendering/GI settings).
+  - `reflection_list_types` / `reflection_get_type` — Inspect all registered engine and game-plugin ECS components, resources, enums, and field schemas.
+  - `logs_read` — Read recent engine/editor/game logs with sequence cursor and level/source/text filters.
+  - `plugin_compile` / `plugin_reload` — Compile and hot-reload the C++ game plugin directly inside the running editor and retrieve full diagnostics + `build.log`.
+  - `play_control` — Start, stop, pause, resume, deterministically step (`step`), or toggle `edit_mode` on Play-in-Editor.
+  - `viewport_capture` — Capture the main world viewport to a PNG under `Intermediate/Agent/captures/` for visual verification.
+  - `project_cook` — Compile the `Packaged` plugin and cook a standalone game package into `Cooked/`.
+- **Scene, Entities, Components & Prefabs (Undo-Safe)**:
+  - `world_load` / `world_save` — Switch active worlds and save the main world.
+  - `entity_list` / `entity_get` / `entity_create` / `entity_delete` / `entity_duplicate` / `entity_reparent` / `entity_set_transform` — Full scene-graph authoring with local/world transforms, presets, and initial components.
+  - `component_add` / `component_remove` / `component_get` / `component_set` — Inspect and patch any reflected engine or game-plugin ECS component via JSON.
+  - `prefab_spawn` / `prefab_create` — Instantiate prefabs into the scene or turn an entity hierarchy into a prefab asset.
+- **Assets, Import, Ragdoll & Sequencer**:
+  - `asset_list` / `asset_get` / `asset_create` / `asset_update` / `asset_move` / `asset_rename` / `asset_delete` / `asset_recook` — Manage folders and all built-in assets (materials, shaders, worlds, physics materials, animation libraries, data tables, curves, widgets, etc.) with automatic re-cook/reload.
+  - `asset_import` — Import external source files (`.glb`, `.png`, `.hdr`, `.mp3`, `.wav`, `.ttf`, etc.) through the editor importer.
+  - `ragdoll_create` — Auto-generate a ragdoll from a skeleton asset (returning the generated `ragdoll_def_t` + skeleton joint table for subsequent edits via `asset_update`).
+  - `sequencer_get` / `sequencer_edit` — Inspect and edit sequence assets (`slots`, `tracks`, `keys`, `camera_cuts`, `events`, `duration`, `fps`) and toggle the sequencer panel.
 
 ---
 
@@ -50,6 +84,7 @@ The generated Visual Studio solution has two configurations:
 Keep generated and machine-local directories out of source control:
 
 ```gitignore
+.mcp.json
 Cache/
 Cooked/
 Intermediate/

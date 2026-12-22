@@ -15,7 +15,8 @@ Read `Intermediate/Agent/sdk_paths.txt` to find the exact local paths for this m
 | `Source/editor/` | Yes | Editor-only C++ code (panels, edit-time tools) — automatically stripped from `Packaged` builds |
 | `assets/` | Yes | Project assets (`.sfg_asset` descriptors, `.hlsl` shaders, imported source files) |
 | `AGENTS.md` | Yes | Project-specific agent instructions (owned by the game developer) |
-| `Intermediate/` | No | Generated VS solution, CMake/compiler logs (`generation.log`, `build.log`), and synced `Agent/` docs |
+| `.mcp.json` | No | Machine-local MCP server registration (`stakeforge`) auto-updated by the editor |
+| `Intermediate/` | No | Generated VS solution, CMake/compiler logs (`generation.log`, `build.log`), MCP discovery (`editor_mcp.json`), and synced `Agent/` docs |
 | `Cache/` | No | Cooked binary asset cache managed by the editor — **never edit directly** |
 | `Cooked/` | No | Packaged game build output — **never edit directly** |
 | `Library/` | No | Compiled game plugin DLL outputs — **never edit directly** |

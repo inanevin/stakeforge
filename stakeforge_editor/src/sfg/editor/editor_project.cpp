@@ -139,6 +139,47 @@ namespace sfg
 			return true;
 		}
 
+		void sync_mcp_config(const string_t& project_dir, const string_t& abs_mcp_exe)
+		{
+			if (abs_mcp_exe.empty() || !file_system_t::exists(abs_mcp_exe.c_str()))
+				return;
+
+			string_t abs_project_dir = file_system_t::get_absolute_path(project_dir.c_str());
+			file_system_t::fix_path(abs_project_dir);
+
+			while (abs_project_dir.size() > 3 && abs_project_dir.back() == '/')
+				abs_project_dir.pop_back();
+
+			const string_t mcp_config_path = project_dir + ".mcp.json";
+			nlohmann::json root			   = nlohmann::json::object();
+			string_t	   existing_text   = {};
+
+			if (file_system_t::exists(mcp_config_path.c_str()))
+			{
+				existing_text				= file_system_t::read_file_as_string(mcp_config_path.c_str());
+				const nlohmann::json parsed = nlohmann::json::parse(existing_text, nullptr, false);
+
+				if (!parsed.is_discarded() && parsed.is_object())
+					root = parsed;
+			}
+
+			if (!root.contains("mcpServers") || !root["mcpServers"].is_object())
+				root["mcpServers"] = nlohmann::json::object();
+
+			root["mcpServers"]["stakeforge"] = {
+				{"command", abs_mcp_exe},
+				{"args", nlohmann::json::array({"--project", abs_project_dir})},
+			};
+
+			const string_t desired_text = root.dump(4) + "\n";
+
+			if (desired_text == existing_text)
+				return;
+
+			if (!serializer_t::write_to_file(mcp_config_path.c_str(), desired_text))
+				SFG_WARN("could not write MCP config at {0}", mcp_config_path);
+		}
+
 		void sync_agent_workspace(const string_t& project_dir, const string_t& intermediate_path, const string_t& assets_path, const string_t& sdk_path, const string_t& cmake_path, const string_t& build_path)
 		{
 			const string_t project_agents_path	= project_dir + "AGENTS.md";
@@ -150,17 +191,20 @@ namespace sfg
 					SFG_WARN("could not create starter AGENTS.md at {0}", project_agents_path);
 			}
 
-			const string_t sdk_agent_dir = sdk_path + "agent/";
-
-			if (!file_system_t::is_directory(sdk_agent_dir.c_str()))
-				return;
-
 			string_t abs_sdk_path	= file_system_t::get_absolute_path(sdk_path.c_str());
 			string_t abs_build_path = build_path;
 			string_t abs_cmake_path = file_system_t::get_absolute_path(cmake_path.c_str());
 
 			file_system_t::fix_path_end_slash(abs_sdk_path);
 			file_system_t::fix_path_end_slash(abs_build_path);
+
+			const string_t abs_mcp_exe = abs_sdk_path + "tools/mcp/stakeforge_mcp.exe";
+			sync_mcp_config(project_dir, abs_mcp_exe);
+
+			const string_t sdk_agent_dir = sdk_path + "agent/";
+
+			if (!file_system_t::is_directory(sdk_agent_dir.c_str()))
+				return;
 
 			char version_buf[32] = {};
 			std::snprintf(version_buf, sizeof(version_buf), "%u.%u.%u", static_cast<u32>(SFG_MAJOR), static_cast<u32>(SFG_MINOR), static_cast<u32>(SFG_PATCH));
@@ -172,14 +216,17 @@ namespace sfg
 			sdk_paths_content += "sdk_root = " + abs_sdk_path + "\n";
 			sdk_paths_content += "engine_include_and_sources = " + abs_sdk_path + "include/sfg/\n";
 			sdk_paths_content += "cmake_exe = " + abs_cmake_path + "\n";
+			sdk_paths_content += "mcp_exe = " + abs_mcp_exe + "\n";
 			sdk_paths_content += "plugin_build_dir = " + abs_build_path + "\n";
 			sdk_paths_content += "plugin_build_log = " + abs_build_path + "build.log\n";
 			sdk_paths_content += "plugin_generation_log = " + abs_build_path + "generation.log\n";
 
-			const string_t agent_dir	   = intermediate_path + "Agent/";
-			const string_t agent_sig_path  = agent_dir + "sync_signature.txt";
-			const string_t agent_entry	   = agent_dir + "STAKEFORGE_AGENT.md";
-			const string_t agent_signature = "agent-docs-v1\n" + sdk_paths_content;
+			const string_t agent_dir		  = intermediate_path + "Agent/";
+			const string_t agent_sig_path	  = agent_dir + "sync_signature.txt";
+			const string_t agent_entry		  = agent_dir + "STAKEFORGE_AGENT.md";
+			const string_t agent_hash_path	  = sdk_agent_dir + "content_hash.txt";
+			const string_t agent_content_hash = file_system_t::exists(agent_hash_path.c_str()) ? file_system_t::read_file_as_string(agent_hash_path.c_str()) : "";
+			const string_t agent_signature	  = "agent-docs-v3\n" + agent_content_hash + sdk_paths_content;
 
 			if (file_system_t::exists(agent_sig_path.c_str()) && file_system_t::exists(agent_entry.c_str()) && file_system_t::read_file_as_string(agent_sig_path.c_str()) == agent_signature)
 				return;
@@ -198,7 +245,11 @@ namespace sfg
 
 			for (const string_t& src_file : files)
 			{
-				const string_t rel		  = file_system_t::get_relative(sdk_agent_dir.c_str(), src_file.c_str());
+				const string_t rel = file_system_t::get_relative(sdk_agent_dir.c_str(), src_file.c_str());
+
+				if (rel == "content_hash.txt")
+					continue;
+
 				const string_t dst_file	  = agent_dir + rel;
 				const string_t dst_parent = file_system_t::get_directory_of_file(dst_file.c_str());
 

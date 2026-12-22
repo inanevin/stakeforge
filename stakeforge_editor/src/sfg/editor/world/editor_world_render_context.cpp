@@ -215,7 +215,7 @@ namespace sfg
 		desc.texture_format = format_e::r8g8b8a8_srgb;
 		desc.initial_states = resource_state_ps_resource;
 		desc.size			= size;
-		desc.flags			= texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_is_2d;
+		desc.flags			= texture_flags_e::tf_render_target | texture_flags_e::tf_sampled | texture_flags_e::tf_transfer_source | texture_flags_e::tf_is_2d;
 		desc.view_count		= 2;
 		desc.views[0]		= {.type = view_type_e::render_target};
 		desc.views[1]		= {.type = view_type_e::sampled};

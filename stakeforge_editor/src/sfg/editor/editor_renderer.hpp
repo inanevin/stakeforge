@@ -127,6 +127,11 @@ namespace sfg
 		void		destroy_ui_preview_target(u32 id);
 		gpu_index_t get_ui_preview_gpu_index(u32 id) const;
 
+		inline u8 get_last_rendered_frame_index() const
+		{
+			return static_cast<u8>((_frame_index + BACK_BUFFER_COUNT - 1u) % BACK_BUFFER_COUNT);
+		}
+
 	private:
 		void render_loop();
 

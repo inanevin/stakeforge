@@ -105,6 +105,11 @@ namespace sfg
 		static void uninit_project_switcher_content(void* user_data);
 		static void on_project_switcher_selected(const char* path, void* user_data);
 		static void on_project_switcher_cancel(void* user_data);
+		static void on_bottom_section_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data);
+		static void on_mcp_button_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void on_mcp_button_hover_enter(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
+		static void on_mcp_button_hover_exit(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, const vec2f_t& delta, void* user_data);
+		void		update_mcp_status_indicator(bool force);
 		void		close_project_switcher();
 		void		rebuild_view_menu();
 
@@ -125,10 +130,18 @@ namespace sfg
 		ui::widget_id_t							_top_mid_file						  = NULL_WIDGET;
 		ui::widget_id_t							_top_mid_util						  = NULL_WIDGET;
 		ui::widget_id_t							_label_wrap							  = NULL_WIDGET;
+		ui::widget_id_t							_mcp_button							  = NULL_WIDGET;
+		ui::widget_id_t							_mcp_dot							  = NULL_WIDGET;
+		ui::widget_id_t							_mcp_label							  = NULL_WIDGET;
+		string_t								_mcp_tooltip_text					  = {};
+		u64										_mcp_displayed_requests				  = UINT64_MAX;
 		dock_widget_t							_dock_widget;
 		editor_file_menu_t						_file_menu;
 		editor_main_toolbar_t					_main_toolbar;
-		editor_modal_about_t					_about			  = {};
-		editor_widget_project_creator_t*		_project_switcher = nullptr;
+		editor_modal_about_t					_about				  = {};
+		editor_widget_project_creator_t*		_project_switcher	  = nullptr;
+		bool									_mcp_hovered		  = false;
+		bool									_mcp_displayed_on	  = false;
+		bool									_mcp_displayed_active = false;
 	};
 }

@@ -95,6 +95,61 @@ namespace sfg
 			return _ide_session;
 		}
 
+		const string_t& get_diagnostics() const
+		{
+			return _diagnostics;
+		}
+
+		const plugin_compile_result_t& get_last_compile_result() const
+		{
+			return _compile_result;
+		}
+
+		const plugin_stage_result_t& get_last_stage_result() const
+		{
+			return _stage_result;
+		}
+
+		bool is_reload_pending() const
+		{
+			return _reload_pending;
+		}
+
+		bool has_error() const
+		{
+			return _error_pending;
+		}
+
+		bool consume_pending_error()
+		{
+			const bool pending = _error_pending;
+			_error_pending	   = false;
+			return pending;
+		}
+
+		const char* get_state_name() const
+		{
+			switch (_state)
+			{
+			case state_e::idle:
+				return "idle";
+			case state_e::startup:
+				return "startup";
+			case state_e::compiling:
+				return "compiling";
+			case state_e::staging:
+				return "staging";
+			case state_e::opening_ide:
+				return "opening_ide";
+			case state_e::attaching_debugger:
+				return "attaching_debugger";
+			case state_e::detaching_debugger:
+				return "detaching_debugger";
+			}
+
+			return "unknown";
+		}
+
 	private:
 		enum class state_e : u8
 		{

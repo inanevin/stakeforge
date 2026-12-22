@@ -258,9 +258,28 @@ def package(manifest):
     agent_source = source_root / "assets/packaging/agent"
 
     if agent_source.is_dir():
+        agent_digest = hashlib.sha256()
+
         for path in sorted(agent_source.rglob("*")):
             if path.is_file():
-                desired[f"agent/{path.relative_to(agent_source).as_posix()}"] = path
+                rel = path.relative_to(agent_source).as_posix()
+                desired[f"agent/{rel}"] = path
+                agent_digest.update(rel.encode("utf-8"))
+                agent_digest.update(b"\0")
+                agent_digest.update(path.read_bytes())
+                agent_digest.update(b"\0")
+
+        desired["agent/content_hash.txt"] = (agent_digest.hexdigest() + "\n").encode("utf-8")
+
+    mcp_executable = settings.get("mcp_executable")
+
+    if mcp_executable:
+        mcp_path = Path(mcp_executable)
+
+        if not mcp_path.is_file():
+            raise FileNotFoundError(f"MCP executable is missing; build stakeforge_mcp first: {mcp_path}")
+
+        desired[f"tools/mcp/{mcp_path.name}"] = mcp_path
 
     desired["build_info.txt"] = info.serialize().encode("utf-8")
     desired["cmake/StakeforgeConfig.cmake"] = sdk_config(settings, definitions, options, flags)

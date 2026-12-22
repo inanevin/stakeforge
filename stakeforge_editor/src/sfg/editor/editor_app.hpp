@@ -29,6 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_renderer.hpp"
 #include "editor/editor_work_controller.hpp"
 #include "editor/editor_world_controller.hpp"
+#include "editor/mcp/editor_mcp_server.hpp"
 #include "editor/ui/editor_modal_progress_bar.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
 #include "editor/ui/notification/editor_notification_widget.hpp"
@@ -124,6 +125,11 @@ namespace sfg
 			return _command_system;
 		}
 
+		inline editor_mcp_server_t& get_mcp_server()
+		{
+			return _mcp_server;
+		}
+
 	private:
 		bool init_normal_mode();
 		void uninit_normal_mode();
@@ -138,6 +144,7 @@ namespace sfg
 		editor_command_system_t		   _command_system;
 		editor_world_controller_t	   _world_controller;
 		editor_work_controller_t	   _work_controller;
+		editor_mcp_server_t			   _mcp_server;
 		editor_file_watch_controller_t _file_watch_controller;
 		editor_resource_preloader_t	   _resource_preload;
 		editor_payload_controller_t	   _payload_controller;

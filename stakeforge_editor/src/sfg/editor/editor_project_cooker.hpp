@@ -65,6 +65,30 @@ namespace sfg
 		void request_cook();
 		void cook_project(const editor_project_cook_options_t& options);
 
+		// -----------------------------------------------------------------------------
+		// accessors
+		// -----------------------------------------------------------------------------
+
+		inline bool is_idle() const
+		{
+			return _cook_state == cook_state_e::idle;
+		}
+
+		inline const string_t& get_last_failure_reason() const
+		{
+			return _cook_failure_reason;
+		}
+
+		inline const string_t& get_last_target_path() const
+		{
+			return _target_path;
+		}
+
+		inline void set_suppress_error_modal(bool suppress)
+		{
+			_suppress_error_modal = suppress;
+		}
+
 	private:
 		enum class cook_state_e : u8
 		{
@@ -88,5 +112,6 @@ namespace sfg
 		editor_modal_progress_bar_t*				 _progress_modal	   = nullptr;
 		pool_handle_t<u32, editor_work_handle_tag_t> _work_handle		   = {};
 		cook_state_e								 _cook_state		   = cook_state_e::idle;
+		bool										 _suppress_error_modal = false;
 	};
 }

@@ -661,7 +661,7 @@ namespace sfg
 		_cook_state = cook_state_e::idle;
 		modal.close_modal();
 
-		if (!succeeded)
+		if (!succeeded && !_suppress_error_modal)
 		{
 			const editor_modal_button_desc_t buttons[] = {
 				{.text = "Close"},

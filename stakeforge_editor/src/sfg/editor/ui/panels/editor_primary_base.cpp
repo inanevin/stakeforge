@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/editor_action_menu_common.hpp"
 #include "editor/ui/editor_entity_create_menu.hpp"
 #include "editor/ui/editor_modal_controller.hpp"
+#include "editor/ui/editor_tooltip_controller.hpp"
 #include "editor/commands/editor_commands_world_view.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
@@ -42,7 +43,10 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/platform/common_window.hpp>
 #include <sfg/core/platform/process.hpp>
+#include <sfg/core/platform/time.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
+
+#include <cstdio>
 
 #ifndef SFG_MAJOR
 #define SFG_MAJOR 0
@@ -204,15 +208,6 @@ namespace sfg
 			{.text = "Debug", .rows = DEBUG_ROWS, .row_count = static_cast<u16>(sizeof(DEBUG_ROWS) / sizeof(DEBUG_ROWS[0]))},
 			{.text = "Help", .rows = HELP_ROWS, .row_count = static_cast<u16>(sizeof(HELP_ROWS) / sizeof(HELP_ROWS[0]))},
 		};
-
-		void on_bottom_section_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
-		{
-			const editor_theme_t& theme	  = editor_theme_t::get();
-			const bool			  playing = editor_world_controller_t::get().get_play_session().is_playing();
-			const vec4f_t		  color	  = playing ? theme.color_accent2_dark : theme.color_frame_light;
-
-			ui.get_paint().set_rect(id, {.fill_color_a = color, .fill_color_b = color});
-		}
 
 		void draw_top_row_strikes(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
 		{
@@ -642,12 +637,73 @@ namespace sfg
 			in.size_mode_x		= ui::axis_mode_e::parent_relative;
 			in.size_mode_y		= ui::axis_mode_e::fixed;
 			in.size_value		= {1.0f, item_height};
+			in.flow				= ui::flow_e::row;
+			in.child_margins	= {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
 
 			ui::vg_rect_paint_t rect = {};
 			rect.fill_color_a		 = theme.color_frame_light;
 			rect.fill_color_b		 = theme.color_frame_light;
 			paint.set_rect(bottom_section, rect);
 			ui.set_pre_layout_tick(bottom_section, on_bottom_section_tick, this);
+
+			ui::widget_id_t bottom_spacer = ui.allocate_widget();
+			ui.set_widget_debug_name(bottom_spacer, "bottom_spacer");
+			tree.attach(bottom_section, bottom_spacer);
+
+			ui::layout_in_t& spacer_in = tree.in(bottom_spacer);
+			spacer_in.size_mode_x	   = ui::axis_mode_e::fill;
+			spacer_in.size_mode_y	   = ui::axis_mode_e::parent_relative;
+			spacer_in.size_value	   = {1.0f, 1.0f};
+
+			_mcp_button = ui.allocate_widget();
+			ui.set_widget_debug_name(_mcp_button, "bottom_mcp_status");
+			tree.attach(bottom_section, _mcp_button);
+
+			ui::layout_in_t& mcp_in = tree.in(_mcp_button);
+			mcp_in.size_mode_x		= ui::axis_mode_e::sum_children;
+			mcp_in.size_mode_y		= ui::axis_mode_e::parent_relative;
+			mcp_in.size_value		= {0.0f, 1.0f};
+			mcp_in.flow				= ui::flow_e::row;
+			mcp_in.child_spacing	= 5.0f;
+			mcp_in.child_margins	= {0.0f, 6.0f, 0.0f, 6.0f};
+
+			ui::vg_rect_paint_t mcp_bg = {};
+			mcp_bg.fill_color_a		   = vec4f_t::zero;
+			mcp_bg.fill_color_b		   = vec4f_t::zero;
+			mcp_bg.rounding			   = theme.item_rounding;
+			paint.set_rect(_mcp_button, mcp_bg);
+
+			ui::listener_bundle_t mcp_listener = {};
+			mcp_listener.user_data			   = this;
+			mcp_listener.on_click			   = on_mcp_button_click;
+			mcp_listener.on_hover_enter		   = on_mcp_button_hover_enter;
+			mcp_listener.on_hover_exit		   = on_mcp_button_hover_exit;
+			ui.get_input().set_listener(_mcp_button, mcp_listener);
+
+			_mcp_dot = ui.allocate_widget();
+			ui.set_widget_debug_name(_mcp_dot, "bottom_mcp_dot");
+			tree.attach(_mcp_button, _mcp_dot);
+
+			ui::layout_in_t& dot_in = tree.in(_mcp_dot);
+			dot_in.pos_mode_y		= ui::pos_mode_e::relative_in_parent;
+			dot_in.pos_value.y		= 0.5f;
+			dot_in.anchor_y			= ui::anchor_e::center;
+			dot_in.size_mode_x		= ui::axis_mode_e::fixed;
+			dot_in.size_mode_y		= ui::axis_mode_e::fixed;
+			dot_in.size_value		= {7.0f, 7.0f};
+
+			_mcp_label = ui.allocate_widget();
+			ui.set_widget_debug_name(_mcp_label, "bottom_mcp_label");
+			tree.attach(_mcp_button, _mcp_label);
+
+			ui::layout_in_t& label_in = tree.in(_mcp_label);
+			label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+			label_in.pos_value.y	  = 0.5f;
+			label_in.anchor_y		  = ui::anchor_e::center;
+
+			_mcp_hovered			= false;
+			_mcp_displayed_requests = UINT64_MAX;
+			update_mcp_status_indicator(true);
 		}
 	}
 
@@ -655,6 +711,12 @@ namespace sfg
 	{
 		_about.close();
 		close_project_switcher();
+
+		if (_ui != nullptr && _mcp_button != NULL_WIDGET)
+		{
+			if (editor_tooltip_controller_t* tooltips = editor_tooltip_controller_t::find(*_ui))
+				tooltips->clear_tooltip(_mcp_button);
+		}
 
 		_dock_widget.uninit();
 		_main_toolbar.uninit();
@@ -675,6 +737,136 @@ namespace sfg
 		_top_mid_file		= NULL_WIDGET;
 		_top_mid_util		= NULL_WIDGET;
 		_label_wrap			= NULL_WIDGET;
+		_mcp_button			= NULL_WIDGET;
+		_mcp_dot			= NULL_WIDGET;
+		_mcp_label			= NULL_WIDGET;
+		_mcp_tooltip_text.resize(0);
+		_mcp_displayed_requests = UINT64_MAX;
+		_mcp_hovered			= false;
+		_mcp_displayed_on		= false;
+		_mcp_displayed_active	= false;
+	}
+
+	void editor_primary_base_t::on_bottom_section_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
+	{
+		(void)dt_seconds;
+		const editor_theme_t& theme	  = editor_theme_t::get();
+		const bool			  playing = editor_world_controller_t::get().get_play_session().is_playing();
+		const vec4f_t		  color	  = playing ? theme.color_accent2_dark : theme.color_frame_light;
+
+		ui.get_paint().set_rect(id, {.fill_color_a = color, .fill_color_b = color});
+
+		if (user_data != nullptr)
+			static_cast<editor_primary_base_t*>(user_data)->update_mcp_status_indicator(false);
+	}
+
+	void editor_primary_base_t::on_mcp_button_click(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, ui::mouse_button_e btn, void* user_data)
+	{
+		if (btn != ui::mouse_button_e::left || user_data == nullptr)
+			return;
+
+		editor_mcp_server_t& mcp = editor_app_t::get().get_mcp_server();
+
+		if (mcp.is_running())
+			mcp.uninit();
+		else
+			mcp.init();
+
+		static_cast<editor_primary_base_t*>(user_data)->update_mcp_status_indicator(true);
+	}
+
+	void editor_primary_base_t::on_mcp_button_hover_enter(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, const vec2f_t&, void* user_data)
+	{
+		if (user_data == nullptr)
+			return;
+
+		editor_primary_base_t& primary = *static_cast<editor_primary_base_t*>(user_data);
+		primary._mcp_hovered		   = true;
+
+		const editor_theme_t& theme = editor_theme_t::get();
+		ui::vg_rect_paint_t	  bg	= {};
+		bg.fill_color_a				= theme.color_panel_light;
+		bg.fill_color_b				= theme.color_panel_light;
+		bg.rounding					= theme.item_rounding;
+		primary._ui->get_paint().set_rect(primary._mcp_button, bg);
+	}
+
+	void editor_primary_base_t::on_mcp_button_hover_exit(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, const vec2f_t&, void* user_data)
+	{
+		if (user_data == nullptr)
+			return;
+
+		editor_primary_base_t& primary = *static_cast<editor_primary_base_t*>(user_data);
+		primary._mcp_hovered		   = false;
+
+		ui::vg_rect_paint_t bg = {};
+		bg.fill_color_a		   = vec4f_t::zero;
+		bg.fill_color_b		   = vec4f_t::zero;
+		bg.rounding			   = editor_theme_t::get().item_rounding;
+		primary._ui->get_paint().set_rect(primary._mcp_button, bg);
+	}
+
+	void editor_primary_base_t::update_mcp_status_indicator(bool force)
+	{
+		if (_ui == nullptr || _mcp_dot == NULL_WIDGET || _mcp_label == NULL_WIDGET)
+			return;
+
+		const editor_mcp_server_t& mcp			= editor_app_t::get().get_mcp_server();
+		const bool				   running		= mcp.is_running();
+		const u64				   requests		= mcp.get_request_count();
+		const i64				   last_req_us	= mcp.get_last_request_us();
+		const i64				   now_us		= time_t::get_cpu_microseconds();
+		const bool				   active_pulse = running && last_req_us > 0 && (now_us - last_req_us) < 1500000ll;
+
+		if (!force && running == _mcp_displayed_on && active_pulse == _mcp_displayed_active && requests == _mcp_displayed_requests)
+			return;
+
+		_mcp_displayed_on		= running;
+		_mcp_displayed_active	= active_pulse;
+		_mcp_displayed_requests = requests;
+
+		const editor_theme_t& theme		= editor_theme_t::get();
+		ui::paint_layer_t&	  paint		= _ui->get_paint();
+		const vec4f_t		  dot_color = !running ? theme.color_text2 : (active_pulse ? theme.color_accent1 : theme.color_accent_green);
+
+		ui::vg_rect_paint_t dot_rect = {};
+		dot_rect.fill_color_a		 = dot_color;
+		dot_rect.fill_color_b		 = dot_color;
+		dot_rect.rounding			 = 3.5f;
+		paint.set_rect(_mcp_dot, dot_rect);
+
+		char label_buf[64] = {};
+
+		if (!running)
+			std::snprintf(label_buf, sizeof(label_buf), "MCP: OFF");
+		else if (requests > 0)
+			std::snprintf(label_buf, sizeof(label_buf), "MCP: ON (%llu)", static_cast<unsigned long long>(requests));
+		else
+			std::snprintf(label_buf, sizeof(label_buf), "MCP: ON");
+
+		_ui->set_widget_text(_mcp_label, label_buf);
+		paint.set_text(_mcp_label,
+					   _ui->widget_text(_mcp_label),
+					   _ui->widget_text_len(_mcp_label),
+					   {
+						   .font		= theme.font_default_mono,
+						   .color		= running ? theme.color_text0 : theme.color_text2,
+						   .point_size	= theme.text_small_px_size,
+						   .spacing		= 0,
+						   .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
+					   });
+
+		if (running)
+		{
+			char tip_buf[384] = {};
+			std::snprintf(tip_buf, sizeof(tip_buf), "MCP Server: Listening\nPipe: %s\nRequests: %llu\nClick to stop", mcp.get_pipe_name().c_str(), static_cast<unsigned long long>(requests));
+			_mcp_tooltip_text = tip_buf;
+		}
+		else
+			_mcp_tooltip_text = "MCP Server: Stopped\nClick to start";
+
+		if (editor_tooltip_controller_t* tooltips = editor_tooltip_controller_t::find(*_ui))
+			tooltips->set_tooltip(_mcp_button, {.text = _mcp_tooltip_text.c_str(), .delay = 0.2f, .max_width = 340.0f});
 	}
 
 	void editor_primary_base_t::show_about()

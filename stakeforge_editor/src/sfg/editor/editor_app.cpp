@@ -331,12 +331,14 @@ namespace sfg
 		surfaces.tick_surfaces(0.016f);
 
 		editor_project_cooker_t::get().init();
+		_mcp_server.init();
 
 		return true;
 	}
 
 	void editor_app_t::uninit_normal_mode()
 	{
+		_mcp_server.uninit();
 		editor_plugin_manager_t::get().begin_shutdown();
 		_file_watch_controller.uninit();
 
@@ -642,6 +644,7 @@ namespace sfg
 				const project_settings_t& settings = engine_runtime_t::get().get_project_settings();
 
 				_world_controller.tick(settings.world_tick_rate, settings.world_physics_rate, settings.max_sim_steps);
+				_mcp_server.tick();
 				editor_plugin_manager_t::get().tick();
 			}
 

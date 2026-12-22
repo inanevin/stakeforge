@@ -124,6 +124,11 @@ namespace sfg
 			return _main_world_name.c_str();
 		}
 
+		inline sid_t get_main_world_asset_guid() const
+		{
+			return _main_world_asset_guid;
+		}
+
 		inline bool is_world_valid(editor_world_handle_t handle) const
 		{
 			return _worlds.is_valid(handle);

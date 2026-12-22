@@ -37,6 +37,7 @@
     ],
     "core_import_library": "$<TARGET_LINKER_FILE:stakeforge_core>",
     "editor_import_library": "$<TARGET_LINKER_FILE:stakeforge_editor>",
+    "mcp_executable": "$<TARGET_FILE:stakeforge_mcp>",
     "dependency_libraries": [
         "$<TARGET_FILE:Jolt>", "$<TARGET_FILE:lz4>", "$<TARGET_FILE:freetype>",
         "@CMAKE_SOURCE_DIR@/stakeforge_core/deps/dxc/Win64/$<IF:$<CONFIG:Debug>,Debug,Release>/dxcompiler.lib",
