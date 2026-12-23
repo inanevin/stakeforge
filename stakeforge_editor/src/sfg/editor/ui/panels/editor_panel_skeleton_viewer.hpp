@@ -237,7 +237,6 @@ namespace sfg
 		resource_handle_t					  _slot_preview_mesh	   = NULL_RESOURCE_HANDLE;
 		sid_t								  _skeleton_guid		   = 0;
 		entity_id_t							  _display_entity		   = NULL_ENTITY_ID;
-		entity_id_t							  _environment_entity	   = NULL_ENTITY_ID;
 		u32									  _root_joint_index		   = UINT32_MAX;
 		u32									  _rename_slot_index	   = UINT32_MAX;
 		u32									  _selected_slot_index	   = UINT32_MAX;

@@ -36,7 +36,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
-#include "editor/world/editor_world_util.hpp"
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/frame_vector.hpp>
@@ -392,7 +391,7 @@ namespace sfg
 			.end	   = on_preview_drag_end,
 			.user_data = this,
 		});
-		editor_world_util_t::install_default_scene_dark(world, 5.0f);
+		editor_world.set_preview_environment(editor_world_preview_environment_e::dark);
 		_world_view.set_edit_world(_world);
 
 		const entity_id_t	  floor	   = world.create_entity("ragdoll_collision_floor");

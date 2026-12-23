@@ -33,7 +33,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
-#include "editor/world/editor_world_util.hpp"
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/frame_vector.hpp>
@@ -710,7 +709,7 @@ namespace sfg
 		editor_world_t* const editor_world = controller.get_editor_world(_world);
 		world_t&			  world		   = editor_world->get_world();
 
-		_environment_entity = editor_world_util_t::install_default_scene_dark(world);
+		editor_world->set_preview_environment(editor_world_preview_environment_e::dark);
 
 		_world_view.set_edit_world(_world);
 
@@ -741,9 +740,8 @@ namespace sfg
 
 		editor_world_controller_t::get().destroy_world(_world);
 
-		_world				= {};
-		_display_entity		= NULL_ENTITY_ID;
-		_environment_entity = NULL_ENTITY_ID;
+		_world			= {};
+		_display_entity = NULL_ENTITY_ID;
 	}
 
 	void editor_panel_animation_t::create_display_entity()
@@ -783,11 +781,7 @@ namespace sfg
 
 		const f32 spotlight_y = _preview_skeleton.joints.empty() ? 5.0f : _preview_skeleton.local_bounds.bounds_max.y * 2.0f;
 
-		world.set_entity_pos_local(_environment_entity, {0.0f, spotlight_y, 0.0f});
-
-		component_light_t& spotlight = world.get_component_table(type_id_t<component_light_t>::value).get_as<component_light_t>(_environment_entity);
-
-		spotlight.range = math::max(10.0f, spotlight_y * 2.0f);
+		editor_world_controller_t::get().get_editor_world(_world)->set_preview_spotlight_height(spotlight_y);
 	}
 
 	void editor_panel_animation_t::clear_display_entity()

@@ -428,6 +428,8 @@ namespace sfg
 
 		if (const mesh_internals_t* internals = resource_manager_t::get().find_internals<mesh_internals_t>(_preview_mesh))
 			editor_world_controller_t::get().get_editor_world(_world)->fit_camera_to_bounds(internals->local_bounds);
+		else if (!_skeleton.joints.empty())
+			editor_world_controller_t::get().get_editor_world(_world)->fit_camera_to_bounds(_skeleton.local_bounds);
 
 		refresh_info();
 		refresh_joint_hierarchy();
@@ -518,6 +520,7 @@ namespace sfg
 			.user_data	 = this,
 			.allow_scale = true,
 		});
+		editor_world->set_preview_environment(editor_world_preview_environment_e::dark);
 		_world_view.set_edit_world(_world);
 	}
 	void editor_panel_skeleton_viewer_t::update_preview_environment()
@@ -525,20 +528,9 @@ namespace sfg
 		if (_world.is_null())
 			return;
 
-		world_t&  world		  = editor_world_controller_t::get().get_editor_world(_world)->get_world();
 		const f32 spotlight_y = _skeleton.joints.empty() ? 5.0f : _skeleton.local_bounds.bounds_max.y * 2.0f;
 
-		if (_environment_entity == NULL_ENTITY_ID)
-		{
-			_environment_entity = editor_world_util_t::install_default_scene_dark(world, spotlight_y);
-			return;
-		}
-
-		world.set_entity_pos_local(_environment_entity, {0.0f, spotlight_y, 0.0f});
-
-		component_light_t& light = world.get_component_table(type_id_t<component_light_t>::value).get_as<component_light_t>(_environment_entity);
-
-		light.range = math::max(10.0f, spotlight_y * 2.0f);
+		editor_world_controller_t::get().get_editor_world(_world)->set_preview_spotlight_height(spotlight_y);
 	}
 
 	void editor_panel_skeleton_viewer_t::destroy_preview_world()
@@ -548,9 +540,8 @@ namespace sfg
 
 		editor_world_controller_t::get().destroy_world(_world);
 
-		_world				= {};
-		_display_entity		= NULL_ENTITY_ID;
-		_environment_entity = NULL_ENTITY_ID;
+		_world			= {};
+		_display_entity = NULL_ENTITY_ID;
 		_slot_previews.resize(0);
 	}
 

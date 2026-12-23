@@ -37,7 +37,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
-#include "editor/world/editor_world_util.hpp"
 
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/data/istream.hpp>
@@ -372,9 +371,8 @@ namespace sfg
 		if (_preview_library != NULL_RESOURCE_HANDLE)
 			resource_manager_t::get().unload_resource(_preview_library);
 
-		_preview_library	= NULL_RESOURCE_HANDLE;
-		_preview_skeleton	= NULL_RESOURCE_HANDLE;
-		_environment_entity = NULL_ENTITY_ID;
+		_preview_library  = NULL_RESOURCE_HANDLE;
+		_preview_skeleton = NULL_RESOURCE_HANDLE;
 
 		_world				   = {};
 		_library			   = {};
@@ -493,7 +491,7 @@ namespace sfg
 
 		editor_world_t& editor_world = *controller.get_editor_world(_world);
 
-		_environment_entity = editor_world_util_t::install_default_scene_dark(editor_world.get_world(), 5.0f);
+		editor_world.set_preview_environment(editor_world_preview_environment_e::dark);
 		_world_view.set_edit_world(_world);
 	}
 
@@ -604,8 +602,7 @@ namespace sfg
 		{
 			const f32 spotlight_y = skeleton.local_bounds.bounds_max.y * 2.0f;
 
-			world.set_entity_pos_local(_environment_entity, {0.0f, spotlight_y, 0.0f});
-			world.get_component_table<component_light_t>().get_as<component_light_t>(_environment_entity).range = math::max(10.0f, spotlight_y * 2.0f);
+			editor_world.set_preview_spotlight_height(spotlight_y);
 			editor_world.fit_camera_to_bounds(skeleton.local_bounds);
 			_preview_skeleton = _library.skeleton;
 		}

@@ -142,6 +142,9 @@ namespace sfg
 		void reset_camera_input();
 		void tick_camera(f32 dt_seconds);
 		void fit_camera_to_bounds(const aabb_t& bounds, bool immediate = true);
+		void reset_camera(bool immediate = false);
+		void set_preview_environment(editor_world_preview_environment_e environment);
+		void set_preview_spotlight_height(f32 spotlight_y);
 		void align_camera_to_selection();
 		void request_camera_axis(editor_world_camera_axis_e axis)
 		{
@@ -256,6 +259,11 @@ namespace sfg
 			return _camera_type;
 		}
 
+		inline editor_world_preview_environment_e get_preview_environment() const
+		{
+			return _preview_environment;
+		}
+
 		inline const quat_t& get_view_rotation() const
 		{
 			return _view_rotation;
@@ -332,29 +340,36 @@ namespace sfg
 		editor_world_entity_gizmo_t _entity_gizmo	 = {};
 		editor_gizmo_callbacks_t	_gizmo_callbacks = {};
 
-		editor_world_gizmo_t			 _gizmo										  = {};
-		editor_world_component_handles_t _component_handles							  = {};
-		editor_blockout_controller_t	 _blockout_controller						  = {};
-		editor_blockout_tool_t			 _blockout_tool								  = {};
-		editor_world_edit_context_t		 _edit_context								  = {};
-		editor_world_input_controller_t	 _input_controller							  = {};
-		world_t							 _world										  = {};
-		pending_asset_drop_t			 _pending_asset_drop						  = {};
-		editor_world_surface_hit_t		 _last_surface_hit							  = {};
-		atomic_t<u64>					 _pick_result								  = {};
-		atomic_t<u32>					 _box_pick_result_id						  = {};
-		atomic_t<u32>					 _surface_result_id							  = {};
-		editor_world_pick_request_t		 _pending_pick_request						  = {};
-		editor_world_surface_request_t	 _pending_surface_request					  = {};
-		u32								 _last_render_pick_request_id				  = 0;
-		u32								 _next_pick_request_id						  = 0;
-		u32								 _last_render_surface_request_id			  = 0;
-		u32								 _next_surface_request_id					  = 0;
-		u32								 _last_consumed_surface_result_id			  = 0;
-		quat_t							 _view_rotation								  = quat_t::identity;
-		vec2u16_t						 _render_resolution							  = vec2u16_t::zero;
-		bool							 _object_id_readback_valid[BACK_BUFFER_COUNT] = {};
-		bool							 _custom_gizmo								  = false;
-		bool							 _surface_probe_is_material					  = false;
+		editor_world_gizmo_t			   _gizmo										= {};
+		editor_world_component_handles_t   _component_handles							= {};
+		editor_blockout_controller_t	   _blockout_controller							= {};
+		editor_blockout_tool_t			   _blockout_tool								= {};
+		editor_world_edit_context_t		   _edit_context								= {};
+		editor_world_input_controller_t	   _input_controller							= {};
+		world_t							   _world										= {};
+		pending_asset_drop_t			   _pending_asset_drop							= {};
+		editor_world_surface_hit_t		   _last_surface_hit							= {};
+		atomic_t<u64>					   _pick_result									= {};
+		atomic_t<u32>					   _box_pick_result_id							= {};
+		atomic_t<u32>					   _surface_result_id							= {};
+		editor_world_pick_request_t		   _pending_pick_request						= {};
+		editor_world_surface_request_t	   _pending_surface_request						= {};
+		u32								   _last_render_pick_request_id					= 0;
+		u32								   _next_pick_request_id						= 0;
+		u32								   _last_render_surface_request_id				= 0;
+		u32								   _next_surface_request_id						= 0;
+		u32								   _last_consumed_surface_result_id				= 0;
+		vec3f_t							   _last_fit_bounds_min							= vec3f_t::zero;
+		vec3f_t							   _last_fit_bounds_max							= vec3f_t::zero;
+		quat_t							   _view_rotation								= quat_t::identity;
+		f32								   _preview_spotlight_y							= 5.0f;
+		entity_id_t						   _preview_environment_entity					= NULL_ENTITY_ID;
+		entity_id_t						   _preview_ground_entity						= NULL_ENTITY_ID;
+		vec2u16_t						   _render_resolution							= vec2u16_t::zero;
+		editor_world_preview_environment_e _preview_environment							= editor_world_preview_environment_e::dark;
+		bool							   _object_id_readback_valid[BACK_BUFFER_COUNT] = {};
+		bool							   _custom_gizmo								= false;
+		bool							   _surface_probe_is_material					= false;
+		bool							   _has_last_fit_bounds							= false;
 	};
 }

@@ -99,7 +99,6 @@ namespace sfg
 		editor_world_handle_t							_world				   = {};
 		sid_t											_preview_guid		   = NULL_SID;
 		vec3f_t											_display_offset		   = vec3f_t::zero;
-		entity_id_t										_environment_entity	   = NULL_ENTITY_ID;
 		ui::widget_id_t									_root				   = NULL_WIDGET;
 		ui::widget_id_t									_preview_pane		   = NULL_WIDGET;
 		ui::widget_id_t									_vertex_count_value	   = NULL_WIDGET;

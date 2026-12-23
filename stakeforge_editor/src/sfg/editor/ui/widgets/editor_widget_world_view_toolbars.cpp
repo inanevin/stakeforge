@@ -41,6 +41,14 @@ namespace sfg
 	{
 		constexpr f32 WORLD_VIEW_RAIL_BUTTON_SPACING = 4.0f;
 
+		const editor_dropdown_item_t WORLD_VIEW_AMBIENT_ITEMS[] = {
+			{.text = "Dark", .value = static_cast<u64>(editor_world_preview_environment_e::dark)},
+			{.text = "Dark Ambient", .value = static_cast<u64>(editor_world_preview_environment_e::dark_ambient)},
+			{.text = "Light", .value = static_cast<u64>(editor_world_preview_environment_e::light)},
+			{.text = "Dusk", .value = static_cast<u64>(editor_world_preview_environment_e::dusk)},
+			{.text = "Unlit", .value = static_cast<u64>(editor_world_preview_environment_e::unlit)},
+		};
+
 		const editor_dropdown_item_t WORLD_VIEW_DEBUG_VIEW_ITEMS[] = {
 			{.text = "None", .value = static_cast<u64>(environment_debug_view_e::none)},
 			{.text = "GI Diffuse", .value = static_cast<u64>(environment_debug_view_e::gi_diffuse)},
@@ -237,6 +245,22 @@ namespace sfg
 			_shading_buttons[i].init(ui, _left_group, mode_config);
 		}
 
+		const editor_dropdown_config_t ambient_config = {
+			.items				  = WORLD_VIEW_AMBIENT_ITEMS,
+			.title				  = "Ambient",
+			.selected			  = on_ambient_selected,
+			.pressed			  = on_ambient_pressed,
+			.build_title		  = on_ambient_build_title,
+			.user_data			  = this,
+			.title_user_data	  = this,
+			.item_count			  = static_cast<u16>(std::size(WORLD_VIEW_AMBIENT_ITEMS)),
+			.width				  = editor_dropdown_width_e::sum_children,
+			.pos_y				  = editor_dropdown_pos_y_e::center,
+			.title_from_selection = true,
+		};
+
+		_ambient_dropdown.init(ui, _left_group, ambient_config);
+
 		toggle_config.icon		   = ICON_MESH;
 		toggle_config.toggled_icon = ICON_MESH;
 		toggle_config.tooltip	   = "Wireframe";
@@ -289,6 +313,14 @@ namespace sfg
 		toggle_config.toggled	   = false;
 		toggle_config.on_clicked   = on_game_view_toggled;
 		_game_view_button.init(ui, _left_group, toggle_config);
+
+		editor_icon_button_config_t reset_camera_config = {};
+		reset_camera_config.style						= editor_icon_button_style_e::rail;
+		reset_camera_config.icon						= ICON_RESET;
+		reset_camera_config.tooltip						= "Reset Camera";
+		reset_camera_config.on_clicked					= on_reset_camera_pressed;
+		reset_camera_config.user_data					= this;
+		_reset_camera_button.init(ui, _left_group, reset_camera_config);
 
 		_ragdoll_sim_divider = editor_dividers_t::add_rail_divider(ui, _left_group, "world_view_toolbar_ragdoll_sim_divider");
 
@@ -383,12 +415,14 @@ namespace sfg
 		_ragdoll_mesh_button.uninit();
 		_ragdoll_reset_button.uninit();
 		_ragdoll_simulate_button.uninit();
+		_reset_camera_button.uninit();
 		_game_view_button.uninit();
 		_physics_debug_button.uninit();
 		_bounding_boxes_button.uninit();
 		_grid_button.uninit();
 		_debug_view_dropdown.uninit();
 		_wireframe_button.uninit();
+		_ambient_dropdown.uninit();
 		_blockout_button.uninit();
 		_transform_tools_button.uninit();
 		_snapping_button.uninit();
@@ -407,22 +441,23 @@ namespace sfg
 
 		_ui->deallocate_widget(_root);
 
-		_ui					   = nullptr;
-		_edit_world			   = {};
-		_ragdoll_callbacks	   = {};
-		_on_sequencer_toggled  = nullptr;
-		_sequencer_user_data   = nullptr;
-		_root				   = NULL_WIDGET;
-		_bar				   = NULL_WIDGET;
-		_left_group			   = NULL_WIDGET;
-		_right_group		   = NULL_WIDGET;
-		_transform_divider	   = NULL_WIDGET;
-		_controls_divider	   = NULL_WIDGET;
-		_shading_divider	   = NULL_WIDGET;
-		_ragdoll_sim_divider   = NULL_WIDGET;
-		_ragdoll_debug_divider = NULL_WIDGET;
-		_bottom_divider		   = NULL_WIDGET;
-		_edit_type			   = editor_world_edit_type_e::full_control;
+		_ui						  = nullptr;
+		_edit_world				  = {};
+		_ragdoll_callbacks		  = {};
+		_on_sequencer_toggled	  = nullptr;
+		_sequencer_user_data	  = nullptr;
+		_root					  = NULL_WIDGET;
+		_bar					  = NULL_WIDGET;
+		_left_group				  = NULL_WIDGET;
+		_right_group			  = NULL_WIDGET;
+		_transform_divider		  = NULL_WIDGET;
+		_controls_divider		  = NULL_WIDGET;
+		_shading_divider		  = NULL_WIDGET;
+		_ragdoll_sim_divider	  = NULL_WIDGET;
+		_ragdoll_debug_divider	  = NULL_WIDGET;
+		_bottom_divider			  = NULL_WIDGET;
+		_edit_type				  = editor_world_edit_type_e::full_control;
+		_last_preview_environment = editor_world_preview_environment_e::dark;
 	}
 
 	void editor_widget_world_view_toolbars_t::set_edit_world(editor_world_handle_t world, editor_world_edit_type_e edit_type)
@@ -431,6 +466,7 @@ namespace sfg
 		_edit_type	= edit_type;
 
 		const bool			  full_control	 = _edit_type == editor_world_edit_type_e::full_control;
+		const bool			  preview_viewer = !full_control && _edit_type != editor_world_edit_type_e::view_only;
 		const bool			  ragdoll_editor = _edit_type == editor_world_edit_type_e::ragdoll_editor;
 		const editor_world_t* editor_world	 = _edit_world.is_null() ? nullptr : editor_world_controller_t::get().get_editor_world(_edit_world);
 		const bool			  gizmo_control	 = editor_world != nullptr && editor_world->is_gizmo_editing_supported();
@@ -448,10 +484,14 @@ namespace sfg
 		tree.set_visible(_transform_tools_button.get_root(), gizmo_control && full_control);
 		tree.set_visible(_blockout_button.get_root(), gizmo_control && full_control);
 		tree.set_visible(_controls_divider, gizmo_control);
+		tree.set_visible(_shading_buttons[0].get_root(), full_control);
+		tree.set_visible(_shading_buttons[1].get_root(), full_control);
+		tree.set_visible(_ambient_dropdown.get_root(), preview_viewer);
 		tree.set_visible(_wireframe_button.get_root(), _edit_type != editor_world_edit_type_e::view_only);
 		tree.set_visible(_debug_view_dropdown.get_root(), _edit_type != editor_world_edit_type_e::view_only);
 		tree.set_visible(_physics_debug_button.get_root(), full_control);
 		tree.set_visible(_game_view_button.get_root(), _edit_type != editor_world_edit_type_e::view_only);
+		tree.set_visible(_reset_camera_button.get_root(), preview_viewer);
 		tree.set_visible(_ragdoll_sim_divider, ragdoll_editor);
 		tree.set_visible(_ragdoll_simulate_button.get_root(), ragdoll_editor);
 		tree.set_visible(_ragdoll_reset_button.get_root(), ragdoll_editor);
@@ -577,6 +617,8 @@ namespace sfg
 		_bounding_boxes_button.set_toggled(context.is_bounding_boxes_enabled());
 		_game_view_button.set_toggled(context.is_game_view_enabled());
 		_wireframe_button.set_toggled(editor_world->get_world().is_wireframe());
+		_last_preview_environment = editor_world->get_preview_environment();
+		_ambient_dropdown.refresh_title();
 		_debug_view_dropdown.refresh_title();
 
 		for (size_t i = 0; i < 3; ++i)
@@ -640,6 +682,38 @@ namespace sfg
 		data.toolbar->refresh();
 	}
 
+	u16 editor_widget_world_view_toolbars_t::on_ambient_selected(void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		if (toolbar._edit_world.is_null())
+			return static_cast<u16>(editor_world_preview_environment_e::dark);
+
+		return static_cast<u16>(editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->get_preview_environment());
+	}
+
+	void editor_widget_world_view_toolbars_t::on_ambient_pressed(u16 value, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		if (toolbar._edit_world.is_null())
+			return;
+
+		editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->set_preview_environment(static_cast<editor_world_preview_environment_e>(value));
+		toolbar.refresh();
+	}
+
+	const char* editor_widget_world_view_toolbars_t::on_ambient_build_title(u64 value, void* user_data)
+	{
+		for (const editor_dropdown_item_t& item : WORLD_VIEW_AMBIENT_ITEMS)
+		{
+			if (item.value == value)
+				return item.text;
+		}
+
+		return "Ambient";
+	}
+
 	void editor_widget_world_view_toolbars_t::on_wireframe_toggled(bool toggled, void* user_data)
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
@@ -691,6 +765,16 @@ namespace sfg
 		editor_world.get_edit_context().set_game_view_enabled(toggled);
 	}
 
+	void editor_widget_world_view_toolbars_t::on_reset_camera_pressed(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+
+		if (toolbar._edit_world.is_null())
+			return;
+
+		editor_world_controller_t::get().get_editor_world(toolbar._edit_world)->reset_camera();
+	}
+
 	void editor_widget_world_view_toolbars_t::on_shading_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
@@ -701,7 +785,8 @@ namespace sfg
 		editor_world_t* const			   editor_world = editor_world_controller_t::get().get_editor_world(toolbar._edit_world);
 		const editor_world_edit_context_t& context		= editor_world->get_edit_context();
 		const editor_world_view_e		   view			= context.get_world_view();
-		bool							   needs_sync	= toolbar._game_view_button.is_toggled() != context.is_game_view_enabled() || toolbar._wireframe_button.is_toggled() != editor_world->get_world().is_wireframe();
+		bool							   needs_sync =
+			toolbar._game_view_button.is_toggled() != context.is_game_view_enabled() || toolbar._wireframe_button.is_toggled() != editor_world->get_world().is_wireframe() || toolbar._last_preview_environment != editor_world->get_preview_environment();
 
 		for (size_t i = 0; !needs_sync && i < std::size(toolbar._shading_buttons); ++i)
 			needs_sync = toolbar._shading_buttons[i].is_toggled() != (toolbar._shading_button_data[i].view == view);

@@ -324,96 +324,125 @@ namespace sfg
 		return environment;
 	}
 
-	entity_id_t editor_world_util_t::install_default_scene_dark(world_t& world, f32 spotlight_y)
+	void editor_world_util_t::apply_preview_environment(world_t& world, editor_preview_scene_t& scene, editor_world_preview_environment_e environment, f32 spotlight_y)
 	{
-		const entity_id_t environment = world.create_entity("environment");
+		if (scene.environment != NULL_ENTITY_ID && world.is_alive(scene.environment))
+			world.destroy_entity(scene.environment);
 
-		world.set_entity_pos_local(environment, {0.0f, spotlight_y, 0.0f});
-		world.set_entity_rot_local(environment, quat_t::from_euler(-90.0f, 0.0f, 0.0f));
+		if (scene.ground != NULL_ENTITY_ID && world.is_alive(scene.ground))
+			world.destroy_entity(scene.ground);
 
-		component_light_t& light = world.get_component_table(type_id_t<component_light_t>::value).add_or_get_as<component_light_t>(environment);
+		scene.environment = world.create_entity("environment");
+		scene.ground	  = world.create_entity("ground");
 
-		light.intensity	   = 25.0f;
-		light.range		   = math::max(10.0f, spotlight_y * 2.0f);
-		light.type		   = light_type_e::spot;
-		light.cast_shadows = 1;
+		component_environment_t& environment_component = world.get_component_table(type_id_t<component_environment_t>::value).add_or_get_as<component_environment_t>(scene.environment);
+		resource_handle_t		 ground_material	   = DEFAULT_GRID_DARK_MATERIAL_ASSET_GUID;
 
-		component_environment_t& environment_component = world.get_component_table(type_id_t<component_environment_t>::value).add_or_get_as<component_environment_t>(environment);
+		const auto apply_dark_fog = [&]() {
+			component_fog_t& fog = world.get_component_table(type_id_t<component_fog_t>::value).add_or_get_as<component_fog_t>(scene.environment);
 
-		environment_component.skybox_material = DEFAULT_GRADIENT_DARK_SKYBOX_MATERIAL_ASSET_GUID;
-		environment_component.ambient_color	  = {0.368139f, 0.368139f, 0.368139f, 1.0f};
-		environment_component.intensity		  = 1.0f;
-
-		component_fog_t& fog = world.get_component_table(type_id_t<component_fog_t>::value).add_or_get_as<component_fog_t>(environment);
-
-		fog = {
-			.color			= {0.015199f, 0.015199f, 0.015199f, 1.0f},
-			.intensity		= 5.0f,
-			.density		= 0.01f,
-			.start_distance = 15.0f,
-			.end_distance	= 100.0f,
-			.height			= 0.0f,
-			.height_falloff = 0.1f,
-			.max_opacity	= 1.0f,
-			.type			= fog_type_e::linear,
+			fog = {
+				.color			= {0.015199f, 0.015199f, 0.015199f, 1.0f},
+				.intensity		= 5.0f,
+				.density		= 0.01f,
+				.start_distance = 15.0f,
+				.end_distance	= 100.0f,
+				.height			= 0.0f,
+				.height_falloff = 0.1f,
+				.max_opacity	= 1.0f,
+				.type			= fog_type_e::linear,
+			};
 		};
 
-		world.scan_for_resources(environment, true);
+		switch (environment)
+		{
+		case editor_world_preview_environment_e::dark: {
+			world.set_entity_pos_local(scene.environment, {0.0f, spotlight_y, 0.0f});
+			world.set_entity_rot_local(scene.environment, quat_t::from_euler(-90.0f, 0.0f, 0.0f));
 
-		const entity_id_t		   ground		 = world.create_entity("ground");
-		component_mesh_renderer_t& mesh_renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(ground);
+			component_light_t& light = world.get_component_table(type_id_t<component_light_t>::value).add_or_get_as<component_light_t>(scene.environment);
+			light.intensity			 = 25.0f;
+			light.range				 = math::max(10.0f, spotlight_y * 2.0f);
+			light.type				 = light_type_e::spot;
+			light.cast_shadows		 = 1;
 
-		mesh_renderer.mesh = DEFAULT_MESH_PLANE_GUID;
-		mesh_renderer.materials.push_back(DEFAULT_GRID_DARK_MATERIAL_ASSET_GUID);
+			environment_component.skybox_material = DEFAULT_GRADIENT_DARK_SKYBOX_MATERIAL_ASSET_GUID;
+			environment_component.ambient_color	  = {0.368139f, 0.368139f, 0.368139f, 1.0f};
+			environment_component.intensity		  = 1.0f;
 
-		component_transform_t& transform = world.get_component_table(type_id_t<component_transform_t>::value).add_or_get_as<component_transform_t>(ground);
+			apply_dark_fog();
+			break;
+		}
+		case editor_world_preview_environment_e::dark_ambient: {
+			environment_component.skybox_material = DEFAULT_GRADIENT_DARK_SKYBOX_MATERIAL_ASSET_GUID;
+			environment_component.ambient_color	  = {0.65f, 0.65f, 0.65f, 1.0f};
+			environment_component.intensity		  = 1.0f;
 
-		transform.scale = vec3f_t(50, 1, 50);
+			apply_dark_fog();
+			break;
+		}
+		case editor_world_preview_environment_e::light: {
+			world.set_entity_rot_local(scene.environment, quat_t::from_euler(-32.0f, 0.0f, 0.0f));
 
-		world.scan_for_resources(ground, true);
+			component_light_t& light = world.get_component_table(type_id_t<component_light_t>::value).add_or_get_as<component_light_t>(scene.environment);
+			light.intensity			 = 4.5f;
+			light.range				 = 10.0f;
+			light.type				 = light_type_e::directional;
+			light.cast_shadows		 = 1;
 
-		return environment;
+			environment_component.skybox_material = DEFAULT_GRADIENT_SKYBOX_MATERIAL_ASSET_GUID;
+			environment_component.ambient_color	  = color_t::white;
+			environment_component.intensity		  = 1.0f;
+			ground_material						  = DEFAULT_GRID_MATERIAL_ASSET_GUID;
+			break;
+		}
+		case editor_world_preview_environment_e::dusk: {
+			world.set_entity_rot_local(scene.environment, quat_t::from_euler(-25.0f, 35.0f, 0.0f));
+
+			component_light_t& light = world.get_component_table(type_id_t<component_light_t>::value).add_or_get_as<component_light_t>(scene.environment);
+			light.intensity			 = 3.5f;
+			light.range				 = 10.0f;
+			light.type				 = light_type_e::directional;
+			light.cast_shadows		 = 1;
+
+			environment_component.skybox_material = DEFAULT_CUBE_SKYBOX_MATERIAL_ASSET_GUID;
+			environment_component.ambient_color	  = {0.45f, 0.42f, 0.50f, 1.0f};
+			environment_component.intensity		  = 1.0f;
+			ground_material						  = DEFAULT_GRID_MATERIAL_ASSET_GUID;
+			break;
+		}
+		case editor_world_preview_environment_e::unlit: {
+			environment_component.skybox_material = DEFAULT_GRADIENT_DARK_SKYBOX_MATERIAL_ASSET_GUID;
+			environment_component.ambient_color	  = color_t::white;
+			environment_component.intensity		  = 1.0f;
+			break;
+		}
+		}
+
+		world.scan_for_resources(scene.environment, true);
+
+		component_mesh_renderer_t& mesh_renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(scene.ground);
+		mesh_renderer.mesh						 = DEFAULT_MESH_PLANE_GUID;
+		mesh_renderer.materials.push_back(ground_material);
+
+		component_transform_t& transform = world.get_component_table(type_id_t<component_transform_t>::value).add_or_get_as<component_transform_t>(scene.ground);
+		transform.scale					 = vec3f_t(50, 1, 50);
+
+		world.scan_for_resources(scene.ground, true);
 	}
 
-	entity_id_t editor_world_util_t::install_default_scene_dark_ambient(world_t& world)
+	void editor_world_util_t::update_preview_spotlight_height(world_t& world, const editor_preview_scene_t& scene, f32 spotlight_y)
 	{
-		const entity_id_t environment = world.create_entity("environment");
+		if (scene.environment == NULL_ENTITY_ID || !world.is_alive(scene.environment))
+			return;
 
-		component_environment_t& environment_component = world.get_component_table(type_id_t<component_environment_t>::value).add_or_get_as<component_environment_t>(environment);
+		component_light_t* light = world.get_component_table(type_id_t<component_light_t>::value).find_as<component_light_t>(scene.environment);
 
-		environment_component.skybox_material = DEFAULT_GRADIENT_DARK_SKYBOX_MATERIAL_ASSET_GUID;
-		environment_component.ambient_color	  = {0.65f, 0.65f, 0.65f, 1.0f};
-		environment_component.intensity		  = 1.0f;
+		if (light == nullptr || light->type != light_type_e::spot)
+			return;
 
-		component_fog_t& fog = world.get_component_table(type_id_t<component_fog_t>::value).add_or_get_as<component_fog_t>(environment);
-
-		fog = {
-			.color			= {0.015199f, 0.015199f, 0.015199f, 1.0f},
-			.intensity		= 5.0f,
-			.density		= 0.01f,
-			.start_distance = 15.0f,
-			.end_distance	= 100.0f,
-			.height			= 0.0f,
-			.height_falloff = 0.1f,
-			.max_opacity	= 1.0f,
-			.type			= fog_type_e::linear,
-		};
-
-		world.scan_for_resources(environment, true);
-
-		const entity_id_t		   ground		 = world.create_entity("ground");
-		component_mesh_renderer_t& mesh_renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(ground);
-
-		mesh_renderer.mesh = DEFAULT_MESH_PLANE_GUID;
-		mesh_renderer.materials.push_back(DEFAULT_GRID_DARK_MATERIAL_ASSET_GUID);
-
-		component_transform_t& transform = world.get_component_table(type_id_t<component_transform_t>::value).add_or_get_as<component_transform_t>(ground);
-
-		transform.scale = vec3f_t(50, 1, 50);
-
-		world.scan_for_resources(ground, true);
-
-		return environment;
+		world.set_entity_pos_local(scene.environment, {0.0f, spotlight_y, 0.0f});
+		light->range = math::max(10.0f, spotlight_y * 2.0f);
 	}
 
 	void editor_world_util_t::draw_bounding_boxes(world_t& world, entity_id_t editor_camera_entity)

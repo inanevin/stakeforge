@@ -94,6 +94,10 @@ namespace sfg
 		virtual void fit_to_bounds(world_t& world, const aabb_t& bounds, f32 aspect, bool immediate = false)
 		{
 		}
+		virtual void reset_to_bounds(world_t& world, const aabb_t& bounds, f32 aspect, bool immediate = false)
+		{
+			fit_to_bounds(world, bounds, aspect, immediate);
+		}
 
 		// -----------------------------------------------------------------------------
 		// accessors

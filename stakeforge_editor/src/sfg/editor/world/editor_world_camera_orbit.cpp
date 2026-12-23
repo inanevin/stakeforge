@@ -127,6 +127,15 @@ namespace sfg
 		focus_on(world, center, target_rotation, distance, immediate);
 	}
 
+	void editor_world_camera_orbit_t::reset_to_bounds(world_t& world, const aabb_t& bounds, f32 aspect, bool immediate)
+	{
+		const quat_t  target_rotation = quat_t::from_euler(-20.0f, 0.0f, 0.0f);
+		const vec3f_t center		  = (bounds.bounds_min + bounds.bounds_max) * 0.5f;
+		const f32	  distance		  = math::clamp(calculate_fit_distance(world, _camera_entity, target_rotation, bounds, aspect), EDITOR_WORLD_CAMERA_ORBIT_MIN_DISTANCE, EDITOR_WORLD_CAMERA_ORBIT_MAX_DISTANCE);
+
+		focus_on(world, center, target_rotation, distance, immediate);
+	}
+
 	void editor_world_camera_orbit_t::focus_on(world_t& world, const vec3f_t& point, const quat_t& rotation, f32 distance, bool immediate)
 	{
 		const vec2f_t angles = get_camera_angles(rotation);

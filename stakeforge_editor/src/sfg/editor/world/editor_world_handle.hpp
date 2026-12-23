@@ -42,4 +42,13 @@ namespace sfg
 		ragdoll_editor,
 		full_control,
 	};
+
+	enum class editor_world_preview_environment_e : u8
+	{
+		dark,
+		dark_ambient,
+		light,
+		dusk,
+		unlit,
+	};
 }

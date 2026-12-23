@@ -37,6 +37,13 @@ namespace sfg
 	struct aabb_t;
 	struct vec3f_t;
 	enum class debug_draw_depth_e : u8;
+	enum class editor_world_preview_environment_e : u8;
+
+	struct editor_preview_scene_t
+	{
+		entity_id_t environment = NULL_ENTITY_ID;
+		entity_id_t ground		= NULL_ENTITY_ID;
+	};
 
 	class SFG_EDITOR_API editor_world_util_t final
 	{
@@ -51,8 +58,8 @@ namespace sfg
 		static bool		   get_entity_tree_mesh_bounds(const world_t& world, entity_id_t root, aabb_t& out_bounds);
 		static vec3f_t	   calculate_surface_offset(const aabb_t& world_bounds, const vec3f_t& pivot, const vec3f_t& surface_normal);
 		static entity_id_t install_default_scene_light(world_t& world);
-		static entity_id_t install_default_scene_dark(world_t& world, f32 spotlight_y = 5.0f);
-		static entity_id_t install_default_scene_dark_ambient(world_t& world);
+		static void		   apply_preview_environment(world_t& world, editor_preview_scene_t& scene, editor_world_preview_environment_e environment, f32 spotlight_y = 5.0f);
+		static void		   update_preview_spotlight_height(world_t& world, const editor_preview_scene_t& scene, f32 spotlight_y);
 		static void		   collect_component_icons(world_t& world, entity_id_t editor_camera_entity, editor_world_snapshot_data_t& snapshot);
 		static void		   draw_selection_gizmos(world_t& world, span_t<const entity_id_t> selected_entities, const vec2u16_t& render_resolution);
 		static void		   draw_bounding_boxes(world_t& world, entity_id_t editor_camera_entity);

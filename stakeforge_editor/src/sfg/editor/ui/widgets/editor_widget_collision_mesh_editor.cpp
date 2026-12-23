@@ -28,7 +28,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
-#include "editor/world/editor_world_util.hpp"
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
@@ -266,7 +265,7 @@ namespace sfg
 
 		editor_world_t* const editor_world = controller.get_editor_world(_world);
 
-		_environment_entity = editor_world_util_t::install_default_scene_dark_ambient(editor_world->get_world());
+		editor_world->set_preview_environment(editor_world_preview_environment_e::dark_ambient);
 
 		_world_view.set_edit_world(_world);
 	}
@@ -279,9 +278,8 @@ namespace sfg
 		_world_view.set_edit_world({});
 		editor_world_controller_t::get().destroy_world(_world);
 
-		_world				= {};
-		_environment_entity = NULL_ENTITY_ID;
-		_display_offset		= vec3f_t::zero;
+		_world			= {};
+		_display_offset = vec3f_t::zero;
 	}
 
 	void editor_widget_collision_mesh_editor_t::load_preview_resource()

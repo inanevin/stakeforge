@@ -155,7 +155,6 @@ namespace sfg
 		editor_asset_action_listener_handle_t	  _asset_action_listener									  = {};
 		chunk_handle32_t						  _edit_previous_stream										  = {};
 		entity_id_t								  _display_entity											  = NULL_ENTITY_ID;
-		entity_id_t								  _environment_entity										  = NULL_ENTITY_ID;
 		u32										  _preview_layer											  = UINT32_MAX;
 		u32										  _preview_state											  = UINT32_MAX;
 		u32										  _edit_previous_layer										  = UINT32_MAX;

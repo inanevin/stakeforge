@@ -55,6 +55,7 @@ namespace sfg
 		void deserialize(world_t& world, const nlohmann::json& in_json) override;
 		void focus_on(world_t& world, const vec3f_t& point, const quat_t& rotation, f32 distance, bool immediate = false) override;
 		void fit_to_bounds(world_t& world, const aabb_t& bounds, f32 aspect, bool immediate = false) override;
+		void reset_to_bounds(world_t& world, const aabb_t& bounds, f32 aspect, bool immediate = false) override;
 
 		// -----------------------------------------------------------------------------
 		// accessors

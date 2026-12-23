@@ -116,7 +116,6 @@ namespace sfg
 		sid_t											_preview_mesh_guid	   = NULL_SID;
 		u64												_preview_skeleton	   = NULL_SID;
 		entity_id_t										_display_entity		   = NULL_ENTITY_ID;
-		entity_id_t										_environment_entity	   = NULL_ENTITY_ID;
 		ui::widget_id_t									_root				   = NULL_WIDGET;
 		ui::widget_id_t									_preview_pane		   = NULL_WIDGET;
 		ui::widget_id_t									_preview_skeleton_row  = NULL_WIDGET;

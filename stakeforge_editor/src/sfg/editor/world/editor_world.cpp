@@ -125,6 +125,13 @@ namespace sfg
 		_next_surface_request_id		 = 0;
 		_last_consumed_surface_result_id = 0;
 		_surface_probe_is_material		 = false;
+		_has_last_fit_bounds			 = false;
+		_last_fit_bounds_min			 = vec3f_t::zero;
+		_last_fit_bounds_max			 = vec3f_t::zero;
+		_preview_environment_entity		 = NULL_ENTITY_ID;
+		_preview_ground_entity			 = NULL_ENTITY_ID;
+		_preview_spotlight_y			 = 5.0f;
+		_preview_environment			 = editor_world_preview_environment_e::dark;
 		_view_rotation					 = quat_t::identity;
 		_camera_type					 = camera_type;
 
@@ -227,6 +234,13 @@ namespace sfg
 		_next_surface_request_id		 = 0;
 		_last_consumed_surface_result_id = 0;
 		_surface_probe_is_material		 = false;
+		_has_last_fit_bounds			 = false;
+		_last_fit_bounds_min			 = vec3f_t::zero;
+		_last_fit_bounds_max			 = vec3f_t::zero;
+		_preview_environment_entity		 = NULL_ENTITY_ID;
+		_preview_ground_entity			 = NULL_ENTITY_ID;
+		_preview_spotlight_y			 = 5.0f;
+		_preview_environment			 = editor_world_preview_environment_e::dark;
 		_view_rotation					 = quat_t::identity;
 		_tick_callback					 = nullptr;
 		_tick_callback_user_data		 = nullptr;
@@ -392,11 +406,57 @@ namespace sfg
 
 	void editor_world_t::fit_camera_to_bounds(const aabb_t& bounds, bool immediate)
 	{
+		_last_fit_bounds_min = bounds.bounds_min;
+		_last_fit_bounds_max = bounds.bounds_max;
+		_has_last_fit_bounds = true;
+
 		if (is_editor_control_enabled())
 		{
 			const f32 aspect = _render_resolution.y != 0 ? static_cast<f32>(_render_resolution.x) / static_cast<f32>(_render_resolution.y) : 1.0f;
 			_camera->fit_to_bounds(_world, bounds, aspect, immediate);
 		}
+	}
+
+	void editor_world_t::reset_camera(bool immediate)
+	{
+		if (!is_editor_control_enabled())
+			return;
+
+		_input_controller.deactivate();
+		_requested_camera_axis = editor_world_camera_axis_e::invalid;
+
+		const aabb_t bounds = _has_last_fit_bounds ? aabb_t(_last_fit_bounds_min, _last_fit_bounds_max) : aabb_t({-0.5f, 0.0f, -0.5f}, {0.5f, 1.0f, 0.5f});
+		const f32	 aspect = _render_resolution.y != 0 ? static_cast<f32>(_render_resolution.x) / static_cast<f32>(_render_resolution.y) : 1.0f;
+
+		_camera->reset_to_bounds(_world, bounds, aspect, immediate);
+	}
+
+	void editor_world_t::set_preview_environment(editor_world_preview_environment_e environment)
+	{
+		_preview_environment = environment;
+		_edit_context.set_world_view(environment == editor_world_preview_environment_e::unlit ? editor_world_view_e::unlit : editor_world_view_e::lit);
+
+		editor_preview_scene_t scene{
+			.environment = _preview_environment_entity,
+			.ground		 = _preview_ground_entity,
+		};
+
+		editor_world_util_t::apply_preview_environment(_world, scene, environment, _preview_spotlight_y);
+
+		_preview_environment_entity = scene.environment;
+		_preview_ground_entity		= scene.ground;
+	}
+
+	void editor_world_t::set_preview_spotlight_height(f32 spotlight_y)
+	{
+		_preview_spotlight_y = spotlight_y;
+
+		const editor_preview_scene_t scene{
+			.environment = _preview_environment_entity,
+			.ground		 = _preview_ground_entity,
+		};
+
+		editor_world_util_t::update_preview_spotlight_height(_world, scene, spotlight_y);
 	}
 
 	void editor_world_t::set_gizmo_callbacks(const editor_gizmo_callbacks_t& callbacks)

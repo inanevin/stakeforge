@@ -29,7 +29,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
-#include "editor/world/editor_world_util.hpp"
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
@@ -285,7 +284,7 @@ namespace sfg
 
 		editor_world_t* const editor_world = controller.get_editor_world(_world);
 
-		_environment_entity = editor_world_util_t::install_default_scene_dark(editor_world->get_world());
+		editor_world->set_preview_environment(editor_world_preview_environment_e::dark);
 
 		_world_view.set_edit_world(_world);
 	}
@@ -298,9 +297,8 @@ namespace sfg
 		_world_view.set_edit_world({});
 		editor_world_controller_t::get().destroy_world(_world);
 
-		_world				= {};
-		_display_entity		= NULL_ENTITY_ID;
-		_environment_entity = NULL_ENTITY_ID;
+		_world			= {};
+		_display_entity = NULL_ENTITY_ID;
 	}
 
 	void editor_widget_mesh_viewer_t::clear_display_entity()
@@ -381,17 +379,14 @@ namespace sfg
 
 		if (internals != nullptr)
 		{
-			const vec3f_t display_position{0.0f, -internals->local_bounds.bounds_min.y, 0.0f};
-			const aabb_t  display_bounds(internals->local_bounds.bounds_min + display_position, internals->local_bounds.bounds_max + display_position);
-			const f32	  spotlight_y = display_bounds.bounds_max.y * 2.0f;
+			const vec3f_t	display_position{0.0f, -internals->local_bounds.bounds_min.y, 0.0f};
+			const aabb_t	display_bounds(internals->local_bounds.bounds_min + display_position, internals->local_bounds.bounds_max + display_position);
+			const f32		spotlight_y	 = display_bounds.bounds_max.y * 2.0f;
+			editor_world_t* editor_world = editor_world_controller_t::get().get_editor_world(_world);
 
 			world.set_entity_pos_local(_display_entity, display_position);
-			world.set_entity_pos_local(_environment_entity, {0.0f, spotlight_y, 0.0f});
-
-			component_light_t& light = world.get_component_table(type_id_t<component_light_t>::value).get_as<component_light_t>(_environment_entity);
-			light.range				 = math::max(10.0f, spotlight_y * 2.0f);
-
-			editor_world_controller_t::get().get_editor_world(_world)->fit_camera_to_bounds(display_bounds);
+			editor_world->set_preview_spotlight_height(spotlight_y);
+			editor_world->fit_camera_to_bounds(display_bounds);
 		}
 	}
 

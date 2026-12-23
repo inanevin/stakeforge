@@ -210,6 +210,15 @@ namespace sfg
 		focus_on(world, center, target_rotation, vec3f_t::distance(center, target_position), immediate);
 	}
 
+	void editor_world_camera_fly_t::reset_to_bounds(world_t& world, const aabb_t& bounds, f32 aspect, bool immediate)
+	{
+		const quat_t  target_rotation = quat_t::from_euler(-20.0f, 0.0f, 0.0f);
+		const vec3f_t center		  = (bounds.bounds_min + bounds.bounds_max) * 0.5f;
+		const f32	  distance		  = calculate_fit_distance(world, _camera_entity, target_rotation, bounds, aspect);
+
+		focus_on(world, center, target_rotation, distance, immediate);
+	}
+
 	void editor_world_camera_fly_t::focus_on(world_t& world, const vec3f_t& point, const quat_t& rotation, f32 distance, bool immediate)
 	{
 		const vec3f_t target_position = point - rotation.get_forward() * distance;
