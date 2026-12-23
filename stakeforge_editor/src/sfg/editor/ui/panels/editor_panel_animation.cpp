@@ -722,7 +722,6 @@ namespace sfg
 
 			std::copy_n(_animation.events, _animation.event_count, _events.begin());
 
-			_data.target_mesh	  = _animation.preview_mesh;
 			_data.target_skeleton = _animation.preview_skeleton;
 		}
 		else
@@ -731,7 +730,7 @@ namespace sfg
 		refresh_preview_skeleton();
 		create_display_entity();
 
-		if (const mesh_internals_t* internals = resource_manager_t::get().find_internals<mesh_internals_t>(_data.target_mesh))
+		if (const mesh_internals_t* internals = resource_manager_t::get().find_internals<mesh_internals_t>(_preview_skeleton.preview_mesh))
 			editor_world->fit_camera_to_bounds(internals->local_bounds);
 	}
 	void editor_panel_animation_t::destroy_preview_world()
@@ -755,7 +754,7 @@ namespace sfg
 		component_animation_player_t&	   animation_player = world.get_component_table(type_id_t<component_animation_player_t>::value).add_or_get_as<component_animation_player_t>(_display_entity);
 		const animation_runtime_t*		   animation		= resource_manager_t::get().find_runtime<animation_runtime_t>(_animation_guid);
 
-		skinned_renderer.mesh			  = _data.target_mesh;
+		skinned_renderer.mesh			  = _preview_skeleton.preview_mesh;
 		skinned_renderer.skeleton		  = _data.target_skeleton;
 		animation_player.animation		  = _animation_guid;
 		animation_player.scrub_ratio	  = animation != nullptr && animation->duration > 0.0f ? math::min(_cursor_time / animation->duration, 1.0f) : 0.0f;
@@ -766,7 +765,7 @@ namespace sfg
 
 		mesh_def_t mesh_def = {};
 
-		if (editor_asset_manager_t::get().load_mesh_def(_data.target_mesh, mesh_def) && !mesh_def.preview_materials.empty())
+		if (editor_asset_manager_t::get().load_mesh_def(_preview_skeleton.preview_mesh, mesh_def) && !mesh_def.preview_materials.empty())
 		{
 			for (const resource_handle_t material : mesh_def.preview_materials)
 				skinned_renderer.materials.push_back(material);
@@ -1648,19 +1647,17 @@ namespace sfg
 	{
 		editor_panel_animation_t& panel = *static_cast<editor_panel_animation_t*>(user_data);
 
-		if (panel._animation.preview_mesh != panel._data.target_mesh || panel._animation.preview_skeleton != panel._data.target_skeleton)
+		if (panel._animation.preview_skeleton != panel._data.target_skeleton)
 		{
 			panel.finish_event_edit();
 
 			if (!editor_command_animation_events_edit_t::begin(panel))
 			{
-				panel._data.target_mesh		= panel._animation.preview_mesh;
 				panel._data.target_skeleton = panel._animation.preview_skeleton;
 				panel.refresh_data_reflection();
 				return;
 			}
 
-			panel._animation.preview_mesh	  = panel._data.target_mesh;
 			panel._animation.preview_skeleton = panel._data.target_skeleton;
 			editor_command_animation_events_edit_t::submit(panel, "Edit Animation Preview", false);
 			panel.refresh_preview_skeleton();
@@ -1818,14 +1815,13 @@ namespace sfg
 		panel._left_pane_bottom_scrollbar.scroll_y(delta);
 	}
 
-	void editor_panel_animation_t::apply_events(vector_t<animation_event_def_t>&& events, u32 selected_event, resource_handle_t preview_mesh, resource_handle_t preview_skeleton)
+	void editor_panel_animation_t::apply_events(vector_t<animation_event_def_t>&& events, u32 selected_event, resource_handle_t preview_skeleton)
 	{
 		if (_event_menu_open)
 			editor_action_menu_controller_t::find(*_ui)->close_action_menu();
 
-		const bool preview_changed = _animation.preview_mesh != preview_mesh || _animation.preview_skeleton != preview_skeleton;
+		const bool preview_changed = _animation.preview_skeleton != preview_skeleton;
 
-		_animation.preview_mesh		= preview_mesh;
 		_animation.preview_skeleton = preview_skeleton;
 		_event_expanded.resize(events.size(), false);
 		_events				  = std::move(events);
@@ -1834,7 +1830,6 @@ namespace sfg
 
 		if (preview_changed)
 		{
-			_data.target_mesh	  = preview_mesh;
 			_data.target_skeleton = preview_skeleton;
 			refresh_data_reflection();
 			refresh_preview_skeleton();
@@ -2289,12 +2284,6 @@ namespace sfg
 						.size		  = sizeof(bool),
 						.type		  = reflected_value_type_e::boolean,
 					},
-					{.name		   = "target_mesh",
-					 .display_name = "Target Mesh",
-					 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_MESH,
-					 .offset	   = offsetof(panel_animation_data_t, target_mesh),
-					 .size		   = sizeof(resource_handle_t),
-					 .type		   = reflected_value_type_e::u64},
 					{.name		   = "target_skeleton",
 					 .display_name = "Target Skeleton",
 					 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_SKELETON,

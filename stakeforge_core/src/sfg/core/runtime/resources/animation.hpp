@@ -77,7 +77,6 @@ namespace sfg
 		const animation_channel_v3_runtime_t* position_channels		  = nullptr;
 		const animation_channel_q_runtime_t*  rotation_channels		  = nullptr;
 		const animation_channel_v3_runtime_t* scale_channels		  = nullptr;
-		resource_handle_t					  preview_mesh			  = NULL_RESOURCE_HANDLE;
 		resource_handle_t					  preview_skeleton		  = NULL_RESOURCE_HANDLE;
 		u32									  event_count			  = 0;
 		u32									  position_count		  = 0;
@@ -105,7 +104,7 @@ namespace sfg
 		animation_loader_t() = delete;
 
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('A', 'N', 'I', 'M');
-		static constexpr u32 WIRE_VERSION = 0;
+		static constexpr u32 WIRE_VERSION = 1;
 
 		/// <summary>[Engine Internal] Decompresses and loads a cooked animation clip into a contiguous runtime chunk.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);

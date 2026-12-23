@@ -88,7 +88,6 @@ namespace sfg
 		measure_channels.operator()<animation_channel_q_runtime_t>(definition.rotation_channels);
 		measure_channels.operator()<animation_channel_v3_runtime_t>(definition.scale_channels);
 
-		runtime->preview_mesh	  = definition.preview_mesh;
 		runtime->preview_skeleton = definition.preview_skeleton;
 		runtime->duration		  = definition.duration;
 

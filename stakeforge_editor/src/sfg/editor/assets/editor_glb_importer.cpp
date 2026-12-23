@@ -1335,9 +1335,7 @@ namespace sfg
 							  const tg3_animation&					 animation,
 							  const glb_basis_conversion_t&			 basis,
 							  u32									 animation_index,
-							  const hash_map_t<u32, sid_t>&			 mesh_guid_map,
 							  const hash_map_t<u32, sid_t>&			 skeleton_guid_map,
-							  sid_t									 combined_mesh_guid,
 							  glb_name_registry_t&					 asset_names,
 							  const editor_asset_import_callbacks_t& callbacks)
 		{
@@ -1368,7 +1366,6 @@ namespace sfg
 				return false;
 
 			const sid_t preview_skeleton = skeleton_it->second;
-			const sid_t preview_mesh	 = find_preview_mesh_guid(model, preview_skin_index, mesh_guid_map, combined_mesh_guid);
 
 			ostream_t raw_stream = {};
 
@@ -1390,7 +1387,6 @@ namespace sfg
 			embedded["events"]		= nlohmann::json::array();
 
 			nlohmann::json editor_metadata		= nlohmann::json::object();
-			editor_metadata["preview_mesh"]		= preview_mesh;
 			editor_metadata["preview_skeleton"] = preview_skeleton;
 
 			const string_t source_rel		  = make_relative_inside_assets(assets_path, blob_path.c_str());
@@ -2219,7 +2215,7 @@ namespace sfg
 					msg += std::to_string(model.animations_count);
 					report_step(msg.c_str());
 
-					result = import_animation(assets_path, target_directory, source_full_path, model, model.animations[i], basis, i, mesh_guid_map, skeleton_guid_map, combined_mesh_guid, asset_names, callbacks);
+					result = import_animation(assets_path, target_directory, source_full_path, model, model.animations[i], basis, i, skeleton_guid_map, asset_names, callbacks);
 					++completed_steps;
 				}
 			}

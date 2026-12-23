@@ -57,7 +57,7 @@ namespace sfg
 	public:
 		animation_cooker_t() = delete;
 
-		static constexpr u32 BLOB_WIRE_VERSION	   = 0;
+		static constexpr u32 BLOB_WIRE_VERSION	   = 1;
 		static constexpr u32 RAW_BLOB_WIRE_VERSION = 1;
 
 		/// <summary>[Engine Internal] Serializes <paramref name="def"/> into a legacy intermediate definition blob.</summary>

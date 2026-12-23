@@ -211,6 +211,7 @@ namespace sfg
 				row.root = _ui->allocate_widget();
 				_ui->set_widget_debug_name(row.root, "bone_picker_item");
 				tree.attach(_list, row.root);
+				tree.draw_order(row.root) = tree.draw_order(_list) + 1;
 
 				ui::layout_in_t& row_in = tree.in(row.root);
 				row_in.flags			= 0;

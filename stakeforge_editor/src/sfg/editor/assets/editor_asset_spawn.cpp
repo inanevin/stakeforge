@@ -401,7 +401,6 @@ namespace sfg
 				if (!assets.load_animation_def(asset.guid, animation))
 					return false;
 
-				payload.mesh	 = animation.preview_mesh;
 				payload.skeleton = animation.preview_skeleton;
 			}
 			else if (asset.descriptor == "animation_library"_hs)

@@ -80,7 +80,6 @@ namespace sfg
 		animation_event_def_t				 events[MAX_CLIP_EVENTS] = {};
 		size_t								 event_count			 = 0;
 		string_t							 name					 = {};
-		resource_handle_t					 preview_mesh			 = NULL_RESOURCE_HANDLE;
 		resource_handle_t					 preview_skeleton		 = NULL_RESOURCE_HANDLE;
 		sid_t								 name_hash				 = NULL_SID;
 

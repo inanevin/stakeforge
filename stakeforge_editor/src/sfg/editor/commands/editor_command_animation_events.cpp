@@ -59,7 +59,6 @@ namespace sfg
 
 			const animation_def_t& animation = viewer.get_animation_def();
 
-			stream << animation.preview_mesh;
 			stream << animation.preview_skeleton;
 
 			const chunk_handle32_t handle = system.get_aux_data().allocate_bytes(stream.get_size(), alignof(u8));
@@ -88,12 +87,10 @@ namespace sfg
 				}
 			}
 
-			resource_handle_t preview_mesh	   = NULL_RESOURCE_HANDLE;
 			resource_handle_t preview_skeleton = NULL_RESOURCE_HANDLE;
 
-			stream >> preview_mesh;
 			stream >> preview_skeleton;
-			viewer.apply_events(std::move(events), selected_event, preview_mesh, preview_skeleton);
+			viewer.apply_events(std::move(events), selected_event, preview_skeleton);
 
 			return true;
 		}
@@ -128,7 +125,6 @@ namespace sfg
 			}
 
 			nlohmann::json editor_metadata		= nlohmann::json::object();
-			editor_metadata["preview_mesh"]		= animation.preview_mesh;
 			editor_metadata["preview_skeleton"] = animation.preview_skeleton;
 
 			editor_asset_operations_t& operations = editor_asset_manager_t::get().get_operations();

@@ -94,6 +94,7 @@ namespace sfg
 		label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
 		label_in.pos_value.y	  = 0.5f;
 		label_in.anchor_y		  = ui::anchor_e::center;
+		tree.draw_order(_label)	  = tree.draw_order(_frame) + 1;
 
 		paint.set_text(_label, nullptr, 0, {.font = theme.font_default, .color = theme.color_text0, .point_size = theme.text_default_px_size, .spacing = 0, .raster_mode = editor_text_rasterization_t::get_rasterization_type()});
 		paint.set_disabled_color(_label, theme.color_text_disabled);

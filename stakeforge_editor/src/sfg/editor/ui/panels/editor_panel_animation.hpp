@@ -61,7 +61,6 @@ namespace sfg
 
 	struct panel_animation_data_t
 	{
-		resource_handle_t target_mesh	   = NULL_RESOURCE_HANDLE;
 		resource_handle_t target_skeleton  = NULL_RESOURCE_HANDLE;
 		f32				  speed_multiplier = 1.0f;
 		bool			  in_place		   = true;
@@ -96,7 +95,7 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		void set_animation(sid_t animation_guid, const char* asset_name);
-		void apply_events(vector_t<animation_event_def_t>&& events, u32 selected_event, resource_handle_t preview_mesh, resource_handle_t preview_skeleton);
+		void apply_events(vector_t<animation_event_def_t>&& events, u32 selected_event, resource_handle_t preview_skeleton);
 
 		inline sid_t get_animation_guid() const
 		{

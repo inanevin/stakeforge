@@ -990,10 +990,7 @@ namespace sfg
 			const nlohmann::json metadata = nlohmann::json::parse(asset->editor_metadata, nullptr, false);
 
 			if (!metadata.is_discarded() && metadata.is_object())
-			{
-				out_def.preview_mesh	 = metadata.value<resource_handle_t>("preview_mesh", out_def.preview_mesh);
 				out_def.preview_skeleton = metadata.value<resource_handle_t>("preview_skeleton", out_def.preview_skeleton);
-			}
 		}
 
 		return true;

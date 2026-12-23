@@ -261,13 +261,6 @@ namespace sfg
 
 		_ambient_dropdown.init(ui, _left_group, ambient_config);
 
-		toggle_config.icon		   = ICON_MESH;
-		toggle_config.toggled_icon = ICON_MESH;
-		toggle_config.tooltip	   = "Wireframe";
-		toggle_config.toggled	   = false;
-		toggle_config.on_clicked   = on_wireframe_toggled;
-		_wireframe_button.init(ui, _left_group, toggle_config);
-
 		const editor_dropdown_config_t debug_view_config = {
 			.items				  = WORLD_VIEW_DEBUG_VIEW_ITEMS,
 			.title				  = "Debug View",
@@ -299,6 +292,13 @@ namespace sfg
 		toggle_config.toggled	   = view_settings.aabb_enabled;
 		toggle_config.on_clicked   = on_bounding_boxes_toggled;
 		_bounding_boxes_button.init(ui, _left_group, toggle_config);
+
+		toggle_config.icon		   = ICON_MESH;
+		toggle_config.toggled_icon = ICON_MESH;
+		toggle_config.tooltip	   = "Wireframe";
+		toggle_config.toggled	   = false;
+		toggle_config.on_clicked   = on_wireframe_toggled;
+		_wireframe_button.init(ui, _left_group, toggle_config);
 
 		toggle_config.icon		   = ICON_CUBES;
 		toggle_config.toggled_icon = ICON_CUBES;
@@ -418,10 +418,10 @@ namespace sfg
 		_reset_camera_button.uninit();
 		_game_view_button.uninit();
 		_physics_debug_button.uninit();
+		_wireframe_button.uninit();
 		_bounding_boxes_button.uninit();
 		_grid_button.uninit();
 		_debug_view_dropdown.uninit();
-		_wireframe_button.uninit();
 		_ambient_dropdown.uninit();
 		_blockout_button.uninit();
 		_transform_tools_button.uninit();
