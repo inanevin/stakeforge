@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/ui/widgets/editor_widget_world_view.hpp"
+#include "editor/editor_settings.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/editor_surface_controller.hpp"
@@ -109,6 +110,23 @@ namespace sfg
 
 		paint.set_rect(_world_view, rect, state);
 		ui.set_pre_layout_tick(_world_view, on_world_view_tick, this);
+
+		_framing_guides_overlay = ui.allocate_widget();
+		ui.set_widget_debug_name(_framing_guides_overlay, "world_view_framing_guides");
+		tree.attach(_world_view, _framing_guides_overlay);
+		tree.draw_order(_framing_guides_overlay) = tree.draw_order(_world_view) + 1;
+
+		ui::layout_in_t& guides_in = tree.in(_framing_guides_overlay);
+		guides_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
+		guides_in.pos_mode_y	   = ui::pos_mode_e::relative_in_parent;
+		guides_in.pos_value		   = {0.0f, 0.0f};
+		guides_in.size_mode_x	   = ui::axis_mode_e::parent_relative;
+		guides_in.size_mode_y	   = ui::axis_mode_e::parent_relative;
+		guides_in.size_value	   = {1.0f, 1.0f};
+		guides_in.flags |= ui::wf_overlay;
+
+		paint.set_custom(_framing_guides_overlay, draw_framing_guides_overlay, this);
+		tree.set_visible(_framing_guides_overlay, false);
 
 		_box_select_overlay = ui.allocate_widget();
 		ui.set_widget_debug_name(_box_select_overlay, "world_view_box_select");
@@ -292,6 +310,7 @@ namespace sfg
 		_ui->deallocate_widget(_world_axes);
 		_ui->deallocate_widget(_toast_frame);
 		_ui->deallocate_widget(_box_select_overlay);
+		_ui->deallocate_widget(_framing_guides_overlay);
 		_ui->deallocate_widget(_world_view);
 		_ui->deallocate_widget(_container);
 
@@ -299,22 +318,23 @@ namespace sfg
 			frame = NULL_WIDGET;
 
 		_toast_text.clear();
-		_edit_world			 = {};
-		_toast_elapsed		 = 0.0f;
-		_toast_hold_duration = 0.0f;
-		_toast_alpha		 = 0.0f;
-		_last_resize_request = vec2u16_t::zero;
-		_empty_label		 = NULL_WIDGET;
-		_world_axes			 = NULL_WIDGET;
-		_toast_frame		 = NULL_WIDGET;
-		_toast_label		 = NULL_WIDGET;
-		_box_select_overlay	 = NULL_WIDGET;
-		_world_view			 = NULL_WIDGET;
-		_container			 = NULL_WIDGET;
-		_root				 = NULL_WIDGET;
-		_resize_ticks		 = 0;
-		_toast_active		 = false;
-		_ui					 = nullptr;
+		_edit_world				= {};
+		_toast_elapsed			= 0.0f;
+		_toast_hold_duration	= 0.0f;
+		_toast_alpha			= 0.0f;
+		_last_resize_request	= vec2u16_t::zero;
+		_empty_label			= NULL_WIDGET;
+		_world_axes				= NULL_WIDGET;
+		_toast_frame			= NULL_WIDGET;
+		_toast_label			= NULL_WIDGET;
+		_box_select_overlay		= NULL_WIDGET;
+		_framing_guides_overlay = NULL_WIDGET;
+		_world_view				= NULL_WIDGET;
+		_container				= NULL_WIDGET;
+		_root					= NULL_WIDGET;
+		_resize_ticks			= 0;
+		_toast_active			= false;
+		_ui						= nullptr;
 	}
 
 	void editor_widget_world_view_t::set_edit_world(editor_world_handle_t world)
@@ -500,6 +520,7 @@ namespace sfg
 		const bool				game_view		  = editor_world->get_edit_context().is_game_view_enabled();
 		ui::layout_tree_t&		tree			  = widget._ui->get_tree();
 
+		tree.set_visible(widget._framing_guides_overlay, editor_controls && editor_settings_t::get().configurable.world_view_settings.framing_guides.is_any_enabled());
 		tree.set_visible(widget._box_select_overlay, editor_controls && editor_world->get_input_controller().is_box_select_active());
 		tree.set_visible(widget._world_axes, editor_controls && !game_view);
 
@@ -763,6 +784,167 @@ namespace sfg
 			};
 
 			canvas.add_line(center, endpoint, line_paint, line_state, draw_order);
+		}
+	}
+
+	void editor_widget_world_view_t::draw_framing_guides_overlay(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+	{
+		const editor_widget_world_view_t& widget = *static_cast<const editor_widget_world_view_t*>(user_data);
+
+		if (widget._edit_world.is_null())
+			return;
+
+		const editor_world_t* const editor_world = editor_world_controller_t::get().get_editor_world(widget._edit_world);
+
+		if (!editor_world->is_editor_control_enabled())
+			return;
+
+		const editor_framing_guides_settings_t& guides = editor_settings_t::get().configurable.world_view_settings.framing_guides;
+
+		if (!guides.is_any_enabled())
+			return;
+
+		const ui::layout_out_t& out = widget._ui->get_tree().out(id);
+
+		if (out.size.x <= 1.0f || out.size.y <= 1.0f)
+			return;
+
+		const editor_theme_t& theme		 = editor_theme_t::get();
+		const f32			  scale		 = ui::get_valid_scale(widget._ui->get_ui_scale());
+		const u32			  draw_order = widget._ui->get_tree().draw_order(id);
+		ui::ui_render_state_t state		 = {};
+		state.pipeline					 = paint.get_pipelines().default_pipeline;
+
+		vec2f_t frame_pos  = out.pos;
+		vec2f_t frame_size = out.size;
+
+		// aspect ratio crop mask + frame border
+		if (guides.aspect != editor_framing_aspect_e::none)
+		{
+			f32 target_aspect = 16.0f / 9.0f;
+
+			switch (guides.aspect)
+			{
+			case editor_framing_aspect_e::aspect_16_10:
+				target_aspect = 16.0f / 10.0f;
+				break;
+			case editor_framing_aspect_e::aspect_239_1:
+				target_aspect = 2.39f;
+				break;
+			case editor_framing_aspect_e::aspect_4_3:
+				target_aspect = 4.0f / 3.0f;
+				break;
+			case editor_framing_aspect_e::aspect_1_1:
+				target_aspect = 1.0f;
+				break;
+			default:
+				break;
+			}
+
+			const f32 view_aspect = out.size.x / out.size.y;
+
+			if (view_aspect > target_aspect)
+			{
+				frame_size.y = out.size.y;
+				frame_size.x = frame_size.y * target_aspect;
+				frame_pos.x	 = out.pos.x + (out.size.x - frame_size.x) * 0.5f;
+				frame_pos.y	 = out.pos.y;
+			}
+			else
+			{
+				frame_size.x = out.size.x;
+				frame_size.y = frame_size.x / target_aspect;
+				frame_pos.x	 = out.pos.x;
+				frame_pos.y	 = out.pos.y + (out.size.y - frame_size.y) * 0.5f;
+			}
+
+			const vec4f_t			  mask_col{0.0f, 0.0f, 0.0f, math::clamp(guides.mask_opacity, 0.0f, 1.0f)};
+			const ui::vg_rect_paint_t mask_paint{.fill_color_a = mask_col, .fill_color_b = mask_col, .filled = true};
+
+			if (mask_col.w > MATH_EPS)
+			{
+				if (frame_pos.x > out.pos.x + 0.5f)
+				{
+					canvas.add_rect(out.pos, {frame_pos.x, out.pos.y + out.size.y}, mask_paint, state, draw_order);
+					canvas.add_rect({frame_pos.x + frame_size.x, out.pos.y}, out.pos + out.size, mask_paint, state, draw_order);
+				}
+
+				if (frame_pos.y > out.pos.y + 0.5f)
+				{
+					canvas.add_rect(out.pos, {out.pos.x + out.size.x, frame_pos.y}, mask_paint, state, draw_order);
+					canvas.add_rect({out.pos.x, frame_pos.y + frame_size.y}, out.pos + out.size, mask_paint, state, draw_order);
+				}
+			}
+
+			const ui::vg_rect_paint_t border_paint{
+				.outline_color	   = {1.0f, 1.0f, 1.0f, 0.48f},
+				.outline_thickness = 1.0f * scale,
+				.aa_thickness	   = theme.aa_thickness * scale,
+				.filled			   = false,
+			};
+			canvas.add_rect(frame_pos, frame_pos + frame_size, border_paint, state, draw_order);
+		}
+
+		// rule of thirds (3x3 grid)
+		if (guides.rule_of_thirds)
+		{
+			const ui::vg_line_paint_t grid_paint{
+				.color		  = {1.0f, 1.0f, 1.0f, 0.28f},
+				.thickness	  = 1.0f * scale,
+				.aa_thickness = theme.aa_thickness * scale,
+			};
+
+			const f32 x1 = frame_pos.x + frame_size.x * (1.0f / 3.0f);
+			const f32 x2 = frame_pos.x + frame_size.x * (2.0f / 3.0f);
+			const f32 y1 = frame_pos.y + frame_size.y * (1.0f / 3.0f);
+			const f32 y2 = frame_pos.y + frame_size.y * (2.0f / 3.0f);
+
+			canvas.add_line({x1, frame_pos.y}, {x1, frame_pos.y + frame_size.y}, grid_paint, state, draw_order);
+			canvas.add_line({x2, frame_pos.y}, {x2, frame_pos.y + frame_size.y}, grid_paint, state, draw_order);
+			canvas.add_line({frame_pos.x, y1}, {frame_pos.x + frame_size.x, y1}, grid_paint, state, draw_order);
+			canvas.add_line({frame_pos.x, y2}, {frame_pos.x + frame_size.x, y2}, grid_paint, state, draw_order);
+		}
+
+		// action-safe (90%) and title-safe (80%) inner margins
+		if (guides.safe_frames)
+		{
+			const vec2f_t			  action_inset = frame_size * 0.05f;
+			const ui::vg_rect_paint_t action_paint{
+				.outline_color	   = {1.0f, 1.0f, 1.0f, 0.30f},
+				.outline_thickness = 1.0f * scale,
+				.aa_thickness	   = theme.aa_thickness * scale,
+				.filled			   = false,
+			};
+			canvas.add_rect(frame_pos + action_inset, frame_pos + frame_size - action_inset, action_paint, state, draw_order);
+
+			vec4f_t title_col					  = theme.color_accent1_light;
+			title_col.w							  = 0.38f;
+			const vec2f_t			  title_inset = frame_size * 0.10f;
+			const ui::vg_rect_paint_t title_paint{
+				.outline_color	   = title_col,
+				.outline_thickness = 1.0f * scale,
+				.aa_thickness	   = theme.aa_thickness * scale,
+				.filled			   = false,
+			};
+			canvas.add_rect(frame_pos + title_inset, frame_pos + frame_size - title_inset, title_paint, state, draw_order);
+		}
+
+		// center crosshair
+		if (guides.crosshair)
+		{
+			const vec2f_t			  center = frame_pos + frame_size * 0.5f;
+			const f32				  arm	 = 10.0f * scale;
+			const f32				  gap	 = 3.0f * scale;
+			const ui::vg_line_paint_t cross_paint{
+				.color		  = {1.0f, 1.0f, 1.0f, 0.55f},
+				.thickness	  = 1.0f * scale,
+				.aa_thickness = theme.aa_thickness * scale,
+			};
+
+			canvas.add_line({center.x - arm, center.y}, {center.x - gap, center.y}, cross_paint, state, draw_order);
+			canvas.add_line({center.x + gap, center.y}, {center.x + arm, center.y}, cross_paint, state, draw_order);
+			canvas.add_line({center.x, center.y - arm}, {center.x, center.y - gap}, cross_paint, state, draw_order);
+			canvas.add_line({center.x, center.y + gap}, {center.x, center.y + arm}, cross_paint, state, draw_order);
 		}
 	}
 

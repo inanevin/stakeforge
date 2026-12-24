@@ -30,7 +30,80 @@ namespace sfg
 
 	editor_world_view_settings_reflection_t::editor_world_view_settings_reflection_t()
 	{
-		reflection_registry_t::get().register_type({
+		reflection_registry_t& registry = reflection_registry_t::get();
+
+		registry.register_type({
+			.name		  = "editor_framing_aspect_e",
+			.display_name = "Aspect Frame",
+			.fields =
+				{
+					{.name = "none", .display_name = "None"},
+					{.name = "aspect_16_9", .display_name = "16:9"},
+					{.name = "aspect_16_10", .display_name = "16:10"},
+					{.name = "aspect_239_1", .display_name = "2.39:1 (Scope)"},
+					{.name = "aspect_4_3", .display_name = "4:3"},
+					{.name = "aspect_1_1", .display_name = "1:1"},
+				},
+			.type_id   = type_id_t<editor_framing_aspect_e>::value,
+			.size	   = sizeof(editor_framing_aspect_e),
+			.alignment = alignof(editor_framing_aspect_e),
+			.flags	   = reflected_type_flag_enum,
+		});
+
+		registry.register_type({
+			.name		  = "editor_framing_guides_settings_t",
+			.display_name = "Framing Guides",
+			.fields =
+				{
+					{
+						.name		  = "aspect",
+						.display_name = "Aspect Frame",
+						.sub_type_id  = type_id_t<editor_framing_aspect_e>::value,
+						.offset		  = offsetof(editor_framing_guides_settings_t, aspect),
+						.size		  = sizeof(editor_framing_aspect_e),
+						.flags		  = reflected_field_flag_no_ui,
+						.type		  = reflected_value_type_e::u8,
+					},
+					{
+						.name			   = "mask_opacity",
+						.display_name	   = "Mask Opacity",
+						.offset			   = offsetof(editor_framing_guides_settings_t, mask_opacity),
+						.size			   = sizeof(f32),
+						.flags			   = reflected_field_flag_clamped,
+						.min_clamp		   = 0.0f,
+						.max_clamp		   = 1.0f,
+						.clamp_granularity = 0.05f,
+						.type			   = reflected_value_type_e::f32,
+					},
+					{
+						.name		  = "rule_of_thirds",
+						.display_name = "Rule of Thirds",
+						.offset		  = offsetof(editor_framing_guides_settings_t, rule_of_thirds),
+						.size		  = sizeof(bool),
+						.type		  = reflected_value_type_e::boolean,
+					},
+					{
+						.name		  = "crosshair",
+						.display_name = "Center Crosshair",
+						.offset		  = offsetof(editor_framing_guides_settings_t, crosshair),
+						.size		  = sizeof(bool),
+						.type		  = reflected_value_type_e::boolean,
+					},
+					{
+						.name		  = "safe_frames",
+						.display_name = "Safe Frames",
+						.tooltip	  = "Shows 90% action-safe and 80% title-safe inner margins.",
+						.offset		  = offsetof(editor_framing_guides_settings_t, safe_frames),
+						.size		  = sizeof(bool),
+						.type		  = reflected_value_type_e::boolean,
+					},
+				},
+			.type_id   = type_id_t<editor_framing_guides_settings_t>::value,
+			.size	   = sizeof(editor_framing_guides_settings_t),
+			.alignment = alignof(editor_framing_guides_settings_t),
+		});
+
+		registry.register_type({
 			.name		  = "editor_world_view_settings_t",
 			.display_name = "World View Settings",
 			.fields =
@@ -146,6 +219,15 @@ namespace sfg
 						.size		  = sizeof(bool),
 						.flags		  = reflected_field_flag_no_ui,
 						.type		  = reflected_value_type_e::boolean,
+					},
+					{
+						.name		  = "framing_guides",
+						.display_name = "Framing Guides",
+						.sub_type_id  = type_id_t<editor_framing_guides_settings_t>::value,
+						.offset		  = offsetof(editor_world_view_settings_t, framing_guides),
+						.size		  = sizeof(editor_framing_guides_settings_t),
+						.flags		  = reflected_field_flag_no_ui,
+						.type		  = reflected_value_type_e::object,
 					},
 				},
 			.type_id   = type_id_t<editor_world_view_settings_t>::value,

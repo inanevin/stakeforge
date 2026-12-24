@@ -108,12 +108,16 @@ namespace sfg
 		j					 = nlohmann::json::object();
 		j["sequencer_open"]	 = _sequencer_open;
 		j["sequencer_split"] = _sequencer_split;
+		_sequencer.serialize(j["sequencer"]);
 	}
 
 	void editor_panel_world_t::deserialize(const nlohmann::json& j)
 	{
 		_sequencer_open	 = j.value<bool>("sequencer_open", false);
 		_sequencer_split = math::clamp(j.value<f32>("sequencer_split", _sequencer_split), 0.25f, 0.85f);
+
+		if (j.contains("sequencer") && j["sequencer"].is_object())
+			_sequencer.deserialize(j["sequencer"]);
 	}
 
 	void editor_panel_world_t::make_visible(bool visible)

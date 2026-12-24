@@ -25,7 +25,7 @@ Implemented on `game::game_world_t` (`Source/game_world.hpp` / `.cpp`):
    - `tick_post_physics(world, dt)` — Read physics transforms, velocities, contacts.
    - *(Engine evaluates skeletal animations)*
    - `tick_post_animation(world, dt)` — Post-animation logic (e.g., bone sockets).
-   - *(Engine dispatches `physics_contact`, `animation_event`, `sequence_event`, `canvas_event`)*
+   - *(Engine dispatches `physics_contact`, `animation_event`, `sequence_started`, `sequence_finished`, `sequence_event`, `canvas_event`)*
    - `tick_post(world, dt)` — Late fixed-step tick.
 4. **Per rendered frame**: `update(world)` — Variable-rate update (camera smoothing, HUD, debug draw).
 5. `end_play(world)` — Called once when play stops.

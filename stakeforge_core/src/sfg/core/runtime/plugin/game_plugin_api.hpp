@@ -40,6 +40,7 @@ namespace sfg
 	enum class input_action_e : u8;
 	struct physics_contact_event_t;
 	struct canvas_event_t;
+	struct sequence_event_t;
 	struct vec2u16_t;
 	struct world_config_t;
 	struct shader_custom_cook_request_t;
@@ -47,7 +48,7 @@ namespace sfg
 	enum class world_config_type_e : u8;
 
 	/// <summary>ABI version passed to <see cref="game_plugin_entry_fn"/>; plugins must verify an exact match and return false on mismatch.</summary>
-	inline constexpr u32 GAME_PLUGIN_API_VERSION = 24;
+	inline constexpr u32 GAME_PLUGIN_API_VERSION = 26;
 
 	/// <summary>
 	/// Callback table populated by a game plugin DLL's exported <c>sfg_get_game_plugin_callbacks</c> entry point.
@@ -102,7 +103,9 @@ namespace sfg
 		void (*focus_event)(world_t& world, bool focused)																	   = nullptr;
 		void (*physics_contact)(world_t& world, const physics_contact_event_t& contact)										   = nullptr;
 		void (*animation_event)(world_t& world, entity_id_t entity, sid_t event)											   = nullptr;
-		void (*sequence_event)(world_t& world, entity_id_t entity, sid_t event)												   = nullptr;
+		void (*sequence_started)(world_t& world, entity_id_t entity)														   = nullptr;
+		void (*sequence_finished)(world_t& world, entity_id_t entity)														   = nullptr;
+		void (*sequence_event)(world_t& world, entity_id_t entity, const sequence_event_t& event)							   = nullptr;
 		void (*canvas_event)(world_t& world, const canvas_event_t& event)													   = nullptr;
 
 		/// <summary>Late fixed-step tick run after animation and events; <paramref name="dt"/> is in seconds.</summary>

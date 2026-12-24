@@ -27,28 +27,57 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	enum class editor_framing_aspect_e : u8
+	{
+		none,
+		aspect_16_9,
+		aspect_16_10,
+		aspect_239_1,
+		aspect_4_3,
+		aspect_1_1,
+	};
+
+	struct editor_framing_guides_settings_t
+	{
+		f32						mask_opacity   = 0.45f;
+		editor_framing_aspect_e aspect		   = editor_framing_aspect_e::none;
+		bool					rule_of_thirds = false;
+		bool					crosshair	   = false;
+		bool					safe_frames	   = false;
+
+		inline bool is_any_enabled() const
+		{
+			return aspect != editor_framing_aspect_e::none || rule_of_thirds || crosshair || safe_frames;
+		}
+
+		bool operator==(const editor_framing_guides_settings_t&) const = default;
+	};
+
 	struct editor_world_view_settings_t
 	{
 		static constexpr f32 CAMERA_SPEED_DEFAULT = 12.0f;
 		static constexpr f32 CAMERA_SPEED_MIN	  = 0.1f;
 		static constexpr f32 CAMERA_SPEED_MAX	  = 100.0f;
 
-		f32	 grid_scale			   = 1.0f;
-		f32	 snap_translate		   = 0.5f;
-		f32	 snap_rotate		   = 15.0f;
-		f32	 snap_scale			   = 10.0f;
-		f32	 camera_speed		   = CAMERA_SPEED_DEFAULT;
-		f32	 camera_pan_multiplier = 1.0f;
-		f32	 camera_wheel_speed	   = 1.0f;
-		bool snapping_enabled	   = false;
-		bool grid_enabled		   = false;
-		bool aabb_enabled		   = false;
-		bool physics_debug_enabled = false;
-		bool perf_metrics_enabled  = false;
+		editor_framing_guides_settings_t framing_guides		   = {};
+		f32								 grid_scale			   = 1.0f;
+		f32								 snap_translate		   = 0.5f;
+		f32								 snap_rotate		   = 15.0f;
+		f32								 snap_scale			   = 10.0f;
+		f32								 camera_speed		   = CAMERA_SPEED_DEFAULT;
+		f32								 camera_pan_multiplier = 1.0f;
+		f32								 camera_wheel_speed	   = 1.0f;
+		bool							 snapping_enabled	   = false;
+		bool							 grid_enabled		   = false;
+		bool							 aabb_enabled		   = false;
+		bool							 physics_debug_enabled = false;
+		bool							 perf_metrics_enabled  = false;
 
 		bool operator==(const editor_world_view_settings_t&) const = default;
 	};
 
+	SFG_DEFINE_TYPE_ID(editor_framing_aspect_e);
+	SFG_DEFINE_TYPE_ID(editor_framing_guides_settings_t);
 	SFG_DEFINE_TYPE_ID(editor_world_view_settings_t);
 
 	struct editor_world_view_settings_reflection_t

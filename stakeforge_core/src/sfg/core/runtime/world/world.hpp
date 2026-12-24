@@ -51,6 +51,7 @@ namespace sfg
 	struct world_init_config_t;
 	struct component_hierarchy_t;
 	struct prefab_internals_t;
+	struct sequence_event_t;
 
 	/// <summary>Verbosity level of the on-screen performance stats HUD drawn by <see cref="world_t::draw_stats"/>.</summary>
 	enum class world_stats_debug_type_e : u8
@@ -135,8 +136,14 @@ namespace sfg
 		/// <summary>[Engine Internal] Forwards an animation notify event from <see cref="animation_processor_t"/> to the active game plugin.</summary>
 		void on_animation_callback(entity_id_t entity, sid_t event);
 
+		/// <summary>[Engine Internal] Forwards a sequence-started lifecycle notification from <see cref="world_sequence_controller_t"/> to the active game plugin.</summary>
+		void on_sequence_started(entity_id_t entity);
+
+		/// <summary>[Engine Internal] Forwards a sequence-finished lifecycle notification from <see cref="world_sequence_controller_t"/> to the active game plugin.</summary>
+		void on_sequence_finished(entity_id_t entity);
+
 		/// <summary>[Engine Internal] Forwards a custom sequence event from <see cref="world_sequence_controller_t"/> to the active game plugin.</summary>
-		void on_sequence_callback(entity_id_t entity, sid_t event);
+		void on_sequence_callback(entity_id_t entity, const sequence_event_t& event);
 
 		/// <summary>[Engine Internal] Advances fixed-step gameplay logic, audio, particles, destroyers, and UI canvases by <paramref name="dt"/> seconds.</summary>
 		void tick_logic(f32 dt);

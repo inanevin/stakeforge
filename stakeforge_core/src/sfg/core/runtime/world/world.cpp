@@ -258,13 +258,13 @@ namespace sfg
 		_audio_controller.set_time_scale(_time_scale);
 		_audio_controller.begin_play();
 		_particle_simulation.begin_play();
-		_sequence_controller.begin_play();
 		_canvas_controller.sync_create_destroy_canvases();
 
 		if (_physics_world.is_init())
 			_physics_world.sync_body_create_destroy();
 
 		game_plugin_runtime_t::get().begin_play(*this);
+		_sequence_controller.begin_play();
 	}
 
 	void world_t::end_play()
@@ -423,7 +423,19 @@ namespace sfg
 			game_plugin_runtime_t::get().animation_event(*this, entity, event);
 	}
 
-	void world_t::on_sequence_callback(entity_id_t entity, sid_t event)
+	void world_t::on_sequence_started(entity_id_t entity)
+	{
+		if (_is_playing)
+			game_plugin_runtime_t::get().sequence_started(*this, entity);
+	}
+
+	void world_t::on_sequence_finished(entity_id_t entity)
+	{
+		if (_is_playing)
+			game_plugin_runtime_t::get().sequence_finished(*this, entity);
+	}
+
+	void world_t::on_sequence_callback(entity_id_t entity, const sequence_event_t& event)
 	{
 		if (_is_playing)
 			game_plugin_runtime_t::get().sequence_event(*this, entity, event);
@@ -570,28 +582,19 @@ namespace sfg
 
 	bool world_t::refresh_main_camera(world_renderer_camera_t& out_view)
 	{
-		const entity_id_t			 previous_camera = _main_camera_entity;
-		const ecs_component_table_t& camera_table	 = get_component_table(type_id_t<component_camera_t>::value);
+		const entity_id_t previous_camera = _main_camera_entity;
 
-		_main_camera_entity = world_util_t::get_active_camera(*this);
-
-		if (_main_camera_entity == NULL_ENTITY_ID)
+		if (!world_util_t::get_active_camera_view(*this, out_view, &_main_camera_entity))
 			return false;
 
-		const ecs_component_table_t&		transform_table = get_component_table(type_id_t<component_system_transform_t>::value);
-		const component_camera_t&			camera			= camera_table.get_as_const<component_camera_t>(_main_camera_entity);
-		const component_system_transform_t& transform		= transform_table.get_as_const<component_system_transform_t>(_main_camera_entity);
-		const bool							camera_cut		= previous_camera != NULL_ENTITY_ID && previous_camera != _main_camera_entity;
+		const bool is_blending = _sequence_controller.get_editor_camera_blend().active || _sequence_controller.get_runtime_camera_blend().active;
+		const bool camera_cut  = !is_blending && previous_camera != NULL_ENTITY_ID && previous_camera != _main_camera_entity;
 
-		out_view = {
-			.pos		 = transform.abs_pos,
-			.rot		 = transform.abs_rot,
-			.prev_pos	 = camera_cut ? transform.abs_pos : transform.prev_abs_pos,
-			.prev_rot	 = camera_cut ? transform.abs_rot : transform.prev_abs_rot,
-			.near_plane	 = camera.near_plane,
-			.far_plane	 = camera.far_plane,
-			.fov_degrees = camera.fov_degrees,
-		};
+		if (camera_cut)
+		{
+			out_view.prev_pos = out_view.pos;
+			out_view.prev_rot = out_view.rot;
+		}
 
 		return true;
 	}
@@ -1306,6 +1309,8 @@ namespace sfg
 
 			if (track.kind == sequence_track_kind_e::audio_trigger)
 				resource_type = resource_type_e::audio;
+			else if (track.kind == sequence_track_kind_e::animation_clip)
+				resource_type = resource_type_e::animation;
 			else if (track.value_type == sequence_value_type_e::resource_handle)
 				resource_type = resource_type_from_reflection_sub_type_id(track.resource_sub_type_id);
 

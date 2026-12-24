@@ -28,13 +28,18 @@ Headers: `<sfg/core/runtime/world/world_canvas_controller.hpp>`, `<sfg/core/runt
 
 ## 2. Sequencer Runtime (`world_sequence_controller_t`)
 
+See **`guides/sequencer.md`** for the complete Sequencer guide (all 9 track kinds, camera cuts/blends, typed events, and MCP authoring/preview workflow).
+
 Headers: `<sfg/core/runtime/world/world_sequence_controller.hpp>`, `<sfg/core/runtime/resources/sequence_def.hpp>`.
 
 - Attach **`component_sequence_player_t`** (`sequence` asset, up to 64 `bindings` mapping `sid_t slot_id -> entity_guid_t`, `speed`, `play_on_start`, `loop`, `restore_on_stop`).
 - **Runtime APIs** on `world.get_sequence_controller()`:
-  - `play(entity, restart = false)`, `pause(entity)`, `stop(entity)`, `seek(entity, time, evaluate = true)`, `set_speed(entity, speed)`, `rebind_slot(entity, slot_id, target_entity)`, `evaluate_at_time(entity, time)`, `is_playing(entity)`, `get_time(entity)`, `get_camera_override()`.
-- **Track kinds**: `transform_pos`, `transform_rot`, `transform_scale`, `reflected_property` (up to 4 nested reflected fields), `entity_enabled`, `audio_trigger` (`play`/`stop`), `particle_trigger` (`play`/`stop`/`burst`), plus `camera_cuts` and `events`.
-- **Callbacks**: Sequence events in `(prev_time, curr_time]` invoke `game_plugin_callbacks_t::sequence_event(world_t&, entity_id_t player_entity, sid_t event_id)`.
+  - `play(entity, restart = false)`, `pause(entity)`, `stop(entity)`, `skip_to_end(entity, fire_remaining_events = false)`, `seek(entity, time, evaluate = true)`, `set_speed(entity, speed)`, `rebind_slot(entity, slot_id, target_entity)`, `evaluate_at_time(entity, time)`, `is_playing(entity)`, `get_time(entity)`, `get_camera_override()`.
+- **Track kinds**: `transform_pos`, `transform_rot`, `transform_scale`, `look_at`, `animation_clip`, `reflected_property` (up to 4 nested reflected fields), `entity_enabled`, `audio_trigger` (duration-driven clip bars), `particle_trigger` (`play`/`stop`/`burst`), plus `camera_cuts` and `events`.
+- **Callbacks**:
+  - `game_plugin_callbacks_t::sequence_started(world_t&, entity_id_t player_entity)` when playback starts or restarts.
+  - `game_plugin_callbacks_t::sequence_finished(world_t&, entity_id_t player_entity)` when a non-looping sequence completes naturally or via `skip_to_end()`.
+  - `game_plugin_callbacks_t::sequence_event(world_t&, entity_id_t player_entity, const sequence_event_t& event)` for custom events in `(prev_time, curr_time]`.
 - **Gotchas**:
   - Ticks inside `world.tick_animation_logic(scaled_dt)` (after physics, before camera refresh).
   - **No reverse playback**: `speed` is clamped to `>= 0.0f`.

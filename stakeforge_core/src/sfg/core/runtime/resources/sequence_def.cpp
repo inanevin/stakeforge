@@ -175,6 +175,62 @@ namespace sfg
 		return left.float_value + (right.float_value - left.float_value) * factor;
 	}
 
+	vec4f_t sequence_sample_vec4_spline(const sequence_key_t* keys, u32 key_count, f32 time, bool& out_stepped)
+	{
+		if (key_count <= 2)
+			return sequence_sample_vec4(keys, key_count, time, out_stepped);
+
+		SFG_ASSERT(keys != nullptr);
+
+		if (time <= keys[0].time || time >= keys[key_count - 1].time)
+			return sequence_sample_vec4(keys, key_count, time, out_stepped);
+
+		const u32			  left_index = find_sequence_key_segment(keys, key_count, time);
+		const sequence_key_t& left		 = keys[left_index];
+		const sequence_key_t& right		 = keys[left_index + 1];
+
+		if (left.ease == sequence_ease_e::step)
+		{
+			out_stepped = true;
+			return left.float_value;
+		}
+
+		out_stepped = false;
+
+		const vec4f_t p1 = left.float_value;
+		const vec4f_t p2 = right.float_value;
+		const vec4f_t p0 = (left_index > 0 && keys[left_index - 1].ease != sequence_ease_e::step) ? keys[left_index - 1].float_value : (p1 + (p1 - p2));
+		const vec4f_t p3 = (left_index + 2 < key_count && right.ease != sequence_ease_e::step) ? keys[left_index + 2].float_value : (p2 + (p2 - p1));
+
+		// centripetal Catmull-Rom knot intervals (alpha = 0.5) avoid overshoots and cusps on unevenly spaced keyframes
+		const auto knot_step = [](const vec4f_t& a, const vec4f_t& b) -> f32 {
+			const f32 dx	  = b.x - a.x;
+			const f32 dy	  = b.y - a.y;
+			const f32 dz	  = b.z - a.z;
+			const f32 dist_sq = dx * dx + dy * dy + dz * dz;
+			return math::max(math::pow(dist_sq, 0.25f), 0.001f);
+		};
+
+		const f32 t0 = 0.0f;
+		const f32 t1 = t0 + knot_step(p0, p1);
+		const f32 t2 = t1 + knot_step(p1, p2);
+		const f32 t3 = t2 + knot_step(p2, p3);
+
+		const f32 duration = math::max(right.time - left.time, MATH_EPS);
+		const f32 local_t  = math::clamp((time - left.time) / duration, 0.0f, 1.0f);
+		const f32 factor   = evaluate_sequence_ease(left.ease, local_t);
+		const f32 u		   = t1 + (t2 - t1) * factor;
+
+		const vec4f_t a1 = p0 * ((t1 - u) / (t1 - t0)) + p1 * ((u - t0) / (t1 - t0));
+		const vec4f_t a2 = p1 * ((t2 - u) / (t2 - t1)) + p2 * ((u - t1) / (t2 - t1));
+		const vec4f_t a3 = p2 * ((t3 - u) / (t3 - t2)) + p3 * ((u - t2) / (t3 - t2));
+
+		const vec4f_t b1 = a1 * ((t2 - u) / (t2 - t0)) + a2 * ((u - t0) / (t2 - t0));
+		const vec4f_t b2 = a2 * ((t3 - u) / (t3 - t1)) + a3 * ((u - t1) / (t3 - t1));
+
+		return b1 * ((t2 - u) / (t2 - t1)) + b2 * ((u - t1) / (t2 - t1));
+	}
+
 	quat_t sequence_sample_quat(const sequence_key_t* keys, u32 key_count, f32 time, bool& out_stepped)
 	{
 		out_stepped = false;
@@ -267,15 +323,78 @@ namespace sfg
 		return blended <= 0.0 ? 0 : static_cast<u64>(math::round(blended));
 	}
 
+	void sequence_sample_look_at(const sequence_key_t* keys, u32 key_count, f32 time, u16& out_target_slot, vec3f_t& out_offset, f32& out_weight, bool& out_stepped)
+	{
+		out_target_slot = SEQUENCE_CAMERA_CUT_NONE_SLOT;
+		out_offset		= vec3f_t::zero;
+		out_weight		= 0.0f;
+		out_stepped		= false;
+
+		if (key_count == 0)
+			return;
+
+		SFG_ASSERT(keys != nullptr);
+
+		if (time < keys[0].time)
+			return;
+
+		if (key_count == 1 || time >= keys[key_count - 1].time)
+		{
+			const sequence_key_t& last = keys[key_count - 1];
+			out_target_slot			   = static_cast<u16>(last.raw_value);
+			out_offset				   = {last.float_value.x, last.float_value.y, last.float_value.z};
+			out_weight				   = out_target_slot == SEQUENCE_CAMERA_CUT_NONE_SLOT ? 0.0f : math::clamp(last.float_value.w, 0.0f, 1.0f);
+			out_stepped				   = last.ease == sequence_ease_e::step;
+			return;
+		}
+
+		const u32			  left_index = find_sequence_key_segment(keys, key_count, time);
+		const sequence_key_t& left		 = keys[left_index];
+		const sequence_key_t& right		 = keys[left_index + 1];
+
+		out_target_slot = static_cast<u16>(left.raw_value);
+
+		if (out_target_slot == SEQUENCE_CAMERA_CUT_NONE_SLOT)
+		{
+			out_stepped = true;
+			return;
+		}
+
+		const u16 right_slot = static_cast<u16>(right.raw_value);
+
+		if (left.ease == sequence_ease_e::step || right_slot != out_target_slot)
+		{
+			out_offset	= {left.float_value.x, left.float_value.y, left.float_value.z};
+			out_weight	= math::clamp(left.float_value.w, 0.0f, 1.0f);
+			out_stepped = left.ease == sequence_ease_e::step;
+			return;
+		}
+
+		const f32	  duration = math::max(right.time - left.time, MATH_EPS);
+		const f32	  t		   = math::clamp((time - left.time) / duration, 0.0f, 1.0f);
+		const f32	  factor   = evaluate_sequence_ease(left.ease, t);
+		const vec4f_t blended  = left.float_value + (right.float_value - left.float_value) * factor;
+
+		out_offset = {blended.x, blended.y, blended.z};
+		out_weight = math::clamp(blended.w, 0.0f, 1.0f);
+	}
+
 	u16 sequence_sample_camera_cut(const sequence_camera_cut_t* cuts, u32 cut_count, f32 time)
 	{
+		return sequence_sample_camera_cut_blend(cuts, cut_count, time).to_slot;
+	}
+
+	sequence_camera_cut_sample_t sequence_sample_camera_cut_blend(const sequence_camera_cut_t* cuts, u32 cut_count, f32 time)
+	{
+		sequence_camera_cut_sample_t result = {};
+
 		if (cut_count == 0)
-			return SEQUENCE_CAMERA_CUT_NONE_SLOT;
+			return result;
 
 		SFG_ASSERT(cuts != nullptr);
 
 		if (time < cuts[0].time)
-			return SEQUENCE_CAMERA_CUT_NONE_SLOT;
+			return result;
 
 		u32 low	 = 0;
 		u32 high = cut_count - 1;
@@ -290,7 +409,27 @@ namespace sfg
 				high = mid - 1;
 		}
 
-		return cuts[low].slot_index;
+		const sequence_camera_cut_t& active_cut = cuts[low];
+		result.to_slot							= active_cut.slot_index;
+		result.from_slot						= low > 0 ? cuts[low - 1].slot_index : SEQUENCE_CAMERA_CUT_NONE_SLOT;
+
+		if (active_cut.blend_duration > MATH_EPS && result.from_slot != result.to_slot)
+		{
+			const f32 elapsed = time - active_cut.time;
+
+			if (elapsed < active_cut.blend_duration)
+			{
+				const f32 t		   = math::clamp(elapsed / active_cut.blend_duration, 0.0f, 1.0f);
+				result.blend_alpha = evaluate_sequence_ease(active_cut.blend_ease, t);
+				result.is_blending = true;
+				return result;
+			}
+		}
+
+		result.from_slot   = result.to_slot;
+		result.blend_alpha = 1.0f;
+		result.is_blending = false;
+		return result;
 	}
 
 	sequence_reflection_t::sequence_reflection_t()
@@ -491,6 +630,14 @@ namespace sfg
 						.name		  = "particle_trigger",
 						.display_name = "Particle Trigger",
 					},
+					{
+						.name		  = "look_at",
+						.display_name = "Look-At Target",
+					},
+					{
+						.name		  = "animation_clip",
+						.display_name = "Animation Clip",
+					},
 				},
 			.type_id   = type_id_t<sequence_track_kind_e>::value,
 			.size	   = sizeof(sequence_track_kind_e),
@@ -562,6 +709,13 @@ namespace sfg
 						.offset		  = offsetof(sequence_key_t, flags),
 						.size		  = sizeof(u8),
 						.type		  = reflected_value_type_e::u8,
+					},
+					{
+						.name		  = "param_ms",
+						.display_name = "Param (ms)",
+						.offset		  = offsetof(sequence_key_t, param_ms),
+						.size		  = sizeof(u16),
+						.type		  = reflected_value_type_e::u16,
 					},
 				},
 			.type_id   = type_id_t<sequence_key_t>::value,
@@ -673,6 +827,13 @@ namespace sfg
 						.size		  = sizeof(bool),
 						.type		  = reflected_value_type_e::boolean,
 					},
+					{
+						.name		  = "use_spline",
+						.display_name = "Use Spline",
+						.offset		  = offsetof(sequence_track_def_t, use_spline),
+						.size		  = sizeof(bool),
+						.type		  = reflected_value_type_e::boolean,
+					},
 				},
 			.type_id   = type_id_t<sequence_track_def_t>::value,
 			.size	   = sizeof(sequence_track_def_t),
@@ -692,16 +853,62 @@ namespace sfg
 						.type		  = reflected_value_type_e::f32,
 					},
 					{
+						.name		  = "blend_duration",
+						.display_name = "Blend Duration",
+						.offset		  = offsetof(sequence_camera_cut_t, blend_duration),
+						.size		  = sizeof(f32),
+						.type		  = reflected_value_type_e::f32,
+					},
+					{
 						.name		  = "slot_index",
 						.display_name = "Slot Index",
 						.offset		  = offsetof(sequence_camera_cut_t, slot_index),
 						.size		  = sizeof(u16),
 						.type		  = reflected_value_type_e::u16,
 					},
+					{
+						.name		  = "blend_ease",
+						.display_name = "Blend Ease",
+						.sub_type_id  = type_id_t<sequence_ease_e>::value,
+						.offset		  = offsetof(sequence_camera_cut_t, blend_ease),
+						.size		  = sizeof(sequence_ease_e),
+						.type		  = reflected_value_type_e::u8,
+					},
 				},
 			.type_id   = type_id_t<sequence_camera_cut_t>::value,
 			.size	   = sizeof(sequence_camera_cut_t),
 			.alignment = alignof(sequence_camera_cut_t),
+		});
+
+		registry.register_type({
+			.name = "sequence_event_param_type_e",
+			.fields =
+				{
+					{
+						.name		  = "none",
+						.display_name = "None",
+					},
+					{
+						.name		  = "boolean",
+						.display_name = "Bool",
+					},
+					{
+						.name		  = "f32",
+						.display_name = "Float",
+					},
+					{
+						.name		  = "u32",
+						.display_name = "UInt",
+					},
+					{
+						.name		  = "string",
+						.display_name = "String",
+					},
+				},
+			.type_id   = type_id_t<sequence_event_param_type_e>::value,
+			.size	   = sizeof(sequence_event_param_type_e),
+			.alignment = alignof(sequence_event_param_type_e),
+			.flags	   = reflected_type_flag_enum,
 		});
 
 		registry.register_type({
@@ -729,6 +936,42 @@ namespace sfg
 						.offset		  = offsetof(sequence_event_t, time),
 						.size		  = sizeof(f32),
 						.type		  = reflected_value_type_e::f32,
+					},
+					{
+						.name		  = "param_type",
+						.display_name = "Param Type",
+						.sub_type_id  = type_id_t<sequence_event_param_type_e>::value,
+						.offset		  = offsetof(sequence_event_t, param_type),
+						.size		  = sizeof(sequence_event_param_type_e),
+						.type		  = reflected_value_type_e::u8,
+					},
+					{
+						.name		  = "param_bool",
+						.display_name = "Param Bool",
+						.offset		  = offsetof(sequence_event_t, param_bool),
+						.size		  = sizeof(bool),
+						.type		  = reflected_value_type_e::boolean,
+					},
+					{
+						.name		  = "param_f32",
+						.display_name = "Param Float",
+						.offset		  = offsetof(sequence_event_t, param_f32),
+						.size		  = sizeof(f32),
+						.type		  = reflected_value_type_e::f32,
+					},
+					{
+						.name		  = "param_u32",
+						.display_name = "Param UInt",
+						.offset		  = offsetof(sequence_event_t, param_u32),
+						.size		  = sizeof(u32),
+						.type		  = reflected_value_type_e::u32,
+					},
+					{
+						.name		  = "param_string",
+						.display_name = "Param String",
+						.offset		  = offsetof(sequence_event_t, param_string),
+						.size		  = sizeof(sequence_event_t::param_string),
+						.type		  = reflected_value_type_e::char_array,
 					},
 				},
 			.type_id   = type_id_t<sequence_event_t>::value,

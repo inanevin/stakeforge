@@ -421,22 +421,11 @@ namespace sfg
 		}
 
 		{
-			const entity_id_t camera_entity = world_util_t::get_active_camera(world);
+			entity_id_t camera_entity = NULL_ENTITY_ID;
 
-			if (camera_entity != NULL_ENTITY_ID)
+			if (world_util_t::get_active_camera_view(world, snapshot.main_view, &camera_entity))
 			{
-				const component_camera_t&			cam	  = camera_table.get_as_const<component_camera_t>(camera_entity);
-				const component_system_transform_t& trans = transform_table.get_as_const<component_system_transform_t>(camera_entity);
-
-				snapshot.main_view = {
-					.pos		 = trans.abs_pos,
-					.rot		 = trans.abs_rot,
-					.prev_pos	 = trans.prev_abs_pos,
-					.prev_rot	 = trans.prev_abs_rot,
-					.near_plane	 = cam.near_plane,
-					.far_plane	 = cam.far_plane,
-					.fov_degrees = cam.fov_degrees,
-				};
+				const component_camera_t& cam = camera_table.get_as_const<component_camera_t>(camera_entity);
 
 				entity_id_t post_process_entity = camera_entity;
 

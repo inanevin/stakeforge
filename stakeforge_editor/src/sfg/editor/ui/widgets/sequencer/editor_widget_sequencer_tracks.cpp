@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/editor_action_menu_controller.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
+#include "editor/ui/editor_tooltip_controller.hpp"
 #include "editor/ui/panels/editor_panel_inspector.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
@@ -33,6 +34,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world.hpp"
 
 #include <sfg/core/common/hashing.hpp>
+#include <sfg/core/data/string_util.hpp>
 #include <sfg/core/math/color.hpp>
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/math/quat.hpp>
@@ -47,7 +49,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-#define SEQUENCER_TRACK_ROW_HEIGHT	 22.0f
 #define SEQUENCER_KEY_MATCH_EPS		 0.005f
 #define SEQUENCER_ADD_TRACK_CMD_BASE 1000
 #define SEQUENCER_ADD_TRANSFORM_ALL	 999
@@ -161,7 +162,7 @@ namespace sfg
 			switch (track.kind)
 			{
 			case sequence_track_kind_e::transform_pos:
-				return "Transform > Position";
+				return track.use_spline ? "Transform > Position (Spline)" : "Transform > Position";
 			case sequence_track_kind_e::transform_rot:
 				return "Transform > Rotation";
 			case sequence_track_kind_e::transform_scale:
@@ -172,6 +173,10 @@ namespace sfg
 				return "Audio > Trigger";
 			case sequence_track_kind_e::particle_trigger:
 				return "Particle > Trigger";
+			case sequence_track_kind_e::look_at:
+				return "Transform > Look-At";
+			case sequence_track_kind_e::animation_clip:
+				return "Animation > Clips";
 			case sequence_track_kind_e::reflected_property: {
 				const reflection_registry_t& registry = reflection_registry_t::get();
 				const reflected_type_t*		 type	  = registry.find_type(track.component_type_id);
@@ -526,15 +531,32 @@ namespace sfg
 		case sequence_track_kind_e::audio_trigger: {
 			const component_audio_source_t* audio = world->get_component_table<component_audio_source_t>().find_as_const<component_audio_source_t>(target_entity);
 			out_key.raw_value					  = audio != nullptr ? audio->audio : NULL_RESOURCE_HANDLE;
-			out_key.float_value					  = vec4f_t(1.0f, audio != nullptr ? audio->volume : 1.0f, audio != nullptr ? audio->pitch : 1.0f, 0.0f);
+			out_key.float_value					  = vec4f_t(0.0f, audio != nullptr ? audio->volume : 1.0f, audio != nullptr ? audio->pitch : 1.0f, 0.0f);
 			out_key.flags						  = static_cast<u8>(sequence_trigger_action_e::play);
 			out_key.ease						  = sequence_ease_e::step;
+			out_key.float_value.x				  = resolve_audio_clip_duration(track, out_key);
 			return true;
 		}
 		case sequence_track_kind_e::particle_trigger: {
 			out_key.raw_value = 0;
 			out_key.flags	  = static_cast<u8>(sequence_trigger_action_e::play);
 			out_key.ease	  = sequence_ease_e::step;
+			return true;
+		}
+		case sequence_track_kind_e::look_at: {
+			out_key.raw_value	= track.keys.empty() ? static_cast<u64>(SEQUENCE_CAMERA_CUT_NONE_SLOT) : track.keys.back().raw_value;
+			out_key.float_value = track.keys.empty() ? vec4f_t(0.0f, 0.0f, 0.0f, 1.0f) : track.keys.back().float_value;
+			out_key.ease		= sequence_ease_e::linear;
+			return true;
+		}
+		case sequence_track_kind_e::animation_clip: {
+			const component_animation_player_t* anim_player = world->get_component_table<component_animation_player_t>().find_as_const<component_animation_player_t>(target_entity);
+			out_key.raw_value								= anim_player != nullptr ? anim_player->animation : NULL_RESOURCE_HANDLE;
+			out_key.float_value								= vec4f_t(0.0f, 1.0f, 0.15f, 0.15f);
+			out_key.param_ms								= 0;
+			out_key.flags									= SEQUENCE_ANIM_CLIP_FLAG_IN_PLACE;
+			out_key.ease									= sequence_ease_e::linear;
+			out_key.float_value.x							= resolve_anim_clip_duration(out_key);
 			return true;
 		}
 		case sequence_track_kind_e::reflected_property: {
@@ -679,8 +701,19 @@ namespace sfg
 	{
 		if (_ui != nullptr)
 		{
+			editor_tooltip_controller_t* tc = editor_tooltip_controller_t::find(*_ui);
+
 			for (const row_t& row : _rows)
 			{
+				if (tc != nullptr)
+				{
+					if (row.solo_btn != NULL_WIDGET)
+						tc->clear_tooltip(row.solo_btn);
+
+					if (row.mute_btn != NULL_WIDGET)
+						tc->clear_tooltip(row.mute_btn);
+				}
+
 				if (row.left_root != NULL_WIDGET)
 					_ui->deallocate_widget(row.left_root);
 
@@ -690,6 +723,33 @@ namespace sfg
 		}
 
 		_rows.resize(0);
+	}
+
+	bool editor_widget_sequencer_t::has_any_solo_track() const
+	{
+		for (u8 s : _track_solo)
+		{
+			if (s != 0)
+				return true;
+		}
+
+		return false;
+	}
+
+	bool editor_widget_sequencer_t::is_track_solo(u32 track_index) const
+	{
+		return track_index < _track_solo.size() && _track_solo[track_index] != 0;
+	}
+
+	bool editor_widget_sequencer_t::is_track_suppressed(u32 track_index) const
+	{
+		if (track_index >= _sequence.tracks.size())
+			return true;
+
+		if (has_any_solo_track())
+			return !is_track_solo(track_index);
+
+		return _sequence.tracks[track_index].muted;
 	}
 
 	void editor_widget_sequencer_t::rebuild_rows()
@@ -708,6 +768,13 @@ namespace sfg
 		if (_slot_expanded.size() < _sequence.slots.size())
 			_slot_expanded.resize(_sequence.slots.size(), 1);
 
+		if (_track_solo.size() != _sequence.tracks.size())
+			_track_solo.resize(_sequence.tracks.size(), 0);
+
+		const bool	 has_filter	 = !_search_filter.empty();
+		const char*	 filter_str	 = _search_filter.c_str();
+		const size_t filter_size = _search_filter.size();
+
 		// reserve full size upfront so row_t pointers stored in paint/input user_data remain stable
 		const size_t max_rows = 2 + _sequence.slots.size() + _sequence.tracks.size();
 		_rows.reserve(max_rows);
@@ -715,25 +782,85 @@ namespace sfg
 		bool alt = false;
 
 		// sequence-level Camera Cuts row
-		_rows.push_back({
-			.owner	   = this,
-			.row_index = static_cast<u32>(_rows.size()),
-			.kind	   = row_kind_e::camera_cuts,
-			.is_alt	   = alt,
-		});
-		alt = !alt;
+		bool show_camera_cuts = !has_filter || string_util::contains_case_insensitive("Camera Cuts", 11, filter_str, filter_size);
+
+		if (!show_camera_cuts)
+		{
+			for (const sequence_camera_cut_t& cut : _sequence.camera_cuts)
+			{
+				const char* cam_name = cut.slot_index < _sequence.slots.size() ? _sequence.slots[cut.slot_index].name : "Gameplay Cam";
+
+				if (string_util::contains_case_insensitive(cam_name, std::strlen(cam_name), filter_str, filter_size))
+				{
+					show_camera_cuts = true;
+					break;
+				}
+			}
+		}
+
+		if (show_camera_cuts)
+		{
+			_rows.push_back({
+				.owner	   = this,
+				.row_index = static_cast<u32>(_rows.size()),
+				.kind	   = row_kind_e::camera_cuts,
+				.is_alt	   = alt,
+			});
+			alt = !alt;
+		}
 
 		// sequence-level Events row
-		_rows.push_back({
-			.owner	   = this,
-			.row_index = static_cast<u32>(_rows.size()),
-			.kind	   = row_kind_e::events,
-			.is_alt	   = alt,
-		});
-		alt = !alt;
+		bool show_events = !has_filter || string_util::contains_case_insensitive("Events", 6, filter_str, filter_size);
+
+		if (!show_events)
+		{
+			for (const sequence_event_t& ev : _sequence.events)
+			{
+				if (string_util::contains_case_insensitive(ev.name, std::strlen(ev.name), filter_str, filter_size))
+				{
+					show_events = true;
+					break;
+				}
+			}
+		}
+
+		if (show_events)
+		{
+			_rows.push_back({
+				.owner	   = this,
+				.row_index = static_cast<u32>(_rows.size()),
+				.kind	   = row_kind_e::events,
+				.is_alt	   = alt,
+			});
+			alt = !alt;
+		}
 
 		for (u16 slot_idx = 0; slot_idx < static_cast<u16>(_sequence.slots.size()); ++slot_idx)
 		{
+			const char* slot_name	   = _sequence.slots[slot_idx].name[0] != '\0' ? _sequence.slots[slot_idx].name : "Slot";
+			const bool	slot_matches   = !has_filter || string_util::contains_case_insensitive(slot_name, std::strlen(slot_name), filter_str, filter_size);
+			bool		any_track_hits = false;
+
+			if (has_filter && !slot_matches)
+			{
+				for (u32 track_idx = 0; track_idx < static_cast<u32>(_sequence.tracks.size()); ++track_idx)
+				{
+					if (_sequence.tracks[track_idx].slot_index != slot_idx)
+						continue;
+
+					const string_t trk_name = build_track_display_name(_sequence.tracks[track_idx]);
+
+					if (string_util::contains_case_insensitive(trk_name.c_str(), trk_name.size(), filter_str, filter_size))
+					{
+						any_track_hits = true;
+						break;
+					}
+				}
+
+				if (!any_track_hits)
+					continue;
+			}
+
 			_rows.push_back({
 				.owner		= this,
 				.row_index	= static_cast<u32>(_rows.size()),
@@ -742,13 +869,21 @@ namespace sfg
 				.is_alt		= false,
 			});
 
-			if (_slot_expanded[slot_idx] == 0)
+			if (!has_filter && _slot_expanded[slot_idx] == 0)
 				continue;
 
 			for (u32 track_idx = 0; track_idx < static_cast<u32>(_sequence.tracks.size()); ++track_idx)
 			{
 				if (_sequence.tracks[track_idx].slot_index != slot_idx)
 					continue;
+
+				if (has_filter && !slot_matches)
+				{
+					const string_t trk_name = build_track_display_name(_sequence.tracks[track_idx]);
+
+					if (!string_util::contains_case_insensitive(trk_name.c_str(), trk_name.size(), filter_str, filter_size))
+						continue;
+				}
 
 				_rows.push_back({
 					.owner		 = this,
@@ -783,9 +918,9 @@ namespace sfg
 		l_in.flags |= ui::wf_input | ui::wf_focusable;
 		l_in.size_mode_x   = ui::axis_mode_e::parent_relative;
 		l_in.size_mode_y   = ui::axis_mode_e::fixed;
-		l_in.size_value	   = {1.0f, SEQUENCER_TRACK_ROW_HEIGHT};
+		l_in.size_value	   = {1.0f, theme.item_height};
 		l_in.flow		   = ui::flow_e::row;
-		l_in.child_spacing = 4.0f;
+		l_in.child_spacing = theme.item_spacing * 0.5f;
 		l_in.child_margins = {0.0f, theme.margin_horizontal, 0.0f, row.kind == row_kind_e::track ? theme.margin_horizontal + theme.indent_horizontal * 2.0f : theme.margin_horizontal};
 
 		if (row.kind == row_kind_e::slot_header)
@@ -797,6 +932,8 @@ namespace sfg
 							   .outline_color	  = theme.color_divider_dark,
 							   .outline_thickness = theme.outline_thickness,
 						   });
+			paint.set_hover_color(row.left_root, theme.color_fold_header_hover);
+			paint.set_press_color(row.left_root, theme.color_panel);
 		}
 		else
 		{
@@ -807,7 +944,7 @@ namespace sfg
 									  {
 										  .on_click	 = on_row_left_click,
 										  .on_key	 = on_row_key,
-										  .on_wheel	 = on_row_wheel,
+										  .on_wheel	 = on_left_row_wheel,
 										  .user_data = &row,
 									  });
 
@@ -824,8 +961,22 @@ namespace sfg
 			f_in.anchor_y		  = ui::anchor_e::center;
 			f_in.size_mode_x	  = ui::axis_mode_e::fixed;
 			f_in.size_mode_y	  = ui::axis_mode_e::fixed;
-			f_in.size_value		  = {14.0f, 14.0f};
-			editor_misc_widgets_t::set_tree_fold_icon(*_ui, row.fold_icon, true, _slot_expanded[row.slot_index] != 0, theme.color_fold_icon);
+			f_in.size_value		  = {theme.item_height, theme.item_height};
+
+			const ui::widget_id_t fold_icon_text = _ui->allocate_widget();
+			tree.attach(row.fold_icon, fold_icon_text);
+			tree.draw_order(fold_icon_text) = tree.draw_order(row.left_root) + 1;
+
+			ui::layout_in_t& ft_in = tree.in(fold_icon_text);
+			ft_in.pos_mode_x	   = ui::pos_mode_e::relative_in_parent;
+			ft_in.pos_mode_y	   = ui::pos_mode_e::relative_in_parent;
+			ft_in.pos_value		   = {0.5f, 0.5f};
+			ft_in.anchor_x		   = ui::anchor_e::center;
+			ft_in.anchor_y		   = ui::anchor_e::center;
+			ft_in.size_mode_x	   = ui::axis_mode_e::fixed;
+			ft_in.size_mode_y	   = ui::axis_mode_e::fixed;
+
+			editor_misc_widgets_t::set_tree_fold_icon(*_ui, fold_icon_text, true, _slot_expanded[row.slot_index] != 0, theme.color_fold_icon);
 		}
 
 		// label
@@ -867,8 +1018,12 @@ namespace sfg
 		}
 		else
 		{
-			row_text   = build_track_display_name(_sequence.tracks[row.track_index]);
-			text_color = theme.color_text_label;
+			const sequence_track_def_t& track = _sequence.tracks[row.track_index];
+			row_text						  = build_track_display_name(track);
+			text_color						  = is_track_solo(row.track_index) ? theme.color_highlight : theme.color_text_label;
+
+			if (is_track_suppressed(row.track_index))
+				text_color.w *= 0.45f;
 		}
 
 		_ui->set_widget_text(label, row_text.c_str());
@@ -878,11 +1033,11 @@ namespace sfg
 					   {
 						   .font		= theme.font_default,
 						   .color		= text_color,
-						   .point_size	= theme.text_small_px_size,
+						   .point_size	= theme.text_default_px_size,
 						   .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
 					   });
 
-		// right-aligned inline action buttons (+ track / + cut / + event / + key, and remove x)
+		// right-aligned inline action buttons (mute, + track / + cut / + event, and remove x)
 		const ui::widget_id_t actions = _ui->allocate_widget();
 		tree.attach(row.left_root, actions);
 		tree.draw_order(actions) = tree.draw_order(row.left_root) + 1;
@@ -895,16 +1050,37 @@ namespace sfg
 		actions_in.size_mode_y		= ui::axis_mode_e::parent_relative;
 		actions_in.size_value		= {0.0f, 1.0f};
 		actions_in.flow				= ui::flow_e::row;
-		actions_in.child_spacing	= 4.0f;
+		actions_in.child_spacing	= theme.item_spacing * 0.5f;
 
-		const char*	  action_icon = row.kind == row_kind_e::track ? ICON_KEYFRAME : ICON_PLUS;
-		const vec4f_t action_col  = row.kind == row_kind_e::track ? theme.color_accent1 : theme.color_text1;
-		row.action_btn			  = editor_icon_widgets_t::add_naked_icon_button(*_ui, actions, action_icon, 16.0f, action_col, theme.color_text0, theme.color_accent0_light, theme.color_text2);
-		_ui->get_input().set_listener(row.action_btn, {.on_click = on_row_action_click, .user_data = &row});
+		if (row.kind == row_kind_e::track)
+		{
+			const bool	  solo		= is_track_solo(row.track_index);
+			const char*	  solo_icon = solo ? ICON_FILLED_CIRCLE : ICON_EMPTY_CIRCLE;
+			const vec4f_t solo_col	= solo ? theme.color_highlight : theme.color_text2;
+			row.solo_btn			= editor_icon_widgets_t::add_naked_icon_button(*_ui, actions, solo_icon, theme.checkbox_size, solo_col, theme.color_text0, theme.color_highlight, theme.color_text2);
+			_ui->get_input().set_listener(row.solo_btn, {.on_click = on_row_solo_click, .user_data = &row});
+
+			const bool	  muted		= _sequence.tracks[row.track_index].muted;
+			const char*	  mute_icon = muted ? ICON_EYE_CROSS : ICON_EYE;
+			const vec4f_t mute_col	= muted ? theme.color_accent_warn : theme.color_text2;
+			row.mute_btn			= editor_icon_widgets_t::add_naked_icon_button(*_ui, actions, mute_icon, theme.checkbox_size, mute_col, theme.color_text0, theme.color_accent_warn, theme.color_text2);
+			_ui->get_input().set_listener(row.mute_btn, {.on_click = on_row_mute_click, .user_data = &row});
+
+			if (editor_tooltip_controller_t* tc = editor_tooltip_controller_t::find(*_ui))
+			{
+				tc->set_tooltip(row.solo_btn, {.text = "Isolate Track (Preview)"});
+				tc->set_tooltip(row.mute_btn, {.text = "Mute Track"});
+			}
+		}
+		else
+		{
+			row.action_btn = editor_icon_widgets_t::add_naked_icon_button(*_ui, actions, ICON_PLUS, theme.checkbox_size, theme.color_text1, theme.color_text0, theme.color_accent0_light, theme.color_text2);
+			_ui->get_input().set_listener(row.action_btn, {.on_click = on_row_action_click, .user_data = &row});
+		}
 
 		if (row.kind == row_kind_e::slot_header || row.kind == row_kind_e::track)
 		{
-			row.remove_btn = editor_icon_widgets_t::add_naked_icon_button(*_ui, actions, ICON_CROSS, 16.0f, theme.color_text2, theme.color_accent_err_light, theme.color_accent_err, theme.color_text2);
+			row.remove_btn = editor_icon_widgets_t::add_naked_icon_button(*_ui, actions, ICON_CROSS, theme.checkbox_size, theme.color_text2, theme.color_accent_err_light, theme.color_accent_err, theme.color_text2);
 			_ui->get_input().set_listener(row.remove_btn, {.on_click = on_row_remove_click, .user_data = &row});
 		}
 
@@ -917,7 +1093,7 @@ namespace sfg
 		r_in.flags |= ui::wf_input | ui::wf_focusable;
 		r_in.size_mode_x = ui::axis_mode_e::parent_relative;
 		r_in.size_mode_y = ui::axis_mode_e::fixed;
-		r_in.size_value	 = {1.0f, SEQUENCER_TRACK_ROW_HEIGHT};
+		r_in.size_value	 = {1.0f, theme.item_height};
 
 		paint.set_custom(row.right_root, draw_row_lane, &row);
 		_ui->get_input().set_listener(row.right_root,
@@ -925,6 +1101,8 @@ namespace sfg
 										  .on_press		   = on_lane_press,
 										  .on_release	   = on_lane_release,
 										  .on_double_click = on_lane_double_click,
+										  .on_hover_exit   = on_lane_hover_exit,
+										  .on_hover_move   = on_lane_hover_move,
 										  .on_drag		   = on_lane_drag,
 										  .on_key		   = on_row_key,
 										  .on_wheel		   = on_row_wheel,
@@ -963,11 +1141,13 @@ namespace sfg
 			return cmd;
 		};
 
-		// built-in transform, enabled, and trigger options
+		// built-in transform, enabled, animation, and trigger options
 		const u16 cmd_pos	   = push_option("Position", sequence_track_kind_e::transform_pos, sequence_value_type_e::vec3f, NULL_SID, NULL_SID, nullptr, 0);
 		const u16 cmd_rot	   = push_option("Rotation", sequence_track_kind_e::transform_rot, sequence_value_type_e::quat, NULL_SID, NULL_SID, nullptr, 0);
 		const u16 cmd_scale	   = push_option("Scale", sequence_track_kind_e::transform_scale, sequence_value_type_e::vec3f, NULL_SID, NULL_SID, nullptr, 0);
+		const u16 cmd_look_at  = push_option("Look-At Target", sequence_track_kind_e::look_at, sequence_value_type_e::u16, NULL_SID, NULL_SID, nullptr, 0);
 		const u16 cmd_enabled  = push_option("Enabled", sequence_track_kind_e::entity_enabled, sequence_value_type_e::boolean, NULL_SID, NULL_SID, nullptr, 0);
+		const u16 cmd_anim	   = push_option("Animation Clips", sequence_track_kind_e::animation_clip, sequence_value_type_e::resource_handle, NULL_SID, SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_ANIMATION, nullptr, 0);
 		const u16 cmd_audio	   = push_option("Audio Trigger", sequence_track_kind_e::audio_trigger, sequence_value_type_e::resource_handle, NULL_SID, SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_AUDIO, nullptr, 0);
 		const u16 cmd_particle = push_option("Particle Trigger", sequence_track_kind_e::particle_trigger, sequence_value_type_e::u32, NULL_SID, NULL_SID, nullptr, 0);
 
@@ -1041,14 +1221,16 @@ namespace sfg
 		_menu_child_rows.push_back({.text = "Position", .command = cmd_pos});
 		_menu_child_rows.push_back({.text = "Rotation", .command = cmd_rot});
 		_menu_child_rows.push_back({.text = "Scale", .command = cmd_scale});
+		_menu_child_rows.push_back({.text = "Look-At Target", .command = cmd_look_at});
 
 		// fix up child pointers now that _menu_child_rows will no longer reallocate
 		_menu_root_rows.push_back({
 			.text		 = "Transform",
 			.children	 = _menu_child_rows.data() + transform_child_start,
-			.child_count = 4,
+			.child_count = 5,
 		});
 		_menu_root_rows.push_back({.text = "Entity > Enabled", .command = cmd_enabled});
+		_menu_root_rows.push_back({.text = "Animation > Clips", .command = cmd_anim});
 		_menu_root_rows.push_back({.text = "Audio > Trigger", .command = cmd_audio});
 		_menu_root_rows.push_back({.text = "Particle > Trigger", .command = cmd_particle});
 
@@ -1084,7 +1266,6 @@ namespace sfg
 			.closed_fn		   = on_context_menu_closed,
 			.closed_user_data  = this,
 			.pos			   = pos,
-			.owner_root		   = _root,
 			.row_count		   = static_cast<u16>(_menu_root_rows.size()),
 		});
 	}
@@ -1103,6 +1284,46 @@ namespace sfg
 
 		if (btn == ui::mouse_button_e::right && row.kind == row_kind_e::slot_header)
 			self.open_add_track_menu(row.slot_index, pos);
+	}
+
+	void editor_widget_sequencer_t::on_row_solo_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
+	{
+		if (btn != ui::mouse_button_e::left)
+			return;
+
+		row_t&					   row	= *static_cast<row_t*>(user_data);
+		editor_widget_sequencer_t& self = *row.owner;
+
+		if (row.kind != row_kind_e::track || row.track_index >= self._sequence.tracks.size())
+			return;
+
+		if (self._track_solo.size() != self._sequence.tracks.size())
+			self._track_solo.resize(self._sequence.tracks.size(), 0);
+
+		self._track_solo[row.track_index] = self._track_solo[row.track_index] == 0 ? 1 : 0;
+		self.stop_all_preview_audio();
+		self.restore_base_state();
+		self.rebuild_rows();
+		self.apply_preview_state();
+	}
+
+	void editor_widget_sequencer_t::on_row_mute_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
+	{
+		if (btn != ui::mouse_button_e::left)
+			return;
+
+		row_t&					   row	= *static_cast<row_t*>(user_data);
+		editor_widget_sequencer_t& self = *row.owner;
+
+		if (row.kind != row_kind_e::track || row.track_index >= self._sequence.tracks.size())
+			return;
+
+		const sequence_def_t previous				 = self._sequence;
+		self._sequence.tracks[row.track_index].muted = !self._sequence.tracks[row.track_index].muted;
+		self.commit_sequence_edit(previous, "Toggle Track Mute");
+		self.restore_base_state();
+		self.rebuild_rows();
+		self.apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_row_action_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
@@ -1138,28 +1359,18 @@ namespace sfg
 
 			self._sequence.events.push_back(ev);
 			std::stable_sort(self._sequence.events.begin(), self._sequence.events.end(), [](const sequence_event_t& a, const sequence_event_t& b) { return a.time < b.time; });
+
+			self.clear_selection();
+
+			for (u32 i = 0; i < static_cast<u32>(self._sequence.events.size()); ++i)
+			{
+				if (self._sequence.events[i].event_id == ev.event_id && math::abs(self._sequence.events[i].time - ev.time) <= 0.0005f)
+					self._selected_events.push_back(i);
+			}
+
 			self.commit_sequence_edit(previous, "Add Sequence Event");
+			self.refresh_inspector();
 			return;
-		}
-
-		if (row.kind == row_kind_e::track && row.track_index < self._sequence.tracks.size())
-		{
-			const entity_id_t target = self.resolve_slot_entity(row.slot_index);
-
-			if (target == NULL_ENTITY_ID)
-				return;
-
-			const sequence_def_t previous = self._sequence;
-			sequence_key_t		 key	  = {};
-			key.time					  = self.snap_time(self._cursor_time);
-			key.ease					  = sequence_ease_e::linear;
-
-			if (!self.read_live_key_for_track(self._sequence.tracks[row.track_index], target, key))
-				return;
-
-			self.upsert_key_on_track(row.track_index, key);
-			self.commit_sequence_edit(previous, "Add Keyframe");
-			self.apply_preview_state();
 		}
 	}
 
@@ -1175,10 +1386,15 @@ namespace sfg
 		if (row.kind == row_kind_e::track && row.track_index < self._sequence.tracks.size())
 		{
 			self._sequence.tracks.erase(self._sequence.tracks.begin() + static_cast<ptrdiff_t>(row.track_index));
-			self._selected_keys.resize(0);
+
+			if (row.track_index < self._track_solo.size())
+				self._track_solo.erase(self._track_solo.begin() + static_cast<ptrdiff_t>(row.track_index));
+
+			self.clear_selection();
 			self.commit_sequence_edit(prev, "Remove Track");
 			self.rebuild_rows();
 			self.apply_preview_state();
+			self.refresh_inspector();
 			return;
 		}
 
@@ -1192,9 +1408,30 @@ namespace sfg
 				sequence_track_def_t& t = self._sequence.tracks[i - 1];
 
 				if (t.slot_index == removed)
+				{
 					self._sequence.tracks.erase(self._sequence.tracks.begin() + static_cast<ptrdiff_t>(i - 1));
-				else if (t.slot_index > removed)
+
+					if (i - 1 < self._track_solo.size())
+						self._track_solo.erase(self._track_solo.begin() + static_cast<ptrdiff_t>(i - 1));
+
+					continue;
+				}
+
+				if (t.slot_index > removed)
 					--t.slot_index;
+
+				if (t.kind == sequence_track_kind_e::look_at)
+				{
+					for (sequence_key_t& k : t.keys)
+					{
+						const u16 target_slot = static_cast<u16>(k.raw_value);
+
+						if (target_slot == removed)
+							k.raw_value = SEQUENCE_CAMERA_CUT_NONE_SLOT;
+						else if (target_slot != SEQUENCE_CAMERA_CUT_NONE_SLOT && target_slot > removed)
+							k.raw_value = static_cast<u64>(target_slot - 1);
+					}
+				}
 			}
 
 			for (size_t i = self._sequence.camera_cuts.size(); i > 0; --i)
@@ -1209,10 +1446,11 @@ namespace sfg
 
 			self._sequence.slots.erase(self._sequence.slots.begin() + static_cast<ptrdiff_t>(removed));
 			self._slot_expanded.erase(self._slot_expanded.begin() + static_cast<ptrdiff_t>(removed));
-			self._selected_keys.resize(0);
+			self.clear_selection();
 			self.commit_sequence_edit(prev, "Remove Sequence Slot");
 			self.rebuild_rows();
 			self.apply_preview_state();
+			self.refresh_inspector();
 		}
 	}
 

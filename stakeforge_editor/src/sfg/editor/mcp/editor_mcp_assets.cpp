@@ -27,7 +27,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_operations.hpp"
 #include "editor/assets/editor_ragdoll_util.hpp"
 #include "editor/commands/editor_command_project_settings.hpp"
-#include "editor/commands/editor_commands_sequence.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_project.hpp"
 #include "editor/editor_project_cook_options.hpp"
@@ -46,7 +45,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/project/project_settings.hpp>
 #include <sfg/core/runtime/resources/ragdoll_def.hpp>
-#include <sfg/core/runtime/resources/sequence_def.hpp>
 #include <sfg/core/runtime/resources/skeleton_def.hpp>
 #include <sfg/core/runtime/world/entity_tags.hpp>
 #include <sfg/core/runtime/world/world.hpp>
@@ -906,156 +904,6 @@ namespace sfg
 			return true;
 		}
 
-		bool handle_sequencer_get(const nlohmann::json& params, nlohmann::json& out_result, string_t& out_error)
-		{
-			editor_panel_world_t* world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
-			nlohmann::json		  panel_state = nlohmann::json::object();
-			sid_t				  active_seq  = NULL_SID;
-
-			if (world_panel != nullptr)
-			{
-				const editor_widget_sequencer_t& seq = world_panel->get_sequencer();
-				active_seq							 = seq.get_active_sequence_guid();
-
-				entity_guid_t	  player_guid = NULL_ENTITY_GUID;
-				const entity_id_t player	  = seq.get_active_player_entity();
-
-				if (player != NULL_ENTITY_ID)
-				{
-					const editor_world_handle_t wh = editor_world_controller_t::get().get_main_world_handle();
-					const editor_world_t*		ew = !wh.is_null() ? editor_world_controller_t::get().get_editor_world(wh) : nullptr;
-
-					if (ew != nullptr && ew->get_world().is_alive(player))
-						player_guid = ew->get_world().get_entity_guid(player);
-				}
-
-				panel_state["open"]					= world_panel->is_sequencer_open();
-				panel_state["active"]				= seq.is_active();
-				panel_state["active_sequence_guid"] = active_seq;
-				panel_state["active_player_guid"]	= player_guid;
-				panel_state["cursor_time"]			= seq.get_cursor_time();
-				panel_state["auto_key"]				= seq.is_auto_key_enabled();
-				panel_state["pilot_camera"]			= seq.is_pilot_camera_enabled();
-			}
-
-			sid_t target_guid = NULL_SID;
-
-			if (params.contains("guid") || params.contains("path"))
-			{
-				target_guid = resolve_asset_guid(params, "guid", "path", "sequence"_hs, out_error);
-
-				if (target_guid == NULL_SID)
-					return false;
-			}
-			else
-				target_guid = active_seq;
-
-			out_result			= nlohmann::json::object();
-			out_result["panel"] = panel_state;
-
-			if (target_guid != NULL_SID)
-			{
-				const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(target_guid);
-
-				if (asset != nullptr)
-				{
-					out_result["asset"] = serialize_asset_summary(*asset);
-
-					if (!asset->embedded_source.empty())
-					{
-						const nlohmann::json parsed = nlohmann::json::parse(asset->embedded_source, nullptr, false);
-
-						if (!parsed.is_discarded())
-							out_result["sequence_def"] = parsed;
-					}
-				}
-			}
-
-			return true;
-		}
-
-		bool handle_sequencer_edit(const nlohmann::json& params, nlohmann::json& out_result, string_t& out_error)
-		{
-			if (params.contains("open_panel") && params["open_panel"].is_boolean())
-			{
-				editor_panel_world_t* world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
-
-				if (world_panel != nullptr)
-					world_panel->set_sequencer_open(params["open_panel"].get<bool>());
-			}
-
-			if (!params.contains("sequence_def"))
-			{
-				out_result			  = nlohmann::json::object();
-				out_result["updated"] = true;
-				return true;
-			}
-
-			if (!params["sequence_def"].is_object())
-			{
-				out_error = "'sequence_def' must be a JSON object";
-				return false;
-			}
-
-			const sid_t seq_guid = resolve_asset_guid(params, "guid", "path", "sequence"_hs, out_error);
-
-			if (seq_guid == NULL_SID)
-				return false;
-
-			const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(seq_guid);
-
-			if (asset == nullptr || asset->runtime.is_engine_asset)
-			{
-				out_error = "sequence asset not found or read-only";
-				return false;
-			}
-
-			sequence_def_t previous = {};
-			nlohmann::json cur_json = nlohmann::json::object();
-
-			if (!asset->embedded_source.empty())
-			{
-				const nlohmann::json parsed = nlohmann::json::parse(asset->embedded_source, nullptr, false);
-
-				if (!parsed.is_discarded() && parsed.is_object())
-				{
-					cur_json = parsed;
-					reflection_registry_t::get().type_from_json(type_id_t<sequence_def_t>::value, &previous, nullptr, cur_json);
-				}
-			}
-
-			const bool	   merge	 = params.value<bool>("merge", true);
-			nlohmann::json next_json = merge ? cur_json : nlohmann::json::object();
-
-			if (merge)
-				merge_json_objects(next_json, params["sequence_def"]);
-			else
-				next_json = params["sequence_def"];
-
-			sequence_def_t post = {};
-
-			if (!reflection_registry_t::get().type_from_json(type_id_t<sequence_def_t>::value, &post, nullptr, next_json))
-			{
-				out_error = "failed to deserialize sequence_def_t JSON (inspect sequence_def_t via reflection_get_type)";
-				return false;
-			}
-
-			if (!editor_command_sequence_edit_t::edit(seq_guid, previous, post, "MCP Sequence Edit"))
-			{
-				out_error = "failed to commit sequence edit command";
-				return false;
-			}
-
-			nlohmann::json saved_json = nlohmann::json::object();
-			reflection_registry_t::get().type_to_json(type_id_t<sequence_def_t>::value, &post, nullptr, saved_json);
-
-			out_result				   = nlohmann::json::object();
-			out_result["guid"]		   = seq_guid;
-			out_result["updated"]	   = true;
-			out_result["sequence_def"] = saved_json;
-			return true;
-		}
-
 		i32 find_collision_layer_index(const physics_project_settings_t& physics, const nlohmann::json& selector)
 		{
 			if (selector.is_number_integer() || selector.is_number_unsigned())
@@ -1489,18 +1337,6 @@ namespace sfg
 		if (method == "ragdoll_create")
 		{
 			out_ok = handle_ragdoll_create(params, out_result, out_error);
-			return true;
-		}
-
-		if (method == "sequencer_get")
-		{
-			out_ok = handle_sequencer_get(params, out_result, out_error);
-			return true;
-		}
-
-		if (method == "sequencer_edit")
-		{
-			out_ok = handle_sequencer_edit(params, out_result, out_error);
 			return true;
 		}
 

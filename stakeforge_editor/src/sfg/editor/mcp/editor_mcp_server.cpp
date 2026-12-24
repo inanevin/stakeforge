@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/mcp/editor_mcp_assets.hpp"
 #include "editor/mcp/editor_mcp_blockout.hpp"
 #include "editor/mcp/editor_mcp_scene.hpp"
+#include "editor/mcp/editor_mcp_sequencer.hpp"
 #include "editor/mcp/editor_mcp_widgets.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_app.hpp"
@@ -1542,7 +1543,7 @@ namespace sfg
 			string_t	   error  = {};
 
 			if (editor_mcp_dispatch_scene_method(method, params, ok, result, error) || editor_mcp_dispatch_asset_method(method, params, ok, result, error) || editor_mcp_dispatch_blockout_method(method, params, ok, result, error) ||
-				editor_mcp_dispatch_widget_method(method, params, ok, result, error))
+				editor_mcp_dispatch_widget_method(method, params, ok, result, error) || editor_mcp_dispatch_sequencer_method(method, params, ok, result, error))
 			{
 				if (ok)
 					complete_request(make_ok_response(result));

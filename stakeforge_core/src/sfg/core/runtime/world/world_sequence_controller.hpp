@@ -1,3 +1,4 @@
+
 /*
 This file is a part of stakeforge_engine: https://github.com/inanevin/stakeforge
 Copyright [2025-] Inan Evin
@@ -39,6 +40,18 @@ namespace sfg
 	struct component_sequence_player_t;
 	struct component_system_sequence_player_t;
 	struct sequence_runtime_t;
+
+	/// <summary>
+	/// Active smooth camera cut blend state between two camera entities (either endpoint may be <see cref="NULL_ENTITY_ID"/> to represent the world's default priority gameplay camera).
+	/// </summary>
+	struct sequence_camera_blend_t
+	{
+		entity_id_t from_camera = NULL_ENTITY_ID;
+		entity_id_t to_camera	= NULL_ENTITY_ID;
+		f32			alpha		= 1.0f;
+		f32			prev_alpha	= 1.0f;
+		bool		active		= false;
+	};
 
 	/// <summary>
 	/// Manages playback, binding resolution, track evaluation, camera cut overrides, and custom event dispatch for all <see cref="component_sequence_player_t"/> entities in a <see cref="world_t"/>.
@@ -93,6 +106,14 @@ namespace sfg
 		/// <summary>Stops sequence playback on <paramref name="entity"/>, clears its camera override, and restores captured values if <c>restore_on_stop</c> is enabled.</summary>
 		void stop(entity_id_t entity);
 
+		/// <summary>
+		/// Skips <paramref name="entity"/>'s sequence directly to its end timestamp, stopping active sequence audio, landing all state tracks in their final pose (or restoring captured values when <c>restore_on_stop</c> is enabled), releasing the camera
+		/// override, and firing <c>sequence_finished</c>.
+		/// </summary>
+		/// <param name="entity">Sequence player entity ID.</param>
+		/// <param name="fire_remaining_events">When <c>true</c>, dispatches any remaining custom sequence events in <c>(previous_time, duration]</c> before finishing.</param>
+		void skip_to_end(entity_id_t entity, bool fire_remaining_events = false);
+
 		/// <summary>Moves <paramref name="entity"/>'s playback cursor to <paramref name="time"/> seconds and optionally evaluates state tracks immediately without firing one-shot events.</summary>
 		void seek(entity_id_t entity, f32 time, bool evaluate = true);
 
@@ -106,12 +127,18 @@ namespace sfg
 		void evaluate_at_time(entity_id_t entity, f32 time);
 
 		/// <summary>[Engine Internal] Evaluates an in-memory <see cref="sequence_def_t"/> for <paramref name="entity"/> at <paramref name="time"/> seconds (used by live editor scrubbing).</summary>
-		void evaluate_def_at_time(entity_id_t entity, const sequence_def_t& def, f32 time, entity_id_t* out_camera_entity = nullptr);
+		void evaluate_def_at_time(entity_id_t entity, const sequence_def_t& def, f32 time, entity_id_t* out_camera_entity = nullptr, sequence_camera_blend_t* out_camera_blend = nullptr, span_t<const u8> track_solo = {});
 
 		/// <summary>[Engine Internal] Overrides the active world camera during editor sequence piloting, or clears it when <see cref="NULL_ENTITY_ID"/>.</summary>
 		inline void set_editor_camera_override(entity_id_t camera_entity)
 		{
 			_editor_camera_override = camera_entity;
+		}
+
+		/// <summary>[Engine Internal] Overrides the active world camera with a smooth blend during editor sequence piloting.</summary>
+		inline void set_editor_camera_blend(const sequence_camera_blend_t& blend)
+		{
+			_editor_camera_blend = blend;
 		}
 
 		// -----------------------------------------------------------------------------
@@ -142,18 +169,32 @@ namespace sfg
 			return _camera_override;
 		}
 
+		/// <summary>[Engine Internal] Returns the active editor Pilot Cam blend state, if blending.</summary>
+		inline const sequence_camera_blend_t& get_editor_camera_blend() const
+		{
+			return _editor_camera_blend;
+		}
+
+		/// <summary>[Engine Internal] Returns the active runtime Camera Cut blend state, if blending.</summary>
+		inline const sequence_camera_blend_t& get_runtime_camera_blend() const
+		{
+			return _camera_blend;
+		}
+
 	private:
 		struct resolved_track_t
 		{
-			ecs_component_table_t* table		= nullptr;
-			size_t				   byte_offset	= 0;
-			entity_id_t			   entity		= NULL_ENTITY_ID;
-			u32					   track_index	= 0;
-			sequence_track_kind_e  kind			= sequence_track_kind_e::transform_pos;
-			sequence_value_type_e  value_type	= sequence_value_type_e::invalid;
-			u8					   byte_size	= 0;
-			bool				   is_transform = false;
-			bool				   valid		= false;
+			ecs_component_table_t* table			= nullptr;
+			size_t				   byte_offset		= 0;
+			entity_id_t			   entity			= NULL_ENTITY_ID;
+			u32					   track_index		= 0;
+			u32					   active_audio_key = UINT32_MAX;
+			sequence_track_kind_e  kind				= sequence_track_kind_e::transform_pos;
+			sequence_value_type_e  value_type		= sequence_value_type_e::invalid;
+			u8					   byte_size		= 0;
+			bool				   is_transform		= false;
+			bool				   use_spline		= false;
+			bool				   valid			= false;
 		};
 
 		struct captured_value_t
@@ -174,10 +215,12 @@ namespace sfg
 			vector_t<entity_id_t>	   slot_entities		= {};
 			vector_t<resolved_track_t> resolved_tracks		= {};
 			vector_t<captured_value_t> captured_values		= {};
+			sequence_camera_blend_t	   active_camera_blend	= {};
 			resource_handle_t		   sequence_handle		= NULL_RESOURCE_HANDLE;
 			entity_id_t				   player_entity		= NULL_ENTITY_ID;
 			entity_id_t				   active_camera_entity = NULL_ENTITY_ID;
 			bool					   snapshot_captured	= false;
+			bool					   started				= false;
 			bool					   in_use				= false;
 		};
 
@@ -189,6 +232,10 @@ namespace sfg
 		void		capture_snapshot(player_runtime_t& runtime);
 		void		restore_snapshot(player_runtime_t& runtime);
 		bool		apply_track_state(const resolved_track_t& resolved, const sequence_key_t* keys, u32 key_count, f32 time);
+		bool		apply_look_at_track(entity_id_t entity, const sequence_key_t* keys, u32 key_count, f32 time, span_t<const entity_id_t> slot_entities);
+		bool		apply_anim_clip_track(entity_id_t entity, const sequence_key_t* keys, u32 key_count, f32 time);
+		void		apply_audio_clip_track(resolved_track_t& resolved, const sequence_key_t* keys, u32 key_count, f32 curr_time, bool wrapped);
+		void		stop_runtime_audio(player_runtime_t& runtime);
 		void		apply_track_triggers(const resolved_track_t& resolved, const sequence_key_t* keys, u32 key_count, f32 prev_time, f32 curr_time);
 		void		dispatch_events(entity_id_t player_entity, const sequence_event_t* events, u32 event_count, f32 prev_time, f32 curr_time);
 		bool		refresh_camera_override();
@@ -197,6 +244,8 @@ namespace sfg
 
 	private:
 		vector_t<player_runtime_t>		  _runtimes					= {};
+		sequence_camera_blend_t			  _camera_blend				= {};
+		sequence_camera_blend_t			  _editor_camera_blend		= {};
 		world_t*						  _world					= nullptr;
 		resource_reload_listener_handle_t _resource_reload_listener = {};
 		entity_id_t						  _camera_override			= NULL_ENTITY_ID;

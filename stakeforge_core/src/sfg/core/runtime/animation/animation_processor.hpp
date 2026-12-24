@@ -117,6 +117,15 @@ namespace sfg
 		u32				  layer_count						   = 0;
 	};
 
+	/// <summary>[Engine Internal] Single active animation clip sample passed by <see cref="world_sequence_controller_t"/> to <see cref="animation_processor_t::apply_sequence_pose"/>.</summary>
+	struct animation_sequence_clip_input_t
+	{
+		resource_handle_t animation	  = NULL_RESOURCE_HANDLE;
+		f32				  sample_time = 0.0f;
+		f32				  weight	  = 1.0f;
+		bool			  in_place	  = false;
+	};
+
 	/// <summary>
 	/// Evaluates skeletal animation players, layered blend-space state machines, skinning matrices, notify events, and bone-slot attachments for a <see cref="world_t"/>.
 	/// </summary>
@@ -156,6 +165,12 @@ namespace sfg
 
 		/// <summary>Resets the skinned mesh renderer on <paramref name="entity"/> back to its skeleton's bind pose.</summary>
 		void reset_skinning_pose(entity_id_t entity);
+
+		/// <summary>[Engine Internal] Evaluates up to two overlapping sequence animation clips onto <paramref name="entity"/>'s skinned mesh renderer, blending smoothly by <paramref name="total_weight"/>.</summary>
+		bool apply_sequence_pose(entity_id_t entity, const animation_sequence_clip_input_t* clips, u32 clip_count, f32 total_weight);
+
+		/// <summary>[Engine Internal] Releases any sequence pose override on <paramref name="entity"/>, marking its animator dirty or resetting to bind pose if none is attached.</summary>
+		void clear_sequence_pose(entity_id_t entity);
 
 		/// <summary>[Engine Internal] Detaches any slot attachments and frees animation allocations associated with <paramref name="id"/>.</summary>
 		void destroy_entity(entity_id_t id);

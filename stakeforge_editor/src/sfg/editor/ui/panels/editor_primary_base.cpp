@@ -845,13 +845,14 @@ namespace sfg
 			std::snprintf(label_buf, sizeof(label_buf), "MCP: ON");
 
 		_ui->set_widget_text(_mcp_label, label_buf);
+
 		paint.set_text(_mcp_label,
 					   _ui->widget_text(_mcp_label),
 					   _ui->widget_text_len(_mcp_label),
 					   {
-						   .font		= theme.font_default_mono,
+						   .font		= theme.font_default,
 						   .color		= running ? theme.color_text0 : theme.color_text2,
-						   .point_size	= theme.text_small_px_size,
+						   .point_size	= theme.text_default_px_size,
 						   .spacing		= 0,
 						   .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
 					   });

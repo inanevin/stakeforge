@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/resources/mesh.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
 #include "core/runtime/resources/texture.hpp"
+#include "core/runtime/world_renderer/world_renderer_camera.hpp"
 
 #include <tracy/Tracy.hpp>
 
@@ -298,6 +299,133 @@ namespace sfg
 			return runtime_cam;
 
 		return main_camera_entity;
+	}
+
+	bool world_util_t::get_active_camera_view(const world_t& world, world_renderer_camera_t& out_view, entity_id_t* out_camera_entity)
+	{
+		ZoneScoped;
+
+		const ecs_component_table_t& alive_table	 = world.get_component_table(type_id_t<component_alive_t>::value);
+		const ecs_component_table_t& camera_table	 = world.get_component_table(type_id_t<component_camera_t>::value);
+		const ecs_component_table_t& transform_table = world.get_component_table(type_id_t<component_system_transform_t>::value);
+		const ecs_component_table_t& disabled_table	 = world.get_component_table(type_id_t<component_disabled_t>::value);
+
+		const auto is_valid_camera = [&](entity_id_t entity) -> bool { return entity != NULL_ENTITY_ID && alive_table.has(entity) && !disabled_table.has(entity) && camera_table.has(entity) && transform_table.has(entity); };
+
+		const auto fill_single_view = [&](entity_id_t entity) -> bool {
+			if (!is_valid_camera(entity))
+				return false;
+
+			const component_camera_t&			cam	  = camera_table.get_as_const<component_camera_t>(entity);
+			const component_system_transform_t& trans = transform_table.get_as_const<component_system_transform_t>(entity);
+
+			out_view = {
+				.pos		 = trans.abs_pos,
+				.rot		 = trans.abs_rot,
+				.prev_pos	 = trans.prev_abs_pos,
+				.prev_rot	 = trans.prev_abs_rot,
+				.near_plane	 = cam.near_plane,
+				.far_plane	 = cam.far_plane,
+				.fov_degrees = cam.fov_degrees,
+			};
+
+			if (out_camera_entity != nullptr)
+				*out_camera_entity = entity;
+
+			return true;
+		};
+
+		const ecs_component_table_ref_t table_refs[] = {
+			alive_table.ref(),
+			camera_table.ref(),
+			transform_table.ref(),
+			!disabled_table.ref(),
+		};
+
+		entity_id_t editor_fly_cam		 = NULL_ENTITY_ID;
+		entity_id_t default_gameplay_cam = NULL_ENTITY_ID;
+		i8			min_gameplay_prio	 = 0;
+
+		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+		{
+			const component_camera_t& camera = row.get<component_camera_t>(1);
+
+			if (camera.priority == -1)
+			{
+				editor_fly_cam = row.id;
+				continue;
+			}
+
+			if (default_gameplay_cam == NULL_ENTITY_ID || camera.priority < min_gameplay_prio)
+			{
+				min_gameplay_prio	 = camera.priority;
+				default_gameplay_cam = row.id;
+			}
+		}
+
+		const auto fill_blend_view = [&](const sequence_camera_blend_t& blend) -> bool {
+			if (!blend.active)
+				return false;
+
+			const entity_id_t from_entity = blend.from_camera != NULL_ENTITY_ID ? blend.from_camera : default_gameplay_cam;
+			const entity_id_t to_entity	  = blend.to_camera != NULL_ENTITY_ID ? blend.to_camera : default_gameplay_cam;
+			const bool		  from_valid  = is_valid_camera(from_entity);
+			const bool		  to_valid	  = is_valid_camera(to_entity);
+
+			if (!from_valid && !to_valid)
+				return false;
+
+			if (!from_valid)
+				return fill_single_view(to_entity);
+
+			if (!to_valid || from_entity == to_entity)
+				return fill_single_view(from_entity);
+
+			const component_camera_t&			from_cam   = camera_table.get_as_const<component_camera_t>(from_entity);
+			const component_system_transform_t& from_trans = transform_table.get_as_const<component_system_transform_t>(from_entity);
+			const component_camera_t&			to_cam	   = camera_table.get_as_const<component_camera_t>(to_entity);
+			const component_system_transform_t& to_trans   = transform_table.get_as_const<component_system_transform_t>(to_entity);
+
+			out_view = {
+				.pos		 = vec3f_t::lerp(from_trans.abs_pos, to_trans.abs_pos, blend.alpha),
+				.rot		 = quat_t::slerp(from_trans.abs_rot, to_trans.abs_rot, blend.alpha),
+				.prev_pos	 = vec3f_t::lerp(from_trans.prev_abs_pos, to_trans.prev_abs_pos, blend.prev_alpha),
+				.prev_rot	 = quat_t::slerp(from_trans.prev_abs_rot, to_trans.prev_abs_rot, blend.prev_alpha),
+				.near_plane	 = math::lerp(from_cam.near_plane, to_cam.near_plane, blend.alpha),
+				.far_plane	 = math::lerp(from_cam.far_plane, to_cam.far_plane, blend.alpha),
+				.fov_degrees = math::lerp(from_cam.fov_degrees, to_cam.fov_degrees, blend.alpha),
+			};
+
+			if (out_camera_entity != nullptr)
+				*out_camera_entity = blend.alpha >= 0.5f ? to_entity : from_entity;
+
+			return true;
+		};
+
+		const world_sequence_controller_t& seq_ctrl = world.get_sequence_controller();
+
+		if (fill_blend_view(seq_ctrl.get_editor_camera_blend()))
+			return true;
+
+		if (fill_single_view(seq_ctrl.get_editor_camera_override()))
+			return true;
+
+		if (editor_fly_cam != NULL_ENTITY_ID)
+			return fill_single_view(editor_fly_cam);
+
+		if (fill_blend_view(seq_ctrl.get_runtime_camera_blend()))
+			return true;
+
+		if (fill_single_view(seq_ctrl.get_runtime_camera_override()))
+			return true;
+
+		if (fill_single_view(default_gameplay_cam))
+			return true;
+
+		if (out_camera_entity != nullptr)
+			*out_camera_entity = NULL_ENTITY_ID;
+
+		return false;
 	}
 
 	void world_util_t::sync_aabbs(world_t& world)

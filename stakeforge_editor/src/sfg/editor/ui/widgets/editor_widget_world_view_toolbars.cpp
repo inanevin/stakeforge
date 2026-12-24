@@ -64,6 +64,15 @@ namespace sfg
 			{.text = "Emissive", .value = static_cast<u64>(environment_debug_view_e::emissive)},
 			{.text = "Motion Vectors", .value = static_cast<u64>(environment_debug_view_e::motion_vectors)},
 		};
+
+		const editor_dropdown_item_t WORLD_VIEW_FRAMING_ASPECT_ITEMS[] = {
+			{.text = "None", .value = static_cast<u64>(editor_framing_aspect_e::none)},
+			{.text = "16:9", .value = static_cast<u64>(editor_framing_aspect_e::aspect_16_9)},
+			{.text = "16:10", .value = static_cast<u64>(editor_framing_aspect_e::aspect_16_10)},
+			{.text = "2.39:1", .value = static_cast<u64>(editor_framing_aspect_e::aspect_239_1)},
+			{.text = "4:3", .value = static_cast<u64>(editor_framing_aspect_e::aspect_4_3)},
+			{.text = "1:1", .value = static_cast<u64>(editor_framing_aspect_e::aspect_1_1)},
+		};
 	}
 
 	void editor_widget_world_view_toolbars_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
@@ -378,6 +387,35 @@ namespace sfg
 		toggle_config.on_clicked   = on_ragdoll_limits_toggled;
 		_ragdoll_limits_button.init(ui, _left_group, toggle_config);
 
+		const editor_dropdown_config_t framing_aspect_config = {
+			.items				  = WORLD_VIEW_FRAMING_ASPECT_ITEMS,
+			.title				  = "Aspect",
+			.selected			  = on_framing_aspect_selected,
+			.pressed			  = on_framing_aspect_pressed,
+			.build_title		  = on_framing_aspect_build_title,
+			.user_data			  = this,
+			.title_user_data	  = this,
+			.item_count			  = static_cast<u16>(std::size(WORLD_VIEW_FRAMING_ASPECT_ITEMS)),
+			.width				  = editor_dropdown_width_e::fixed,
+			.pos_y				  = editor_dropdown_pos_y_e::center,
+			.fixed_width		  = theme.item_height * 4.0f,
+			.title_from_selection = true,
+			.clip_title			  = true,
+		};
+
+		_framing_aspect_dropdown.init(ui, _right_group, framing_aspect_config);
+
+		editor_icon_button_config_t framing_config = {};
+		framing_config.style					   = editor_icon_button_style_e::rail_toggle;
+		framing_config.toggle_enabled			   = false;
+		framing_config.toggled					   = view_settings.framing_guides.is_any_enabled();
+		framing_config.icon						   = ICON_FRAME;
+		framing_config.toggled_icon				   = ICON_FRAME;
+		framing_config.tooltip					   = "Framing Guides (Thirds / Crosshair / Safe Frames / Mask)";
+		framing_config.on_clicked				   = on_framing_guides_pressed;
+		framing_config.user_data				   = this;
+		_framing_guides_button.init(ui, _right_group, framing_config);
+
 		toggle_config.icon		   = ICON_ANIMATION;
 		toggle_config.toggled_icon = ICON_ANIMATION;
 		toggle_config.tooltip	   = "Sequencer";
@@ -406,7 +444,7 @@ namespace sfg
 
 	void editor_widget_world_view_toolbars_t::uninit()
 	{
-		if (_settings_popup.is_initialized() || _transform_tools_popup.is_initialized())
+		if (_settings_popup.is_initialized() || _transform_tools_popup.is_initialized() || _framing_guides_popup_root != NULL_WIDGET)
 			editor_popup_controller_t::find(*_ui)->close_popup(false);
 
 		_ragdoll_limits_button.uninit();
@@ -436,28 +474,31 @@ namespace sfg
 			button.uninit();
 
 		_sequencer_button.uninit();
+		_framing_aspect_dropdown.uninit();
+		_framing_guides_button.uninit();
 		_perf_metrics_button.uninit();
 		_settings_button.uninit();
 
 		_ui->deallocate_widget(_root);
 
-		_ui						  = nullptr;
-		_edit_world				  = {};
-		_ragdoll_callbacks		  = {};
-		_on_sequencer_toggled	  = nullptr;
-		_sequencer_user_data	  = nullptr;
-		_root					  = NULL_WIDGET;
-		_bar					  = NULL_WIDGET;
-		_left_group				  = NULL_WIDGET;
-		_right_group			  = NULL_WIDGET;
-		_transform_divider		  = NULL_WIDGET;
-		_controls_divider		  = NULL_WIDGET;
-		_shading_divider		  = NULL_WIDGET;
-		_ragdoll_sim_divider	  = NULL_WIDGET;
-		_ragdoll_debug_divider	  = NULL_WIDGET;
-		_bottom_divider			  = NULL_WIDGET;
-		_edit_type				  = editor_world_edit_type_e::full_control;
-		_last_preview_environment = editor_world_preview_environment_e::dark;
+		_ui						   = nullptr;
+		_edit_world				   = {};
+		_ragdoll_callbacks		   = {};
+		_on_sequencer_toggled	   = nullptr;
+		_sequencer_user_data	   = nullptr;
+		_root					   = NULL_WIDGET;
+		_bar					   = NULL_WIDGET;
+		_left_group				   = NULL_WIDGET;
+		_right_group			   = NULL_WIDGET;
+		_transform_divider		   = NULL_WIDGET;
+		_controls_divider		   = NULL_WIDGET;
+		_shading_divider		   = NULL_WIDGET;
+		_ragdoll_sim_divider	   = NULL_WIDGET;
+		_ragdoll_debug_divider	   = NULL_WIDGET;
+		_framing_guides_popup_root = NULL_WIDGET;
+		_bottom_divider			   = NULL_WIDGET;
+		_edit_type				   = editor_world_edit_type_e::full_control;
+		_last_preview_environment  = editor_world_preview_environment_e::dark;
 	}
 
 	void editor_widget_world_view_toolbars_t::set_edit_world(editor_world_handle_t world, editor_world_edit_type_e edit_type)
@@ -637,6 +678,8 @@ namespace sfg
 		_physics_debug_button.set_toggled(context.is_physics_debug_enabled());
 		_perf_metrics_button.set_toggled(editor_world->get_world().get_stats_debug_type() == world_stats_debug_type_e::detailed);
 		_blockout_button.set_toggled(editor_world->get_blockout_tool().is_enabled());
+		_framing_guides_button.set_toggled(editor_settings_t::get().configurable.world_view_settings.framing_guides.is_any_enabled());
+		_framing_aspect_dropdown.refresh_title();
 	}
 
 	void editor_widget_world_view_toolbars_t::save_editor_settings()
@@ -785,14 +828,19 @@ namespace sfg
 		editor_world_t* const			   editor_world = editor_world_controller_t::get().get_editor_world(toolbar._edit_world);
 		const editor_world_edit_context_t& context		= editor_world->get_edit_context();
 		const editor_world_view_e		   view			= context.get_world_view();
-		bool							   needs_sync =
-			toolbar._game_view_button.is_toggled() != context.is_game_view_enabled() || toolbar._wireframe_button.is_toggled() != editor_world->get_world().is_wireframe() || toolbar._last_preview_environment != editor_world->get_preview_environment();
+		const bool						   guides_on	= editor_settings_t::get().configurable.world_view_settings.framing_guides.is_any_enabled();
+		bool							   needs_sync	= toolbar._game_view_button.is_toggled() != context.is_game_view_enabled() || toolbar._wireframe_button.is_toggled() != editor_world->get_world().is_wireframe() ||
+														  toolbar._last_preview_environment != editor_world->get_preview_environment() || toolbar._framing_guides_button.is_toggled() != guides_on;
 
 		for (size_t i = 0; !needs_sync && i < std::size(toolbar._shading_buttons); ++i)
 			needs_sync = toolbar._shading_buttons[i].is_toggled() != (toolbar._shading_button_data[i].view == view);
 
 		if (needs_sync)
+		{
+			toolbar._framing_guides_button.set_toggled(guides_on);
+			toolbar._framing_aspect_dropdown.refresh_title();
 			toolbar.refresh();
+		}
 	}
 
 	void editor_widget_world_view_toolbars_t::on_settings_pressed(bool toggled, void* user_data)
@@ -840,6 +888,111 @@ namespace sfg
 	{
 		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
 		toolbar._settings_popup.uninit();
+	}
+
+	u16 editor_widget_world_view_toolbars_t::on_framing_aspect_selected(void* user_data)
+	{
+		return static_cast<u16>(editor_settings_t::get().configurable.world_view_settings.framing_guides.aspect);
+	}
+
+	void editor_widget_world_view_toolbars_t::on_framing_aspect_pressed(u16 value, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar					= *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+		editor_settings_t&					 settings					= editor_settings_t::get();
+		settings.configurable.world_view_settings.framing_guides.aspect = static_cast<editor_framing_aspect_e>(value);
+		toolbar._framing_guides_button.set_toggled(settings.configurable.world_view_settings.framing_guides.is_any_enabled());
+		toolbar._framing_aspect_dropdown.refresh_title();
+
+		if (!settings.save())
+			SFG_ERR("failed to save framing guide settings");
+	}
+
+	const char* editor_widget_world_view_toolbars_t::on_framing_aspect_build_title(u64 value, void* user_data)
+	{
+		if (value == static_cast<u64>(editor_framing_aspect_e::none))
+			return "Aspect";
+
+		for (const editor_dropdown_item_t& item : WORLD_VIEW_FRAMING_ASPECT_ITEMS)
+		{
+			if (item.value == value)
+				return item.text;
+		}
+
+		return "Aspect";
+	}
+
+	void editor_widget_world_view_toolbars_t::on_framing_guides_pressed(bool toggled, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar	 = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+		const editor_theme_t&				 theme		 = editor_theme_t::get();
+		const f32							 scale		 = ui::get_valid_scale(toolbar._ui->get_ui_scale());
+		const f32							 popup_width = theme.item_width * 2.8f * scale;
+		const ui::layout_out_t&				 out		 = toolbar._ui->get_tree().out(toolbar._framing_guides_button.get_root());
+
+		editor_popup_controller_t::find(*toolbar._ui)
+			->request_custom_popup({
+				.install   = on_framing_guides_popup_install,
+				.uninstall = on_framing_guides_popup_uninstall,
+				.user_data = &toolbar,
+				.pos	   = {out.pos.x + out.size.x - popup_width, out.pos.y + out.size.y + theme.item_spacing},
+			});
+	}
+
+	void editor_widget_world_view_toolbars_t::on_framing_guides_edited(void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+		toolbar._framing_guides_button.set_toggled(editor_settings_t::get().configurable.world_view_settings.framing_guides.is_any_enabled());
+	}
+
+	void editor_widget_world_view_toolbars_t::on_framing_guides_edit_submitted(void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar  = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+		editor_settings_t&					 settings = editor_settings_t::get();
+		settings.configurable.normalize();
+		toolbar._framing_guides_button.set_toggled(settings.configurable.world_view_settings.framing_guides.is_any_enabled());
+
+		if (!settings.save())
+			SFG_ERR("failed to save framing guide settings");
+	}
+
+	void editor_widget_world_view_toolbars_t::on_framing_guides_popup_install(ui::ui_context_t& ui, ui::widget_id_t parent, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+		ui::layout_tree_t&					 tree	 = ui.get_tree();
+		const editor_theme_t&				 theme	 = editor_theme_t::get();
+
+		toolbar._framing_guides_popup_root = ui.allocate_widget();
+		ui.set_widget_debug_name(toolbar._framing_guides_popup_root, "world_view_framing_guides_popup");
+		tree.attach(parent, toolbar._framing_guides_popup_root);
+
+		ui::layout_in_t& root_in = tree.in(toolbar._framing_guides_popup_root);
+		root_in.size_mode_x		 = ui::axis_mode_e::fixed;
+		root_in.size_mode_y		 = ui::axis_mode_e::sum_children;
+		root_in.size_value.x	 = theme.item_width * 2.8f;
+		root_in.flow			 = ui::flow_e::column;
+		root_in.child_spacing	 = 0.0f;
+
+		void* guides = &editor_settings_t::get().configurable.world_view_settings.framing_guides;
+		toolbar._framing_guides_reflection.init(ui,
+												toolbar._framing_guides_popup_root,
+												{
+													.callbacks =
+														{
+															.edited			= on_framing_guides_edited,
+															.edit_submitted = on_framing_guides_edit_submitted,
+															.user_data		= &toolbar,
+														},
+													.objects = {.data = &guides, .size = 1},
+													.type_id = type_id_t<editor_framing_guides_settings_t>::value,
+												});
+	}
+
+	void editor_widget_world_view_toolbars_t::on_framing_guides_popup_uninstall(ui::ui_context_t& ui, void* user_data)
+	{
+		editor_widget_world_view_toolbars_t& toolbar = *static_cast<editor_widget_world_view_toolbars_t*>(user_data);
+		toolbar._framing_guides_reflection.uninit();
+		ui.deallocate_widget(toolbar._framing_guides_popup_root);
+		toolbar._framing_guides_popup_root = NULL_WIDGET;
 	}
 
 	void editor_widget_world_view_toolbars_t::on_transform_tools_pressed(bool toggled, void* user_data)

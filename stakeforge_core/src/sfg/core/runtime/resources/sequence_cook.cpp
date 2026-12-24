@@ -84,6 +84,7 @@ namespace sfg
 				.kind				  = track_def.kind,
 				.value_type			  = track_def.value_type,
 				.muted				  = track_def.muted,
+				.use_spline			  = track_def.use_spline,
 			};
 
 			SFG_MEMCPY(runtime_track.field_path, track_def.field_path, sizeof(runtime_track.field_path));

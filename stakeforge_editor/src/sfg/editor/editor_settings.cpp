@@ -57,14 +57,15 @@ namespace sfg
 
 	void editor_settings_configurable_t::normalize()
 	{
-		editor_ui_scale							  = math::clamp(editor_ui_scale, 0.1f, 8.0f);
-		world_view_settings.grid_scale			  = math::clamp(world_view_settings.grid_scale, 0.01f, 100.0f);
-		world_view_settings.snap_translate		  = math::clamp(world_view_settings.snap_translate, 0.0f, 100.0f);
-		world_view_settings.snap_rotate			  = math::clamp(world_view_settings.snap_rotate, 0.0f, 100.0f);
-		world_view_settings.snap_scale			  = math::clamp(world_view_settings.snap_scale, 0.0f, 100.0f);
-		world_view_settings.camera_speed		  = math::clamp(world_view_settings.camera_speed, editor_world_view_settings_t::CAMERA_SPEED_MIN, editor_world_view_settings_t::CAMERA_SPEED_MAX);
-		world_view_settings.camera_pan_multiplier = math::clamp(world_view_settings.camera_pan_multiplier, 0.0f, 100.0f);
-		world_view_settings.camera_wheel_speed	  = math::clamp(world_view_settings.camera_wheel_speed, 0.0f, 100.0f);
+		editor_ui_scale									= math::clamp(editor_ui_scale, 0.1f, 8.0f);
+		world_view_settings.grid_scale					= math::clamp(world_view_settings.grid_scale, 0.01f, 100.0f);
+		world_view_settings.snap_translate				= math::clamp(world_view_settings.snap_translate, 0.0f, 100.0f);
+		world_view_settings.snap_rotate					= math::clamp(world_view_settings.snap_rotate, 0.0f, 100.0f);
+		world_view_settings.snap_scale					= math::clamp(world_view_settings.snap_scale, 0.0f, 100.0f);
+		world_view_settings.camera_speed				= math::clamp(world_view_settings.camera_speed, editor_world_view_settings_t::CAMERA_SPEED_MIN, editor_world_view_settings_t::CAMERA_SPEED_MAX);
+		world_view_settings.camera_pan_multiplier		= math::clamp(world_view_settings.camera_pan_multiplier, 0.0f, 100.0f);
+		world_view_settings.camera_wheel_speed			= math::clamp(world_view_settings.camera_wheel_speed, 0.0f, 100.0f);
+		world_view_settings.framing_guides.mask_opacity = math::clamp(world_view_settings.framing_guides.mask_opacity, 0.0f, 1.0f);
 	}
 
 	bool editor_settings_t::save()

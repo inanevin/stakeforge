@@ -869,6 +869,171 @@ namespace sfg
 			reset_skinned_renderer_pose(*renderer, *resource_manager_t::get().find_runtime<skeleton_runtime_t>(renderer->skeleton));
 	}
 
+	bool animation_processor_t::apply_sequence_pose(entity_id_t entity, const animation_sequence_clip_input_t* clips, u32 clip_count, f32 total_weight)
+	{
+		if (clips == nullptr || clip_count == 0 || total_weight <= MATH_EPS || !_world->is_alive(entity))
+			return false;
+
+		if (_world->get_component_table<component_system_ragdoll_t>().has(entity))
+			return false;
+
+		component_system_skinned_mesh_renderer_t* renderer = _world->get_component_table<component_system_skinned_mesh_renderer_t>().find_as<component_system_skinned_mesh_renderer_t>(entity);
+
+		if (renderer == nullptr)
+			return false;
+
+		resource_manager_t&		  rm	   = resource_manager_t::get();
+		const skeleton_runtime_t* skeleton = rm.find_runtime<skeleton_runtime_t>(renderer->skeleton);
+
+		if (skeleton == nullptr || skeleton->joint_count == 0)
+			return false;
+
+		const skeleton_joint_runtime_t* joints	   = rm.get_memory().get<skeleton_joint_runtime_t>(skeleton->joints);
+		const u32*						eval_order = rm.get_memory().get<u32>(skeleton->evaluation_order);
+		const u32						joint_cnt  = skeleton->joint_count;
+
+		frame_vector_t<decomposed_bone_t> bind_bones	= {};
+		frame_vector_t<decomposed_bone_t> blended_bones = {};
+		frame_vector_t<decomposed_bone_t> sample_bones	= {};
+		bind_bones.resize(joint_cnt);
+		blended_bones.resize(joint_cnt);
+		sample_bones.resize(joint_cnt);
+
+		for (u32 i = 0; i < joint_cnt; ++i)
+			joints[i].local.decompose(bind_bones[i].position, bind_bones[i].rotation, bind_bones[i].scale);
+
+		const skeleton_mask_t empty_mask = {};
+		f32					  accum_w	 = 0.0f;
+		bool				  any_valid	 = false;
+		bool				  in_place	 = false;
+
+		for (u32 c = 0; c < clip_count; ++c)
+		{
+			const animation_sequence_clip_input_t& clip = clips[c];
+
+			if (clip.animation == NULL_RESOURCE_HANDLE || clip.weight <= MATH_EPS)
+				continue;
+
+			const animation_runtime_t* anim = rm.find_runtime<animation_runtime_t>(clip.animation);
+
+			if (anim == nullptr)
+				continue;
+
+			SFG_MEMCPY(sample_bones.data(), bind_bones.data(), sizeof(decomposed_bone_t) * joint_cnt);
+
+			skeleton_mask_t pos_writes = {};
+			skeleton_mask_t rot_writes = {};
+			skeleton_mask_t scl_writes = {};
+
+			animation_sampler_t::sample_animation({
+				.animation		   = anim,
+				.bones			   = sample_bones.data(),
+				.mask			   = empty_mask,
+				.out_position_mask = pos_writes,
+				.out_rotation_mask = rot_writes,
+				.out_scale_mask	   = scl_writes,
+				.sample_time	   = math::clamp(clip.sample_time, 0.0f, math::max(anim->duration, 0.0f)),
+			});
+
+			if (!any_valid)
+			{
+				SFG_MEMCPY(blended_bones.data(), sample_bones.data(), sizeof(decomposed_bone_t) * joint_cnt);
+				accum_w	  = clip.weight;
+				in_place  = clip.in_place;
+				any_valid = true;
+			}
+			else
+			{
+				const f32 blend_t = clip.weight / (accum_w + clip.weight);
+
+				for (u32 i = 0; i < joint_cnt; ++i)
+				{
+					blended_bones[i].position = vec3f_t::lerp(blended_bones[i].position, sample_bones[i].position, blend_t);
+					blended_bones[i].rotation = quat_t::slerp(blended_bones[i].rotation, sample_bones[i].rotation, blend_t);
+					blended_bones[i].scale	  = vec3f_t::lerp(blended_bones[i].scale, sample_bones[i].scale, blend_t);
+				}
+
+				accum_w += clip.weight;
+				in_place = in_place || clip.in_place;
+			}
+		}
+
+		if (!any_valid)
+			return false;
+
+		const f32 clamped_w = math::clamp(total_weight, 0.0f, 1.0f);
+
+		if (clamped_w < 1.0f - MATH_EPS)
+		{
+			// blend smoothly against active animation player pose when present, otherwise skeleton bind pose
+			const decomposed_bone_t*				   base_pose  = bind_bones.data();
+			const component_system_animation_player_t* sys_player = _world->get_component_table<component_system_animation_player_t>().find_as_const<component_system_animation_player_t>(entity);
+
+			if (sys_player != nullptr && sys_player->skeleton == renderer->skeleton && sys_player->last_sample_time >= 0.0f)
+				base_pose = _decomposition_aux.get<decomposed_bone_t>(sys_player->decompose_alloc);
+
+			for (u32 i = 0; i < joint_cnt; ++i)
+			{
+				blended_bones[i].position = vec3f_t::lerp(base_pose[i].position, blended_bones[i].position, clamped_w);
+				blended_bones[i].rotation = quat_t::slerp(base_pose[i].rotation, blended_bones[i].rotation, clamped_w);
+				blended_bones[i].scale	  = vec3f_t::lerp(base_pose[i].scale, blended_bones[i].scale, clamped_w);
+			}
+		}
+
+		mat4x3_t* matrices = _bone_aux.get<mat4x3_t>(renderer->bone_alloc);
+
+		for (u32 i = 0; i < joint_cnt; ++i)
+		{
+			const u32				 joint_index  = eval_order[i];
+			const u32				 parent_index = joints[joint_index].parent_index;
+			const decomposed_bone_t& bone		  = blended_bones[joint_index];
+			const mat4x3_t			 local		  = mat4x3_t::transform(bone.position, bone.rotation, bone.scale);
+
+			matrices[joint_index] = parent_index == SKELETON_JOINT_NO_PARENT ? local : matrices[parent_index] * local;
+		}
+
+		mat4x3_t skinning = skeleton->skinning_transform;
+
+		if (in_place && renderer->motion_joint_index < joint_cnt)
+		{
+			const vec3f_t position = skinning * matrices[renderer->motion_joint_index].get_translation();
+
+			skinning[9] += renderer->motion_reference_position.x - position.x;
+			skinning[11] += renderer->motion_reference_position.y - position.z;
+		}
+
+		for (u32 i = 0; i < joint_cnt; ++i)
+			matrices[i] = skinning * matrices[i] * joints[i].inverse_bind;
+
+		renderer->needs_skinning = false;
+		renderer->in_place		 = in_place;
+		return true;
+	}
+
+	void animation_processor_t::clear_sequence_pose(entity_id_t entity)
+	{
+		if (!_world->is_alive(entity))
+			return;
+
+		component_system_skinned_mesh_renderer_t* renderer = _world->get_component_table<component_system_skinned_mesh_renderer_t>().find_as<component_system_skinned_mesh_renderer_t>(entity);
+
+		if (renderer == nullptr)
+			return;
+
+		const bool has_animator = _world->get_component_table<component_animation_library_t>().has(entity) || _world->get_component_table<component_animation_player_t>().has(entity);
+
+		if (has_animator)
+		{
+			renderer->needs_skinning = true;
+			return;
+		}
+
+		const skeleton_runtime_t* skeleton = resource_manager_t::get().find_runtime<skeleton_runtime_t>(renderer->skeleton);
+
+		if (skeleton != nullptr)
+			reset_skinned_renderer_pose(*renderer, *skeleton);
+	}
+
 	void animation_processor_t::calculate_skinning_matrices(f32 dt)
 	{
 		const ecs_component_table_t& table_lib		   = _world->get_component_table<component_animation_library_t>();

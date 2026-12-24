@@ -46,6 +46,7 @@ namespace sfg
 		sequence_track_kind_e kind										= sequence_track_kind_e::transform_pos;
 		sequence_value_type_e value_type								= sequence_value_type_e::vec3f;
 		bool				  muted										= false;
+		bool				  use_spline								= false;
 	};
 
 	/// <summary>
@@ -84,6 +85,12 @@ namespace sfg
 			return sequence_sample_camera_cut(camera_cuts, camera_cut_count, time);
 		}
 
+		/// <summary>Returns the sampled camera cut and any active smooth camera blend transition at <paramref name="time"/> (seconds).</summary>
+		inline sequence_camera_cut_sample_t sample_camera_cut_blend(f32 time) const
+		{
+			return sequence_sample_camera_cut_blend(camera_cuts, camera_cut_count, time);
+		}
+
 		/// <summary>Returns the contiguous sorted keyframe span owned by <paramref name="track"/>.</summary>
 		inline span_t<const sequence_key_t> get_track_keys(const sequence_track_runtime_t& track) const
 		{
@@ -111,7 +118,7 @@ namespace sfg
 		sequence_loader_t() = delete;
 
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('S', 'E', 'Q', 'N');
-		static constexpr u32 WIRE_VERSION = 0;
+		static constexpr u32 WIRE_VERSION = 3;
 
 		/// <summary>[Engine Internal] Loads cooked sequence tables from <paramref name="rfs"/> into <paramref name="entry"/>.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);

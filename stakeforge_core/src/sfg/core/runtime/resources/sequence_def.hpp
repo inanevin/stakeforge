@@ -28,6 +28,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/type_id.hpp"
 #include "core/data/vector.hpp"
 #include "core/math/quat.hpp"
+#include "core/math/vec3f.hpp"
 #include "core/math/vec4f.hpp"
 #include "core/runtime/resources/resource_handle.hpp"
 
@@ -39,11 +40,20 @@ namespace sfg
 	/// <summary>Maximum byte capacity (including null terminator) of a sequence custom event name.</summary>
 	inline constexpr u32 SEQUENCE_EVENT_NAME_CAPACITY = 128;
 
+	/// <summary>Maximum byte capacity (including null terminator) of a sequence custom event string parameter.</summary>
+	inline constexpr u32 SEQUENCE_EVENT_PARAM_STRING_CAPACITY = 128;
+
 	/// <summary>Maximum nested reflected field depth addressed by a sequence property track.</summary>
 	inline constexpr u32 SEQUENCE_MAX_FIELD_PATH_DEPTH = 4;
 
 	/// <summary>Sentinel camera-cut slot index releasing any sequence camera override back to the active gameplay camera.</summary>
 	inline constexpr u16 SEQUENCE_CAMERA_CUT_NONE_SLOT = UINT16_MAX;
+
+	/// <summary>Bitflag on <see cref="sequence_key_t::flags"/> enabling clip looping for <see cref="sequence_track_kind_e::animation_clip"/>.</summary>
+	inline constexpr u8 SEQUENCE_ANIM_CLIP_FLAG_LOOP = 1u << 0;
+
+	/// <summary>Bitflag on <see cref="sequence_key_t::flags"/> pinning XZ root motion in place for <see cref="sequence_track_kind_e::animation_clip"/>.</summary>
+	inline constexpr u8 SEQUENCE_ANIM_CLIP_FLAG_IN_PLACE = 1u << 1;
 
 	/// <summary>
 	/// Per-keyframe easing curve applied to the outgoing segment from a keyframe to the next keyframe.
@@ -110,6 +120,8 @@ namespace sfg
 		entity_enabled,
 		audio_trigger,
 		particle_trigger,
+		look_at,
+		animation_clip,
 	};
 
 	SFG_DEFINE_TYPE_ID(sequence_track_kind_e);
@@ -137,6 +149,9 @@ namespace sfg
 
 		/// <summary>Keyframe timestamp in seconds from the start of the sequence.</summary>
 		f32 time = 0.0f;
+
+		/// <summary>Auxiliary millisecond parameter (clip start trim offset in milliseconds for <see cref="sequence_track_kind_e::animation_clip"/>).</summary>
+		u16 param_ms = 0;
 
 		sequence_ease_e ease  = sequence_ease_e::linear;
 		u8				flags = 0;
@@ -177,6 +192,7 @@ namespace sfg
 		sequence_track_kind_e kind			   = sequence_track_kind_e::transform_pos;
 		sequence_value_type_e value_type	   = sequence_value_type_e::vec3f;
 		bool				  muted			   = false;
+		bool				  use_spline	   = false;
 
 		bool operator==(const sequence_track_def_t&) const = default;
 	};
@@ -184,14 +200,20 @@ namespace sfg
 	SFG_DEFINE_TYPE_ID(sequence_track_def_t);
 
 	/// <summary>
-	/// Sequence-level camera cut entry switching the active camera override to <see cref="slot_index"/> (or releasing it when equal to <see cref="SEQUENCE_CAMERA_CUT_NONE_SLOT"/>).
+	/// Sequence-level camera cut entry switching the active camera override to <see cref="slot_index"/> (or releasing it when equal to <see cref="SEQUENCE_CAMERA_CUT_NONE_SLOT"/>), with optional smooth blend transition.
 	/// </summary>
 	struct sequence_camera_cut_t
 	{
 		/// <summary>Cut timestamp in seconds from the start of the sequence.</summary>
 		f32 time = 0.0f;
 
+		/// <summary>Optional smooth transition duration in seconds from the previous camera (<c>0.0f</c> for an instant cut).</summary>
+		f32 blend_duration = 0.0f;
+
 		u16 slot_index = SEQUENCE_CAMERA_CUT_NONE_SLOT;
+
+		/// <summary>Easing preset applied while blending across <see cref="blend_duration"/>.</summary>
+		sequence_ease_e blend_ease = sequence_ease_e::ease_in_out_cubic;
 
 		bool operator==(const sequence_camera_cut_t&) const = default;
 	};
@@ -199,15 +221,45 @@ namespace sfg
 	SFG_DEFINE_TYPE_ID(sequence_camera_cut_t);
 
 	/// <summary>
+	/// Sampled camera cut result at a specific timestamp, describing either a hard camera selection or an active transition between two camera slots.
+	/// </summary>
+	struct sequence_camera_cut_sample_t
+	{
+		f32	 blend_alpha = 1.0f;
+		u16	 from_slot	 = SEQUENCE_CAMERA_CUT_NONE_SLOT;
+		u16	 to_slot	 = SEQUENCE_CAMERA_CUT_NONE_SLOT;
+		bool is_blending = false;
+	};
+
+	/// <summary>
+	/// Optional payload parameter type carried by a <see cref="sequence_event_t"/>.
+	/// </summary>
+	enum class sequence_event_param_type_e : u8
+	{
+		none,
+		boolean,
+		f32,
+		u32,
+		string,
+	};
+
+	SFG_DEFINE_TYPE_ID(sequence_event_param_type_e);
+
+	/// <summary>
 	/// Sequence-level custom event marker dispatched to the active game plugin when playback crosses <see cref="time"/>.
 	/// </summary>
 	struct sequence_event_t
 	{
-		sid_t event_id							 = NULL_SID;
-		char  name[SEQUENCE_EVENT_NAME_CAPACITY] = {};
+		sid_t event_id											 = NULL_SID;
+		char  name[SEQUENCE_EVENT_NAME_CAPACITY]				 = {};
+		char  param_string[SEQUENCE_EVENT_PARAM_STRING_CAPACITY] = {};
 
 		/// <summary>Trigger timestamp in seconds from the start of the sequence.</summary>
-		f32 time = 0.0f;
+		f32							time	   = 0.0f;
+		f32							param_f32  = 0.0f;
+		u32							param_u32  = 0;
+		sequence_event_param_type_e param_type = sequence_event_param_type_e::none;
+		bool						param_bool = false;
 
 		bool operator==(const sequence_event_t&) const = default;
 	};
@@ -248,6 +300,11 @@ namespace sfg
 	SFG_API vec4f_t sequence_sample_vec4(const sequence_key_t* keys, u32 key_count, f32 time, bool& out_stepped);
 
 	/// <summary>
+	/// Evaluates a sorted <see cref="sequence_key_t"/> array along a centripetal Catmull-Rom spatial spline at <paramref name="time"/> (seconds), preserving per-key easing timing and step segments.
+	/// </summary>
+	SFG_API vec4f_t sequence_sample_vec4_spline(const sequence_key_t* keys, u32 key_count, f32 time, bool& out_stepped);
+
+	/// <summary>
 	/// Evaluates a sorted <see cref="sequence_key_t"/> array as a shortest-path slerped unit quaternion at <paramref name="time"/> (seconds).
 	/// Sets <paramref name="out_stepped"/> to <c>true</c> if the active segment uses <see cref="sequence_ease_e::step"/>.
 	/// </summary>
@@ -260,9 +317,19 @@ namespace sfg
 	SFG_API u64 sequence_sample_raw(const sequence_key_t* keys, u32 key_count, sequence_value_type_e value_type, f32 time, bool& out_stepped);
 
 	/// <summary>
+	/// Evaluates a sorted <see cref="sequence_track_kind_e::look_at"/> keyframe array at <paramref name="time"/> (seconds), outputting the target slot index, world-space target offset, and aim blend weight.
+	/// </summary>
+	SFG_API void sequence_sample_look_at(const sequence_key_t* keys, u32 key_count, f32 time, u16& out_target_slot, vec3f_t& out_offset, f32& out_weight, bool& out_stepped);
+
+	/// <summary>
 	/// Returns the active camera slot index from sorted <paramref name="cuts"/> at <paramref name="time"/> (seconds), or <see cref="SEQUENCE_CAMERA_CUT_NONE_SLOT"/> if none is active.
 	/// </summary>
 	SFG_API u16 sequence_sample_camera_cut(const sequence_camera_cut_t* cuts, u32 cut_count, f32 time);
+
+	/// <summary>
+	/// Evaluates sorted <paramref name="cuts"/> at <paramref name="time"/> (seconds), returning both the active camera slot and any active smooth blend transition from the previous camera.
+	/// </summary>
+	SFG_API sequence_camera_cut_sample_t sequence_sample_camera_cut_blend(const sequence_camera_cut_t* cuts, u32 cut_count, f32 time);
 
 	/// <summary>[Engine Internal] Static reflection registrar for sequence definition types.</summary>
 	struct sequence_reflection_t

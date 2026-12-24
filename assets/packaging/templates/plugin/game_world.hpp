@@ -9,6 +9,7 @@ namespace sfg
 	enum class input_action_e : u8;
 	struct physics_contact_event_t;
 	struct canvas_event_t;
+	struct sequence_event_t;
 	struct vec2u16_t;
 	struct world_config_t;
 	enum class world_config_type_e : u8;
@@ -92,8 +93,14 @@ namespace game
 		/// <summary>Handles a named animation event (<paramref name="event"/> string hash) fired by <paramref name="entity"/>.</summary>
 		static void animation_event(sfg::world_t& world, sfg::entity_id_t entity, sfg::sid_t event);
 
-		/// <summary>Handles a custom timeline sequence event (<paramref name="event"/> string hash) fired by <paramref name="entity"/>.</summary>
-		static void sequence_event(sfg::world_t& world, sfg::entity_id_t entity, sfg::sid_t event);
+		/// <summary>Handles a sequence-started lifecycle notification when <paramref name="entity"/> begins playing a sequence.</summary>
+		static void sequence_started(sfg::world_t& world, sfg::entity_id_t entity);
+
+		/// <summary>Handles a sequence-finished lifecycle notification when <paramref name="entity"/> reaches the end of a non-looping sequence or skips to the end.</summary>
+		static void sequence_finished(sfg::world_t& world, sfg::entity_id_t entity);
+
+		/// <summary>Handles a custom timeline sequence event (<see cref="sfg::sequence_event_t"/>) fired by <paramref name="entity"/>.</summary>
+		static void sequence_event(sfg::world_t& world, sfg::entity_id_t entity, const sfg::sequence_event_t& event);
 
 		/// <summary>Handles an interactive UI widget event raised by an in-world canvas (<see cref="sfg::canvas_event_t"/>).</summary>
 		static void canvas_event(sfg::world_t& world, const sfg::canvas_event_t& event);

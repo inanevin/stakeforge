@@ -75,9 +75,10 @@ namespace sfg
 		const bool update_complete	  = callbacks.update != nullptr;
 		const bool keyboard_complete  = callbacks.key_event != nullptr && callbacks.focus_event != nullptr;
 		const bool mouse_complete	  = callbacks.mouse_button_event != nullptr && callbacks.mouse_move_event != nullptr && callbacks.mouse_wheel_event != nullptr;
-		const bool events_complete	  = callbacks.physics_contact != nullptr && callbacks.animation_event != nullptr && callbacks.sequence_event != nullptr && callbacks.canvas_event != nullptr;
-		const bool renderer_complete  = (callbacks.create_world_renderer == nullptr) == (callbacks.destroy_world_renderer == nullptr);
-		const bool complete			  = lifecycle_complete && play_complete && ticks_complete && update_complete && keyboard_complete && mouse_complete && events_complete && renderer_complete;
+		const bool events_complete =
+			callbacks.physics_contact != nullptr && callbacks.animation_event != nullptr && callbacks.sequence_started != nullptr && callbacks.sequence_finished != nullptr && callbacks.sequence_event != nullptr && callbacks.canvas_event != nullptr;
+		const bool renderer_complete = (callbacks.create_world_renderer == nullptr) == (callbacks.destroy_world_renderer == nullptr);
+		const bool complete			 = lifecycle_complete && play_complete && ticks_complete && update_complete && keyboard_complete && mouse_complete && events_complete && renderer_complete;
 
 		if (!compatible || !complete)
 		{
@@ -364,7 +365,19 @@ namespace sfg
 			_callbacks.animation_event(world, entity, event);
 	}
 
-	void game_plugin_runtime_t::sequence_event(world_t& world, entity_id_t entity, sid_t event)
+	void game_plugin_runtime_t::sequence_started(world_t& world, entity_id_t entity)
+	{
+		if (_callbacks.sequence_started != nullptr)
+			_callbacks.sequence_started(world, entity);
+	}
+
+	void game_plugin_runtime_t::sequence_finished(world_t& world, entity_id_t entity)
+	{
+		if (_callbacks.sequence_finished != nullptr)
+			_callbacks.sequence_finished(world, entity);
+	}
+
+	void game_plugin_runtime_t::sequence_event(world_t& world, entity_id_t entity, const sequence_event_t& event)
 	{
 		if (_callbacks.sequence_event != nullptr)
 			_callbacks.sequence_event(world, entity, event);

@@ -282,6 +282,8 @@ namespace sfg
 
 					if (track.kind == sequence_track_kind_e::audio_trigger)
 						resource_type = resource_type_e::audio;
+					else if (track.kind == sequence_track_kind_e::animation_clip)
+						resource_type = resource_type_e::animation;
 					else if (track.value_type == sequence_value_type_e::resource_handle)
 						resource_type = resource_type_from_reflection_sub_type_id(track.resource_sub_type_id);
 

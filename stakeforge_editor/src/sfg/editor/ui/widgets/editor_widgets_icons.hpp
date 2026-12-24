@@ -76,6 +76,7 @@ in GAME-LINKING-EXCEPTION.md.
 #define ICON_WORLD			 "\u005A"
 #define ICON_FILTER			 "\u006D"
 #define ICON_FILLED_CIRCLE	 "\u0043"
+#define ICON_EMPTY_CIRCLE	 "\u0044"
 #define ICON_STAR			 "\u004B"
 #define ICON_KEYFRAME		 "\x80"
 #define ICON_TRASH			 "\u006A"

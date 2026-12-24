@@ -1000,7 +1000,9 @@ namespace
 
 		tools.push_back({
 			{"name", "sequencer_get"},
-			{"description", "Returns the editor sequencer panel state (open/active, cursor time, active player/sequence) and the full sequence_def_t JSON of the active or specified sequence asset."},
+			{"description",
+			 "Returns the editor sequencer panel state (open/active, cursor_time, playing, loop, snap, auto_key, preview_camera, inspector_visible), all sequence player entities and slot bindings in the main world, human-readable resolved tracks, and the "
+			 "full sequence_def_t JSON."},
 			{"inputSchema",
 			 {
 				 {"type", "object"},
@@ -1014,19 +1016,136 @@ namespace
 		});
 
 		tools.push_back({
-			{"name", "sequencer_edit"},
-			{"description", "Edits a sequence asset's sequence_def_t JSON (slots, tracks, keyframes, camera cuts, events, duration, fps) via an undo-safe command, and optionally opens or closes the sequencer panel."},
+			{"name", "sequencer_control"},
+			{"description",
+			 "Controls the live editor sequencer panel and viewport preview: open/close panel, switch active sequence player, scrub cursor_time, toggle preview_camera (lock viewport to sequence camera cuts/blends), play/pause, loop, snap, auto_key, "
+			 "inspector_visible, or restore_base_state."},
 			{"inputSchema",
 			 {
 				 {"type", "object"},
 				 {"properties",
 				  {
-					  {"guid", {{"type", "integer"}, {"description", "Sequence asset GUID."}}},
+					  {"open_panel", {{"type", "boolean"}, {"description", "Open or close the editor sequencer panel."}}},
+					  {"player_entity_guid", {{"type", "integer"}, {"description", "Select the active sequence player entity by GUID."}}},
+					  {"player_entity_name", {{"type", "string"}, {"description", "Select the active sequence player entity by exact name."}}},
+					  {"sequence_guid", {{"type", "integer"}, {"description", "Select the first sequence player referencing this sequence asset GUID."}}},
+					  {"sequence_path", {{"type", "string"}, {"description", "Select the first sequence player referencing this sequence asset relative path."}}},
+					  {"cursor_time", {{"type", "number"}, {"description", "Scrub sequencer preview cursor to this timestamp in seconds and evaluate the scene immediately."}}},
+					  {"playing", {{"type", "boolean"}, {"description", "Start or pause live sequencer preview playback."}}},
+					  {"loop", {{"type", "boolean"}, {"description", "Toggle sequencer preview looping."}}},
+					  {"snap", {{"type", "boolean"}, {"description", "Toggle FPS snapping."}}},
+					  {"auto_key", {{"type", "boolean"}, {"description", "Toggle Auto-Key (REC) mode."}}},
+					  {"preview_camera", {{"type", "boolean"}, {"description", "Lock/unlock viewport rendering to the sequence's active camera cut / camera blend."}}},
+					  {"inspector_visible", {{"type", "boolean"}, {"description", "Show or hide the sequencer right-hand inspector pane."}}},
+					  {"restore_base_state", {{"type", "boolean"}, {"description", "Restore pre-preview entity state snapshot."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "sequencer_edit"},
+			{"description",
+			 "Edits a sequence asset's raw sequence_def_t JSON (slots, tracks, keyframes, camera_cuts, events, duration, fps) via an undo-safe command with automatic slot_id/event_id hashing and timestamp sorting, and optionally opens or closes the sequencer "
+			 "panel."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Sequence asset GUID (defaults to active sequence if omitted)."}}},
 					  {"path", {{"type", "string"}, {"description", "Sequence asset relative path under assets/."}}},
 					  {"sequence_def", {{"type", "object"}, {"description", "Full or partial sequence_def_t JSON to validate and apply."}}},
 					  {"merge", {{"type", "boolean"}, {"description", "Deep-merge sequence_def into existing sequence (true, default) or replace (false)."}}},
 					  {"open_panel", {{"type", "boolean"}, {"description", "Optional flag to open or close the editor sequencer panel."}}},
 				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "sequencer_bind_slot"},
+			{"description", "Adds, renames, binds, unbinds, or removes an actor slot in a sequence asset (auto-hashing slot_id) and syncs the matching component_sequence_player_t binding on the player entity (undo-safe)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Sequence asset GUID (defaults to active sequence)."}}},
+					  {"path", {{"type", "string"}, {"description", "Sequence asset relative path under assets/."}}},
+					  {"action", {{"type", "string"}, {"enum", {"upsert", "remove"}}, {"description", "Operation to perform (default: upsert)."}}},
+					  {"slot_index", {{"type", "integer"}, {"description", "Existing slot index."}}},
+					  {"slot_name", {{"type", "string"}, {"description", "Slot display name (looked up or created on upsert)."}}},
+					  {"new_name", {{"type", "string"}, {"description", "Optional new display name when updating an existing slot."}}},
+					  {"bind_to_self", {{"type", "boolean"}, {"description", "Bind this slot implicitly to the sequence player entity itself."}}},
+					  {"player_entity_guid", {{"type", "integer"}, {"description", "Player entity GUID whose component_sequence_player_t stores the binding (defaults to active or first matching player)."}}},
+					  {"player_entity_name", {{"type", "string"}, {"description", "Player entity exact name (alternative to player_entity_guid)."}}},
+					  {"target_entity_guid", {{"type", "integer"}, {"description", "Target world entity GUID to bind to this slot (0 clears the binding)."}}},
+					  {"target_entity_name", {{"type", "string"}, {"description", "Target world entity exact name (empty string clears the binding)."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "sequencer_track"},
+			{"description",
+			 "Creates, updates, or removes a sequence track and its keyframes using human-readable fields across all 9 track kinds (transform_pos/rot/scale, entity_enabled, animation_clip, audio_trigger, particle_trigger, look_at, and reflected_property "
+			 "resolved by component + field_path names) (undo-safe)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Sequence asset GUID (defaults to active sequence)."}}},
+					  {"path", {{"type", "string"}, {"description", "Sequence asset relative path under assets/."}}},
+					  {"action", {{"type", "string"}, {"enum", {"upsert_track", "remove_track", "upsert_keys", "remove_keys", "clear_keys"}}, {"description", "Operation to perform (default: upsert_track)."}}},
+					  {"track_index", {{"type", "integer"}, {"description", "Existing track index (alternative to slot + kind lookup)."}}},
+					  {"slot_index", {{"type", "integer"}, {"description", "Owner actor slot index."}}},
+					  {"slot_name", {{"type", "string"}, {"description", "Owner actor slot name."}}},
+					  {"kind", {{"type", "string"}, {"enum", {"transform_pos", "transform_rot", "transform_scale", "entity_enabled", "audio_trigger", "particle_trigger", "look_at", "animation_clip", "reflected_property"}}, {"description", "Track kind."}}},
+					  {"component", {{"type", "string"}, {"description", "For reflected_property: reflected component name or display name (e.g. 'component_light_t' or 'Light')."}}},
+					  {"component_type_id", {{"type", "integer"}, {"description", "For reflected_property: numeric component type_id (alternative to component name)."}}},
+					  {"field_path", {{"type", "string"}, {"description", "For reflected_property: dot-separated reflected field path (e.g. 'intensity' or 'shadows.bias')."}}},
+					  {"muted", {{"type", "boolean"}, {"description", "Mute or unmute the track."}}},
+					  {"use_spline", {{"type", "boolean"}, {"description", "Enable/disable centripetal Catmull-Rom spline interpolation (for transform_pos tracks)."}}},
+					  {"replace_keys", {{"type", "boolean"}, {"description", "When true, replaces all existing keys on the track instead of upserting by timestamp."}}},
+					  {"keys",
+					   {{"type", "array"},
+						{"items", {{"type", "object"}}},
+						{"description",
+						 "Keyframes to upsert: {time, ease?, value?, euler_deg? (for rot/quat), animation_guid/path + duration/speed/blend_in/blend_out/start_trim/loop/in_place (for animation_clip), audio_guid/path + duration/volume/pitch (for "
+						 "audio_trigger), "
+						 "particle_action (play|stop|burst) + burst_count/immediate (for particle_trigger), target_slot_index/name/release + offset/weight (for look_at), resource_guid/path (for resource_handle)}."}}},
+					  {"key_indices", {{"type", "array"}, {"items", {{"type", "integer"}}}, {"description", "For remove_keys: key indices to delete."}}},
+					  {"times", {{"type", "array"}, {"items", {{"type", "number"}}}, {"description", "For remove_keys: timestamps (matched within 5ms) to delete."}}},
+				  }},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "sequencer_markers"},
+			{"description",
+			 "Adds, updates, replaces, removes, or clears sequence-level Camera Cuts (with smooth blend_duration, blend_ease, and gameplay-camera release) or Custom Events (with none/boolean/f32/u32/string parameters and auto-hashed event_id) (undo-safe)."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"guid", {{"type", "integer"}, {"description", "Sequence asset GUID (defaults to active sequence)."}}},
+					  {"path", {{"type", "string"}, {"description", "Sequence asset relative path under assets/."}}},
+					  {"target", {{"type", "string"}, {"enum", {"camera_cuts", "events"}}, {"description", "Sequence-level marker lane to edit."}}},
+					  {"action", {{"type", "string"}, {"enum", {"upsert", "replace", "remove", "clear"}}, {"description", "Operation to perform (default: upsert)."}}},
+					  {"items",
+					   {{"type", "array"},
+						{"items", {{"type", "object"}}},
+						{"description", "For camera_cuts: {time, slot_index?|slot_name?|release?, blend_duration?, blend_ease?}. For events: {time, name, param_type? (none|boolean|f32|u32|string), param_bool?, param_f32?, param_u32?, param_string?}."}}},
+					  {"indices", {{"type", "array"}, {"items", {{"type", "integer"}}}, {"description", "For remove: marker indices to delete."}}},
+					  {"times", {{"type", "array"}, {"items", {{"type", "number"}}}, {"description", "For remove: marker timestamps (matched within 5ms) to delete."}}},
+					  {"names", {{"type", "array"}, {"items", {{"type", "string"}}}, {"description", "For events remove: event names to delete."}}},
+				  }},
+				 {"required", {"target"}},
 				 {"additionalProperties", false},
 			 }},
 		});
@@ -1349,9 +1468,10 @@ namespace
 		return name == "project_info" || name == "reflection_list_types" || name == "reflection_get_type" || name == "logs_read" || name == "plugin_compile" || name == "plugin_reload" || name == "play_control" || name == "viewport_capture" ||
 			   name == "world_load" || name == "world_save" || name == "entity_list" || name == "entity_get" || name == "entity_create" || name == "entity_delete" || name == "entity_duplicate" || name == "entity_reparent" || name == "entity_set_transform" ||
 			   name == "component_add" || name == "component_remove" || name == "component_get" || name == "component_set" || name == "prefab_spawn" || name == "prefab_create" || name == "asset_list" || name == "asset_get" || name == "asset_create" ||
-			   name == "asset_update" || name == "asset_import" || name == "asset_move" || name == "asset_rename" || name == "asset_delete" || name == "asset_recook" || name == "ragdoll_create" || name == "sequencer_get" || name == "sequencer_edit" ||
-			   name == "project_settings_get" || name == "project_settings_set" || name == "project_cook" || name == "blockout_list" || name == "blockout_get" || name == "blockout_create_brush" || name == "blockout_update" || name == "blockout_bake" ||
-			   name == "blockout_tool_state" || name == "widget_get" || name == "widget_add_node" || name == "widget_set_node" || name == "widget_reparent_node" || name == "widget_delete_node";
+			   name == "asset_update" || name == "asset_import" || name == "asset_move" || name == "asset_rename" || name == "asset_delete" || name == "asset_recook" || name == "ragdoll_create" || name == "sequencer_get" || name == "sequencer_control" ||
+			   name == "sequencer_edit" || name == "sequencer_bind_slot" || name == "sequencer_track" || name == "sequencer_markers" || name == "project_settings_get" || name == "project_settings_set" || name == "project_cook" || name == "blockout_list" ||
+			   name == "blockout_get" || name == "blockout_create_brush" || name == "blockout_update" || name == "blockout_bake" || name == "blockout_tool_state" || name == "widget_get" || name == "widget_add_node" || name == "widget_set_node" ||
+			   name == "widget_reparent_node" || name == "widget_delete_node";
 	}
 
 	nlohmann::json make_jsonrpc_result(const nlohmann::json& id, const nlohmann::json& result)

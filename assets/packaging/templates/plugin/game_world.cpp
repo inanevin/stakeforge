@@ -68,7 +68,15 @@ namespace game
 	{
 	}
 
-	void game_world_t::sequence_event(sfg::world_t& world, sfg::entity_id_t entity, sfg::sid_t event)
+	void game_world_t::sequence_started(sfg::world_t& world, sfg::entity_id_t entity)
+	{
+	}
+
+	void game_world_t::sequence_finished(sfg::world_t& world, sfg::entity_id_t entity)
+	{
+	}
+
+	void game_world_t::sequence_event(sfg::world_t& world, sfg::entity_id_t entity, const sfg::sequence_event_t& event)
 	{
 	}
 
