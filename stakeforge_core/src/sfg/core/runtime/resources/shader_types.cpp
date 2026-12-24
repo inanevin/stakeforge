@@ -101,6 +101,10 @@ namespace sfg
 						.name		  = "decal_shader",
 						.display_name = "Decal Shader",
 					},
+					{
+						.name		  = "screen_overlay",
+						.display_name = "Screen Overlay",
+					},
 				},
 			.type_id   = type_id_t<shader_type_e>::value,
 			.size	   = sizeof(shader_type_e),

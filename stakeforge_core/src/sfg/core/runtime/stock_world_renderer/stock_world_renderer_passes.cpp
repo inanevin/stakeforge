@@ -1731,12 +1731,64 @@ namespace sfg
 
 		BEGIN_DEBUG_EVENT((&backend), cmd, "world_finalize");
 
+		const f32 letterbox_opacity = std::clamp(snapshot.screen.letterbox_opacity, 0.0f, 1.0f);
+		const f32 letterbox_amount	= std::clamp(snapshot.screen.letterbox_amount, 0.0f, 1.0f);
+
+		if (letterbox_opacity > 0.0f && letterbox_amount > 0.0f && snapshot.screen.letterbox_aspect > 0.0f && size.x > 0 && size.y > 0)
+		{
+			const f32 viewport_aspect = static_cast<f32>(size.x) / static_cast<f32>(size.y);
+			const f32 target_aspect	  = snapshot.screen.letterbox_aspect;
+			f32		  half_open_x	  = 1.0f;
+			f32		  half_open_y	  = 1.0f;
+
+			if (target_aspect > viewport_aspect)
+			{
+				const f32 bar_y = 0.5f * (1.0f - viewport_aspect / target_aspect) * letterbox_amount;
+				half_open_y		= 0.5f - bar_y;
+			}
+			else if (target_aspect < viewport_aspect)
+			{
+				const f32 bar_x = 0.5f * (1.0f - target_aspect / viewport_aspect) * letterbox_amount;
+				half_open_x		= 0.5f - bar_x;
+			}
+
+			if (half_open_x < 0.5f - MATH_EPS || half_open_y < 0.5f - MATH_EPS)
+			{
+				const render_pass_color_attachment_t letterbox_attachment = {
+					.texture	= world_texture,
+					.load_op	= load_op_e::load,
+					.store_op	= store_op_e::store,
+					.view_index = 1,
+				};
+
+				backend.cmd_begin_render_pass(cmd, {.color_attachments = &letterbox_attachment, .color_attachment_count = 1});
+
+				const f32 letterbox_constants[6] = {
+					snapshot.screen.letterbox_color.x,
+					snapshot.screen.letterbox_color.y,
+					snapshot.screen.letterbox_color.z,
+					letterbox_opacity,
+					half_open_x,
+					half_open_y,
+				};
+
+				backend.cmd_bind_constants(cmd, {.data = letterbox_constants, .offset = constant_rp0, .count = 6, .param_index = 0});
+				backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::screen_overlay]});
+				backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
+				draw_count += 1;
+
+				backend.cmd_end_render_pass(cmd, {});
+			}
+		}
+
 		draw_count += render_canvas(cmd, core, snapshot.canvas.after_post_process, core.get_canvas_after_renderer(), world_texture, frame_index);
 
 		const world_debug_render_snapshot_t& debug_draw		 = snapshot.debug_draw;
 		const bool							 has_debug_draws = !debug_draw.textures.empty() || !debug_draw.line_indices.empty() || !debug_draw.text_indices.empty() || !debug_draw.triangle_indices.empty();
+		const f32							 fade_opacity	 = std::clamp(snapshot.screen.fade_opacity, 0.0f, 1.0f);
+		const bool							 has_fade		 = fade_opacity > 0.0f;
 
-		if (has_debug_draws)
+		if (has_debug_draws || has_fade)
 		{
 			const render_pass_color_attachment_t overlay_attachment = {
 				.texture	= world_texture,
@@ -1751,46 +1803,59 @@ namespace sfg
 			backend.cmd_set_viewport(cmd, {.x = 0.0f, .y = 0.0f, .min_depth = 0.0f, .max_depth = 1.0f, .width = size.x, .height = size.y});
 			backend.cmd_set_scissors(cmd, {.x = 0, .y = 0, .width = size.x, .height = size.y});
 
-			const u32 rp_constants[3] = {
-				core.get_scene_cbv(frame_index).get_index(),
-				0u,
-				0u,
-			};
-			backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = 3, .param_index = 0});
-
-			if (!debug_draw.textures.empty())
+			if (has_debug_draws)
 			{
-				backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::debug_texture]});
-				backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 6, .instance_count = static_cast<u32>(debug_draw.textures.size()), .start_vertex_location = 0, .start_instance_location = 0});
-				draw_count += 1;
+				const u32 rp_constants[3] = {
+					core.get_scene_cbv(frame_index).get_index(),
+					0u,
+					0u,
+				};
+
+				backend.cmd_bind_constants(cmd, {.data = rp_constants, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::scene_cbv), .count = 3, .param_index = 0});
+
+				if (!debug_draw.textures.empty())
+				{
+					backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::debug_texture]});
+					backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 6, .instance_count = static_cast<u32>(debug_draw.textures.size()), .start_vertex_location = 0, .start_instance_location = 0});
+					draw_count += 1;
+				}
+
+				if (!debug_draw.line_indices.empty())
+				{
+					backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::debug_line]});
+					backend.cmd_bind_vertex_buffers(cmd, {.buffer = core.get_debug_line_vb(frame_index).get_gpu(), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_line_t)), .offset = 0});
+					backend.cmd_bind_index_buffers(cmd, {.buffer = core.get_debug_line_ib(frame_index).get_gpu(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index_t))});
+					backend.cmd_draw_indexed_instanced(cmd, {.index_count_per_instance = static_cast<u32>(debug_draw.line_indices.size()), .instance_count = 1, .start_index_location = 0, .base_vertex_location = 0, .start_instance_location = 0});
+					draw_count += 1;
+				}
+
+				if (!debug_draw.text_indices.empty())
+				{
+					const gpu_index_t glyph_atlas_index = render_resources_t::get().get_texture_gpu_index(resource_manager_t::get().get_glyph_atlas().get_texture(), 0);
+					backend.cmd_bind_constants(cmd, {.data = &glyph_atlas_index, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 1, .param_index = 0});
+					backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::debug_text]});
+					backend.cmd_bind_vertex_buffers(cmd, {.buffer = core.get_debug_text_vb(frame_index).get_gpu(), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_text_t)), .offset = 0});
+					backend.cmd_bind_index_buffers(cmd, {.buffer = core.get_debug_text_ib(frame_index).get_gpu(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index_t))});
+					backend.cmd_draw_indexed_instanced(cmd, {.index_count_per_instance = static_cast<u32>(debug_draw.text_indices.size()), .instance_count = 1, .start_index_location = 0, .base_vertex_location = 0, .start_instance_location = 0});
+					draw_count += 1;
+				}
+
+				if (!debug_draw.triangle_indices.empty())
+				{
+					backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::debug_triangle]});
+					backend.cmd_bind_vertex_buffers(cmd, {.buffer = core.get_debug_triangle_vb(frame_index).get_gpu(), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_triangle_t)), .offset = 0});
+					backend.cmd_bind_index_buffers(cmd, {.buffer = core.get_debug_triangle_ib(frame_index).get_gpu(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index_t))});
+					backend.cmd_draw_indexed_instanced(cmd, {.index_count_per_instance = static_cast<u32>(debug_draw.triangle_indices.size()), .instance_count = 1, .start_index_location = 0, .base_vertex_location = 0, .start_instance_location = 0});
+					draw_count += 1;
+				}
 			}
 
-			if (!debug_draw.line_indices.empty())
+			if (has_fade)
 			{
-				backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::debug_line]});
-				backend.cmd_bind_vertex_buffers(cmd, {.buffer = core.get_debug_line_vb(frame_index).get_gpu(), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_line_t)), .offset = 0});
-				backend.cmd_bind_index_buffers(cmd, {.buffer = core.get_debug_line_ib(frame_index).get_gpu(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index_t))});
-				backend.cmd_draw_indexed_instanced(cmd, {.index_count_per_instance = static_cast<u32>(debug_draw.line_indices.size()), .instance_count = 1, .start_index_location = 0, .base_vertex_location = 0, .start_instance_location = 0});
-				draw_count += 1;
-			}
-
-			if (!debug_draw.text_indices.empty())
-			{
-				const gpu_index_t glyph_atlas_index = render_resources_t::get().get_texture_gpu_index(resource_manager_t::get().get_glyph_atlas().get_texture(), 0);
-				backend.cmd_bind_constants(cmd, {.data = &glyph_atlas_index, .offset = static_cast<u8>(stock_world_renderer_gpu_constant_e::pass0), .count = 1, .param_index = 0});
-				backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::debug_text]});
-				backend.cmd_bind_vertex_buffers(cmd, {.buffer = core.get_debug_text_vb(frame_index).get_gpu(), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_text_t)), .offset = 0});
-				backend.cmd_bind_index_buffers(cmd, {.buffer = core.get_debug_text_ib(frame_index).get_gpu(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index_t))});
-				backend.cmd_draw_indexed_instanced(cmd, {.index_count_per_instance = static_cast<u32>(debug_draw.text_indices.size()), .instance_count = 1, .start_index_location = 0, .base_vertex_location = 0, .start_instance_location = 0});
-				draw_count += 1;
-			}
-
-			if (!debug_draw.triangle_indices.empty())
-			{
-				backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::debug_triangle]});
-				backend.cmd_bind_vertex_buffers(cmd, {.buffer = core.get_debug_triangle_vb(frame_index).get_gpu(), .slot = 0, .vertex_size = static_cast<u16>(sizeof(vertex_debug_triangle_t)), .offset = 0});
-				backend.cmd_bind_index_buffers(cmd, {.buffer = core.get_debug_triangle_ib(frame_index).get_gpu(), .offset = 0, .index_size = static_cast<u8>(sizeof(primitive_index_t))});
-				backend.cmd_draw_indexed_instanced(cmd, {.index_count_per_instance = static_cast<u32>(debug_draw.triangle_indices.size()), .instance_count = 1, .start_index_location = 0, .base_vertex_location = 0, .start_instance_location = 0});
+				const f32 fade_constants[6] = {snapshot.screen.fade_color.x, snapshot.screen.fade_color.y, snapshot.screen.fade_color.z, fade_opacity, -1.0f, -1.0f};
+				backend.cmd_bind_constants(cmd, {.data = fade_constants, .offset = constant_rp0, .count = 6, .param_index = 0});
+				backend.cmd_bind_pipeline(cmd, {.pipeline = shaders[stock_world_renderer_shader_e::screen_overlay]});
+				backend.cmd_draw_instanced(cmd, {.vertex_count_per_instance = 3, .instance_count = 1, .start_vertex_location = 0, .start_instance_location = 0});
 				draw_count += 1;
 			}
 

@@ -120,6 +120,9 @@ namespace sfg
 		/// <summary>Compiles post-processing combiner/tonemapper shader variants.</summary>
 		static bool cook_post_combiner_shader(const string_t& source, const vector_t<string_t>& include_paths, vector_t<cook_compile_variant_t>& out_compiles, vector_t<cook_pso_variant_t>& out_psos);
 
+		/// <summary>Compiles fullscreen alpha-blended screen overlay (letterbox and fade) shader variants.</summary>
+		static bool cook_screen_overlay_shader(const string_t& source, const vector_t<string_t>& include_paths, vector_t<cook_compile_variant_t>& out_compiles, vector_t<cook_pso_variant_t>& out_psos);
+
 		/// <summary>Compiles SMAA edge, weight, and neighborhood blend shader variants.</summary>
 		static bool cook_smaa_shader(const string_t& source, const vector_t<string_t>& include_paths, vector_t<cook_compile_variant_t>& out_compiles, vector_t<cook_pso_variant_t>& out_psos);
 

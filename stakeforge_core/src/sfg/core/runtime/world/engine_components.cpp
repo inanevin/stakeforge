@@ -2478,6 +2478,149 @@ namespace sfg
 			});
 		}
 
+		void register_component_screen_reflection(reflection_registry_t& registry)
+		{
+			registry.register_type({
+				.name		  = "screen_letterbox_type_e",
+				.display_name = "Letterbox Type",
+				.tooltip	  = "Selects the target aspect ratio for screen letterboxing or pillarboxing.",
+				.fields =
+					{
+						{
+							.name		  = "aspect_2_39_1",
+							.display_name = "2.39:1 (Scope)",
+							.tooltip	  = "Anamorphic widescreen 2.39:1 aspect ratio.",
+						},
+						{
+							.name		  = "aspect_2_35_1",
+							.display_name = "2.35:1 (Cinema)",
+							.tooltip	  = "Classic CinemaScope 2.35:1 aspect ratio.",
+						},
+						{
+							.name		  = "aspect_21_9",
+							.display_name = "21:9 (Ultrawide)",
+							.tooltip	  = "Ultrawide 21:9 aspect ratio.",
+						},
+						{
+							.name		  = "aspect_1_85_1",
+							.display_name = "1.85:1 (Flat)",
+							.tooltip	  = "Theatrical flat 1.85:1 aspect ratio.",
+						},
+						{
+							.name		  = "aspect_16_9",
+							.display_name = "16:9 (Widescreen)",
+							.tooltip	  = "Standard 16:9 widescreen aspect ratio.",
+						},
+						{
+							.name		  = "aspect_4_3",
+							.display_name = "4:3 (Classic)",
+							.tooltip	  = "Classic 4:3 aspect ratio.",
+						},
+						{
+							.name		  = "custom",
+							.display_name = "Custom",
+							.tooltip	  = "Uses the custom letterbox aspect ratio value.",
+						},
+					},
+				.type_id   = type_id_t<screen_letterbox_type_e>::value,
+				.size	   = sizeof(screen_letterbox_type_e),
+				.alignment = alignof(screen_letterbox_type_e),
+				.flags	   = reflected_type_flag_enum,
+			});
+
+			registry.register_type({
+				.name			 = "component_screen",
+				.display_name	 = "Screen",
+				.category		 = "Graphics",
+				.tooltip		 = "Renders screen-space letterbox bars and a fullscreen fade overlay.",
+				.icon			 = ICON_COMPONENT_GENERIC,
+				.default_init_fn = [](void* ptr) { std::construct_at(static_cast<component_screen_t*>(ptr), component_screen_t{}); },
+				.fields =
+					{
+						{
+							.name		  = "fade_color",
+							.display_name = "Fade Color",
+							.tooltip	  = "RGB tint applied to the fullscreen fade overlay.",
+							.sub_type_id  = type_id_t<color_t>::value,
+							.offset		  = offsetof(component_screen_t, fade_color),
+							.size		  = sizeof(color_t),
+							.type		  = reflected_value_type_e::object,
+						},
+						{
+							.name			   = "fade_opacity",
+							.display_name	   = "Fade Opacity",
+							.tooltip		   = "Opacity of the fullscreen fade overlay in [0, 1].",
+							.offset			   = offsetof(component_screen_t, fade_opacity),
+							.size			   = sizeof(f32),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.0f,
+							.max_clamp		   = 1.0f,
+							.clamp_granularity = 0.01f,
+							.type			   = reflected_value_type_e::f32,
+						},
+						{
+							.name		  = "letterbox_type",
+							.display_name = "Letterbox Type",
+							.tooltip	  = "Selects the target aspect ratio preset for letterbox bars.",
+							.sub_type_id  = type_id_t<screen_letterbox_type_e>::value,
+							.offset		  = offsetof(component_screen_t, letterbox_type),
+							.size		  = sizeof(screen_letterbox_type_e),
+							.type		  = reflected_value_type_e::u8,
+						},
+						{
+							.ui_definition	   = {.dependency_field = "letterbox_type"_hs, .dependency_value = static_cast<u32>(screen_letterbox_type_e::custom), .dependency_type = reflected_field_dependency_type_e::show_if_equals},
+							.name			   = "letterbox_aspect",
+							.display_name	   = "Letterbox Aspect",
+							.tooltip		   = "Custom target width-to-height aspect ratio when Letterbox Type is Custom.",
+							.offset			   = offsetof(component_screen_t, letterbox_aspect),
+							.size			   = sizeof(f32),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.1f,
+							.max_clamp		   = 10.0f,
+							.clamp_granularity = 0.01f,
+							.type			   = reflected_value_type_e::f32,
+						},
+						{
+							.name		  = "letterbox_color",
+							.display_name = "Letterbox Color",
+							.tooltip	  = "RGB tint applied to the letterbox bars.",
+							.sub_type_id  = type_id_t<color_t>::value,
+							.offset		  = offsetof(component_screen_t, letterbox_color),
+							.size		  = sizeof(color_t),
+							.type		  = reflected_value_type_e::object,
+						},
+						{
+							.name			   = "letterbox_opacity",
+							.display_name	   = "Letterbox Opacity",
+							.tooltip		   = "Opacity of the letterbox bars in [0, 1].",
+							.offset			   = offsetof(component_screen_t, letterbox_opacity),
+							.size			   = sizeof(f32),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.0f,
+							.max_clamp		   = 1.0f,
+							.clamp_granularity = 0.01f,
+							.type			   = reflected_value_type_e::f32,
+						},
+						{
+							.name			   = "letterbox_amount",
+							.display_name	   = "Letterbox Amount",
+							.tooltip		   = "Normalized slide amount of the letterbox bars from 0 (retracted) to 1 (full aspect ratio).",
+							.offset			   = offsetof(component_screen_t, letterbox_amount),
+							.size			   = sizeof(f32),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.0f,
+							.max_clamp		   = 1.0f,
+							.clamp_granularity = 0.01f,
+							.type			   = reflected_value_type_e::f32,
+						},
+					},
+				.type_id   = type_id_t<component_screen_t>::value,
+				.size	   = sizeof(component_screen_t),
+				.alignment = alignof(component_screen_t),
+				.flags	   = reflected_type_flag_component,
+			});
+		}
+
 		void register_component_reflection_probe_reflection(reflection_registry_t& registry)
 		{
 			registry.register_type({
@@ -5419,6 +5562,7 @@ namespace sfg
 		register_component_post_process_reflection(registry);
 		register_component_environment_reflection(registry);
 		register_component_fog_reflection(registry);
+		register_component_screen_reflection(registry);
 		register_component_reflection_probe_reflection(registry);
 		register_component_prefab_reference_reflection(registry);
 		register_component_entity_tags_reflection(registry);

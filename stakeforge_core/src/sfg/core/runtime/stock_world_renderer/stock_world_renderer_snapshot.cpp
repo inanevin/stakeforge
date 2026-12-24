@@ -332,6 +332,7 @@ namespace sfg
 		main_view	 = {};
 		environment	 = {};
 		fog			 = {};
+		screen		 = {};
 		post_process = {};
 	}
 
@@ -374,6 +375,7 @@ namespace sfg
 		snapshot.particles.resize(0);
 		snapshot.environment  = {};
 		snapshot.fog		  = {};
+		snapshot.screen		  = {};
 		snapshot.post_process = {};
 
 		world.get_debug_draw().write_render_snapshot(snapshot.debug_draw);
@@ -386,6 +388,7 @@ namespace sfg
 		const ecs_component_table_t& post_process_table					= world.get_component_table(type_id_t<component_post_process_t>::value);
 		const ecs_component_table_t& environment_table					= world.get_component_table(type_id_t<component_environment_t>::value);
 		const ecs_component_table_t& fog_table							= world.get_component_table(type_id_t<component_fog_t>::value);
+		const ecs_component_table_t& screen_table						= world.get_component_table(type_id_t<component_screen_t>::value);
 		const ecs_component_table_t& disabled_table						= world.get_component_table(type_id_t<component_disabled_t>::value);
 		const ecs_component_table_t& light_table						= world.get_component_table(type_id_t<component_light_t>::value);
 		const ecs_component_table_t& reflection_probe_table				= world.get_component_table(type_id_t<component_reflection_probe_t>::value);
@@ -571,6 +574,55 @@ namespace sfg
 					.height_falloff = fog.height_falloff,
 					.max_opacity	= fog.max_opacity,
 					.type			= static_cast<stock_world_renderer_fog_type_e>(fog.type),
+				};
+
+				break;
+			}
+		}
+
+		{
+			const ecs_component_table_ref_t table_refs[] = {
+				alive_table.ref(),
+				screen_table.ref(),
+				!disabled_table.ref(),
+			};
+
+			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
+			{
+				const component_screen_t& screen		   = row.get<component_screen_t>(1);
+				f32						  letterbox_aspect = screen.letterbox_aspect;
+
+				switch (screen.letterbox_type)
+				{
+				case screen_letterbox_type_e::aspect_2_39_1:
+					letterbox_aspect = 2.39f;
+					break;
+				case screen_letterbox_type_e::aspect_2_35_1:
+					letterbox_aspect = 2.35f;
+					break;
+				case screen_letterbox_type_e::aspect_21_9:
+					letterbox_aspect = 21.0f / 9.0f;
+					break;
+				case screen_letterbox_type_e::aspect_1_85_1:
+					letterbox_aspect = 1.85f;
+					break;
+				case screen_letterbox_type_e::aspect_16_9:
+					letterbox_aspect = 16.0f / 9.0f;
+					break;
+				case screen_letterbox_type_e::aspect_4_3:
+					letterbox_aspect = 4.0f / 3.0f;
+					break;
+				case screen_letterbox_type_e::custom:
+					break;
+				}
+
+				snapshot.screen = {
+					.fade_color		   = {screen.fade_color.x, screen.fade_color.y, screen.fade_color.z},
+					.fade_opacity	   = screen.fade_opacity,
+					.letterbox_color   = {screen.letterbox_color.x, screen.letterbox_color.y, screen.letterbox_color.z},
+					.letterbox_opacity = screen.letterbox_opacity,
+					.letterbox_amount  = screen.letterbox_amount,
+					.letterbox_aspect  = letterbox_aspect,
 				};
 
 				break;

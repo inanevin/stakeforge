@@ -56,6 +56,7 @@ namespace sfg
 		debug_triangle,
 		debug_text,
 		debug_texture,
+		screen_overlay,
 		count,
 	};
 

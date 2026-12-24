@@ -633,6 +633,13 @@ namespace sfg
 				return false;
 			}
 			break;
+		case shader_type_e::screen_overlay:
+			if (!shader_cook_variants_t::cook_screen_overlay_shader(compile_source, include_paths, compiles, psos))
+			{
+				SFG_ERR("failed to cook screen overlay shader variants: {0}", full_path);
+				return false;
+			}
+			break;
 		case shader_type_e::smaa:
 			if (!shader_cook_variants_t::cook_smaa_shader(compile_source, include_paths, compiles, psos))
 			{

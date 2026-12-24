@@ -648,6 +648,28 @@ namespace sfg
 		return true;
 	}
 
+	bool shader_cook_variants_t::cook_screen_overlay_shader(const string_t& source, const vector_t<string_t>& include_paths, vector_t<cook_compile_variant_t>& out_compiles, vector_t<cook_pso_variant_t>& out_psos)
+	{
+		out_compiles.push_back({});
+
+		if (!add_compile_variant_vs_ps(out_compiles.back(), source, {}, include_paths))
+			return false;
+
+		shader_desc_t desc						  = {};
+		desc.topo								  = topology_e::triangle_list;
+		desc.cull								  = cull_mode_e::none;
+		desc.front								  = front_face_e::ccw;
+		desc.fill								  = fill_mode_e::solid;
+		desc.poly_mode							  = polygon_mode_e::fill;
+		desc.samples							  = 1;
+		desc.depth_stencil_desc.attachment_format = format_e::undefined;
+		desc.depth_stencil_desc.flags			  = 0;
+		add_attachment(desc, format_e::r8g8b8a8_srgb, blend_attachments_t::get_alpha_blend());
+
+		out_psos.push_back({.desc = desc, .variant_flags = 0, .compile_variant_index = 0});
+		return true;
+	}
+
 	bool shader_cook_variants_t::cook_smaa_shader(const string_t& source, const vector_t<string_t>& include_paths, vector_t<cook_compile_variant_t>& out_compiles, vector_t<cook_pso_variant_t>& out_psos)
 	{
 		const char*	   defines[] = {"SFG_SMAA_EDGES", "SFG_SMAA_WEIGHTS", "SFG_SMAA_BLEND"};

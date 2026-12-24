@@ -68,6 +68,19 @@
             "editor_only": false
         },
         {
+            "name": "screen_overlay",
+            "path": "shaders/stock_renderer/post/screen_overlay.hlsl",
+            "type": 7,
+            "config": {
+                "schema": "sfg.schema.shader",
+                "type": 41,
+                "include_dirs": [
+                    "assets/shaders/"
+                ]
+            },
+            "editor_only": false
+        },
+        {
             "name": "debug_line",
             "path": "shaders/stock_renderer/debug/debug_line.hlsl",
             "type": 7,

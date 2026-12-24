@@ -108,6 +108,19 @@ namespace sfg
 	};
 
 	/// <summary>
+	/// Snapshot copy of screen-space fade and letterbox overlay parameters.
+	/// </summary>
+	struct stock_world_renderer_screen_t
+	{
+		vec3f_t fade_color		  = vec3f_t::zero;
+		f32		fade_opacity	  = 0.0f;
+		vec3f_t letterbox_color	  = vec3f_t::zero;
+		f32		letterbox_opacity = 0.0f;
+		f32		letterbox_amount  = 1.0f;
+		f32		letterbox_aspect  = 2.39f;
+	};
+
+	/// <summary>
 	/// Snapshot copy of world environment lighting, skybox material, GI, and debug view settings.
 	/// </summary>
 	struct stock_world_renderer_environment_t
@@ -455,6 +468,7 @@ namespace sfg
 		world_renderer_camera_t									main_view		  = {};
 		stock_world_renderer_environment_t						environment		  = {};
 		stock_world_renderer_fog_t								fog				  = {};
+		stock_world_renderer_screen_t							screen			  = {};
 		stock_world_renderer_post_process_t						post_process	  = {};
 		world_debug_render_snapshot_t							debug_draw		  = {};
 		world_canvas_render_snapshot_t							canvas			  = {};

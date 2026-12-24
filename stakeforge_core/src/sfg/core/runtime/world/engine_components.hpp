@@ -570,6 +570,36 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_fog_t);
 
+	/// <summary>Target aspect ratio preset for screen letterboxing or pillarboxing on <see cref="component_screen_t"/>.</summary>
+	enum class screen_letterbox_type_e : u8
+	{
+		aspect_2_39_1,
+		aspect_2_35_1,
+		aspect_21_9,
+		aspect_1_85_1,
+		aspect_16_9,
+		aspect_4_3,
+		custom,
+	};
+
+	SFG_DEFINE_TYPE_ID(screen_letterbox_type_e);
+
+	/// <summary>Screen-space letterbox/pillarbox bars and fullscreen fade overlay rendered in the finalize pass.</summary>
+	struct component_screen_t
+	{
+		static inline constexpr const char* DEBUG_NAME = "component_screen";
+
+		color_t					fade_color		  = color_t::black;
+		color_t					letterbox_color	  = color_t::black;
+		f32						fade_opacity	  = 0.0f;
+		f32						letterbox_opacity = 0.0f;
+		f32						letterbox_amount  = 1.0f;
+		f32						letterbox_aspect  = 2.39f;
+		screen_letterbox_type_e letterbox_type	  = screen_letterbox_type_e::aspect_2_39_1;
+	};
+
+	SFG_DEFINE_TYPE_ID(component_screen_t);
+
 	/// <summary>Selects whether a reflection probe captures only the skybox or the full scene.</summary>
 	enum class reflection_probe_capture_type_e : u8
 	{

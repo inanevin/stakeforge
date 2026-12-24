@@ -74,6 +74,7 @@ namespace sfg
 		exposure_histogram,
 		exposure_reduce,
 		decal_shader,
+		screen_overlay,
 		count,
 	};
 

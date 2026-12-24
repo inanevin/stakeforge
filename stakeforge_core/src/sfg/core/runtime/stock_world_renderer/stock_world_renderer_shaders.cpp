@@ -64,6 +64,7 @@ namespace sfg
 			{stock_world_renderer_shader_e::debug_triangle, "shaders/stock_renderer/debug/debug_triangle.hlsl"_hs, 0},
 			{stock_world_renderer_shader_e::debug_text, "shaders/stock_renderer/debug/debug_text.hlsl"_hs, 0},
 			{stock_world_renderer_shader_e::debug_texture, "shaders/stock_renderer/debug/debug_texture.hlsl"_hs, 0},
+			{stock_world_renderer_shader_e::screen_overlay, "shaders/stock_renderer/post/screen_overlay.hlsl"_hs, 0},
 		};
 
 		static_assert(std::size(bindings) == SHADER_COUNT);
