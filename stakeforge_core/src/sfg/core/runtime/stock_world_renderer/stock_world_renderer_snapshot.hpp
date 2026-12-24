@@ -172,12 +172,12 @@ namespace sfg
 	};
 
 	/// <summary>
-	/// Snapshot copy of camera post-processing, exposure, tonemapping, LUT, SSAO, bloom, and SMAA settings.
+	/// Snapshot copy of the selected volume's post-processing, exposure, tonemapping, LUT, SSAO, bloom, and SMAA settings.
 	/// </summary>
 	struct stock_world_renderer_post_process_t
 	{
 		render_resource_handle_t	 lut_texture		  = {};
-		entity_id_t					 camera_id			  = NULL_ENTITY_ID;
+		entity_id_t					 volume_id			  = NULL_ENTITY_ID;
 		post_process_auto_exposure_t auto_exposure		  = {};
 		post_process_lpm_t			 lpm				  = {};
 		f32							 lut_strength		  = 1.0f;
@@ -503,6 +503,6 @@ namespace sfg
 		void release_resources();
 
 		/// <summary>Extracts entities, renderables, lights, probes, environment, post-processing, canvases, and debug draws from <paramref name="world"/> into <paramref name="snapshot"/>.</summary>
-		static void produce(world_t& world, stock_world_renderer_snapshot_t& snapshot, const project_settings_t& project_settings);
+		static void produce(world_t& world, stock_world_renderer_snapshot_t& snapshot, const project_settings_t& project_settings, const world_renderer_camera_t& camera);
 	};
 }

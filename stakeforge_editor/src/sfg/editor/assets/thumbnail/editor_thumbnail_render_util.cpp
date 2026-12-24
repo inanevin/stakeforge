@@ -94,14 +94,17 @@ namespace sfg
 
 		thumbnail_world.environment_entity = editor_world_util_t::install_default_scene_light(world);
 
-		thumbnail_world.camera_entity	  = world.create_entity("thumbnail_camera");
-		component_camera_t& camera		  = world.get_component_table(type_id_t<component_camera_t>::value).add_or_get_as<component_camera_t>(thumbnail_world.camera_entity);
-		world.get_camera_state().viewport = thumbnail_world.camera_entity;
-		camera.fov_degrees				  = EDITOR_THUMBNAIL_CAMERA_FOV;
-		camera.near_plane				  = 0.01f;
-		camera.far_plane				  = 250.0f;
+		component_post_process_t& post_process = world.get_component_table<component_post_process_t>().add_or_get_as<component_post_process_t>(thumbnail_world.environment_entity);
+		post_process.ssao.enabled			   = false;
+		post_process.smaa.enabled			   = false;
+		post_process.bloom.enabled			   = false;
 
-		world.get_component_table(type_id_t<component_post_process_t>::value).add_or_get_as<component_post_process_t>(thumbnail_world.camera_entity);
+		thumbnail_world.camera_entity = world.create_entity("thumbnail_camera");
+		component_camera_t& camera	  = world.get_component_table(type_id_t<component_camera_t>::value).add_or_get_as<component_camera_t>(thumbnail_world.camera_entity);
+		camera.automatic			  = false;
+		camera.fov_degrees			  = EDITOR_THUMBNAIL_CAMERA_FOV;
+		camera.near_plane			  = 0.01f;
+		camera.far_plane			  = 250.0f;
 
 		setup_camera_for_asset(thumbnail_world);
 	}
@@ -130,17 +133,9 @@ namespace sfg
 
 		world_t&						world				 = *thumbnail_world.world;
 		const ecs_component_table_ref_t environment_tables[] = {world.get_component_table<component_environment_t>().ref()};
+
 		for (ecs_query_row_t& row : ecs_t::inner_join({.data = environment_tables, .size = std::size(environment_tables)}))
 			row.get_mutable<component_environment_t>(0).gi.enabled = false;
-
-		const ecs_component_table_ref_t post_process_tables[] = {world.get_component_table<component_post_process_t>().ref()};
-		for (ecs_query_row_t& row : ecs_t::inner_join({.data = post_process_tables, .size = std::size(post_process_tables)}))
-		{
-			component_post_process_t& post_process = row.get_mutable<component_post_process_t>(0);
-			post_process.ssao.enabled			   = 0;
-			post_process.smaa.enabled			   = 0;
-			post_process.bloom.enabled			   = 0;
-		}
 	}
 
 	void editor_thumbnail_render_util_t::setup_world_for_prefab(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid)

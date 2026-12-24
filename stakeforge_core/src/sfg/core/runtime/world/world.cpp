@@ -90,6 +90,7 @@ namespace sfg
 		_audio_controller.init(*this);
 		_canvas_controller.init(*this);
 		_particle_simulation.init(*this, config.particle_simulation);
+		_camera_controller.init(*this);
 		_sequence_controller.init(*this, config.sequence_page_size);
 
 		if (config.physics.physics_enabled)
@@ -102,6 +103,7 @@ namespace sfg
 		SFG_ASSERT(_active_component_query_count == 0);
 
 		_sequence_controller.uninit();
+		_camera_controller.uninit();
 		_particle_simulation.uninit();
 		_canvas_controller.uninit();
 		_screen.uninit();
@@ -128,6 +130,7 @@ namespace sfg
 		_tick_count					  = 0;
 		_entity_head				  = 0;
 		_main_camera_entity			  = NULL_ENTITY_ID;
+		_camera_cut					  = false;
 		_play_resource_count		  = 0;
 		_active_component_query_count = 0;
 		_elapsed_time				  = 0.0f;
@@ -346,8 +349,8 @@ namespace sfg
 		if (_physics_world.is_init())
 			_physics_world.clear();
 
-		_camera_state = {};
 		_sequence_controller.clear();
+		_camera_controller.clear();
 		_particle_simulation.clear();
 		_animation_processor.clear();
 		_audio_controller.clear();
@@ -365,6 +368,7 @@ namespace sfg
 		_time_scale			= 1.0f;
 		_entity_head		= 0;
 		_main_camera_entity = NULL_ENTITY_ID;
+		_camera_cut			= false;
 		_screen.clear_camera();
 		_audio_controller.set_time_scale(_time_scale);
 
@@ -580,18 +584,19 @@ namespace sfg
 			game_plugin_runtime_t::get().update(*this);
 	}
 
-	bool world_t::refresh_main_camera(world_renderer_camera_t& out_view)
+	bool world_t::refresh_main_camera(world_renderer_camera_t& out_view, const camera_override_t* request)
 	{
 		const entity_id_t previous_camera = _main_camera_entity;
+		const bool		  resolved		  = request != nullptr ? _camera_controller.resolve_view(*request, out_view) : _camera_controller.resolve_view(out_view);
+		_main_camera_entity				  = out_view.entity;
 
-		bool is_blending = false;
-
-		if (!world_util_t::get_active_camera_view(*this, out_view, &_main_camera_entity, &is_blending))
+		if (!resolved)
 			return false;
 
-		const bool camera_cut = !is_blending && previous_camera != NULL_ENTITY_ID && previous_camera != _main_camera_entity;
+		if (previous_camera != _main_camera_entity)
+			_camera_cut = !out_view.blending;
 
-		if (camera_cut)
+		if (_camera_cut && !out_view.blending)
 		{
 			out_view.prev_pos = out_view.pos;
 			out_view.prev_rot = out_view.rot;
@@ -666,15 +671,10 @@ namespace sfg
 	{
 		SFG_ASSERT(is_alive(id));
 
-		if (_camera_state.viewport == id)
-			_camera_state.viewport = NULL_ENTITY_ID;
+		if (_main_camera_entity == id)
+			_main_camera_entity = NULL_ENTITY_ID;
 
-		if (_camera_state.preview.to_camera == id || _camera_state.preview.from_camera == id)
-			_camera_state.preview = {};
-
-		if (_camera_state.gameplay.to_camera == id || _camera_state.gameplay.from_camera == id)
-			_camera_state.gameplay = {};
-
+		_camera_controller.destroy_entity(id);
 		_sequence_controller.destroy_entity(id);
 		_particle_simulation.destroy_entity(id);
 
@@ -1139,6 +1139,8 @@ namespace sfg
 	void world_t::update_world_transforms_for_tick()
 	{
 		ZoneScoped;
+
+		_camera_cut = false;
 
 		const ecs_component_table_ref_t table_refs[] = {
 			_engine_components.transform_table->ref(),

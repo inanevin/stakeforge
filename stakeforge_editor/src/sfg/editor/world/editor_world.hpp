@@ -323,6 +323,7 @@ namespace sfg
 
 		bool					   get_gizmo_input(editor_gizmo_input_t& input) const;
 		void					   build_camera_view(world_renderer_view_t& out_view) const;
+		bool					   resolve_camera_view(world_renderer_camera_t& camera);
 		void					   consume_entity_pick_result();
 		void					   consume_surface_result();
 		void					   consume_camera_axis_request();

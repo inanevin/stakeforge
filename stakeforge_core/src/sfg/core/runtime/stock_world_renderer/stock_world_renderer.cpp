@@ -217,12 +217,12 @@ namespace sfg
 		metrics.add_metric_render(SFG_PERF_METRIC_GPU_GRAPHICS_TOTAL, {.name = "Graphics total", .value = graphics_time_us, .queue = gpu_timing_queue_e::graphics, .unit = perf_metric_unit_e::milliseconds, .category = perf_metric_category_e::gpu});
 	}
 
-	u8 stock_world_renderer_t::produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing)
+	u8 stock_world_renderer_t::produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing, const world_renderer_camera_t& camera)
 	{
 		ZoneScoped;
 
 		_snapshot_slots[_producer_slot].release_resources();
-		stock_world_renderer_snapshot_t::produce(world, _snapshot_slots[_producer_slot], project_settings);
+		stock_world_renderer_snapshot_t::produce(world, _snapshot_slots[_producer_slot], project_settings, camera);
 		_snapshot_slots[_producer_slot].timing = timing;
 		return _producer_slot;
 	}

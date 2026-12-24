@@ -73,9 +73,9 @@ namespace sfg
 		/// <summary>Reads back completed GPU pass timestamp queries for <paramref name="frame_index"/> and publishes them to performance metrics.</summary>
 		virtual void collect_timings(u8 frame_index) = 0;
 
-		/// <summary>Captures a render snapshot of <paramref name="world"/> into the current producer slot.</summary>
+		/// <summary>Captures <paramref name="world"/> using the supplied view. A null camera entity indicates no resolved view.</summary>
 		/// <returns>Index of the populated producer snapshot slot (<c>0</c> to <c>SNAPSHOT_SLOT_COUNT - 1</c>).</returns>
-		virtual u8 produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing) = 0;
+		virtual u8 produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing, const world_renderer_camera_t& camera) = 0;
 
 		/// <summary>Publishes the latest produced snapshot to the lock-free mailbox so the render thread can acquire it.</summary>
 		virtual void publish_snapshot() = 0;

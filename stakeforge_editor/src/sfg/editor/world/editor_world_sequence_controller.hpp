@@ -37,6 +37,7 @@ namespace sfg
 {
 	class editor_world_t;
 	class world_t;
+	struct camera_override_t;
 	struct component_transform_t;
 	struct editor_property_edit_t;
 	struct editor_property_field_t;
@@ -80,6 +81,9 @@ namespace sfg
 		void set_snap(bool snap);
 		void set_auto_key(bool auto_key);
 		void set_preview_camera(bool enabled);
+
+		/// <summary>Returns the current preview request when piloting is active, including camera releases.</summary>
+		bool get_pilot_camera(camera_override_t& out_camera) const;
 
 		bool has_track_for_property(entity_id_t entity, sid_t component_type_id, const sid_t* field_path, u8 field_path_depth, bool& out_has_key_at_cursor) const;
 		bool has_transform_track(entity_id_t entity, sequence_track_kind_e kind, bool& out_has_key_at_cursor) const;

@@ -62,6 +62,7 @@ namespace sfg
 		_smaa_created			= false;
 		_lpm_valid				= false;
 		_exposure_camera_id		= NULL_ENTITY_ID;
+		_exposure_volume_id		= NULL_ENTITY_ID;
 
 		resource_desc_t tonemap_desc = {};
 		tonemap_desc.size			 = static_cast<u32>(sizeof(stock_world_renderer_gpu_tonemap_t));
@@ -172,6 +173,7 @@ namespace sfg
 			.views			= {{.type = view_type_e::sampled}, {.type = view_type_e::gpu_write}},
 			.view_count		= 2,
 		};
+
 		desc.set_name("world_exposure_histogram");
 
 		_exposure_histogram = backend.create_texture(desc);
@@ -215,6 +217,7 @@ namespace sfg
 
 		_exposure_history_valid = false;
 		_exposure_camera_id		= NULL_ENTITY_ID;
+		_exposure_volume_id		= NULL_ENTITY_ID;
 		_exposure_created		= true;
 	}
 
@@ -238,6 +241,7 @@ namespace sfg
 		_exposure_history_uav_index	  = NULL_GPU_INDEX;
 		_exposure_history_valid		  = false;
 		_exposure_camera_id			  = NULL_ENTITY_ID;
+		_exposure_volume_id			  = NULL_ENTITY_ID;
 		_exposure_created			  = false;
 	}
 
@@ -271,17 +275,21 @@ namespace sfg
 		create_smaa_textures(size);
 	}
 
-	void stock_world_renderer_post_context_t::update_exposure_cbv(u8 frame_index, const stock_world_renderer_post_process_t& settings)
+	void stock_world_renderer_post_context_t::update_exposure_cbv(u8 frame_index, const stock_world_renderer_snapshot_t& snapshot)
 	{
+		const stock_world_renderer_post_process_t& settings = snapshot.post_process;
+
 		if (settings.exposure_mode == exposure_mode_e::fixed || !_exposure_created)
 		{
 			_exposure_history_valid = false;
 			return;
 		}
 
+		const bool source_changed = _exposure_camera_id != snapshot.main_view.entity || _exposure_volume_id != settings.volume_id;
+
 		stock_world_renderer_gpu_exposure_t data = {
 			.settings	   = settings.auto_exposure,
-			.reset_history = (!_exposure_history_valid || _exposure_camera_id != settings.camera_id) ? 1u : 0u,
+			.reset_history = (!_exposure_history_valid || source_changed) ? 1u : 0u,
 		};
 
 		data.settings.min_ev		  = std::clamp(data.settings.min_ev, -16.0f, 16.0f);
@@ -293,7 +301,8 @@ namespace sfg
 		data.settings.darken_speed	  = std::max(data.settings.darken_speed, 0.01f);
 
 		_exposure_cbvs[frame_index].buffer_data(0, &data, sizeof(data));
-		_exposure_camera_id		= settings.camera_id;
+		_exposure_camera_id		= snapshot.main_view.entity;
+		_exposure_volume_id		= settings.volume_id;
 		_exposure_history_valid = true;
 	}
 

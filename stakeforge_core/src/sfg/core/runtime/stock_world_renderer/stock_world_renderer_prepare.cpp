@@ -1113,7 +1113,7 @@ namespace sfg
 		if (snapshot.post_process.ssao.enabled != 0 && core.get_ssao_context().is_created())
 			core.get_ssao_context().update_cbv(frame_index, snapshot.post_process.ssao, main_view, core.get_size());
 
-		core.get_post_context().update_exposure_cbv(frame_index, snapshot.post_process);
+		core.get_post_context().update_exposure_cbv(frame_index, snapshot);
 		core.get_post_context().update_tonemap_cbv(frame_index, snapshot.post_process);
 
 		prepare_materials(core, snapshot, frame_index, cmd);

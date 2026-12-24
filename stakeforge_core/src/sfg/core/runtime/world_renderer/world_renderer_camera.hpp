@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/sfg_exports.hpp"
 #include "core/math/vec3f.hpp"
 #include "core/math/quat.hpp"
+#include "core/runtime/world/ecs_defs.hpp"
 
 namespace sfg
 {
@@ -40,5 +41,10 @@ namespace sfg
 		f32		near_plane	= 0.0f;
 		f32		far_plane	= 0.0f;
 		f32		fov_degrees = 0.0f;
+
+		/// <summary>Primary entity for the resolved view, switching halfway through a blend.</summary>
+		entity_id_t entity = NULL_ENTITY_ID;
+
+		bool blending = false;
 	};
 }

@@ -1878,7 +1878,13 @@ namespace sfg
 						{.name = "fov_degrees", .display_name = "Field of View", .tooltip = "Vertical camera field of view in degrees.", .offset = offsetof(component_camera_t, fov_degrees), .size = sizeof(f32), .type = reflected_value_type_e::f32},
 						{.name = "near_plane", .display_name = "Near Plane", .tooltip = "Nearest visible camera depth in world units.", .offset = offsetof(component_camera_t, near_plane), .size = sizeof(f32), .type = reflected_value_type_e::f32},
 						{.name = "far_plane", .display_name = "Far Plane", .tooltip = "Farthest visible camera depth in world units.", .offset = offsetof(component_camera_t, far_plane), .size = sizeof(f32), .type = reflected_value_type_e::f32},
-						{.name = "priority", .display_name = "Priority", .tooltip = "Camera selection priority when more than one camera is active.", .offset = offsetof(component_camera_t, priority), .size = sizeof(i8), .type = reflected_value_type_e::i8},
+						{.name = "priority", .display_name = "Priority", .tooltip = "Higher numbers take precedence for automatic camera selection.", .offset = offsetof(component_camera_t, priority), .size = sizeof(i8), .type = reflected_value_type_e::i8},
+						{.name		   = "automatic",
+						 .display_name = "Automatic Selection",
+						 .tooltip	   = "Allow this camera to be chosen as the default view.",
+						 .offset	   = offsetof(component_camera_t, automatic),
+						 .size		   = sizeof(bool),
+						 .type		   = reflected_value_type_e::boolean},
 					},
 				.type_id   = type_id_t<component_camera_t>::value,
 				.size	   = sizeof(component_camera_t),
@@ -2850,6 +2856,7 @@ namespace sfg
 				.alignment = alignof(tonemap_mode_e),
 				.flags	   = reflected_type_flag_enum,
 			});
+
 			registry.register_type({
 				.name		  = "exposure_mode_e",
 				.display_name = "Exposure Mode",
@@ -2866,6 +2873,7 @@ namespace sfg
 				.alignment	  = alignof(exposure_mode_e),
 				.flags		  = reflected_type_flag_enum,
 			});
+
 			registry.register_type({
 				.name		  = "post_process_auto_exposure_t",
 				.display_name = "Auto Exposure",
@@ -3170,7 +3178,7 @@ namespace sfg
 							.clamp_granularity = 1.0f,
 							.type			   = reflected_value_type_e::u32,
 						},
-						{.name = "enabled", .display_name = "Enabled", .tooltip = "Enables SSAO for cameras using this post-process component.", .offset = offsetof(post_process_ssao_t, enabled), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
+						{.name = "enabled", .display_name = "Enabled", .tooltip = "Enables SSAO in this post-process volume.", .offset = offsetof(post_process_ssao_t, enabled), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
 					},
 				.type_id   = type_id_t<post_process_ssao_t>::value,
 				.size	   = sizeof(post_process_ssao_t),
@@ -3201,7 +3209,7 @@ namespace sfg
 							.clamp_granularity = 0.0001f,
 							.type			   = reflected_value_type_e::f32,
 						},
-						{.name = "enabled", .display_name = "Enabled", .tooltip = "Enables bloom for cameras using this post-process component.", .offset = offsetof(post_process_bloom_t, enabled), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
+						{.name = "enabled", .display_name = "Enabled", .tooltip = "Enables bloom in this post-process volume.", .offset = offsetof(post_process_bloom_t, enabled), .size = sizeof(bool), .type = reflected_value_type_e::boolean},
 					},
 				.type_id   = type_id_t<post_process_bloom_t>::value,
 				.size	   = sizeof(post_process_bloom_t),
@@ -3244,11 +3252,33 @@ namespace sfg
 				.name			 = "component_post_process",
 				.display_name	 = "Post Process",
 				.category		 = "Graphics",
-				.tooltip		 = "Camera post-processing controls applied to the HDR lighting result before display output.",
+				.tooltip		 = "Applies post-processing globally or inside a box around this entity.",
 				.icon			 = ICON_COMPONENT_POST_PROCESS,
 				.default_init_fn = [](void* ptr) { std::construct_at(static_cast<component_post_process_t*>(ptr), component_post_process_t{}); },
 				.fields =
 					{
+						{
+							.name		  = "is_global",
+							.display_name = "Global",
+							.tooltip	  = "Applies everywhere and takes precedence over all local post-process volumes.",
+							.offset		  = offsetof(component_post_process_t, is_global),
+							.size		  = sizeof(bool),
+							.type		  = reflected_value_type_e::boolean,
+						},
+						{
+							.ui_definition	   = {.dependency_field = "is_global"_hs, .dependency_value = 0, .dependency_type = reflected_field_dependency_type_e::show_if_equals},
+							.name			   = "extents",
+							.display_name	   = "Box Extents",
+							.tooltip		   = "Local half-size of the box along each axis. The entity transform positions, rotates and scales the box.",
+							.sub_type_id	   = type_id_t<vec3f_t>::value,
+							.offset			   = offsetof(component_post_process_t, extents),
+							.size			   = sizeof(vec3f_t),
+							.flags			   = reflected_field_flag_clamped,
+							.min_clamp		   = 0.001f,
+							.max_clamp		   = 10000.0f,
+							.clamp_granularity = 0.01f,
+							.type			   = reflected_value_type_e::object,
+						},
 						{.name		   = "ssao",
 						 .display_name = "SSAO",
 						 .tooltip	   = "Screen-space ambient occlusion settings evaluated before deferred lighting.",
@@ -5063,6 +5093,14 @@ namespace sfg
 							.max_clamp		   = 10.0f,
 							.clamp_granularity = 0.05f,
 							.type			   = reflected_value_type_e::f32,
+						},
+						{
+							.name		  = "camera_priority",
+							.display_name = "Camera Priority",
+							.tooltip	  = "Higher values take precedence when sequences request different cameras.",
+							.offset		  = offsetof(component_sequence_player_t, camera_priority),
+							.size		  = sizeof(i16),
+							.type		  = reflected_value_type_e::i16,
 						},
 						{
 							.name		  = "play_on_start",

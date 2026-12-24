@@ -607,6 +607,7 @@ namespace sfg
 		const ecs_component_table_t& audio_source_table		= world.get_component_table(type_id_t<component_audio_source_t>::value);
 		const ecs_component_table_t& light_table			= world.get_component_table(type_id_t<component_light_t>::value);
 		const ecs_component_table_t& reflection_probe_table = world.get_component_table(type_id_t<component_reflection_probe_t>::value);
+		const ecs_component_table_t& post_process_table		= world.get_component_table<component_post_process_t>();
 		const ecs_component_table_t& decal_table			= world.get_component_table<component_decal_renderer_t>();
 		const ecs_component_table_t& physical_table			= world.get_component_table(type_id_t<component_physical_t>::value);
 		const ecs_component_table_t& character_mover_table	= world.get_component_table(type_id_t<component_character_mover_t>::value);
@@ -724,6 +725,16 @@ namespace sfg
 				const vec3f_t from = transform.abs_mat * vec3f_t{0.0f, 0.0f, decal->half_extents.z};
 				const vec3f_t to   = transform.abs_mat * vec3f_t{0.0f, 0.0f, -decal->half_extents.z};
 				debug_draw.draw_arrow(from, to, debug_color, 0.08f, 0.04f, 2.0f, debug_draw_depth_e::always_visible);
+			}
+
+			const component_post_process_t* post_process = post_process_table.find_as_const<component_post_process_t>(entity);
+
+			if (post_process != nullptr && !post_process->is_global)
+			{
+				const mat4x3_t box_transform = mat4x3_t::transform(transform.abs_pos, transform.abs_rot, vec3f_t::one);
+				const vec3f_t  half_extents	 = vec3f_t::abs(post_process->extents * transform.abs_scale);
+
+				debug_draw.draw_box(box_transform, half_extents, debug_color, 2.0f, debug_draw_depth_e::always_visible);
 			}
 
 			const component_reflection_probe_t* reflection_probe = reflection_probe_table.find_as_const<component_reflection_probe_t>(entity);

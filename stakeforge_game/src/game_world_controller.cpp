@@ -300,7 +300,9 @@ namespace sfg
 
 	void game_world_controller_t::produce_snapshot(const world_renderer_snapshot_timing_t& timing)
 	{
-		_world_renderer->produce_snapshot(_main_world, engine_runtime_t::get().get_project_settings(), timing);
+		world_renderer_camera_t camera = {};
+		_main_world.refresh_main_camera(camera);
+		_world_renderer->produce_snapshot(_main_world, engine_runtime_t::get().get_project_settings(), timing, camera);
 		_world_renderer->publish_snapshot();
 	}
 }

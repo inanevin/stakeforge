@@ -35,6 +35,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	struct stock_world_renderer_post_process_t;
+	struct stock_world_renderer_snapshot_t;
 
 	/// <summary>Number of mip levels in the bloom downsample/upsample pyramid.</summary>
 	static inline constexpr u8 STOCK_WORLD_RENDERER_BLOOM_LEVEL_COUNT = 5;
@@ -91,8 +92,8 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		/// <summary>Uploads auto-exposure parameters for <paramref name="frame_index"/> from <paramref name="settings"/>.</summary>
-		void update_exposure_cbv(u8 frame_index, const stock_world_renderer_post_process_t& settings);
+		/// <summary>Uploads auto-exposure parameters for <paramref name="frame_index"/> and resets history when the view camera or selected volume changes.</summary>
+		void update_exposure_cbv(u8 frame_index, const stock_world_renderer_snapshot_t& snapshot);
 
 		/// <summary>Uploads tonemapping, LPM control constants, and LUT parameters for <paramref name="frame_index"/> from <paramref name="settings"/>.</summary>
 		void update_tonemap_cbv(u8 frame_index, const stock_world_renderer_post_process_t& settings);
@@ -313,6 +314,7 @@ namespace sfg
 		gpu_index_t						   _smaa_area_index					 = NULL_GPU_INDEX;
 		gpu_index_t						   _smaa_search_index				 = NULL_GPU_INDEX;
 		entity_id_t						   _exposure_camera_id				 = NULL_ENTITY_ID;
+		entity_id_t						   _exposure_volume_id				 = NULL_ENTITY_ID;
 		bool							   _record_timings					 = false;
 		bool							   _bloom_created					 = false;
 		bool							   _exposure_created				 = false;

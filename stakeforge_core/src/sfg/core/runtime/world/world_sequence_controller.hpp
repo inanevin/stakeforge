@@ -35,7 +35,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/resources/sequence_def.hpp"
 #include "core/runtime/world/ecs_defs.hpp"
 #include "core/runtime/world/system_components.hpp"
-#include "core/runtime/world/world_util.hpp"
 
 namespace sfg
 {
@@ -118,7 +117,16 @@ namespace sfg
 		void evaluate_at_time(entity_id_t entity, f32 time);
 
 		/// <summary>[Engine Internal] Applies a loaded preview resource without dispatching gameplay events.</summary>
-		void preview(entity_id_t entity, resource_handle_t handle, f32 time, bool playing, bool pilot, bool seek);
+		void preview(entity_id_t entity, resource_handle_t handle, f32 time, bool playing, bool seek);
+
+		/// <summary>[Engine Internal] Returns the sampled preview cut without affecting gameplay camera selection.</summary>
+		inline const camera_override_t& get_preview_camera() const
+		{
+			return _preview_camera;
+		}
+
+		/// <summary>[Engine Internal] Borrows resolved slot targets until the preview ends or its bindings change.</summary>
+		span_t<const entity_id_t> get_preview_slots() const;
 
 		/// <summary>[Engine Internal] Releases preview overrides and restores the authored state.</summary>
 		void end_preview();
@@ -198,14 +206,15 @@ namespace sfg
 
 		struct evaluation_t
 		{
-			f32	 time	  = 0.0f;
-			f32	 previous = -1.0f;
-			f32	 speed	  = 1.0f;
-			bool wrapped  = false;
-			bool triggers = false;
-			bool sound	  = false;
-			bool preview  = false;
-			bool seek	  = false;
+			f32	 time			 = 0.0f;
+			f32	 previous		 = -1.0f;
+			f32	 speed			 = 1.0f;
+			i16	 camera_priority = 0;
+			bool wrapped		 = false;
+			bool triggers		 = false;
+			bool sound			 = false;
+			bool preview		 = false;
+			bool seek			 = false;
 		};
 
 		static void on_resource_reload(resource_manager_t& resource_manager, sid_t resource_id, resource_type_e resource_type, void* user_data);
@@ -229,13 +238,13 @@ namespace sfg
 		void					 stop_runtime_audio(component_system_sequence_player_t& runtime);
 		void					 apply_track_triggers(const resolved_track_t& resolved, const sequence_key_t* keys, u32 key_count, f32 prev_time, f32 curr_time);
 		void					 dispatch_events(entity_id_t player_entity, const sequence_event_t* events, u32 event_count, f32 prev_time, f32 curr_time);
-		void					 refresh_camera_override();
 		entity_id_t				 resolve_slot_entity(entity_id_t player_entity, const component_sequence_player_t& player, const sequence_slot_t& slot) const;
 
 	private:
 		chunk_allocator_t						   _aux						 = {};
 		hash_map_t<entity_id_t, captured_value_t*> _snapshot_owners			 = {};
 		component_system_sequence_player_t		   _preview					 = {};
+		camera_override_t						   _preview_camera			 = {};
 		entity_id_t								   _preview_entity			 = NULL_ENTITY_ID;
 		world_t*								   _world					 = nullptr;
 		resource_reload_listener_handle_t		   _resource_reload_listener = {};

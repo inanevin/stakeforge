@@ -292,46 +292,12 @@ namespace sfg
 				out_handles[count++] = desc;
 		};
 
-		const component_decal_renderer_t* decal = world.get_component_table<component_decal_renderer_t>().find_as_const<component_decal_renderer_t>(entity);
-
-		if (decal != nullptr)
-		{
-			for (u8 axis = 0; axis < 3; ++axis)
-			{
-				const vec3f_t axis_dir	  = get_quat_axis(transform.abs_rot, axis);
-				const f32	  scale_comp  = math::max(get_vec3_component(abs_scale, axis), EDITOR_COMPONENT_HANDLE_MIN_SCALE);
-				const f32	  half_extent = math::max(get_vec3_component(decal->half_extents, axis), EDITOR_COMPONENT_HANDLE_MIN_EXTENT);
-
-				for (i8 sign = -1; sign <= 1; sign += 2)
-				{
-					const vec3f_t dir = axis_dir * static_cast<f32>(sign);
-
-					push({
-						.position		= transform.abs_pos + dir * (half_extent * scale_comp),
-						.drag_axis		= dir,
-						.ref_origin		= transform.abs_pos,
-						.component_type = type_id_t<component_decal_renderer_t>::value,
-						.id				= make_handle_id(static_cast<u8>(handle_kind_e::decal_half_extent), axis, sign),
-						.value_scale	= scale_comp,
-						.current_value	= half_extent,
-						.axis_index		= axis,
-						.sign			= sign,
-						.kind			= handle_kind_e::decal_half_extent,
-						.supports_alt	= true,
-					});
-				}
-			}
-		}
-
-		const component_reflection_probe_t* probe = world.get_component_table(type_id_t<component_reflection_probe_t>::value).find_as_const<component_reflection_probe_t>(entity);
-
-		if (probe != nullptr && !probe->is_global)
-		{
+		const auto emit_box_handles = [&](sid_t component_type, handle_kind_e kind, const vec3f_t& extents) {
 			for (u8 axis = 0; axis < 3; ++axis)
 			{
 				const vec3f_t axis_dir	 = get_quat_axis(transform.abs_rot, axis);
 				const f32	  scale_comp = math::max(get_vec3_component(abs_scale, axis), EDITOR_COMPONENT_HANDLE_MIN_SCALE);
-				const f32	  extent	 = math::max(get_vec3_component(probe->extents, axis), EDITOR_COMPONENT_HANDLE_MIN_EXTENT);
+				const f32	  extent	 = math::max(get_vec3_component(extents, axis), EDITOR_COMPONENT_HANDLE_MIN_EXTENT);
 
 				for (i8 sign = -1; sign <= 1; sign += 2)
 				{
@@ -341,18 +307,33 @@ namespace sfg
 						.position		= transform.abs_pos + dir * (extent * scale_comp),
 						.drag_axis		= dir,
 						.ref_origin		= transform.abs_pos,
-						.component_type = type_id_t<component_reflection_probe_t>::value,
-						.id				= make_handle_id(static_cast<u8>(handle_kind_e::reflection_probe_extent), axis, sign),
+						.component_type = component_type,
+						.id				= make_handle_id(static_cast<u8>(kind), axis, sign),
 						.value_scale	= scale_comp,
 						.current_value	= extent,
 						.axis_index		= axis,
 						.sign			= sign,
-						.kind			= handle_kind_e::reflection_probe_extent,
+						.kind			= kind,
 						.supports_alt	= true,
 					});
 				}
 			}
-		}
+		};
+
+		const component_decal_renderer_t* decal = world.get_component_table<component_decal_renderer_t>().find_as_const<component_decal_renderer_t>(entity);
+
+		if (decal != nullptr)
+			emit_box_handles(type_id_t<component_decal_renderer_t>::value, handle_kind_e::decal_half_extent, decal->half_extents);
+
+		const component_reflection_probe_t* probe = world.get_component_table<component_reflection_probe_t>().find_as_const<component_reflection_probe_t>(entity);
+
+		if (probe != nullptr && !probe->is_global)
+			emit_box_handles(type_id_t<component_reflection_probe_t>::value, handle_kind_e::reflection_probe_extent, probe->extents);
+
+		const component_post_process_t* volume = world.get_component_table<component_post_process_t>().find_as_const<component_post_process_t>(entity);
+
+		if (volume != nullptr && !volume->is_global)
+			emit_box_handles(type_id_t<component_post_process_t>::value, handle_kind_e::post_process_extent, volume->extents);
 
 		auto emit_physics_shape_handles = [&](sid_t				   comp_type,
 											  physics_shape_type_e shape,
@@ -768,34 +749,9 @@ namespace sfg
 		{
 			switch (emitter->shape)
 			{
-			case particle_spawn_shape_e::box: {
-				for (u8 axis = 0; axis < 3; ++axis)
-				{
-					const vec3f_t axis_dir	 = get_quat_axis(transform.abs_rot, axis);
-					const f32	  scale_comp = math::max(get_vec3_component(abs_scale, axis), EDITOR_COMPONENT_HANDLE_MIN_SCALE);
-					const f32	  val		 = math::max(get_vec3_component(emitter->box_half_extents, axis), EDITOR_COMPONENT_HANDLE_MIN_EXTENT);
-
-					for (i8 sign = -1; sign <= 1; sign += 2)
-					{
-						const vec3f_t dir = axis_dir * static_cast<f32>(sign);
-
-						push({
-							.position		= transform.abs_pos + dir * (val * scale_comp),
-							.drag_axis		= dir,
-							.ref_origin		= transform.abs_pos,
-							.component_type = type_id_t<component_particle_emitter_t>::value,
-							.id				= make_handle_id(static_cast<u8>(handle_kind_e::particle_box_extent), axis, sign),
-							.value_scale	= scale_comp,
-							.current_value	= val,
-							.axis_index		= axis,
-							.sign			= sign,
-							.kind			= handle_kind_e::particle_box_extent,
-							.supports_alt	= true,
-						});
-					}
-				}
+			case particle_spawn_shape_e::box:
+				emit_box_handles(type_id_t<component_particle_emitter_t>::value, handle_kind_e::particle_box_extent, emitter->box_half_extents);
 				break;
-			}
 			case particle_spawn_shape_e::sphere: {
 				const f32 val			= math::max(emitter->shape_radius, EDITOR_COMPONENT_HANDLE_MIN_EXTENT);
 				const f32 scaled_radius = val * max_scale;
@@ -1214,7 +1170,9 @@ namespace sfg
 			return false;
 		}
 
-		const bool needs_transform_backup = handle.kind == handle_kind_e::decal_half_extent || handle.kind == handle_kind_e::reflection_probe_extent || handle.kind == handle_kind_e::particle_box_extent || handle.kind == handle_kind_e::blockout_face_pull;
+		const bool volume_extent		  = handle.kind == handle_kind_e::reflection_probe_extent || handle.kind == handle_kind_e::post_process_extent;
+		const bool box_extent			  = handle.kind == handle_kind_e::decal_half_extent || handle.kind == handle_kind_e::particle_box_extent;
+		const bool needs_transform_backup = volume_extent || box_extent || handle.kind == handle_kind_e::blockout_face_pull;
 		ostream_t  initial_xform_stream	  = {};
 
 		if (needs_transform_backup)
@@ -1448,80 +1406,43 @@ namespace sfg
 			}
 		};
 
+		const auto resize_box = [&](vec3f_t& extents, const char* label_prefix) {
+			const f32 scale = math::max(_active_handle.value_scale, EDITOR_COMPONENT_HANDLE_MIN_SCALE);
+			const f32 delta = (alt_pressed ? world_delta * 0.5f : world_delta) / scale;
+			f32		  val	= math::max(_initial_value + delta, EDITOR_COMPONENT_HANDLE_MIN_EXTENT);
+
+			if (snap_linear > MATH_EPS)
+				val = math::max(snap_scalar(val, snap_linear), EDITOR_COMPONENT_HANDLE_MIN_EXTENT);
+
+			set_vec3_component(extents, axis_idx, val);
+
+			if (alt_pressed)
+				apply_entity_face_shift(val - _initial_value);
+			else
+				reset_entity_face_shift();
+
+			char  label[32] = {};
+			char* cur		= label;
+			char* end		= label + sizeof(label);
+			char_util::append(cur, end, label_prefix);
+			char_util::append(cur, end, axis_names[axis_idx]);
+			format_scalar_readout(_active_readout, sizeof(_active_readout), label, val);
+		};
+
 		switch (_active_handle.kind)
 		{
-		case handle_kind_e::decal_half_extent: {
-			component_decal_renderer_t& decal = comp_table->get_as<component_decal_renderer_t>(_active_entity);
-			const f32					scale = math::max(_active_handle.value_scale, EDITOR_COMPONENT_HANDLE_MIN_SCALE);
-			const f32					delta = (alt_pressed ? world_delta * 0.5f : world_delta) / scale;
-			f32							val	  = math::max(_initial_value + delta, EDITOR_COMPONENT_HANDLE_MIN_EXTENT);
-
-			if (snap_linear > MATH_EPS)
-				val = math::max(snap_scalar(val, snap_linear), EDITOR_COMPONENT_HANDLE_MIN_EXTENT);
-
-			set_vec3_component(decal.half_extents, axis_idx, val);
-
-			if (alt_pressed)
-				apply_entity_face_shift(val - _initial_value);
-			else
-				reset_entity_face_shift();
-
-			char  label[32] = {};
-			char* cur		= label;
-			char* end		= label + sizeof(label);
-			char_util::append(cur, end, "Half Extent ");
-			char_util::append(cur, end, axis_names[axis_idx]);
-			format_scalar_readout(_active_readout, sizeof(_active_readout), label, val);
+		case handle_kind_e::decal_half_extent:
+			resize_box(comp_table->get_as<component_decal_renderer_t>(_active_entity).half_extents, "Half Extent ");
 			break;
-		}
-		case handle_kind_e::reflection_probe_extent: {
-			component_reflection_probe_t& probe = comp_table->get_as<component_reflection_probe_t>(_active_entity);
-			const f32					  scale = math::max(_active_handle.value_scale, EDITOR_COMPONENT_HANDLE_MIN_SCALE);
-			const f32					  delta = (alt_pressed ? world_delta * 0.5f : world_delta) / scale;
-			f32							  val	= math::max(_initial_value + delta, EDITOR_COMPONENT_HANDLE_MIN_EXTENT);
-
-			if (snap_linear > MATH_EPS)
-				val = math::max(snap_scalar(val, snap_linear), EDITOR_COMPONENT_HANDLE_MIN_EXTENT);
-
-			set_vec3_component(probe.extents, axis_idx, val);
-
-			if (alt_pressed)
-				apply_entity_face_shift(val - _initial_value);
-			else
-				reset_entity_face_shift();
-
-			char  label[32] = {};
-			char* cur		= label;
-			char* end		= label + sizeof(label);
-			char_util::append(cur, end, "Probe Extent ");
-			char_util::append(cur, end, axis_names[axis_idx]);
-			format_scalar_readout(_active_readout, sizeof(_active_readout), label, val);
+		case handle_kind_e::reflection_probe_extent:
+			resize_box(comp_table->get_as<component_reflection_probe_t>(_active_entity).extents, "Probe Extent ");
 			break;
-		}
-		case handle_kind_e::particle_box_extent: {
-			component_particle_emitter_t& emitter = comp_table->get_as<component_particle_emitter_t>(_active_entity);
-			const f32					  scale	  = math::max(_active_handle.value_scale, EDITOR_COMPONENT_HANDLE_MIN_SCALE);
-			const f32					  delta	  = (alt_pressed ? world_delta * 0.5f : world_delta) / scale;
-			f32							  val	  = math::max(_initial_value + delta, EDITOR_COMPONENT_HANDLE_MIN_EXTENT);
-
-			if (snap_linear > MATH_EPS)
-				val = math::max(snap_scalar(val, snap_linear), EDITOR_COMPONENT_HANDLE_MIN_EXTENT);
-
-			set_vec3_component(emitter.box_half_extents, axis_idx, val);
-
-			if (alt_pressed)
-				apply_entity_face_shift(val - _initial_value);
-			else
-				reset_entity_face_shift();
-
-			char  label[32] = {};
-			char* cur		= label;
-			char* end		= label + sizeof(label);
-			char_util::append(cur, end, "Spawn Box ");
-			char_util::append(cur, end, axis_names[axis_idx]);
-			format_scalar_readout(_active_readout, sizeof(_active_readout), label, val);
+		case handle_kind_e::post_process_extent:
+			resize_box(comp_table->get_as<component_post_process_t>(_active_entity).extents, "Volume Extent ");
 			break;
-		}
+		case handle_kind_e::particle_box_extent:
+			resize_box(comp_table->get_as<component_particle_emitter_t>(_active_entity).box_half_extents, "Spawn Box ");
+			break;
 		case handle_kind_e::physical_box_extent:
 		case handle_kind_e::compound_box_extent: {
 			const bool is_phys = _active_handle.kind == handle_kind_e::physical_box_extent;

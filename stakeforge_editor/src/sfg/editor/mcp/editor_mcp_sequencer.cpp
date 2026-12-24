@@ -783,6 +783,7 @@ namespace sfg
 					{"play_on_start", player.play_on_start},
 					{"loop", player.loop},
 					{"restore_on_stop", player.restore_on_stop},
+					{"camera_priority", player.camera_priority},
 					{"speed", player.speed},
 					{"bindings", bindings_json},
 				});

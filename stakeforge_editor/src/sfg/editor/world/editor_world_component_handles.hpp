@@ -85,6 +85,7 @@ namespace sfg
 			invalid,
 			decal_half_extent,
 			reflection_probe_extent,
+			post_process_extent,
 			physical_box_extent,
 			physical_sphere_radius,
 			physical_capsule_radius,

@@ -296,7 +296,7 @@ namespace sfg
 
 		_camera->init(_world);
 		_edit_context.set_editor_camera_entity(_camera->get_entity());
-		_world.get_camera_state().viewport = _camera->get_entity();
+		_world.get_component_table<component_camera_t>().get_as<component_camera_t>(_camera->get_entity()).automatic = false;
 		update_camera_control();
 	}
 
@@ -504,6 +504,15 @@ namespace sfg
 
 	void editor_world_t::build_camera_view(world_renderer_view_t& out_view) const
 	{
+		camera_override_t		request = {};
+		world_renderer_camera_t pilot	= {};
+
+		if (_sequence_controller.get_pilot_camera(request) && _world.get_camera_controller().resolve_view(request, pilot))
+		{
+			_world_renderer->build_render_view(pilot, _render_resolution, 1.0f, out_view);
+			return;
+		}
+
 		const entity_id_t		camera_entity = _camera->get_entity();
 		world_renderer_camera_t camera_view	  = {};
 		vec3f_t					scale		  = vec3f_t::one;
@@ -1269,12 +1278,27 @@ namespace sfg
 		update_screen_camera();
 	}
 
+	bool editor_world_t::resolve_camera_view(world_renderer_camera_t& camera)
+	{
+		if (!is_editor_control_enabled())
+			return _world.refresh_main_camera(camera);
+
+		camera_override_t request = {};
+
+		if (_sequence_controller.get_pilot_camera(request) && _world.refresh_main_camera(camera, &request))
+			return true;
+
+		request = {.to = _camera->get_entity(), .mode = camera_override_mode_e::cut};
+
+		return _world.refresh_main_camera(camera, &request);
+	}
+
 	void editor_world_t::update_screen_camera()
 	{
 		world_renderer_camera_t camera = {};
 		world_screen_t&			screen = _world.get_screen();
 
-		if (!_world.refresh_main_camera(camera))
+		if (!resolve_camera_view(camera))
 		{
 			screen.clear_camera();
 			return;
@@ -1288,15 +1312,15 @@ namespace sfg
 
 	void editor_world_t::produce_snapshot(const world_renderer_snapshot_timing_t& timing)
 	{
-		const u8 snapshot_slot = _world_renderer->produce_snapshot(_world, engine_runtime_t::get().get_project_settings(), timing);
-
-		const entity_id_t camera_entity = world_util_t::get_active_camera(_world);
+		world_renderer_camera_t camera = {};
+		resolve_camera_view(camera);
+		const u8 snapshot_slot = _world_renderer->produce_snapshot(_world, engine_runtime_t::get().get_project_settings(), timing, camera);
 
 		editor_world_snapshot_data_t&	data			= _snapshot_slots[snapshot_slot];
 		const span_t<const entity_id_t> selected		= is_editor_control_enabled() ? _edit_context.get_selected_entities() : span_t<const entity_id_t>{};
 		const ecs_component_table_t&	hierarchy_table = _world.get_component_table(type_id_t<component_hierarchy_t>::value);
 
-		_view_rotation = camera_entity == NULL_ENTITY_ID ? quat_t::identity : _world.get_component_table<component_system_transform_t>().get_as_const<component_system_transform_t>(camera_entity).abs_rot;
+		_view_rotation = camera.rot;
 
 		for (const editor_world_icon_t& icon : data.icons)
 			render_resources_t::get().release_texture(icon.texture);

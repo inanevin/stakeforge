@@ -152,7 +152,6 @@ namespace sfg
 				break;
 			case editor_entity_preset_e::camera:
 				world.get_component_table<component_camera_t>().add_or_get_as<component_camera_t>(entity);
-				world.get_component_table<component_post_process_t>().add_or_get_as<component_post_process_t>(entity);
 				break;
 			case editor_entity_preset_e::directional_light:
 			case editor_entity_preset_e::point_light:

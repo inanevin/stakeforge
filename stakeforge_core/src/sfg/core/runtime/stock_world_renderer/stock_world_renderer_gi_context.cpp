@@ -331,10 +331,10 @@ namespace sfg
 
 		_settings = snapshot.environment.gi;
 
-		if (_camera_id != snapshot.post_process.camera_id)
+		if (_camera_id != snapshot.main_view.entity)
 			_history_valid = false;
 
-		_camera_id = snapshot.post_process.camera_id;
+		_camera_id = snapshot.main_view.entity;
 	}
 
 	void stock_world_renderer_gi_context_t::begin_compute(u8 frame_index)

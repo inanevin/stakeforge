@@ -66,7 +66,7 @@ namespace sfg
 		void collect_timings(u8 frame_index) override;
 
 		/// <summary>Captures a complete scene snapshot from <paramref name="world"/> into the producer slot.</summary>
-		u8 produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing) override;
+		u8 produce_snapshot(world_t& world, const project_settings_t& project_settings, const world_renderer_snapshot_timing_t& timing, const world_renderer_camera_t& camera) override;
 
 		/// <summary>Publishes the latest producer snapshot to the lock-free render-thread mailbox.</summary>
 		void publish_snapshot() override;

@@ -47,7 +47,6 @@ namespace sfg
 		component_camera_t& camera = world.get_component_table(type_id_t<component_camera_t>::value).add_or_get_as<component_camera_t>(_camera_entity);
 		camera.near_plane		   = 0.01f;
 
-		world.get_component_table(type_id_t<component_post_process_t>::value).add_or_get_as<component_post_process_t>(_camera_entity);
 		world.get_component_table(type_id_t<component_no_serialize_t>::value).add(_camera_entity);
 
 		apply_transform(world);

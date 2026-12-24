@@ -378,12 +378,16 @@ namespace sfg
 		/// <summary>Returns the target GUID or NULL_ENTITY_GUID for an unbound slot.</summary>
 		SFG_API entity_guid_t get_binding(sid_t slot) const;
 
-		inplace_vector_t<sequence_slot_binding_t, SFG_SEQUENCE_PLAYER_MAX_BINDINGS> bindings		= {};
-		resource_handle_t															sequence		= NULL_RESOURCE_HANDLE;
-		f32																			speed			= 1.0f;
-		bool																		play_on_start	= false;
-		bool																		loop			= false;
-		bool																		restore_on_stop = false;
+		inplace_vector_t<sequence_slot_binding_t, SFG_SEQUENCE_PLAYER_MAX_BINDINGS> bindings = {};
+		resource_handle_t															sequence = NULL_RESOURCE_HANDLE;
+		f32																			speed	 = 1.0f;
+
+		/// <summary>Higher values take precedence over other registered camera requests.</summary>
+		i16 camera_priority = 0;
+
+		bool play_on_start	 = false;
+		bool loop			 = false;
+		bool restore_on_stop = false;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_sequence_player_t);
@@ -419,7 +423,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_audio_listener_t);
 
-	/// <summary>Perspective camera component; the highest-<see cref="priority"/> enabled camera is selected as the world's main camera.</summary>
+	/// <summary>Perspective camera. The highest priority number wins automatic camera selection.</summary>
 	struct component_camera_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_camera";
@@ -428,6 +432,9 @@ namespace sfg
 		f32 near_plane	= 0.1f;
 		f32 far_plane	= 1000.0f;
 		i8	priority	= 0;
+
+		/// <summary>Set to false for cameras used only through explicit cuts or blends.</summary>
+		bool automatic = true;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_camera_t);
@@ -508,12 +515,15 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(post_process_smaa_t);
 
-	/// <summary>World post-processing stack settings (SSAO, SMAA, bloom, exposure/auto-exposure, tonemapping, color grading, and 3D LUT).</summary>
+	/// <summary>Post-processing volume. The first enabled global volume wins, otherwise the first box containing the view position applies without blending.</summary>
 	struct component_post_process_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_post_process";
 
 		resource_handle_t lut_texture = NULL_RESOURCE_HANDLE;
+
+		/// <summary>Local box half-size along each axis. Ignored for global volumes.</summary>
+		vec3f_t extents = {5.0f, 5.0f, 5.0f};
 
 		post_process_ssao_t			 ssao				  = {};
 		post_process_smaa_t			 smaa				  = {};
@@ -528,6 +538,7 @@ namespace sfg
 		f32							 reinhard_white_point = 6.0f;
 		exposure_mode_e				 exposure_mode		  = exposure_mode_e::fixed;
 		tonemap_mode_e				 tonemap_mode		  = tonemap_mode_e::reinhard;
+		bool						 is_global			  = true;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_post_process_t);

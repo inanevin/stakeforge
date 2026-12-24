@@ -351,7 +351,7 @@ namespace sfg
 		}
 
 		_cursor_time = math::clamp(_cursor_time, 0.0f, math::max(0.0f, _sequence.duration));
-		world.get_sequence_controller().preview(_active_player_entity, _preview_resource, _cursor_time, _is_playing, _pilot_camera, seek);
+		world.get_sequence_controller().preview(_active_player_entity, _preview_resource, _cursor_time, _is_playing, seek);
 	}
 
 	void editor_world_sequence_controller_t::tick(f32 dt)
@@ -480,6 +480,31 @@ namespace sfg
 		_pilot_camera = enabled;
 		++_visual_revision;
 		apply_preview_state(false);
+	}
+
+	bool editor_world_sequence_controller_t::get_pilot_camera(camera_override_t& out_camera) const
+	{
+		if (!_pilot_camera || _suspended || _preview_resource == NULL_RESOURCE_HANDLE)
+			return false;
+
+		const world_t& world = *get_world();
+		out_camera			 = world.get_sequence_controller().get_preview_camera();
+
+		if (!_sequence.camera_cuts.empty())
+			return true;
+
+		const ecs_component_table_t& cameras = world.get_component_table<component_camera_t>();
+
+		for (entity_id_t target : world.get_sequence_controller().get_preview_slots())
+		{
+			if (target != NULL_ENTITY_ID && cameras.has(target))
+			{
+				out_camera = {.to = target, .mode = camera_override_mode_e::cut};
+				break;
+			}
+		}
+
+		return true;
 	}
 
 	void editor_world_sequence_controller_t::begin_edit()

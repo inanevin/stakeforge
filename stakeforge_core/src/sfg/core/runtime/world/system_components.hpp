@@ -34,7 +34,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/animation/common_animation.hpp"
 #include "core/runtime/render/render_resource_handle.hpp"
 #include "core/runtime/world/ecs_defs.hpp"
-#include "core/runtime/world/world_util.hpp"
+#include "core/runtime/world/world_camera_types.hpp"
 #include "world_canvas_types.hpp"
 #include "core/runtime/resources/common_resources.hpp"
 
@@ -253,18 +253,18 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_sequence_player";
 
-		resource_handle_t sequence			= NULL_RESOURCE_HANDLE;
-		chunk_handle32_t  bindings			= {};
-		chunk_handle32_t  snapshot			= {};
-		camera_override_t camera			= {};
-		f32				  current_time		= 0.0f;
-		f32				  previous_time		= -1.0f;
-		u32				  table_revision	= 0;
-		u32				  snapshot_count	= 0;
-		bool			  playing			= false;
-		bool			  started			= false;
-		bool			  bindings_dirty	= true;
-		bool			  snapshot_captured = false;
+		resource_handle_t		 sequence		   = NULL_RESOURCE_HANDLE;
+		chunk_handle32_t		 bindings		   = {};
+		chunk_handle32_t		 snapshot		   = {};
+		camera_override_handle_t camera_override   = {};
+		f32						 current_time	   = 0.0f;
+		f32						 previous_time	   = -1.0f;
+		u32						 table_revision	   = 0;
+		u32						 snapshot_count	   = 0;
+		bool					 playing		   = false;
+		bool					 started		   = false;
+		bool					 bindings_dirty	   = true;
+		bool					 snapshot_captured = false;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_system_sequence_player_t);

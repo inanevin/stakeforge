@@ -31,7 +31,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
-#include <sfg/core/runtime/world/world_util.hpp>
 
 namespace sfg
 {
@@ -154,7 +153,7 @@ namespace sfg
 				return;
 
 		const world_t&	  world			= editor_world_controller_t::get().get_editor_world(_world)->get_world();
-		const entity_id_t camera_entity = world_util_t::get_active_camera(world);
+		const entity_id_t camera_entity = world.get_main_camera_entity();
 
 		if (camera_entity == NULL_ENTITY_ID)
 		{

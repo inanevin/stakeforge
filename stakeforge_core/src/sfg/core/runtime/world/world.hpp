@@ -41,6 +41,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/world/world_particle_simulation.hpp"
 #include "core/runtime/world/world_screen.hpp"
 #include "core/runtime/world/world_util.hpp"
+#include "core/runtime/world/world_camera_controller.hpp"
 #include "core/runtime/world/world_sequence_controller.hpp"
 #include "core/runtime/physics/physics_world.hpp"
 
@@ -149,8 +150,8 @@ namespace sfg
 		/// <summary>[Engine Internal] Advances fixed-step gameplay logic, audio, particles, destroyers, and UI canvases by <paramref name="dt"/> seconds.</summary>
 		void tick_logic(f32 dt);
 
-		/// <summary>[Engine Internal] Selects the highest-priority enabled camera, computes its view/projection into <paramref name="out_view"/>, and updates <see cref="world_screen_t"/>.</summary>
-		bool refresh_main_camera(world_renderer_camera_t& out_view);
+		/// <summary>[Engine Internal] Resolves a screen camera and suppresses interpolation across hard cuts.</summary>
+		bool refresh_main_camera(world_renderer_camera_t& out_view, const camera_override_t* request = nullptr);
 
 		/// <summary>[Engine Internal] Runs late fixed-step updates (plugin <c>tick_post</c>, skinning matrices, AABB/sprite/reflection-probe sync) by <paramref name="dt"/> seconds.</summary>
 		void tick_post(f32 dt);
@@ -549,18 +550,18 @@ namespace sfg
 			return _sequence_controller;
 		}
 
-		/// <summary>Camera layers evaluated when resolving the active view.</summary>
-		inline world_camera_state_t& get_camera_state()
+		/// <summary>Owns the camera overrides for this world.</summary>
+		inline world_camera_controller_t& get_camera_controller()
 		{
-			return _camera_state;
+			return _camera_controller;
 		}
 
-		inline const world_camera_state_t& get_camera_state() const
+		inline const world_camera_controller_t& get_camera_controller() const
 		{
-			return _camera_state;
+			return _camera_controller;
 		}
 
-		/// <summary>Returns the entity ID of the currently active main camera, or <c>NULL_ENTITY_ID</c> if none.</summary>
+		/// <summary>Returns the primary entity of the last resolved screen view. Use the camera controller for a live gameplay query.</summary>
 		inline entity_id_t get_main_camera_entity() const
 		{
 			return _main_camera_entity;
@@ -660,7 +661,7 @@ namespace sfg
 		world_canvas_controller_t		_canvas_controller			  = {};
 		world_particle_simulation_t		_particle_simulation		  = {};
 		u32								_component_table_revision	  = 0;
-		world_camera_state_t			_camera_state				  = {};
+		world_camera_controller_t		_camera_controller			  = {};
 		world_sequence_controller_t		_sequence_controller		  = {};
 		engine_components_t				_engine_components			  = {};
 		system_components_t				_system_components			  = {};
@@ -679,6 +680,7 @@ namespace sfg
 		environment_debug_view_e		_debug_view					  = environment_debug_view_e::none;
 		bool							_wireframe					  = false;
 		bool							_is_playing					  = false;
+		bool							_camera_cut					  = false;
 	};
 
 }

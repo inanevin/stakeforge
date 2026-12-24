@@ -113,7 +113,6 @@ namespace sfg
 
 		systems.clear();
 		SFG_ASSERT(_snapshot_owners.empty());
-		_world->get_camera_state().gameplay = {};
 	}
 
 	void world_sequence_controller_t::begin_play()
@@ -170,12 +169,12 @@ namespace sfg
 		if (_preview_entity == entity)
 			end_preview();
 
+		if (_preview_camera.from == entity || _preview_camera.to == entity)
+			_preview_camera = {};
+
 		_snapshot_owners.erase(entity);
 
 		const auto detach = [&](component_system_sequence_player_t& runtime) {
-			if (runtime.camera.to_camera == entity || runtime.camera.from_camera == entity)
-				runtime.camera = {};
-
 			if (!runtime.bindings)
 				return;
 
@@ -212,7 +211,6 @@ namespace sfg
 			detach(row.get_mutable<component_system_sequence_player_t>(0));
 
 		detach(_preview);
-		refresh_camera_override();
 	}
 
 	void world_sequence_controller_t::invalidate_bindings(entity_id_t entity)
@@ -240,6 +238,9 @@ namespace sfg
 			release_tracks(sys);
 			sys.sequence = player.sequence;
 			resolve_bindings(entity, sys, player, sequence);
+
+			if (sequence.camera_cut_count != 0)
+				sys.camera_override = _world->get_camera_controller().create_override();
 		}
 
 		if (player.restore_on_stop && !sys.snapshot_captured)
@@ -288,8 +289,28 @@ namespace sfg
 				continue;
 			}
 
-			if (!sys.playing && (!sys.bindings || (!sys.bindings_dirty && sys.sequence == player->sequence && sys.table_revision == _world->get_component_table_revision())))
+			if (!sys.playing && !sys.bindings)
 				continue;
+
+			const bool paused = !sys.playing && !sys.bindings_dirty && sys.sequence == player->sequence && sys.table_revision == _world->get_component_table_revision();
+
+			if (paused)
+			{
+				if (sys.camera_override.is_null())
+					continue;
+
+				world_camera_controller_t& cameras = _world->get_camera_controller();
+				camera_override_t		   camera  = cameras.get_override(sys.camera_override);
+
+				if (camera.priority != player->camera_priority || camera.prev_alpha != camera.alpha)
+				{
+					camera.priority	  = player->camera_priority;
+					camera.prev_alpha = camera.alpha;
+					cameras.set_override(sys.camera_override, camera);
+				}
+
+				continue;
+			}
 
 			const sequence_runtime_t* sequence = resource_manager_t::get().find_runtime<sequence_runtime_t>(player->sequence);
 
@@ -309,12 +330,13 @@ namespace sfg
 			const f32  time		= wrapped ? math::fmodf(next, duration) : math::min(next, duration);
 
 			const evaluation_t sample{
-				.time	  = time,
-				.previous = sys.previous_time,
-				.speed	  = speed,
-				.wrapped  = wrapped,
-				.triggers = sys.playing,
-				.sound	  = sys.playing,
+				.time			 = time,
+				.previous		 = sys.previous_time,
+				.speed			 = speed,
+				.camera_priority = player->camera_priority,
+				.wrapped		 = wrapped,
+				.triggers		 = sys.playing,
+				.sound			 = sys.playing,
 			};
 
 			pending.push_back({.sequence = sequence, .sys = &sys, .entity = row.id, .bindings = _aux.get<bindings_t>(sys.bindings), .sample = sample, .finished = finished});
@@ -349,8 +371,6 @@ namespace sfg
 
 		for (entity_id_t entity : removed)
 			systems.remove(entity);
-
-		refresh_camera_override();
 
 		// callbacks can destroy players or start new ones
 		for (const pending_t& step : pending)
@@ -438,8 +458,6 @@ namespace sfg
 
 		release_tracks(*sys);
 		systems.remove(entity);
-
-		refresh_camera_override();
 	}
 
 	void world_sequence_controller_t::skip_to_end(entity_id_t entity, bool fire_remaining_events)
@@ -462,10 +480,9 @@ namespace sfg
 		prepare(entity, sys, *player, *sequence);
 		const f32 prev_time = sys.previous_time;
 		const f32 end_time	= sequence->duration;
-		evaluate_immediate(sys, *sequence, {.time = end_time, .seek = true});
+		evaluate_immediate(sys, *sequence, {.time = end_time, .camera_priority = player->camera_priority, .seek = true});
 		release_tracks(sys);
 		sys = {.current_time = end_time, .previous_time = end_time};
-		refresh_camera_override();
 
 		if (fire_remaining_events && sequence->event_count > 0 && prev_time < end_time)
 			dispatch_events(entity, sequence->events, sequence->event_count, prev_time, end_time);
@@ -554,8 +571,7 @@ namespace sfg
 		component_system_sequence_player_t& sys			 = system_table.add_or_get_as<component_system_sequence_player_t>(entity);
 		prepare(entity, sys, *player, *sequence);
 		const f32 clamped = math::clamp(time, 0.0f, sequence->duration);
-		evaluate_immediate(sys, *sequence, {.time = clamped, .speed = player->speed, .sound = sys.playing, .seek = true});
-		refresh_camera_override();
+		evaluate_immediate(sys, *sequence, {.time = clamped, .speed = player->speed, .camera_priority = player->camera_priority, .sound = sys.playing, .seek = true});
 	}
 
 	bool world_sequence_controller_t::preview_dirty() const
@@ -570,7 +586,7 @@ namespace sfg
 		return pending != NULL_ENTITY_ID && _world->get_component_table<component_system_skinned_mesh_renderer_t>().has(pending);
 	}
 
-	void world_sequence_controller_t::preview(entity_id_t entity, resource_handle_t handle, f32 time, bool playing, bool pilot, bool seek)
+	void world_sequence_controller_t::preview(entity_id_t entity, resource_handle_t handle, f32 time, bool playing, bool seek)
 	{
 		const component_sequence_player_t* player	= _world->get_component_table<component_sequence_player_t>().find_as_const<component_sequence_player_t>(entity);
 		const sequence_runtime_t*		   sequence = resource_manager_t::get().find_runtime<sequence_runtime_t>(handle);
@@ -591,32 +607,24 @@ namespace sfg
 		}
 
 		evaluate_immediate(_preview, *sequence, {.time = time, .sound = playing, .preview = true, .seek = seek});
-		world_camera_state_t& cameras = _world->get_camera_state();
-		cameras.pilot				  = pilot;
-		cameras.preview				  = _preview.camera;
-
-		if (pilot && sequence->camera_cut_count == 0)
-		{
-			for (entity_id_t target : _aux.get<bindings_t>(_preview.bindings)->slots)
-			{
-				if (target != NULL_ENTITY_ID && _world->get_component_table<component_camera_t>().has(target))
-				{
-					cameras.preview.to_camera = target;
-					break;
-				}
-			}
-		}
-
 		_world->get_animation_processor().sync_slot_attachments();
+	}
+
+	span_t<const entity_id_t> world_sequence_controller_t::get_preview_slots() const
+	{
+		if (!_preview.bindings)
+			return {};
+
+		const span_t<entity_id_t>& slots = _aux.get<bindings_t>(_preview.bindings)->slots;
+		return {.data = slots.data, .size = slots.size};
 	}
 
 	void world_sequence_controller_t::end_preview()
 	{
 		release_tracks(_preview);
-		_preview_entity					   = NULL_ENTITY_ID;
-		_preview						   = {};
-		_world->get_camera_state().preview = {};
-		_world->get_camera_state().pilot   = false;
+		_preview_entity = NULL_ENTITY_ID;
+		_preview		= {};
+		_preview_camera = {};
 	}
 
 	bool world_sequence_controller_t::evaluate(component_system_sequence_player_t& runtime, const bindings_t& bindings, const sequence_runtime_t& sequence, const evaluation_t& sample)
@@ -648,18 +656,35 @@ namespace sfg
 			dirty |= apply_track_state(resolved, keys, track.key_count, sample.time);
 		}
 
+		if (sequence.camera_cut_count == 0)
+			return dirty;
+
+		world_camera_controller_t&		   cameras	  = _world->get_camera_controller();
+		const camera_override_t&		   previous	  = sample.preview ? _preview_camera : cameras.get_override(runtime.camera_override);
 		const sequence_camera_cut_sample_t cut		  = sequence.sample_camera_cut_blend(sample.time);
 		const entity_id_t				   from		  = cut.from_slot < bindings.slots.size ? bindings.slots[cut.from_slot] : NULL_ENTITY_ID;
 		const entity_id_t				   to		  = cut.to_slot < bindings.slots.size ? bindings.slots[cut.to_slot] : NULL_ENTITY_ID;
-		const bool						   continuous = !sample.seek && !sample.wrapped && runtime.camera.active && runtime.camera.from_camera == from && runtime.camera.to_camera == to;
+		const bool						   continuous = !sample.seek && !sample.wrapped && previous.mode == camera_override_mode_e::blend && previous.from == from && previous.to == to;
+		camera_override_mode_e			   mode		  = camera_override_mode_e::none;
 
-		runtime.camera = {
-			.from_camera = from,
-			.to_camera	 = to,
-			.alpha		 = cut.blend_alpha,
-			.prev_alpha	 = continuous ? runtime.camera.alpha : cut.blend_alpha,
-			.active		 = cut.is_blending,
+		if (cut.is_blending && (from != NULL_ENTITY_ID || to != NULL_ENTITY_ID))
+			mode = camera_override_mode_e::blend;
+		else if (to != NULL_ENTITY_ID)
+			mode = camera_override_mode_e::cut;
+
+		const camera_override_t camera{
+			.from		= from,
+			.to			= to,
+			.alpha		= cut.blend_alpha,
+			.prev_alpha = continuous ? previous.alpha : cut.blend_alpha,
+			.priority	= sample.camera_priority,
+			.mode		= mode,
 		};
+
+		if (sample.preview)
+			_preview_camera = camera;
+		else
+			cameras.set_override(runtime.camera_override, camera);
 
 		return dirty;
 	}
@@ -760,7 +785,12 @@ namespace sfg
 			runtime.snapshot = {};
 		}
 
-		runtime.camera		   = {};
+		if (!runtime.camera_override.is_null())
+		{
+			_world->get_camera_controller().destroy_override(runtime.camera_override);
+			runtime.camera_override = {};
+		}
+
 		runtime.bindings_dirty = true;
 	}
 
@@ -1506,22 +1536,6 @@ namespace sfg
 			if (!_world->is_alive(player_entity))
 				break;
 		}
-	}
-
-	void world_sequence_controller_t::refresh_camera_override()
-	{
-		camera_override_t				selected = {};
-		const ecs_component_table_ref_t refs[]	 = {_world->get_component_table<component_system_sequence_player_t>().ref()};
-
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
-		{
-			const camera_override_t& camera = row.get<component_system_sequence_player_t>(0).camera;
-
-			if (camera.active || camera.to_camera != NULL_ENTITY_ID)
-				selected = camera;
-		}
-
-		_world->get_camera_state().gameplay = selected;
 	}
 
 	entity_id_t world_sequence_controller_t::resolve_slot_entity(entity_id_t player_entity, const component_sequence_player_t& player, const sequence_slot_t& slot) const

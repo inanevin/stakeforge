@@ -437,7 +437,11 @@ namespace sfg
 		thumbnail_world.world->update();
 
 		editor_thumbnail_render_util_t::write_collision_mesh_debug_draw(thumbnail_world);
-		_world_renderer->produce_snapshot(*thumbnail_world.world, engine_runtime_t::get().get_project_settings(), {});
+
+		world_renderer_camera_t camera = {};
+		const camera_override_t request{.to = thumbnail_world.camera_entity, .mode = camera_override_mode_e::cut};
+		thumbnail_world.world->get_camera_controller().resolve_view(request, camera);
+		_world_renderer->produce_snapshot(*thumbnail_world.world, engine_runtime_t::get().get_project_settings(), {}, camera);
 		_world_renderer->publish_snapshot();
 		_world_renderer->acquire_snapshot();
 	}

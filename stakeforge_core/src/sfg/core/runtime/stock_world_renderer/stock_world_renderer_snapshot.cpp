@@ -41,7 +41,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/world/world.hpp"
 #include "core/runtime/world/world_debug_draw.hpp"
 #include "core/runtime/world/world_debug_draw_config.hpp"
-#include "core/runtime/world/world_util.hpp"
 #include "core/runtime/world_renderer/world_render_config.hpp"
 
 #include <algorithm>
@@ -353,7 +352,7 @@ namespace sfg
 		resources_retained = false;
 	}
 
-	void stock_world_renderer_snapshot_t::produce(world_t& world, stock_world_renderer_snapshot_t& snapshot, const project_settings_t& project_settings)
+	void stock_world_renderer_snapshot_t::produce(world_t& world, stock_world_renderer_snapshot_t& snapshot, const project_settings_t& project_settings, const world_renderer_camera_t& camera)
 	{
 		ZoneScoped;
 
@@ -422,68 +421,93 @@ namespace sfg
 			}
 		}
 
+		snapshot.main_view = camera;
+
+		const ecs_component_table_ref_t volume_tables[] = {
+			alive_table.ref(),
+			post_process_table.ref(),
+			!disabled_table.ref(),
+		};
+
+		const component_post_process_t* post_process = nullptr;
+		entity_id_t						volume_id	 = NULL_ENTITY_ID;
+
+		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = volume_tables, .size = std::size(volume_tables)}))
 		{
-			entity_id_t camera_entity		= NULL_ENTITY_ID;
-			entity_id_t post_process_entity = NULL_ENTITY_ID;
+			const component_post_process_t& volume = row.get<component_post_process_t>(1);
 
-			if (world_util_t::get_active_camera_view(world, snapshot.main_view, &camera_entity, nullptr, &post_process_entity))
+			if (!volume.is_global)
 			{
-				const component_post_process_t* post_process = post_process_entity == NULL_ENTITY_ID ? nullptr : post_process_table.find_as_const<component_post_process_t>(post_process_entity);
+				if (post_process != nullptr || camera.entity == NULL_ENTITY_ID)
+					continue;
 
-				if (post_process != nullptr)
-				{
-					snapshot.post_process = {
-						.camera_id	   = camera_entity,
-						.auto_exposure = post_process->auto_exposure,
-						.lpm		   = post_process->lpm,
-						.lut_strength  = post_process->lut_strength,
-						.ssao =
-							{
-								.radius_world			  = post_process->ssao.radius_world,
-								.bias					  = post_process->ssao.bias,
-								.intensity				  = post_process->ssao.intensity,
-								.power					  = post_process->ssao.power,
-								.random_rotation_strength = post_process->ssao.random_rotation_strength,
-								.blur_sharpness			  = post_process->ssao.blur_sharpness,
-								.small_scale			  = post_process->ssao.small_scale,
-								.large_scale			  = post_process->ssao.large_scale,
-								.direction_count		  = post_process->ssao.direction_count,
-								.step_count				  = post_process->ssao.step_count,
-								.enabled				  = post_process->ssao.enabled,
-							},
-						.smaa =
-							{
-								.threshold = post_process->smaa.threshold,
-								.enabled   = post_process->smaa.enabled,
-							},
-						.bloom =
-							{
-								.strength	   = post_process->bloom.strength,
-								.filter_radius = post_process->bloom.filter_radius,
-								.enabled	   = post_process->bloom.enabled,
-							},
-						.exposure_ev		  = post_process->exposure_ev,
-						.saturation			  = post_process->saturation,
-						.temperature		  = post_process->temperature,
-						.tint				  = post_process->tint,
-						.reinhard_white_point = post_process->reinhard_white_point,
-						.exposure_mode		  = post_process->exposure_mode,
-						.tonemap_mode		  = post_process->tonemap_mode,
-					};
+				const component_system_transform_t& transform = transform_table.get_as_const<component_system_transform_t>(row.id);
+				const vec3f_t						offset	  = vec3f_t::abs(transform.abs_rot.conjugate() * (camera.pos - transform.abs_pos));
+				const vec3f_t						extents	  = vec3f_t::abs(volume.extents * transform.abs_scale);
 
-					const resource_entry_t* lut_entry = rm.find_entry(post_process->lut_texture);
+				if (offset.x > extents.x || offset.y > extents.y || offset.z > extents.z)
+					continue;
+			}
 
-					if (lut_entry != nullptr && lut_entry->type == resource_type_e::texture)
+			post_process = &volume;
+			volume_id	 = row.id;
+
+			if (volume.is_global)
+				break;
+		}
+
+		if (post_process != nullptr)
+		{
+			snapshot.post_process = {
+				.volume_id	   = volume_id,
+				.auto_exposure = post_process->auto_exposure,
+				.lpm		   = post_process->lpm,
+				.lut_strength  = post_process->lut_strength,
+				.ssao =
 					{
-						const texture_runtime_t& lut		   = *rm_aux.get<texture_runtime_t>(lut_entry->runtime);
-						const u32				 edge		   = lut.header.size.y;
-						const bool				 valid_layout  = edge >= 2 && edge <= 128 && lut.header.size.x == edge * edge;
-						const bool				 valid_storage = !lut.header.is_linear && lut.header.mip_count == 1 && !lut.header.use_streaming && lut.header.compression != texture_compression_e::block;
+						.radius_world			  = post_process->ssao.radius_world,
+						.bias					  = post_process->ssao.bias,
+						.intensity				  = post_process->ssao.intensity,
+						.power					  = post_process->ssao.power,
+						.random_rotation_strength = post_process->ssao.random_rotation_strength,
+						.blur_sharpness			  = post_process->ssao.blur_sharpness,
+						.small_scale			  = post_process->ssao.small_scale,
+						.large_scale			  = post_process->ssao.large_scale,
+						.direction_count		  = post_process->ssao.direction_count,
+						.step_count				  = post_process->ssao.step_count,
+						.enabled				  = post_process->ssao.enabled,
+					},
+				.smaa =
+					{
+						.threshold = post_process->smaa.threshold,
+						.enabled   = post_process->smaa.enabled,
+					},
+				.bloom =
+					{
+						.strength	   = post_process->bloom.strength,
+						.filter_radius = post_process->bloom.filter_radius,
+						.enabled	   = post_process->bloom.enabled,
+					},
+				.exposure_ev		  = post_process->exposure_ev,
+				.saturation			  = post_process->saturation,
+				.temperature		  = post_process->temperature,
+				.tint				  = post_process->tint,
+				.reinhard_white_point = post_process->reinhard_white_point,
+				.exposure_mode		  = post_process->exposure_mode,
+				.tonemap_mode		  = post_process->tonemap_mode,
+			};
 
-						if (valid_layout && valid_storage && lut.residency == texture_residency_e::resident)
-							snapshot.post_process.lut_texture = rm_aux.get<texture_internals_t>(lut_entry->internals)->texture;
-					}
-				}
+			const resource_entry_t* lut_entry = rm.find_entry(post_process->lut_texture);
+
+			if (lut_entry != nullptr && lut_entry->type == resource_type_e::texture)
+			{
+				const texture_runtime_t& lut		   = *rm_aux.get<texture_runtime_t>(lut_entry->runtime);
+				const u32				 edge		   = lut.header.size.y;
+				const bool				 valid_layout  = edge >= 2 && edge <= 128 && lut.header.size.x == edge * edge;
+				const bool				 valid_storage = !lut.header.is_linear && lut.header.mip_count == 1 && !lut.header.use_streaming && lut.header.compression != texture_compression_e::block;
+
+				if (valid_layout && valid_storage && lut.residency == texture_residency_e::resident)
+					snapshot.post_process.lut_texture = rm_aux.get<texture_internals_t>(lut_entry->internals)->texture;
 			}
 		}
 
