@@ -29,6 +29,25 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	/// <summary>Camera cut or blend. A null endpoint selects the highest priority gameplay camera.</summary>
+	struct camera_override_t
+	{
+		entity_id_t from_camera = NULL_ENTITY_ID;
+		entity_id_t to_camera	= NULL_ENTITY_ID;
+		f32			alpha		= 1.0f;
+		f32			prev_alpha	= 1.0f;
+		bool		active		= false;
+	};
+
+	/// <summary>Camera layers in increasing order of precedence.</summary>
+	struct world_camera_state_t
+	{
+		camera_override_t gameplay = {};
+		entity_id_t		  viewport = NULL_ENTITY_ID;
+		camera_override_t preview  = {};
+		bool			  pilot	   = false;
+	};
+
 	class world_t;
 	struct world_renderer_camera_t;
 
@@ -60,8 +79,8 @@ namespace sfg
 		/// <summary>Returns the entity ID of the currently active camera in <paramref name="world"/>, or <see cref="NULL_ENTITY_ID"/> if none is active.</summary>
 		static entity_id_t get_active_camera(const world_t& world);
 
-		/// <summary>[Engine Internal] Computes the active camera view in <paramref name="world"/> (including any smooth sequence camera cut blend) and optionally outputs the primary camera entity for post-processing.</summary>
-		static bool get_active_camera_view(const world_t& world, world_renderer_camera_t& out_view, entity_id_t* out_camera_entity = nullptr);
+		/// <summary>[Engine Internal] Computes the active camera view in <paramref name="world"/> (including any active camera blend) and optionally returns the primary camera, blend state, and post-processing source.</summary>
+		static bool get_active_camera_view(const world_t& world, world_renderer_camera_t& out_view, entity_id_t* out_camera_entity = nullptr, bool* out_blending = nullptr, entity_id_t* out_post_process = nullptr);
 
 		/// <summary>[Engine Internal] Recomputes world-space <see cref="component_system_aabb_t"/> bounds for renderable entities.</summary>
 		static void sync_aabbs(world_t& world);

@@ -186,10 +186,9 @@ namespace sfg
 		{
 			editor_widget_reflection_t* owner									  = nullptr;
 			sid_t						field_path[SEQUENCE_MAX_FIELD_PATH_DEPTH] = {};
-			sid_t						resource_sub_type_id					  = NULL_SID;
+			const reflected_field_t*	descriptor								  = nullptr;
 			ui::widget_id_t				button									  = NULL_WIDGET;
 			ui::widget_id_t				icon									  = NULL_WIDGET;
-			sequence_value_type_e		value_type								  = sequence_value_type_e::f32;
 			u8							field_path_depth						  = 0;
 		};
 
@@ -200,7 +199,7 @@ namespace sfg
 		bool					  is_field_visible(const reflected_type_t& type, const reflected_field_t& field, span_t<void*> objects, u32 dependency_depth) const;
 		void					  refresh_dependency_visibility();
 		void					  refresh_keyframe_buttons();
-		editor_widget_callbacks_t prepare_keyable_field(const reflected_field_t& field, bool is_resource_ref, keyframe_field_t*& out_entry);
+		editor_widget_callbacks_t prepare_keyable_field(const reflected_field_t& field, keyframe_field_t*& out_entry);
 		void					  attach_keyframe_button(ui::widget_id_t row_right, keyframe_field_t* entry);
 		void					  create_fields(ui::widget_id_t parent, span_t<void*> objects, sid_t type_id, editor_world_handle_t world, bool track_rows, bool sub_item, f32 indentation, bool add_divider, u32 element_index = 0);
 		void create_checkbox(ui::widget_id_t parent, const reflected_field_t* const field, span_t<u8*> fields, bool track_row, bool sub_item, bool removable_item, f32 indentation, container_user_data_t* container_data = nullptr, u32 element_index = 0);

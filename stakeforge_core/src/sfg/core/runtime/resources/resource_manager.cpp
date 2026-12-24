@@ -188,8 +188,6 @@ namespace sfg
 
 		if (header.dependency_count != 0)
 		{
-			entry.dependencies = _memory.allocate<resource_dependency_t>(header.dependency_count);
-
 			ostream_t dependency_stream = {};
 
 			if (!_resource_file_system->read_resource(hash, sizeof(resource_header_t), payload_offset - sizeof(resource_header_t), dependency_stream))
@@ -200,23 +198,13 @@ namespace sfg
 				return resource_state_e::failed;
 			}
 
-			istream_t			   dependency_data(dependency_stream.get_raw(), dependency_stream.get_size());
-			resource_dependency_t* dependencies = _memory.get<resource_dependency_t>(entry.dependencies);
+			istream_t dependency_data(dependency_stream.get_raw(), dependency_stream.get_size());
 
-			for (u32 i = 0; i < header.dependency_count; ++i)
+			if (!load_dependencies(entry, dependency_data, header.dependency_count))
 			{
-				dependency_data >> dependencies[i];
-
-				if (load_resource(dependencies[i].handle, dependencies[i].type) == resource_state_e::failed)
-				{
-					SFG_ERR("failed loading dependency {0} for resource {1}", dependencies[i].handle, hash);
-					unload_dependencies(entry);
-					free_entry(entry);
-					_entries.erase(hash);
-					return resource_state_e::failed;
-				}
-
-				++entry.dependency_count;
+				free_entry(entry);
+				_entries.erase(hash);
+				return resource_state_e::failed;
 			}
 		}
 
@@ -275,7 +263,7 @@ namespace sfg
 		return state;
 	}
 
-	resource_state_e resource_manager_t::reload_resource_runtime(sid_t hash, istream_t& stream)
+	resource_state_e resource_manager_t::reload_resource_runtime(sid_t hash, istream_t& stream, u32 dependency_count)
 	{
 		SFG_ASSERT(is_main_thread());
 
@@ -295,11 +283,19 @@ namespace sfg
 			.debug_name = _memory.allocate_text("runtime_resource"),
 			.type		= type,
 		};
+
 		resource_context_t ctx{*this};
+
+		if (dependency_count != 0 && !load_dependencies(replacement, stream, dependency_count))
+		{
+			free_entry(replacement);
+			return resource_state_e::failed;
+		}
 
 		if (!desc->runtime_load(replacement, ctx, stream))
 		{
 			SFG_ERR("failed reloading runtime resource: {0}", hash);
+			unload_dependencies(replacement);
 			free_entry(replacement);
 
 			return resource_state_e::failed;
@@ -587,7 +583,7 @@ namespace sfg
 		_dirty_materials.resize(0);
 	}
 
-	resource_state_e resource_manager_t::load_resource_runtime(sid_t hash, resource_type_e type, istream_t& stream)
+	resource_state_e resource_manager_t::load_resource_runtime(sid_t hash, resource_type_e type, istream_t& stream, u32 dependency_count)
 	{
 		SFG_ASSERT(is_main_thread());
 
@@ -628,13 +624,22 @@ namespace sfg
 			.ref_count	= 1,
 			.type		= type,
 		};
+
 		resource_context_t ctx{*this};
 
 		_entries.emplace(hash, entry);
 
+		if (dependency_count != 0 && !load_dependencies(entry, stream, dependency_count))
+		{
+			free_entry(entry);
+			_entries.erase(hash);
+			return resource_state_e::failed;
+		}
+
 		if (!desc->runtime_load(entry, ctx, stream))
 		{
 			SFG_ERR("failed loading runtime resource: {0}", hash);
+			unload_dependencies(entry);
 			free_entry(entry);
 			_entries.erase(hash);
 			return resource_state_e::failed;
@@ -691,6 +696,34 @@ namespace sfg
 			return nullptr;
 
 		return &it->second;
+	}
+
+	bool resource_manager_t::load_dependencies(resource_entry_t& entry, istream_t& stream, u32 count)
+	{
+		if (count > (stream.get_size() - stream.tellg()) / sizeof(resource_dependency_t))
+		{
+			SFG_ERR("incomplete dependency table for resource {0}", entry.hash);
+			return false;
+		}
+
+		resource_dependency_t* dependencies = nullptr;
+		entry.dependencies					= _memory.allocate<resource_dependency_t>(count, dependencies);
+
+		for (u32 i = 0; i < count; ++i)
+		{
+			stream >> dependencies[i];
+
+			if (load_resource(dependencies[i].handle, dependencies[i].type) == resource_state_e::failed)
+			{
+				SFG_ERR("failed loading dependency {0} for resource {1}", dependencies[i].handle, entry.hash);
+				unload_dependencies(entry);
+				return false;
+			}
+
+			++entry.dependency_count;
+		}
+
+		return true;
 	}
 
 	void resource_manager_t::unload_dependencies(resource_entry_t& entry)

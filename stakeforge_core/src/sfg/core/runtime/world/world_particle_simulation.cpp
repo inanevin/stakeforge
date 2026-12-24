@@ -135,7 +135,7 @@ namespace sfg
 			system.particle_count = 0;
 	}
 
-	void world_particle_simulation_t::restart(entity_id_t entity)
+	void world_particle_simulation_t::restart(entity_id_t entity, u32 burst_count)
 	{
 		if (!_world->get_component_table<component_system_particle_emitter_t>().has(entity))
 			alloc_for_entity(entity);
@@ -149,6 +149,7 @@ namespace sfg
 		system.completed_loops		= 0;
 		system.burst_emitted		= 0;
 		system.playing				= 1;
+		system.pending_burst_count	= burst_count;
 	}
 
 	const aabb_t* world_particle_simulation_t::find_bounds(entity_id_t entity) const
@@ -388,8 +389,9 @@ namespace sfg
 
 		if (system.burst_emitted == 0)
 		{
-			emit_count += emitter.burst_count;
-			system.burst_emitted = 1;
+			emit_count += system.pending_burst_count != 0 ? system.pending_burst_count : emitter.burst_count;
+			system.pending_burst_count = 0;
+			system.burst_emitted	   = 1;
 		}
 
 		system.emission_accumulator += emitter.emission_rate * delta_time;

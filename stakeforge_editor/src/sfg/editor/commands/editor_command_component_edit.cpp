@@ -190,6 +190,30 @@ namespace sfg
 		if (streams_equal(previous_streams, post_streams))
 			return true;
 
+		const editor_world_edit_context_t& context = editor_world_controller_t::get().get_editor_world(world)->get_edit_context();
+
+		if (component_type == type_id_t<component_transform_t>::value && context.has_property_listener())
+		{
+			frame_vector_t<component_transform_t> previous = {};
+			previous.resize(entities.size);
+
+			for (size_t i = 0; i < entities.size; ++i)
+			{
+				istream_t stream(previous_streams.data[i].get_raw(), previous_streams.data[i].get_size());
+
+				if (!reflection_registry_t::get().type_from_stream(component_type, &previous[i], nullptr, stream))
+					return false;
+			}
+
+			if (context.notify_property_edit({.kind = editor_property_kind_e::transform, .entities = entities, .previous = {.data = previous.data(), .size = previous.size()}}))
+				return true;
+		}
+
+		const editor_property_field_t& field = context.get_submitted_field();
+
+		if (field.component_type == component_type && context.notify_property_edit({.entities = entities, .field = field}))
+			return true;
+
 		editor_command_system_t& command_system = editor_command_system_t::get();
 
 		editor_command_component_edit_payload_t payload = {};

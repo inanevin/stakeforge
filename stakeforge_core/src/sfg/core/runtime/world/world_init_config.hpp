@@ -38,6 +38,7 @@ namespace sfg
 		world_particle_simulation_config_t particle_simulation			 = {};
 		vec2u16_t						   render_resolution			 = vec2u16_t(512, 512);
 		u32								   animation_processor_page_size = 512 * 1024;
+		u32								   sequence_page_size			 = 64 * 1024;
 
 		/// <summary>Builds a default configuration for a full playable world at <paramref name="render_resolution"/>.</summary>
 		static world_init_config_t make_main(vec2u16_t render_resolution);

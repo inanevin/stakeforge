@@ -57,106 +57,6 @@ namespace sfg
 
 	namespace
 	{
-		sequence_value_type_e map_reflected_field_to_sequence_type(const reflected_field_t& field)
-		{
-			switch (field.value_type)
-			{
-			case reflected_value_type_e::f32:
-				return sequence_value_type_e::f32;
-			case reflected_value_type_e::boolean:
-				return sequence_value_type_e::boolean;
-			case reflected_value_type_e::i8:
-				return sequence_value_type_e::i8;
-			case reflected_value_type_e::u8:
-				return sequence_value_type_e::u8;
-			case reflected_value_type_e::i16:
-				return sequence_value_type_e::i16;
-			case reflected_value_type_e::u16:
-				return sequence_value_type_e::u16;
-			case reflected_value_type_e::i32:
-				return sequence_value_type_e::i32;
-			case reflected_value_type_e::u32:
-				return sequence_value_type_e::u32;
-			case reflected_value_type_e::i64:
-				return sequence_value_type_e::i64;
-			case reflected_value_type_e::u64: {
-				if (resource_type_from_reflection_sub_type_id(field.sub_type_id) != resource_type_e::invalid)
-					return sequence_value_type_e::resource_handle;
-
-				if (field.sub_type_id == REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID)
-					return sequence_value_type_e::invalid;
-
-				return sequence_value_type_e::u64;
-			}
-			case reflected_value_type_e::object: {
-				if (field.sub_type_id == type_id_t<vec2f_t>::value)
-					return sequence_value_type_e::vec2f;
-				if (field.sub_type_id == type_id_t<vec3f_t>::value)
-					return sequence_value_type_e::vec3f;
-				if (field.sub_type_id == type_id_t<vec4f_t>::value)
-					return sequence_value_type_e::vec4f;
-				if (field.sub_type_id == type_id_t<color_t>::value)
-					return sequence_value_type_e::color;
-				if (field.sub_type_id == type_id_t<quat_t>::value)
-					return sequence_value_type_e::quat;
-				return sequence_value_type_e::invalid;
-			}
-			default:
-				return sequence_value_type_e::invalid;
-			}
-		}
-
-		bool resolve_track_field_offset(sid_t component_type_id, const sid_t* field_path, u8 field_path_depth, size_t& out_offset)
-		{
-			out_offset = 0;
-
-			if (component_type_id == NULL_SID || field_path_depth == 0 || field_path_depth > SEQUENCE_MAX_FIELD_PATH_DEPTH)
-				return false;
-
-			const reflection_registry_t& registry	  = reflection_registry_t::get();
-			const reflected_type_t*		 current_type = registry.find_type(component_type_id);
-
-			if (current_type == nullptr)
-				return false;
-
-			size_t total_offset = 0;
-
-			for (u8 depth = 0; depth < field_path_depth; ++depth)
-			{
-				const reflected_field_t* matched = nullptr;
-
-				for (u32 i = current_type->fields.start; i < current_type->fields.end; ++i)
-				{
-					const reflected_field_t* candidate = registry.get_field(i);
-
-					if (candidate != nullptr && candidate->field_identifier == field_path[depth])
-					{
-						matched = candidate;
-						break;
-					}
-				}
-
-				if (matched == nullptr)
-					return false;
-
-				total_offset += matched->offset;
-
-				if (depth + 1 < field_path_depth)
-				{
-					if (matched->value_type != reflected_value_type_e::object)
-						return false;
-
-					current_type = registry.find_type(matched->sub_type_id);
-
-					if (current_type == nullptr)
-						return false;
-				}
-			}
-
-			out_offset = total_offset;
-			return true;
-		}
-
 		string_t build_track_display_name(const sequence_track_def_t& track)
 		{
 			switch (track.kind)
@@ -255,7 +155,7 @@ namespace sfg
 				const char* field_label = field->display_name != nullptr ? field->display_name : field->name;
 				string_t	full_label	= prefix != nullptr && prefix[0] != '\0' ? (string_t(prefix) + " > " + field_label) : string_t(field_label);
 
-				const sequence_value_type_e mapped = map_reflected_field_to_sequence_type(*field);
+				const sequence_value_type_e mapped = sequence_field_type(*field);
 
 				if (mapped != sequence_value_type_e::invalid)
 				{
@@ -280,421 +180,6 @@ namespace sfg
 				}
 			}
 		}
-	}
-
-	u16 editor_widget_sequencer_t::ensure_slot_for_entity(entity_id_t entity, bool& out_modified_sequence)
-	{
-		world_t* world = get_world();
-
-		if (world == nullptr || entity == NULL_ENTITY_ID || !world->is_alive(entity) || _active_player_entity == NULL_ENTITY_ID || !world->is_alive(_active_player_entity))
-			return UINT16_MAX;
-
-		// check if an existing slot already resolves to this entity
-		for (u16 i = 0; i < static_cast<u16>(_sequence.slots.size()); ++i)
-		{
-			if (resolve_slot_entity(i) == entity)
-				return i;
-		}
-
-		if (_sequence.slots.size() >= SFG_SEQUENCE_PLAYER_MAX_BINDINGS)
-			return UINT16_MAX;
-
-		const char* raw_name = world->get_entity_name(entity);
-		const char* base	 = (raw_name != nullptr && raw_name[0] != '\0') ? raw_name : "Entity";
-		string_t	slot_str = base;
-		sid_t		slot_id	 = hashing_t::to_sid(slot_str.c_str());
-		u32			suffix	 = 1;
-
-		while (true)
-		{
-			bool collision = false;
-
-			for (const sequence_slot_t& existing : _sequence.slots)
-			{
-				if (existing.slot_id == slot_id)
-				{
-					collision = true;
-					break;
-				}
-			}
-
-			if (!collision)
-				break;
-
-			char buf[SEQUENCE_SLOT_NAME_CAPACITY] = {};
-			std::snprintf(buf, sizeof(buf), "%s_%u", base, suffix++);
-			slot_str = buf;
-			slot_id	 = hashing_t::to_sid(slot_str.c_str());
-		}
-
-		sequence_slot_t slot = {};
-		slot.slot_id		 = slot_id;
-		slot.bind_to_self	 = entity == _active_player_entity;
-
-		const size_t copy_len = math::min(slot_str.size(), static_cast<size_t>(SEQUENCE_SLOT_NAME_CAPACITY - 1));
-		SFG_MEMCPY(slot.name, slot_str.data(), copy_len);
-		slot.name[copy_len] = '\0';
-
-		const u16 slot_index = static_cast<u16>(_sequence.slots.size());
-		_sequence.slots.push_back(slot);
-		_slot_expanded.push_back(1);
-		out_modified_sequence = true;
-
-		if (!slot.bind_to_self)
-		{
-			component_sequence_player_t* player = world->get_component_table<component_sequence_player_t>().find_as<component_sequence_player_t>(_active_player_entity);
-
-			if (player != nullptr)
-			{
-				const entity_guid_t target_guid = world->get_entity_guid(entity);
-				bool				updated		= false;
-
-				for (size_t i = 0; i < player->bindings.size(); ++i)
-				{
-					if (player->bindings[i].slot_id == slot_id)
-					{
-						player->bindings[i].target_entity = target_guid;
-						updated							  = true;
-						break;
-					}
-				}
-
-				if (!updated && player->bindings.size() < SFG_SEQUENCE_PLAYER_MAX_BINDINGS)
-					player->bindings.push_back({.slot_id = slot_id, .target_entity = target_guid});
-
-				world->get_sequence_controller().invalidate_bindings();
-				editor_world_controller_t::get().mark_world_dirty(_edit_world);
-
-				if (editor_panel_t* inspector = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_INSPECTOR))
-					static_cast<editor_panel_inspector_t*>(inspector)->refresh_component_reflection(type_id_t<component_sequence_player_t>::value);
-			}
-		}
-
-		return slot_index;
-	}
-
-	void editor_widget_sequencer_t::bind_slot_to_entity(u16 slot_index, entity_id_t entity)
-	{
-		world_t* world = get_world();
-
-		if (world == nullptr || slot_index >= _sequence.slots.size() || _active_player_entity == NULL_ENTITY_ID || !world->is_alive(_active_player_entity))
-			return;
-
-		component_sequence_player_t* player = world->get_component_table<component_sequence_player_t>().find_as<component_sequence_player_t>(_active_player_entity);
-
-		if (player == nullptr)
-			return;
-
-		const sequence_slot_t& slot	   = _sequence.slots[slot_index];
-		const sid_t			   slot_id = slot.slot_id != NULL_SID ? slot.slot_id : hashing_t::to_sid(static_cast<const char*>(slot.name));
-
-		restore_base_state();
-
-		size_t existing = SIZE_MAX;
-
-		for (size_t i = 0; i < player->bindings.size(); ++i)
-		{
-			if (player->bindings[i].slot_id == slot_id)
-			{
-				existing = i;
-				break;
-			}
-		}
-
-		if (entity == NULL_ENTITY_ID || !world->is_alive(entity))
-		{
-			if (existing != SIZE_MAX)
-			{
-				if (existing + 1 < player->bindings.size())
-					player->bindings[existing] = player->bindings.back();
-
-				player->bindings.pop_back();
-			}
-		}
-		else
-		{
-			const entity_guid_t target_guid = world->get_entity_guid(entity);
-
-			if (existing != SIZE_MAX)
-				player->bindings[existing].target_entity = target_guid;
-			else if (player->bindings.size() < SFG_SEQUENCE_PLAYER_MAX_BINDINGS)
-				player->bindings.push_back({.slot_id = slot_id, .target_entity = target_guid});
-		}
-
-		world->get_sequence_controller().invalidate_bindings();
-		editor_world_controller_t::get().mark_world_dirty(_edit_world);
-
-		if (editor_panel_t* inspector = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_INSPECTOR))
-			static_cast<editor_panel_inspector_t*>(inspector)->refresh_component_reflection(type_id_t<component_sequence_player_t>::value);
-
-		++_visual_revision;
-
-		if (_active)
-		{
-			capture_base_state_for_sequence();
-			apply_preview_state();
-		}
-
-		rebuild_rows();
-	}
-
-	entity_id_t editor_widget_sequencer_t::resolve_slot_entity(u16 slot_index) const
-	{
-		world_t* world = get_world();
-
-		if (world == nullptr || slot_index >= _sequence.slots.size() || _active_player_entity == NULL_ENTITY_ID || !world->is_alive(_active_player_entity))
-			return NULL_ENTITY_ID;
-
-		const sequence_slot_t& slot = _sequence.slots[slot_index];
-
-		if (slot.bind_to_self)
-			return _active_player_entity;
-
-		const component_sequence_player_t* player = world->get_component_table<component_sequence_player_t>().find_as_const<component_sequence_player_t>(_active_player_entity);
-
-		if (player == nullptr)
-			return NULL_ENTITY_ID;
-
-		const sid_t slot_id = slot.slot_id != NULL_SID ? slot.slot_id : (slot.name[0] != '\0' ? hashing_t::to_sid(static_cast<const char*>(slot.name)) : NULL_SID);
-
-		for (size_t i = 0; i < player->bindings.size(); ++i)
-		{
-			if (player->bindings[i].slot_id == slot_id && player->bindings[i].target_entity != NULL_ENTITY_GUID)
-				return world->find_by_guid(player->bindings[i].target_entity);
-		}
-
-		return NULL_ENTITY_ID;
-	}
-
-	u32 editor_widget_sequencer_t::find_track(u16 slot_index, sequence_track_kind_e kind, sid_t component_type_id, const sid_t* field_path, u8 field_path_depth) const
-	{
-		for (u32 i = 0; i < static_cast<u32>(_sequence.tracks.size()); ++i)
-		{
-			const sequence_track_def_t& track = _sequence.tracks[i];
-
-			if (track.slot_index != slot_index || track.kind != kind)
-				continue;
-
-			if (kind != sequence_track_kind_e::reflected_property)
-				return i;
-
-			if (track.component_type_id != component_type_id || track.field_path_depth != field_path_depth)
-				continue;
-
-			bool match = true;
-
-			for (u8 d = 0; d < field_path_depth; ++d)
-			{
-				if (track.field_path[d] != field_path[d])
-				{
-					match = false;
-					break;
-				}
-			}
-
-			if (match)
-				return i;
-		}
-
-		return UINT32_MAX;
-	}
-
-	bool editor_widget_sequencer_t::read_live_key_for_track(const sequence_track_def_t& track, entity_id_t target_entity, sequence_key_t& out_key) const
-	{
-		world_t* world = get_world();
-
-		if (world == nullptr || target_entity == NULL_ENTITY_ID || !world->is_alive(target_entity))
-			return false;
-
-		switch (track.kind)
-		{
-		case sequence_track_kind_e::transform_pos: {
-			const vec3f_t pos	= world->get_entity_pos_local(target_entity);
-			out_key.float_value = vec4f_t(pos.x, pos.y, pos.z, 0.0f);
-			return true;
-		}
-		case sequence_track_kind_e::transform_rot: {
-			const quat_t rot	= world->get_entity_rot_local(target_entity);
-			out_key.float_value = vec4f_t(rot.x, rot.y, rot.z, rot.w);
-			return true;
-		}
-		case sequence_track_kind_e::transform_scale: {
-			const vec3f_t scale = world->get_entity_scale_local(target_entity);
-			out_key.float_value = vec4f_t(scale.x, scale.y, scale.z, 0.0f);
-			return true;
-		}
-		case sequence_track_kind_e::entity_enabled: {
-			out_key.raw_value = world->is_entity_enabled(target_entity) ? 1 : 0;
-			out_key.ease	  = sequence_ease_e::step;
-			return true;
-		}
-		case sequence_track_kind_e::audio_trigger: {
-			const component_audio_source_t* audio = world->get_component_table<component_audio_source_t>().find_as_const<component_audio_source_t>(target_entity);
-			out_key.raw_value					  = audio != nullptr ? audio->audio : NULL_RESOURCE_HANDLE;
-			out_key.float_value					  = vec4f_t(0.0f, audio != nullptr ? audio->volume : 1.0f, audio != nullptr ? audio->pitch : 1.0f, 0.0f);
-			out_key.flags						  = static_cast<u8>(sequence_trigger_action_e::play);
-			out_key.ease						  = sequence_ease_e::step;
-			out_key.float_value.x				  = resolve_audio_clip_duration(track, out_key);
-			return true;
-		}
-		case sequence_track_kind_e::particle_trigger: {
-			out_key.raw_value = 0;
-			out_key.flags	  = static_cast<u8>(sequence_trigger_action_e::play);
-			out_key.ease	  = sequence_ease_e::step;
-			return true;
-		}
-		case sequence_track_kind_e::look_at: {
-			out_key.raw_value	= track.keys.empty() ? static_cast<u64>(SEQUENCE_CAMERA_CUT_NONE_SLOT) : track.keys.back().raw_value;
-			out_key.float_value = track.keys.empty() ? vec4f_t(0.0f, 0.0f, 0.0f, 1.0f) : track.keys.back().float_value;
-			out_key.ease		= sequence_ease_e::linear;
-			return true;
-		}
-		case sequence_track_kind_e::animation_clip: {
-			const component_animation_player_t* anim_player = world->get_component_table<component_animation_player_t>().find_as_const<component_animation_player_t>(target_entity);
-			out_key.raw_value								= anim_player != nullptr ? anim_player->animation : NULL_RESOURCE_HANDLE;
-			out_key.float_value								= vec4f_t(0.0f, 1.0f, 0.15f, 0.15f);
-			out_key.param_ms								= 0;
-			out_key.flags									= SEQUENCE_ANIM_CLIP_FLAG_IN_PLACE;
-			out_key.ease									= sequence_ease_e::linear;
-			out_key.float_value.x							= resolve_anim_clip_duration(out_key);
-			return true;
-		}
-		case sequence_track_kind_e::reflected_property: {
-			ecs_component_table_t* table = world->find_component_table(track.component_type_id);
-
-			if (table == nullptr || !table->has(target_entity))
-				return false;
-
-			size_t offset = 0;
-
-			if (!resolve_track_field_offset(track.component_type_id, track.field_path, track.field_path_depth, offset))
-				return false;
-
-			const u8* ptr = static_cast<const u8*>(table->get(target_entity)) + offset;
-
-			switch (track.value_type)
-			{
-			case sequence_value_type_e::f32: {
-				f32 v = 0.0f;
-				SFG_MEMCPY(&v, ptr, sizeof(f32));
-				out_key.float_value = vec4f_t(v, 0.0f, 0.0f, 0.0f);
-				return true;
-			}
-			case sequence_value_type_e::vec2f: {
-				vec2f_t v = vec2f_t::zero;
-				SFG_MEMCPY(&v, ptr, sizeof(vec2f_t));
-				out_key.float_value = vec4f_t(v.x, v.y, 0.0f, 0.0f);
-				return true;
-			}
-			case sequence_value_type_e::vec3f: {
-				vec3f_t v = vec3f_t::zero;
-				SFG_MEMCPY(&v, ptr, sizeof(vec3f_t));
-				out_key.float_value = vec4f_t(v.x, v.y, v.z, 0.0f);
-				return true;
-			}
-			case sequence_value_type_e::vec4f: {
-				SFG_MEMCPY(&out_key.float_value, ptr, sizeof(vec4f_t));
-				return true;
-			}
-			case sequence_value_type_e::color: {
-				color_t c = color_t::white;
-				SFG_MEMCPY(&c, ptr, sizeof(color_t));
-				out_key.float_value = c.to_vector();
-				return true;
-			}
-			case sequence_value_type_e::quat: {
-				quat_t q = quat_t::identity;
-				SFG_MEMCPY(&q, ptr, sizeof(quat_t));
-				out_key.float_value = vec4f_t(q.x, q.y, q.z, q.w);
-				return true;
-			}
-			case sequence_value_type_e::boolean: {
-				bool b = false;
-				SFG_MEMCPY(&b, ptr, sizeof(bool));
-				out_key.raw_value = b ? 1 : 0;
-				out_key.ease	  = sequence_ease_e::step;
-				return true;
-			}
-			case sequence_value_type_e::i8: {
-				i8 v = 0;
-				SFG_MEMCPY(&v, ptr, sizeof(i8));
-				out_key.raw_value = static_cast<u64>(static_cast<i64>(v));
-				return true;
-			}
-			case sequence_value_type_e::u8: {
-				u8 v = 0;
-				SFG_MEMCPY(&v, ptr, sizeof(u8));
-				out_key.raw_value = static_cast<u64>(v);
-				return true;
-			}
-			case sequence_value_type_e::i16: {
-				i16 v = 0;
-				SFG_MEMCPY(&v, ptr, sizeof(i16));
-				out_key.raw_value = static_cast<u64>(static_cast<i64>(v));
-				return true;
-			}
-			case sequence_value_type_e::u16: {
-				u16 v = 0;
-				SFG_MEMCPY(&v, ptr, sizeof(u16));
-				out_key.raw_value = static_cast<u64>(v);
-				return true;
-			}
-			case sequence_value_type_e::i32: {
-				i32 v = 0;
-				SFG_MEMCPY(&v, ptr, sizeof(i32));
-				out_key.raw_value = static_cast<u64>(static_cast<i64>(v));
-				return true;
-			}
-			case sequence_value_type_e::u32: {
-				u32 v = 0;
-				SFG_MEMCPY(&v, ptr, sizeof(u32));
-				out_key.raw_value = static_cast<u64>(v);
-				return true;
-			}
-			case sequence_value_type_e::i64: {
-				i64 v = 0;
-				SFG_MEMCPY(&v, ptr, sizeof(i64));
-				out_key.raw_value = static_cast<u64>(v);
-				return true;
-			}
-			case sequence_value_type_e::u64:
-			case sequence_value_type_e::resource_handle: {
-				SFG_MEMCPY(&out_key.raw_value, ptr, sizeof(u64));
-
-				if (track.value_type == sequence_value_type_e::resource_handle)
-					out_key.ease = sequence_ease_e::step;
-
-				return true;
-			}
-			default:
-				return false;
-			}
-		}
-		default:
-			return false;
-		}
-	}
-
-	void editor_widget_sequencer_t::upsert_key_on_track(u32 track_index, const sequence_key_t& key)
-	{
-		if (track_index >= _sequence.tracks.size())
-			return;
-
-		vector_t<sequence_key_t>& keys = _sequence.tracks[track_index].keys;
-
-		for (sequence_key_t& existing : keys)
-		{
-			if (math::abs(existing.time - key.time) <= SEQUENCER_KEY_MATCH_EPS)
-			{
-				const sequence_ease_e prev_ease = existing.ease;
-				existing						= key;
-				existing.ease					= prev_ease;
-				return;
-			}
-		}
-
-		keys.push_back(key);
-		std::stable_sort(keys.begin(), keys.end(), [](const sequence_key_t& left, const sequence_key_t& right) { return left.time < right.time; });
 	}
 
 	void editor_widget_sequencer_t::clear_rows()
@@ -725,58 +210,30 @@ namespace sfg
 		_rows.resize(0);
 	}
 
-	bool editor_widget_sequencer_t::has_any_solo_track() const
-	{
-		for (u8 s : _track_solo)
-		{
-			if (s != 0)
-				return true;
-		}
-
-		return false;
-	}
-
-	bool editor_widget_sequencer_t::is_track_solo(u32 track_index) const
-	{
-		return track_index < _track_solo.size() && _track_solo[track_index] != 0;
-	}
-
-	bool editor_widget_sequencer_t::is_track_suppressed(u32 track_index) const
-	{
-		if (track_index >= _sequence.tracks.size())
-			return true;
-
-		if (has_any_solo_track())
-			return !is_track_solo(track_index);
-
-		return _sequence.tracks[track_index].muted;
-	}
-
 	void editor_widget_sequencer_t::rebuild_rows()
 	{
 		clear_rows();
 
-		if (_ui == nullptr)
+		if (_ui == nullptr || _controller == nullptr)
 			return;
 
-		const bool has_sequence = _active_sequence_guid != NULL_SID;
+		const bool has_sequence = _controller->get_active_sequence_guid() != NULL_SID;
 		_ui->get_tree().set_visible(_empty_label, !has_sequence);
 
 		if (!has_sequence)
 			return;
 
-		if (_slot_expanded.size() < _sequence.slots.size())
-			_slot_expanded.resize(_sequence.slots.size(), 1);
+		const sequence_def_t& sequence = _controller->get_sequence();
 
-		if (_track_solo.size() != _sequence.tracks.size())
-			_track_solo.resize(_sequence.tracks.size(), 0);
+		if (_slot_expanded.size() < sequence.slots.size())
+			_slot_expanded.resize(sequence.slots.size(), 1);
 
 		const bool	 has_filter	 = !_search_filter.empty();
 		const char*	 filter_str	 = _search_filter.c_str();
 		const size_t filter_size = _search_filter.size();
 
 		// reserve full size upfront so row_t pointers stored in paint/input user_data remain stable
-		const size_t max_rows = 2 + _sequence.slots.size() + _sequence.tracks.size();
+		const size_t max_rows = 2 + sequence.slots.size() + sequence.tracks.size();
 		_rows.reserve(max_rows);
 
 		bool alt = false;
@@ -786,9 +243,9 @@ namespace sfg
 
 		if (!show_camera_cuts)
 		{
-			for (const sequence_camera_cut_t& cut : _sequence.camera_cuts)
+			for (const sequence_camera_cut_t& cut : sequence.camera_cuts)
 			{
-				const char* cam_name = cut.slot_index < _sequence.slots.size() ? _sequence.slots[cut.slot_index].name : "Gameplay Cam";
+				const char* cam_name = cut.slot_index < sequence.slots.size() ? sequence.slots[cut.slot_index].name : "Gameplay Cam";
 
 				if (string_util::contains_case_insensitive(cam_name, std::strlen(cam_name), filter_str, filter_size))
 				{
@@ -806,6 +263,7 @@ namespace sfg
 				.kind	   = row_kind_e::camera_cuts,
 				.is_alt	   = alt,
 			});
+
 			alt = !alt;
 		}
 
@@ -814,7 +272,7 @@ namespace sfg
 
 		if (!show_events)
 		{
-			for (const sequence_event_t& ev : _sequence.events)
+			for (const sequence_event_t& ev : sequence.events)
 			{
 				if (string_util::contains_case_insensitive(ev.name, std::strlen(ev.name), filter_str, filter_size))
 				{
@@ -832,23 +290,24 @@ namespace sfg
 				.kind	   = row_kind_e::events,
 				.is_alt	   = alt,
 			});
+
 			alt = !alt;
 		}
 
-		for (u16 slot_idx = 0; slot_idx < static_cast<u16>(_sequence.slots.size()); ++slot_idx)
+		for (u16 slot_idx = 0; slot_idx < static_cast<u16>(sequence.slots.size()); ++slot_idx)
 		{
-			const char* slot_name	   = _sequence.slots[slot_idx].name[0] != '\0' ? _sequence.slots[slot_idx].name : "Slot";
+			const char* slot_name	   = sequence.slots[slot_idx].name[0] != '\0' ? sequence.slots[slot_idx].name : "Slot";
 			const bool	slot_matches   = !has_filter || string_util::contains_case_insensitive(slot_name, std::strlen(slot_name), filter_str, filter_size);
 			bool		any_track_hits = false;
 
 			if (has_filter && !slot_matches)
 			{
-				for (u32 track_idx = 0; track_idx < static_cast<u32>(_sequence.tracks.size()); ++track_idx)
+				for (u32 track_idx = 0; track_idx < static_cast<u32>(sequence.tracks.size()); ++track_idx)
 				{
-					if (_sequence.tracks[track_idx].slot_index != slot_idx)
+					if (sequence.tracks[track_idx].slot_index != slot_idx)
 						continue;
 
-					const string_t trk_name = build_track_display_name(_sequence.tracks[track_idx]);
+					const string_t trk_name = build_track_display_name(sequence.tracks[track_idx]);
 
 					if (string_util::contains_case_insensitive(trk_name.c_str(), trk_name.size(), filter_str, filter_size))
 					{
@@ -872,14 +331,14 @@ namespace sfg
 			if (!has_filter && _slot_expanded[slot_idx] == 0)
 				continue;
 
-			for (u32 track_idx = 0; track_idx < static_cast<u32>(_sequence.tracks.size()); ++track_idx)
+			for (u32 track_idx = 0; track_idx < static_cast<u32>(sequence.tracks.size()); ++track_idx)
 			{
-				if (_sequence.tracks[track_idx].slot_index != slot_idx)
+				if (sequence.tracks[track_idx].slot_index != slot_idx)
 					continue;
 
 				if (has_filter && !slot_matches)
 				{
-					const string_t trk_name = build_track_display_name(_sequence.tracks[track_idx]);
+					const string_t trk_name = build_track_display_name(sequence.tracks[track_idx]);
 
 					if (!string_util::contains_case_insensitive(trk_name.c_str(), trk_name.size(), filter_str, filter_size))
 						continue;
@@ -893,6 +352,7 @@ namespace sfg
 					.kind		 = row_kind_e::track,
 					.is_alt		 = alt,
 				});
+
 				alt = !alt;
 			}
 		}
@@ -1006,8 +466,8 @@ namespace sfg
 		}
 		else if (row.kind == row_kind_e::slot_header)
 		{
-			const sequence_slot_t& slot		 = _sequence.slots[row.slot_index];
-			const entity_id_t	   bound_ent = resolve_slot_entity(row.slot_index);
+			const sequence_slot_t& slot		 = _controller->get_sequence().slots[row.slot_index];
+			const entity_id_t	   bound_ent = _controller->resolve_slot_entity(row.slot_index);
 			row_text						 = slot.name[0] != '\0' ? slot.name : "Slot";
 
 			if (bound_ent == NULL_ENTITY_ID)
@@ -1018,11 +478,11 @@ namespace sfg
 		}
 		else
 		{
-			const sequence_track_def_t& track = _sequence.tracks[row.track_index];
+			const sequence_track_def_t& track = _controller->get_sequence().tracks[row.track_index];
 			row_text						  = build_track_display_name(track);
-			text_color						  = is_track_solo(row.track_index) ? theme.color_highlight : theme.color_text_label;
+			text_color						  = _controller->is_track_solo(row.track_index) ? theme.color_highlight : theme.color_text_label;
 
-			if (is_track_suppressed(row.track_index))
+			if (_controller->is_track_suppressed(row.track_index))
 				text_color.w *= 0.45f;
 		}
 
@@ -1054,13 +514,13 @@ namespace sfg
 
 		if (row.kind == row_kind_e::track)
 		{
-			const bool	  solo		= is_track_solo(row.track_index);
+			const bool	  solo		= _controller->is_track_solo(row.track_index);
 			const char*	  solo_icon = solo ? ICON_FILLED_CIRCLE : ICON_EMPTY_CIRCLE;
 			const vec4f_t solo_col	= solo ? theme.color_highlight : theme.color_text2;
 			row.solo_btn			= editor_icon_widgets_t::add_naked_icon_button(*_ui, actions, solo_icon, theme.checkbox_size, solo_col, theme.color_text0, theme.color_highlight, theme.color_text2);
 			_ui->get_input().set_listener(row.solo_btn, {.on_click = on_row_solo_click, .user_data = &row});
 
-			const bool	  muted		= _sequence.tracks[row.track_index].muted;
+			const bool	  muted		= _controller->get_sequence().tracks[row.track_index].muted;
 			const char*	  mute_icon = muted ? ICON_EYE_CROSS : ICON_EYE;
 			const vec4f_t mute_col	= muted ? theme.color_accent_warn : theme.color_text2;
 			row.mute_btn			= editor_icon_widgets_t::add_naked_icon_button(*_ui, actions, mute_icon, theme.checkbox_size, mute_col, theme.color_text0, theme.color_accent_warn, theme.color_text2);
@@ -1112,7 +572,7 @@ namespace sfg
 
 	void editor_widget_sequencer_t::open_add_track_menu(u16 slot_index, const vec2f_t& pos)
 	{
-		if (slot_index >= _sequence.slots.size())
+		if (slot_index >= _controller->get_sequence().slots.size())
 			return;
 
 		close_context_menu();
@@ -1162,7 +622,7 @@ namespace sfg
 		vector_t<comp_submenu_span_t> comp_submenus		 = {};
 		vector_t<u32>				  child_option_index = {};
 		world_t*					  world				 = get_world();
-		const entity_id_t			  entity			 = resolve_slot_entity(slot_index);
+		const entity_id_t			  entity			 = _controller->resolve_slot_entity(slot_index);
 
 		if (world != nullptr && entity != NULL_ENTITY_ID && world->is_alive(entity))
 		{
@@ -1200,6 +660,7 @@ namespace sfg
 						.text	 = nullptr,
 						.command = cmd,
 					});
+
 					child_option_index.push_back(opt_idx);
 				}
 
@@ -1229,6 +690,7 @@ namespace sfg
 			.children	 = _menu_child_rows.data() + transform_child_start,
 			.child_count = 5,
 		});
+
 		_menu_root_rows.push_back({.text = "Entity > Enabled", .command = cmd_enabled});
 		_menu_root_rows.push_back({.text = "Animation > Clips", .command = cmd_anim});
 		_menu_root_rows.push_back({.text = "Audio > Trigger", .command = cmd_audio});
@@ -1294,17 +756,11 @@ namespace sfg
 		row_t&					   row	= *static_cast<row_t*>(user_data);
 		editor_widget_sequencer_t& self = *row.owner;
 
-		if (row.kind != row_kind_e::track || row.track_index >= self._sequence.tracks.size())
+		if (row.kind != row_kind_e::track || row.track_index >= self._controller->get_sequence().tracks.size())
 			return;
 
-		if (self._track_solo.size() != self._sequence.tracks.size())
-			self._track_solo.resize(self._sequence.tracks.size(), 0);
-
-		self._track_solo[row.track_index] = self._track_solo[row.track_index] == 0 ? 1 : 0;
-		self.stop_all_preview_audio();
-		self.restore_base_state();
+		self._controller->toggle_solo(row.track_index);
 		self.rebuild_rows();
-		self.apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_row_mute_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
@@ -1315,15 +771,11 @@ namespace sfg
 		row_t&					   row	= *static_cast<row_t*>(user_data);
 		editor_widget_sequencer_t& self = *row.owner;
 
-		if (row.kind != row_kind_e::track || row.track_index >= self._sequence.tracks.size())
+		if (row.kind != row_kind_e::track || row.track_index >= self._controller->get_sequence().tracks.size())
 			return;
 
-		const sequence_def_t previous				 = self._sequence;
-		self._sequence.tracks[row.track_index].muted = !self._sequence.tracks[row.track_index].muted;
-		self.commit_sequence_edit(previous, "Toggle Track Mute");
-		self.restore_base_state();
+		self._controller->toggle_mute(row.track_index);
 		self.rebuild_rows();
-		self.apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_row_action_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
@@ -1342,33 +794,18 @@ namespace sfg
 
 		if (row.kind == row_kind_e::camera_cuts)
 		{
-			self.open_camera_cut_context_menu(UINT32_MAX, self.snap_time(self._cursor_time), pos);
+			self.open_camera_cut_context_menu(UINT32_MAX, self._controller->snap_time(self._controller->get_cursor_time()), pos);
 			return;
 		}
 
 		if (row.kind == row_kind_e::events)
 		{
-			const sequence_def_t previous							= self._sequence;
-			sequence_event_t	 ev									= {};
-			char				 name[SEQUENCE_EVENT_NAME_CAPACITY] = {};
-			std::snprintf(name, sizeof(name), "Event_%zu", self._sequence.events.size() + 1);
-			const size_t len = std::strlen(name);
-			SFG_MEMCPY(ev.name, name, len + 1);
-			ev.event_id = hashing_t::to_sid(static_cast<const char*>(ev.name));
-			ev.time		= self.snap_time(self._cursor_time);
-
-			self._sequence.events.push_back(ev);
-			std::stable_sort(self._sequence.events.begin(), self._sequence.events.end(), [](const sequence_event_t& a, const sequence_event_t& b) { return a.time < b.time; });
-
+			const u32 index = self._controller->add_event(self._controller->get_cursor_time());
 			self.clear_selection();
 
-			for (u32 i = 0; i < static_cast<u32>(self._sequence.events.size()); ++i)
-			{
-				if (self._sequence.events[i].event_id == ev.event_id && math::abs(self._sequence.events[i].time - ev.time) <= 0.0005f)
-					self._selected_events.push_back(i);
-			}
+			if (index != UINT32_MAX)
+				self._selected_events.push_back(index);
 
-			self.commit_sequence_edit(previous, "Add Sequence Event");
 			self.refresh_inspector();
 			return;
 		}
@@ -1381,75 +818,24 @@ namespace sfg
 
 		row_t&					   row	= *static_cast<row_t*>(user_data);
 		editor_widget_sequencer_t& self = *row.owner;
-		const sequence_def_t	   prev = self._sequence;
 
-		if (row.kind == row_kind_e::track && row.track_index < self._sequence.tracks.size())
+		if (row.kind == row_kind_e::track && row.track_index < self._controller->get_sequence().tracks.size())
 		{
-			self._sequence.tracks.erase(self._sequence.tracks.begin() + static_cast<ptrdiff_t>(row.track_index));
-
-			if (row.track_index < self._track_solo.size())
-				self._track_solo.erase(self._track_solo.begin() + static_cast<ptrdiff_t>(row.track_index));
-
+			self._controller->remove_track(row.track_index);
 			self.clear_selection();
-			self.commit_sequence_edit(prev, "Remove Track");
 			self.rebuild_rows();
-			self.apply_preview_state();
 			self.refresh_inspector();
 			return;
 		}
 
-		if (row.kind == row_kind_e::slot_header && row.slot_index < self._sequence.slots.size())
+		if (row.kind == row_kind_e::slot_header && row.slot_index < self._controller->get_sequence().slots.size())
 		{
 			const u16 removed = row.slot_index;
 
-			// erase tracks belonging to this slot and shift higher slot indices down
-			for (size_t i = self._sequence.tracks.size(); i > 0; --i)
-			{
-				sequence_track_def_t& t = self._sequence.tracks[i - 1];
-
-				if (t.slot_index == removed)
-				{
-					self._sequence.tracks.erase(self._sequence.tracks.begin() + static_cast<ptrdiff_t>(i - 1));
-
-					if (i - 1 < self._track_solo.size())
-						self._track_solo.erase(self._track_solo.begin() + static_cast<ptrdiff_t>(i - 1));
-
-					continue;
-				}
-
-				if (t.slot_index > removed)
-					--t.slot_index;
-
-				if (t.kind == sequence_track_kind_e::look_at)
-				{
-					for (sequence_key_t& k : t.keys)
-					{
-						const u16 target_slot = static_cast<u16>(k.raw_value);
-
-						if (target_slot == removed)
-							k.raw_value = SEQUENCE_CAMERA_CUT_NONE_SLOT;
-						else if (target_slot != SEQUENCE_CAMERA_CUT_NONE_SLOT && target_slot > removed)
-							k.raw_value = static_cast<u64>(target_slot - 1);
-					}
-				}
-			}
-
-			for (size_t i = self._sequence.camera_cuts.size(); i > 0; --i)
-			{
-				sequence_camera_cut_t& cut = self._sequence.camera_cuts[i - 1];
-
-				if (cut.slot_index == removed)
-					self._sequence.camera_cuts.erase(self._sequence.camera_cuts.begin() + static_cast<ptrdiff_t>(i - 1));
-				else if (cut.slot_index != SEQUENCE_CAMERA_CUT_NONE_SLOT && cut.slot_index > removed)
-					--cut.slot_index;
-			}
-
-			self._sequence.slots.erase(self._sequence.slots.begin() + static_cast<ptrdiff_t>(removed));
+			self._controller->remove_slot(removed);
 			self._slot_expanded.erase(self._slot_expanded.begin() + static_cast<ptrdiff_t>(removed));
 			self.clear_selection();
-			self.commit_sequence_edit(prev, "Remove Sequence Slot");
 			self.rebuild_rows();
-			self.apply_preview_state();
 			self.refresh_inspector();
 		}
 	}
@@ -1458,7 +844,7 @@ namespace sfg
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (!self._active || self._active_sequence_guid == NULL_SID || payload.type != editor_payload_type_e::entity || payload.user_ptr == nullptr)
+		if (!self._active || self._controller == nullptr || self._controller->get_active_sequence_guid() == NULL_SID || payload.type != editor_payload_type_e::entity || payload.user_ptr == nullptr)
 			return false;
 
 		const ui::layout_out_t& body_out = self._ui->get_tree().out(self._body);
@@ -1472,15 +858,8 @@ namespace sfg
 		if (entity_payload.world != self._edit_world || entity_payload.entity == NULL_ENTITY_ID)
 			return false;
 
-		const sequence_def_t previous = self._sequence;
-		bool				 modified = false;
-		self.ensure_slot_for_entity(entity_payload.entity, modified);
-
-		if (modified)
-		{
-			self.commit_sequence_edit(previous, "Add Dropped Entity To Sequence");
+		if (self._controller->add_entities({.data = &entity_payload.entity, .size = 1}))
 			self.rebuild_rows();
-		}
 
 		return true;
 	}

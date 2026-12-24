@@ -384,7 +384,6 @@ namespace sfg
 		const ecs_component_table_t& transform_table					= world.get_component_table(type_id_t<component_system_transform_t>::value);
 		const ecs_component_table_t& aabb_table							= world.get_component_table(type_id_t<component_system_aabb_t>::value);
 		const ecs_component_table_t& alive_table						= world.get_component_table(type_id_t<component_alive_t>::value);
-		const ecs_component_table_t& camera_table						= world.get_component_table(type_id_t<component_camera_t>::value);
 		const ecs_component_table_t& post_process_table					= world.get_component_table(type_id_t<component_post_process_t>::value);
 		const ecs_component_table_t& environment_table					= world.get_component_table(type_id_t<component_environment_t>::value);
 		const ecs_component_table_t& fog_table							= world.get_component_table(type_id_t<component_fog_t>::value);
@@ -424,33 +423,11 @@ namespace sfg
 		}
 
 		{
-			entity_id_t camera_entity = NULL_ENTITY_ID;
+			entity_id_t camera_entity		= NULL_ENTITY_ID;
+			entity_id_t post_process_entity = NULL_ENTITY_ID;
 
-			if (world_util_t::get_active_camera_view(world, snapshot.main_view, &camera_entity))
+			if (world_util_t::get_active_camera_view(world, snapshot.main_view, &camera_entity, nullptr, &post_process_entity))
 			{
-				const component_camera_t& cam = camera_table.get_as_const<component_camera_t>(camera_entity);
-
-				entity_id_t post_process_entity = camera_entity;
-
-				if (cam.priority == -1)
-				{
-					post_process_entity = NULL_ENTITY_ID;
-
-					const ecs_component_table_ref_t table_refs[] = {alive_table.ref(), transform_table.ref(), camera_table.ref(), !disabled_table.ref()};
-					i8								min_priority = 0;
-
-					for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
-					{
-						const component_camera_t& candidate = row.get<component_camera_t>(2);
-
-						if (candidate.priority != -1 && (post_process_entity == NULL_ENTITY_ID || candidate.priority < min_priority))
-						{
-							min_priority		= candidate.priority;
-							post_process_entity = row.id;
-						}
-					}
-				}
-
 				const component_post_process_t* post_process = post_process_entity == NULL_ENTITY_ID ? nullptr : post_process_table.find_as_const<component_post_process_t>(post_process_entity);
 
 				if (post_process != nullptr)

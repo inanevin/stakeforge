@@ -255,62 +255,30 @@ namespace sfg
 
 	entity_id_t world_util_t::get_active_camera(const world_t& world)
 	{
-		ZoneScoped;
-
-		const ecs_component_table_t& alive_table	 = world.get_component_table(type_id_t<component_alive_t>::value);
-		const ecs_component_table_t& camera_table	 = world.get_component_table(type_id_t<component_camera_t>::value);
-		const ecs_component_table_t& transform_table = world.get_component_table(type_id_t<component_system_transform_t>::value);
-		const ecs_component_table_t& disabled_table	 = world.get_component_table(type_id_t<component_disabled_t>::value);
-
-		const auto is_valid_camera = [&](entity_id_t entity) -> bool { return entity != NULL_ENTITY_ID && alive_table.has(entity) && !disabled_table.has(entity) && camera_table.has(entity) && transform_table.has(entity); };
-
-		const world_sequence_controller_t& seq_ctrl	  = world.get_sequence_controller();
-		const entity_id_t				   editor_cam = seq_ctrl.get_editor_camera_override();
-
-		if (is_valid_camera(editor_cam))
-			return editor_cam;
-
-		const ecs_component_table_ref_t table_refs[] = {
-			alive_table.ref(),
-			camera_table.ref(),
-			transform_table.ref(),
-			!disabled_table.ref(),
-		};
-
-		entity_id_t main_camera_entity = NULL_ENTITY_ID;
-		i8			min_priority	   = 0;
-
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
-		{
-			const component_camera_t& camera = row.get<component_camera_t>(1);
-
-			if (main_camera_entity == NULL_ENTITY_ID || camera.priority < min_priority)
-			{
-				min_priority	   = camera.priority;
-				main_camera_entity = row.id;
-			}
-		}
-
-		// sequence camera cut overrides gameplay cameras, while detached editor fly camera (priority == -1) still wins in edit-in-play
-		const entity_id_t runtime_cam			  = seq_ctrl.get_runtime_camera_override();
-		const bool		  editor_fly_cam_override = main_camera_entity != NULL_ENTITY_ID && min_priority == -1;
-
-		if (!editor_fly_cam_override && is_valid_camera(runtime_cam))
-			return runtime_cam;
-
-		return main_camera_entity;
+		world_renderer_camera_t view   = {};
+		entity_id_t				entity = NULL_ENTITY_ID;
+		get_active_camera_view(world, view, &entity);
+		return entity;
 	}
 
-	bool world_util_t::get_active_camera_view(const world_t& world, world_renderer_camera_t& out_view, entity_id_t* out_camera_entity)
+	bool world_util_t::get_active_camera_view(const world_t& world, world_renderer_camera_t& out_view, entity_id_t* out_camera_entity, bool* out_blending, entity_id_t* out_post_process)
 	{
 		ZoneScoped;
 
+		if (out_blending != nullptr)
+			*out_blending = false;
+
+		const world_camera_state_t& cameras = world.get_camera_state();
+
 		const ecs_component_table_t& alive_table	 = world.get_component_table(type_id_t<component_alive_t>::value);
 		const ecs_component_table_t& camera_table	 = world.get_component_table(type_id_t<component_camera_t>::value);
 		const ecs_component_table_t& transform_table = world.get_component_table(type_id_t<component_system_transform_t>::value);
 		const ecs_component_table_t& disabled_table	 = world.get_component_table(type_id_t<component_disabled_t>::value);
 
 		const auto is_valid_camera = [&](entity_id_t entity) -> bool { return entity != NULL_ENTITY_ID && alive_table.has(entity) && !disabled_table.has(entity) && camera_table.has(entity) && transform_table.has(entity); };
+
+		entity_id_t default_gameplay_cam = NULL_ENTITY_ID;
+		i8			min_gameplay_prio	 = 0;
 
 		const auto fill_single_view = [&](entity_id_t entity) -> bool {
 			if (!is_valid_camera(entity))
@@ -332,6 +300,9 @@ namespace sfg
 			if (out_camera_entity != nullptr)
 				*out_camera_entity = entity;
 
+			if (out_post_process != nullptr)
+				*out_post_process = entity == cameras.viewport ? default_gameplay_cam : entity;
+
 			return true;
 		};
 
@@ -342,19 +313,12 @@ namespace sfg
 			!disabled_table.ref(),
 		};
 
-		entity_id_t editor_fly_cam		 = NULL_ENTITY_ID;
-		entity_id_t default_gameplay_cam = NULL_ENTITY_ID;
-		i8			min_gameplay_prio	 = 0;
-
 		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
 		{
 			const component_camera_t& camera = row.get<component_camera_t>(1);
 
-			if (camera.priority == -1)
-			{
-				editor_fly_cam = row.id;
+			if (row.id == cameras.viewport)
 				continue;
-			}
 
 			if (default_gameplay_cam == NULL_ENTITY_ID || camera.priority < min_gameplay_prio)
 			{
@@ -363,7 +327,7 @@ namespace sfg
 			}
 		}
 
-		const auto fill_blend_view = [&](const sequence_camera_blend_t& blend) -> bool {
+		const auto fill_blend_view = [&](const camera_override_t& blend) -> bool {
 			if (!blend.active)
 				return false;
 
@@ -396,27 +360,33 @@ namespace sfg
 				.fov_degrees = math::lerp(from_cam.fov_degrees, to_cam.fov_degrees, blend.alpha),
 			};
 
+			if (out_blending != nullptr)
+				*out_blending = true;
+
+			const entity_id_t primary = blend.alpha >= 0.5f ? to_entity : from_entity;
+
 			if (out_camera_entity != nullptr)
-				*out_camera_entity = blend.alpha >= 0.5f ? to_entity : from_entity;
+				*out_camera_entity = primary;
+
+			if (out_post_process != nullptr)
+				*out_post_process = primary;
 
 			return true;
 		};
 
-		const world_sequence_controller_t& seq_ctrl = world.get_sequence_controller();
+		if (cameras.pilot)
+		{
+			if (fill_blend_view(cameras.preview) || fill_single_view(cameras.preview.to_camera))
+				return true;
 
-		if (fill_blend_view(seq_ctrl.get_editor_camera_blend()))
+			if (fill_single_view(default_gameplay_cam))
+				return true;
+		}
+
+		if (fill_single_view(cameras.viewport))
 			return true;
 
-		if (fill_single_view(seq_ctrl.get_editor_camera_override()))
-			return true;
-
-		if (editor_fly_cam != NULL_ENTITY_ID)
-			return fill_single_view(editor_fly_cam);
-
-		if (fill_blend_view(seq_ctrl.get_runtime_camera_blend()))
-			return true;
-
-		if (fill_single_view(seq_ctrl.get_runtime_camera_override()))
+		if (fill_blend_view(cameras.gameplay) || fill_single_view(cameras.gameplay.to_camera))
 			return true;
 
 		if (fill_single_view(default_gameplay_cam))
@@ -424,6 +394,9 @@ namespace sfg
 
 		if (out_camera_entity != nullptr)
 			*out_camera_entity = NULL_ENTITY_ID;
+
+		if (out_post_process != nullptr)
+			*out_post_process = NULL_ENTITY_ID;
 
 		return false;
 	}

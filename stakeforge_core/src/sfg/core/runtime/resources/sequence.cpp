@@ -66,6 +66,19 @@ namespace sfg
 		istream_t stream = {};
 		stream.open(file_stream.get_raw(), file_stream.get_size());
 
+		return load_runtime(entry, ctx, stream);
+	}
+
+	bool sequence_loader_t::load_runtime(resource_entry_t& entry, resource_context_t& ctx, istream_t& stream)
+	{
+		constexpr size_t metadata_size = 5 * sizeof(u32) + 2 * sizeof(f32);
+
+		if (stream.get_size() - stream.tellg() < metadata_size)
+		{
+			SFG_ERR("sequence metadata is incomplete: {0}", entry.hash);
+			return false;
+		}
+
 		u32 slot_count		 = 0;
 		u32 track_count		 = 0;
 		u32 key_count		 = 0;
@@ -81,6 +94,14 @@ namespace sfg
 		stream >> event_count;
 		stream >> duration;
 		stream >> fps;
+
+		const size_t table_bytes = sizeof(sequence_slot_t) * slot_count + sizeof(sequence_track_runtime_t) * track_count + sizeof(sequence_key_t) * key_count + sizeof(sequence_camera_cut_t) * camera_cut_count + sizeof(sequence_event_t) * event_count;
+
+		if (slot_count > UINT16_MAX || table_bytes != stream.get_size() - stream.tellg())
+		{
+			SFG_ERR("sequence table sizes do not match the payload: {0}", entry.hash);
+			return false;
+		}
 
 		chunk_allocator_t&	memory	= ctx.resource_manager.get_memory();
 		sequence_runtime_t* runtime = memory.get<sequence_runtime_t>(entry.runtime);
@@ -168,6 +189,7 @@ namespace sfg
 		.wire_magic			 = sequence_loader_t::WIRE_MAGIC,
 		.wire_version		 = sequence_loader_t::WIRE_VERSION,
 		.load				 = sequence_loader_t::load,
+		.runtime_load		 = sequence_loader_t::load_runtime,
 		.unload				 = sequence_loader_t::unload,
 	};
 }

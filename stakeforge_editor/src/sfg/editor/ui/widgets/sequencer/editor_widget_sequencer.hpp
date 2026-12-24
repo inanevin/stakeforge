@@ -24,8 +24,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
-#include "editor/assets/editor_asset_operations.hpp"
-#include "editor/editor_command_system.hpp"
 #include "editor/ui/editor_action_menu_common.hpp"
 #include "editor/ui/widgets/editor_split_border.hpp"
 #include "editor/ui/widgets/editor_widget_button.hpp"
@@ -40,7 +38,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/popups/editor_popup_resource.hpp"
 #include "editor/world/editor_world_handle.hpp"
 
-#include <sfg/core/audio/audio_engine.hpp>
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/data/vector.hpp>
 #include <sfg/core/math/vec4f.hpp>
@@ -52,11 +49,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	class editor_asset_manager_t;
+	class editor_world_sequence_controller_t;
 	class world_t;
 	struct editor_payload_t;
 	struct reflected_field_t;
-	struct sequence_camera_blend_t;
 
 	namespace ui
 	{
@@ -91,29 +87,7 @@ namespace sfg
 
 		void set_edit_world(editor_world_handle_t world);
 		void set_active(bool active);
-		void restore_base_state();
-		void apply_preview_state();
-		void refresh_players();
-		void on_player_component_changed();
-		bool select_player_by_entity(entity_id_t entity);
-		bool select_player_by_sequence(sid_t sequence_guid);
-		void set_cursor_time(f32 time);
-		void set_playing(bool playing);
-		void set_loop(bool loop);
-		void set_snap(bool snap);
-		void set_auto_key(bool auto_key);
-		void set_preview_camera(bool enabled);
 		void set_inspector_visible(bool visible);
-
-		bool has_track_for_property(entity_id_t entity, sid_t component_type_id, const sid_t* field_path, u8 field_path_depth, bool& out_has_key_at_cursor) const;
-		bool has_transform_track(entity_id_t entity, sequence_track_kind_e kind, bool& out_has_key_at_cursor) const;
-		void capture_base_transform_value(entity_id_t entity, sequence_track_kind_e kind, const vec4f_t& value);
-		void capture_base_enabled_value(entity_id_t entity, bool enabled);
-		void capture_base_reflected_property(entity_id_t entity, sid_t component_type_id, const sid_t* field_path, u8 field_path_depth, sequence_value_type_e value_type, sid_t resource_sub_type_id);
-		bool key_reflected_property(entity_id_t entity, sid_t component_type_id, const sid_t* field_path, u8 field_path_depth, sequence_value_type_e value_type, sid_t resource_sub_type_id);
-		bool key_entity_transform(entity_id_t entity, bool key_pos, bool key_rot, bool key_scale);
-		bool key_entity_enabled(entity_id_t entity);
-		void draw_viewport_debug(world_t& world, span_t<const entity_id_t> selected_entities) const;
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -134,64 +108,9 @@ namespace sfg
 			return _active;
 		}
 
-		inline bool has_active_sequence() const
-		{
-			return _active && _active_sequence_guid != NULL_SID;
-		}
-
-		inline u64 get_visual_revision() const
-		{
-			return _visual_revision;
-		}
-
-		inline bool is_auto_key_enabled() const
-		{
-			return _auto_key;
-		}
-
-		inline bool is_playing() const
-		{
-			return _is_playing;
-		}
-
-		inline bool is_loop_enabled() const
-		{
-			return _loop;
-		}
-
-		inline bool is_snap_enabled() const
-		{
-			return _snap;
-		}
-
 		inline bool is_inspector_visible() const
 		{
 			return _inspector_visible;
-		}
-
-		inline bool is_pilot_camera_enabled() const
-		{
-			return _pilot_camera;
-		}
-
-		inline entity_id_t get_active_player_entity() const
-		{
-			return _active_player_entity;
-		}
-
-		inline sid_t get_active_sequence_guid() const
-		{
-			return _active_sequence_guid;
-		}
-
-		inline f32 get_cursor_time() const
-		{
-			return _cursor_time;
-		}
-
-		inline const sequence_def_t& get_active_sequence_def() const
-		{
-			return _sequence;
 		}
 
 	private:
@@ -270,18 +189,6 @@ namespace sfg
 			f32				 time_offset = 0.0f;
 		};
 
-		struct base_snapshot_entry_t
-		{
-			vec4f_t				  float_value								= vec4f_t::zero;
-			u64					  raw_value									= 0;
-			sid_t				  component_type_id							= NULL_SID;
-			sid_t				  field_path[SEQUENCE_MAX_FIELD_PATH_DEPTH] = {};
-			entity_id_t			  entity									= NULL_ENTITY_ID;
-			u8					  field_path_depth							= 0;
-			sequence_track_kind_e kind										= sequence_track_kind_e::transform_pos;
-			sequence_value_type_e value_type								= sequence_value_type_e::invalid;
-		};
-
 		struct add_track_option_t
 		{
 			string_t			  label										= {};
@@ -300,40 +207,10 @@ namespace sfg
 			u16			slot   = SEQUENCE_CAMERA_CUT_NONE_SLOT;
 		};
 
-		struct preview_audio_voice_t
-		{
-			audio_voice_handle_t voice		 = {};
-			sid_t				 resource	 = NULL_SID;
-			u32					 track_index = UINT32_MAX;
-			u32					 key_index	 = UINT32_MAX;
-		};
-
-		// world / sequence state
-		world_t*	get_world() const;
-		bool		load_sequence_from_asset(sid_t sequence_guid);
-		bool		commit_sequence_edit(const sequence_def_t& previous, const char* debug_name);
-		void		select_player(u32 player_option_index);
-		void		create_new_sequence_and_player();
-		u16			ensure_slot_for_entity(entity_id_t entity, bool& out_modified_sequence);
-		void		bind_slot_to_entity(u16 slot_index, entity_id_t entity);
-		entity_id_t resolve_slot_entity(u16 slot_index) const;
-		u32			find_track(u16 slot_index, sequence_track_kind_e kind, sid_t component_type_id = NULL_SID, const sid_t* field_path = nullptr, u8 field_path_depth = 0) const;
-		bool		read_live_key_for_track(const sequence_track_def_t& track, entity_id_t target_entity, sequence_key_t& out_key) const;
-		void		upsert_key_on_track(u32 track_index, const sequence_key_t& key);
-		void		capture_base_state_for_sequence();
-		void		capture_base_state_for_track(const sequence_track_def_t& track, entity_id_t entity);
-		void		update_pilot_camera_override(entity_id_t active_camera, const sequence_camera_blend_t& active_blend);
-		bool		ensure_preview_resource_loaded(sid_t guid, resource_type_e type);
-		void		preload_sequence_preview_resources();
-		void		release_preview_resources();
-		bool		get_audio_clip_natural_duration(const sequence_track_def_t& track, const sequence_key_t& key, f32& out_natural_dur) const;
-		f32			resolve_audio_clip_duration(const sequence_track_def_t& track, const sequence_key_t& key) const;
-		f32			resolve_anim_clip_duration(const sequence_key_t& key) const;
-		bool		get_anim_clip_cycle_durations(const sequence_key_t& key, f32& out_first_cycle, f32& out_loop_period) const;
-		void		start_preview_audio_for_track(u32 track_index, u32 key_index, const sequence_key_t& key, f32 seek_offset_sec);
-		void		stop_preview_audio_for_track(u32 track_index);
-		void		stop_all_preview_audio();
-		void		tick_preview_audio(f32 prev_time, f32 curr_time, bool wrapped);
+		// player controls
+		void	 refresh_players();
+		void	 sync_controller();
+		world_t* get_world() const;
 
 		// ui rebuild & sync
 		void rebuild_rows();
@@ -354,16 +231,12 @@ namespace sfg
 		void copy_selected_keys();
 		void paste_copied_keys();
 		void duplicate_selected_keys();
-		bool has_any_solo_track() const;
-		bool is_track_solo(u32 track_index) const;
-		bool is_track_suppressed(u32 track_index) const;
 		void frame_all_timeline();
 		void begin_timeline_pan(const vec2f_t& screen_pos);
 		void update_timeline_pan(const vec2f_t& screen_pos);
 		void end_timeline_pan();
 		void handle_timeline_wheel(f32 delta);
 		void handle_timeline_key(const ui::key_event_t& ev);
-		f32	 snap_time(f32 time) const;
 		f32	 snap_drag_time(f32 raw_time, bool clamp_to_duration, bool exclude_selection, bool include_playhead, bool include_duration, u32 exclude_edge_track, u32 exclude_edge_key, bool& out_snapped_to_element) const;
 		f32	 time_to_local_x(f32 time) const;
 		f32	 local_x_to_time(f32 local_x) const;
@@ -471,8 +344,6 @@ namespace sfg
 		static void		   on_inspector_batch_reverse_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void		   on_search_edited(void* user_data);
 		static void		   on_search_clear_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
-		static void		   on_command_event(editor_command_system_t& system, const editor_command_t& command, void* user_data);
-		static void		   on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data);
 		static u16		   on_player_selected(void* user_data);
 		static void		   on_player_pressed(u16 value, void* user_data);
 		static const char* on_player_build_title(u64 value, void* user_data);
@@ -529,9 +400,9 @@ namespace sfg
 		static void		   draw_playhead_overlay(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
 	private:
-		sequence_def_t							_sequence															 = {};
-		sequence_def_t							_drag_before_sequence												 = {};
-		sequence_def_t							_inspector_before_sequence											 = {};
+		editor_world_sequence_controller_t*		_controller															 = nullptr;
+		u64										_last_model_revision												 = 0;
+		u64										_last_visual_revision												 = 0;
 		char									_inspector_event_name_buf[SEQUENCE_EVENT_NAME_CAPACITY]				 = {};
 		char									_inspector_event_param_str_buf[SEQUENCE_EVENT_PARAM_STRING_CAPACITY] = {};
 		char									_inspector_anim_dur_reset_tooltip[64]								 = {};
@@ -540,7 +411,6 @@ namespace sfg
 		vector_t<editor_dropdown_item_t>		_player_dropdown_items												 = {};
 		vector_t<row_t>							_rows																 = {};
 		vector_t<u8>							_slot_expanded														 = {};
-		vector_t<u8>							_track_solo															 = {};
 		string_t								_search_filter														 = {};
 		vector_t<selected_key_t>				_selected_keys														 = {};
 		vector_t<u32>							_selected_cuts														 = {};
@@ -557,13 +427,10 @@ namespace sfg
 		vector_t<f32>							_inspector_batch_key_times											 = {};
 		vector_t<f32>							_inspector_batch_cut_times											 = {};
 		vector_t<f32>							_inspector_batch_event_times										 = {};
-		vector_t<base_snapshot_entry_t>			_base_snapshot														 = {};
 		vector_t<add_track_option_t>			_menu_add_track_options												 = {};
 		vector_t<camera_menu_option_t>			_menu_camera_options												 = {};
 		vector_t<editor_action_menu_row_desc_t> _menu_root_rows														 = {};
 		vector_t<editor_action_menu_row_desc_t> _menu_child_rows													 = {};
-		vector_t<preview_audio_voice_t>			_preview_voices														 = {};
-		vector_t<sid_t>							_preview_loaded_resources											 = {};
 		editor_dropdown_t						_player_dropdown													 = {};
 		editor_widget_button_t					_new_sequence_button												 = {};
 		editor_widget_button_t					_add_entity_button													 = {};
@@ -627,16 +494,11 @@ namespace sfg
 		editor_widget_button_t					_inspector_batch_reverse_button										 = {};
 		editor_input_field_t					_search_input														 = {};
 		editor_popup_resource_t					_resource_picker													 = {};
-		editor_command_listener_handle_t		_command_listener													 = {};
-		editor_asset_action_listener_handle_t	_asset_action_listener												 = {};
 		ui::ui_context_t*						_ui																	 = nullptr;
 		editor_world_handle_t					_edit_world															 = {};
-		sid_t									_active_sequence_guid												 = NULL_SID;
 		sid_t									_picker_resource_sub_type											 = NULL_SID;
-		u64										_visual_revision													 = 1;
 		u64										_inspector_anim_resource_value										 = NULL_RESOURCE_HANDLE;
 		u64										_inspector_key_resource_value										 = NULL_RESOURCE_HANDLE;
-		entity_id_t								_active_player_entity												 = NULL_ENTITY_ID;
 		ui::widget_id_t							_root																 = NULL_WIDGET;
 		ui::widget_id_t							_toolbar															 = NULL_WIDGET;
 		ui::widget_id_t							_timecode_label														 = NULL_WIDGET;
@@ -728,7 +590,6 @@ namespace sfg
 		i32										_inspector_key_i32_value											 = 0;
 		u32										_inspector_key_u32_value											 = 0;
 		u32										_inspector_event_param_u32_value									 = 0;
-		f32										_cursor_time														 = 0.0f;
 		f32										_pixels_per_second													 = 120.0f;
 		f32										_drag_start_x														 = 0.0f;
 		f32										_drag_anchor_initial_time											 = 0.0f;
@@ -760,11 +621,6 @@ namespace sfg
 		u8										_inspector_key_spline_value											 = 0;
 		u8										_inspector_key_bool_value											 = 0;
 		bool									_active																 = false;
-		bool									_is_playing															 = false;
-		bool									_loop																 = true;
-		bool									_snap																 = true;
-		bool									_auto_key															 = false;
-		bool									_pilot_camera														 = false;
 		bool									_scrubbing															 = false;
 		bool									_dragging_duration													 = false;
 		bool									_hovering_duration_notch											 = false;
@@ -777,9 +633,7 @@ namespace sfg
 		bool									_panning															 = false;
 		bool									_marquee_selecting													 = false;
 		bool									_marquee_additive													 = false;
-		bool									_base_state_captured												 = false;
 		bool									_context_menu_open													 = false;
 		bool									_inspector_visible													 = true;
-		bool									_ignore_next_command_reload											 = false;
 	};
 }

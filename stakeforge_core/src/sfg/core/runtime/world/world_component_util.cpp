@@ -123,6 +123,5 @@ namespace sfg
 		}
 
 		world.refresh_component_table_cache();
-		world.get_sequence_controller().invalidate_bindings();
 	}
 }

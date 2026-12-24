@@ -40,6 +40,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/world/world_debug_draw.hpp"
 #include "core/runtime/world/world_particle_simulation.hpp"
 #include "core/runtime/world/world_screen.hpp"
+#include "core/runtime/world/world_util.hpp"
 #include "core/runtime/world/world_sequence_controller.hpp"
 #include "core/runtime/physics/physics_world.hpp"
 
@@ -345,6 +346,12 @@ namespace sfg
 		/// <summary>[Engine Internal] Rebinds cached pointers to core engine/system component tables after table storage grows or migrates.</summary>
 		void refresh_component_table_cache();
 
+		/// <summary>Changes whenever cached component table addresses or layouts must be resolved again.</summary>
+		inline u32 get_component_table_revision() const
+		{
+			return _component_table_revision;
+		}
+
 		/// <summary>Returns a const pointer to the component table for <paramref name="type_id"/>, or nullptr if not registered.</summary>
 		const ecs_component_table_t* find_component_table(sid_t type_id) const;
 
@@ -542,6 +549,17 @@ namespace sfg
 			return _sequence_controller;
 		}
 
+		/// <summary>Camera layers evaluated when resolving the active view.</summary>
+		inline world_camera_state_t& get_camera_state()
+		{
+			return _camera_state;
+		}
+
+		inline const world_camera_state_t& get_camera_state() const
+		{
+			return _camera_state;
+		}
+
 		/// <summary>Returns the entity ID of the currently active main camera, or <c>NULL_ENTITY_ID</c> if none.</summary>
 		inline entity_id_t get_main_camera_entity() const
 		{
@@ -598,7 +616,6 @@ namespace sfg
 		void update_entity_transform_for_tick(entity_id_t id, const component_hierarchy_t& own_hierarchy, const quat_t& parent_abs_rot, const vec3f_t& parent_abs_scale, const mat4x3_t& parent_abs_mat, bool parent_dirty);
 		void update_entity_transform_from_physics(entity_id_t id, const component_hierarchy_t& own_hierarchy, const quat_t& parent_abs_rot, const vec3f_t& parent_abs_scale, const mat4x3_t& parent_abs_mat, bool parent_dirty);
 		void set_entity_snap_interpolation_recursive(entity_id_t id);
-		void scan_sequence_resources(resource_handle_t sequence_handle);
 
 	private:
 		struct stats_debug_state_t
@@ -642,6 +659,8 @@ namespace sfg
 		world_audio_controller_t		_audio_controller			  = {};
 		world_canvas_controller_t		_canvas_controller			  = {};
 		world_particle_simulation_t		_particle_simulation		  = {};
+		u32								_component_table_revision	  = 0;
+		world_camera_state_t			_camera_state				  = {};
 		world_sequence_controller_t		_sequence_controller		  = {};
 		engine_components_t				_engine_components			  = {};
 		system_components_t				_system_components			  = {};

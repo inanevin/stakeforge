@@ -27,6 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/audio/audio_engine.hpp"
 #include "core/memory/frame_allocator.hpp"
+#include "core/math/math.hpp"
 #include "core/runtime/resources/audio.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
 #include "core/runtime/world/ecs.hpp"
@@ -38,6 +39,7 @@ namespace sfg
 		SFG_ASSERT(_world == nullptr);
 
 		_world = &world;
+		_clips.reserve(8);
 	}
 
 	void world_audio_controller_t::uninit()
@@ -52,9 +54,16 @@ namespace sfg
 
 	void world_audio_controller_t::clear()
 	{
-		ecs_component_table_t&			system_table = _world->get_component_table(type_id_t<component_system_audio_source_t>::value);
-		frame_vector_t<entity_id_t>		entities	 = {};
-		const ecs_component_table_ref_t refs[]		 = {
+		while (!_clips.empty())
+		{
+			audio_voice_handle_t voice = _clips.back();
+			stop_clip(voice);
+		}
+
+		ecs_component_table_t&		system_table = _world->get_component_table(type_id_t<component_system_audio_source_t>::value);
+		frame_vector_t<entity_id_t> entities	 = {};
+
+		const ecs_component_table_ref_t refs[] = {
 			system_table.ref(),
 		};
 
@@ -125,6 +134,92 @@ namespace sfg
 		SFG_ASSERT(time_scale >= 0.0f);
 
 		_time_scale = time_scale;
+	}
+
+	void world_audio_controller_t::stop_clip(audio_voice_handle_t& voice)
+	{
+		if (voice.is_null())
+			return;
+
+		audio_engine_t& engine = audio_engine_t::get();
+
+		if (engine.is_voice_valid(voice))
+			engine.destroy_voice(voice);
+
+		const auto it = std::find(_clips.begin(), _clips.end(), voice);
+
+		if (it != _clips.end())
+		{
+			*it = _clips.back();
+			_clips.pop_back();
+		}
+
+		voice = {};
+	}
+
+	void world_audio_controller_t::update_clip(audio_voice_handle_t& voice, entity_id_t entity, const audio_clip_t& clip, f32 elapsed, f32 speed, bool preview)
+	{
+		audio_engine_t&					engine = audio_engine_t::get();
+		const component_audio_source_t* source = _world->get_component_table<component_audio_source_t>().find_as_const<component_audio_source_t>(entity);
+
+		if (!engine.is_init() || source == nullptr || !_world->is_entity_enabled(entity) || speed <= 0.0f || (!preview && !_is_playing))
+		{
+			stop_clip(voice);
+			return;
+		}
+
+		const component_system_transform_t& transform = _world->get_component_table<component_system_transform_t>().get_as_const<component_system_transform_t>(entity);
+
+		const audio_voice_settings_t settings{
+			.position		= transform.abs_pos,
+			.direction		= transform.abs_rot * vec3f_t::forward,
+			.volume			= clip.volume,
+			.pitch			= clip.pitch * speed * (preview || _time_scale == 0.0f ? 1.0f : _time_scale),
+			.min_distance	= source->min_distance,
+			.max_distance	= source->max_distance,
+			.rolloff		= source->rolloff,
+			.doppler_factor = source->doppler_factor,
+			.attenuation	= preview ? audio_attenuation_e::none : source->attenuation,
+			.spatialized	= !preview && source->spatialized != 0,
+			.looping		= clip.looping,
+		};
+
+		if (!voice.is_null() && engine.is_voice_valid(voice))
+		{
+			engine.set_voice_settings(voice, settings);
+			return;
+		}
+
+		stop_clip(voice);
+		const audio_runtime_t* audio = resource_manager_t::get().find_runtime<audio_runtime_t>(clip.resource);
+
+		if (audio == nullptr)
+			return;
+
+		const audio_voice_create_desc_t desc{
+			.settings = settings,
+			.resource = clip.resource,
+			.bus	  = source->bus,
+			.preview  = preview,
+		};
+
+		voice = engine.create_voice(*audio, desc);
+
+		if (voice.is_null())
+			return;
+
+		_clips.push_back(voice);
+		const f32 duration = static_cast<f32>(audio->header.frame_count) / audio->header.sample_rate;
+		const f32 offset   = elapsed * clip.pitch;
+
+		if (offset > 0.0f && duration > 0.0f && !engine.seek_voice(voice, clip.looping ? math::fmodf(offset, duration) : offset))
+		{
+			stop_clip(voice);
+			return;
+		}
+
+		if ((preview || !is_playback_paused()) && !engine.start_voice(voice))
+			stop_clip(voice);
 	}
 
 	bool world_audio_controller_t::play(entity_id_t entity)
@@ -213,8 +308,17 @@ namespace sfg
 
 	void world_audio_controller_t::pause_voices()
 	{
-		ecs_component_table_t&			system_table = _world->get_component_table(type_id_t<component_system_audio_source_t>::value);
-		const ecs_component_table_ref_t refs[]		 = {
+		audio_engine_t& engine = audio_engine_t::get();
+
+		for (audio_voice_handle_t clip : _clips)
+		{
+			if (engine.is_voice_valid(clip) && !engine.is_voice_at_end(clip))
+				engine.pause_voice(clip);
+		}
+
+		ecs_component_table_t& system_table = _world->get_component_table(type_id_t<component_system_audio_source_t>::value);
+
+		const ecs_component_table_ref_t refs[] = {
 			system_table.ref(),
 		};
 
@@ -232,8 +336,17 @@ namespace sfg
 
 	void world_audio_controller_t::resume_voices()
 	{
-		ecs_component_table_t&			system_table = _world->get_component_table(type_id_t<component_system_audio_source_t>::value);
-		const ecs_component_table_ref_t refs[]		 = {
+		audio_engine_t& engine = audio_engine_t::get();
+
+		for (audio_voice_handle_t clip : _clips)
+		{
+			if (engine.is_voice_valid(clip) && !engine.is_voice_at_end(clip))
+				engine.start_voice(clip);
+		}
+
+		ecs_component_table_t& system_table = _world->get_component_table(type_id_t<component_system_audio_source_t>::value);
+
+		const ecs_component_table_ref_t refs[] = {
 			system_table.ref(),
 		};
 

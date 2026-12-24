@@ -102,7 +102,8 @@ namespace sfg
 		void stop(entity_id_t entity, bool clear_particles);
 
 		/// <summary>Resets and restarts the particle emitter on <paramref name="entity"/> from elapsed time zero.</summary>
-		void restart(entity_id_t entity);
+		/// <param name="burst_count">Overrides the first burst only. Zero uses the emitter setting.</param>
+		void restart(entity_id_t entity, u32 burst_count = 0);
 
 		// -----------------------------------------------------------------------------
 		// queries

@@ -23,8 +23,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/sequencer/editor_widget_sequencer.hpp"
 #include "editor/assets/editor_asset_descriptions.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
-#include "editor/commands/editor_commands_sequence.hpp"
-#include "editor/editor_project.hpp"
 #include "editor/editor_surface_controller.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_action_menu_controller.hpp"
@@ -53,16 +51,13 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/vec3f.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
-#include <sfg/core/runtime/animation/animation_processor.hpp>
 #include <sfg/core/runtime/resources/animation.hpp>
-#include <sfg/core/runtime/resources/audio.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <sfg/core/runtime/world/ecs.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/system_components.hpp>
 #include <sfg/core/runtime/world/world.hpp>
-#include <sfg/core/runtime/world/world_debug_draw.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
@@ -76,256 +71,6 @@ namespace sfg
 #define SEQUENCER_INSPECTOR_SPLIT_MIN_RATIO 0.14f
 #define SEQUENCER_INSPECTOR_SPLIT_MAX_RATIO 0.40f
 #define SEQUENCER_SPLIT_THICKNESS_MULT		2.0f
-
-	namespace
-	{
-		bool resolve_field_offset_in_type(sid_t component_type_id, const sid_t* field_path, u8 field_path_depth, size_t& out_offset)
-		{
-			out_offset = 0;
-
-			if (component_type_id == NULL_SID || field_path_depth == 0 || field_path_depth > SEQUENCE_MAX_FIELD_PATH_DEPTH)
-				return false;
-
-			const reflection_registry_t& registry	  = reflection_registry_t::get();
-			const reflected_type_t*		 current_type = registry.find_type(component_type_id);
-
-			if (current_type == nullptr)
-				return false;
-
-			size_t total_offset = 0;
-
-			for (u8 depth = 0; depth < field_path_depth; ++depth)
-			{
-				const reflected_field_t* matched = nullptr;
-
-				for (u32 i = current_type->fields.start; i < current_type->fields.end; ++i)
-				{
-					const reflected_field_t* candidate = registry.get_field(i);
-
-					if (candidate != nullptr && candidate->field_identifier == field_path[depth])
-					{
-						matched = candidate;
-						break;
-					}
-				}
-
-				if (matched == nullptr)
-					return false;
-
-				total_offset += matched->offset;
-
-				if (depth + 1 < field_path_depth)
-				{
-					if (matched->value_type != reflected_value_type_e::object)
-						return false;
-
-					current_type = registry.find_type(matched->sub_type_id);
-
-					if (current_type == nullptr)
-						return false;
-				}
-			}
-
-			out_offset = total_offset;
-			return true;
-		}
-
-		void write_value_bytes(u8* dst, sequence_value_type_e value_type, const vec4f_t& float_value, u64 raw_value)
-		{
-			switch (value_type)
-			{
-			case sequence_value_type_e::f32: {
-				const f32 val = float_value.x;
-				SFG_MEMCPY(dst, &val, sizeof(f32));
-				break;
-			}
-			case sequence_value_type_e::vec2f: {
-				const vec2f_t val(float_value.x, float_value.y);
-				SFG_MEMCPY(dst, &val, sizeof(vec2f_t));
-				break;
-			}
-			case sequence_value_type_e::vec3f: {
-				const vec3f_t val(float_value.x, float_value.y, float_value.z);
-				SFG_MEMCPY(dst, &val, sizeof(vec3f_t));
-				break;
-			}
-			case sequence_value_type_e::vec4f: {
-				SFG_MEMCPY(dst, &float_value, sizeof(vec4f_t));
-				break;
-			}
-			case sequence_value_type_e::color: {
-				const color_t val(float_value.x, float_value.y, float_value.z, float_value.w);
-				SFG_MEMCPY(dst, &val, sizeof(color_t));
-				break;
-			}
-			case sequence_value_type_e::quat: {
-				const quat_t val = quat_t(float_value.x, float_value.y, float_value.z, float_value.w).normalized();
-				SFG_MEMCPY(dst, &val, sizeof(quat_t));
-				break;
-			}
-			case sequence_value_type_e::boolean: {
-				const bool val = raw_value != 0;
-				SFG_MEMCPY(dst, &val, sizeof(bool));
-				break;
-			}
-			case sequence_value_type_e::i8: {
-				const i8 val = static_cast<i8>(static_cast<i64>(raw_value));
-				SFG_MEMCPY(dst, &val, sizeof(i8));
-				break;
-			}
-			case sequence_value_type_e::u8: {
-				const u8 val = static_cast<u8>(raw_value);
-				SFG_MEMCPY(dst, &val, sizeof(u8));
-				break;
-			}
-			case sequence_value_type_e::i16: {
-				const i16 val = static_cast<i16>(static_cast<i64>(raw_value));
-				SFG_MEMCPY(dst, &val, sizeof(i16));
-				break;
-			}
-			case sequence_value_type_e::u16: {
-				const u16 val = static_cast<u16>(raw_value);
-				SFG_MEMCPY(dst, &val, sizeof(u16));
-				break;
-			}
-			case sequence_value_type_e::i32: {
-				const i32 val = static_cast<i32>(static_cast<i64>(raw_value));
-				SFG_MEMCPY(dst, &val, sizeof(i32));
-				break;
-			}
-			case sequence_value_type_e::u32: {
-				const u32 val = static_cast<u32>(raw_value);
-				SFG_MEMCPY(dst, &val, sizeof(u32));
-				break;
-			}
-			case sequence_value_type_e::i64: {
-				const i64 val = static_cast<i64>(raw_value);
-				SFG_MEMCPY(dst, &val, sizeof(i64));
-				break;
-			}
-			case sequence_value_type_e::u64:
-			case sequence_value_type_e::resource_handle: {
-				SFG_MEMCPY(dst, &raw_value, sizeof(u64));
-				break;
-			}
-			default:
-				break;
-			}
-		}
-
-		void read_value_bytes(const u8* src, sequence_value_type_e value_type, vec4f_t& out_float, u64& out_raw)
-		{
-			out_float = vec4f_t::zero;
-			out_raw	  = 0;
-
-			switch (value_type)
-			{
-			case sequence_value_type_e::f32: {
-				f32 val = 0.0f;
-				SFG_MEMCPY(&val, src, sizeof(f32));
-				out_float.x = val;
-				break;
-			}
-			case sequence_value_type_e::vec2f: {
-				vec2f_t val = vec2f_t::zero;
-				SFG_MEMCPY(&val, src, sizeof(vec2f_t));
-				out_float = vec4f_t(val.x, val.y, 0.0f, 0.0f);
-				break;
-			}
-			case sequence_value_type_e::vec3f: {
-				vec3f_t val = vec3f_t::zero;
-				SFG_MEMCPY(&val, src, sizeof(vec3f_t));
-				out_float = vec4f_t(val.x, val.y, val.z, 0.0f);
-				break;
-			}
-			case sequence_value_type_e::vec4f: {
-				SFG_MEMCPY(&out_float, src, sizeof(vec4f_t));
-				break;
-			}
-			case sequence_value_type_e::color: {
-				color_t val = color_t::black;
-				SFG_MEMCPY(&val, src, sizeof(color_t));
-				out_float = val.to_vector();
-				break;
-			}
-			case sequence_value_type_e::quat: {
-				quat_t val = quat_t::identity;
-				SFG_MEMCPY(&val, src, sizeof(quat_t));
-				out_float = vec4f_t(val.x, val.y, val.z, val.w);
-				break;
-			}
-			case sequence_value_type_e::boolean: {
-				bool val = false;
-				SFG_MEMCPY(&val, src, sizeof(bool));
-				out_raw = val ? 1 : 0;
-				break;
-			}
-			case sequence_value_type_e::i8: {
-				i8 val = 0;
-				SFG_MEMCPY(&val, src, sizeof(i8));
-				out_raw = static_cast<u64>(static_cast<i64>(val));
-				break;
-			}
-			case sequence_value_type_e::u8: {
-				u8 val = 0;
-				SFG_MEMCPY(&val, src, sizeof(u8));
-				out_raw = static_cast<u64>(val);
-				break;
-			}
-			case sequence_value_type_e::i16: {
-				i16 val = 0;
-				SFG_MEMCPY(&val, src, sizeof(i16));
-				out_raw = static_cast<u64>(static_cast<i64>(val));
-				break;
-			}
-			case sequence_value_type_e::u16: {
-				u16 val = 0;
-				SFG_MEMCPY(&val, src, sizeof(u16));
-				out_raw = static_cast<u64>(val);
-				break;
-			}
-			case sequence_value_type_e::i32: {
-				i32 val = 0;
-				SFG_MEMCPY(&val, src, sizeof(i32));
-				out_raw = static_cast<u64>(static_cast<i64>(val));
-				break;
-			}
-			case sequence_value_type_e::u32: {
-				u32 val = 0;
-				SFG_MEMCPY(&val, src, sizeof(u32));
-				out_raw = static_cast<u64>(val);
-				break;
-			}
-			case sequence_value_type_e::i64: {
-				i64 val = 0;
-				SFG_MEMCPY(&val, src, sizeof(i64));
-				out_raw = static_cast<u64>(val);
-				break;
-			}
-			case sequence_value_type_e::u64:
-			case sequence_value_type_e::resource_handle: {
-				SFG_MEMCPY(&out_raw, src, sizeof(u64));
-				break;
-			}
-			default:
-				break;
-			}
-		}
-
-		bool paths_equal(const sid_t* a, u8 a_depth, const sid_t* b, u8 b_depth)
-		{
-			if (a_depth != b_depth)
-				return false;
-
-			for (u8 i = 0; i < a_depth; ++i)
-			{
-				if (a[i] != b[i])
-					return false;
-			}
-
-			return true;
-		}
-	}
 
 	void editor_widget_sequencer_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
 	{
@@ -400,6 +145,7 @@ namespace sfg
 									  .height = theme.action_button_height,
 									  .style  = editor_widget_button_style_e::accent_subtle,
 								  });
+
 		tree.in(_new_sequence_button.get_root()).pos_mode_y	 = ui::pos_mode_e::relative_in_parent;
 		tree.in(_new_sequence_button.get_root()).pos_value.y = 0.5f;
 		tree.in(_new_sequence_button.get_root()).anchor_y	 = ui::anchor_e::center;
@@ -413,6 +159,7 @@ namespace sfg
 									.height = theme.action_button_height,
 									.style	= editor_widget_button_style_e::normal,
 								});
+
 		tree.in(_add_entity_button.get_root()).pos_mode_y  = ui::pos_mode_e::relative_in_parent;
 		tree.in(_add_entity_button.get_root()).pos_value.y = 0.5f;
 		tree.in(_add_entity_button.get_root()).anchor_y	   = ui::anchor_e::center;
@@ -495,7 +242,7 @@ namespace sfg
 							  .icon_size	  = theme.icon_default_px_size,
 							  .style		  = editor_icon_button_style_e::rail_toggle,
 							  .toggle_enabled = true,
-							  .toggled		  = _loop,
+							  .toggled		  = true,
 						  });
 
 		_snap_button.init(ui,
@@ -510,7 +257,7 @@ namespace sfg
 							  .icon_size	  = theme.icon_default_px_size,
 							  .style		  = editor_icon_button_style_e::rail_toggle,
 							  .toggle_enabled = true,
-							  .toggled		  = _snap,
+							  .toggled		  = true,
 						  });
 
 		_auto_key_button.init(ui,
@@ -535,7 +282,7 @@ namespace sfg
 								  .rounding				 = theme.item_rounding,
 								  .style				 = editor_icon_button_style_e::custom,
 								  .toggle_enabled		 = true,
-								  .toggled				 = _auto_key,
+								  .toggled				 = false,
 							  });
 
 		// right group: fixed-width timecode / frame / fps labels separated by vertical dividers, pilot cam, zoom
@@ -605,7 +352,7 @@ namespace sfg
 								   .icon_size	   = theme.icon_default_px_size,
 								   .style		   = editor_icon_button_style_e::rail_toggle,
 								   .toggle_enabled = true,
-								   .toggled		   = _pilot_camera,
+								   .toggled		   = false,
 							   });
 
 		_zoom_out_button.init(ui,
@@ -704,6 +451,7 @@ namespace sfg
 								   },
 							   .placeholder = "Filter slots / tracks...",
 						   });
+
 		tree.in(_search_input.get_root()).size_mode_x = ui::axis_mode_e::fill;
 		tree.in(_search_input.get_root()).size_mode_y = ui::axis_mode_e::parent_relative;
 		tree.in(_search_input.get_root()).size_value  = {1.0f, 1.0f};
@@ -995,11 +743,13 @@ namespace sfg
 		cut_time_cfg.callbacks.edited			 = on_inspector_cut_time_edited;
 		cut_time_cfg.callbacks.edit_submitted	 = on_inspector_cut_time_submitted;
 		cut_time_cfg.callbacks.user_data		 = this;
-		cut_time_cfg.field						 = {
+
+		cut_time_cfg.field = {
 			.fields		= {.data = &cut_time_ptr, .size = 1},
 			.field_size = sizeof(f32),
 			.type		= editor_input_field_field_type_e::pod_number,
 		};
+
 		_inspector_cut_time_input.init(ui, cut_time_row.right, cut_time_cfg);
 		fit_inspector_control(_inspector_cut_time_input.get_root());
 
@@ -1014,11 +764,13 @@ namespace sfg
 		cut_blend_cfg.callbacks.edited			  = on_inspector_cut_blend_dur_edited;
 		cut_blend_cfg.callbacks.edit_submitted	  = on_inspector_cut_blend_dur_submitted;
 		cut_blend_cfg.callbacks.user_data		  = this;
-		cut_blend_cfg.field						  = {
+
+		cut_blend_cfg.field = {
 			.fields		= {.data = &cut_blend_ptr, .size = 1},
 			.field_size = sizeof(f32),
 			.type		= editor_input_field_field_type_e::pod_number,
 		};
+
 		_inspector_cut_blend_dur_input.init(ui, cut_blend_row.right, cut_blend_cfg);
 		fit_inspector_control(_inspector_cut_blend_dur_input.get_root());
 
@@ -1110,6 +862,7 @@ namespace sfg
 			.field_size = sizeof(_inspector_event_name_buf),
 			.type		= editor_input_field_field_type_e::char_array,
 		};
+
 		_inspector_event_name_input.init(ui, ev_name_row.right, ev_name_cfg);
 		fit_inspector_control(_inspector_event_name_input.get_root());
 
@@ -1129,6 +882,7 @@ namespace sfg
 			.field_size = sizeof(f32),
 			.type		= editor_input_field_field_type_e::pod_number,
 		};
+
 		_inspector_event_time_input.init(ui, ev_time_row.right, ev_time_cfg);
 		fit_inspector_control(_inspector_event_time_input.get_root());
 
@@ -1170,6 +924,7 @@ namespace sfg
 															  .user_data	  = this,
 														  },
 												  });
+
 		tree.in(_inspector_event_param_bool_checkbox.get_root()).pos_mode_y	 = ui::pos_mode_e::relative_in_parent;
 		tree.in(_inspector_event_param_bool_checkbox.get_root()).anchor_y	 = ui::anchor_e::center;
 		tree.in(_inspector_event_param_bool_checkbox.get_root()).pos_value.y = 0.5f;
@@ -1183,11 +938,13 @@ namespace sfg
 		ev_f32_cfg.callbacks.edited					 = on_inspector_event_param_f32_edited;
 		ev_f32_cfg.callbacks.edit_submitted			 = on_inspector_event_param_f32_submitted;
 		ev_f32_cfg.callbacks.user_data				 = this;
-		ev_f32_cfg.field							 = {
+
+		ev_f32_cfg.field = {
 			.fields		= {.data = &ev_f32_ptr, .size = 1},
 			.field_size = sizeof(f32),
 			.type		= editor_input_field_field_type_e::pod_number,
 		};
+
 		_inspector_event_param_f32_input.init(ui, ev_param_f32_row.right, ev_f32_cfg);
 		fit_inspector_control(_inspector_event_param_f32_input.get_root());
 
@@ -1204,11 +961,13 @@ namespace sfg
 		ev_u32_cfg.callbacks.edited					 = on_inspector_event_param_u32_edited;
 		ev_u32_cfg.callbacks.edit_submitted			 = on_inspector_event_param_u32_submitted;
 		ev_u32_cfg.callbacks.user_data				 = this;
-		ev_u32_cfg.field							 = {
+
+		ev_u32_cfg.field = {
 			.fields		= {.data = &ev_u32_ptr, .size = 1},
 			.field_size = sizeof(u32),
 			.type		= editor_input_field_field_type_e::pod_number,
 		};
+
 		_inspector_event_param_u32_input.init(ui, ev_param_u32_row.right, ev_u32_cfg);
 		fit_inspector_control(_inspector_event_param_u32_input.get_root());
 
@@ -1220,11 +979,13 @@ namespace sfg
 		ev_str_cfg.callbacks.edit_begin				 = on_inspector_edit_begin;
 		ev_str_cfg.callbacks.edit_submitted			 = on_inspector_event_param_str_submitted;
 		ev_str_cfg.callbacks.user_data				 = this;
-		ev_str_cfg.field							 = {
+
+		ev_str_cfg.field = {
 			.fields		= {.data = &ev_str_ptr, .size = 1},
 			.field_size = sizeof(_inspector_event_param_str_buf),
 			.type		= editor_input_field_field_type_e::char_array,
 		};
+
 		_inspector_event_param_str_input.init(ui, ev_param_str_row.right, ev_str_cfg);
 		fit_inspector_control(_inspector_event_param_str_input.get_root());
 
@@ -1282,6 +1043,7 @@ namespace sfg
 									 .asset_type = editor_asset_descriptor_from_reflection_sub_type_id(SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_ANIMATION),
 									 .type		 = editor_widget_reference_type_e::asset,
 								 });
+
 		fit_inspector_control(_inspector_anim_ref.get_root());
 
 		const auto add_anim_float_row = [&](const char* label, f32* backing, f32 min_v, f32 max_v, f32 inc, editor_widget_callback_fn edited_fn, editor_widget_callback_fn submitted_fn, editor_input_field_t& field) {
@@ -1301,6 +1063,7 @@ namespace sfg
 				.field_size = sizeof(f32),
 				.type		= editor_input_field_field_type_e::pod_number,
 			};
+
 			field.init(ui, row.right, cfg);
 			fit_inspector_control(field.get_root());
 		};
@@ -1318,11 +1081,13 @@ namespace sfg
 		anim_dur_cfg.callbacks.edited			 = on_inspector_anim_dur_edited;
 		anim_dur_cfg.callbacks.edit_submitted	 = on_inspector_anim_dur_submitted;
 		anim_dur_cfg.callbacks.user_data		 = this;
-		anim_dur_cfg.field						 = {
+
+		anim_dur_cfg.field = {
 			.fields		= {.data = &anim_dur_ptr, .size = 1},
 			.field_size = sizeof(f32),
 			.type		= editor_input_field_field_type_e::pod_number,
 		};
+
 		_inspector_anim_dur_input.init(ui, anim_dur_row.right, anim_dur_cfg);
 		fit_inspector_control(_inspector_anim_dur_input.get_root());
 
@@ -1351,6 +1116,7 @@ namespace sfg
 													   .user_data	   = this,
 												   },
 										   });
+
 		tree.in(_inspector_anim_loop_checkbox.get_root()).pos_mode_y  = ui::pos_mode_e::relative_in_parent;
 		tree.in(_inspector_anim_loop_checkbox.get_root()).anchor_y	  = ui::anchor_e::center;
 		tree.in(_inspector_anim_loop_checkbox.get_root()).pos_value.y = 0.5f;
@@ -1368,6 +1134,7 @@ namespace sfg
 														  .user_data	  = this,
 													  },
 											  });
+
 		tree.in(_inspector_anim_inplace_checkbox.get_root()).pos_mode_y	 = ui::pos_mode_e::relative_in_parent;
 		tree.in(_inspector_anim_inplace_checkbox.get_root()).anchor_y	 = ui::anchor_e::center;
 		tree.in(_inspector_anim_inplace_checkbox.get_root()).pos_value.y = 0.5f;
@@ -1428,6 +1195,7 @@ namespace sfg
 				.field_size = sizeof(f32),
 				.type		= editor_input_field_field_type_e::pod_number,
 			};
+
 			field.init(ui, row.right, cfg);
 			fit_inspector_control(field.get_root());
 			return row.row;
@@ -1466,6 +1234,7 @@ namespace sfg
 														.user_data		= this,
 													},
 											});
+
 		tree.in(_inspector_key_spline_checkbox.get_root()).pos_mode_y  = ui::pos_mode_e::relative_in_parent;
 		tree.in(_inspector_key_spline_checkbox.get_root()).anchor_y	   = ui::anchor_e::center;
 		tree.in(_inspector_key_spline_checkbox.get_root()).pos_value.y = 0.5f;
@@ -1482,11 +1251,13 @@ namespace sfg
 		key_audio_dur_cfg.callbacks.edited			  = on_inspector_key_audio_dur_edited;
 		key_audio_dur_cfg.callbacks.edit_submitted	  = on_inspector_key_audio_dur_submitted;
 		key_audio_dur_cfg.callbacks.user_data		  = this;
-		key_audio_dur_cfg.field						  = {
+
+		key_audio_dur_cfg.field = {
 			.fields		= {.data = &key_audio_dur_ptr, .size = 1},
 			.field_size = sizeof(f32),
 			.type		= editor_input_field_field_type_e::pod_number,
 		};
+
 		_inspector_key_audio_dur_input.init(ui, key_audio_dur_row.right, key_audio_dur_cfg);
 		fit_inspector_control(_inspector_key_audio_dur_input.get_root());
 
@@ -1558,6 +1329,7 @@ namespace sfg
 									.type					 = editor_widget_reference_type_e::asset,
 									.allow_any_resource_type = true,
 								});
+
 		fit_inspector_control(_inspector_key_ref.get_root());
 
 		_inspector_key_audio_vol_row	  = add_key_float_row("Volume", &_inspector_key_audio_vol_value, 0.0f, 4.0f, 0.05f, true, on_inspector_key_audio_vol_edited, on_inspector_key_audio_vol_submitted, _inspector_key_audio_vol_input);
@@ -1579,6 +1351,7 @@ namespace sfg
 													  .user_data	  = this,
 												  },
 										  });
+
 		tree.in(_inspector_key_bool_checkbox.get_root()).pos_mode_y	 = ui::pos_mode_e::relative_in_parent;
 		tree.in(_inspector_key_bool_checkbox.get_root()).anchor_y	 = ui::anchor_e::center;
 		tree.in(_inspector_key_bool_checkbox.get_root()).pos_value.y = 0.5f;
@@ -1600,6 +1373,7 @@ namespace sfg
 			.field_size = sizeof(i32),
 			.type		= editor_input_field_field_type_e::pod_number,
 		};
+
 		_inspector_key_i32_input.init(ui, key_i32_row.right, key_i32_cfg);
 		fit_inspector_control(_inspector_key_i32_input.get_root());
 
@@ -1622,6 +1396,7 @@ namespace sfg
 			.field_size = sizeof(u32),
 			.type		= editor_input_field_field_type_e::pod_number,
 		};
+
 		_inspector_key_u32_input.init(ui, key_u32_row.right, key_u32_cfg);
 		fit_inspector_control(_inspector_key_u32_input.get_root());
 
@@ -1640,6 +1415,7 @@ namespace sfg
 												   .user_data	   = this,
 											   },
 									   });
+
 		fit_inspector_control(_inspector_key_vec2_field.get_root());
 
 		const editor_property_row_t key_vec3_row = editor_misc_widgets_t::make_property_row_with_label(ui, _inspector_key_section, "Value");
@@ -1658,6 +1434,7 @@ namespace sfg
 												   .user_data	   = this,
 											   },
 									   });
+
 		fit_inspector_control(_inspector_key_vec3_field.get_root());
 
 		const editor_property_row_t key_vec4_row = editor_misc_widgets_t::make_property_row_with_label(ui, _inspector_key_section, "Value");
@@ -1675,6 +1452,7 @@ namespace sfg
 												   .user_data	   = this,
 											   },
 									   });
+
 		fit_inspector_control(_inspector_key_vec4_field.get_root());
 
 		const editor_property_row_t key_quat_row = editor_misc_widgets_t::make_property_row_with_label(ui, _inspector_key_section, "Rotation");
@@ -1692,6 +1470,7 @@ namespace sfg
 												   .user_data	   = this,
 											   },
 									   });
+
 		fit_inspector_control(_inspector_key_quat_field.get_root());
 
 		const editor_property_row_t key_color_row = editor_misc_widgets_t::make_property_row_with_label(ui, _inspector_key_section, "Color");
@@ -1709,6 +1488,7 @@ namespace sfg
 													.user_data		= this,
 												},
 										});
+
 		fit_inspector_control(_inspector_key_color_field.get_root());
 
 		_inspector_key_live_row = ui.allocate_widget();
@@ -1727,6 +1507,7 @@ namespace sfg
 											.text  = "Set From Live Entity",
 											.style = editor_widget_button_style_e::accent_subtle,
 										});
+
 		ui.get_input().set_listener(_inspector_key_live_button.get_root(), {.on_click = on_inspector_key_set_live_clicked, .user_data = this});
 
 		const editor_property_row_t batch_scale_row = editor_misc_widgets_t::make_property_row_with_label(ui, _inspector_key_section, "Time Scale");
@@ -1746,6 +1527,7 @@ namespace sfg
 			.field_size = sizeof(f32),
 			.type		= editor_input_field_field_type_e::pod_number,
 		};
+
 		_inspector_batch_scale_input.init(ui, batch_scale_row.right, batch_scale_cfg);
 		fit_inspector_control(_inspector_batch_scale_input.get_root());
 
@@ -1766,6 +1548,7 @@ namespace sfg
 			.field_size = sizeof(f32),
 			.type		= editor_input_field_field_type_e::pod_number,
 		};
+
 		_inspector_batch_shift_input.init(ui, batch_shift_row.right, batch_shift_cfg);
 		fit_inspector_control(_inspector_batch_shift_input.get_root());
 
@@ -1785,22 +1568,19 @@ namespace sfg
 												 .text	= "Reverse Timing",
 												 .style = editor_widget_button_style_e::accent_subtle,
 											 });
+
 		ui.get_input().set_listener(_inspector_batch_reverse_button.get_root(), {.on_click = on_inspector_batch_reverse_clicked, .user_data = this});
 
-		_command_listener	   = editor_command_system_t::get().add_listener(on_command_event, this);
-		_asset_action_listener = editor_asset_manager_t::get().get_operations().add_action_listener(on_assets_action, this);
 		editor_payload_controller_t::get().register_listener(on_payload_drop, nullptr, nullptr, this);
 		ui.set_pre_layout_tick(_root, on_tick, this);
 
-		update_timecode_label();
+		ui.get_tree().set_visible(_root, false);
 		set_inspector_visible(_inspector_visible);
 		apply_split();
-		refresh_inspector();
 	}
 
 	void editor_widget_sequencer_t::uninit()
 	{
-		restore_base_state();
 		close_context_menu();
 
 		editor_payload_controller_t::get().unregister_listener(this);
@@ -1819,13 +1599,6 @@ namespace sfg
 			_ui->clear_pre_layout_tick(_root);
 		}
 
-		editor_command_system_t::get().remove_listener(_command_listener);
-		_command_listener = {};
-
-		editor_asset_manager_t::get().get_operations().remove_action_listener(_asset_action_listener);
-		_asset_action_listener = {};
-
-		release_preview_resources();
 		clear_rows();
 		_search_input.uninit();
 		_inspector_batch_reverse_button.uninit();
@@ -1891,13 +1664,11 @@ namespace sfg
 		if (_ui != nullptr && _root != NULL_WIDGET)
 			_ui->deallocate_widget(_root);
 
-		_ui					  = nullptr;
-		_root				  = NULL_WIDGET;
-		_edit_world			  = {};
-		_active_player_entity = NULL_ENTITY_ID;
-		_active_sequence_guid = NULL_SID;
+		_ui			= nullptr;
+		_root		= NULL_WIDGET;
+		_edit_world = {};
+		_controller = nullptr;
 		clear_selection();
-		_track_solo.resize(0);
 		_search_filter.clear();
 		_hover_scale_handle		 = scale_handle_e::none;
 		_drag_scale_handle		 = scale_handle_e::none;
@@ -1916,22 +1687,21 @@ namespace sfg
 
 	void editor_widget_sequencer_t::set_edit_world(editor_world_handle_t world)
 	{
-		if (_edit_world == world)
-			return;
-
-		restore_base_state();
-		set_playing(false);
-		release_preview_resources();
-
-		_edit_world			  = world;
-		_active_player_entity = NULL_ENTITY_ID;
-		_active_sequence_guid = NULL_SID;
-		_sequence			  = {};
+		editor_world_t* editor = world.is_null() ? nullptr : editor_world_controller_t::get().get_editor_world(world);
+		_edit_world			   = world;
+		_controller			   = editor == nullptr ? nullptr : &editor->get_sequence_controller();
+		_last_model_revision   = 0;
+		_last_visual_revision  = 0;
 		clear_selection();
+		clear_rows();
 		_slot_expanded.resize(0);
-		_track_solo.resize(0);
+		_ui->get_tree().set_visible(_root, _controller != nullptr);
 
-		refresh_players();
+		if (_active && _controller != nullptr)
+		{
+			_controller->set_active(true);
+			sync_controller();
+		}
 	}
 
 	void editor_widget_sequencer_t::set_active(bool active)
@@ -1940,7 +1710,9 @@ namespace sfg
 			return;
 
 		_active = active;
-		++_visual_revision;
+
+		if (_controller != nullptr)
+			_controller->set_active(active);
 
 		if (!_active)
 		{
@@ -1956,19 +1728,11 @@ namespace sfg
 			_drag_scale_handle		 = scale_handle_e::none;
 			_panning				 = false;
 			_marquee_selecting		 = false;
-			set_playing(false);
-			restore_base_state();
 			close_context_menu();
 			return;
 		}
 
-		refresh_players();
-
-		if (_active_sequence_guid != NULL_SID)
-		{
-			capture_base_state_for_sequence();
-			apply_preview_state();
-		}
+		sync_controller();
 	}
 
 	world_t* editor_widget_sequencer_t::get_world() const
@@ -2052,7 +1816,7 @@ namespace sfg
 
 		for (u32 i = 0; i < static_cast<u32>(_player_options.size()); ++i)
 		{
-			if (_player_options[i].entity == _active_player_entity && _player_options[i].sequence_guid == _active_sequence_guid)
+			if (_player_options[i].entity == _controller->get_active_player_entity() && _player_options[i].sequence_guid == _controller->get_active_sequence_guid())
 			{
 				matched_index = i;
 				break;
@@ -2062,931 +1826,20 @@ namespace sfg
 		if (matched_index == UINT32_MAX && !_player_options.empty())
 			matched_index = 0;
 
-		if (matched_index != UINT32_MAX)
-		{
-			select_player(matched_index);
-		}
-		else
-		{
-			restore_base_state();
-			_active_player_entity  = NULL_ENTITY_ID;
-			_active_sequence_guid  = NULL_SID;
-			_selected_player_index = 0;
-			_sequence			   = {};
-			clear_selection();
-			_track_solo.resize(0);
-			_player_dropdown.refresh_title();
-			++_visual_revision;
-			rebuild_rows();
-			update_timecode_label();
-		}
-	}
-
-	void editor_widget_sequencer_t::select_player(u32 player_option_index)
-	{
-		if (player_option_index >= _player_options.size())
-			return;
-
-		const player_option_t& opt	   = _player_options[player_option_index];
-		const bool			   changed = opt.entity != _active_player_entity || opt.sequence_guid != _active_sequence_guid;
-
-		if (changed)
-		{
-			set_playing(false);
-			restore_base_state();
-			release_preview_resources();
-		}
-
-		_selected_player_index = player_option_index;
-		_active_player_entity  = opt.entity;
-		_active_sequence_guid  = opt.sequence_guid;
-
-		if (changed)
-		{
-			_cursor_time = 0.0f;
-			clear_selection();
-			_track_solo.resize(0);
-		}
-
-		load_sequence_from_asset(_active_sequence_guid);
+		_selected_player_index = matched_index == UINT32_MAX ? 0 : matched_index;
 		_player_dropdown.refresh_title();
-		++_visual_revision;
-
-		if (_active)
-		{
-			capture_base_state_for_sequence();
-			apply_preview_state();
-		}
-
-		rebuild_rows();
-		update_timecode_label();
-		refresh_inspector();
-	}
-
-	bool editor_widget_sequencer_t::load_sequence_from_asset(sid_t sequence_guid)
-	{
-		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(sequence_guid);
-
-		if (asset == nullptr || asset->descriptor != "sequence"_hs || asset->embedded_source.empty())
-			return false;
-
-		const nlohmann::json parsed = nlohmann::json::parse(asset->embedded_source, nullptr, false);
-
-		if (parsed.is_discarded() || !parsed.is_object())
-			return false;
-
-		sequence_def_t loaded = {};
-
-		if (!reflection_registry_t::get().type_from_json(type_id_t<sequence_def_t>::value, &loaded, nullptr, parsed))
-			return false;
-
-		_sequence	 = std::move(loaded);
-		_cursor_time = math::clamp(_cursor_time, 0.0f, math::max(_sequence.duration, 0.1f));
-
-		for (size_t i = _selected_keys.size(); i > 0; --i)
-		{
-			const selected_key_t& sel = _selected_keys[i - 1];
-
-			if (sel.track_index >= _sequence.tracks.size() || sel.key_index >= _sequence.tracks[sel.track_index].keys.size())
-				_selected_keys.erase(_selected_keys.begin() + static_cast<ptrdiff_t>(i - 1));
-		}
-
-		for (size_t i = _selected_cuts.size(); i > 0; --i)
-		{
-			if (_selected_cuts[i - 1] >= _sequence.camera_cuts.size())
-				_selected_cuts.erase(_selected_cuts.begin() + static_cast<ptrdiff_t>(i - 1));
-		}
-
-		for (size_t i = _selected_events.size(); i > 0; --i)
-		{
-			if (_selected_events[i - 1] >= _sequence.events.size())
-				_selected_events.erase(_selected_events.begin() + static_cast<ptrdiff_t>(i - 1));
-		}
-
-		if (_slot_expanded.size() != _sequence.slots.size())
-			_slot_expanded.resize(_sequence.slots.size(), 1);
-
-		if (_track_solo.size() != _sequence.tracks.size())
-			_track_solo.resize(_sequence.tracks.size(), 0);
-
-		preload_sequence_preview_resources();
-		update_timeline_content_width();
-		refresh_inspector();
-		return true;
-	}
-
-	bool editor_widget_sequencer_t::commit_sequence_edit(const sequence_def_t& previous, const char* debug_name)
-	{
-		if (_active_sequence_guid == NULL_SID)
-			return false;
-
-		_ignore_next_command_reload = true;
-		const bool ok				= editor_command_sequence_edit_t::edit(_active_sequence_guid, previous, _sequence, debug_name);
-		_ignore_next_command_reload = false;
-		++_visual_revision;
-		return ok;
-	}
-
-	void editor_widget_sequencer_t::create_new_sequence_and_player()
-	{
-		world_t* world = get_world();
-
-		if (world == nullptr)
-			return;
-
-		sequence_def_t default_def = {};
-		nlohmann::json json		   = nlohmann::json::object();
-
-		if (!reflection_registry_t::get().type_to_json(type_id_t<sequence_def_t>::value, &default_def, nullptr, json))
-			return;
-
-		json["schema"] = "sfg.schema.sequence";
-
-		editor_asset_create_desc_t desc = {};
-		desc.embedded_source			= json.dump();
-		desc.descriptor					= "sequence"_hs;
-
-		const string_t& assets_path	   = editor_project_t::get()._runtime.assets_path;
-		sid_t			new_asset_guid = NULL_SID;
-		char			name_buf[32]   = {};
-
-		for (u32 suffix = 0; suffix < 64; ++suffix)
-		{
-			if (suffix == 0)
-				std::snprintf(name_buf, sizeof(name_buf), "Sequence");
-			else
-				std::snprintf(name_buf, sizeof(name_buf), "Sequence_%u", suffix);
-
-			string_t candidate = assets_path;
-			candidate += name_buf;
-			candidate += ".sfg_asset";
-
-			if (file_system_t::exists(candidate.c_str()))
-				continue;
-
-			desc.name = name_buf;
-			editor_asset_manager_t::get().get_operations().create_asset(desc, &new_asset_guid);
-			break;
-		}
-
-		if (new_asset_guid == NULL_SID)
-		{
-			SFG_ERR("failed to create sequence asset from sequencer");
-			return;
-		}
-
-		const entity_id_t			 entity = world->create_entity("Sequence_Player");
-		component_sequence_player_t& player = world->get_component_table<component_sequence_player_t>().add_or_get_as<component_sequence_player_t>(entity);
-		player.sequence						= new_asset_guid;
-		world->scan_for_resources(entity, true);
-		editor_world_controller_t::get().mark_world_dirty(_edit_world);
-
-		_active_player_entity = entity;
-		_active_sequence_guid = new_asset_guid;
-		refresh_players();
-
-		if (editor_panel_t* entities_panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_ENTITIES))
-			static_cast<editor_panel_entities_t*>(entities_panel)->refresh_entities();
-	}
-
-	void editor_widget_sequencer_t::on_player_component_changed()
-	{
-		refresh_players();
-
-		if (_active)
-		{
-			++_visual_revision;
-			rebuild_rows();
-			apply_preview_state();
-		}
-	}
-
-	void editor_widget_sequencer_t::capture_base_state_for_track(const sequence_track_def_t& track, entity_id_t entity)
-	{
-		world_t* world = get_world();
-
-		if (world == nullptr || entity == NULL_ENTITY_ID || !world->is_alive(entity))
-			return;
-
-		if (track.kind == sequence_track_kind_e::audio_trigger || track.kind == sequence_track_kind_e::particle_trigger)
-			return;
-
-		// avoid duplicating an existing snapshot entry for the exact same entity/property
-		for (const base_snapshot_entry_t& existing : _base_snapshot)
-		{
-			if (existing.entity != entity || existing.kind != track.kind)
-				continue;
-
-			if (track.kind != sequence_track_kind_e::reflected_property)
-				return;
-
-			if (existing.component_type_id == track.component_type_id && paths_equal(existing.field_path, existing.field_path_depth, track.field_path, track.field_path_depth))
-				return;
-		}
-
-		base_snapshot_entry_t entry{
-			.component_type_id = track.component_type_id,
-			.entity			   = entity,
-			.field_path_depth  = track.field_path_depth,
-			.kind			   = track.kind,
-			.value_type		   = track.value_type,
-		};
-
-		SFG_MEMCPY(entry.field_path, track.field_path, sizeof(entry.field_path));
-
-		switch (track.kind)
-		{
-		case sequence_track_kind_e::transform_pos: {
-			const vec3f_t pos = world->get_entity_pos_local(entity);
-			entry.float_value = vec4f_t(pos.x, pos.y, pos.z, 0.0f);
-			break;
-		}
-		case sequence_track_kind_e::transform_rot:
-		case sequence_track_kind_e::look_at: {
-			const quat_t rot  = world->get_entity_rot_local(entity);
-			entry.kind		  = sequence_track_kind_e::transform_rot;
-			entry.value_type  = sequence_value_type_e::quat;
-			entry.float_value = vec4f_t(rot.x, rot.y, rot.z, rot.w);
-			break;
-		}
-		case sequence_track_kind_e::transform_scale: {
-			const vec3f_t scale = world->get_entity_scale_local(entity);
-			entry.float_value	= vec4f_t(scale.x, scale.y, scale.z, 0.0f);
-			break;
-		}
-		case sequence_track_kind_e::entity_enabled: {
-			entry.raw_value = world->is_entity_enabled(entity) ? 1 : 0;
-			break;
-		}
-		case sequence_track_kind_e::animation_clip: {
-			break;
-		}
-		case sequence_track_kind_e::reflected_property: {
-			ecs_component_table_t* table = world->find_component_table(track.component_type_id);
-
-			if (table == nullptr || !table->has(entity))
-				return;
-
-			size_t offset = 0;
-
-			if (!resolve_field_offset_in_type(track.component_type_id, track.field_path, track.field_path_depth, offset))
-				return;
-
-			const u8* comp_ptr = static_cast<const u8*>(table->get(entity));
-			read_value_bytes(comp_ptr + offset, track.value_type, entry.float_value, entry.raw_value);
-			break;
-		}
-		default:
-			return;
-		}
-
-		_base_snapshot.push_back(entry);
-	}
-
-	void editor_widget_sequencer_t::capture_base_state_for_sequence()
-	{
-		if (_base_state_captured)
-			return;
-
-		_base_snapshot.resize(0);
-
-		for (const sequence_track_def_t& track : _sequence.tracks)
-		{
-			const entity_id_t entity = resolve_slot_entity(track.slot_index);
-			capture_base_state_for_track(track, entity);
-		}
-
-		_base_state_captured = true;
-	}
-
-	void editor_widget_sequencer_t::restore_base_state()
-	{
-		world_t* world = get_world();
-
-		if (world != nullptr)
-		{
-			world->get_sequence_controller().set_editor_camera_override(NULL_ENTITY_ID);
-			world->get_sequence_controller().set_editor_camera_blend({});
-		}
-
-		if (!_base_state_captured)
-			return;
-
-		if (world != nullptr)
-		{
-			bool any_transform_dirty = false;
-
-			for (const base_snapshot_entry_t& entry : _base_snapshot)
-			{
-				if (entry.entity == NULL_ENTITY_ID || !world->is_alive(entry.entity))
-					continue;
-
-				switch (entry.kind)
-				{
-				case sequence_track_kind_e::transform_pos:
-					world->set_entity_pos_local(entry.entity, vec3f_t(entry.float_value.x, entry.float_value.y, entry.float_value.z));
-					any_transform_dirty = true;
-					break;
-				case sequence_track_kind_e::transform_rot:
-					world->set_entity_rot_local(entry.entity, quat_t(entry.float_value.x, entry.float_value.y, entry.float_value.z, entry.float_value.w));
-					any_transform_dirty = true;
-					break;
-				case sequence_track_kind_e::transform_scale:
-					world->set_entity_scale_local(entry.entity, vec3f_t(entry.float_value.x, entry.float_value.y, entry.float_value.z));
-					any_transform_dirty = true;
-					break;
-				case sequence_track_kind_e::entity_enabled:
-					world->set_entity_enabled(entry.entity, entry.raw_value != 0, true);
-					break;
-				case sequence_track_kind_e::animation_clip:
-					world->get_animation_processor().clear_sequence_pose(entry.entity);
-					break;
-				case sequence_track_kind_e::reflected_property: {
-					ecs_component_table_t* table = world->find_component_table(entry.component_type_id);
-
-					if (table == nullptr || !table->has(entry.entity))
-						break;
-
-					size_t offset = 0;
-
-					if (!resolve_field_offset_in_type(entry.component_type_id, entry.field_path, entry.field_path_depth, offset))
-						break;
-
-					u8* comp_ptr = static_cast<u8*>(table->get(entry.entity));
-					write_value_bytes(comp_ptr + offset, entry.value_type, entry.float_value, entry.raw_value);
-					break;
-				}
-				default:
-					break;
-				}
-			}
-
-			if (any_transform_dirty)
-				world->update_world_transforms();
-		}
-
-		_base_snapshot.resize(0);
-		_base_state_captured = false;
-	}
-
-	void editor_widget_sequencer_t::apply_preview_state()
-	{
-		if (!_active || _active_player_entity == NULL_ENTITY_ID || _active_sequence_guid == NULL_SID)
-			return;
-
-		world_t* world = get_world();
-
-		if (world == nullptr || !world->is_alive(_active_player_entity))
-			return;
-
-		if (!_base_state_captured)
-			capture_base_state_for_sequence();
-
-		entity_id_t				active_camera = NULL_ENTITY_ID;
-		sequence_camera_blend_t active_blend  = {};
-		const span_t<const u8>	solo_span{.data = _track_solo.data(), .size = _track_solo.size()};
-		world->get_sequence_controller().evaluate_def_at_time(_active_player_entity, _sequence, _cursor_time, &active_camera, &active_blend, solo_span);
-		world->get_animation_processor().sync_slot_attachments();
-		update_pilot_camera_override(active_camera, active_blend);
-	}
-
-	void editor_widget_sequencer_t::update_pilot_camera_override(entity_id_t active_camera, const sequence_camera_blend_t& active_blend)
-	{
-		world_t* world = get_world();
-
-		if (world == nullptr)
-			return;
-
-		if (!_active || !_pilot_camera)
-		{
-			world->get_sequence_controller().set_editor_camera_override(NULL_ENTITY_ID);
-			world->get_sequence_controller().set_editor_camera_blend({});
-			return;
-		}
-
-		world->get_sequence_controller().set_editor_camera_blend(active_blend);
-
-		entity_id_t target_cam = active_camera;
-
-		if (target_cam == NULL_ENTITY_ID && !_sequence.camera_cuts.empty())
-		{
-			// when a camera cut track is authored and currently released, preview the highest-priority gameplay camera
-			const ecs_component_table_t& alive_table	 = world->get_component_table<component_alive_t>();
-			const ecs_component_table_t& cam_table		 = world->get_component_table<component_camera_t>();
-			const ecs_component_table_t& transform_table = world->get_component_table<component_system_transform_t>();
-			const ecs_component_table_t& disabled_table	 = world->get_component_table<component_disabled_t>();
-
-			const ecs_component_table_ref_t refs[] = {
-				alive_table.ref(),
-				cam_table.ref(),
-				transform_table.ref(),
-				!disabled_table.ref(),
-			};
-
-			i8 min_priority = 0;
-
-			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
-			{
-				const component_camera_t& cam = row.get<component_camera_t>(1);
-
-				if (cam.priority == -1)
-					continue;
-
-				if (target_cam == NULL_ENTITY_ID || cam.priority < min_priority)
-				{
-					min_priority = cam.priority;
-					target_cam	 = row.id;
-				}
-			}
-		}
-
-		// fall back to first camera slot in the sequence if no camera cut track is authored
-		if (target_cam == NULL_ENTITY_ID)
-		{
-			const ecs_component_table_t& cam_table = world->get_component_table<component_camera_t>();
-
-			for (u16 i = 0; i < static_cast<u16>(_sequence.slots.size()); ++i)
-			{
-				const entity_id_t slot_ent = resolve_slot_entity(i);
-
-				if (slot_ent != NULL_ENTITY_ID && world->is_alive(slot_ent) && cam_table.has(slot_ent))
-				{
-					target_cam = slot_ent;
-					break;
-				}
-			}
-		}
-
-		world->get_sequence_controller().set_editor_camera_override(target_cam);
-	}
-
-	bool editor_widget_sequencer_t::select_player_by_entity(entity_id_t entity)
-	{
-		if (entity == NULL_ENTITY_ID)
-			return false;
-
-		refresh_players();
-
-		for (u32 i = 0; i < static_cast<u32>(_player_options.size()); ++i)
-		{
-			if (_player_options[i].entity == entity)
-			{
-				select_player(i);
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	bool editor_widget_sequencer_t::select_player_by_sequence(sid_t sequence_guid)
-	{
-		if (sequence_guid == NULL_SID)
-			return false;
-
-		refresh_players();
-
-		for (u32 i = 0; i < static_cast<u32>(_player_options.size()); ++i)
-		{
-			if (_player_options[i].sequence_guid == sequence_guid)
-			{
-				select_player(i);
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	void editor_widget_sequencer_t::set_loop(bool loop)
-	{
-		_loop = loop;
-
-		if (_ui != nullptr)
-			_loop_button.set_toggled(_loop);
-	}
-
-	void editor_widget_sequencer_t::set_snap(bool snap)
-	{
-		_snap = snap;
-
-		if (_ui != nullptr)
-			_snap_button.set_toggled(_snap);
-	}
-
-	void editor_widget_sequencer_t::set_auto_key(bool auto_key)
-	{
-		_auto_key = auto_key;
-
-		if (_ui != nullptr)
-			_auto_key_button.set_toggled(_auto_key);
-	}
-
-	void editor_widget_sequencer_t::set_preview_camera(bool enabled)
-	{
-		_pilot_camera = enabled;
-
-		if (_ui != nullptr)
-			_pilot_cam_button.set_toggled(_pilot_camera);
-
-		apply_preview_state();
-	}
-
-	void editor_widget_sequencer_t::set_cursor_time(f32 time)
-	{
-		const f32 max_dur = math::max(_sequence.duration, 0.0f);
-		_cursor_time	  = math::clamp(time, 0.0f, max_dur);
-		++_visual_revision;
-
-		if (!_is_playing)
-			stop_all_preview_audio();
-
-		update_timecode_label();
-		apply_preview_state();
-	}
-
-	void editor_widget_sequencer_t::set_playing(bool playing)
-	{
-		const bool was_playing = _is_playing;
-		_is_playing			   = playing;
-
-		if (_ui != nullptr)
-			_play_button.set_toggled(_is_playing);
-
-		if (was_playing && !_is_playing)
-		{
-			stop_all_preview_audio();
-			return;
-		}
-
-		if (!was_playing && _is_playing && _active && _active_sequence_guid != NULL_SID)
-		{
-			stop_all_preview_audio();
-			preload_sequence_preview_resources();
-
-			// start any audio clips currently spanning the cursor position, seeking into them
-			for (u32 track_idx = 0; track_idx < static_cast<u32>(_sequence.tracks.size()); ++track_idx)
-			{
-				const sequence_track_def_t& track = _sequence.tracks[track_idx];
-
-				if (is_track_suppressed(track_idx) || track.kind != sequence_track_kind_e::audio_trigger)
-					continue;
-
-				u32 active_key = UINT32_MAX;
-
-				for (u32 k = 0; k < static_cast<u32>(track.keys.size()); ++k)
-				{
-					const f32 dur = resolve_audio_clip_duration(track, track.keys[k]);
-
-					if (_cursor_time >= track.keys[k].time && _cursor_time < track.keys[k].time + dur)
-						active_key = k;
-				}
-
-				if (active_key != UINT32_MAX)
-					start_preview_audio_for_track(track_idx, active_key, track.keys[active_key], _cursor_time - track.keys[active_key].time);
-			}
-		}
-	}
-
-	bool editor_widget_sequencer_t::ensure_preview_resource_loaded(sid_t guid, resource_type_e type)
-	{
-		if (guid == NULL_SID || type == resource_type_e::invalid)
-			return false;
-
-		resource_manager_t&		rm	  = resource_manager_t::get();
-		const resource_entry_t* entry = rm.find_entry(guid);
-
-		if (entry != nullptr && entry->state == resource_state_e::ready)
-			return true;
-
-		if (rm.load_resource(guid, type) == resource_state_e::failed)
-			return false;
-
-		if (std::find(_preview_loaded_resources.begin(), _preview_loaded_resources.end(), guid) == _preview_loaded_resources.end())
-			_preview_loaded_resources.push_back(guid);
-
-		return true;
-	}
-
-	void editor_widget_sequencer_t::preload_sequence_preview_resources()
-	{
-		world_t* world = get_world();
-
-		for (const sequence_track_def_t& track : _sequence.tracks)
-		{
-			if (track.kind == sequence_track_kind_e::animation_clip)
-			{
-				for (const sequence_key_t& key : track.keys)
-				{
-					if (key.raw_value != NULL_RESOURCE_HANDLE)
-						ensure_preview_resource_loaded(static_cast<sid_t>(key.raw_value), resource_type_e::animation);
-				}
-			}
-			else if (track.kind == sequence_track_kind_e::audio_trigger)
-			{
-				if (world != nullptr)
-				{
-					const entity_id_t ent = resolve_slot_entity(track.slot_index);
-
-					if (ent != NULL_ENTITY_ID && world->is_alive(ent))
-					{
-						if (const component_audio_source_t* src = world->get_component_table<component_audio_source_t>().find_as_const<component_audio_source_t>(ent))
-						{
-							if (src->audio != NULL_RESOURCE_HANDLE)
-								ensure_preview_resource_loaded(src->audio, resource_type_e::audio);
-						}
-					}
-				}
-
-				for (const sequence_key_t& key : track.keys)
-				{
-					if (key.raw_value != NULL_RESOURCE_HANDLE)
-						ensure_preview_resource_loaded(static_cast<sid_t>(key.raw_value), resource_type_e::audio);
-				}
-			}
-		}
-	}
-
-	void editor_widget_sequencer_t::release_preview_resources()
-	{
-		stop_all_preview_audio();
-
-		resource_manager_t& rm = resource_manager_t::get();
-
-		for (sid_t guid : _preview_loaded_resources)
-			rm.unload_resource(guid, false);
-
-		_preview_loaded_resources.resize(0);
-	}
-
-	bool editor_widget_sequencer_t::get_audio_clip_natural_duration(const sequence_track_def_t& track, const sequence_key_t& key, f32& out_natural_dur) const
-	{
-		out_natural_dur	 = 0.0f;
-		sid_t audio_guid = static_cast<sid_t>(key.raw_value);
-		f32	  pitch		 = key.float_value.z > 0.01f ? key.float_value.z : 1.0f;
-
-		if (world_t* world = get_world())
-		{
-			const entity_id_t ent = resolve_slot_entity(track.slot_index);
-
-			if (ent != NULL_ENTITY_ID && world->is_alive(ent))
-			{
-				if (const component_audio_source_t* src = world->get_component_table<component_audio_source_t>().find_as_const<component_audio_source_t>(ent))
-				{
-					if (audio_guid == NULL_SID)
-						audio_guid = src->audio;
-
-					if (key.float_value.z <= 0.01f && src->pitch > 0.01f)
-						pitch = src->pitch;
-				}
-			}
-		}
-
-		if (audio_guid == NULL_SID)
-			return false;
-
-		const audio_runtime_t* runtime = resource_manager_t::get().find_runtime<audio_runtime_t>(audio_guid);
-
-		if (runtime == nullptr || runtime->header.sample_rate == 0)
-			return false;
-
-		const f32 real_dur = static_cast<f32>(runtime->header.frame_count) / static_cast<f32>(runtime->header.sample_rate);
-		out_natural_dur	   = math::max(real_dur / math::max(pitch, 0.05f), 0.05f);
-		return true;
-	}
-
-	f32 editor_widget_sequencer_t::resolve_audio_clip_duration(const sequence_track_def_t& track, const sequence_key_t& key) const
-	{
-		if (key.float_value.x > 0.01f)
-			return key.float_value.x;
-
-		f32 natural_dur = 0.0f;
-
-		if (get_audio_clip_natural_duration(track, key, natural_dur))
-			return natural_dur;
-
-		return 0.75f;
-	}
-
-	bool editor_widget_sequencer_t::get_anim_clip_cycle_durations(const sequence_key_t& key, f32& out_first_cycle, f32& out_loop_period) const
-	{
-		out_first_cycle = 0.0f;
-		out_loop_period = 0.0f;
-
-		if (key.raw_value == NULL_RESOURCE_HANDLE)
-			return false;
-
-		const animation_runtime_t* anim = resource_manager_t::get().find_runtime<animation_runtime_t>(static_cast<resource_handle_t>(key.raw_value));
-
-		if (anim == nullptr || anim->duration <= 0.01f)
-			return false;
-
-		const f32 speed		 = key.float_value.y > 0.01f ? key.float_value.y : 1.0f;
-		const f32 trim_start = static_cast<f32>(key.param_ms) * 0.001f;
-		const f32 rem		 = anim->duration > trim_start ? (anim->duration - trim_start) : anim->duration;
-
-		out_first_cycle = math::max(rem / speed, 0.05f);
-		out_loop_period = math::max(anim->duration / speed, 0.05f);
-		return true;
-	}
-
-	f32 editor_widget_sequencer_t::resolve_anim_clip_duration(const sequence_key_t& key) const
-	{
-		if (key.float_value.x > 0.01f)
-			return key.float_value.x;
-
-		f32 first_cycle = 0.0f;
-		f32 loop_period = 0.0f;
-
-		if (get_anim_clip_cycle_durations(key, first_cycle, loop_period))
-			return first_cycle;
-
-		return 1.0f;
-	}
-
-	void editor_widget_sequencer_t::start_preview_audio_for_track(u32 track_index, u32 key_index, const sequence_key_t& key, f32 seek_offset_sec)
-	{
-		if (!audio_engine_t::get().is_init() || track_index >= _sequence.tracks.size())
-			return;
-
-		stop_preview_audio_for_track(track_index);
-
-		const sequence_track_def_t& track	   = _sequence.tracks[track_index];
-		sid_t						audio_guid = static_cast<sid_t>(key.raw_value);
-		f32							volume	   = key.float_value.y > 0.0f ? key.float_value.y : 1.0f;
-		f32							pitch	   = key.float_value.z > 0.01f ? key.float_value.z : 1.0f;
-
-		if (world_t* world = get_world())
-		{
-			const entity_id_t ent = resolve_slot_entity(track.slot_index);
-
-			if (ent != NULL_ENTITY_ID && world->is_alive(ent))
-			{
-				if (const component_audio_source_t* src = world->get_component_table<component_audio_source_t>().find_as_const<component_audio_source_t>(ent))
-				{
-					if (audio_guid == NULL_SID)
-						audio_guid = src->audio;
-
-					if (key.float_value.y <= 0.0f)
-						volume = src->volume;
-
-					if (key.float_value.z <= 0.01f && src->pitch > 0.01f)
-						pitch = src->pitch;
-				}
-			}
-		}
-
-		if (audio_guid == NULL_SID || !ensure_preview_resource_loaded(audio_guid, resource_type_e::audio))
-			return;
-
-		const audio_runtime_t* runtime = resource_manager_t::get().find_runtime<audio_runtime_t>(audio_guid);
-
-		if (runtime == nullptr)
-			return;
-
-		const f32  clip_dur	  = resolve_audio_clip_duration(track, key);
-		f32		   nat_dur	  = 0.0f;
-		const bool has_nat	  = get_audio_clip_natural_duration(track, key, nat_dur);
-		const bool is_looping = has_nat && clip_dur > nat_dur + 0.01f;
-
-		const audio_voice_create_desc_t desc{
-			.settings =
-				{
-					.volume		 = volume,
-					.pitch		 = pitch,
-					.attenuation = audio_attenuation_e::none,
-					.spatialized = false,
-					.looping	 = is_looping,
-				},
-			.resource	  = audio_guid,
-			.bus		  = audio_bus_e::sfx,
-			.preview	  = true,
-			.auto_destroy = false,
-		};
-
-		audio_engine_t&			   audio_eng = audio_engine_t::get();
-		const audio_voice_handle_t voice	 = audio_eng.create_voice(*runtime, desc);
-
-		if (!audio_eng.is_voice_valid(voice))
-			return;
-
-		if (seek_offset_sec > 0.01f)
-		{
-			const f32 real_dur = runtime->header.sample_rate != 0 ? static_cast<f32>(runtime->header.frame_count) / static_cast<f32>(runtime->header.sample_rate) : 0.0f;
-			f32		  seek_s   = seek_offset_sec * pitch;
-
-			if (is_looping && real_dur > 0.01f)
-				seek_s = math::fmodf(seek_s, real_dur);
-
-			if (real_dur <= 0.01f || seek_s < real_dur)
-				audio_eng.seek_voice(voice, seek_s);
-		}
-
-		audio_eng.start_voice(voice);
-		_preview_voices.push_back({.voice = voice, .resource = audio_guid, .track_index = track_index, .key_index = key_index});
-	}
-
-	void editor_widget_sequencer_t::stop_preview_audio_for_track(u32 track_index)
-	{
-		audio_engine_t& audio_eng = audio_engine_t::get();
-
-		for (size_t i = _preview_voices.size(); i > 0; --i)
-		{
-			if (_preview_voices[i - 1].track_index != track_index)
-				continue;
-
-			if (audio_eng.is_voice_valid(_preview_voices[i - 1].voice))
-				audio_eng.destroy_voice(_preview_voices[i - 1].voice);
-
-			_preview_voices.erase(_preview_voices.begin() + static_cast<ptrdiff_t>(i - 1));
-		}
-	}
-
-	void editor_widget_sequencer_t::stop_all_preview_audio()
-	{
-		audio_engine_t& audio_eng = audio_engine_t::get();
-
-		for (const preview_audio_voice_t& pv : _preview_voices)
-		{
-			if (audio_eng.is_voice_valid(pv.voice))
-				audio_eng.destroy_voice(pv.voice);
-		}
-
-		_preview_voices.resize(0);
-	}
-
-	void editor_widget_sequencer_t::tick_preview_audio(f32 prev_time, f32 curr_time, bool wrapped)
-	{
-		audio_engine_t& audio_eng = audio_engine_t::get();
-
-		if (wrapped)
-			stop_all_preview_audio();
-
-		for (preview_audio_voice_t& pv : _preview_voices)
-		{
-			if (!pv.voice.is_null() && (!audio_eng.is_voice_valid(pv.voice) || audio_eng.is_voice_at_end(pv.voice)))
-			{
-				if (audio_eng.is_voice_valid(pv.voice))
-					audio_eng.destroy_voice(pv.voice);
-
-				pv.voice = {};
-			}
-		}
-
-		for (u32 track_idx = 0; track_idx < static_cast<u32>(_sequence.tracks.size()); ++track_idx)
-		{
-			const sequence_track_def_t& track = _sequence.tracks[track_idx];
-
-			if (track.kind != sequence_track_kind_e::audio_trigger)
-				continue;
-
-			u32 active_key = UINT32_MAX;
-
-			if (!is_track_suppressed(track_idx))
-			{
-				for (u32 k = 0; k < static_cast<u32>(track.keys.size()); ++k)
-				{
-					const f32 dur = resolve_audio_clip_duration(track, track.keys[k]);
-
-					if (curr_time >= track.keys[k].time && curr_time < track.keys[k].time + dur)
-						active_key = k;
-				}
-			}
-
-			u32 existing_key = UINT32_MAX;
-
-			for (const preview_audio_voice_t& pv : _preview_voices)
-			{
-				if (pv.track_index == track_idx)
-				{
-					existing_key = pv.key_index;
-					break;
-				}
-			}
-
-			if (active_key == UINT32_MAX)
-			{
-				if (existing_key != UINT32_MAX)
-					stop_preview_audio_for_track(track_idx);
-
-				continue;
-			}
-
-			if (active_key != existing_key)
-				start_preview_audio_for_track(track_idx, active_key, track.keys[active_key], math::max(curr_time - track.keys[active_key].time, 0.0f));
-		}
 	}
 
 	void editor_widget_sequencer_t::jump_to_adjacent_key(bool next)
 	{
-		f32	 best_time = next ? _sequence.duration : 0.0f;
+		f32	 best_time = next ? _controller->get_sequence().duration : 0.0f;
 		bool found	   = false;
 
-		for (const sequence_track_def_t& track : _sequence.tracks)
+		for (const sequence_track_def_t& track : _controller->get_sequence().tracks)
 		{
 			for (const sequence_key_t& key : track.keys)
 			{
-				if (next && key.time > _cursor_time + SEQUENCER_KEY_TIME_EPS)
+				if (next && key.time > _controller->get_cursor_time() + SEQUENCER_KEY_TIME_EPS)
 				{
 					if (!found || key.time < best_time)
 					{
@@ -2994,7 +1847,7 @@ namespace sfg
 						found	  = true;
 					}
 				}
-				else if (!next && key.time < _cursor_time - SEQUENCER_KEY_TIME_EPS)
+				else if (!next && key.time < _controller->get_cursor_time() - SEQUENCER_KEY_TIME_EPS)
 				{
 					if (!found || key.time > best_time)
 					{
@@ -3005,7 +1858,7 @@ namespace sfg
 			}
 		}
 
-		set_cursor_time(best_time);
+		_controller->set_cursor_time(best_time);
 	}
 
 	void editor_widget_sequencer_t::update_timecode_label()
@@ -3014,8 +1867,8 @@ namespace sfg
 			return;
 
 		const editor_theme_t& theme = editor_theme_t::get();
-		const f32			  fps	= math::max(_sequence.fps, 1.0f);
-		const u32			  frame = static_cast<u32>(math::round(_cursor_time * fps));
+		const f32			  fps	= math::max(_controller->get_sequence().fps, 1.0f);
+		const u32			  frame = static_cast<u32>(math::round(_controller->get_cursor_time() * fps));
 
 		const ui::vg_text_style_t style{
 			.font		 = theme.font_default_mono,
@@ -3025,7 +1878,7 @@ namespace sfg
 		};
 
 		char time_text[32] = {};
-		std::snprintf(time_text, sizeof(time_text), "%.2fs / %.2fs", _cursor_time, _sequence.duration);
+		std::snprintf(time_text, sizeof(time_text), "%.2fs / %.2fs", _controller->get_cursor_time(), _controller->get_sequence().duration);
 		_ui->set_widget_text(_timecode_label, time_text);
 		_ui->get_paint().set_text(_timecode_label, _ui->widget_text(_timecode_label), _ui->widget_text_len(_timecode_label), style);
 
@@ -3101,16 +1954,17 @@ namespace sfg
 
 	void editor_widget_sequencer_t::refresh_inspector()
 	{
-		if (_ui == nullptr || _inspector_body == NULL_WIDGET)
+		if (_controller == nullptr || _ui == nullptr || _inspector_body == NULL_WIDGET)
 			return;
 
 		ui::layout_tree_t&	  tree		= _ui->get_tree();
 		ui::paint_layer_t&	  paint		= _ui->get_paint();
 		const editor_theme_t& theme		= editor_theme_t::get();
-		const bool			  has_seq	= _active_sequence_guid != NULL_SID;
+		const bool			  has_seq	= _controller->get_active_sequence_guid() != NULL_SID;
 		const u32			  total_sel = get_total_selection_count();
-		const bool			  show_cut	= has_seq && total_sel == 1 && _selected_cuts.size() == 1 && _selected_cuts[0] < _sequence.camera_cuts.size();
-		const bool			  show_ev	= has_seq && total_sel == 1 && _selected_events.size() == 1 && _selected_events[0] < _sequence.events.size();
+		const sequence_def_t& sequence	= _controller->get_sequence();
+		const bool			  show_cut	= has_seq && total_sel == 1 && _selected_cuts.size() == 1 && _selected_cuts[0] < sequence.camera_cuts.size();
+		const bool			  show_ev	= has_seq && total_sel == 1 && _selected_events.size() == 1 && _selected_events[0] < sequence.events.size();
 		bool				  show_anim = false;
 		bool				  show_key	= false;
 		u32					  anim_trk	= UINT32_MAX;
@@ -3125,9 +1979,9 @@ namespace sfg
 			{
 				const selected_key_t sel = _selected_keys[0];
 
-				if (sel.track_index < _sequence.tracks.size() && sel.key_index < _sequence.tracks[sel.track_index].keys.size())
+				if (sel.track_index < sequence.tracks.size() && sel.key_index < sequence.tracks[sel.track_index].keys.size())
 				{
-					if (_sequence.tracks[sel.track_index].kind == sequence_track_kind_e::animation_clip)
+					if (sequence.tracks[sel.track_index].kind == sequence_track_kind_e::animation_clip)
 					{
 						show_anim = true;
 						anim_trk  = sel.track_index;
@@ -3158,11 +2012,11 @@ namespace sfg
 
 		if (show_cut)
 		{
-			const sequence_camera_cut_t& cut	  = _sequence.camera_cuts[_selected_cuts[0]];
+			const sequence_camera_cut_t& cut	  = sequence.camera_cuts[_selected_cuts[0]];
 			const char*					 cam_name = "Gameplay Cam";
 
-			if (cut.slot_index < _sequence.slots.size())
-				cam_name = _sequence.slots[cut.slot_index].name[0] != '\0' ? _sequence.slots[cut.slot_index].name : "Camera";
+			if (cut.slot_index < sequence.slots.size())
+				cam_name = sequence.slots[cut.slot_index].name[0] != '\0' ? sequence.slots[cut.slot_index].name : "Camera";
 
 			char title_buf[96] = {};
 			std::snprintf(title_buf, sizeof(title_buf), "Camera Cut: %s", cam_name);
@@ -3194,7 +2048,7 @@ namespace sfg
 
 		if (show_ev)
 		{
-			const sequence_event_t& ev = _sequence.events[_selected_events[0]];
+			const sequence_event_t& ev = sequence.events[_selected_events[0]];
 			SFG_MEMSET(_inspector_event_name_buf, 0, sizeof(_inspector_event_name_buf));
 			const size_t len = math::min(std::strlen(ev.name), sizeof(_inspector_event_name_buf) - 1);
 			SFG_MEMCPY(_inspector_event_name_buf, ev.name, len);
@@ -3240,7 +2094,7 @@ namespace sfg
 
 		if (show_anim)
 		{
-			const sequence_key_t& key	   = _sequence.tracks[anim_trk].keys[anim_key];
+			const sequence_key_t& key	   = sequence.tracks[anim_trk].keys[anim_key];
 			_inspector_anim_resource_value = key.raw_value;
 
 			u64* anim_ref_ptr = &_inspector_anim_resource_value;
@@ -3256,14 +2110,15 @@ namespace sfg
 				.type		= editor_widget_reference_type_e::asset,
 			});
 
-			_inspector_anim_time_value		= key.time;
-			_inspector_anim_dur_value		= resolve_anim_clip_duration(key);
-			_inspector_anim_speed_value		= key.float_value.y > 0.01f ? key.float_value.y : 1.0f;
-			_inspector_anim_blend_in_value	= key.float_value.z;
-			_inspector_anim_blend_out_value = key.float_value.w;
-			_inspector_anim_trim_value		= static_cast<f32>(key.param_ms) * 0.001f;
-			_inspector_anim_loop_value		= (key.flags & SEQUENCE_ANIM_CLIP_FLAG_LOOP) != 0 ? 1u : 0u;
-			_inspector_anim_inplace_value	= (key.flags & SEQUENCE_ANIM_CLIP_FLAG_IN_PLACE) != 0 ? 1u : 0u;
+			const sequence_animation_clip_t clip = key.get_animation_clip();
+			_inspector_anim_time_value			 = key.time;
+			_inspector_anim_dur_value			 = _controller->resolve_anim_clip_duration(key);
+			_inspector_anim_speed_value			 = clip.speed;
+			_inspector_anim_blend_in_value		 = clip.blend_in;
+			_inspector_anim_blend_out_value		 = clip.blend_out;
+			_inspector_anim_trim_value			 = clip.trim;
+			_inspector_anim_loop_value			 = clip.loop ? 1u : 0u;
+			_inspector_anim_inplace_value		 = clip.in_place ? 1u : 0u;
 
 			if (!_inspector_anim_time_input.is_editing())
 				_inspector_anim_time_input.refresh_field_data();
@@ -3288,7 +2143,7 @@ namespace sfg
 
 			f32		   first_cycle = 0.0f;
 			f32		   loop_period = 0.0f;
-			const bool has_natural = get_anim_clip_cycle_durations(key, first_cycle, loop_period);
+			const bool has_natural = _controller->get_anim_clip_cycle_durations(key, first_cycle, loop_period);
 			tree.set_visible(_inspector_anim_dur_reset_btn, has_natural);
 
 			if (editor_tooltip_controller_t* tc = editor_tooltip_controller_t::find(*_ui))
@@ -3396,7 +2251,7 @@ namespace sfg
 				return;
 			}
 
-			const sequence_track_def_t& track = _sequence.tracks[sel_trk];
+			const sequence_track_def_t& track = sequence.tracks[sel_trk];
 			const sequence_key_t&		key	  = track.keys[sel_key];
 
 			tree.set_visible(_inspector_key_time_row, true, false);
@@ -3430,9 +2285,10 @@ namespace sfg
 				tree.set_visible(_inspector_key_audio_vol_row, true, false);
 				tree.set_visible(_inspector_key_audio_pitch_row, true, false);
 
-				_inspector_key_audio_dur_value	 = resolve_audio_clip_duration(track, key);
-				_inspector_key_audio_vol_value	 = key.float_value.y > 0.0f ? key.float_value.y : 1.0f;
-				_inspector_key_audio_pitch_value = key.float_value.z > 0.01f ? key.float_value.z : 1.0f;
+				_inspector_key_audio_dur_value	  = _controller->resolve_audio_clip_duration(track, key);
+				const sequence_audio_clip_t audio = key.get_audio_clip(NULL_RESOURCE_HANDLE, 1.0f, 1.0f);
+				_inspector_key_audio_vol_value	  = audio.volume;
+				_inspector_key_audio_pitch_value  = audio.pitch;
 
 				if (!_inspector_key_audio_dur_input.is_editing())
 					_inspector_key_audio_dur_input.refresh_field_data();
@@ -3444,7 +2300,7 @@ namespace sfg
 					_inspector_key_audio_pitch_input.refresh_field_data();
 
 				f32		   nat_dur	   = 0.0f;
-				const bool has_natural = get_audio_clip_natural_duration(track, key, nat_dur);
+				const bool has_natural = _controller->get_audio_clip_natural_duration(track, key, nat_dur);
 				tree.set_visible(_inspector_key_audio_dur_reset_btn, has_natural);
 
 				if (editor_tooltip_controller_t* tc = editor_tooltip_controller_t::find(*_ui))
@@ -3466,18 +2322,18 @@ namespace sfg
 
 				_inspector_look_at_target_labels.resize(0);
 				_inspector_look_at_target_items.resize(0);
-				_inspector_look_at_target_labels.reserve(_sequence.slots.size() + 1);
-				_inspector_look_at_target_items.reserve(_sequence.slots.size() + 1);
+				_inspector_look_at_target_labels.reserve(sequence.slots.size() + 1);
+				_inspector_look_at_target_items.reserve(sequence.slots.size() + 1);
 
 				_inspector_look_at_target_labels.push_back("Release (None)");
 				_inspector_look_at_target_items.push_back({.text = _inspector_look_at_target_labels.back().c_str(), .value = SEQUENCE_CAMERA_CUT_NONE_SLOT});
 
-				for (u16 s = 0; s < static_cast<u16>(_sequence.slots.size()); ++s)
+				for (u16 s = 0; s < static_cast<u16>(sequence.slots.size()); ++s)
 				{
 					if (s == track.slot_index)
 						continue;
 
-					_inspector_look_at_target_labels.push_back(_sequence.slots[s].name[0] != '\0' ? _sequence.slots[s].name : "Slot");
+					_inspector_look_at_target_labels.push_back(sequence.slots[s].name[0] != '\0' ? sequence.slots[s].name : "Slot");
 					_inspector_look_at_target_items.push_back({.text = _inspector_look_at_target_labels.back().c_str(), .value = s});
 				}
 
@@ -3665,19 +2521,8 @@ namespace sfg
 		if (_ui == nullptr || _right_content == NULL_WIDGET)
 			return;
 
-		const f32 desired								= SEQUENCER_TIMELINE_PADDING * 2.0f + math::max(_sequence.duration, 1.0f) * _pixels_per_second + 160.0f;
+		const f32 desired								= SEQUENCER_TIMELINE_PADDING * 2.0f + math::max(_controller->get_sequence().duration, 1.0f) * _pixels_per_second + 160.0f;
 		_ui->get_tree().in(_right_content).size_value.x = math::max(desired, 400.0f);
-	}
-
-	f32 editor_widget_sequencer_t::snap_time(f32 time) const
-	{
-		const f32 clamped = math::clamp(time, 0.0f, math::max(_sequence.duration, 0.0f));
-
-		if (!_snap)
-			return clamped;
-
-		const f32 fps = math::max(_sequence.fps, 1.0f);
-		return math::round(clamped * fps) / fps;
 	}
 
 	f32 editor_widget_sequencer_t::time_to_local_x(f32 time) const
@@ -3690,393 +2535,74 @@ namespace sfg
 		return math::max((local_x - SEQUENCER_TIMELINE_PADDING) / _pixels_per_second, 0.0f);
 	}
 
-	bool editor_widget_sequencer_t::has_track_for_property(entity_id_t entity, sid_t component_type_id, const sid_t* field_path, u8 field_path_depth, bool& out_has_key_at_cursor) const
-	{
-		out_has_key_at_cursor = false;
-
-		if (!_active || _active_sequence_guid == NULL_SID || entity == NULL_ENTITY_ID)
-			return false;
-
-		for (const sequence_track_def_t& track : _sequence.tracks)
-		{
-			if (resolve_slot_entity(track.slot_index) != entity)
-				continue;
-
-			if (track.kind != sequence_track_kind_e::reflected_property)
-				continue;
-
-			if (track.component_type_id != component_type_id || !paths_equal(track.field_path, track.field_path_depth, field_path, field_path_depth))
-				continue;
-
-			for (const sequence_key_t& key : track.keys)
-			{
-				if (math::abs(key.time - _cursor_time) <= SEQUENCER_KEY_TIME_EPS)
-				{
-					out_has_key_at_cursor = true;
-					break;
-				}
-			}
-
-			return true;
-		}
-
-		return false;
-	}
-
-	bool editor_widget_sequencer_t::has_transform_track(entity_id_t entity, sequence_track_kind_e kind, bool& out_has_key_at_cursor) const
-	{
-		out_has_key_at_cursor = false;
-
-		if (!_active || _active_sequence_guid == NULL_SID || entity == NULL_ENTITY_ID)
-			return false;
-
-		for (const sequence_track_def_t& track : _sequence.tracks)
-		{
-			if (track.kind != kind || resolve_slot_entity(track.slot_index) != entity)
-				continue;
-
-			for (const sequence_key_t& key : track.keys)
-			{
-				if (math::abs(key.time - _cursor_time) <= SEQUENCER_KEY_TIME_EPS)
-				{
-					out_has_key_at_cursor = true;
-					break;
-				}
-			}
-
-			return true;
-		}
-
-		return false;
-	}
-
-	void editor_widget_sequencer_t::capture_base_transform_value(entity_id_t entity, sequence_track_kind_e kind, const vec4f_t& value)
-	{
-		if (!_active || entity == NULL_ENTITY_ID)
-			return;
-
-		for (const base_snapshot_entry_t& existing : _base_snapshot)
-		{
-			if (existing.entity == entity && existing.kind == kind)
-				return;
-		}
-
-		base_snapshot_entry_t entry{
-			.float_value = value,
-			.entity		 = entity,
-			.kind		 = kind,
-			.value_type	 = kind == sequence_track_kind_e::transform_rot ? sequence_value_type_e::quat : sequence_value_type_e::vec3f,
-		};
-
-		_base_snapshot.push_back(entry);
-		_base_state_captured = true;
-	}
-
-	void editor_widget_sequencer_t::capture_base_enabled_value(entity_id_t entity, bool enabled)
-	{
-		if (!_active || entity == NULL_ENTITY_ID)
-			return;
-
-		for (const base_snapshot_entry_t& existing : _base_snapshot)
-		{
-			if (existing.entity == entity && existing.kind == sequence_track_kind_e::entity_enabled)
-				return;
-		}
-
-		base_snapshot_entry_t entry{
-			.raw_value	= enabled ? 1ull : 0ull,
-			.entity		= entity,
-			.kind		= sequence_track_kind_e::entity_enabled,
-			.value_type = sequence_value_type_e::boolean,
-		};
-
-		_base_snapshot.push_back(entry);
-		_base_state_captured = true;
-	}
-
-	void editor_widget_sequencer_t::capture_base_reflected_property(entity_id_t entity, sid_t component_type_id, const sid_t* field_path, u8 field_path_depth, sequence_value_type_e value_type, sid_t resource_sub_type_id)
-	{
-		if (!_active || entity == NULL_ENTITY_ID || field_path == nullptr || field_path_depth == 0 || field_path_depth > SEQUENCE_MAX_FIELD_PATH_DEPTH)
-			return;
-
-		sequence_track_def_t track = {};
-		track.kind				   = sequence_track_kind_e::reflected_property;
-		track.value_type		   = value_type;
-		track.component_type_id	   = component_type_id;
-		track.resource_sub_type_id = resource_sub_type_id;
-		track.field_path_depth	   = field_path_depth;
-		SFG_MEMCPY(track.field_path, field_path, sizeof(sid_t) * field_path_depth);
-
-		capture_base_state_for_track(track, entity);
-	}
-
-	bool editor_widget_sequencer_t::key_reflected_property(entity_id_t entity, sid_t component_type_id, const sid_t* field_path, u8 field_path_depth, sequence_value_type_e value_type, sid_t resource_sub_type_id)
-	{
-		if (!_active || _active_sequence_guid == NULL_SID || entity == NULL_ENTITY_ID)
-			return false;
-
-		const sequence_def_t previous = _sequence;
-		bool				 modified = false;
-		const u16			 slot_idx = ensure_slot_for_entity(entity, modified);
-
-		if (slot_idx == UINT16_MAX)
-			return false;
-
-		u32 track_idx = find_track(slot_idx, sequence_track_kind_e::reflected_property, component_type_id, field_path, field_path_depth);
-
-		if (track_idx == UINT32_MAX)
-		{
-			sequence_track_def_t track = {};
-			track.slot_index		   = slot_idx;
-			track.kind				   = sequence_track_kind_e::reflected_property;
-			track.value_type		   = value_type;
-			track.component_type_id	   = component_type_id;
-			track.resource_sub_type_id = resource_sub_type_id;
-			track.field_path_depth	   = field_path_depth;
-			SFG_MEMCPY(track.field_path, field_path, sizeof(sid_t) * field_path_depth);
-
-			capture_base_state_for_track(track, entity);
-			track_idx = static_cast<u32>(_sequence.tracks.size());
-			_sequence.tracks.push_back(std::move(track));
-		}
-
-		sequence_key_t key = {};
-		key.time		   = snap_time(_cursor_time);
-		key.ease		   = (value_type == sequence_value_type_e::boolean || value_type == sequence_value_type_e::resource_handle) ? sequence_ease_e::step : sequence_ease_e::linear;
-
-		if (!read_live_key_for_track(_sequence.tracks[track_idx], entity, key))
-			return false;
-
-		upsert_key_on_track(track_idx, key);
-		commit_sequence_edit(previous, "Key Property");
-		rebuild_rows();
-		return true;
-	}
-
-	bool editor_widget_sequencer_t::key_entity_transform(entity_id_t entity, bool key_pos, bool key_rot, bool key_scale)
-	{
-		if (!_active || _active_sequence_guid == NULL_SID || entity == NULL_ENTITY_ID || (!key_pos && !key_rot && !key_scale))
-			return false;
-
-		const sequence_def_t previous = _sequence;
-		bool				 modified = false;
-		const u16			 slot_idx = ensure_slot_for_entity(entity, modified);
-
-		if (slot_idx == UINT16_MAX)
-			return false;
-
-		const sequence_track_kind_e kinds[3]  = {sequence_track_kind_e::transform_pos, sequence_track_kind_e::transform_rot, sequence_track_kind_e::transform_scale};
-		const sequence_value_type_e types[3]  = {sequence_value_type_e::vec3f, sequence_value_type_e::quat, sequence_value_type_e::vec3f};
-		const bool					wanted[3] = {key_pos, key_rot, key_scale};
-
-		for (u32 i = 0; i < 3; ++i)
-		{
-			if (!wanted[i])
-				continue;
-
-			u32 track_idx = find_track(slot_idx, kinds[i]);
-
-			if (track_idx == UINT32_MAX)
-			{
-				sequence_track_def_t track = {};
-				track.slot_index		   = slot_idx;
-				track.kind				   = kinds[i];
-				track.value_type		   = types[i];
-				capture_base_state_for_track(track, entity);
-				track_idx = static_cast<u32>(_sequence.tracks.size());
-				_sequence.tracks.push_back(std::move(track));
-			}
-
-			sequence_key_t key = {};
-			key.time		   = snap_time(_cursor_time);
-			key.ease		   = sequence_ease_e::linear;
-
-			if (read_live_key_for_track(_sequence.tracks[track_idx], entity, key))
-				upsert_key_on_track(track_idx, key);
-		}
-
-		commit_sequence_edit(previous, "Key Transform");
-		rebuild_rows();
-		return true;
-	}
-
-	bool editor_widget_sequencer_t::key_entity_enabled(entity_id_t entity)
-	{
-		if (!_active || _active_sequence_guid == NULL_SID || entity == NULL_ENTITY_ID)
-			return false;
-
-		const sequence_def_t previous = _sequence;
-		bool				 modified = false;
-		const u16			 slot_idx = ensure_slot_for_entity(entity, modified);
-
-		if (slot_idx == UINT16_MAX)
-			return false;
-
-		u32 track_idx = find_track(slot_idx, sequence_track_kind_e::entity_enabled);
-
-		if (track_idx == UINT32_MAX)
-		{
-			sequence_track_def_t track = {};
-			track.slot_index		   = slot_idx;
-			track.kind				   = sequence_track_kind_e::entity_enabled;
-			track.value_type		   = sequence_value_type_e::boolean;
-			capture_base_state_for_track(track, entity);
-			track_idx = static_cast<u32>(_sequence.tracks.size());
-			_sequence.tracks.push_back(std::move(track));
-		}
-
-		sequence_key_t key = {};
-		key.time		   = snap_time(_cursor_time);
-		key.ease		   = sequence_ease_e::step;
-
-		if (!read_live_key_for_track(_sequence.tracks[track_idx], entity, key))
-			return false;
-
-		upsert_key_on_track(track_idx, key);
-		commit_sequence_edit(previous, "Key Enabled");
-		rebuild_rows();
-		return true;
-	}
-
-	void editor_widget_sequencer_t::draw_viewport_debug(world_t& world, span_t<const entity_id_t> selected_entities) const
-	{
-		if (!_active || _active_sequence_guid == NULL_SID || _sequence.tracks.empty())
-			return;
-
-		world_debug_draw_t&	  debug_draw = world.get_debug_draw();
-		const editor_theme_t& theme		 = editor_theme_t::get();
-		const color_t		  sel_line	 = {theme.color_accent1.x, theme.color_accent1.y, theme.color_accent1.z, 0.95f};
-		const color_t		  dim_line	 = {theme.color_accent1.x, theme.color_accent1.y, theme.color_accent1.z, 0.35f};
-		const color_t		  key_col	 = {theme.color_accent2.x, theme.color_accent2.y, theme.color_accent2.z, 1.0f};
-		const color_t		  cur_col	 = {theme.color_accent_green.x, theme.color_accent_green.y, theme.color_accent_green.z, 1.0f};
-
-		for (const sequence_track_def_t& track : _sequence.tracks)
-		{
-			if (track.kind != sequence_track_kind_e::transform_pos || track.keys.size() < 2)
-				continue;
-
-			const entity_id_t entity = resolve_slot_entity(track.slot_index);
-
-			if (entity == NULL_ENTITY_ID || !world.is_alive(entity))
-				continue;
-
-			bool is_selected = false;
-
-			for (size_t s = 0; s < selected_entities.size; ++s)
-			{
-				if (selected_entities.data[s] == entity)
-				{
-					is_selected = true;
-					break;
-				}
-			}
-
-			const mat4x3_t parent_mat = world.calculate_entity_parent_abs_matrix(entity);
-			const color_t  line_col	  = is_selected ? sel_line : dim_line;
-			const f32	   thickness  = is_selected ? 2.5f : 1.5f;
-			const f32	   marker_rad = is_selected ? 0.08f : 0.05f;
-			const u32	   key_count  = static_cast<u32>(track.keys.size());
-
-			for (size_t k = 0; k + 1 < track.keys.size(); ++k)
-			{
-				const sequence_key_t& k0 = track.keys[k];
-				const sequence_key_t& k1 = track.keys[k + 1];
-				const vec3f_t		  p0 = {k0.float_value.x, k0.float_value.y, k0.float_value.z};
-				const vec3f_t		  p1 = {k1.float_value.x, k1.float_value.y, k1.float_value.z};
-
-				const bool spline_seg = track.use_spline && k0.ease != sequence_ease_e::step && key_count > 2;
-				const u32  steps	  = spline_seg ? 16u : (k0.ease == sequence_ease_e::step ? 1u : (k0.ease == sequence_ease_e::linear ? 1u : 12u));
-				vec3f_t	   prev		  = parent_mat * p0;
-
-				for (u32 step = 1; step <= steps; ++step)
-				{
-					const f32 t	  = static_cast<f32>(step) / static_cast<f32>(steps);
-					vec3f_t	  loc = vec3f_t::zero;
-
-					if (spline_seg)
-					{
-						bool		  stepped  = false;
-						const f32	  sample_t = k0.time + (k1.time - k0.time) * t;
-						const vec4f_t s		   = sequence_sample_vec4_spline(track.keys.data(), key_count, sample_t, stepped);
-						loc					   = {s.x, s.y, s.z};
-					}
-					else
-					{
-						const f32 e = evaluate_sequence_ease(k0.ease, t);
-						loc			= vec3f_t::lerp(p0, p1, e);
-					}
-
-					const vec3f_t cur = parent_mat * loc;
-					debug_draw.draw_line(prev, cur, line_col, thickness, debug_draw_depth_e::depth_tested);
-					prev = cur;
-				}
-			}
-
-			for (const sequence_key_t& k : track.keys)
-			{
-				const vec3f_t wp	 = parent_mat * vec3f_t(k.float_value.x, k.float_value.y, k.float_value.z);
-				const bool	  at_cur = math::abs(k.time - _cursor_time) <= SEQUENCER_KEY_TIME_EPS;
-				const color_t col	 = at_cur ? cur_col : key_col;
-
-				debug_draw.draw_line(wp - vec3f_t(marker_rad, 0.0f, 0.0f), wp + vec3f_t(marker_rad, 0.0f, 0.0f), col, thickness, debug_draw_depth_e::always_visible);
-				debug_draw.draw_line(wp - vec3f_t(0.0f, marker_rad, 0.0f), wp + vec3f_t(0.0f, marker_rad, 0.0f), col, thickness, debug_draw_depth_e::always_visible);
-				debug_draw.draw_line(wp - vec3f_t(0.0f, 0.0f, marker_rad), wp + vec3f_t(0.0f, 0.0f, marker_rad), col, thickness, debug_draw_depth_e::always_visible);
-			}
-		}
-	}
-
 	void editor_widget_sequencer_t::on_tick(ui::ui_context_t& ui, ui::widget_id_t id, f32 dt_seconds, void* user_data)
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (!self._active)
+		if (!self._active || self._controller == nullptr)
 			return;
 
-		// sync left track list vertical scroll with right dopesheet body
+		self.sync_controller();
 		ui::layout_tree_t& tree					 = ui.get_tree();
 		tree.in(self._left_body).scroll_offset.y = tree.in(self._right_body).scroll_offset.y;
+	}
 
-		if (self._active_sequence_guid == NULL_SID)
+	void editor_widget_sequencer_t::sync_controller()
+	{
+		if (_controller == nullptr)
 			return;
 
-		if (!self._is_playing)
+		const sequence_def_t& sequence = _controller->get_sequence();
+
+		if (_last_model_revision != _controller->get_model_revision())
 		{
-			// keep skeletal animation clip poses active when an entity's own animator ticks in edit mode
-			for (const sequence_track_def_t& track : self._sequence.tracks)
+			_last_model_revision = _controller->get_model_revision();
+
+			if (_selected_player_index >= _player_options.size() || _player_options[_selected_player_index].entity != _controller->get_active_player_entity() || _player_options[_selected_player_index].sequence_guid != _controller->get_active_sequence_guid())
 			{
-				if (!track.muted && track.kind == sequence_track_kind_e::animation_clip && !track.keys.empty())
-				{
-					self.apply_preview_state();
-					break;
-				}
+				clear_selection();
+				_slot_expanded.resize(0);
 			}
 
-			return;
+			for (size_t i = _selected_keys.size(); i > 0; --i)
+			{
+				const selected_key_t& sel = _selected_keys[i - 1];
+
+				if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
+					_selected_keys.erase(_selected_keys.begin() + static_cast<ptrdiff_t>(i - 1));
+			}
+
+			for (size_t i = _selected_cuts.size(); i > 0; --i)
+			{
+				if (_selected_cuts[i - 1] >= sequence.camera_cuts.size())
+					_selected_cuts.erase(_selected_cuts.begin() + static_cast<ptrdiff_t>(i - 1));
+			}
+
+			for (size_t i = _selected_events.size(); i > 0; --i)
+			{
+				if (_selected_events[i - 1] >= sequence.events.size())
+					_selected_events.erase(_selected_events.begin() + static_cast<ptrdiff_t>(i - 1));
+			}
+
+			if (_slot_expanded.size() != sequence.slots.size())
+				_slot_expanded.resize(sequence.slots.size(), 1);
+
+			refresh_players();
+			rebuild_rows();
+			refresh_inspector();
+			update_timeline_content_width();
 		}
 
-		const f32 prev_time = self._cursor_time;
-		const f32 duration	= math::max(self._sequence.duration, 0.0f);
-		f32		  next		= prev_time + dt_seconds;
-		bool	  wrapped	= false;
-
-		if (duration > 0.0f && next >= duration)
+		if (_last_visual_revision != _controller->get_visual_revision())
 		{
-			if (self._loop)
-			{
-				next	= math::fmodf(next, duration);
-				wrapped = true;
-			}
-			else
-			{
-				next = duration;
-				self.set_playing(false);
-			}
+			_last_visual_revision = _controller->get_visual_revision();
+			_play_button.set_toggled(_controller->is_playing());
+			_loop_button.set_toggled(_controller->is_loop_enabled());
+			_snap_button.set_toggled(_controller->is_snap_enabled());
+			_auto_key_button.set_toggled(_controller->is_auto_key_enabled());
+			_pilot_cam_button.set_toggled(_controller->is_pilot_camera_enabled());
+			update_timecode_label();
 		}
-
-		if (self._is_playing)
-			self.tick_preview_audio(prev_time, next, wrapped);
-
-		self.set_cursor_time(next);
 	}
 
 	void editor_widget_sequencer_t::on_split_drag(editor_split_border_t& border, const vec2f_t& pos, const vec2f_t& delta, void* user_data)
@@ -4114,31 +2640,34 @@ namespace sfg
 	void editor_widget_sequencer_t::on_inspector_edit_begin(void* user_data)
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
-		self._inspector_before_sequence = self._sequence;
+		self._controller->begin_edit();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_cut_time_edited(void* user_data)
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_cuts.size() != 1 || self._selected_cuts[0] >= self._sequence.camera_cuts.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (self._selected_cuts.size() != 1 || self._selected_cuts[0] >= sequence.camera_cuts.size())
 			return;
 
-		self._sequence.camera_cuts[self._selected_cuts[0]].time = math::clamp(self._inspector_cut_time_value, 0.0f, math::max(self._sequence.duration, 0.0f));
-		self.apply_preview_state();
+		sequence.camera_cuts[self._selected_cuts[0]].time = math::clamp(self._inspector_cut_time_value, 0.0f, math::max(sequence.duration, 0.0f));
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_cut_time_submitted(void* user_data)
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_cuts.size() != 1 || self._selected_cuts[0] >= self._sequence.camera_cuts.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (self._selected_cuts.size() != 1 || self._selected_cuts[0] >= sequence.camera_cuts.size())
 			return;
 
-		self._sequence.camera_cuts[self._selected_cuts[0]].time = math::clamp(self._inspector_cut_time_value, 0.0f, math::max(self._sequence.duration, 0.0f));
+		sequence.camera_cuts[self._selected_cuts[0]].time = math::clamp(self._inspector_cut_time_value, 0.0f, math::max(sequence.duration, 0.0f));
 		self.sort_and_remap_selection();
-		self.commit_sequence_edit(self._inspector_before_sequence, "Move Camera Cut");
-		self.apply_preview_state();
+		self._controller->commit_edit("Move Camera Cut");
 		self.refresh_inspector();
 	}
 
@@ -4146,23 +2675,22 @@ namespace sfg
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_cuts.size() != 1 || self._selected_cuts[0] >= self._sequence.camera_cuts.size())
+		if (self._selected_cuts.size() != 1 || self._selected_cuts[0] >= self._controller->get_sequence().camera_cuts.size())
 			return;
 
-		self._sequence.camera_cuts[self._selected_cuts[0]].blend_duration = math::clamp(self._inspector_cut_blend_dur_value, 0.0f, 30.0f);
-		self.apply_preview_state();
+		self._controller->get_sequence().camera_cuts[self._selected_cuts[0]].blend_duration = math::clamp(self._inspector_cut_blend_dur_value, 0.0f, 30.0f);
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_cut_blend_dur_submitted(void* user_data)
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_cuts.size() != 1 || self._selected_cuts[0] >= self._sequence.camera_cuts.size())
+		if (self._selected_cuts.size() != 1 || self._selected_cuts[0] >= self._controller->get_sequence().camera_cuts.size())
 			return;
 
-		self._sequence.camera_cuts[self._selected_cuts[0]].blend_duration = math::clamp(self._inspector_cut_blend_dur_value, 0.0f, 30.0f);
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Camera Cut Blend Duration");
-		self.apply_preview_state();
+		self._controller->get_sequence().camera_cuts[self._selected_cuts[0]].blend_duration = math::clamp(self._inspector_cut_blend_dur_value, 0.0f, 30.0f);
+		self._controller->commit_edit("Edit Camera Cut Blend Duration");
 		self.refresh_inspector();
 	}
 
@@ -4170,23 +2698,22 @@ namespace sfg
 	{
 		const editor_widget_sequencer_t& self = *static_cast<const editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_cuts.size() != 1 || self._selected_cuts[0] >= self._sequence.camera_cuts.size())
+		if (self._selected_cuts.size() != 1 || self._selected_cuts[0] >= self._controller->get_sequence().camera_cuts.size())
 			return 0;
 
-		return static_cast<u16>(self._sequence.camera_cuts[self._selected_cuts[0]].blend_ease);
+		return static_cast<u16>(self._controller->get_sequence().camera_cuts[self._selected_cuts[0]].blend_ease);
 	}
 
 	void editor_widget_sequencer_t::on_inspector_cut_ease_pressed(u16 value, void* user_data)
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_cuts.size() != 1 || self._selected_cuts[0] >= self._sequence.camera_cuts.size())
+		if (self._selected_cuts.size() != 1 || self._selected_cuts[0] >= self._controller->get_sequence().camera_cuts.size())
 			return;
 
-		const sequence_def_t previous								  = self._sequence;
-		self._sequence.camera_cuts[self._selected_cuts[0]].blend_ease = static_cast<sequence_ease_e>(value);
-		self.commit_sequence_edit(previous, "Edit Camera Cut Blend Easing");
-		self.apply_preview_state();
+		self._controller->begin_edit();
+		self._controller->get_sequence().camera_cuts[self._selected_cuts[0]].blend_ease = static_cast<sequence_ease_e>(value);
+		self._controller->commit_edit("Edit Camera Cut Blend Easing");
 		self.refresh_inspector();
 	}
 
@@ -4194,15 +2721,15 @@ namespace sfg
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._sequence.events.size())
+		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._controller->get_sequence().events.size())
 			return;
 
-		sequence_event_t& ev  = self._sequence.events[self._selected_events[0]];
+		sequence_event_t& ev  = self._controller->get_sequence().events[self._selected_events[0]];
 		const size_t	  len = math::min(std::strlen(self._inspector_event_name_buf), sizeof(ev.name) - 1);
 		SFG_MEMSET(ev.name, 0, sizeof(ev.name));
 		SFG_MEMCPY(ev.name, self._inspector_event_name_buf, len);
 		ev.event_id = hashing_t::to_sid(static_cast<const char*>(ev.name));
-		self.commit_sequence_edit(self._inspector_before_sequence, "Rename Sequence Event");
+		self._controller->commit_edit("Rename Sequence Event");
 		self.refresh_inspector();
 	}
 
@@ -4210,22 +2737,26 @@ namespace sfg
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._sequence.events.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (self._selected_events.size() != 1 || self._selected_events[0] >= sequence.events.size())
 			return;
 
-		self._sequence.events[self._selected_events[0]].time = math::clamp(self._inspector_event_time_value, 0.0f, math::max(self._sequence.duration, 0.0f));
+		sequence.events[self._selected_events[0]].time = math::clamp(self._inspector_event_time_value, 0.0f, math::max(sequence.duration, 0.0f));
 	}
 
 	void editor_widget_sequencer_t::on_inspector_event_time_submitted(void* user_data)
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._sequence.events.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (self._selected_events.size() != 1 || self._selected_events[0] >= sequence.events.size())
 			return;
 
-		self._sequence.events[self._selected_events[0]].time = math::clamp(self._inspector_event_time_value, 0.0f, math::max(self._sequence.duration, 0.0f));
+		sequence.events[self._selected_events[0]].time = math::clamp(self._inspector_event_time_value, 0.0f, math::max(sequence.duration, 0.0f));
 		self.sort_and_remap_selection();
-		self.commit_sequence_edit(self._inspector_before_sequence, "Move Sequence Event");
+		self._controller->commit_edit("Move Sequence Event");
 		self.refresh_inspector();
 	}
 
@@ -4233,22 +2764,22 @@ namespace sfg
 	{
 		const editor_widget_sequencer_t& self = *static_cast<const editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._sequence.events.size())
+		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._controller->get_sequence().events.size())
 			return 0;
 
-		return static_cast<u16>(self._sequence.events[self._selected_events[0]].param_type);
+		return static_cast<u16>(self._controller->get_sequence().events[self._selected_events[0]].param_type);
 	}
 
 	void editor_widget_sequencer_t::on_inspector_event_param_type_pressed(u16 value, void* user_data)
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._sequence.events.size())
+		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._controller->get_sequence().events.size())
 			return;
 
-		const sequence_def_t previous							   = self._sequence;
-		self._sequence.events[self._selected_events[0]].param_type = static_cast<sequence_event_param_type_e>(value);
-		self.commit_sequence_edit(previous, "Change Sequence Event Param Type");
+		self._controller->begin_edit();
+		self._controller->get_sequence().events[self._selected_events[0]].param_type = static_cast<sequence_event_param_type_e>(value);
+		self._controller->commit_edit("Change Sequence Event Param Type");
 		self.refresh_inspector();
 	}
 
@@ -4256,11 +2787,11 @@ namespace sfg
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._sequence.events.size())
+		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._controller->get_sequence().events.size())
 			return;
 
-		self._sequence.events[self._selected_events[0]].param_bool = self._inspector_event_param_bool_value != 0;
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Sequence Event Param");
+		self._controller->get_sequence().events[self._selected_events[0]].param_bool = self._inspector_event_param_bool_value != 0;
+		self._controller->commit_edit("Edit Sequence Event Param");
 		self.refresh_inspector();
 	}
 
@@ -4268,21 +2799,21 @@ namespace sfg
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._sequence.events.size())
+		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._controller->get_sequence().events.size())
 			return;
 
-		self._sequence.events[self._selected_events[0]].param_f32 = self._inspector_event_param_f32_value;
+		self._controller->get_sequence().events[self._selected_events[0]].param_f32 = self._inspector_event_param_f32_value;
 	}
 
 	void editor_widget_sequencer_t::on_inspector_event_param_f32_submitted(void* user_data)
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._sequence.events.size())
+		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._controller->get_sequence().events.size())
 			return;
 
-		self._sequence.events[self._selected_events[0]].param_f32 = self._inspector_event_param_f32_value;
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Sequence Event Param");
+		self._controller->get_sequence().events[self._selected_events[0]].param_f32 = self._inspector_event_param_f32_value;
+		self._controller->commit_edit("Edit Sequence Event Param");
 		self.refresh_inspector();
 	}
 
@@ -4290,21 +2821,21 @@ namespace sfg
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._sequence.events.size())
+		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._controller->get_sequence().events.size())
 			return;
 
-		self._sequence.events[self._selected_events[0]].param_u32 = self._inspector_event_param_u32_value;
+		self._controller->get_sequence().events[self._selected_events[0]].param_u32 = self._inspector_event_param_u32_value;
 	}
 
 	void editor_widget_sequencer_t::on_inspector_event_param_u32_submitted(void* user_data)
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._sequence.events.size())
+		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._controller->get_sequence().events.size())
 			return;
 
-		self._sequence.events[self._selected_events[0]].param_u32 = self._inspector_event_param_u32_value;
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Sequence Event Param");
+		self._controller->get_sequence().events[self._selected_events[0]].param_u32 = self._inspector_event_param_u32_value;
+		self._controller->commit_edit("Edit Sequence Event Param");
 		self.refresh_inspector();
 	}
 
@@ -4312,14 +2843,14 @@ namespace sfg
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._sequence.events.size())
+		if (self._selected_events.size() != 1 || self._selected_events[0] >= self._controller->get_sequence().events.size())
 			return;
 
-		sequence_event_t& ev  = self._sequence.events[self._selected_events[0]];
+		sequence_event_t& ev  = self._controller->get_sequence().events[self._selected_events[0]];
 		const size_t	  len = math::min(std::strlen(self._inspector_event_param_str_buf), sizeof(ev.param_string) - 1);
 		SFG_MEMSET(ev.param_string, 0, sizeof(ev.param_string));
 		SFG_MEMCPY(ev.param_string, self._inspector_event_param_str_buf, len);
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Sequence Event Param");
+		self._controller->commit_edit("Edit Sequence Event Param");
 		self.refresh_inspector();
 	}
 
@@ -4332,25 +2863,18 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || self._sequence.tracks[sel.track_index].kind != sequence_track_kind_e::animation_clip || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sequence.tracks[sel.track_index].kind != sequence_track_kind_e::animation_clip || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		sequence_key_t& key = self._sequence.tracks[sel.track_index].keys[sel.key_index];
-		key.raw_value		= self._inspector_anim_resource_value;
+		sequence_key_t&			  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_animation_clip_t clip = key.get_animation_clip();
+		clip.resource				   = self._inspector_anim_resource_value;
+		clip.duration				   = 0.0f;
+		key.set_animation_clip(clip);
 
-		if (key.raw_value != NULL_RESOURCE_HANDLE && self.ensure_preview_resource_loaded(static_cast<sid_t>(key.raw_value), resource_type_e::animation))
-		{
-			if (const animation_runtime_t* anim = resource_manager_t::get().find_runtime<animation_runtime_t>(static_cast<resource_handle_t>(key.raw_value)))
-			{
-				const f32 speed	  = key.float_value.y > 0.01f ? key.float_value.y : 1.0f;
-				const f32 trim_s  = static_cast<f32>(key.param_ms) * 0.001f;
-				const f32 rem	  = anim->duration > trim_s ? (anim->duration - trim_s) : anim->duration;
-				key.float_value.x = math::max(rem / speed, 0.05f);
-			}
-		}
-
-		self.commit_sequence_edit(self._inspector_before_sequence, "Pick Sequence Animation");
-		self.apply_preview_state();
+		self._controller->commit_edit("Pick Sequence Animation");
 		self.refresh_inspector();
 	}
 
@@ -4363,11 +2887,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].time = math::clamp(self._inspector_anim_time_value, 0.0f, math::max(self._sequence.duration, 0.0f));
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].time = math::clamp(self._inspector_anim_time_value, 0.0f, math::max(sequence.duration, 0.0f));
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_anim_time_submitted(void* user_data)
@@ -4379,11 +2905,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		vector_t<sequence_key_t>& keys		 = self._sequence.tracks[sel.track_index].keys;
-		const f32				  moved_time = math::clamp(self._inspector_anim_time_value, 0.0f, math::max(self._sequence.duration, 0.0f));
+		vector_t<sequence_key_t>& keys		 = sequence.tracks[sel.track_index].keys;
+		const f32				  moved_time = math::clamp(self._inspector_anim_time_value, 0.0f, math::max(sequence.duration, 0.0f));
 		const u64				  moved_raw	 = keys[sel.key_index].raw_value;
 		keys[sel.key_index].time			 = moved_time;
 
@@ -4398,8 +2926,7 @@ namespace sfg
 			}
 		}
 
-		self.commit_sequence_edit(self._inspector_before_sequence, "Move Animation Clip");
-		self.apply_preview_state();
+		self._controller->commit_edit("Move Animation Clip");
 		self.refresh_inspector();
 	}
 
@@ -4412,11 +2939,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.x = math::clamp(self._inspector_anim_dur_value, 0.05f, 3600.0f);
-		self.apply_preview_state();
+		sequence_key_t&			  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_animation_clip_t clip = key.get_animation_clip();
+		clip.duration				   = math::clamp(self._inspector_anim_dur_value, 0.05f, 3600.0f);
+		key.set_animation_clip(clip);
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_anim_dur_submitted(void* user_data)
@@ -4428,12 +2960,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.x = math::clamp(self._inspector_anim_dur_value, 0.05f, 3600.0f);
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Animation Clip Duration");
-		self.apply_preview_state();
+		sequence_key_t&			  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_animation_clip_t clip = key.get_animation_clip();
+		clip.duration				   = math::clamp(self._inspector_anim_dur_value, 0.05f, 3600.0f);
+		key.set_animation_clip(clip);
+		self._controller->commit_edit("Edit Animation Clip Duration");
 		self.refresh_inspector();
 	}
 
@@ -4449,20 +2985,21 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || self._sequence.tracks[sel.track_index].kind != sequence_track_kind_e::animation_clip || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sequence.tracks[sel.track_index].kind != sequence_track_kind_e::animation_clip || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		sequence_key_t& key			= self._sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_key_t& key			= sequence.tracks[sel.track_index].keys[sel.key_index];
 		f32				first_cycle = 0.0f;
 		f32				loop_period = 0.0f;
 
-		if (!self.get_anim_clip_cycle_durations(key, first_cycle, loop_period))
+		if (!self._controller->get_anim_clip_cycle_durations(key, first_cycle, loop_period))
 			return;
 
-		const sequence_def_t previous = self._sequence;
-		key.float_value.x			  = first_cycle;
-		self.commit_sequence_edit(previous, "Reset Animation Clip Duration");
-		self.apply_preview_state();
+		self._controller->begin_edit();
+		key.float_value.x = first_cycle;
+		self._controller->commit_edit("Reset Animation Clip Duration");
 		self.refresh_inspector();
 	}
 
@@ -4475,11 +3012,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.y = math::clamp(self._inspector_anim_speed_value, 0.05f, 10.0f);
-		self.apply_preview_state();
+		sequence_key_t&			  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_animation_clip_t clip = key.get_animation_clip();
+		clip.speed					   = math::clamp(self._inspector_anim_speed_value, 0.05f, 10.0f);
+		key.set_animation_clip(clip);
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_anim_speed_submitted(void* user_data)
@@ -4491,12 +3033,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.y = math::clamp(self._inspector_anim_speed_value, 0.05f, 10.0f);
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Animation Clip Speed");
-		self.apply_preview_state();
+		sequence_key_t&			  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_animation_clip_t clip = key.get_animation_clip();
+		clip.speed					   = math::clamp(self._inspector_anim_speed_value, 0.05f, 10.0f);
+		key.set_animation_clip(clip);
+		self._controller->commit_edit("Edit Animation Clip Speed");
 		self.refresh_inspector();
 	}
 
@@ -4509,11 +3055,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.z = math::clamp(self._inspector_anim_blend_in_value, 0.0f, 10.0f);
-		self.apply_preview_state();
+		sequence_key_t&			  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_animation_clip_t clip = key.get_animation_clip();
+		clip.blend_in				   = math::clamp(self._inspector_anim_blend_in_value, 0.0f, 10.0f);
+		key.set_animation_clip(clip);
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_anim_blend_in_submitted(void* user_data)
@@ -4525,12 +3076,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.z = math::clamp(self._inspector_anim_blend_in_value, 0.0f, 10.0f);
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Animation Clip Blend In");
-		self.apply_preview_state();
+		sequence_key_t&			  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_animation_clip_t clip = key.get_animation_clip();
+		clip.blend_in				   = math::clamp(self._inspector_anim_blend_in_value, 0.0f, 10.0f);
+		key.set_animation_clip(clip);
+		self._controller->commit_edit("Edit Animation Clip Blend In");
 		self.refresh_inspector();
 	}
 
@@ -4543,11 +3098,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.w = math::clamp(self._inspector_anim_blend_out_value, 0.0f, 10.0f);
-		self.apply_preview_state();
+		sequence_key_t&			  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_animation_clip_t clip = key.get_animation_clip();
+		clip.blend_out				   = math::clamp(self._inspector_anim_blend_out_value, 0.0f, 10.0f);
+		key.set_animation_clip(clip);
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_anim_blend_out_submitted(void* user_data)
@@ -4559,12 +3119,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.w = math::clamp(self._inspector_anim_blend_out_value, 0.0f, 10.0f);
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Animation Clip Blend Out");
-		self.apply_preview_state();
+		sequence_key_t&			  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_animation_clip_t clip = key.get_animation_clip();
+		clip.blend_out				   = math::clamp(self._inspector_anim_blend_out_value, 0.0f, 10.0f);
+		key.set_animation_clip(clip);
+		self._controller->commit_edit("Edit Animation Clip Blend Out");
 		self.refresh_inspector();
 	}
 
@@ -4577,11 +3141,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].param_ms = static_cast<u16>(math::clamp(math::round(self._inspector_anim_trim_value * 1000.0f), 0.0f, 65535.0f));
-		self.apply_preview_state();
+		sequence_key_t&			  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_animation_clip_t clip = key.get_animation_clip();
+		clip.trim					   = self._inspector_anim_trim_value;
+		key.set_animation_clip(clip);
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_anim_trim_submitted(void* user_data)
@@ -4593,12 +3162,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].param_ms = static_cast<u16>(math::clamp(math::round(self._inspector_anim_trim_value * 1000.0f), 0.0f, 65535.0f));
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Animation Clip Start Trim");
-		self.apply_preview_state();
+		sequence_key_t&			  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_animation_clip_t clip = key.get_animation_clip();
+		clip.trim					   = self._inspector_anim_trim_value;
+		key.set_animation_clip(clip);
+		self._controller->commit_edit("Edit Animation Clip Start Trim");
 		self.refresh_inspector();
 	}
 
@@ -4611,18 +3184,17 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		sequence_key_t& key = self._sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_key_t&			  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_animation_clip_t clip = key.get_animation_clip();
+		clip.loop					   = self._inspector_anim_loop_value != 0;
+		key.set_animation_clip(clip);
 
-		if (self._inspector_anim_loop_value != 0)
-			key.flags |= SEQUENCE_ANIM_CLIP_FLAG_LOOP;
-		else
-			key.flags &= ~SEQUENCE_ANIM_CLIP_FLAG_LOOP;
-
-		self.commit_sequence_edit(self._inspector_before_sequence, "Toggle Animation Clip Loop");
-		self.apply_preview_state();
+		self._controller->commit_edit("Toggle Animation Clip Loop");
 		self.refresh_inspector();
 	}
 
@@ -4635,18 +3207,17 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		sequence_key_t& key = self._sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_key_t&			  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_animation_clip_t clip = key.get_animation_clip();
+		clip.in_place				   = self._inspector_anim_inplace_value != 0;
+		key.set_animation_clip(clip);
 
-		if (self._inspector_anim_inplace_value != 0)
-			key.flags |= SEQUENCE_ANIM_CLIP_FLAG_IN_PLACE;
-		else
-			key.flags &= ~SEQUENCE_ANIM_CLIP_FLAG_IN_PLACE;
-
-		self.commit_sequence_edit(self._inspector_before_sequence, "Toggle Animation Clip In-Place");
-		self.apply_preview_state();
+		self._controller->commit_edit("Toggle Animation Clip In-Place");
 		self.refresh_inspector();
 	}
 
@@ -4659,11 +3230,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].time = math::clamp(self._inspector_key_time_value, 0.0f, math::max(self._sequence.duration, 0.0f));
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].time = math::clamp(self._inspector_key_time_value, 0.0f, math::max(sequence.duration, 0.0f));
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_time_submitted(void* user_data)
@@ -4675,11 +3248,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		vector_t<sequence_key_t>& keys		 = self._sequence.tracks[sel.track_index].keys;
-		const f32				  moved_time = math::clamp(self._inspector_key_time_value, 0.0f, math::max(self._sequence.duration, 0.0f));
+		vector_t<sequence_key_t>& keys		 = sequence.tracks[sel.track_index].keys;
+		const f32				  moved_time = math::clamp(self._inspector_key_time_value, 0.0f, math::max(sequence.duration, 0.0f));
 		const u64				  moved_raw	 = keys[sel.key_index].raw_value;
 		const vec4f_t			  moved_fv	 = keys[sel.key_index].float_value;
 		keys[sel.key_index].time			 = moved_time;
@@ -4695,8 +3270,7 @@ namespace sfg
 			}
 		}
 
-		self.commit_sequence_edit(self._inspector_before_sequence, "Move Keyframe");
-		self.apply_preview_state();
+		self._controller->commit_edit("Move Keyframe");
 		self.refresh_inspector();
 	}
 
@@ -4709,10 +3283,12 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		const sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return 0;
 
-		return static_cast<u16>(self._sequence.tracks[sel.track_index].keys[sel.key_index].ease);
+		return static_cast<u16>(sequence.tracks[sel.track_index].keys[sel.key_index].ease);
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_ease_pressed(u16 value, void* user_data)
@@ -4722,17 +3298,18 @@ namespace sfg
 		if (self._selected_keys.empty())
 			return;
 
-		const sequence_def_t  previous = self._sequence;
-		const sequence_ease_e ease	   = static_cast<sequence_ease_e>(value);
+		self._controller->begin_edit();
+		const sequence_ease_e ease = static_cast<sequence_ease_e>(value);
+
+		sequence_def_t& sequence = self._controller->get_sequence();
 
 		for (const selected_key_t& sel : self._selected_keys)
 		{
-			if (sel.track_index < self._sequence.tracks.size() && sel.key_index < self._sequence.tracks[sel.track_index].keys.size())
-				self._sequence.tracks[sel.track_index].keys[sel.key_index].ease = ease;
+			if (sel.track_index < sequence.tracks.size() && sel.key_index < sequence.tracks[sel.track_index].keys.size())
+				sequence.tracks[sel.track_index].keys[sel.key_index].ease = ease;
 		}
 
-		self.commit_sequence_edit(previous, "Change Keyframe Easing");
-		self.apply_preview_state();
+		self._controller->commit_edit("Change Keyframe Easing");
 		self.refresh_inspector();
 	}
 
@@ -4745,13 +3322,14 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || self._sequence.tracks[sel.track_index].kind != sequence_track_kind_e::transform_pos)
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sequence.tracks[sel.track_index].kind != sequence_track_kind_e::transform_pos)
 			return;
 
-		self._sequence.tracks[sel.track_index].use_spline = self._inspector_key_spline_value != 0;
-		self.commit_sequence_edit(self._inspector_before_sequence, "Toggle Position Spline");
+		sequence.tracks[sel.track_index].use_spline = self._inspector_key_spline_value != 0;
+		self._controller->commit_edit("Toggle Position Spline");
 		self.rebuild_rows();
-		self.apply_preview_state();
 		self.refresh_inspector();
 	}
 
@@ -4764,10 +3342,15 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.x = math::clamp(self._inspector_key_audio_dur_value, 0.05f, 3600.0f);
+		sequence_key_t&		  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_audio_clip_t clip = key.get_audio_clip(NULL_RESOURCE_HANDLE, 1.0f, 1.0f);
+		clip.duration			   = math::clamp(self._inspector_key_audio_dur_value, 0.05f, 3600.0f);
+		key.set_audio_clip(clip);
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_audio_dur_submitted(void* user_data)
@@ -4779,11 +3362,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.x = math::clamp(self._inspector_key_audio_dur_value, 0.05f, 3600.0f);
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Audio Clip Duration");
+		sequence_key_t&		  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_audio_clip_t clip = key.get_audio_clip(NULL_RESOURCE_HANDLE, 1.0f, 1.0f);
+		clip.duration			   = math::clamp(self._inspector_key_audio_dur_value, 0.05f, 3600.0f);
+		key.set_audio_clip(clip);
+		self._controller->commit_edit("Edit Audio Clip Duration");
 		self.refresh_inspector();
 	}
 
@@ -4799,19 +3387,21 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || self._sequence.tracks[sel.track_index].kind != sequence_track_kind_e::audio_trigger || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sequence.tracks[sel.track_index].kind != sequence_track_kind_e::audio_trigger || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		sequence_track_def_t& track	  = self._sequence.tracks[sel.track_index];
+		sequence_track_def_t& track	  = sequence.tracks[sel.track_index];
 		sequence_key_t&		  key	  = track.keys[sel.key_index];
 		f32					  nat_dur = 0.0f;
 
-		if (!self.get_audio_clip_natural_duration(track, key, nat_dur))
+		if (!self._controller->get_audio_clip_natural_duration(track, key, nat_dur))
 			return;
 
-		const sequence_def_t previous = self._sequence;
-		key.float_value.x			  = nat_dur;
-		self.commit_sequence_edit(previous, "Reset Audio Clip Duration");
+		self._controller->begin_edit();
+		key.float_value.x = nat_dur;
+		self._controller->commit_edit("Reset Audio Clip Duration");
 		self.refresh_inspector();
 	}
 
@@ -4824,10 +3414,15 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.y = math::clamp(self._inspector_key_audio_vol_value, 0.0f, 4.0f);
+		sequence_key_t&		  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_audio_clip_t clip = key.get_audio_clip(NULL_RESOURCE_HANDLE, 1.0f, 1.0f);
+		clip.volume				   = math::clamp(self._inspector_key_audio_vol_value, 0.0f, 4.0f);
+		key.set_audio_clip(clip);
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_audio_vol_submitted(void* user_data)
@@ -4839,11 +3434,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.y = math::clamp(self._inspector_key_audio_vol_value, 0.0f, 4.0f);
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Audio Clip Volume");
+		sequence_key_t&		  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_audio_clip_t clip = key.get_audio_clip(NULL_RESOURCE_HANDLE, 1.0f, 1.0f);
+		clip.volume				   = math::clamp(self._inspector_key_audio_vol_value, 0.0f, 4.0f);
+		key.set_audio_clip(clip);
+		self._controller->commit_edit("Edit Audio Clip Volume");
 		self.refresh_inspector();
 	}
 
@@ -4856,10 +3456,15 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.z = math::clamp(self._inspector_key_audio_pitch_value, 0.1f, 4.0f);
+		sequence_key_t&		  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_audio_clip_t clip = key.get_audio_clip(NULL_RESOURCE_HANDLE, 1.0f, 1.0f);
+		clip.pitch				   = math::clamp(self._inspector_key_audio_pitch_value, 0.1f, 4.0f);
+		key.set_audio_clip(clip);
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_audio_pitch_submitted(void* user_data)
@@ -4871,11 +3476,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.z = math::clamp(self._inspector_key_audio_pitch_value, 0.1f, 4.0f);
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Audio Clip Pitch");
+		sequence_key_t&		  key  = sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_audio_clip_t clip = key.get_audio_clip(NULL_RESOURCE_HANDLE, 1.0f, 1.0f);
+		clip.pitch				   = math::clamp(self._inspector_key_audio_pitch_value, 0.1f, 4.0f);
+		key.set_audio_clip(clip);
+		self._controller->commit_edit("Edit Audio Clip Pitch");
 		self.refresh_inspector();
 	}
 
@@ -4888,10 +3498,12 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		const sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return SEQUENCE_CAMERA_CUT_NONE_SLOT;
 
-		return static_cast<u16>(self._sequence.tracks[sel.track_index].keys[sel.key_index].raw_value);
+		return static_cast<u16>(sequence.tracks[sel.track_index].keys[sel.key_index].raw_value);
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_look_at_target_pressed(u16 value, void* user_data)
@@ -4903,13 +3515,14 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		const sequence_def_t previous										 = self._sequence;
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].raw_value = value;
-		self.commit_sequence_edit(previous, "Set Look-At Target");
-		self.apply_preview_state();
+		self._controller->begin_edit();
+		sequence.tracks[sel.track_index].keys[sel.key_index].raw_value = value;
+		self._controller->commit_edit("Set Look-At Target");
 		self.refresh_inspector();
 	}
 
@@ -4922,11 +3535,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.w = math::clamp(self._inspector_key_look_at_weight_value, 0.0f, 1.0f);
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].float_value.w = math::clamp(self._inspector_key_look_at_weight_value, 0.0f, 1.0f);
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_look_at_weight_submitted(void* user_data)
@@ -4938,12 +3553,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.w = math::clamp(self._inspector_key_look_at_weight_value, 0.0f, 1.0f);
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Look-At Weight");
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].float_value.w = math::clamp(self._inspector_key_look_at_weight_value, 0.0f, 1.0f);
+		self._controller->commit_edit("Edit Look-At Weight");
 		self.refresh_inspector();
 	}
 
@@ -4956,10 +3572,12 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		const sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return static_cast<u16>(sequence_trigger_action_e::play);
 
-		return static_cast<u16>(self._sequence.tracks[sel.track_index].keys[sel.key_index].flags);
+		return static_cast<u16>(sequence.tracks[sel.track_index].keys[sel.key_index].flags);
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_particle_action_pressed(u16 value, void* user_data)
@@ -4971,13 +3589,14 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		const sequence_def_t previous									 = self._sequence;
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].flags = static_cast<u8>(value);
-		self.commit_sequence_edit(previous, "Change Particle Trigger Action");
-		self.apply_preview_state();
+		self._controller->begin_edit();
+		sequence.tracks[sel.track_index].keys[sel.key_index].set_particle_trigger(static_cast<sequence_trigger_action_e>(value));
+		self._controller->commit_edit("Change Particle Trigger Action");
 		self.refresh_inspector();
 	}
 
@@ -4990,24 +3609,19 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		sequence_track_def_t& track = self._sequence.tracks[sel.track_index];
+		sequence_track_def_t& track = sequence.tracks[sel.track_index];
 		sequence_key_t&		  key	= track.keys[sel.key_index];
 		key.raw_value				= self._inspector_key_resource_value;
 
-		if (track.kind == sequence_track_kind_e::audio_trigger && key.raw_value != NULL_RESOURCE_HANDLE)
-		{
-			self.ensure_preview_resource_loaded(static_cast<sid_t>(key.raw_value), resource_type_e::audio);
-			f32 nat_dur = 0.0f;
+		if (track.kind == sequence_track_kind_e::audio_trigger)
+			key.float_value.x = 0.0f;
 
-			if (self.get_audio_clip_natural_duration(track, key, nat_dur))
-				key.float_value.x = nat_dur;
-		}
-
-		self.commit_sequence_edit(self._inspector_before_sequence, "Pick Sequence Resource");
-		self.apply_preview_state();
+		self._controller->commit_edit("Pick Sequence Resource");
 		self.refresh_inspector();
 	}
 
@@ -5020,12 +3634,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].raw_value = self._inspector_key_bool_value != 0 ? 1 : 0;
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Keyframe Bool");
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].raw_value = self._inspector_key_bool_value != 0 ? 1 : 0;
+		self._controller->commit_edit("Edit Keyframe Bool");
 		self.refresh_inspector();
 	}
 
@@ -5038,11 +3653,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.x = self._inspector_key_f32_value;
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].float_value.x = self._inspector_key_f32_value;
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_f32_submitted(void* user_data)
@@ -5054,12 +3671,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value.x = self._inspector_key_f32_value;
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Keyframe Value");
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].float_value.x = self._inspector_key_f32_value;
+		self._controller->commit_edit("Edit Keyframe Value");
 		self.refresh_inspector();
 	}
 
@@ -5072,11 +3690,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].raw_value = static_cast<u64>(static_cast<i64>(self._inspector_key_i32_value));
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].raw_value = static_cast<u64>(static_cast<i64>(self._inspector_key_i32_value));
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_i32_submitted(void* user_data)
@@ -5088,12 +3708,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].raw_value = static_cast<u64>(static_cast<i64>(self._inspector_key_i32_value));
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Keyframe Value");
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].raw_value = static_cast<u64>(static_cast<i64>(self._inspector_key_i32_value));
+		self._controller->commit_edit("Edit Keyframe Value");
 		self.refresh_inspector();
 	}
 
@@ -5106,11 +3727,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].raw_value = self._inspector_key_u32_value;
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].raw_value = self._inspector_key_u32_value;
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_u32_submitted(void* user_data)
@@ -5122,12 +3745,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].raw_value = self._inspector_key_u32_value;
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Keyframe Value");
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].raw_value = self._inspector_key_u32_value;
+		self._controller->commit_edit("Edit Keyframe Value");
 		self.refresh_inspector();
 	}
 
@@ -5140,13 +3764,15 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		sequence_key_t& key = self._sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_key_t& key = sequence.tracks[sel.track_index].keys[sel.key_index];
 		key.float_value.x	= self._inspector_key_vec2_value.x;
 		key.float_value.y	= self._inspector_key_vec2_value.y;
-		self.apply_preview_state();
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_vec2_submitted(void* user_data)
@@ -5158,14 +3784,15 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		sequence_key_t& key = self._sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_key_t& key = sequence.tracks[sel.track_index].keys[sel.key_index];
 		key.float_value.x	= self._inspector_key_vec2_value.x;
 		key.float_value.y	= self._inspector_key_vec2_value.y;
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Keyframe Value");
-		self.apply_preview_state();
+		self._controller->commit_edit("Edit Keyframe Value");
 		self.refresh_inspector();
 	}
 
@@ -5178,14 +3805,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		sequence_key_t& key = self._sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_key_t& key = sequence.tracks[sel.track_index].keys[sel.key_index];
 		key.float_value.x	= self._inspector_key_vec3_value.x;
 		key.float_value.y	= self._inspector_key_vec3_value.y;
 		key.float_value.z	= self._inspector_key_vec3_value.z;
-		self.apply_preview_state();
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_vec3_submitted(void* user_data)
@@ -5197,15 +3826,16 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		sequence_key_t& key = self._sequence.tracks[sel.track_index].keys[sel.key_index];
+		sequence_key_t& key = sequence.tracks[sel.track_index].keys[sel.key_index];
 		key.float_value.x	= self._inspector_key_vec3_value.x;
 		key.float_value.y	= self._inspector_key_vec3_value.y;
 		key.float_value.z	= self._inspector_key_vec3_value.z;
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Keyframe Value");
-		self.apply_preview_state();
+		self._controller->commit_edit("Edit Keyframe Value");
 		self.refresh_inspector();
 	}
 
@@ -5218,11 +3848,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value = self._inspector_key_vec4_value;
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].float_value = self._inspector_key_vec4_value;
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_vec4_submitted(void* user_data)
@@ -5234,12 +3866,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value = self._inspector_key_vec4_value;
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Keyframe Value");
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].float_value = self._inspector_key_vec4_value;
+		self._controller->commit_edit("Edit Keyframe Value");
 		self.refresh_inspector();
 	}
 
@@ -5252,12 +3885,14 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		const quat_t& q														   = self._inspector_key_quat_value;
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value = {q.x, q.y, q.z, q.w};
-		self.apply_preview_state();
+		const quat_t& q													 = self._inspector_key_quat_value;
+		sequence.tracks[sel.track_index].keys[sel.key_index].float_value = {q.x, q.y, q.z, q.w};
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_quat_submitted(void* user_data)
@@ -5269,13 +3904,14 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		const quat_t& q														   = self._inspector_key_quat_value;
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value = {q.x, q.y, q.z, q.w};
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Keyframe Rotation");
-		self.apply_preview_state();
+		const quat_t& q													 = self._inspector_key_quat_value;
+		sequence.tracks[sel.track_index].keys[sel.key_index].float_value = {q.x, q.y, q.z, q.w};
+		self._controller->commit_edit("Edit Keyframe Rotation");
 		self.refresh_inspector();
 	}
 
@@ -5288,11 +3924,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value = self._inspector_key_color_value.to_vector();
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].float_value = self._inspector_key_color_value.to_vector();
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_key_color_submitted(void* user_data)
@@ -5304,12 +3942,13 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		self._sequence.tracks[sel.track_index].keys[sel.key_index].float_value = self._inspector_key_color_value.to_vector();
-		self.commit_sequence_edit(self._inspector_before_sequence, "Edit Keyframe Color");
-		self.apply_preview_state();
+		sequence.tracks[sel.track_index].keys[sel.key_index].float_value = self._inspector_key_color_value.to_vector();
+		self._controller->commit_edit("Edit Keyframe Color");
 		self.refresh_inspector();
 	}
 
@@ -5325,22 +3964,23 @@ namespace sfg
 
 		const selected_key_t sel = self._selected_keys[0];
 
-		if (sel.track_index >= self._sequence.tracks.size() || sel.key_index >= self._sequence.tracks[sel.track_index].keys.size())
+		sequence_def_t& sequence = self._controller->get_sequence();
+
+		if (sel.track_index >= sequence.tracks.size() || sel.key_index >= sequence.tracks[sel.track_index].keys.size())
 			return;
 
-		const sequence_track_def_t& track  = self._sequence.tracks[sel.track_index];
-		const entity_id_t			target = self.resolve_slot_entity(track.slot_index);
+		const sequence_track_def_t& track  = sequence.tracks[sel.track_index];
+		const entity_id_t			target = self._controller->resolve_slot_entity(track.slot_index);
 
 		if (target == NULL_ENTITY_ID)
 			return;
 
-		const sequence_def_t previous = self._sequence;
-		sequence_key_t&		 key	  = self._sequence.tracks[sel.track_index].keys[sel.key_index];
+		self._controller->begin_edit();
+		sequence_key_t& key = sequence.tracks[sel.track_index].keys[sel.key_index];
 
-		if (self.read_live_key_for_track(track, target, key))
+		if (self._controller->read_live_key_for_track(track, target, key))
 		{
-			self.commit_sequence_edit(previous, "Update Keyframe Value");
-			self.apply_preview_state();
+			self._controller->commit_edit("Update Keyframe Value");
 			self.refresh_inspector();
 		}
 	}
@@ -5348,7 +3988,7 @@ namespace sfg
 	void editor_widget_sequencer_t::on_inspector_batch_begin(void* user_data)
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
-		self._inspector_before_sequence = self._sequence;
+		self._controller->begin_edit();
 
 		f32 min_t = 0.0f;
 		f32 max_t = 0.0f;
@@ -5358,9 +3998,11 @@ namespace sfg
 		self._inspector_batch_key_times.resize(0);
 		self._inspector_batch_key_times.reserve(self._selected_keys.size());
 
+		const sequence_def_t& sequence = self._controller->get_sequence();
+
 		for (const selected_key_t& sel : self._selected_keys)
 		{
-			const f32 t = (sel.track_index < self._sequence.tracks.size() && sel.key_index < self._sequence.tracks[sel.track_index].keys.size()) ? self._sequence.tracks[sel.track_index].keys[sel.key_index].time : 0.0f;
+			const f32 t = (sel.track_index < sequence.tracks.size() && sel.key_index < sequence.tracks[sel.track_index].keys.size()) ? sequence.tracks[sel.track_index].keys[sel.key_index].time : 0.0f;
 			self._inspector_batch_key_times.push_back(t);
 		}
 
@@ -5368,13 +4010,13 @@ namespace sfg
 		self._inspector_batch_cut_times.reserve(self._selected_cuts.size());
 
 		for (u32 idx : self._selected_cuts)
-			self._inspector_batch_cut_times.push_back(idx < self._sequence.camera_cuts.size() ? self._sequence.camera_cuts[idx].time : 0.0f);
+			self._inspector_batch_cut_times.push_back(idx < sequence.camera_cuts.size() ? sequence.camera_cuts[idx].time : 0.0f);
 
 		self._inspector_batch_event_times.resize(0);
 		self._inspector_batch_event_times.reserve(self._selected_events.size());
 
 		for (u32 idx : self._selected_events)
-			self._inspector_batch_event_times.push_back(idx < self._sequence.events.size() ? self._sequence.events[idx].time : 0.0f);
+			self._inspector_batch_event_times.push_back(idx < sequence.events.size() ? sequence.events[idx].time : 0.0f);
 	}
 
 	void editor_widget_sequencer_t::on_inspector_batch_scale_edited(void* user_data)
@@ -5383,31 +4025,33 @@ namespace sfg
 		const f32				   factor = math::clamp(self._inspector_batch_scale_value, 0.05f, 20.0f);
 		const f32				   anchor = self._inspector_batch_anchor_time;
 
+		sequence_def_t& sequence = self._controller->get_sequence();
+
 		for (size_t i = 0; i < self._selected_keys.size() && i < self._inspector_batch_key_times.size(); ++i)
 		{
 			const selected_key_t& sel = self._selected_keys[i];
 
-			if (sel.track_index < self._sequence.tracks.size() && sel.key_index < self._sequence.tracks[sel.track_index].keys.size())
-				self._sequence.tracks[sel.track_index].keys[sel.key_index].time = self.snap_time(math::max(anchor + (self._inspector_batch_key_times[i] - anchor) * factor, 0.0f));
+			if (sel.track_index < sequence.tracks.size() && sel.key_index < sequence.tracks[sel.track_index].keys.size())
+				sequence.tracks[sel.track_index].keys[sel.key_index].time = self._controller->snap_time(math::max(anchor + (self._inspector_batch_key_times[i] - anchor) * factor, 0.0f));
 		}
 
 		for (size_t i = 0; i < self._selected_cuts.size() && i < self._inspector_batch_cut_times.size(); ++i)
 		{
 			const u32 idx = self._selected_cuts[i];
 
-			if (idx < self._sequence.camera_cuts.size())
-				self._sequence.camera_cuts[idx].time = self.snap_time(math::max(anchor + (self._inspector_batch_cut_times[i] - anchor) * factor, 0.0f));
+			if (idx < sequence.camera_cuts.size())
+				sequence.camera_cuts[idx].time = self._controller->snap_time(math::max(anchor + (self._inspector_batch_cut_times[i] - anchor) * factor, 0.0f));
 		}
 
 		for (size_t i = 0; i < self._selected_events.size() && i < self._inspector_batch_event_times.size(); ++i)
 		{
 			const u32 idx = self._selected_events[i];
 
-			if (idx < self._sequence.events.size())
-				self._sequence.events[idx].time = self.snap_time(math::max(anchor + (self._inspector_batch_event_times[i] - anchor) * factor, 0.0f));
+			if (idx < sequence.events.size())
+				sequence.events[idx].time = self._controller->snap_time(math::max(anchor + (self._inspector_batch_event_times[i] - anchor) * factor, 0.0f));
 		}
 
-		self.apply_preview_state();
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_batch_scale_submitted(void* user_data)
@@ -5415,9 +4059,8 @@ namespace sfg
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 		on_inspector_batch_scale_edited(user_data);
 		self.sort_and_remap_selection();
-		self.commit_sequence_edit(self._inspector_before_sequence, "Time-Scale Selection");
+		self._controller->commit_edit("Time-Scale Selection");
 		self._inspector_batch_scale_value = 1.0f;
-		self.apply_preview_state();
 		self.refresh_inspector();
 	}
 
@@ -5426,31 +4069,33 @@ namespace sfg
 		editor_widget_sequencer_t& self	 = *static_cast<editor_widget_sequencer_t*>(user_data);
 		const f32				   shift = self._inspector_batch_shift_value;
 
+		sequence_def_t& sequence = self._controller->get_sequence();
+
 		for (size_t i = 0; i < self._selected_keys.size() && i < self._inspector_batch_key_times.size(); ++i)
 		{
 			const selected_key_t& sel = self._selected_keys[i];
 
-			if (sel.track_index < self._sequence.tracks.size() && sel.key_index < self._sequence.tracks[sel.track_index].keys.size())
-				self._sequence.tracks[sel.track_index].keys[sel.key_index].time = self.snap_time(math::max(self._inspector_batch_key_times[i] + shift, 0.0f));
+			if (sel.track_index < sequence.tracks.size() && sel.key_index < sequence.tracks[sel.track_index].keys.size())
+				sequence.tracks[sel.track_index].keys[sel.key_index].time = self._controller->snap_time(math::max(self._inspector_batch_key_times[i] + shift, 0.0f));
 		}
 
 		for (size_t i = 0; i < self._selected_cuts.size() && i < self._inspector_batch_cut_times.size(); ++i)
 		{
 			const u32 idx = self._selected_cuts[i];
 
-			if (idx < self._sequence.camera_cuts.size())
-				self._sequence.camera_cuts[idx].time = self.snap_time(math::max(self._inspector_batch_cut_times[i] + shift, 0.0f));
+			if (idx < sequence.camera_cuts.size())
+				sequence.camera_cuts[idx].time = self._controller->snap_time(math::max(self._inspector_batch_cut_times[i] + shift, 0.0f));
 		}
 
 		for (size_t i = 0; i < self._selected_events.size() && i < self._inspector_batch_event_times.size(); ++i)
 		{
 			const u32 idx = self._selected_events[i];
 
-			if (idx < self._sequence.events.size())
-				self._sequence.events[idx].time = self.snap_time(math::max(self._inspector_batch_event_times[i] + shift, 0.0f));
+			if (idx < sequence.events.size())
+				sequence.events[idx].time = self._controller->snap_time(math::max(self._inspector_batch_event_times[i] + shift, 0.0f));
 		}
 
-		self.apply_preview_state();
+		self._controller->apply_preview_state();
 	}
 
 	void editor_widget_sequencer_t::on_inspector_batch_shift_submitted(void* user_data)
@@ -5458,9 +4103,8 @@ namespace sfg
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 		on_inspector_batch_shift_edited(user_data);
 		self.sort_and_remap_selection();
-		self.commit_sequence_edit(self._inspector_before_sequence, "Shift Selection");
+		self._controller->commit_edit("Shift Selection");
 		self._inspector_batch_shift_value = 0.0f;
-		self.apply_preview_state();
 		self.refresh_inspector();
 	}
 
@@ -5476,38 +4120,39 @@ namespace sfg
 		if (!self.get_selection_time_bounds(min_t, max_t) || max_t - min_t <= 0.0005f)
 			return;
 
-		const sequence_def_t previous = self._sequence;
+		self._controller->begin_edit();
+
+		sequence_def_t& sequence = self._controller->get_sequence();
 
 		for (const selected_key_t& sel : self._selected_keys)
 		{
-			if (sel.track_index < self._sequence.tracks.size() && sel.key_index < self._sequence.tracks[sel.track_index].keys.size())
+			if (sel.track_index < sequence.tracks.size() && sel.key_index < sequence.tracks[sel.track_index].keys.size())
 			{
-				f32& t = self._sequence.tracks[sel.track_index].keys[sel.key_index].time;
-				t	   = self.snap_time(math::max(min_t + (max_t - t), 0.0f));
+				f32& t = sequence.tracks[sel.track_index].keys[sel.key_index].time;
+				t	   = self._controller->snap_time(math::max(min_t + (max_t - t), 0.0f));
 			}
 		}
 
 		for (u32 idx : self._selected_cuts)
 		{
-			if (idx < self._sequence.camera_cuts.size())
+			if (idx < sequence.camera_cuts.size())
 			{
-				f32& t = self._sequence.camera_cuts[idx].time;
-				t	   = self.snap_time(math::max(min_t + (max_t - t), 0.0f));
+				f32& t = sequence.camera_cuts[idx].time;
+				t	   = self._controller->snap_time(math::max(min_t + (max_t - t), 0.0f));
 			}
 		}
 
 		for (u32 idx : self._selected_events)
 		{
-			if (idx < self._sequence.events.size())
+			if (idx < sequence.events.size())
 			{
-				f32& t = self._sequence.events[idx].time;
-				t	   = self.snap_time(math::max(min_t + (max_t - t), 0.0f));
+				f32& t = sequence.events[idx].time;
+				t	   = self._controller->snap_time(math::max(min_t + (max_t - t), 0.0f));
 			}
 		}
 
 		self.sort_and_remap_selection();
-		self.commit_sequence_edit(previous, "Reverse Selection Timing");
-		self.apply_preview_state();
+		self._controller->commit_edit("Reverse Selection Timing");
 		self.refresh_inspector();
 	}
 
@@ -5536,45 +4181,6 @@ namespace sfg
 		self.rebuild_rows();
 	}
 
-	void editor_widget_sequencer_t::on_command_event(editor_command_system_t& system, const editor_command_t& command, void* user_data)
-	{
-		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
-
-		if (command.type == editor_command_type_e::sequence_edit && !self._ignore_next_command_reload && self._active_sequence_guid != NULL_SID)
-		{
-			self.load_sequence_from_asset(self._active_sequence_guid);
-			++self._visual_revision;
-			self.rebuild_rows();
-			self.apply_preview_state();
-			self.update_timecode_label();
-			self.refresh_inspector();
-			return;
-		}
-
-		if (command.entity_generation && self._active)
-			self.refresh_players();
-	}
-
-	void editor_widget_sequencer_t::on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data)
-	{
-		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
-
-		if (self._active_sequence_guid == NULL_SID)
-			return;
-
-		for (size_t i = 0; i < asset_ids.size; ++i)
-		{
-			if (asset_ids.data[i] != self._active_sequence_guid)
-				continue;
-
-			if (action == editor_asset_action_e::deleted)
-			{
-				self.refresh_players();
-				return;
-			}
-		}
-	}
-
 	u16 editor_widget_sequencer_t::on_player_selected(void* user_data)
 	{
 		const editor_widget_sequencer_t& self = *static_cast<const editor_widget_sequencer_t*>(user_data);
@@ -5583,7 +4189,10 @@ namespace sfg
 
 	void editor_widget_sequencer_t::on_player_pressed(u16 value, void* user_data)
 	{
-		static_cast<editor_widget_sequencer_t*>(user_data)->select_player(value);
+		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
+
+		if (value < self._player_options.size())
+			self._controller->select_player_by_entity(self._player_options[value].entity);
 	}
 
 	const char* editor_widget_sequencer_t::on_player_build_title(u64 value, void* user_data)
@@ -5606,7 +4215,10 @@ namespace sfg
 		if (btn != ui::mouse_button_e::left)
 			return;
 
-		static_cast<editor_widget_sequencer_t*>(user_data)->create_new_sequence_and_player();
+		static_cast<editor_widget_sequencer_t*>(user_data)->_controller->create_new_sequence_and_player();
+
+		if (editor_panel_t* entities_panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_ENTITIES))
+			static_cast<editor_panel_entities_t*>(entities_panel)->refresh_entities();
 	}
 
 	void editor_widget_sequencer_t::on_add_selected_entity_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
@@ -5616,7 +4228,7 @@ namespace sfg
 
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._active_sequence_guid == NULL_SID || self._edit_world.is_null())
+		if (self._controller->get_active_sequence_guid() == NULL_SID || self._edit_world.is_null())
 			return;
 
 		editor_world_t* editor_world = editor_world_controller_t::get().get_editor_world(self._edit_world);
@@ -5629,24 +4241,15 @@ namespace sfg
 		if (selected.size == 0)
 			return;
 
-		const sequence_def_t previous = self._sequence;
-		bool				 modified = false;
-
-		for (size_t i = 0; i < selected.size; ++i)
-			self.ensure_slot_for_entity(selected.data[i], modified);
-
-		if (modified)
-		{
-			self.commit_sequence_edit(previous, "Add Entity To Sequence");
+		if (self._controller->add_entities(selected))
 			self.rebuild_rows();
-		}
 	}
 
 	void editor_widget_sequencer_t::on_jump_start_clicked(bool toggled, void* user_data)
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
-		self.set_playing(false);
-		self.set_cursor_time(0.0f);
+		self._controller->set_playing(false);
+		self._controller->set_cursor_time(0.0f);
 	}
 
 	void editor_widget_sequencer_t::on_prev_key_clicked(bool toggled, void* user_data)
@@ -5656,7 +4259,7 @@ namespace sfg
 
 	void editor_widget_sequencer_t::on_play_toggled(bool toggled, void* user_data)
 	{
-		static_cast<editor_widget_sequencer_t*>(user_data)->set_playing(toggled);
+		static_cast<editor_widget_sequencer_t*>(user_data)->_controller->set_playing(toggled);
 	}
 
 	void editor_widget_sequencer_t::on_next_key_clicked(bool toggled, void* user_data)
@@ -5666,24 +4269,23 @@ namespace sfg
 
 	void editor_widget_sequencer_t::on_loop_toggled(bool toggled, void* user_data)
 	{
-		static_cast<editor_widget_sequencer_t*>(user_data)->_loop = toggled;
+		static_cast<editor_widget_sequencer_t*>(user_data)->_controller->set_loop(toggled);
 	}
 
 	void editor_widget_sequencer_t::on_snap_toggled(bool toggled, void* user_data)
 	{
-		static_cast<editor_widget_sequencer_t*>(user_data)->_snap = toggled;
+		static_cast<editor_widget_sequencer_t*>(user_data)->_controller->set_snap(toggled);
 	}
 
 	void editor_widget_sequencer_t::on_auto_key_toggled(bool toggled, void* user_data)
 	{
-		static_cast<editor_widget_sequencer_t*>(user_data)->_auto_key = toggled;
+		static_cast<editor_widget_sequencer_t*>(user_data)->_controller->set_auto_key(toggled);
 	}
 
 	void editor_widget_sequencer_t::on_pilot_cam_toggled(bool toggled, void* user_data)
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
-		self._pilot_camera				= toggled;
-		self.apply_preview_state();
+		self._controller->set_preview_camera(toggled);
 	}
 
 	void editor_widget_sequencer_t::on_zoom_in_clicked(bool toggled, void* user_data)
@@ -5707,7 +4309,7 @@ namespace sfg
 
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._active_sequence_guid == NULL_SID || self._ui == nullptr)
+		if (self._controller->get_active_sequence_guid() == NULL_SID || self._ui == nullptr)
 			return;
 
 		editor_popup_controller_t* popup = editor_popup_controller_t::find(*self._ui);
@@ -5716,7 +4318,7 @@ namespace sfg
 			return;
 
 		char buf[16] = {};
-		std::snprintf(buf, sizeof(buf), "%.2f", self._sequence.duration);
+		std::snprintf(buf, sizeof(buf), "%.2f", self._controller->get_sequence().duration);
 
 		popup->request_input_popup({
 			.submitted	 = on_duration_submitted,
@@ -5735,7 +4337,7 @@ namespace sfg
 
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (self._active_sequence_guid == NULL_SID || self._ui == nullptr)
+		if (self._controller->get_active_sequence_guid() == NULL_SID || self._ui == nullptr)
 			return;
 
 		editor_popup_controller_t* popup = editor_popup_controller_t::find(*self._ui);
@@ -5744,7 +4346,7 @@ namespace sfg
 			return;
 
 		char buf[16] = {};
-		std::snprintf(buf, sizeof(buf), "%.0f", self._sequence.fps);
+		std::snprintf(buf, sizeof(buf), "%.0f", self._controller->get_sequence().fps);
 
 		popup->request_input_popup({
 			.submitted	 = on_fps_submitted,
@@ -5760,7 +4362,7 @@ namespace sfg
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (value == nullptr || value[0] == '\0' || self._active_sequence_guid == NULL_SID)
+		if (value == nullptr || value[0] == '\0' || self._controller->get_active_sequence_guid() == NULL_SID)
 			return;
 
 		char*	  end	 = nullptr;
@@ -5769,10 +4371,9 @@ namespace sfg
 		if (end == value)
 			return;
 
-		const sequence_def_t previous = self._sequence;
-		self._sequence.duration		  = math::clamp(parsed, 0.1f, 3600.0f);
-		self._cursor_time			  = math::clamp(self._cursor_time, 0.0f, self._sequence.duration);
-		self.commit_sequence_edit(previous, "Edit Sequence Duration");
+		self._controller->begin_edit();
+		self._controller->get_sequence().duration = math::clamp(parsed, 0.1f, 3600.0f);
+		self._controller->commit_edit("Edit Sequence Duration");
 		self.update_timeline_content_width();
 		self.update_timecode_label();
 	}
@@ -5781,7 +4382,7 @@ namespace sfg
 	{
 		editor_widget_sequencer_t& self = *static_cast<editor_widget_sequencer_t*>(user_data);
 
-		if (value == nullptr || value[0] == '\0' || self._active_sequence_guid == NULL_SID)
+		if (value == nullptr || value[0] == '\0' || self._controller->get_active_sequence_guid() == NULL_SID)
 			return;
 
 		char*	  end	 = nullptr;
@@ -5790,9 +4391,9 @@ namespace sfg
 		if (end == value)
 			return;
 
-		const sequence_def_t previous = self._sequence;
-		self._sequence.fps			  = math::clamp(parsed, 1.0f, 240.0f);
-		self.commit_sequence_edit(previous, "Edit Sequence FPS");
+		self._controller->begin_edit();
+		self._controller->get_sequence().fps = math::clamp(parsed, 1.0f, 240.0f);
+		self._controller->commit_edit("Edit Sequence FPS");
 		self.update_timecode_label();
 	}
 }

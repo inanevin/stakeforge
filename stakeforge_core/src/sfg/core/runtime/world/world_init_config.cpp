@@ -50,6 +50,7 @@ namespace sfg
 
 		config.physics						 = world_physics_config_t::make_preview();
 		config.particle_simulation.page_size = 4 * 1024;
+		config.sequence_page_size			 = 4 * 1024;
 
 		return config;
 	}

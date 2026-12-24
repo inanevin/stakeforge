@@ -21,8 +21,6 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/world/editor_world_entity_gizmo.hpp"
-#include "editor/editor_surface_controller.hpp"
-#include "editor/ui/panels/editor_panel_world.hpp"
 #include "editor/world/editor_world_edit_context.hpp"
 #include "editor/commands/editor_command_component_edit.hpp"
 #include <sfg/core/data/frame_vector.hpp>
@@ -227,40 +225,6 @@ namespace sfg
 		{
 			cancel();
 			return;
-		}
-
-		editor_panel_world_t* const world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
-
-		if (world_panel != nullptr && world_panel->is_sequencer_open())
-		{
-			editor_widget_sequencer_t& seq = world_panel->get_sequencer();
-
-			if (seq.has_active_sequence() && seq.is_auto_key_enabled() && seq.get_edit_world() == _context->get_world())
-			{
-				for (size_t i = 0; i < _entities.size(); ++i)
-				{
-					const entity_id_t entity	= _entities[i];
-					const vec3f_t	  cur_pos	= world.get_entity_pos_local(entity);
-					const quat_t	  cur_rot	= world.get_entity_rot_local(entity);
-					const vec3f_t	  cur_scale = world.get_entity_scale_local(entity);
-
-					const bool pos_changed	 = !cur_pos.equals(_initial_local_positions[i], 0.0001f);
-					const bool rot_changed	 = math::abs(cur_rot.dot(_initial_local_rotations[i])) < 0.99999f;
-					const bool scale_changed = !cur_scale.equals(_initial_local_scales[i], 0.0001f);
-
-					if (pos_changed)
-						seq.capture_base_transform_value(entity, sequence_track_kind_e::transform_pos, {_initial_local_positions[i].x, _initial_local_positions[i].y, _initial_local_positions[i].z, 0.0f});
-
-					if (rot_changed)
-						seq.capture_base_transform_value(entity, sequence_track_kind_e::transform_rot, {_initial_local_rotations[i].x, _initial_local_rotations[i].y, _initial_local_rotations[i].z, _initial_local_rotations[i].w});
-
-					if (scale_changed)
-						seq.capture_base_transform_value(entity, sequence_track_kind_e::transform_scale, {_initial_local_scales[i].x, _initial_local_scales[i].y, _initial_local_scales[i].z, 0.0f});
-
-					if (pos_changed || rot_changed || scale_changed)
-						seq.key_entity_transform(entity, pos_changed, rot_changed, scale_changed);
-				}
-			}
 		}
 
 		clear_action();

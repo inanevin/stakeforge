@@ -40,7 +40,6 @@ namespace sfg
 		world.set_entity_pos_local(_camera_entity, vec3f_t(0.0f, 0.0f, 2.5f));
 
 		component_camera_t& camera = world.get_component_table(type_id_t<component_camera_t>::value).add_or_get_as<component_camera_t>(_camera_entity);
-		camera.priority			   = -1;
 		camera.near_plane		   = 0.05f;
 		world.get_component_table(type_id_t<component_post_process_t>::value).add_or_get_as<component_post_process_t>(_camera_entity);
 

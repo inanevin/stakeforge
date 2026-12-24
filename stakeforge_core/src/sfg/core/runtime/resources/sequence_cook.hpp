@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "core/common/sfg_exports.hpp"
+#include "core/data/span.hpp"
 
 namespace sfg
 {
@@ -39,6 +40,6 @@ namespace sfg
 		sequence_cooker_t() = delete;
 
 		/// <summary>Cooks <paramref name="def"/> into <paramref name="out_header"/> and binary payload <paramref name="stream"/>.</summary>
-		static bool cook_from_def(const sequence_def_t& def, resource_header_t& out_header, ostream_t& stream);
+		static bool cook_from_def(const sequence_def_t& def, resource_header_t& out_header, ostream_t& stream, span_t<const u8> solo = {});
 	};
 }

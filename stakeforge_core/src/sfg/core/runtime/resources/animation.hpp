@@ -82,6 +82,7 @@ namespace sfg
 		u32									  position_count		  = 0;
 		u32									  rotation_count		  = 0;
 		u32									  scale_count			  = 0;
+		u32									  required_joint_count	  = 0;
 
 		/// <summary>Total clip duration in seconds.</summary>
 		f32 duration = 0.0f;

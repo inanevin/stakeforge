@@ -31,6 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
 
+#include <sfg/core/io/log.hpp>
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
@@ -42,20 +43,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	namespace
-	{
-		entity_guid_t find_binding_guid(const component_sequence_player_t& player, sid_t slot_id)
-		{
-			for (size_t i = 0; i < player.bindings.size(); ++i)
-			{
-				if (player.bindings[i].slot_id == slot_id)
-					return player.bindings[i].target_entity;
-			}
-
-			return NULL_ENTITY_GUID;
-		}
-	}
-
 	void editor_widget_sequence_bindings_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context)
 	{
 		_ui		   = &ui;
@@ -221,7 +208,7 @@ namespace sfg
 
 			for (size_t p = 0; p < _players.size(); ++p)
 			{
-				entry->guids.push_back(find_binding_guid(*_players[p], slot_id));
+				entry->guids.push_back(_players[p]->get_binding(slot_id));
 				field_ptrs.push_back(&entry->guids.back());
 			}
 
@@ -313,41 +300,8 @@ namespace sfg
 			component_sequence_player_t& player = *_players[p];
 			const entity_guid_t			 guid	= static_cast<entity_guid_t>(row.guids[p]);
 
-			size_t existing_index = SIZE_MAX;
-
-			for (size_t i = 0; i < player.bindings.size(); ++i)
-			{
-				if (player.bindings[i].slot_id == row.slot_id)
-				{
-					existing_index = i;
-					break;
-				}
-			}
-
-			if (guid == NULL_ENTITY_GUID)
-			{
-				if (existing_index != SIZE_MAX)
-				{
-					if (existing_index + 1 < player.bindings.size())
-						player.bindings[existing_index] = player.bindings.back();
-
-					player.bindings.pop_back();
-				}
-			}
-			else if (existing_index != SIZE_MAX)
-			{
-				player.bindings[existing_index].target_entity = guid;
-			}
-			else if (player.bindings.size() < SFG_SEQUENCE_PLAYER_MAX_BINDINGS)
-			{
-				player.bindings.push_back({.slot_id = row.slot_id, .target_entity = guid});
-			}
-		}
-
-		if (!_world.is_null())
-		{
-			if (editor_world_t* ew = editor_world_controller_t::get().get_editor_world(_world))
-				ew->get_world().get_sequence_controller().invalidate_bindings();
+			if (!player.bind(row.slot_id, guid))
+				SFG_ERR("sequence binding capacity exceeded for slot {0}", row.slot_id);
 		}
 	}
 

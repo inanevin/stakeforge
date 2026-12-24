@@ -27,6 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/math/mat4x3.hpp"
 #include "core/math/vec2f.hpp"
 #include "core/data/span.hpp"
+#include "core/data/vector.hpp"
 #include "core/memory/dynamic_gen_pool.hpp"
 #include "core/memory/pool_handle.hpp"
 #include "core/memory/chunk_allocator.hpp"
@@ -117,8 +118,8 @@ namespace sfg
 		u32				  layer_count						   = 0;
 	};
 
-	/// <summary>[Engine Internal] Single active animation clip sample passed by <see cref="world_sequence_controller_t"/> to <see cref="animation_processor_t::apply_sequence_pose"/>.</summary>
-	struct animation_sequence_clip_input_t
+	/// <summary>[Engine Internal] Single active animation clip sample passed to <see cref="animation_processor_t::set_pose_override"/>.</summary>
+	struct animation_clip_input_t
 	{
 		resource_handle_t animation	  = NULL_RESOURCE_HANDLE;
 		f32				  sample_time = 0.0f;
@@ -166,11 +167,14 @@ namespace sfg
 		/// <summary>Resets the skinned mesh renderer on <paramref name="entity"/> back to its skeleton's bind pose.</summary>
 		void reset_skinning_pose(entity_id_t entity);
 
-		/// <summary>[Engine Internal] Evaluates up to two overlapping sequence animation clips onto <paramref name="entity"/>'s skinned mesh renderer, blending smoothly by <paramref name="total_weight"/>.</summary>
-		bool apply_sequence_pose(entity_id_t entity, const animation_sequence_clip_input_t* clips, u32 clip_count, f32 total_weight);
+		/// <summary>[Engine Internal] Evaluates up to two overlapping animation clips onto <paramref name="entity"/>'s skinned mesh renderer, blending smoothly by <paramref name="total_weight"/>.</summary>
+		bool set_pose_override(entity_id_t entity, entity_id_t owner, const animation_clip_input_t* clips, u32 clip_count, f32 total_weight);
 
-		/// <summary>[Engine Internal] Releases any sequence pose override on <paramref name="entity"/>, marking its animator dirty or resetting to bind pose if none is attached.</summary>
-		void clear_sequence_pose(entity_id_t entity);
+		/// <summary>[Engine Internal] Releases any pose override on <paramref name="entity"/>, marking its animator dirty or resetting to bind pose if none is attached.</summary>
+		void clear_pose_override(entity_id_t entity, entity_id_t owner);
+
+		/// <summary>[Engine Internal] Skins pending clip overrides for immediate scrub evaluation.</summary>
+		void flush_pose_overrides();
 
 		/// <summary>[Engine Internal] Detaches any slot attachments and frees animation allocations associated with <paramref name="id"/>.</summary>
 		void destroy_entity(entity_id_t id);
@@ -323,7 +327,10 @@ namespace sfg
 		u32	 get_count_for_lib_alloc(u32 skeleton_joint_count);
 		void blend_decomposed(const blend_decomposed_params_t& params);
 
+		void skin_pose(component_system_skinned_mesh_renderer_t& renderer, const skeleton_runtime_t& skeleton, const decomposed_bone_t* decomposed, bool in_place);
+
 	private:
+		vector_t<entity_id_t>												_pending_poses	   = {};
 		world_t*															_world			   = nullptr;
 		chunk_allocator_t													_aux			   = {};
 		chunk_allocator_t													_bone_aux		   = {};

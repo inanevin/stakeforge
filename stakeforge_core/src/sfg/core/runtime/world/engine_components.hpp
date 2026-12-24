@@ -372,6 +372,12 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_sequence_player";
 
+		/// <summary>Assigns or clears a slot. Returns false when adding a binding would exceed capacity.</summary>
+		SFG_API bool bind(sid_t slot, entity_guid_t target);
+
+		/// <summary>Returns the target GUID or NULL_ENTITY_GUID for an unbound slot.</summary>
+		SFG_API entity_guid_t get_binding(sid_t slot) const;
+
 		inplace_vector_t<sequence_slot_binding_t, SFG_SEQUENCE_PLAYER_MAX_BINDINGS> bindings		= {};
 		resource_handle_t															sequence		= NULL_RESOURCE_HANDLE;
 		f32																			speed			= 1.0f;

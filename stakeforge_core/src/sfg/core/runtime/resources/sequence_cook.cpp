@@ -33,7 +33,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-	bool sequence_cooker_t::cook_from_def(const sequence_def_t& def, resource_header_t& out_header, ostream_t& stream)
+	bool sequence_cooker_t::cook_from_def(const sequence_def_t& def, resource_header_t& out_header, ostream_t& stream, span_t<const u8> solo)
 	{
 		if (def.slots.size() > UINT16_MAX)
 		{
@@ -59,13 +59,29 @@ namespace sfg
 		runtime_tracks.reserve(def.tracks.size());
 		flat_keys.reserve(total_keys);
 
+		vector_t<resource_dependency_t> dependencies = {};
+
+		const bool any_solo = std::find(solo.begin(), solo.end(), 1u) != solo.end();
+
 		for (const sequence_track_def_t& track_def : def.tracks)
 		{
 			const u32 key_offset = static_cast<u32>(flat_keys.size());
 			const u32 key_count	 = static_cast<u32>(track_def.keys.size());
 
+			const resource_type_e type = track_def.get_resource_type();
+
 			for (const sequence_key_t& key : track_def.keys)
+			{
 				flat_keys.push_back(key);
+
+				if (type == resource_type_e::invalid || key.raw_value == NULL_RESOURCE_HANDLE)
+					continue;
+
+				const auto it = std::find_if(dependencies.begin(), dependencies.end(), [&](const resource_dependency_t& dep) { return dep.handle == key.raw_value && dep.type == type; });
+
+				if (it == dependencies.end())
+					dependencies.push_back({.handle = key.raw_value, .type = type});
+			}
 
 			if (key_count > 1)
 			{
@@ -83,7 +99,7 @@ namespace sfg
 				.field_path_depth	  = math::min(track_def.field_path_depth, static_cast<u8>(SEQUENCE_MAX_FIELD_PATH_DEPTH)),
 				.kind				  = track_def.kind,
 				.value_type			  = track_def.value_type,
-				.muted				  = track_def.muted,
+				.muted				  = any_solo ? (runtime_tracks.size() >= solo.size || solo.data[runtime_tracks.size()] == 0) : track_def.muted,
 				.use_spline			  = track_def.use_spline,
 			};
 
@@ -117,6 +133,11 @@ namespace sfg
 			.magic	 = sequence_loader_t::WIRE_MAGIC,
 			.version = sequence_loader_t::WIRE_VERSION,
 		};
+
+		out_header.dependency_count = static_cast<u32>(dependencies.size());
+
+		for (const resource_dependency_t& dependency : dependencies)
+			stream << dependency;
 
 		stream << slot_count;
 		stream << track_count;

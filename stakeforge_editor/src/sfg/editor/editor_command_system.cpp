@@ -207,8 +207,7 @@ namespace sfg
 		history.cursor = static_cast<u32>(history.commands.size());
 		bump_generation(command);
 
-		if (desc.notify)
-			notify_listeners(command);
+		notify_listeners(command, !desc.notify);
 
 		return handle;
 	}
@@ -294,15 +293,16 @@ namespace sfg
 		return false;
 	}
 
-	editor_command_listener_handle_t editor_command_system_t::add_listener(editor_command_listener_fn fn, void* user_data)
+	editor_command_listener_handle_t editor_command_system_t::add_listener(editor_command_listener_fn fn, void* user_data, bool include_silent)
 	{
 		SFG_ASSERT(fn != nullptr);
 
 		const editor_command_listener_handle_t handle	= _listeners.emplace();
 		editor_command_listener_t&			   listener = _listeners.get(handle);
 
-		listener.fn		   = fn;
-		listener.user_data = user_data;
+		listener.fn				= fn;
+		listener.user_data		= user_data;
+		listener.include_silent = include_silent;
 
 		return handle;
 	}
@@ -364,14 +364,14 @@ namespace sfg
 			++_entity_generation;
 	}
 
-	void editor_command_system_t::notify_listeners(const editor_command_t& command)
+	void editor_command_system_t::notify_listeners(const editor_command_t& command, bool silent)
 	{
 		for (auto it = _listeners.begin_handle(); it != _listeners.end_handle(); ++it)
 		{
 			const editor_command_listener_handle_t handle	= *it;
 			const editor_command_listener_t&	   listener = _listeners.get(handle);
 
-			if (listener.fn != nullptr)
+			if (listener.fn != nullptr && (!silent || listener.include_silent))
 				listener.fn(*this, command, listener.user_data);
 		}
 	}

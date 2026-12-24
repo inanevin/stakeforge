@@ -260,6 +260,27 @@ namespace sfg
 		if (entity_infos_equal(previous_infos, post_infos))
 			return true;
 
+		const editor_world_edit_context_t& context = editor_world_controller_t::get().get_editor_world(world)->get_edit_context();
+
+		if (!apply_and_notify && context.has_property_listener())
+		{
+			frame_vector_t<component_transform_t> previous = {};
+			previous.reserve(entities.size);
+
+			for (size_t i = 0; i < entities.size; ++i)
+			{
+				const editor_entity_info_data_t& info = previous_infos.data[i];
+
+				if (std::strncmp(info.name, post_infos.data[i].name, EDITOR_ENTITY_INFO_NAME_SIZE) != 0)
+					break;
+
+				previous.push_back({.pos = info.pos, .rot = info.rot, .scale = info.scale});
+			}
+
+			if (previous.size() == entities.size && context.notify_property_edit({.kind = editor_property_kind_e::transform, .entities = entities, .previous = {.data = previous.data(), .size = previous.size()}}))
+				return true;
+		}
+
 		editor_command_system_t& command_system = editor_command_system_t::get();
 
 		editor_command_edit_entity_info_payload_t payload = {};

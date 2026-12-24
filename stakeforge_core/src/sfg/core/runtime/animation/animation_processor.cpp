@@ -49,6 +49,7 @@ namespace sfg
 		_bone_aux.init(animation_processor_page_size);
 		_decomposition_aux.init(animation_processor_page_size);
 
+		_pending_poses.reserve(16);
 		_states.reserve(512);
 		_libraries.reserve(64);
 
@@ -60,6 +61,7 @@ namespace sfg
 		resource_manager_t::get().remove_reload_listener(_resource_reload_listener);
 		_resource_reload_listener = {};
 
+		_pending_poses.resize(0);
 		_states.clear();
 		_libraries.clear();
 		_decomposition_aux.uninit();
@@ -71,6 +73,7 @@ namespace sfg
 
 	void animation_processor_t::clear()
 	{
+		_pending_poses.resize(0);
 		_states.clear();
 		_libraries.clear();
 		_decomposition_aux.reset();
@@ -869,7 +872,7 @@ namespace sfg
 			reset_skinned_renderer_pose(*renderer, *resource_manager_t::get().find_runtime<skeleton_runtime_t>(renderer->skeleton));
 	}
 
-	bool animation_processor_t::apply_sequence_pose(entity_id_t entity, const animation_sequence_clip_input_t* clips, u32 clip_count, f32 total_weight)
+	bool animation_processor_t::set_pose_override(entity_id_t entity, entity_id_t owner, const animation_clip_input_t* clips, u32 clip_count, f32 total_weight)
 	{
 		if (clips == nullptr || clip_count == 0 || total_weight <= MATH_EPS || !_world->is_alive(entity))
 			return false;
@@ -888,19 +891,10 @@ namespace sfg
 		if (skeleton == nullptr || skeleton->joint_count == 0)
 			return false;
 
-		const skeleton_joint_runtime_t* joints	   = rm.get_memory().get<skeleton_joint_runtime_t>(skeleton->joints);
-		const u32*						eval_order = rm.get_memory().get<u32>(skeleton->evaluation_order);
-		const u32						joint_cnt  = skeleton->joint_count;
-
-		frame_vector_t<decomposed_bone_t> bind_bones	= {};
-		frame_vector_t<decomposed_bone_t> blended_bones = {};
-		frame_vector_t<decomposed_bone_t> sample_bones	= {};
-		bind_bones.resize(joint_cnt);
-		blended_bones.resize(joint_cnt);
-		sample_bones.resize(joint_cnt);
-
-		for (u32 i = 0; i < joint_cnt; ++i)
-			joints[i].local.decompose(bind_bones[i].position, bind_bones[i].rotation, bind_bones[i].scale);
+		const u32		   joint_cnt	 = skeleton->joint_count;
+		decomposed_bone_t* blended_bones = nullptr;
+		decomposed_bone_t* bind_bones	 = nullptr;
+		decomposed_bone_t* scratch		 = nullptr;
 
 		const skeleton_mask_t empty_mask = {};
 		f32					  accum_w	 = 0.0f;
@@ -909,17 +903,39 @@ namespace sfg
 
 		for (u32 c = 0; c < clip_count; ++c)
 		{
-			const animation_sequence_clip_input_t& clip = clips[c];
+			const animation_clip_input_t& clip = clips[c];
 
 			if (clip.animation == NULL_RESOURCE_HANDLE || clip.weight <= MATH_EPS)
 				continue;
 
 			const animation_runtime_t* anim = rm.find_runtime<animation_runtime_t>(clip.animation);
 
-			if (anim == nullptr)
+			if (anim == nullptr || anim->required_joint_count > joint_cnt)
 				continue;
 
-			SFG_MEMCPY(sample_bones.data(), bind_bones.data(), sizeof(decomposed_bone_t) * joint_cnt);
+			if (!any_valid)
+			{
+				const bool initialize = !renderer->pose_override;
+
+				if (initialize)
+					renderer->pose_override = _decomposition_aux.allocate<decomposed_bone_t>(joint_cnt * 2);
+
+				blended_bones = _decomposition_aux.get<decomposed_bone_t>(renderer->pose_override);
+				bind_bones	  = blended_bones + joint_cnt;
+
+				if (initialize)
+				{
+					const skeleton_joint_runtime_t* joints = rm.get_memory().get<skeleton_joint_runtime_t>(skeleton->joints);
+
+					for (u32 i = 0; i < joint_cnt; ++i)
+						joints[i].local.decompose(bind_bones[i].position, bind_bones[i].rotation, bind_bones[i].scale);
+				}
+			}
+			else if (scratch == nullptr)
+				scratch = static_cast<decomposed_bone_t*>(frame_allocator_tls_t::allocate(sizeof(decomposed_bone_t) * joint_cnt, alignof(decomposed_bone_t)));
+
+			decomposed_bone_t* sample_bones = any_valid ? scratch : blended_bones;
+			SFG_MEMCPY(sample_bones, bind_bones, sizeof(decomposed_bone_t) * joint_cnt);
 
 			skeleton_mask_t pos_writes = {};
 			skeleton_mask_t rot_writes = {};
@@ -927,7 +943,7 @@ namespace sfg
 
 			animation_sampler_t::sample_animation({
 				.animation		   = anim,
-				.bones			   = sample_bones.data(),
+				.bones			   = sample_bones,
 				.mask			   = empty_mask,
 				.out_position_mask = pos_writes,
 				.out_rotation_mask = rot_writes,
@@ -937,7 +953,6 @@ namespace sfg
 
 			if (!any_valid)
 			{
-				SFG_MEMCPY(blended_bones.data(), sample_bones.data(), sizeof(decomposed_bone_t) * joint_cnt);
 				accum_w	  = clip.weight;
 				in_place  = clip.in_place;
 				any_valid = true;
@@ -966,10 +981,14 @@ namespace sfg
 		if (clamped_w < 1.0f - MATH_EPS)
 		{
 			// blend smoothly against active animation player pose when present, otherwise skeleton bind pose
-			const decomposed_bone_t*				   base_pose  = bind_bones.data();
+			const decomposed_bone_t*				   base_pose  = bind_bones;
 			const component_system_animation_player_t* sys_player = _world->get_component_table<component_system_animation_player_t>().find_as_const<component_system_animation_player_t>(entity);
 
-			if (sys_player != nullptr && sys_player->skeleton == renderer->skeleton && sys_player->last_sample_time >= 0.0f)
+			const component_system_animation_library_t* library = _world->get_component_table<component_system_animation_library_t>().find_as_const<component_system_animation_library_t>(entity);
+
+			if (library != nullptr && _libraries.get({library->lib_alloc.index, library->lib_alloc.generation}).skeleton_handle == renderer->skeleton)
+				base_pose = _decomposition_aux.get<decomposed_bone_t>(library->decompose_alloc);
+			else if (sys_player != nullptr && sys_player->skeleton == renderer->skeleton && sys_player->last_sample_time >= 0.0f)
 				base_pose = _decomposition_aux.get<decomposed_bone_t>(sys_player->decompose_alloc);
 
 			for (u32 i = 0; i < joint_cnt; ++i)
@@ -980,37 +999,14 @@ namespace sfg
 			}
 		}
 
-		mat4x3_t* matrices = _bone_aux.get<mat4x3_t>(renderer->bone_alloc);
-
-		for (u32 i = 0; i < joint_cnt; ++i)
-		{
-			const u32				 joint_index  = eval_order[i];
-			const u32				 parent_index = joints[joint_index].parent_index;
-			const decomposed_bone_t& bone		  = blended_bones[joint_index];
-			const mat4x3_t			 local		  = mat4x3_t::transform(bone.position, bone.rotation, bone.scale);
-
-			matrices[joint_index] = parent_index == SKELETON_JOINT_NO_PARENT ? local : matrices[parent_index] * local;
-		}
-
-		mat4x3_t skinning = skeleton->skinning_transform;
-
-		if (in_place && renderer->motion_joint_index < joint_cnt)
-		{
-			const vec3f_t position = skinning * matrices[renderer->motion_joint_index].get_translation();
-
-			skinning[9] += renderer->motion_reference_position.x - position.x;
-			skinning[11] += renderer->motion_reference_position.y - position.z;
-		}
-
-		for (u32 i = 0; i < joint_cnt; ++i)
-			matrices[i] = skinning * matrices[i] * joints[i].inverse_bind;
-
-		renderer->needs_skinning = false;
-		renderer->in_place		 = in_place;
+		renderer->pose_owner = owner;
+		renderer->in_place	 = in_place;
+		_pending_poses.push_back(entity);
+		renderer->needs_skinning = true;
 		return true;
 	}
 
-	void animation_processor_t::clear_sequence_pose(entity_id_t entity)
+	void animation_processor_t::clear_pose_override(entity_id_t entity, entity_id_t owner)
 	{
 		if (!_world->is_alive(entity))
 			return;
@@ -1020,18 +1016,68 @@ namespace sfg
 		if (renderer == nullptr)
 			return;
 
-		const bool has_animator = _world->get_component_table<component_animation_library_t>().has(entity) || _world->get_component_table<component_animation_player_t>().has(entity);
-
-		if (has_animator)
-		{
-			renderer->needs_skinning = true;
+		if (!renderer->pose_override || renderer->pose_owner != owner)
 			return;
+
+		_decomposition_aux.free(renderer->pose_override);
+		renderer->pose_override	 = {};
+		renderer->pose_owner	 = NULL_ENTITY_ID;
+		renderer->needs_skinning = true;
+
+		if (!_world->get_component_table<component_system_ragdoll_t>().has(entity))
+			restore_entity_unoverridden_pose(entity, *renderer);
+	}
+
+	void animation_processor_t::skin_pose(component_system_skinned_mesh_renderer_t& renderer, const skeleton_runtime_t& skeleton, const decomposed_bone_t* decomposed, bool in_place)
+	{
+		const skeleton_joint_runtime_t* joints	   = resource_manager_t::get().get_memory().get<skeleton_joint_runtime_t>(skeleton.joints);
+		const u32*						eval_order = resource_manager_t::get().get_memory().get<u32>(skeleton.evaluation_order);
+		mat4x3_t*						matrices   = _bone_aux.get<mat4x3_t>(renderer.bone_alloc);
+
+		for (u32 i = 0; i < skeleton.joint_count; ++i)
+		{
+			const u32				 joint_index  = eval_order[i];
+			const u32				 parent_index = joints[joint_index].parent_index;
+			const decomposed_bone_t& bone		  = decomposed[joint_index];
+			const mat4x3_t			 local		  = mat4x3_t::transform(bone.position, bone.rotation, bone.scale);
+
+			matrices[joint_index] = parent_index == SKELETON_JOINT_NO_PARENT ? local : matrices[parent_index] * local;
 		}
 
-		const skeleton_runtime_t* skeleton = resource_manager_t::get().find_runtime<skeleton_runtime_t>(renderer->skeleton);
+		mat4x3_t skinning = skeleton.skinning_transform;
 
-		if (skeleton != nullptr)
-			reset_skinned_renderer_pose(*renderer, *skeleton);
+		if (in_place)
+		{
+			const vec3f_t position = skinning * matrices[renderer.motion_joint_index].get_translation();
+
+			skinning[9] += renderer.motion_reference_position.x - position.x;
+			skinning[11] += renderer.motion_reference_position.y - position.z;
+		}
+
+		for (u32 i = 0; i < skeleton.joint_count; ++i)
+			matrices[i] = skinning * matrices[i] * joints[i].inverse_bind;
+
+		renderer.needs_skinning = false;
+		renderer.in_place		= in_place;
+	}
+
+	void animation_processor_t::flush_pose_overrides()
+	{
+		for (entity_id_t entity : _pending_poses)
+		{
+			component_system_skinned_mesh_renderer_t* renderer = _world->get_component_table<component_system_skinned_mesh_renderer_t>().find_as<component_system_skinned_mesh_renderer_t>(entity);
+
+			if (renderer == nullptr || !renderer->pose_override || !renderer->needs_skinning)
+				continue;
+
+			if (_world->get_component_table<component_system_ragdoll_t>().has(entity))
+				continue;
+
+			const skeleton_runtime_t& skeleton = *resource_manager_t::get().find_runtime<skeleton_runtime_t>(renderer->skeleton);
+			skin_pose(*renderer, skeleton, _decomposition_aux.get<decomposed_bone_t>(renderer->pose_override), renderer->in_place);
+		}
+
+		_pending_poses.resize(0);
 	}
 
 	void animation_processor_t::calculate_skinning_matrices(f32 dt)
@@ -1083,7 +1129,7 @@ namespace sfg
 			component_system_skinned_mesh_renderer_t&	sys_skinned = row.get_mutable<component_system_skinned_mesh_renderer_t>();
 			const animator_library_t&					anim_lib	= _libraries.get({sys_lib.lib_alloc.index, sys_lib.lib_alloc.generation});
 
-			if (anim_lib.skeleton_handle != sys_skinned.skeleton)
+			if (sys_skinned.pose_override || anim_lib.skeleton_handle != sys_skinned.skeleton)
 				continue;
 
 			// if one adds skinned renderer while anim library is in-between samples,
@@ -1126,41 +1172,15 @@ namespace sfg
 			const component_system_animation_player_t& player	= row.get<component_system_animation_player_t>();
 			component_system_skinned_mesh_renderer_t&  renderer = row.get_mutable<component_system_skinned_mesh_renderer_t>();
 
-			if ((!renderer.needs_skinning && renderer.in_place == in_place) || player.last_sample_time < 0.0f)
+			if (renderer.pose_override || (!renderer.needs_skinning && renderer.in_place == in_place) || player.last_sample_time < 0.0f)
 				continue;
 
-			const skeleton_runtime_t&		skeleton   = *rm.find_runtime<skeleton_runtime_t>(player.skeleton);
-			const skeleton_joint_runtime_t* joints	   = rm.get_memory().get<skeleton_joint_runtime_t>(skeleton.joints);
-			const u32*						eval_order = rm.get_memory().get<u32>(skeleton.evaluation_order);
-			const decomposed_bone_t*		decomposed = _decomposition_aux.get<decomposed_bone_t>(player.decompose_alloc);
-			mat4x3_t*						matrices   = _bone_aux.get<mat4x3_t>(renderer.bone_alloc);
-
-			for (u32 i = 0; i < skeleton.joint_count; ++i)
-			{
-				const u32				 joint_index  = eval_order[i];
-				const u32				 parent_index = joints[joint_index].parent_index;
-				const decomposed_bone_t& bone		  = decomposed[joint_index];
-				const mat4x3_t			 local		  = mat4x3_t::transform(bone.position, bone.rotation, bone.scale);
-
-				matrices[joint_index] = parent_index == SKELETON_JOINT_NO_PARENT ? local : matrices[parent_index] * local;
-			}
-
-			mat4x3_t skinning = skeleton.skinning_transform;
-
-			if (in_place)
-			{
-				const vec3f_t position = skinning * matrices[renderer.motion_joint_index].get_translation();
-
-				skinning[9] += renderer.motion_reference_position.x - position.x;
-				skinning[11] += renderer.motion_reference_position.y - position.z;
-			}
-
-			for (u32 i = 0; i < skeleton.joint_count; ++i)
-				matrices[i] = skinning * matrices[i] * joints[i].inverse_bind;
-
-			renderer.needs_skinning = false;
-			renderer.in_place		= in_place;
+			const skeleton_runtime_t& skeleton	 = *rm.find_runtime<skeleton_runtime_t>(player.skeleton);
+			const decomposed_bone_t*  decomposed = _decomposition_aux.get<decomposed_bone_t>(player.decompose_alloc);
+			skin_pose(renderer, skeleton, decomposed, in_place);
 		}
+
+		flush_pose_overrides();
 
 		const ecs_component_table_ref_t ragdoll_refs[] = {table_ragdoll.ref(), table_sys_skinned.ref(), !table_disabled.ref()};
 
@@ -1266,6 +1286,12 @@ namespace sfg
 		if (sys_player != nullptr && (sys_player->skeleton != renderer.skeleton || sys_player->last_sample_time < 0.0f))
 			sys_player = nullptr;
 
+		if (renderer.pose_override)
+		{
+			skin_pose(renderer, *skeleton, _decomposition_aux.get<decomposed_bone_t>(renderer.pose_override), renderer.in_place);
+			return;
+		}
+
 		const u32 jc = skeleton->joint_count;
 
 		if (sys_lib != nullptr)
@@ -1291,37 +1317,8 @@ namespace sfg
 		}
 		else if (sys_player != nullptr)
 		{
-			const bool						in_place   = player->in_place;
-			const skeleton_joint_runtime_t* joints	   = rm.get_memory().get<skeleton_joint_runtime_t>(skeleton->joints);
-			const u32*						eval_order = rm.get_memory().get<u32>(skeleton->evaluation_order);
-			const decomposed_bone_t*		decomposed = _decomposition_aux.get<decomposed_bone_t>(sys_player->decompose_alloc);
-			mat4x3_t*						matrices   = _bone_aux.get<mat4x3_t>(renderer.bone_alloc);
-
-			for (u32 i = 0; i < jc; ++i)
-			{
-				const u32				 joint_index  = eval_order[i];
-				const u32				 parent_index = joints[joint_index].parent_index;
-				const decomposed_bone_t& bone		  = decomposed[joint_index];
-				const mat4x3_t			 local		  = mat4x3_t::transform(bone.position, bone.rotation, bone.scale);
-
-				matrices[joint_index] = parent_index == SKELETON_JOINT_NO_PARENT ? local : matrices[parent_index] * local;
-			}
-
-			mat4x3_t skinning = skeleton->skinning_transform;
-
-			if (in_place)
-			{
-				const vec3f_t position = skinning * matrices[renderer.motion_joint_index].get_translation();
-
-				skinning[9] += renderer.motion_reference_position.x - position.x;
-				skinning[11] += renderer.motion_reference_position.y - position.z;
-			}
-
-			for (u32 i = 0; i < jc; ++i)
-				matrices[i] = skinning * matrices[i] * joints[i].inverse_bind;
-
-			renderer.needs_skinning = false;
-			renderer.in_place		= in_place;
+			const decomposed_bone_t* decomposed = _decomposition_aux.get<decomposed_bone_t>(sys_player->decompose_alloc);
+			skin_pose(renderer, *skeleton, decomposed, player->in_place);
 		}
 		else
 		{
@@ -1409,12 +1406,14 @@ namespace sfg
 		if (sys_player != nullptr && (sys_player->skeleton != renderer.skeleton || sys_player->last_sample_time < 0.0f))
 			sys_player = nullptr;
 
-		const bool						in_place   = sys_lib != nullptr ? lib->in_place : (sys_player != nullptr ? player->in_place : false);
-		const skeleton_joint_runtime_t* joints	   = rm.get_memory().get<skeleton_joint_runtime_t>(skeleton->joints);
+		const bool						in_place   = renderer.pose_override ? renderer.in_place : (sys_lib != nullptr ? lib->in_place : (sys_player != nullptr && player->in_place));
 		const u32*						eval_order = rm.get_memory().get<u32>(skeleton->evaluation_order);
+		const skeleton_joint_runtime_t* joints	   = rm.get_memory().get<skeleton_joint_runtime_t>(skeleton->joints);
 		const decomposed_bone_t*		decomposed = nullptr;
 
-		if (sys_lib != nullptr)
+		if (renderer.pose_override)
+			decomposed = _decomposition_aux.get<decomposed_bone_t>(renderer.pose_override);
+		else if (sys_lib != nullptr)
 			decomposed = _decomposition_aux.get<decomposed_bone_t>(sys_lib->decompose_alloc);
 		else if (sys_player != nullptr)
 			decomposed = _decomposition_aux.get<decomposed_bone_t>(sys_player->decompose_alloc);
@@ -1426,12 +1425,12 @@ namespace sfg
 		{
 			vec3f_t motion_position = vec3f_t::zero;
 
-			if (sys_lib != nullptr)
+			if (sys_lib != nullptr && !renderer.pose_override)
 			{
 				const mat4x3_t* lib_matrices = _bone_aux.get<mat4x3_t>(sys_lib->bone_alloc);
 				motion_position				 = skinning * lib_matrices[1 + jc + renderer.motion_joint_index].get_translation();
 			}
-			else if (sys_player != nullptr)
+			else if (decomposed != nullptr)
 			{
 				mat4x3_t motion_skel = mat4x3_t::identity;
 
@@ -1991,6 +1990,9 @@ namespace sfg
 	{
 		ecs_component_table_t&							table = _world->get_component_table<component_system_skinned_mesh_renderer_t>();
 		const component_system_skinned_mesh_renderer_t& sys	  = table.get_as<component_system_skinned_mesh_renderer_t>(id);
+
+		if (sys.pose_override)
+			_decomposition_aux.free(sys.pose_override);
 
 		_bone_aux.free(sys.bone_alloc);
 		table.remove(id);

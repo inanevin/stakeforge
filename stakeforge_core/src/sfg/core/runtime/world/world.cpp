@@ -40,7 +40,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/reflection/reflection_registry.hpp"
 #include "core/runtime/resources/prefab.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
-#include "core/runtime/resources/sequence.hpp"
 #include "core/runtime/resources/world_cook.hpp"
 #include "core/runtime/resources/world_cook_entity_header.hpp"
 #include "core/runtime/plugin/game_plugin_runtime.hpp"
@@ -91,7 +90,7 @@ namespace sfg
 		_audio_controller.init(*this);
 		_canvas_controller.init(*this);
 		_particle_simulation.init(*this, config.particle_simulation);
-		_sequence_controller.init(*this);
+		_sequence_controller.init(*this, config.sequence_page_size);
 
 		if (config.physics.physics_enabled)
 			_physics_world.init(*this, config.physics);
@@ -347,6 +346,7 @@ namespace sfg
 		if (_physics_world.is_init())
 			_physics_world.clear();
 
+		_camera_state = {};
 		_sequence_controller.clear();
 		_particle_simulation.clear();
 		_animation_processor.clear();
@@ -407,8 +407,8 @@ namespace sfg
 		const f32 scaled_dt = dt * _time_scale;
 
 		_animation_processor.tick(scaled_dt);
-		_animation_processor.calculate_skinning_matrices(scaled_dt);
 		_sequence_controller.tick(scaled_dt);
+		_animation_processor.calculate_skinning_matrices(scaled_dt);
 
 		if (_is_playing)
 			game_plugin_runtime_t::get().tick_post_animation(*this, scaled_dt);
@@ -584,11 +584,12 @@ namespace sfg
 	{
 		const entity_id_t previous_camera = _main_camera_entity;
 
-		if (!world_util_t::get_active_camera_view(*this, out_view, &_main_camera_entity))
+		bool is_blending = false;
+
+		if (!world_util_t::get_active_camera_view(*this, out_view, &_main_camera_entity, &is_blending))
 			return false;
 
-		const bool is_blending = _sequence_controller.get_editor_camera_blend().active || _sequence_controller.get_runtime_camera_blend().active;
-		const bool camera_cut  = !is_blending && previous_camera != NULL_ENTITY_ID && previous_camera != _main_camera_entity;
+		const bool camera_cut = !is_blending && previous_camera != NULL_ENTITY_ID && previous_camera != _main_camera_entity;
 
 		if (camera_cut)
 		{
@@ -664,6 +665,15 @@ namespace sfg
 	void world_t::destroy_entity(entity_id_t id)
 	{
 		SFG_ASSERT(is_alive(id));
+
+		if (_camera_state.viewport == id)
+			_camera_state.viewport = NULL_ENTITY_ID;
+
+		if (_camera_state.preview.to_camera == id || _camera_state.preview.from_camera == id)
+			_camera_state.preview = {};
+
+		if (_camera_state.gameplay.to_camera == id || _camera_state.gameplay.from_camera == id)
+			_camera_state.gameplay = {};
 
 		_sequence_controller.destroy_entity(id);
 		_particle_simulation.destroy_entity(id);
@@ -1291,44 +1301,6 @@ namespace sfg
 			load_all_used_resources();
 	}
 
-	void world_t::scan_sequence_resources(resource_handle_t sequence_handle)
-	{
-		const sequence_runtime_t* sequence = resource_manager_t::get().find_runtime<sequence_runtime_t>(sequence_handle);
-
-		if (sequence == nullptr)
-			return;
-
-		for (u32 track_index = 0; track_index < sequence->track_count; ++track_index)
-		{
-			const sequence_track_runtime_t& track = sequence->tracks[track_index];
-
-			if (track.key_count == 0)
-				continue;
-
-			resource_type_e resource_type = resource_type_e::invalid;
-
-			if (track.kind == sequence_track_kind_e::audio_trigger)
-				resource_type = resource_type_e::audio;
-			else if (track.kind == sequence_track_kind_e::animation_clip)
-				resource_type = resource_type_e::animation;
-			else if (track.value_type == sequence_value_type_e::resource_handle)
-				resource_type = resource_type_from_reflection_sub_type_id(track.resource_sub_type_id);
-
-			if (resource_type == resource_type_e::invalid)
-				continue;
-
-			const span_t<const sequence_key_t> keys = sequence->get_track_keys(track);
-
-			for (size_t key_index = 0; key_index < keys.size; ++key_index)
-			{
-				const resource_handle_t handle = static_cast<resource_handle_t>(keys.data[key_index].raw_value);
-
-				if (handle != NULL_RESOURCE_HANDLE)
-					add_resource(resource_type, handle);
-			}
-		}
-	}
-
 	void world_t::load_all_used_resources()
 	{
 		resource_manager_t& rm = resource_manager_t::get();
@@ -1342,9 +1314,6 @@ namespace sfg
 			const resource_type_e	type   = _used_resources[i].type;
 			const bool				loaded = rm.load_resource(handle, type) != resource_state_e::failed;
 			_used_resources[i].loaded	   = loaded;
-
-			if (loaded && type == resource_type_e::sequence)
-				scan_sequence_resources(handle);
 		}
 	}
 
@@ -1509,6 +1478,8 @@ namespace sfg
 
 	void world_t::refresh_component_table_cache()
 	{
+		++_component_table_revision;
+
 		_engine_components.hierarchy_table = &get_component_table(type_id_t<component_hierarchy_t>::value);
 		_engine_components.guid_table	   = &get_component_table(type_id_t<component_guid_t>::value);
 		_engine_components.transform_table = &get_component_table(type_id_t<component_transform_t>::value);

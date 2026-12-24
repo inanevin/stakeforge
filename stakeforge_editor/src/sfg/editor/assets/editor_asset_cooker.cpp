@@ -688,7 +688,7 @@ namespace sfg
 
 		for (const sequence_track_def_t& track : def.tracks)
 		{
-			if (track.value_type != sequence_value_type_e::resource_handle)
+			if (track.get_resource_type() == resource_type_e::invalid)
 				continue;
 
 			for (const sequence_key_t& key : track.keys)

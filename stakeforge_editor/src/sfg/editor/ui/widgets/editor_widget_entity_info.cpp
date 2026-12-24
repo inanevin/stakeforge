@@ -21,12 +21,10 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_entity_info.hpp"
-#include "editor/editor_surface_controller.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/editor_tooltip_controller.hpp"
-#include "editor/ui/panels/editor_panel_world.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
@@ -417,16 +415,13 @@ namespace sfg
 		if (btn != ui::mouse_button_e::left)
 			return;
 
-		editor_widget_entity_info_t& info		 = *static_cast<editor_widget_entity_info_t*>(user_data);
-		editor_panel_world_t* const	 world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
+		editor_widget_entity_info_t& info	= *static_cast<editor_widget_entity_info_t*>(user_data);
+		editor_world_t*				 editor = editor_world_controller_t::get().get_editor_world(info._edit_world);
 
-		if (world_panel == nullptr || !world_panel->is_sequencer_open())
+		if (editor == nullptr || !editor->get_sequence_controller().has_active_sequence())
 			return;
 
-		editor_widget_sequencer_t& seq = world_panel->get_sequencer();
-
-		if (!seq.has_active_sequence() || seq.get_edit_world() != info._edit_world)
-			return;
+		editor_world_sequence_controller_t& seq = editor->get_sequence_controller();
 
 		const bool key_pos	 = id == info._keyframe_buttons[0];
 		const bool key_rot	 = id == info._keyframe_buttons[1];
@@ -450,9 +445,9 @@ namespace sfg
 		if (_ui == nullptr || _keyframe_buttons[0] == NULL_WIDGET)
 			return;
 
-		editor_panel_world_t* const world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
-		const bool					visible		= world_panel != nullptr && world_panel->is_sequencer_open() && world_panel->get_sequencer().has_active_sequence() && world_panel->get_sequencer().get_edit_world() == _edit_world && !_entities.empty();
-		const u64					rev			= visible ? world_panel->get_sequencer().get_visual_revision() : 0;
+		const editor_world_t* editor  = _edit_world.is_null() ? nullptr : editor_world_controller_t::get().get_editor_world(_edit_world);
+		const bool			  visible = editor != nullptr && editor->get_sequence_controller().has_active_sequence() && !_entities.empty();
+		const u64			  rev	  = visible ? editor->get_sequence_controller().get_visual_revision() : 0;
 
 		if (visible == _last_sequencer_visible && rev == _last_sequencer_revision)
 			return;
@@ -478,7 +473,7 @@ namespace sfg
 				continue;
 
 			bool		   at_cursor = false;
-			const bool	   tracked	 = world_panel->get_sequencer().has_transform_track(_entities[0], kinds[i], at_cursor);
+			const bool	   tracked	 = editor->get_sequence_controller().has_transform_track(_entities[0], kinds[i], at_cursor);
 			const vec4f_t& col		 = at_cursor ? theme.color_accent2 : (tracked ? theme.color_accent1 : theme.color_text2);
 
 			paint.set_text(_keyframe_icons[i],

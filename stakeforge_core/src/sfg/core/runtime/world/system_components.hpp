@@ -34,6 +34,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/animation/common_animation.hpp"
 #include "core/runtime/render/render_resource_handle.hpp"
 #include "core/runtime/world/ecs_defs.hpp"
+#include "core/runtime/world/world_util.hpp"
 #include "world_canvas_types.hpp"
 #include "core/runtime/resources/common_resources.hpp"
 
@@ -120,6 +121,8 @@ namespace sfg
 
 		resource_handle_t skeleton					= NULL_RESOURCE_HANDLE;
 		chunk_handle32_t  bone_alloc				= {};
+		chunk_handle32_t  pose_override				= {};
+		entity_id_t		  pose_owner				= NULL_ENTITY_ID;
 		vec2f_t			  motion_reference_position = vec2f_t::zero;
 		u32				  motion_joint_index		= UINT32_MAX;
 		bool			  needs_skinning			= true;
@@ -161,6 +164,7 @@ namespace sfg
 		u32				 max_particles		  = 0;
 		u32				 spawn_serial		  = 0;
 		u32				 completed_loops	  = 0;
+		u32				 pending_burst_count  = 0;
 		u8				 burst_emitted		  = 0;
 		u8				 playing			  = 0;
 	};
@@ -244,17 +248,23 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_bone_overrides_t);
 
-	/// <summary>[Engine Internal] Runtime playback cursor and controller index owned by <see cref="world_sequence_controller_t"/>.</summary>
+	/// <summary>[Engine Internal] Playback state and auxiliary binding and snapshot storage owned by <see cref="world_sequence_controller_t"/>.</summary>
 	struct component_system_sequence_player_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_sequence_player";
 
-		resource_handle_t sequence		 = NULL_RESOURCE_HANDLE;
-		u32				  runtime_index	 = UINT32_MAX;
-		f32				  current_time	 = 0.0f;
-		f32				  previous_time	 = -1.0f;
-		bool			  playing		 = false;
-		bool			  bindings_dirty = true;
+		resource_handle_t sequence			= NULL_RESOURCE_HANDLE;
+		chunk_handle32_t  bindings			= {};
+		chunk_handle32_t  snapshot			= {};
+		camera_override_t camera			= {};
+		f32				  current_time		= 0.0f;
+		f32				  previous_time		= -1.0f;
+		u32				  table_revision	= 0;
+		u32				  snapshot_count	= 0;
+		bool			  playing			= false;
+		bool			  started			= false;
+		bool			  bindings_dirty	= true;
+		bool			  snapshot_captured = false;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_system_sequence_player_t);

@@ -26,10 +26,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world_util.hpp"
 #include "editor/assets/editor_asset_spawn.hpp"
 #include "editor/editor_settings.hpp"
-#include "editor/editor_surface_controller.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
-#include "editor/ui/panels/editor_panel_world.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 
 #include <sfg/core/io/log.hpp>
@@ -101,6 +99,7 @@ namespace sfg
 		_edit_context.init(edit_type);
 		_edit_context.set_world(handle);
 		_input_controller.init(*this, handle);
+		_sequence_controller.init(*this, handle);
 		_entity_gizmo.init(_world, _edit_context);
 		_component_handles.init(_world, _edit_context);
 		_blockout_controller.init();
@@ -186,6 +185,8 @@ namespace sfg
 
 	void editor_world_t::uninit()
 	{
+		_sequence_controller.uninit();
+
 		SFG_ASSERT(_camera != nullptr);
 
 		_input_controller.uninit();
@@ -295,6 +296,7 @@ namespace sfg
 
 		_camera->init(_world);
 		_edit_context.set_editor_camera_entity(_camera->get_entity());
+		_world.get_camera_state().viewport = _camera->get_entity();
 		update_camera_control();
 	}
 
@@ -1211,12 +1213,7 @@ namespace sfg
 			editor_world_util_t::draw_bounding_boxes(_world, editor_camera_entity);
 
 		if (is_editor_control_enabled() && _edit_context.get_edit_type() == editor_world_edit_type_e::full_control)
-		{
-			editor_panel_world_t* const world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
-
-			if (world_panel != nullptr && world_panel->is_sequencer_open() && world_panel->get_sequencer().get_edit_world() == _edit_context.get_world())
-				world_panel->get_sequencer().draw_viewport_debug(_world, selected);
-		}
+			_sequence_controller.draw_viewport_debug(selected);
 
 		if (is_editor_control_enabled() && _edit_context.get_edit_type() == editor_world_edit_type_e::full_control && _render_resolution.x != 0 && _render_resolution.y != 0)
 		{

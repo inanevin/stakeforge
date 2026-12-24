@@ -36,6 +36,34 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	struct component_transform_t;
+	struct reflected_field_t;
+
+	enum class editor_property_kind_e : u8
+	{
+		field,
+		transform,
+		enabled,
+	};
+
+	struct editor_property_field_t
+	{
+		sid_t					 component_type = NULL_SID;
+		const reflected_field_t* descriptor		= nullptr;
+		span_t<const sid_t>		 path			= {};
+	};
+
+	struct editor_property_edit_t
+	{
+		editor_property_kind_e				kind	 = editor_property_kind_e::field;
+		span_t<const entity_id_t>			entities = {};
+		span_t<const component_transform_t> previous = {};
+		editor_property_field_t				field	 = {};
+		bool								begin	 = false;
+	};
+
+	using editor_property_edit_fn = bool (*)(const editor_property_edit_t& edit, void* user_data);
+
 	class editor_world_edit_context_t;
 	class world_t;
 	class ecs_component_table_t;
@@ -98,6 +126,37 @@ namespace sfg
 		void uninit();
 		void set_world(editor_world_handle_t world);
 		void clear();
+
+		/// <summary>Registers a synchronous handler for property edits in this world.</summary>
+		inline void set_property_listener(editor_property_edit_fn listener, void* user_data)
+		{
+			_property_listener	= listener;
+			_property_user_data = listener == nullptr ? nullptr : user_data;
+		}
+
+		inline bool has_property_listener() const
+		{
+			return _property_listener != nullptr;
+		}
+
+		/// <summary>Returns true if the listener handled the edit in place of the default command.</summary>
+		inline bool notify_property_edit(const editor_property_edit_t& edit) const
+		{
+			return _property_listener != nullptr && _property_listener(edit, _property_user_data);
+		}
+
+		/// <summary>Exchanges the field metadata borrowed during synchronous component submission.</summary>
+		inline editor_property_field_t exchange_submitted_field(const editor_property_field_t& field)
+		{
+			const editor_property_field_t previous = _submitted_field;
+			_submitted_field					   = field;
+			return previous;
+		}
+
+		inline const editor_property_field_t& get_submitted_field() const
+		{
+			return _submitted_field;
+		}
 
 		// -----------------------------------------------------------------------------
 		// folders
@@ -318,6 +377,9 @@ namespace sfg
 		void								  notify_selection_listeners();
 
 	private:
+		editor_property_edit_fn														  _property_listener  = nullptr;
+		void*																		  _property_user_data = nullptr;
+		editor_property_field_t														  _submitted_field	  = {};
 		gen_pool_t<editor_selection_listener_t, u32, editor_selection_listener_tag_t> _selection_listeners;
 		gen_pool_t<editor_world_folder_t, u32, editor_world_folder_tag_t>			  _folders;
 		vector_t<editor_world_entity_metadata_t>									  _entity_metadata;

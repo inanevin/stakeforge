@@ -608,24 +608,27 @@ namespace sfg
 			if (_play_session.is_playing() || _play_session.is_play_requested())
 				return false;
 
-			editor_panel_world_t* const world_panel		  = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
-			const bool					restore_sequencer = world_panel != nullptr && world_panel->is_sequencer_open();
+			struct preview_scope_t
+			{
+				editor_world_t& editor;
 
-			if (restore_sequencer)
-				world_panel->get_sequencer().restore_base_state();
+				~preview_scope_t()
+				{
+					editor.get_sequence_controller().resume();
+				}
+			};
 
-			editor_world->get_world().update_world_transforms();
-			editor_world->get_blockout_controller().sync(editor_world->get_world(), false);
+			{
+				editor_world->get_sequence_controller().suspend();
+				const preview_scope_t scope{*editor_world};
+				editor_world->get_world().update_world_transforms();
+				editor_world->get_blockout_controller().sync(editor_world->get_world(), false);
 
-			const bool serialized = world_cooker_t::world_to_json(editor_world->get_world(), world_json);
+				if (!world_cooker_t::world_to_json(editor_world->get_world(), world_json))
+					return false;
 
-			if (restore_sequencer)
-				world_panel->get_sequencer().apply_preview_state();
-
-			if (!serialized)
-				return false;
-
-			editor_blockout_controller_t::cook_world_to_cache(editor_world->get_world(), editor_project_t::get()._runtime.cache_path.c_str());
+				editor_blockout_controller_t::cook_world_to_cache(editor_world->get_world(), editor_project_t::get()._runtime.cache_path.c_str());
+			}
 
 			editor_world->get_edit_context().write_folders_to_json(world_json["folders"]);
 			editor_world->serialize_camera(world_json["editor_camera"]);
@@ -744,7 +747,12 @@ namespace sfg
 		const editor_world_handle_t previous_main_world = _main_world;
 
 		if (!previous_main_world.is_null())
+		{
+			if (previous_main_world != handle)
+				_worlds.get(previous_main_world)->get_sequence_controller().set_active(false);
+
 			editor_command_system_t::get().clear_world(previous_main_world);
+		}
 
 		_main_world					   = handle;
 		_main_world_asset_guid		   = asset_guid;

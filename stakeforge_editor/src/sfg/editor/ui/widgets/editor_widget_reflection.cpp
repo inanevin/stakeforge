@@ -23,11 +23,11 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widget_reflection.hpp"
 #include "editor/assets/editor_asset_descriptions.hpp"
 #include "editor/editor_project.hpp"
-#include "editor/editor_surface_controller.hpp"
+#include "editor/editor_world_controller.hpp"
+#include "editor/world/editor_world.hpp"
 #include "editor/ui/editor_popup_controller.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/editor_tooltip_controller.hpp"
-#include "editor/ui/panels/editor_panel_world.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widget_checkbox.hpp"
 #include "editor/ui/widgets/editor_widget_fold_label.hpp"
@@ -83,95 +83,18 @@ namespace sfg
 				return false;
 			}
 		}
-		bool resolve_keyable_value_type(const reflected_field_t& field, bool is_resource_ref, sequence_value_type_e& out_type, sid_t& out_res_sub_type)
-		{
-			out_res_sub_type = NULL_SID;
 
-			if (is_resource_ref)
-			{
-				out_type		 = sequence_value_type_e::resource_handle;
-				out_res_sub_type = field.sub_type_id;
-				return true;
-			}
-
-			switch (field.value_type)
-			{
-			case reflected_value_type_e::f32:
-				out_type = sequence_value_type_e::f32;
-				return true;
-			case reflected_value_type_e::boolean:
-				out_type = sequence_value_type_e::boolean;
-				return true;
-			case reflected_value_type_e::i8:
-				out_type = sequence_value_type_e::i8;
-				return true;
-			case reflected_value_type_e::u8:
-				out_type = sequence_value_type_e::u8;
-				return true;
-			case reflected_value_type_e::i16:
-				out_type = sequence_value_type_e::i16;
-				return true;
-			case reflected_value_type_e::u16:
-				out_type = sequence_value_type_e::u16;
-				return true;
-			case reflected_value_type_e::i32:
-				out_type = sequence_value_type_e::i32;
-				return true;
-			case reflected_value_type_e::u32:
-				out_type = sequence_value_type_e::u32;
-				return true;
-			case reflected_value_type_e::i64:
-				out_type = sequence_value_type_e::i64;
-				return true;
-			case reflected_value_type_e::u64:
-				if (field.sub_type_id == REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID || field.sub_type_id == REFLECTION_SUB_TYPE_IDENTIFIER_COLLISION_LAYER_MASK)
-					return false;
-				out_type = sequence_value_type_e::u64;
-				return true;
-			case reflected_value_type_e::object:
-				if (field.sub_type_id == type_id_t<vec2f_t>::value)
-				{
-					out_type = sequence_value_type_e::vec2f;
-					return true;
-				}
-				if (field.sub_type_id == type_id_t<vec3f_t>::value)
-				{
-					out_type = sequence_value_type_e::vec3f;
-					return true;
-				}
-				if (field.sub_type_id == type_id_t<vec4f_t>::value)
-				{
-					out_type = sequence_value_type_e::vec4f;
-					return true;
-				}
-				if (field.sub_type_id == type_id_t<quat_t>::value)
-				{
-					out_type = sequence_value_type_e::quat;
-					return true;
-				}
-				if (field.sub_type_id == type_id_t<color_t>::value)
-				{
-					out_type = sequence_value_type_e::color;
-					return true;
-				}
-				return false;
-			default:
-				return false;
-			}
-		}
-
-		editor_widget_sequencer_t* find_active_sequencer_for_world(editor_world_handle_t world)
+		editor_world_sequence_controller_t* find_active_sequencer_for_world(editor_world_handle_t world)
 		{
 			if (world.is_null())
 				return nullptr;
 
-			editor_panel_world_t* const world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
+			editor_world_t* editor = editor_world_controller_t::get().get_editor_world(world);
 
-			if (world_panel == nullptr || !world_panel->is_sequencer_open())
+			if (editor == nullptr || !editor->get_sequence_controller().has_active_sequence())
 				return nullptr;
 
-			editor_widget_sequencer_t& seq = world_panel->get_sequencer();
-			return (seq.has_active_sequence() && seq.get_edit_world() == world) ? &seq : nullptr;
+			return &editor->get_sequence_controller();
 		}
 	}
 
@@ -610,24 +533,22 @@ namespace sfg
 			set_fold_state(field_fold.type_id, field_fold.field_id, field_fold.fold->is_folded());
 	}
 
-	editor_widget_callbacks_t editor_widget_reflection_t::prepare_keyable_field(const reflected_field_t& field, bool is_resource_ref, keyframe_field_t*& out_entry)
+	editor_widget_callbacks_t editor_widget_reflection_t::prepare_keyable_field(const reflected_field_t& field, keyframe_field_t*& out_entry)
 	{
 		out_entry = nullptr;
 
 		if (_entities.empty() || _world.is_null() || _build_field_path_depth == 0 || _build_field_path_depth > SEQUENCE_MAX_FIELD_PATH_DEPTH)
 			return _field_callbacks;
 
-		sequence_value_type_e value_type = sequence_value_type_e::f32;
-		sid_t				  res_sub	 = NULL_SID;
+		const sequence_value_type_e value_type = sequence_field_type(field);
 
-		if (!resolve_keyable_value_type(field, is_resource_ref, value_type, res_sub))
+		if (value_type == sequence_value_type_e::invalid)
 			return _field_callbacks;
 
-		keyframe_field_t* entry		= new keyframe_field_t();
-		entry->owner				= this;
-		entry->resource_sub_type_id = res_sub;
-		entry->value_type			= value_type;
-		entry->field_path_depth		= _build_field_path_depth;
+		keyframe_field_t* entry = new keyframe_field_t();
+		entry->owner			= this;
+		entry->descriptor		= &field;
+		entry->field_path_depth = _build_field_path_depth;
 		SFG_MEMCPY(entry->field_path, _build_field_path, sizeof(sid_t) * _build_field_path_depth);
 
 		_keyframe_fields.push_back(entry);
@@ -660,9 +581,9 @@ namespace sfg
 		if (_ui == nullptr || _keyframe_fields.empty() || _entities.empty())
 			return;
 
-		editor_widget_sequencer_t* const seq	 = find_active_sequencer_for_world(_world);
-		const bool						 visible = seq != nullptr;
-		const u64						 rev	 = visible ? seq->get_visual_revision() : 0;
+		editor_world_sequence_controller_t* const seq	  = find_active_sequencer_for_world(_world);
+		const bool								  visible = seq != nullptr;
+		const u64								  rev	  = visible ? seq->get_visual_revision() : 0;
 
 		if (visible == _last_sequencer_visible && rev == _last_sequencer_revision)
 			return;
@@ -702,7 +623,7 @@ namespace sfg
 		install_tooltip(row.label, field->tooltip);
 
 		keyframe_field_t*				kf = nullptr;
-		const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, false, kf) : _field_callbacks;
+		const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, kf) : _field_callbacks;
 
 		editor_checkbox_t* checkbox = new editor_checkbox_t();
 		checkbox->init(*_ui,
@@ -717,10 +638,12 @@ namespace sfg
 		checkbox_in.anchor_y		 = ui::anchor_e::center;
 		checkbox_in.pos_value.y		 = 0.5f;
 		attach_keyframe_button(row.right, kf);
+
 		if (removable_item)
 			install_sub_item_button(row.right, NULL_WIDGET, container_data, element_index);
 
 		_checkboxes.push_back(checkbox);
+
 		if (track_row)
 			_rows.push_back(row.row);
 	}
@@ -796,7 +719,7 @@ namespace sfg
 		install_tooltip(row.label, field->tooltip);
 
 		keyframe_field_t*				kf = nullptr;
-		const editor_widget_callbacks_t cb = (container_data == nullptr && field->sub_type_id != REFLECTION_SUB_TYPE_IDENTIFIER_COLLISION_LAYER_MASK) ? prepare_keyable_field(*field, false, kf) : _field_callbacks;
+		const editor_widget_callbacks_t cb = (container_data == nullptr && field->sub_type_id != REFLECTION_SUB_TYPE_IDENTIFIER_COLLISION_LAYER_MASK) ? prepare_keyable_field(*field, kf) : _field_callbacks;
 
 		editor_dropdown_t* dropdown = new editor_dropdown_t();
 		dropdown->init(*_ui,
@@ -887,7 +810,7 @@ namespace sfg
 		const f32  max_value	 = is_slider ? field->max_clamp : 1.0f;
 
 		keyframe_field_t*				kf = nullptr;
-		const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, false, kf) : _field_callbacks;
+		const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, kf) : _field_callbacks;
 
 		editor_input_field_t* input = new editor_input_field_t();
 
@@ -938,7 +861,7 @@ namespace sfg
 		install_tooltip(row.label, field->tooltip);
 
 		keyframe_field_t*				kf = nullptr;
-		const editor_widget_callbacks_t cb = (container_data == nullptr && !entity_reference) ? prepare_keyable_field(*field, true, kf) : _field_callbacks;
+		const editor_widget_callbacks_t cb = (container_data == nullptr && !entity_reference) ? prepare_keyable_field(*field, kf) : _field_callbacks;
 
 		editor_widget_reference_t* reference = new editor_widget_reference_t();
 
@@ -1009,23 +932,28 @@ namespace sfg
 		const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(*_ui, parent, field->display_name ? field->display_name : "missing_display_name", sub_item, false, indentation);
 		install_tooltip(row.label, field->tooltip);
 
-		frame_vector_t<quat_t*> quat_fields;
+		frame_vector_t<quat_t*> quat_fields = {};
 		quat_fields.reserve(fields.size);
+
 		for (size_t i = 0; i < fields.size; ++i)
 			quat_fields.push_back(reinterpret_cast<quat_t*>(fields.data[i]));
 
 		keyframe_field_t*				kf = nullptr;
-		const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, false, kf) : _field_callbacks;
+		const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, kf) : _field_callbacks;
 
 		editor_quat_field_t* quat = new editor_quat_field_t();
 		quat->init(*_ui, row.right, {.field = {.fields = {.data = quat_fields.data(), .size = quat_fields.size()}}, .callbacks = cb});
 		fit_control(quat->get_root());
 		attach_keyframe_button(row.right, kf);
+
 		if (removable_item)
 			install_sub_item_button(row.right, quat->get_root(), container_data, element_index);
+
 		_quat_fields.push_back(quat);
+
 		if (track_row)
 			_rows.push_back(row.row);
+
 		return true;
 	}
 
@@ -1036,23 +964,28 @@ namespace sfg
 			const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(*_ui, parent, field->display_name ? field->display_name : "missing_display_name", sub_item, false, indentation);
 			install_tooltip(row.label, field->tooltip);
 
-			frame_vector_t<vec2f_t*> vector_fields;
+			frame_vector_t<vec2f_t*> vector_fields = {};
 			vector_fields.reserve(fields.size);
+
 			for (size_t i = 0; i < fields.size; ++i)
 				vector_fields.push_back(reinterpret_cast<vec2f_t*>(fields.data[i]));
 
 			keyframe_field_t*				kf = nullptr;
-			const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, false, kf) : _field_callbacks;
+			const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, kf) : _field_callbacks;
 
 			editor_vec2_field_t* vec = new editor_vec2_field_t();
 			vec->init(*_ui, row.right, {.field = {.fields = {.data = vector_fields.data(), .size = vector_fields.size()}}, .callbacks = cb});
 			fit_control(vec->get_root());
 			attach_keyframe_button(row.right, kf);
+
 			if (removable_item)
 				install_sub_item_button(row.right, vec->get_root(), container_data, element_index);
+
 			_vec2_fields.push_back(vec);
+
 			if (track_row)
 				_rows.push_back(row.row);
+
 			return true;
 		}
 
@@ -1061,7 +994,7 @@ namespace sfg
 			const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(*_ui, parent, field->display_name ? field->display_name : "missing_display_name", sub_item, false, indentation);
 			install_tooltip(row.label, field->tooltip);
 
-			frame_vector_t<vec2u16_t*> vector_fields;
+			frame_vector_t<vec2u16_t*> vector_fields = {};
 			vector_fields.reserve(fields.size);
 
 			for (size_t i = 0; i < fields.size; ++i)
@@ -1087,47 +1020,58 @@ namespace sfg
 			const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(*_ui, parent, field->display_name ? field->display_name : "missing_display_name", sub_item, false, indentation);
 			install_tooltip(row.label, field->tooltip);
 
-			frame_vector_t<vec3f_t*> vector_fields;
+			frame_vector_t<vec3f_t*> vector_fields = {};
 			vector_fields.reserve(fields.size);
+
 			for (size_t i = 0; i < fields.size; ++i)
 				vector_fields.push_back(reinterpret_cast<vec3f_t*>(fields.data[i]));
 
 			keyframe_field_t*				kf = nullptr;
-			const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, false, kf) : _field_callbacks;
+			const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, kf) : _field_callbacks;
 
 			editor_vec3_field_t* vec = new editor_vec3_field_t();
 			vec->init(*_ui, row.right, {.field = {.fields = {.data = vector_fields.data(), .size = vector_fields.size()}}, .callbacks = cb});
 			fit_control(vec->get_root());
 			attach_keyframe_button(row.right, kf);
+
 			if (removable_item)
 				install_sub_item_button(row.right, vec->get_root(), container_data, element_index);
+
 			_vec3_fields.push_back(vec);
+
 			if (track_row)
 				_rows.push_back(row.row);
+
 			return true;
 		}
+
 		if (field->sub_type_id == type_id_t<vec4f_t>::value)
 		{
 			const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(*_ui, parent, field->display_name ? field->display_name : "missing_display_name", sub_item, false, indentation);
 			install_tooltip(row.label, field->tooltip);
 
-			frame_vector_t<vec4f_t*> vector_fields;
+			frame_vector_t<vec4f_t*> vector_fields = {};
 			vector_fields.reserve(fields.size);
+
 			for (size_t i = 0; i < fields.size; ++i)
 				vector_fields.push_back(reinterpret_cast<vec4f_t*>(fields.data[i]));
 
 			keyframe_field_t*				kf = nullptr;
-			const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, false, kf) : _field_callbacks;
+			const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, kf) : _field_callbacks;
 
 			editor_vec4_field_t* vec = new editor_vec4_field_t();
 			vec->init(*_ui, row.right, {.field = {.fields = {.data = vector_fields.data(), .size = vector_fields.size()}}, .callbacks = cb});
 			fit_control(vec->get_root());
 			attach_keyframe_button(row.right, kf);
+
 			if (removable_item)
 				install_sub_item_button(row.right, vec->get_root(), container_data, element_index);
+
 			_vec4_fields.push_back(vec);
+
 			if (track_row)
 				_rows.push_back(row.row);
+
 			return true;
 		}
 
@@ -1142,23 +1086,28 @@ namespace sfg
 		const editor_property_row_t row = editor_misc_widgets_t::make_property_row_with_label(*_ui, parent, field->display_name ? field->display_name : "missing_display_name", sub_item, false, indentation);
 		install_tooltip(row.label, field->tooltip);
 
-		frame_vector_t<color_t*> color_fields;
+		frame_vector_t<color_t*> color_fields = {};
 		color_fields.reserve(fields.size);
+
 		for (size_t i = 0; i < fields.size; ++i)
 			color_fields.push_back(reinterpret_cast<color_t*>(fields.data[i]));
 
 		keyframe_field_t*				kf = nullptr;
-		const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, false, kf) : _field_callbacks;
+		const editor_widget_callbacks_t cb = container_data == nullptr ? prepare_keyable_field(*field, kf) : _field_callbacks;
 
 		editor_color_field_t* color = new editor_color_field_t();
 		color->init(*_ui, row.right, {.field = {.fields = {.data = color_fields.data(), .size = color_fields.size()}}, .callbacks = cb});
 		fit_control(color->get_root());
 		attach_keyframe_button(row.right, kf);
+
 		if (removable_item)
 			install_sub_item_button(row.right, color->get_root(), container_data, element_index);
+
 		_color_fields.push_back(color);
+
 		if (track_row)
 			_rows.push_back(row.row);
+
 		return true;
 	}
 
@@ -1884,14 +1833,9 @@ namespace sfg
 		keyframe_field_t&			entry = *static_cast<keyframe_field_t*>(user_data);
 		editor_widget_reflection_t& self  = *entry.owner;
 
-		if (editor_widget_sequencer_t* const seq = find_active_sequencer_for_world(self._world))
-		{
-			if (seq->is_auto_key_enabled())
-			{
-				for (entity_id_t entity : self._entities)
-					seq->capture_base_reflected_property(entity, self._type_id, entry.field_path, entry.field_path_depth, entry.value_type, entry.resource_sub_type_id);
-			}
-		}
+		const editor_world_edit_context_t& context = editor_world_controller_t::get().get_editor_world(self._world)->get_edit_context();
+		const editor_property_field_t	   field{.component_type = self._type_id, .descriptor = entry.descriptor, .path = {.data = entry.field_path, .size = entry.field_path_depth}};
+		context.notify_property_edit({.entities = {.data = self._entities.data(), .size = self._entities.size()}, .field = field, .begin = true});
 
 		on_field_edit_begin(&self);
 	}
@@ -1904,33 +1848,21 @@ namespace sfg
 
 	void editor_widget_reflection_t::on_keyable_field_edit_submitted(void* user_data)
 	{
-		keyframe_field_t&			entry								= *static_cast<keyframe_field_t*>(user_data);
-		editor_widget_reflection_t* owner								= entry.owner;
-		const editor_world_handle_t world								= owner->_world;
-		const sid_t					type_id								= owner->_type_id;
-		const sequence_value_type_e vtype								= entry.value_type;
-		const sid_t					res_sub								= entry.resource_sub_type_id;
-		const u8					depth								= entry.field_path_depth;
-		sid_t						path[SEQUENCE_MAX_FIELD_PATH_DEPTH] = {};
-		SFG_MEMCPY(path, entry.field_path, sizeof(sid_t) * depth);
+		const keyframe_field_t&		 entry	 = *static_cast<keyframe_field_t*>(user_data);
+		editor_world_edit_context_t& context = editor_world_controller_t::get().get_editor_world(entry.owner->_world)->get_edit_context();
 
-		frame_vector_t<entity_id_t> entities = {};
-		entities.reserve(owner->_entities.size());
-
-		for (entity_id_t e : owner->_entities)
-			entities.push_back(e);
-
-		// edit_submitted may trigger refresh_component_reflection and delete entry/owner widgets
-		on_field_edit_submitted(owner);
-
-		if (editor_widget_sequencer_t* const seq = find_active_sequencer_for_world(world))
+		if (!context.has_property_listener())
 		{
-			if (seq->is_auto_key_enabled())
-			{
-				for (entity_id_t entity : entities)
-					seq->key_reflected_property(entity, type_id, path, depth, vtype, res_sub);
-			}
+			on_field_edit_submitted(entry.owner);
+			return;
 		}
+
+		// Submitting can rebuild the reflection widgets and destroy the entry.
+		sid_t path[SEQUENCE_MAX_FIELD_PATH_DEPTH] = {};
+		SFG_MEMCPY(path, entry.field_path, sizeof(sid_t) * entry.field_path_depth);
+		const editor_property_field_t previous = context.exchange_submitted_field({.component_type = entry.owner->_type_id, .descriptor = entry.descriptor, .path = {.data = path, .size = entry.field_path_depth}});
+		on_field_edit_submitted(entry.owner);
+		context.exchange_submitted_field(previous);
 	}
 
 	void editor_widget_reflection_t::on_keyframe_button_clicked(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, ui::mouse_button_e btn, void* user_data)
@@ -1941,12 +1873,10 @@ namespace sfg
 		keyframe_field_t&			entry = *static_cast<keyframe_field_t*>(user_data);
 		editor_widget_reflection_t& self  = *entry.owner;
 
-		if (editor_widget_sequencer_t* const seq = find_active_sequencer_for_world(self._world))
+		if (editor_world_sequence_controller_t* const seq = find_active_sequencer_for_world(self._world))
 		{
-			for (entity_id_t entity : self._entities)
-				seq->key_reflected_property(entity, self._type_id, entry.field_path, entry.field_path_depth, entry.value_type, entry.resource_sub_type_id);
-
-			self.refresh_keyframe_buttons();
+			const editor_property_field_t field{.component_type = self._type_id, .descriptor = entry.descriptor, .path = {.data = entry.field_path, .size = entry.field_path_depth}};
+			seq->key_reflected_property({.data = self._entities.data(), .size = self._entities.size()}, field);
 		}
 	}
 

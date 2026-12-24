@@ -118,10 +118,13 @@ namespace sfg
 		sequence_loader_t() = delete;
 
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('S', 'E', 'Q', 'N');
-		static constexpr u32 WIRE_VERSION = 3;
+		static constexpr u32 WIRE_VERSION = 4;
 
 		/// <summary>[Engine Internal] Loads cooked sequence tables from <paramref name="rfs"/> into <paramref name="entry"/>.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
+
+		/// <summary>[Engine Internal] Loads the same flat tables from a cooked in-memory preview.</summary>
+		static bool load_runtime(resource_entry_t& entry, resource_context_t& ctx, istream_t& stream);
 
 		/// <summary>[Engine Internal] Releases chunk-allocated sequence tables owned by <paramref name="entry"/>.</summary>
 		static void unload(resource_entry_t& entry, resource_context_t& ctx);

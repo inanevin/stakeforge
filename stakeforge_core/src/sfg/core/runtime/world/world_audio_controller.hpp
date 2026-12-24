@@ -25,11 +25,23 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/sfg_exports.hpp"
 
 #include "core/common/size_definitions.hpp"
+#include "core/audio/audio_engine.hpp"
+#include "core/data/vector.hpp"
+#include "core/runtime/resources/resource_handle.hpp"
 #include "core/runtime/world/ecs_defs.hpp"
 
 namespace sfg
 {
 	class world_t;
+
+	/// <summary>Transient timed sound, independent of the entity's persistent audio source.</summary>
+	struct audio_clip_t
+	{
+		resource_handle_t resource = NULL_RESOURCE_HANDLE;
+		f32				  volume   = 1.0f;
+		f32				  pitch	   = 1.0f;
+		bool			  looping  = false;
+	};
 
 	/// <summary>
 	/// Manages audio playback, voice lifecycles, and listener synchronization for a <see cref="world_t"/>.
@@ -86,6 +98,12 @@ namespace sfg
 		/// <summary>Stops and destroys the active audio voice on <paramref name="entity"/>.</summary>
 		void stop(entity_id_t entity);
 
+		/// <summary>[Engine Internal] Starts or updates an independent voice at the source, seeking in clip seconds on entry.</summary>
+		void update_clip(audio_voice_handle_t& voice, entity_id_t entity, const audio_clip_t& clip, f32 elapsed, f32 speed, bool preview);
+
+		/// <summary>[Engine Internal] Releases a timed sound and clears its handle.</summary>
+		void stop_clip(audio_voice_handle_t& voice);
+
 		/// <summary>Explicitly pauses all active audio voices in the world.</summary>
 		void pause_all();
 
@@ -110,10 +128,11 @@ namespace sfg
 		}
 
 	private:
-		world_t* _world				   = nullptr;
-		f32		 _time_scale		   = 1.0f;
-		bool	 _is_playing		   = false;
-		bool	 _is_explicitly_paused = false;
-		bool	 _is_time_scale_paused = false;
+		vector_t<audio_voice_handle_t> _clips				 = {};
+		world_t*					   _world				 = nullptr;
+		f32							   _time_scale			 = 1.0f;
+		bool						   _is_playing			 = false;
+		bool						   _is_explicitly_paused = false;
+		bool						   _is_time_scale_paused = false;
 	};
 }

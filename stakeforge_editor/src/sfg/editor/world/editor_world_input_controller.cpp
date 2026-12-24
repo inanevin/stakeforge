@@ -506,7 +506,12 @@ namespace sfg
 		if (!context.is_entity_mutation_allowed(world, entity))
 			return;
 
+		editor_property_edit_t edit{.kind = editor_property_kind_e::enabled, .entities = {.data = &entity, .size = 1}, .begin = true};
+		context.notify_property_edit(edit);
 		world.set_entity_enabled(entity, !world.is_entity_enabled(entity), recurse_children);
+		edit.begin = false;
+		context.notify_property_edit(edit);
+
 		++_visibility_generation;
 	}
 

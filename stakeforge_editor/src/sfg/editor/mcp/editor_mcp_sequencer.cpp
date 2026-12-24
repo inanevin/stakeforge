@@ -144,9 +144,11 @@ namespace sfg
 
 			if (allow_active_default)
 			{
-				if (editor_panel_world_t* world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD)))
+				editor_world_handle_t handle = {};
+
+				if (const editor_world_t* editor = get_main_editor_world(handle))
 				{
-					const sid_t active = world_panel->get_sequencer().get_active_sequence_guid();
+					const sid_t active = editor->get_sequence_controller().get_active_sequence_guid();
 
 					if (active != NULL_SID)
 						return active;
@@ -519,55 +521,6 @@ namespace sfg
 			return false;
 		}
 
-		sequence_value_type_e map_reflected_field_to_sequence_type(const reflected_field_t& field)
-		{
-			switch (field.value_type)
-			{
-			case reflected_value_type_e::f32:
-				return sequence_value_type_e::f32;
-			case reflected_value_type_e::boolean:
-				return sequence_value_type_e::boolean;
-			case reflected_value_type_e::i8:
-				return sequence_value_type_e::i8;
-			case reflected_value_type_e::u8:
-				return sequence_value_type_e::u8;
-			case reflected_value_type_e::i16:
-				return sequence_value_type_e::i16;
-			case reflected_value_type_e::u16:
-				return sequence_value_type_e::u16;
-			case reflected_value_type_e::i32:
-				return sequence_value_type_e::i32;
-			case reflected_value_type_e::u32:
-				return sequence_value_type_e::u32;
-			case reflected_value_type_e::i64:
-				return sequence_value_type_e::i64;
-			case reflected_value_type_e::u64: {
-				if (resource_type_from_reflection_sub_type_id(field.sub_type_id) != resource_type_e::invalid)
-					return sequence_value_type_e::resource_handle;
-
-				if (field.sub_type_id == REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID)
-					return sequence_value_type_e::invalid;
-
-				return sequence_value_type_e::u64;
-			}
-			case reflected_value_type_e::object: {
-				if (field.sub_type_id == type_id_t<vec2f_t>::value)
-					return sequence_value_type_e::vec2f;
-				if (field.sub_type_id == type_id_t<vec3f_t>::value)
-					return sequence_value_type_e::vec3f;
-				if (field.sub_type_id == type_id_t<vec4f_t>::value)
-					return sequence_value_type_e::vec4f;
-				if (field.sub_type_id == type_id_t<color_t>::value)
-					return sequence_value_type_e::color;
-				if (field.sub_type_id == type_id_t<quat_t>::value)
-					return sequence_value_type_e::quat;
-				return sequence_value_type_e::invalid;
-			}
-			default:
-				return sequence_value_type_e::invalid;
-			}
-		}
-
 		bool resolve_reflected_property_spec(const nlohmann::json& params, sid_t& out_comp_id, sid_t out_path[SEQUENCE_MAX_FIELD_PATH_DEPTH], u8& out_depth, sequence_value_type_e& out_value_type, sid_t& out_res_sub_type, string_t& out_error)
 		{
 			out_comp_id		 = NULL_SID;
@@ -690,7 +643,7 @@ namespace sfg
 				}
 			}
 
-			const sequence_value_type_e mapped = map_reflected_field_to_sequence_type(*leaf_field);
+			const sequence_value_type_e mapped = sequence_field_type(*leaf_field);
 
 			if (mapped == sequence_value_type_e::invalid)
 			{
@@ -742,32 +695,25 @@ namespace sfg
 		{
 			nlohmann::json panel_state = nlohmann::json::object();
 
-			if (editor_panel_world_t* world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD)))
+			editor_world_handle_t wh = {};
+
+			if (const editor_world_t* ew = get_main_editor_world(wh))
 			{
-				const editor_widget_sequencer_t& seq		= world_panel->get_sequencer();
-				const entity_id_t				 player		= seq.get_active_player_entity();
-				entity_guid_t					 player_gid = NULL_ENTITY_GUID;
-
-				if (player != NULL_ENTITY_ID)
-				{
-					editor_world_handle_t wh = {};
-					const editor_world_t* ew = get_main_editor_world(wh);
-
-					if (ew != nullptr && ew->get_world().is_alive(player))
-						player_gid = ew->get_world().get_entity_guid(player);
-				}
-
-				panel_state["open"]					= world_panel->is_sequencer_open();
-				panel_state["active"]				= seq.is_active();
-				panel_state["active_sequence_guid"] = seq.get_active_sequence_guid();
-				panel_state["active_player_guid"]	= player_gid;
-				panel_state["cursor_time"]			= seq.get_cursor_time();
-				panel_state["playing"]				= seq.is_playing();
-				panel_state["loop"]					= seq.is_loop_enabled();
-				panel_state["snap"]					= seq.is_snap_enabled();
-				panel_state["auto_key"]				= seq.is_auto_key_enabled();
-				panel_state["preview_camera"]		= seq.is_pilot_camera_enabled();
-				panel_state["inspector_visible"]	= seq.is_inspector_visible();
+				editor_panel_world_t*					  world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
+				const editor_world_sequence_controller_t& seq		  = ew->get_sequence_controller();
+				const entity_id_t						  player	  = seq.get_active_player_entity();
+				const entity_guid_t						  player_gid  = player != NULL_ENTITY_ID && ew->get_world().is_alive(player) ? ew->get_world().get_entity_guid(player) : NULL_ENTITY_GUID;
+				panel_state["open"]									  = world_panel != nullptr && world_panel->is_sequencer_open();
+				panel_state["active"]								  = seq.is_active();
+				panel_state["active_sequence_guid"]					  = seq.get_active_sequence_guid();
+				panel_state["active_player_guid"]					  = player_gid;
+				panel_state["cursor_time"]							  = seq.get_cursor_time();
+				panel_state["playing"]								  = seq.is_playing();
+				panel_state["loop"]									  = seq.is_loop_enabled();
+				panel_state["snap"]									  = seq.is_snap_enabled();
+				panel_state["auto_key"]								  = seq.is_auto_key_enabled();
+				panel_state["preview_camera"]						  = seq.is_pilot_camera_enabled();
+				panel_state["inspector_visible"]					  = world_panel != nullptr && world_panel->get_sequencer().is_inspector_visible();
 			}
 
 			return panel_state;
@@ -1023,10 +969,7 @@ namespace sfg
 				const bool loop		  = j.value<bool>("loop", false);
 				const bool in_place	  = j.value<bool>("in_place", true);
 
-				out_key.raw_value	= anim_guid;
-				out_key.float_value = vec4f_t(dur, speed, blend_in, blend_out);
-				out_key.param_ms	= static_cast<u16>(math::round(start_trim * 1000.0f));
-				out_key.flags		= static_cast<u8>((loop ? SEQUENCE_ANIM_CLIP_FLAG_LOOP : 0u) | (in_place ? SEQUENCE_ANIM_CLIP_FLAG_IN_PLACE : 0u));
+				out_key.set_animation_clip({.resource = anim_guid, .duration = dur, .speed = speed, .trim = start_trim, .blend_in = blend_in, .blend_out = blend_out, .loop = loop, .in_place = in_place});
 				return true;
 			}
 			case sequence_track_kind_e::audio_trigger: {
@@ -1044,10 +987,8 @@ namespace sfg
 				const f32 volume = math::clamp(j.value<f32>("volume", 1.0f), 0.0f, 4.0f);
 				const f32 pitch	 = math::clamp(j.value<f32>("pitch", 1.0f), 0.1f, 4.0f);
 
-				out_key.raw_value	= audio_guid;
-				out_key.float_value = vec4f_t(dur, volume, pitch, 0.0f);
-				out_key.flags		= static_cast<u8>(sequence_trigger_action_e::play);
-				out_key.ease		= sequence_ease_e::step;
+				out_key.set_audio_clip({.resource = audio_guid, .duration = dur, .volume = volume, .pitch = pitch});
+				out_key.ease = sequence_ease_e::step;
 				return true;
 			}
 			case sequence_track_kind_e::particle_trigger: {
@@ -1066,13 +1007,9 @@ namespace sfg
 					return false;
 				}
 
-				out_key.flags = static_cast<u8>(action);
-				out_key.ease  = sequence_ease_e::step;
-
-				if (action == sequence_trigger_action_e::burst)
-					out_key.raw_value = j.value<u32>("burst_count", 0u);
-				else if (action == sequence_trigger_action_e::stop)
-					out_key.raw_value = j.value<bool>("immediate", false) ? 1u : 0u;
+				const u32  burst	 = action == sequence_trigger_action_e::burst ? j.value<u32>("burst_count", 0u) : 0u;
+				const bool immediate = action == sequence_trigger_action_e::stop && j.value<bool>("immediate", false);
+				out_key.set_particle_trigger(action, burst, immediate);
 
 				return true;
 			}
@@ -1128,9 +1065,8 @@ namespace sfg
 					return false;
 				}
 
-				const f32 weight	= math::clamp(j.value<f32>("weight", 1.0f), 0.0f, 1.0f);
-				out_key.raw_value	= target_slot;
-				out_key.float_value = vec4f_t(off[0], off[1], off[2], weight);
+				const f32 weight = math::clamp(j.value<f32>("weight", 1.0f), 0.0f, 1.0f);
+				out_key.set_look_at(target_slot, {off[0], off[1], off[2]}, weight);
 				return true;
 			}
 			case sequence_track_kind_e::reflected_property: {
@@ -1308,21 +1244,36 @@ namespace sfg
 		{
 			editor_panel_world_t* world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
 
-			if (world_panel == nullptr)
-			{
-				out_error = "world panel is not open";
-				return false;
-			}
-
-			editor_widget_sequencer_t& seq = world_panel->get_sequencer();
-
-			if (params.contains("open_panel") && params["open_panel"].is_boolean())
-				world_panel->set_sequencer_open(params["open_panel"].get<bool>());
-
 			editor_world_handle_t wh = {};
 			editor_world_t*		  ew = get_main_editor_world(wh);
 
-			if (ew != nullptr && (params.contains("player_entity_guid") || params.contains("player_entity_name")))
+			if (ew == nullptr)
+			{
+				out_error = "no main editor world";
+				return false;
+			}
+
+			const bool set_panel  = params.contains("open_panel") && params["open_panel"].is_boolean();
+			const bool show_panel = set_panel && params["open_panel"].get<bool>();
+
+			if (world_panel == nullptr && (show_panel || params.contains("inspector_visible")))
+			{
+				out_error = "world panel is required to change sequencer visibility";
+				return false;
+			}
+
+			editor_world_sequence_controller_t& seq = ew->get_sequence_controller();
+
+			if (world_panel != nullptr && set_panel)
+				world_panel->set_sequencer_open(show_panel);
+
+			if (show_panel || params.contains("player_entity_guid") || params.contains("player_entity_name") || params.contains("sequence_guid") || params.contains("sequence_path") || params.contains("cursor_time") || params.contains("playing") ||
+				params.contains("auto_key") || params.contains("preview_camera"))
+				seq.set_active(true);
+			else if (set_panel)
+				seq.set_active(false);
+
+			if (params.contains("player_entity_guid") || params.contains("player_entity_name"))
 			{
 				bool			  provided = false;
 				const entity_id_t ent	   = resolve_entity_param(ew->get_world(), params, "player_entity_guid", "player_entity_name", provided, out_error);
@@ -1363,7 +1314,7 @@ namespace sfg
 				seq.set_preview_camera(params["preview_camera"].get<bool>());
 
 			if (params.contains("inspector_visible") && params["inspector_visible"].is_boolean())
-				seq.set_inspector_visible(params["inspector_visible"].get<bool>());
+				world_panel->get_sequencer().set_inspector_visible(params["inspector_visible"].get<bool>());
 
 			if (params.contains("cursor_time") && params["cursor_time"].is_number())
 				seq.set_cursor_time(params["cursor_time"].get<f32>());
@@ -1375,7 +1326,7 @@ namespace sfg
 				seq.restore_base_state();
 
 			// push an immediate snapshot so a subsequent viewport_capture reflects the updated preview state
-			if (ew != nullptr && seq.is_active())
+			if (seq.is_active())
 			{
 				ew->get_world().update_world_transforms();
 				ew->produce_snapshot({});
@@ -1492,44 +1443,7 @@ namespace sfg
 				if (removed == UINT16_MAX)
 					return false;
 
-				for (size_t i = post.tracks.size(); i > 0; --i)
-				{
-					sequence_track_def_t& t = post.tracks[i - 1];
-
-					if (t.slot_index == removed)
-					{
-						post.tracks.erase(post.tracks.begin() + static_cast<ptrdiff_t>(i - 1));
-						continue;
-					}
-
-					if (t.slot_index > removed)
-						--t.slot_index;
-
-					if (t.kind == sequence_track_kind_e::look_at)
-					{
-						for (sequence_key_t& k : t.keys)
-						{
-							const u16 target_slot = static_cast<u16>(k.raw_value);
-
-							if (target_slot == removed)
-								k.raw_value = SEQUENCE_CAMERA_CUT_NONE_SLOT;
-							else if (target_slot != SEQUENCE_CAMERA_CUT_NONE_SLOT && target_slot > removed)
-								k.raw_value = static_cast<u64>(target_slot - 1);
-						}
-					}
-				}
-
-				for (size_t i = post.camera_cuts.size(); i > 0; --i)
-				{
-					sequence_camera_cut_t& cut = post.camera_cuts[i - 1];
-
-					if (cut.slot_index == removed)
-						post.camera_cuts.erase(post.camera_cuts.begin() + static_cast<ptrdiff_t>(i - 1));
-					else if (cut.slot_index != SEQUENCE_CAMERA_CUT_NONE_SLOT && cut.slot_index > removed)
-						--cut.slot_index;
-				}
-
-				post.slots.erase(post.slots.begin() + static_cast<ptrdiff_t>(removed));
+				post.remove_slot(removed);
 				normalize_sequence_def(post);
 
 				if (!editor_command_sequence_edit_t::edit(seq_guid, previous, post, "MCP Remove Sequence Slot"))
@@ -1644,15 +1558,6 @@ namespace sfg
 
 			normalize_sequence_def(post);
 
-			if (post != previous)
-			{
-				if (!editor_command_sequence_edit_t::edit(seq_guid, previous, post, "MCP Bind Sequence Slot"))
-				{
-					out_error = "failed to commit sequence slot edit";
-					return false;
-				}
-			}
-
 			const sid_t	  slot_id	  = post.slots[slot_idx].slot_id;
 			entity_guid_t player_guid = NULL_ENTITY_GUID;
 			entity_guid_t bound_guid  = NULL_ENTITY_GUID;
@@ -1668,17 +1573,14 @@ namespace sfg
 
 				if (!player_prov)
 				{
-					if (editor_panel_world_t* world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD)))
+					const entity_id_t active_p = ew->get_sequence_controller().get_active_player_entity();
+
+					if (active_p != NULL_ENTITY_ID && world.is_alive(active_p))
 					{
-						const entity_id_t active_p = world_panel->get_sequencer().get_active_player_entity();
+						const component_sequence_player_t* ap = world.get_component_table<component_sequence_player_t>().find_as_const<component_sequence_player_t>(active_p);
 
-						if (active_p != NULL_ENTITY_ID && world.is_alive(active_p))
-						{
-							const component_sequence_player_t* ap = world.get_component_table<component_sequence_player_t>().find_as_const<component_sequence_player_t>(active_p);
-
-							if (ap != nullptr && ap->sequence == seq_guid)
-								player_ent = active_p;
-						}
+						if (ap != nullptr && ap->sequence == seq_guid)
+							player_ent = active_p;
 					}
 
 					if (player_ent == NULL_ENTITY_ID)
@@ -1712,46 +1614,23 @@ namespace sfg
 					return false;
 				}
 
-				size_t existing = SIZE_MAX;
-
-				for (size_t i = 0; i < player->bindings.size(); ++i)
+				if (player->sequence != seq_guid)
 				{
-					if (player->bindings[i].slot_id == slot_id)
-					{
-						existing = i;
-						break;
-					}
-				}
-
-				if (target_ent == NULL_ENTITY_ID)
-				{
-					if (existing != SIZE_MAX)
-					{
-						if (existing + 1 < player->bindings.size())
-							player->bindings[existing] = player->bindings.back();
-
-						player->bindings.pop_back();
-					}
-				}
-				else
-				{
-					bound_guid = world.get_entity_guid(target_ent);
-
-					if (existing != SIZE_MAX)
-						player->bindings[existing].target_entity = bound_guid;
-					else if (player->bindings.size() < SFG_SEQUENCE_PLAYER_MAX_BINDINGS)
-						player->bindings.push_back({.slot_id = slot_id, .target_entity = bound_guid});
+					out_error = "specified player uses a different sequence";
+					return false;
 				}
 
 				player_guid = world.get_entity_guid(player_ent);
-				world.get_sequence_controller().invalidate_bindings();
-				editor_world_controller_t::get().mark_world_dirty(wh);
+				bound_guid	= target_ent == NULL_ENTITY_ID ? NULL_ENTITY_GUID : world.get_entity_guid(target_ent);
+			}
 
-				if (editor_panel_t* inspector = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_INSPECTOR))
-					static_cast<editor_panel_inspector_t*>(inspector)->refresh_component_reflection(type_id_t<component_sequence_player_t>::value);
+			const editor_sequence_binding_t				  change{.player = player_guid, .slot = slot_id, .target = bound_guid};
+			const span_t<const editor_sequence_binding_t> changes{.data = &change, .size = player_guid == NULL_ENTITY_GUID ? 0u : 1u};
 
-				if (editor_panel_world_t* world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD)))
-					world_panel->get_sequencer().on_player_component_changed();
+			if (!editor_command_sequence_edit_t::edit(seq_guid, previous, post, "MCP Bind Sequence Slot", wh, changes))
+			{
+				out_error = "failed to commit sequence slot edit";
+				return false;
 			}
 
 			out_result						 = nlohmann::json::object();

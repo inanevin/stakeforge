@@ -117,7 +117,7 @@ namespace sfg
 
 		storage.init(memory.get<u8>(runtime->data), storage_size);
 
-		const auto load_channels = [&storage]<typename runtime_channel_t>(const auto& channels) {
+		const auto load_channels = [&storage, runtime]<typename runtime_channel_t>(const auto& channels) {
 			runtime_channel_t* output = storage.allocate<runtime_channel_t>(channels.size());
 
 			for (u32 index = 0; index < channels.size(); ++index)
@@ -133,6 +133,9 @@ namespace sfg
 
 				if (!source.keyframes_spline.empty())
 					SFG_MEMCPY(splines, source.keyframes_spline.data(), source.keyframes_spline.size() * sizeof(spline_t));
+
+				const u32 required			  = static_cast<u32>(source.node_index) + 1u;
+				runtime->required_joint_count = std::max(runtime->required_joint_count, required);
 
 				output[index] = {
 					.keyframes		  = keyframes,

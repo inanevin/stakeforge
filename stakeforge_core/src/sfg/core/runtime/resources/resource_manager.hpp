@@ -97,13 +97,15 @@ namespace sfg
 		resource_state_e load_resource(sid_t hash, resource_type_e type);
 
 		/// <summary>Loads an in-memory cooked resource payload from <paramref name="stream"/> under <paramref name="hash"/> without reading from disk.</summary>
-		resource_state_e load_resource_runtime(sid_t hash, resource_type_e type, istream_t& stream);
+		/// <param name="dependency_count">Number of dependency records preceding the resource body in the stream.</param>
+		resource_state_e load_resource_runtime(sid_t hash, resource_type_e type, istream_t& stream, u32 dependency_count = 0);
 
 		/// <summary>Re-reads and replaces an already-loaded resource from the resource file system and notifies all reload listeners.</summary>
 		resource_state_e reload_resource(sid_t hash);
 
 		/// <summary>Replaces an already-loaded resource from an in-memory payload <paramref name="stream"/> and notifies all reload listeners.</summary>
-		resource_state_e reload_resource_runtime(sid_t hash, istream_t& stream);
+		/// <param name="dependency_count">Number of dependency records preceding the replacement body in the stream.</param>
+		resource_state_e reload_resource_runtime(sid_t hash, istream_t& stream, u32 dependency_count = 0);
 
 		/// <summary>Decrements the reference count of <paramref name="hash"/> and unloads it (and its dependencies) when the count reaches zero.</summary>
 		/// <param name="force">If <c>true</c>, unloads immediately regardless of remaining reference count.</param>
@@ -261,6 +263,7 @@ namespace sfg
 			void*						user_data = nullptr;
 		};
 
+		bool load_dependencies(resource_entry_t& entry, istream_t& stream, u32 count);
 		void unload_dependencies(resource_entry_t& entry);
 		void unload_entry(resource_entry_t& entry);
 		void free_entry(resource_entry_t& entry);

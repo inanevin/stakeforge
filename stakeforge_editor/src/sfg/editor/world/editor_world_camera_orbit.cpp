@@ -45,7 +45,6 @@ namespace sfg
 		_camera_entity = world.create_entity("editor camera");
 
 		component_camera_t& camera = world.get_component_table(type_id_t<component_camera_t>::value).add_or_get_as<component_camera_t>(_camera_entity);
-		camera.priority			   = -1;
 		camera.near_plane		   = 0.01f;
 
 		world.get_component_table(type_id_t<component_post_process_t>::value).add_or_get_as<component_post_process_t>(_camera_entity);

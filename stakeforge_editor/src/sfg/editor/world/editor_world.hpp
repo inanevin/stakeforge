@@ -33,6 +33,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world_handle.hpp"
 #include "editor/world/editor_world_input_controller.hpp"
 #include "editor/world/editor_world_render_context.hpp"
+#include "editor/world/editor_world_sequence_controller.hpp"
 #include <sfg/core/data/atomic.hpp>
 #include <sfg/core/data/vector.hpp>
 #include <sfg/core/math/quat.hpp>
@@ -181,6 +182,17 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 		// accessors
 		// -----------------------------------------------------------------------------
+
+		/// <summary>Returns the sequence authoring and preview controller for this world.</summary>
+		inline editor_world_sequence_controller_t& get_sequence_controller()
+		{
+			return _sequence_controller;
+		}
+
+		inline const editor_world_sequence_controller_t& get_sequence_controller() const
+		{
+			return _sequence_controller;
+		}
 
 		inline world_t& get_world()
 		{
@@ -344,6 +356,7 @@ namespace sfg
 		editor_world_component_handles_t   _component_handles							= {};
 		editor_blockout_controller_t	   _blockout_controller							= {};
 		editor_blockout_tool_t			   _blockout_tool								= {};
+		editor_world_sequence_controller_t _sequence_controller							= {};
 		editor_world_edit_context_t		   _edit_context								= {};
 		editor_world_input_controller_t	   _input_controller							= {};
 		world_t							   _world										= {};

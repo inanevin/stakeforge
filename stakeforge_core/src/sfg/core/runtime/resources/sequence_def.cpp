@@ -24,6 +24,12 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/io/assert.hpp"
 #include "core/math/easing.hpp"
+#include "core/math/color.hpp"
+#include "core/math/vec2f.hpp"
+#include "core/memory/memory.hpp"
+#include "core/runtime/resources/resource_type.hpp"
+#include "core/runtime/resources/audio.hpp"
+#include "core/runtime/resources/resource_manager.hpp"
 #include "core/math/math.hpp"
 #include "core/reflection/reflection_container_ops.hpp"
 #include "core/reflection/reflection_registry.hpp"
@@ -55,6 +61,446 @@ namespace sfg
 
 			return low;
 		}
+	}
+
+	sequence_value_type_e sequence_field_type(const reflected_field_t& field)
+	{
+		switch (field.value_type)
+		{
+		case reflected_value_type_e::f32:
+			return sequence_value_type_e::f32;
+		case reflected_value_type_e::boolean:
+			return sequence_value_type_e::boolean;
+		case reflected_value_type_e::i8:
+			return sequence_value_type_e::i8;
+		case reflected_value_type_e::u8:
+			return sequence_value_type_e::u8;
+		case reflected_value_type_e::i16:
+			return sequence_value_type_e::i16;
+		case reflected_value_type_e::u16:
+			return sequence_value_type_e::u16;
+		case reflected_value_type_e::i32:
+			return sequence_value_type_e::i32;
+		case reflected_value_type_e::u32:
+			return sequence_value_type_e::u32;
+		case reflected_value_type_e::i64:
+			return sequence_value_type_e::i64;
+		case reflected_value_type_e::u64: {
+			if (resource_type_from_reflection_sub_type_id(field.sub_type_id) != resource_type_e::invalid)
+				return sequence_value_type_e::resource_handle;
+
+			if (field.sub_type_id == REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID || field.sub_type_id == REFLECTION_SUB_TYPE_IDENTIFIER_COLLISION_LAYER_MASK)
+				return sequence_value_type_e::invalid;
+
+			return sequence_value_type_e::u64;
+		}
+		case reflected_value_type_e::object: {
+			if (field.sub_type_id == type_id_t<vec2f_t>::value)
+				return sequence_value_type_e::vec2f;
+
+			if (field.sub_type_id == type_id_t<vec3f_t>::value)
+				return sequence_value_type_e::vec3f;
+
+			if (field.sub_type_id == type_id_t<vec4f_t>::value)
+				return sequence_value_type_e::vec4f;
+
+			if (field.sub_type_id == type_id_t<color_t>::value)
+				return sequence_value_type_e::color;
+
+			if (field.sub_type_id == type_id_t<quat_t>::value)
+				return sequence_value_type_e::quat;
+
+			return sequence_value_type_e::invalid;
+		}
+		default:
+			return sequence_value_type_e::invalid;
+		}
+	}
+
+	bool sequence_resolve_field(sid_t component_type_id, const sid_t* field_path, u8 field_path_depth, sequence_value_type_e expected, sid_t subtype, size_t& out_offset)
+	{
+		out_offset = 0;
+
+		if (field_path == nullptr || component_type_id == NULL_SID || field_path_depth == 0 || field_path_depth > SEQUENCE_MAX_FIELD_PATH_DEPTH)
+			return false;
+
+		const reflection_registry_t& registry	  = reflection_registry_t::get();
+		const reflected_type_t*		 current_type = registry.find_type(component_type_id);
+
+		if (current_type == nullptr)
+			return false;
+
+		size_t total_offset = 0;
+
+		for (u8 depth = 0; depth < field_path_depth; ++depth)
+		{
+			const reflected_field_t* matched = nullptr;
+
+			for (u32 i = current_type->fields.start; i < current_type->fields.end; ++i)
+			{
+				const reflected_field_t* candidate = registry.get_field(i);
+
+				if (candidate != nullptr && candidate->field_identifier == field_path[depth])
+				{
+					matched = candidate;
+					break;
+				}
+			}
+
+			if (matched == nullptr || matched->offset > current_type->size || matched->size > current_type->size - matched->offset)
+				return false;
+
+			total_offset += matched->offset;
+
+			if (depth + 1 == field_path_depth)
+			{
+				if (expected == sequence_value_type_e::invalid || sequence_field_type(*matched) != expected)
+					return false;
+
+				if (expected == sequence_value_type_e::resource_handle && matched->sub_type_id != subtype)
+					return false;
+
+				constexpr size_t sizes[] = {
+					0,
+					sizeof(f32),
+					sizeof(vec2f_t),
+					sizeof(vec3f_t),
+					sizeof(vec4f_t),
+					sizeof(color_t),
+					sizeof(quat_t),
+					sizeof(bool),
+					sizeof(i8),
+					sizeof(u8),
+					sizeof(i16),
+					sizeof(u16),
+					sizeof(i32),
+					sizeof(u32),
+					sizeof(i64),
+					sizeof(u64),
+					sizeof(resource_handle_t),
+				};
+
+				if (static_cast<u8>(expected) >= std::size(sizes) || matched->size != sizes[static_cast<u8>(expected)])
+					return false;
+			}
+			else
+			{
+				if (matched->value_type != reflected_value_type_e::object)
+					return false;
+
+				current_type = registry.find_type(matched->sub_type_id);
+
+				if (current_type == nullptr)
+					return false;
+			}
+		}
+
+		out_offset = total_offset;
+		return true;
+	}
+
+	void sequence_write_value(u8* dst, sequence_value_type_e value_type, const vec4f_t& float_value, u64 raw_value)
+	{
+		switch (value_type)
+		{
+		case sequence_value_type_e::f32: {
+			const f32 val = float_value.x;
+			SFG_MEMCPY(dst, &val, sizeof(f32));
+			break;
+		}
+		case sequence_value_type_e::vec2f: {
+			const vec2f_t val(float_value.x, float_value.y);
+			SFG_MEMCPY(dst, &val, sizeof(vec2f_t));
+			break;
+		}
+		case sequence_value_type_e::vec3f: {
+			const vec3f_t val(float_value.x, float_value.y, float_value.z);
+			SFG_MEMCPY(dst, &val, sizeof(vec3f_t));
+			break;
+		}
+		case sequence_value_type_e::vec4f: {
+			SFG_MEMCPY(dst, &float_value, sizeof(vec4f_t));
+			break;
+		}
+		case sequence_value_type_e::color: {
+			const color_t val(float_value.x, float_value.y, float_value.z, float_value.w);
+			SFG_MEMCPY(dst, &val, sizeof(color_t));
+			break;
+		}
+		case sequence_value_type_e::quat: {
+			const quat_t val = quat_t(float_value.x, float_value.y, float_value.z, float_value.w).normalized();
+			SFG_MEMCPY(dst, &val, sizeof(quat_t));
+			break;
+		}
+		case sequence_value_type_e::boolean: {
+			const bool val = raw_value != 0;
+			SFG_MEMCPY(dst, &val, sizeof(bool));
+			break;
+		}
+		case sequence_value_type_e::i8: {
+			const i8 val = static_cast<i8>(static_cast<i64>(raw_value));
+			SFG_MEMCPY(dst, &val, sizeof(i8));
+			break;
+		}
+		case sequence_value_type_e::u8: {
+			const u8 val = static_cast<u8>(raw_value);
+			SFG_MEMCPY(dst, &val, sizeof(u8));
+			break;
+		}
+		case sequence_value_type_e::i16: {
+			const i16 val = static_cast<i16>(static_cast<i64>(raw_value));
+			SFG_MEMCPY(dst, &val, sizeof(i16));
+			break;
+		}
+		case sequence_value_type_e::u16: {
+			const u16 val = static_cast<u16>(raw_value);
+			SFG_MEMCPY(dst, &val, sizeof(u16));
+			break;
+		}
+		case sequence_value_type_e::i32: {
+			const i32 val = static_cast<i32>(static_cast<i64>(raw_value));
+			SFG_MEMCPY(dst, &val, sizeof(i32));
+			break;
+		}
+		case sequence_value_type_e::u32: {
+			const u32 val = static_cast<u32>(raw_value);
+			SFG_MEMCPY(dst, &val, sizeof(u32));
+			break;
+		}
+		case sequence_value_type_e::i64: {
+			const i64 val = static_cast<i64>(raw_value);
+			SFG_MEMCPY(dst, &val, sizeof(i64));
+			break;
+		}
+		case sequence_value_type_e::u64:
+		case sequence_value_type_e::resource_handle: {
+			SFG_MEMCPY(dst, &raw_value, sizeof(u64));
+			break;
+		}
+		default:
+			break;
+		}
+	}
+
+	void sequence_read_value(const u8* src, sequence_value_type_e value_type, vec4f_t& out_float, u64& out_raw)
+	{
+		out_float = vec4f_t::zero;
+		out_raw	  = 0;
+
+		switch (value_type)
+		{
+		case sequence_value_type_e::f32: {
+			f32 val = 0.0f;
+			SFG_MEMCPY(&val, src, sizeof(f32));
+			out_float.x = val;
+			break;
+		}
+		case sequence_value_type_e::vec2f: {
+			vec2f_t val = vec2f_t::zero;
+			SFG_MEMCPY(&val, src, sizeof(vec2f_t));
+			out_float = vec4f_t(val.x, val.y, 0.0f, 0.0f);
+			break;
+		}
+		case sequence_value_type_e::vec3f: {
+			vec3f_t val = vec3f_t::zero;
+			SFG_MEMCPY(&val, src, sizeof(vec3f_t));
+			out_float = vec4f_t(val.x, val.y, val.z, 0.0f);
+			break;
+		}
+		case sequence_value_type_e::vec4f: {
+			SFG_MEMCPY(&out_float, src, sizeof(vec4f_t));
+			break;
+		}
+		case sequence_value_type_e::color: {
+			color_t val = color_t::black;
+			SFG_MEMCPY(&val, src, sizeof(color_t));
+			out_float = val.to_vector();
+			break;
+		}
+		case sequence_value_type_e::quat: {
+			quat_t val = quat_t::identity;
+			SFG_MEMCPY(&val, src, sizeof(quat_t));
+			out_float = vec4f_t(val.x, val.y, val.z, val.w);
+			break;
+		}
+		case sequence_value_type_e::boolean: {
+			bool val = false;
+			SFG_MEMCPY(&val, src, sizeof(bool));
+			out_raw = val ? 1 : 0;
+			break;
+		}
+		case sequence_value_type_e::i8: {
+			i8 val = 0;
+			SFG_MEMCPY(&val, src, sizeof(i8));
+			out_raw = static_cast<u64>(static_cast<i64>(val));
+			break;
+		}
+		case sequence_value_type_e::u8: {
+			u8 val = 0;
+			SFG_MEMCPY(&val, src, sizeof(u8));
+			out_raw = static_cast<u64>(val);
+			break;
+		}
+		case sequence_value_type_e::i16: {
+			i16 val = 0;
+			SFG_MEMCPY(&val, src, sizeof(i16));
+			out_raw = static_cast<u64>(static_cast<i64>(val));
+			break;
+		}
+		case sequence_value_type_e::u16: {
+			u16 val = 0;
+			SFG_MEMCPY(&val, src, sizeof(u16));
+			out_raw = static_cast<u64>(val);
+			break;
+		}
+		case sequence_value_type_e::i32: {
+			i32 val = 0;
+			SFG_MEMCPY(&val, src, sizeof(i32));
+			out_raw = static_cast<u64>(static_cast<i64>(val));
+			break;
+		}
+		case sequence_value_type_e::u32: {
+			u32 val = 0;
+			SFG_MEMCPY(&val, src, sizeof(u32));
+			out_raw = static_cast<u64>(val);
+			break;
+		}
+		case sequence_value_type_e::i64: {
+			i64 val = 0;
+			SFG_MEMCPY(&val, src, sizeof(i64));
+			out_raw = static_cast<u64>(val);
+			break;
+		}
+		case sequence_value_type_e::u64:
+		case sequence_value_type_e::resource_handle: {
+			SFG_MEMCPY(&out_raw, src, sizeof(u64));
+			break;
+		}
+		default:
+			break;
+		}
+	}
+
+	void sequence_def_t::remove_slot(u16 slot)
+	{
+		if (slot >= slots.size())
+			return;
+
+		slots.erase(slots.begin() + slot);
+		tracks.erase(std::remove_if(tracks.begin(), tracks.end(), [slot](const sequence_track_def_t& track) { return track.slot_index == slot; }), tracks.end());
+		camera_cuts.erase(std::remove_if(camera_cuts.begin(), camera_cuts.end(), [slot](const sequence_camera_cut_t& cut) { return cut.slot_index == slot; }), camera_cuts.end());
+
+		for (sequence_camera_cut_t& cut : camera_cuts)
+		{
+			if (cut.slot_index != SEQUENCE_CAMERA_CUT_NONE_SLOT && cut.slot_index > slot)
+				--cut.slot_index;
+		}
+
+		for (sequence_track_def_t& track : tracks)
+		{
+			if (track.slot_index > slot)
+				--track.slot_index;
+
+			if (track.kind != sequence_track_kind_e::look_at)
+				continue;
+
+			for (sequence_key_t& key : track.keys)
+			{
+				if (key.raw_value == slot)
+					key.raw_value = SEQUENCE_CAMERA_CUT_NONE_SLOT;
+				else if (key.raw_value != SEQUENCE_CAMERA_CUT_NONE_SLOT && key.raw_value > slot)
+					--key.raw_value;
+			}
+		}
+	}
+
+	void sequence_key_t::set_animation_clip(const sequence_animation_clip_t& clip)
+	{
+		raw_value	= clip.resource;
+		float_value = {clip.duration, clip.speed, clip.blend_in, clip.blend_out};
+		param_ms	= static_cast<u16>(math::clamp(math::round(clip.trim * 1000.0f), 0.0f, 65535.0f));
+		flags		= static_cast<u8>((clip.loop ? SEQUENCE_ANIM_CLIP_FLAG_LOOP : 0u) | (clip.in_place ? SEQUENCE_ANIM_CLIP_FLAG_IN_PLACE : 0u));
+	}
+
+	void sequence_key_t::set_audio_clip(const sequence_audio_clip_t& clip)
+	{
+		raw_value	= clip.resource;
+		float_value = {clip.duration, clip.volume, clip.pitch, 0.0f};
+		flags		= static_cast<u8>(sequence_trigger_action_e::play);
+		ease		= sequence_ease_e::step;
+	}
+
+	void sequence_key_t::set_particle_trigger(sequence_trigger_action_e action, u32 burst_count, bool immediate)
+	{
+		flags	  = static_cast<u8>(action);
+		raw_value = action == sequence_trigger_action_e::burst ? burst_count : (action == sequence_trigger_action_e::stop && immediate ? 1u : 0u);
+		ease	  = sequence_ease_e::step;
+	}
+
+	void sequence_key_t::set_look_at(u16 slot, const vec3f_t& offset, f32 weight)
+	{
+		raw_value	= slot;
+		float_value = {offset.x, offset.y, offset.z, weight};
+	}
+
+	sequence_animation_clip_t sequence_key_t::get_animation_clip() const
+	{
+		return {
+			.resource  = raw_value,
+			.duration  = float_value.x,
+			.speed	   = float_value.y > 0.01f ? float_value.y : 1.0f,
+			.trim	   = static_cast<f32>(param_ms) * 0.001f,
+			.blend_in  = float_value.z,
+			.blend_out = float_value.w,
+			.loop	   = (flags & SEQUENCE_ANIM_CLIP_FLAG_LOOP) != 0,
+			.in_place  = (flags & SEQUENCE_ANIM_CLIP_FLAG_IN_PLACE) != 0,
+		};
+	}
+
+	f32 sequence_animation_clip_t::get_duration(f32 length) const
+	{
+		const f32 remaining = length > trim ? length - trim : length;
+		return duration > 0.01f ? duration : math::max(remaining / speed, 0.05f);
+	}
+
+	sequence_audio_clip_t sequence_key_t::get_audio_clip(resource_handle_t source, f32 volume, f32 pitch) const
+	{
+		return {
+			.resource = raw_value != NULL_RESOURCE_HANDLE ? raw_value : source,
+			.duration = float_value.x,
+			.volume	  = float_value.y >= 0.0f ? float_value.y : volume,
+			.pitch	  = float_value.z > 0.01f ? float_value.z : math::max(pitch, 0.05f),
+		};
+	}
+
+	f32 sequence_audio_clip_t::get_natural_duration() const
+	{
+		const audio_runtime_t* audio = resource_manager_t::get().find_runtime<audio_runtime_t>(resource);
+
+		if (audio == nullptr || audio->header.sample_rate == 0)
+			return 0.0f;
+
+		const f32 seconds = static_cast<f32>(audio->header.frame_count) / audio->header.sample_rate;
+		return math::max(seconds / math::max(pitch, 0.05f), 0.05f);
+	}
+
+	f32 sequence_audio_clip_t::get_duration(f32 natural) const
+	{
+		if (duration > 0.01f)
+			return duration;
+
+		return natural > 0.0f ? natural : 0.75f;
+	}
+
+	resource_type_e sequence_track_def_t::get_resource_type() const
+	{
+		if (kind == sequence_track_kind_e::audio_trigger)
+			return resource_type_e::audio;
+
+		if (kind == sequence_track_kind_e::animation_clip)
+			return resource_type_e::animation;
+
+		return value_type == sequence_value_type_e::resource_handle ? resource_type_from_reflection_sub_type_id(resource_sub_type_id) : resource_type_e::invalid;
 	}
 
 	f32 evaluate_sequence_ease(sequence_ease_e ease, f32 t)

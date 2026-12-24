@@ -94,12 +94,12 @@ namespace sfg
 
 		thumbnail_world.environment_entity = editor_world_util_t::install_default_scene_light(world);
 
-		thumbnail_world.camera_entity = world.create_entity("thumbnail_camera");
-		component_camera_t& camera	  = world.get_component_table(type_id_t<component_camera_t>::value).add_or_get_as<component_camera_t>(thumbnail_world.camera_entity);
-		camera.priority				  = -1;
-		camera.fov_degrees			  = EDITOR_THUMBNAIL_CAMERA_FOV;
-		camera.near_plane			  = 0.01f;
-		camera.far_plane			  = 250.0f;
+		thumbnail_world.camera_entity	  = world.create_entity("thumbnail_camera");
+		component_camera_t& camera		  = world.get_component_table(type_id_t<component_camera_t>::value).add_or_get_as<component_camera_t>(thumbnail_world.camera_entity);
+		world.get_camera_state().viewport = thumbnail_world.camera_entity;
+		camera.fov_degrees				  = EDITOR_THUMBNAIL_CAMERA_FOV;
+		camera.near_plane				  = 0.01f;
+		camera.far_plane				  = 250.0f;
 
 		world.get_component_table(type_id_t<component_post_process_t>::value).add_or_get_as<component_post_process_t>(thumbnail_world.camera_entity);
 

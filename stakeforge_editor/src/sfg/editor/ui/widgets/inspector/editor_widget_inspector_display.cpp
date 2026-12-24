@@ -30,7 +30,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world.hpp"
 #include "editor/commands/editor_command_component_edit.hpp"
 #include "editor/ui/panels/editor_panel_entities.hpp"
-#include "editor/ui/panels/editor_panel_world.hpp"
 #include "editor/ui/widgets/editor_widget_entity_info.hpp"
 #include "editor/ui/widgets/editor_widget_directional_shadows.hpp"
 #include "editor/ui/widgets/sequencer/editor_widget_sequence_bindings.hpp"
@@ -581,50 +580,10 @@ namespace sfg
 
 		if (has_post)
 		{
-			editor_panel_world_t* const world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
-			const bool					auto_key =
-				world_panel != nullptr && world_panel->is_sequencer_open() && world_panel->get_sequencer().has_active_sequence() && world_panel->get_sequencer().is_auto_key_enabled() && world_panel->get_sequencer().get_edit_world() == _edit_world;
-
-			frame_vector_t<entity_id_t>				  entities_copy = {};
-			frame_vector_t<editor_entity_info_data_t> prev_copy		= {};
-			frame_vector_t<editor_entity_info_data_t> post_copy		= {};
-
-			if (auto_key)
-			{
-				entities_copy.assign(_entity_info_edit_entities.begin(), _entity_info_edit_entities.end());
-				prev_copy.assign(_entity_info_edit_prev_infos.begin(), _entity_info_edit_prev_infos.end());
-				post_copy.assign(post_infos.begin(), post_infos.end());
-			}
-
 			editor_commands_entity_info_t::edit(_edit_world,
 												{.data = _entity_info_edit_entities.data(), .size = _entity_info_edit_entities.size()},
 												{.data = _entity_info_edit_prev_infos.data(), .size = _entity_info_edit_prev_infos.size()},
 												{.data = post_infos.data(), .size = post_infos.size()});
-
-			if (auto_key)
-			{
-				editor_widget_sequencer_t& seq = world_panel->get_sequencer();
-
-				for (size_t i = 0; i < entities_copy.size(); ++i)
-				{
-					const entity_id_t entity		= entities_copy[i];
-					const bool		  pos_changed	= !post_copy[i].pos.equals(prev_copy[i].pos, 0.0001f);
-					const bool		  rot_changed	= math::abs(post_copy[i].rot.dot(prev_copy[i].rot)) < 0.99999f;
-					const bool		  scale_changed = !post_copy[i].scale.equals(prev_copy[i].scale, 0.0001f);
-
-					if (pos_changed)
-						seq.capture_base_transform_value(entity, sequence_track_kind_e::transform_pos, {prev_copy[i].pos.x, prev_copy[i].pos.y, prev_copy[i].pos.z, 0.0f});
-
-					if (rot_changed)
-						seq.capture_base_transform_value(entity, sequence_track_kind_e::transform_rot, {prev_copy[i].rot.x, prev_copy[i].rot.y, prev_copy[i].rot.z, prev_copy[i].rot.w});
-
-					if (scale_changed)
-						seq.capture_base_transform_value(entity, sequence_track_kind_e::transform_scale, {prev_copy[i].scale.x, prev_copy[i].scale.y, prev_copy[i].scale.z, 0.0f});
-
-					if (pos_changed || rot_changed || scale_changed)
-						seq.key_entity_transform(entity, pos_changed, rot_changed, scale_changed);
-				}
-			}
 		}
 
 		clear_entity_info_edit();
@@ -691,18 +650,6 @@ namespace sfg
 							editor_blockout_mesh_builder_t::ensure_default_poly_points(brush);
 					}
 				}
-			}
-		}
-
-		if (component_type == type_id_t<component_sequence_player_t>::value)
-		{
-			if (editor_world_t* ew = editor_world_controller_t::get().get_editor_world(_edit_world))
-				ew->get_world().get_sequence_controller().invalidate_bindings();
-
-			if (editor_panel_world_t* world_panel = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD)))
-			{
-				if (world_panel->get_sequencer().get_edit_world() == _edit_world)
-					world_panel->get_sequencer().on_player_component_changed();
 			}
 		}
 	}

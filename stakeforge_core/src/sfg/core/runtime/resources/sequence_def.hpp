@@ -34,6 +34,9 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	enum class resource_type_e : u8;
+	struct reflected_field_t;
+
 	/// <summary>Maximum byte capacity (including null terminator) of a sequence actor slot name.</summary>
 	inline constexpr u32 SEQUENCE_SLOT_NAME_CAPACITY = 64;
 
@@ -138,6 +141,33 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(sequence_trigger_action_e);
 
+	/// <summary>Animation clip timing in seconds, decoded from a key at binding time.</summary>
+	struct SFG_API sequence_animation_clip_t
+	{
+		resource_handle_t resource	= NULL_RESOURCE_HANDLE;
+		f32				  duration	= 0.0f;
+		f32				  speed		= 1.0f;
+		f32				  trim		= 0.0f;
+		f32				  blend_in	= 0.0f;
+		f32				  blend_out = 0.0f;
+		bool			  loop		= false;
+		bool			  in_place	= false;
+
+		f32 get_duration(f32 length) const;
+	};
+
+	/// <summary>Timed audio clip with the source defaults applied.</summary>
+	struct SFG_API sequence_audio_clip_t
+	{
+		resource_handle_t resource = NULL_RESOURCE_HANDLE;
+		f32				  duration = 0.0f;
+		f32				  volume   = 1.0f;
+		f32				  pitch	   = 1.0f;
+
+		f32 get_natural_duration() const;
+		f32 get_duration(f32 natural) const;
+	};
+
 	/// <summary>
 	/// Single authored and runtime keyframe shared across all sequence track types.
 	/// Floating-point/vector/color/quaternion values use <see cref="float_value"/>; integral, boolean, and <see cref="resource_handle_t"/> values use <see cref="raw_value"/>.
@@ -155,6 +185,21 @@ namespace sfg
 
 		sequence_ease_e ease  = sequence_ease_e::linear;
 		u8				flags = 0;
+
+		/// <summary>Encodes animation clip timing, blending and playback options.</summary>
+		SFG_API void set_animation_clip(const sequence_animation_clip_t& clip);
+
+		/// <summary>Encodes a timed sound with source overrides.</summary>
+		SFG_API void set_audio_clip(const sequence_audio_clip_t& clip);
+
+		/// <summary>Encodes the action and its action-specific argument.</summary>
+		SFG_API void set_particle_trigger(sequence_trigger_action_e action, u32 burst_count = 0, bool immediate = false);
+
+		/// <summary>Encodes a target slot, world offset and blend weight.</summary>
+		SFG_API void set_look_at(u16 slot, const vec3f_t& offset, f32 weight);
+
+		SFG_API sequence_animation_clip_t get_animation_clip() const;
+		SFG_API sequence_audio_clip_t	  get_audio_clip(resource_handle_t source, f32 volume, f32 pitch) const;
 
 		bool operator==(const sequence_key_t&) const = default;
 	};
@@ -193,6 +238,9 @@ namespace sfg
 		sequence_value_type_e value_type	   = sequence_value_type_e::vec3f;
 		bool				  muted			   = false;
 		bool				  use_spline	   = false;
+
+		/// <summary>Returns the resource type referenced by this track, or invalid for non-resource keys.</summary>
+		SFG_API resource_type_e get_resource_type() const;
 
 		bool operator==(const sequence_track_def_t&) const = default;
 	};
@@ -282,10 +330,25 @@ namespace sfg
 		/// <summary>Editor timeline display and snapping framerate in frames per second.</summary>
 		f32 fps = 30.0f;
 
+		/// <summary>Removes the slot and its tracks and remaps camera and look-at references.</summary>
+		void remove_slot(u16 slot);
+
 		bool operator==(const sequence_def_t&) const = default;
 	};
 
 	SFG_DEFINE_TYPE_ID(sequence_def_t);
+
+	/// <summary>[Engine Internal] Maps a reflected leaf to its key representation.</summary>
+	SFG_API sequence_value_type_e sequence_field_type(const reflected_field_t& field);
+
+	/// <summary>[Engine Internal] Checks the entire field path, leaf type, resource subtype and storage size at binding time.</summary>
+	SFG_API bool sequence_resolve_field(sid_t component_type_id, const sid_t* field_path, u8 field_path_depth, sequence_value_type_e expected, sid_t subtype, size_t& out_offset);
+
+	/// <summary>[Engine Internal] Writes a sampled value to a previously resolved field.</summary>
+	SFG_API void sequence_write_value(u8* dst, sequence_value_type_e value_type, const vec4f_t& float_value, u64 raw_value);
+
+	/// <summary>[Engine Internal] Captures the value of a previously resolved field.</summary>
+	SFG_API void sequence_read_value(const u8* src, sequence_value_type_e value_type, vec4f_t& out_float, u64& out_raw);
 
 	/// <summary>
 	/// Evaluates the easing preset <paramref name="ease"/> for normalized segment progress <paramref name="t"/> in <c>[0, 1]</c>.

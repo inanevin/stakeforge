@@ -22,7 +22,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/outliner/editor_widget_outliner.hpp"
 #include "editor/editor_surface_controller.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
-#include "editor/ui/panels/editor_panel_world.hpp"
 #include "editor/world/editor_world_edit_context.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
@@ -140,28 +139,8 @@ namespace sfg
 
 	void editor_widget_outliner_t::toggle_entity_disabled(entity_id_t entity)
 	{
-		editor_world_t*				editor_world = editor_world_controller_t::get().get_editor_world(_edit_world);
-		const bool					was_enabled	 = editor_world->get_world().is_entity_enabled(entity);
-		editor_panel_world_t* const world_panel	 = static_cast<editor_panel_world_t*>(editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_WORLD));
-
-		if (world_panel != nullptr && world_panel->is_sequencer_open())
-		{
-			editor_widget_sequencer_t& seq = world_panel->get_sequencer();
-
-			if (seq.has_active_sequence() && seq.is_auto_key_enabled() && seq.get_edit_world() == _edit_world)
-				seq.capture_base_enabled_value(entity, was_enabled);
-		}
-
+		editor_world_t* editor_world = editor_world_controller_t::get().get_editor_world(_edit_world);
 		editor_world->get_input_controller().toggle_entity_enabled(entity, true);
-
-		if (world_panel != nullptr && world_panel->is_sequencer_open())
-		{
-			editor_widget_sequencer_t& seq = world_panel->get_sequencer();
-
-			if (seq.has_active_sequence() && seq.is_auto_key_enabled() && seq.get_edit_world() == _edit_world)
-				seq.key_entity_enabled(entity);
-		}
-
 		refresh_entities();
 	}
 

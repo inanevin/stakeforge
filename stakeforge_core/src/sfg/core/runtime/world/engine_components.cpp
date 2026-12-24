@@ -35,6 +35,45 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	entity_guid_t component_sequence_player_t::get_binding(sid_t slot) const
+	{
+		for (const sequence_slot_binding_t& binding : bindings)
+		{
+			if (binding.slot_id == slot)
+				return binding.target_entity;
+		}
+
+		return NULL_ENTITY_GUID;
+	}
+
+	bool component_sequence_player_t::bind(sid_t slot, entity_guid_t target)
+	{
+		for (sequence_slot_binding_t& binding : bindings)
+		{
+			if (binding.slot_id != slot)
+				continue;
+
+			if (target == NULL_ENTITY_GUID)
+			{
+				binding = bindings.back();
+				bindings.pop_back();
+			}
+			else
+				binding.target_entity = target;
+
+			return true;
+		}
+
+		if (target == NULL_ENTITY_GUID)
+			return true;
+
+		if (bindings.size() == SFG_SEQUENCE_PLAYER_MAX_BINDINGS)
+			return false;
+
+		bindings.push_back({.slot_id = slot, .target_entity = target});
+		return true;
+	}
+
 	engine_component_reflection_t g_reflect_engine_component = {};
 
 	namespace
