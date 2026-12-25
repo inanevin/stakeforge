@@ -150,10 +150,8 @@ namespace sfg
 
 		_directory_path = directory_path;
 		file_system_t::fix_path(_directory_path);
-		file_system_t::fix_path_end_slash(_directory_path);
 		_engine_cache = engine_cache;
 		file_system_t::fix_path(_engine_cache);
-		file_system_t::fix_path_end_slash(_engine_cache);
 		_file_pack_path.clear();
 		_resource_map.clear();
 		_mode = mode_e::directory;

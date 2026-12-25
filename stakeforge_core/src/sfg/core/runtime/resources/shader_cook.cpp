@@ -64,11 +64,12 @@ namespace sfg
 		{
 			string_t directory = file_system_t::get_directory_of_file(full_path);
 			file_system_t::fix_path(directory);
-			file_system_t::fix_path_end_slash(directory);
+
 			if (!directory.empty())
 				out.push_back(directory);
 
 			out.reserve(out.size() + cfg.include_dirs.size());
+
 			for (const string_t& include_dir : cfg.include_dirs)
 				append_include_dir(include_dir, out);
 		}

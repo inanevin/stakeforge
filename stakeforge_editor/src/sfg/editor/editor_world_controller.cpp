@@ -556,11 +556,10 @@ namespace sfg
 				return false;
 			}
 
-			string_t project_cache = editor_project_t::get()._runtime.cache_path;
+			const string_t& project_cache = editor_project_t::get()._runtime.cache_path;
 
 			if (!project_cache.empty())
 			{
-				file_system_t::fix_path_end_slash(project_cache);
 				vector_t<editor_asset_dependency_t> dependencies = {};
 
 				if (!editor_asset_dependencies_t::fetch_dependencies("world"_hs, embedded_source, dependencies, project_cache.c_str()))

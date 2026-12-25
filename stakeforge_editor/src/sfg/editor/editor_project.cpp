@@ -191,12 +191,8 @@ namespace sfg
 					SFG_WARN("could not create starter AGENTS.md at {0}", project_agents_path);
 			}
 
-			string_t abs_sdk_path	= file_system_t::get_absolute_path(sdk_path.c_str());
-			string_t abs_build_path = build_path;
-			string_t abs_cmake_path = file_system_t::get_absolute_path(cmake_path.c_str());
-
-			file_system_t::fix_path_end_slash(abs_sdk_path);
-			file_system_t::fix_path_end_slash(abs_build_path);
+			const string_t abs_sdk_path	  = file_system_t::get_absolute_path(sdk_path.c_str());
+			const string_t abs_cmake_path = file_system_t::get_absolute_path(cmake_path.c_str());
 
 			const string_t abs_mcp_exe = abs_sdk_path + "tools/mcp/stakeforge_mcp.exe";
 			sync_mcp_config(project_dir, abs_mcp_exe);
@@ -217,9 +213,9 @@ namespace sfg
 			sdk_paths_content += "engine_include_and_sources = " + abs_sdk_path + "include/sfg/\n";
 			sdk_paths_content += "cmake_exe = " + abs_cmake_path + "\n";
 			sdk_paths_content += "mcp_exe = " + abs_mcp_exe + "\n";
-			sdk_paths_content += "plugin_build_dir = " + abs_build_path + "\n";
-			sdk_paths_content += "plugin_build_log = " + abs_build_path + "build.log\n";
-			sdk_paths_content += "plugin_generation_log = " + abs_build_path + "generation.log\n";
+			sdk_paths_content += "plugin_build_dir = " + build_path + "\n";
+			sdk_paths_content += "plugin_build_log = " + build_path + "build.log\n";
+			sdk_paths_content += "plugin_generation_log = " + build_path + "generation.log\n";
 
 			const string_t agent_dir		  = intermediate_path + "Agent/";
 			const string_t agent_sig_path	  = agent_dir + "sync_signature.txt";

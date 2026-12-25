@@ -94,10 +94,7 @@ namespace sfg
 
 		for (u8 i = 0; i < static_cast<u8>(editor_file_watch_root_e::count); ++i)
 		{
-			string_t& root_path = _root_paths[i];
-			file_system_t::fix_path_end_slash(root_path);
-
-			string_t normalized_root_path = root_path;
+			string_t normalized_root_path = _root_paths[i];
 			string_util::to_lower(normalized_root_path);
 			_root_path_hash_seeds[i] = hashing_t::hash_u64(normalized_root_path.c_str(), normalized_root_path.size());
 		}

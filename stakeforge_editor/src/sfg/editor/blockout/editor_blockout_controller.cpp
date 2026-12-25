@@ -502,8 +502,7 @@ namespace sfg
 
 		// cook synchronously once with the real asset fingerprint before binding in the world,
 		// avoiding any Windows file-sharing race between background cook replacement and main-thread resource loading
-		string_t project_cache = editor_project_t::get()._runtime.cache_path;
-		file_system_t::fix_path_end_slash(project_cache);
+		const string_t& project_cache = editor_project_t::get()._runtime.cache_path;
 
 		const auto cook_baked_asset = [&](sid_t guid) -> bool {
 			const editor_asset_t*			 asset		= asset_manager.find_asset(guid);

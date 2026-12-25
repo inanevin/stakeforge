@@ -140,7 +140,6 @@ namespace sfg
 				return 0;
 
 			string_t normalized = file_system_t::get_absolute_path(assets_path.c_str());
-			file_system_t::fix_path_end_slash(normalized);
 			string_util::to_lower(normalized);
 			return hashing_t::hash_u64(normalized.c_str(), normalized.size());
 		}

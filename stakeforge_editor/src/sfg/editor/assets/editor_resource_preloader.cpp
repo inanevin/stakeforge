@@ -62,7 +62,6 @@ namespace sfg
 			string_t p = dir;
 
 			file_system_t::fix_path(p);
-			file_system_t::fix_path_end_slash(p);
 			p += std::to_string(sid);
 			p += ".sfg_bin";
 			return p;
