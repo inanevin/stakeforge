@@ -379,11 +379,30 @@ namespace sfg
 			return false;
 		}
 
+		u32 required_joint_count = 0;
+
+		for (const primitive_skinned_def_t& primitive : def.skinned_primitives)
+		{
+			for (const auto& vertex : primitive.vertices)
+			{
+				const auto& joints	= vertex.bone_indices;
+				const u32	highest = std::max(std::max(joints.x, joints.y), std::max(joints.z, joints.w));
+
+				if (highest >= MAX_SKELETON_BONES)
+				{
+					SFG_ERR("mesh joint index {0} exceeds skeleton capacity", highest);
+					return false;
+				}
+
+				required_joint_count = std::max(required_joint_count, highest + 1);
+			}
+		}
+
 		ostream_t  temporary   = {};
 		ostream_t& mesh_stream = compress ? temporary : stream;
 		mesh_stream.shrink(0);
 		const u8 is_skinned = def.static_primitives.empty() ? 1 : 0;
-		mesh_stream << def.local_bounds << is_skinned;
+		mesh_stream << def.local_bounds << is_skinned << required_joint_count;
 
 		if (is_skinned)
 		{

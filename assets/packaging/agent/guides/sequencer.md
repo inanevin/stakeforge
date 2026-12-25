@@ -33,7 +33,7 @@ Sequences split **reusable choreography** from **scene entity references**:
 | `transform_rot` | `quat` (`float_value.xyzw`) | Local entity rotation (shortest-path slerp). MCP accepts `euler_deg: [pitch, yaw, roll]` (degrees, Z-Y-X) or `[x, y, z, w]`. |
 | `transform_scale` | `vec3f` (`float_value.xyz`) | Local entity scale. |
 | `look_at` | `raw_value = target_slot_index`, `float_value = (off_x, off_y, off_z, weight)` | Overrides actor orientation in world space to aim `-Z` at another slot's world position + offset, blended by `weight` (`0..1`). Evaluated **after** transform tracks update world transforms. Use `SEQUENCE_CAMERA_CUT_NONE_SLOT` (`65535`) to release. |
-| `animation_clip` | `raw_value = animation_guid`, `float_value = (duration, speed, blend_in, blend_out)`, `param_ms = start_trim_ms`, `flags = LOOP \| IN_PLACE` | Drives a skinned entity's pose directly via `animation_processor_t::apply_sequence_pose()`. Supports cross-fading overlapping clips, speed scaling, start trim, looping (`SEQUENCE_ANIM_CLIP_FLAG_LOOP`), and in-place root pinning (`SEQUENCE_ANIM_CLIP_FLAG_IN_PLACE`). `duration <= 0` uses natural clip length. |
+| `animation_clip` | `sequence_key_t::set_animation_clip(sequence_animation_clip_t)` | Bind the slot to the skeleton owner. Overlapping clips cross-fade, and partial weights blend against the library, player or bind pose. Set `speed`, `trim`, `loop` and `in_place` on the clip. A nonpositive duration uses the natural length. |
 | `reflected_property` | `component_type_id`, `field_path[4]`, `field_path_depth`, `value_type`, `resource_sub_type_id` | Animates any reflected engine or game-plugin component field (up to 4 nested structs deep): `f32`, `vec2f`, `vec3f`, `vec4f`, `color`, `quat`, `boolean`, `i8..i64`, `u8..u64`, and `resource_handle`. |
 | `entity_enabled` | `raw_value = 0 \| 1` (step) | Enables or disables the target entity (and its hierarchy) during playback. |
 | `audio_trigger` | `raw_value = audio_guid` (optional override), `float_value = (duration, volume, pitch, 0)` | Duration-driven clip span on an entity with `component_audio_source_t`. If `duration > natural_length`, loops seamlessly until clip end; if `duration <= natural_length`, plays one-shot and cuts off cleanly on clip exit. `duration <= 0` uses natural audio length. |
@@ -108,7 +108,7 @@ void game_world_t::on_sequence_event(sfg::world_t& world, sfg::entity_id_t playe
 3. **No reverse playback**: `speed` is clamped to `>= 0.0f`.
 4. **`seek()` / `evaluate_at_time()` do not fire triggers/events**: Only `tick()` (and `skip_to_end(..., true)` for events) dispatches events/particle triggers.
 5. **Audio component requirement**: `audio_trigger` tracks require a `component_audio_source_t` on the bound entity and update its `audio`/`volume`/`pitch`/`looping` fields in place when playing.
-6. **Skeletal clip cleanup**: Stopping or finishing a sequence automatically clears any `animation_clip` pose override via `animation_processor_t::clear_sequence_pose()`.
+6. Stopping or finishing a sequence releases its own animation overrides through `animation_processor_t::clear_pose_override()`.
 
 ---
 

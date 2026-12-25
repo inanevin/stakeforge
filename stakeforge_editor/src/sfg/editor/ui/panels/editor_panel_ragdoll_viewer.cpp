@@ -36,6 +36,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
+#include "editor/world/editor_world_util.hpp"
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/frame_vector.hpp>
@@ -52,7 +53,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/physics/physics_world.hpp>
 #include <sfg/core/runtime/resources/common_resources.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
-#include <sfg/core/runtime/resources/mesh_def.hpp>
 #include <sfg/core/runtime/resources/physical_material.hpp>
 #include <sfg/core/runtime/world/world_debug_draw.hpp>
 #include <sfg/core/runtime/world/world_init_config.hpp>
@@ -406,9 +406,9 @@ namespace sfg
 
 		if (_display_entity != NULL_ENTITY_ID)
 		{
-			const component_skinned_mesh_renderer_t& renderer = world.get_component_table<component_skinned_mesh_renderer_t>().get_as_const<component_skinned_mesh_renderer_t>(_display_entity);
+			const component_skeleton_t& rig = world.get_component_table<component_skeleton_t>().get_as_const<component_skeleton_t>(_display_entity);
 
-			if (renderer.skeleton != _ragdoll.target_skeleton || _skeleton.joints.empty())
+			if (rig.skeleton != _ragdoll.target_skeleton || _skeleton.joints.empty())
 			{
 				world.destroy_entity(_display_entity);
 				_display_entity = NULL_ENTITY_ID;
@@ -421,27 +421,7 @@ namespace sfg
 		if (_display_entity == NULL_ENTITY_ID)
 			_display_entity = world.create_entity("ragdoll_preview");
 
-		component_skinned_mesh_renderer_t& renderer = world.get_component_table<component_skinned_mesh_renderer_t>().add_or_get_as<component_skinned_mesh_renderer_t>(_display_entity);
-		renderer.skeleton							= _ragdoll.target_skeleton;
-		renderer.mesh								= _skeleton.preview_mesh;
-		renderer.materials.resize(0);
-
-		if (_show_mesh)
-		{
-			mesh_def_t mesh = {};
-
-			if (editor_asset_manager_t::get().load_mesh_def(_skeleton.preview_mesh, mesh) && !mesh.preview_materials.empty())
-			{
-				for (resource_handle_t material : mesh.preview_materials)
-					renderer.materials.push_back(material);
-			}
-			else
-			{
-				for (u32 index = 0; index < decltype(renderer.materials)::capacity; ++index)
-					renderer.materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
-			}
-		}
-
+		editor_world_util_t::set_skeleton_preview(world, _display_entity, _ragdoll.target_skeleton, _show_mesh ? _skeleton.preview_mesh : NULL_RESOURCE_HANDLE);
 		world.scan_for_resources(_display_entity, true);
 	}
 

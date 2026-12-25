@@ -324,7 +324,7 @@ namespace sfg
 		{
 			component_skinned_mesh_renderer_t& skinned_renderer = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value).add_or_get_as<component_skinned_mesh_renderer_t>(thumbnail_world.display_entity);
 			skinned_renderer.mesh								= asset_guid;
-			skinned_renderer.skeleton							= editor_asset_manager_t::get().resolve_mesh_preview_skeleton(asset_guid);
+			world.get_component_table<component_skeleton_t>().add_or_get_as<component_skeleton_t>(thumbnail_world.display_entity).skeleton = editor_asset_manager_t::get().resolve_mesh_preview_skeleton(asset_guid);
 
 			for (const resource_handle_t material : materials)
 				skinned_renderer.materials.push_back(material);

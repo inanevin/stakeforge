@@ -410,15 +410,15 @@ namespace sfg
 
 		const f32 scaled_dt = dt * _time_scale;
 
-		_animation_processor.tick(scaled_dt);
+		const animation_view_t* view = _main_camera_entity != NULL_ENTITY_ID ? &_animation_view : nullptr;
+		_animation_processor.tick(scaled_dt, view);
 		_sequence_controller.tick(scaled_dt);
-		_animation_processor.calculate_skinning_matrices(scaled_dt);
+		_animation_processor.evaluate_poses();
 
 		if (_is_playing)
 			game_plugin_runtime_t::get().tick_post_animation(*this, scaled_dt);
 
-		_animation_processor.apply_bone_overrides();
-		_animation_processor.sync_slot_attachments();
+		_animation_processor.finalize_poses();
 	}
 
 	void world_t::on_animation_callback(entity_id_t entity, sid_t event)
@@ -592,6 +592,8 @@ namespace sfg
 
 		if (!resolved)
 			return false;
+
+		_animation_view = {.position = out_view.pos, .forward = out_view.rot.get_forward().normalized()};
 
 		if (previous_camera != _main_camera_entity)
 			_camera_cut = !out_view.blending;
@@ -884,6 +886,7 @@ namespace sfg
 		component_hierarchy_t& parent_hierarchy = _engine_components.hierarchy_table->get_as<component_hierarchy_t>(parent);
 		component_hierarchy_t& child_hierarchy	= _engine_components.hierarchy_table->get_as<component_hierarchy_t>(id);
 
+		_animation_processor.invalidate_skeleton_bindings(id);
 		child_hierarchy.parent		 = parent;
 		child_hierarchy.prev_sibling = NULL_ENTITY_ID;
 		child_hierarchy.next_sibling = NULL_ENTITY_ID;
@@ -936,6 +939,8 @@ namespace sfg
 
 		if (parent != NULL_ENTITY_ID)
 		{
+			_animation_processor.invalidate_skeleton_bindings(id);
+
 			if (keep_world_transform)
 			{
 				vec3f_t	 abs_pos	= vec3f_t::zero;

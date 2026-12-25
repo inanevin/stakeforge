@@ -201,7 +201,7 @@ namespace sfg
 			span_t<quat_t>			 rotations		  = {};
 			span_t<entity_id_t>		 slots			  = {};
 			entity_id_t				 owner			  = NULL_ENTITY_ID;
-			entity_id_t				 pending_renderer = NULL_ENTITY_ID;
+			entity_id_t				 pending_skeleton = NULL_ENTITY_ID;
 		};
 
 		struct evaluation_t
@@ -227,7 +227,7 @@ namespace sfg
 		void					 capture_enabled(component_system_sequence_player_t& runtime, entity_id_t entity);
 		bool					 unlink_snapshot(captured_value_t& value);
 		void					 restore_snapshot(component_system_sequence_player_t& runtime);
-		void					 release_tracks(component_system_sequence_player_t& runtime);
+		void					 release_tracks(component_system_sequence_player_t& runtime, bool immediate = false);
 		bool					 evaluate(component_system_sequence_player_t& runtime, const bindings_t& bindings, const sequence_runtime_t& sequence, const evaluation_t& sample);
 		bool					 evaluate_constraints(const bindings_t& bindings, const sequence_runtime_t& sequence, f32 time);
 		void					 evaluate_media(bindings_t& bindings, const sequence_runtime_t& sequence, const evaluation_t& sample);

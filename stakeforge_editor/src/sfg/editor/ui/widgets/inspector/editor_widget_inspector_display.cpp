@@ -314,7 +314,7 @@ namespace sfg
 								   .block_edits				 = prefab_blocked,
 							   });
 
-		if (component_type == type_id_t<component_skinned_mesh_renderer_t>::value)
+		if (component_type == type_id_t<component_skeleton_t>::value)
 			refresh_skeleton_dependent_components();
 	}
 
@@ -374,7 +374,7 @@ namespace sfg
 
 		editor_widget_inspector_t&	 panel = *data.panel;
 		world_t&					 world = editor_world_controller_t::get().get_editor_world(panel._edit_world)->get_world();
-		const ecs_component_table_t& table = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value);
+		const ecs_component_table_t& table = world.get_component_table(type_id_t<component_skeleton_t>::value);
 
 		panel._mask_dropdown_names.resize(0);
 		panel._mask_dropdown_items.resize(0);
@@ -382,10 +382,10 @@ namespace sfg
 
 		for (size_t entity_index = 0; entity_index < panel._display_entities.size(); ++entity_index)
 		{
-			const component_skinned_mesh_renderer_t* renderer = table.find_as_const<component_skinned_mesh_renderer_t>(panel._display_entities[entity_index]);
-			skeleton_def_t							 skeleton = {};
+			const component_skeleton_t* rig		 = table.find_as_const<component_skeleton_t>(panel._display_entities[entity_index]);
+			skeleton_def_t				skeleton = {};
 
-			if (renderer == nullptr || !editor_asset_manager_t::get().load_skeleton_def(renderer->skeleton, skeleton))
+			if (rig == nullptr || !editor_asset_manager_t::get().load_skeleton_def(rig->skeleton, skeleton))
 			{
 				panel._mask_dropdown_names.resize(0);
 				break;
@@ -609,7 +609,7 @@ namespace sfg
 
 		clear_component_edit();
 
-		if (component_type == type_id_t<component_skinned_mesh_renderer_t>::value)
+		if (component_type == type_id_t<component_skeleton_t>::value)
 			refresh_skeleton_dependent_components();
 	}
 

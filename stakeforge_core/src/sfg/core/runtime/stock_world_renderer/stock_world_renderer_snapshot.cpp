@@ -84,12 +84,6 @@ namespace sfg
 				}
 			}
 
-			for (const stock_world_renderer_skin_t& skin : snapshot.skins)
-			{
-				if (!skin.mesh_handle.is_null())
-					(resources.*mesh_op)(skin.mesh_handle);
-			}
-
 			for (const stock_world_renderer_mesh_draw_t& draw : snapshot.mesh_draws)
 				(resources.*mesh_op)(draw.mesh_handle);
 
@@ -275,6 +269,7 @@ namespace sfg
 			entity.scale								  = transform.abs_scale;
 			entity.entity_id							  = id;
 
+			entity.skinning_index = UINT32_MAX;
 			return emplaced_id;
 		}
 	}
@@ -809,6 +804,8 @@ namespace sfg
 		}
 
 		{
+			const auto& poses = world.get_component_table<component_system_skeleton_t>();
+
 			const ecs_component_table_ref_t table_refs[] = {
 				transform_table.ref(),
 				alive_table.ref(),
@@ -822,7 +819,9 @@ namespace sfg
 				const component_skinned_mesh_renderer_t&		skinned_mesh_renderer		 = row.get<component_skinned_mesh_renderer_t>(2);
 				const component_system_skinned_mesh_renderer_t& system_skinned_mesh_renderer = row.get<component_system_skinned_mesh_renderer_t>(3);
 
-				if (skinned_mesh_renderer.mesh == NULL_RESOURCE_HANDLE || skinned_mesh_renderer.skeleton == NULL_RESOURCE_HANDLE)
+				const entity_id_t owner = system_skinned_mesh_renderer.skeleton_entity;
+
+				if (skinned_mesh_renderer.mesh == NULL_RESOURCE_HANDLE || owner == NULL_ENTITY_ID || disabled_table.has(owner))
 					continue;
 
 				const resource_entry_t* entry = rm.find_entry(skinned_mesh_renderer.mesh);
@@ -836,9 +835,14 @@ namespace sfg
 				if (mesh_internals->mesh_handle.is_null() || mesh_internals->is_skinned == 0)
 					continue;
 
-				const span_t<const mat4x3_t> bones = world.get_animation_processor().get_skinning_matrices(system_skinned_mesh_renderer.bone_alloc);
+				const auto* pose = poses.find_as_const<component_system_skeleton_t>(owner);
 
-				if (snapshot.skins.full() || bones.size > snapshot.bones.capacity() - snapshot.bones.size())
+				if (pose == nullptr || mesh_runtime->required_joint_count > pose->joint_count)
+					continue;
+
+				const u32 owner_index = push_entity(entity_to_index, snapshot, owner, transform_table, world);
+
+				if (owner_index == UINT32_MAX)
 					continue;
 
 				const mesh_primitive_runtime_t* primitives	= rm_aux.get<mesh_primitive_runtime_t>(mesh_runtime->primitives);
@@ -847,7 +851,7 @@ namespace sfg
 				const u8 renderable_flags = (system_aabb.is_world_space ? static_cast<u8>(stock_world_renderer_renderable_flags_e::world_space_aabb) : static_cast<u8>(stock_world_renderer_renderable_flags_e::none)) |
 											(view_model_table.has(row.id) ? static_cast<u8>(stock_world_renderer_renderable_flags_e::view_model) : static_cast<u8>(stock_world_renderer_renderable_flags_e::none));
 
-				u32 skinning_index = UINT32_MAX;
+				u32& skinning_index = snapshot.entities[owner_index].skinning_index;
 
 				for (u32 i = 0; i < mesh_runtime->primitive_count; ++i)
 				{
@@ -872,12 +876,15 @@ namespace sfg
 
 					if (skinning_index == UINT32_MAX)
 					{
-						skinning_index = static_cast<u32>(snapshot.bones.size());
+						if (snapshot.skins.full() || pose->joint_count > snapshot.bones.capacity() - snapshot.bones.size())
+							break;
+
+						const auto bones = world.get_animation_processor().get_skinning_matrices(pose->skinning_matrices);
+						skinning_index	 = static_cast<u32>(snapshot.bones.size());
 
 						snapshot.skins.push_back({
-							.mesh_handle  = mesh_internals->mesh_handle,
-							.skeleton	  = skinned_mesh_renderer.skeleton,
-							.entity_index = entity_index,
+							.skeleton	  = pose->skeleton,
+							.entity_index = owner_index,
 							.bone_offset  = skinning_index,
 							.bone_count	  = static_cast<u32>(bones.size),
 						});

@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/runtime/resources/skeleton.hpp"
 #include "core/runtime/resources/skeleton_def.hpp"
+#include "core/runtime/animation/common_animation.hpp"
 #include "core/common/hashing.hpp"
 #include "core/data/ostream.hpp"
 #include "core/io/log.hpp"
@@ -33,7 +34,7 @@ namespace sfg
 {
 	bool skeleton_cooker_t::cook_from_def(const skeleton_def_t& def, resource_header_t& out_header, ostream_t& stream)
 	{
-		if (!def.is_evaluation_order_valid())
+		if (def.joints.empty() || def.joints.size() > MAX_SKELETON_BONES || !def.is_evaluation_order_valid())
 		{
 			SFG_ERR("skeleton evaluation order is invalid");
 			return false;
@@ -60,6 +61,14 @@ namespace sfg
 		};
 
 		stream.write_raw(skeleton_stream.get_raw(), skeleton_stream.get_size());
+
+		for (const skeleton_joint_def_t& joint : def.joints)
+		{
+			decomposed_bone_t bone = {};
+			joint.local.decompose(bone.position, bone.rotation, bone.scale);
+			stream.write_raw(reinterpret_cast<const u8*>(&bone), sizeof(bone));
+		}
+
 		return true;
 	}
 }

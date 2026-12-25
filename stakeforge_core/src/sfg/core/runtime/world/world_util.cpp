@@ -383,6 +383,8 @@ namespace sfg
 			row.get_mutable<component_system_aabb_t>(1).bounds = mesh->local_bounds;
 		}
 
+		const auto& bindings = world.get_component_table<component_system_skinned_mesh_renderer_t>();
+
 		const ecs_component_table_ref_t skinned_mesh_refs[] = {
 			alive_table.ref(),
 			aabb_table.ref(),
@@ -396,7 +398,8 @@ namespace sfg
 
 		for (ecs_query_row_t& row : ecs_t::inner_join({.data = skinned_mesh_refs, .size = std::size(skinned_mesh_refs)}))
 		{
-			const component_system_ragdoll_t* ragdoll = ragdoll_table.find_as_const<component_system_ragdoll_t>(row.id);
+			const auto* binding = bindings.find_as_const<component_system_skinned_mesh_renderer_t>(row.id);
+			const auto* ragdoll = binding == nullptr || binding->skeleton_entity == NULL_ENTITY_ID ? nullptr : ragdoll_table.find_as_const<component_system_ragdoll_t>(binding->skeleton_entity);
 
 			if (ragdoll != nullptr)
 			{
@@ -410,7 +413,7 @@ namespace sfg
 			if (mesh == nullptr)
 				continue;
 
-			row.get_mutable<component_system_aabb_t>(1).bounds = mesh->local_bounds;
+			row.get_mutable<component_system_aabb_t>(1) = {.bounds = mesh->local_bounds};
 		}
 	}
 }

@@ -54,5 +54,8 @@ namespace sfg
 
 		/// <summary>Transforms positions, normals, and tangents of a static mesh primitive in place by <paramref name="matrix"/>.</summary>
 		static void transform(primitive_static_def_t& primitive, const mat4x3_t& matrix);
+
+		/// <summary>Transforms skinned geometry into the shared skeleton's bind space.</summary>
+		static void transform(primitive_skinned_def_t& primitive, const mat4x3_t& matrix);
 	};
 }

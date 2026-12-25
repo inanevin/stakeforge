@@ -254,14 +254,23 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_particle_emitter_t);
 
-	/// <summary>Renders a skeletal skinned mesh bound to a <see cref="skeleton"/> resource and per-submesh material overrides.</summary>
+	/// <summary>Owns a skeleton instance shared by skinned meshes on this entity and its descendants.</summary>
+	struct component_skeleton_t
+	{
+		static inline constexpr const char* DEBUG_NAME = "component_skeleton";
+
+		resource_handle_t skeleton = NULL_RESOURCE_HANDLE;
+	};
+
+	SFG_DEFINE_TYPE_ID(component_skeleton_t);
+
+	/// <summary>Renders a skinned mesh using the nearest skeleton on this entity or its ancestors.</summary>
 	struct component_skinned_mesh_renderer_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_skinned_mesh_renderer";
 
 		inplace_vector_t<resource_handle_t, SFG_MESH_RENDERER_MAX_MATERIALS> materials	  = {};
 		resource_handle_t													 mesh		  = NULL_RESOURCE_HANDLE;
-		resource_handle_t													 skeleton	  = NULL_RESOURCE_HANDLE;
 		bool																 cast_shadows = true;
 	};
 
@@ -275,7 +284,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_view_model_t);
 
-	/// <summary>Attaches a physics ragdoll definition asset and collision layer to a skinned entity.</summary>
+	/// <summary>Attaches a physics ragdoll definition and collision layer to a skeleton owner.</summary>
 	struct component_ragdoll_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_ragdoll";
@@ -346,7 +355,7 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(bone_override_entry_t);
 
-	/// <summary>Applies per-joint absolute transform overrides in model or world space on top of a skinned mesh entity's animated or bind pose.</summary>
+	/// <summary>Applies per-joint absolute transform overrides in model or world space on top of the skeleton owner's animated or bind pose.</summary>
 	struct component_bone_overrides_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_bone_overrides";

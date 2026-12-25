@@ -7,7 +7,8 @@
 Managed per-world by `world.get_animation_processor()` (`sfg::animation_processor_t` in `<sfg/core/runtime/animation/animation_processor.hpp>`). Ticks inside `world_t::tick_animation_logic(scaled_dt)` (after physics, before camera refresh & `tick_post`).
 
 ### Core Components (`<sfg/core/runtime/world/engine_components.hpp>`)
-- **`component_skinned_mesh_renderer_t`**: `mesh`, `skeleton`, `materials[<=128]`, `cast_shadows`.
+- Put `component_skeleton_t` on the character and set its `skeleton` resource. Put the player or library, bone overrides and ragdoll on this same entity. It can animate without a mesh.
+- `component_skinned_mesh_renderer_t` stores `mesh`, `materials` and `cast_shadows`. Each renderer uses the nearest skeleton on itself or an ancestor. Body and armor children share one pose and palette. A nested skeleton starts an independent rig.
 - **`component_animation_player_t`**: Simple single-clip playback (`animation`, `mask`, `scrub_ratio`, `speed_multiplier`, `is_looping`, `is_scrub`, `in_place`).
 - **`component_animation_library_t`**: Layered state machine + blend spaces (`animation_library`, distance throttling, frustum culling, `in_place`).
   - Hard limits (`common_animation.hpp`): max **6 layers** (`MAX_ANIMATION_LIBRARY_LAYERS`), max **8 clips per state** (`MAX_ANIMATION_LIBRARY_STATE_CLIPS`), max **8 notify events per clip** (`MAX_CLIP_EVENTS`).
@@ -46,15 +47,15 @@ if (sys != nullptr && !sys->lib_alloc.is_null())
 - Attach/detach any entity at runtime:
   - `world.get_animation_processor().attach_entity_to_slot(animated_entity, "hand_r"_hs, weapon_entity)`
   - `world.get_animation_processor().detach_entity_from_slot(weapon_entity)`
-- `sync_slot_attachments()` updates attached entities every tick using the ragdoll pose (if ragdolled) or animated bone pose.
+- Pass the skeleton owner as `animated_entity`. During `tick_post_animation`, query `get_bone_transform_model` or `get_bone_transform_abs` with `bone_pose_source_e::animated` for pre-override transforms. The processor updates attachments from the final pose after that callback.
 - **Root Motion**: Stakeforge does **not** automatically extract root-motion deltas to move the entity transform. Setting `in_place = true` on `component_animation_library_t` / `component_animation_player_t` cancels XZ translation of `skeleton_def_t::motion_joint_index` relative to its bind pose so movement stays driven by your physics / character mover.
 
 ### Animation Gotchas
-1. **No active main camera = pose sampling skipped**: `animation_processor_t::tick()` skips pose sampling whenever `ent_main_camera == NULL_ENTITY_ID` (time & notify events still advance, but bones stay in bind pose).
+1. Library culling and distance throttling use the last resolved camera view. Without a view, only the fixed sampling interval can skip samples.
 2. **Skeleton mask polarity**: `skeleton_mask_t` bits **exclude** joints (a zeroed mask animates every joint).
 3. **1D blend space coordinate range**: `process_state()` initializes brackets at `[-10.0f, +10.0f]`; keep 1D `blend_position.x` values strictly inside `(-10.0f, 10.0f)`.
 4. **Library overrides Player**: If an entity has both `component_animation_library_t` and `component_animation_player_t`, the library takes precedence and the player is ignored/torn down.
-5. **Ragdoll takes over skinning**: Once `component_system_ragdoll_t` is active, `calculate_skinning_matrices()` skips animation library/player evaluation and drives bones directly from Jolt ragdoll joint globals.
+5. While a ragdoll is active, `finalize_poses()` builds the shared palette from the physics joint transforms.
 6. **Hot-reload invalidates handles**: Reloading an `animation_library`, `animation`, or `skeleton` asset deallocates `component_system_animation_library_t`; never cache `animator_library_handle_t` or `animator_state_handle_t` across reloads without re-fetching from the system component.
 
 ---

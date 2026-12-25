@@ -27,7 +27,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/math/mat4x3.hpp"
 #include "core/math/vec2f.hpp"
 #include "core/data/span.hpp"
-#include "core/data/vector.hpp"
 #include "core/memory/dynamic_gen_pool.hpp"
 #include "core/memory/pool_handle.hpp"
 #include "core/memory/chunk_allocator.hpp"
@@ -43,7 +42,8 @@ namespace sfg
 	struct skeleton_runtime_t;
 	struct animation_runtime_t;
 	struct component_bone_overrides_t;
-	struct component_system_skinned_mesh_renderer_t;
+	struct component_system_skeleton_t;
+	struct component_system_pose_override_t;
 	struct component_system_animation_slot_t;
 	struct component_system_bone_overrides_t;
 
@@ -113,9 +113,15 @@ namespace sfg
 	/// <summary>[Engine Internal] Runtime animation library instance bound to a skeleton and up to <see cref="MAX_ANIMATION_LIBRARY_LAYERS"/> blend layers.</summary>
 	struct animator_library_t
 	{
-		resource_handle_t skeleton_handle					   = NULL_RESOURCE_HANDLE;
-		animator_layer_t  layers[MAX_ANIMATION_LIBRARY_LAYERS] = {};
-		u32				  layer_count						   = 0;
+		animator_layer_t layers[MAX_ANIMATION_LIBRARY_LAYERS] = {};
+		u32				 layer_count						  = 0;
+	};
+
+	/// <summary>[Engine Internal] Last resolved world-space camera pose used for animation culling and distance throttling.</summary>
+	struct animation_view_t
+	{
+		vec3f_t position = vec3f_t::zero;
+		vec3f_t forward	 = vec3f_t::forward;
 	};
 
 	/// <summary>[Engine Internal] Single active animation clip sample passed to <see cref="animation_processor_t::set_pose_override"/>.</summary>
@@ -156,25 +162,23 @@ namespace sfg
 		// -----------------------------------------------------------------------------
 
 		/// <summary>[Engine Internal] Advances animation library state machines and single-clip players by <paramref name="dt"/> seconds and dispatches animation events.</summary>
-		void tick(f32 dt);
+		/// <param name="view">The last resolved camera pose, or <c>nullptr</c> to skip camera-dependent sampling limits.</param>
+		void tick(f32 dt, const animation_view_t* view);
 
-		/// <summary>[Engine Internal] Computes final GPU skinning matrices for all skinned mesh renderers (integrating active ragdolls when present).</summary>
-		void calculate_skinning_matrices(f32 dt);
+		/// <summary>[Engine Internal] Evaluates dirty local poses into model space before gameplay reads animated bones.</summary>
+		void evaluate_poses();
 
-		/// <summary>[Engine Internal] Applies pending gameplay bone overrides to skinned mesh renderers and restores clean poses when overrides are cleared.</summary>
-		void apply_bone_overrides();
+		/// <summary>[Engine Internal] Applies gameplay overrides or physics, writes shared skinning palettes and updates attachments.</summary>
+		void finalize_poses();
 
-		/// <summary>Resets the skinned mesh renderer on <paramref name="entity"/> back to its skeleton's bind pose.</summary>
-		void reset_skinning_pose(entity_id_t entity);
+		/// <summary>[Engine Internal] Invalidates cached mesh ownership in the subtree rooted at <paramref name="id"/>.</summary>
+		void invalidate_skeleton_bindings(entity_id_t id);
 
-		/// <summary>[Engine Internal] Evaluates up to two overlapping animation clips onto <paramref name="entity"/>'s skinned mesh renderer, blending smoothly by <paramref name="total_weight"/>.</summary>
+		/// <summary>[Engine Internal] Evaluates up to two overlapping animation clips onto <paramref name="entity"/>'s skeleton, blending smoothly by <paramref name="total_weight"/>.</summary>
 		bool set_pose_override(entity_id_t entity, entity_id_t owner, const animation_clip_input_t* clips, u32 clip_count, f32 total_weight);
 
-		/// <summary>[Engine Internal] Releases any pose override on <paramref name="entity"/>, marking its animator dirty or resetting to bind pose if none is attached.</summary>
+		/// <summary>[Engine Internal] Releases the pose override on <paramref name="entity"/> if it belongs to <paramref name="owner"/>. The next evaluation uses the skeleton's base pose.</summary>
 		void clear_pose_override(entity_id_t entity, entity_id_t owner);
-
-		/// <summary>[Engine Internal] Skins pending clip overrides for immediate scrub evaluation.</summary>
-		void flush_pose_overrides();
 
 		/// <summary>[Engine Internal] Detaches any slot attachments and frees animation allocations associated with <paramref name="id"/>.</summary>
 		void destroy_entity(entity_id_t id);
@@ -216,15 +220,12 @@ namespace sfg
 
 		/// <summary>
 		/// Attaches <paramref name="attached_entity"/> to the named skeleton socket/slot <paramref name="slot_name"/> on <paramref name="animated_entity"/>.
-		/// Returns false if <paramref name="animated_entity"/> has no animation library/player or the slot cannot be resolved.
+		/// Returns false if <paramref name="animated_entity"/> has no skeleton or the slot cannot be resolved.
 		/// </summary>
 		bool attach_entity_to_slot(entity_id_t animated_entity, sid_t slot_name, entity_id_t attached_entity);
 
 		/// <summary>Detaches <paramref name="attached_entity"/> from any skeleton slot it is currently following.</summary>
 		void detach_entity_from_slot(entity_id_t attached_entity);
-
-		/// <summary>[Engine Internal] Updates world transforms of all slot-attached entities from their parent animated skeletons.</summary>
-		void sync_slot_attachments();
 
 		/// <summary>Transitions <paramref name="layer_index"/> of <paramref name="library"/> to <paramref name="state"/> over <paramref name="transition_duration"/> seconds (0 switches immediately).</summary>
 		void switch_layer_state(animator_library_handle_t library, u32 layer_index, animator_state_handle_t state, f32 transition_duration);
@@ -306,35 +307,35 @@ namespace sfg
 			f32						 blend;
 		};
 
-		void			  alloc_for_entity(entity_id_t id);
+		void			  create_library(entity_id_t id);
 		void			  dealloc_entity(entity_id_t id);
 		resource_handle_t resolve_entity_skeleton(entity_id_t entity) const;
 		static bool		  resolve_slot_attachment(component_system_animation_slot_t& attachment, resource_handle_t skeleton_handle, const skeleton_runtime_t& skeleton);
 		static void		  on_resource_reload(resource_manager_t& resource_manager, sid_t resource_id, resource_type_e resource_type, void* user_data);
-		void			  dealloc_for_entity(entity_id_t id);
-		void			  alloc_for_skinned_renderer(entity_id_t id);
-		void			  dealloc_for_skinned_renderer(entity_id_t id);
-		void			  restore_entity_unoverridden_pose(entity_id_t entity, component_system_skinned_mesh_renderer_t& renderer);
+		void			  release_library(entity_id_t id);
+		void			  allocate_scratch();
+		void			  sync_skeletons();
+		void			  sync_slot_attachments();
+		void			  reset_local_pose(component_system_skeleton_t& pose, const skeleton_runtime_t& skeleton);
+		void			  evaluate_pose(component_system_skeleton_t& pose, const skeleton_runtime_t& skeleton, const component_system_pose_override_t* override_pose);
+		void			  write_palette(const component_system_skeleton_t& pose, const skeleton_runtime_t& skeleton, const mat4x3_t* model);
 		void			  evaluate_entity_bone_overrides(
-			entity_id_t entity, const component_bone_overrides_t& comp_overrides, component_system_bone_overrides_t& sys_overrides, component_system_skinned_mesh_renderer_t& renderer, mat4x3_t* propagated_model, mat4x3_t* final_model);
-		void reset_skinned_renderer_pose(component_system_skinned_mesh_renderer_t& renderer, const skeleton_runtime_t& skeleton);
+			entity_id_t entity, const component_bone_overrides_t& comp_overrides, component_system_bone_overrides_t& sys_overrides, component_system_skeleton_t& pose, const skeleton_runtime_t& skeleton, const component_system_pose_override_t* override_pose);
 		void tick_players(f32 dt);
-		void alloc_for_player(entity_id_t id);
-		void dealloc_for_player(entity_id_t id);
 		void process_state(const process_state_params_t& params);
 		void dispatch_animation_events(entity_id_t entity, const animation_runtime_t& animation, const event_interval_t& interval);
 		void reset_state(animator_state_t& state);
-		u32	 get_count_for_lib_alloc(u32 skeleton_joint_count);
 		void blend_decomposed(const blend_decomposed_params_t& params);
 
-		void skin_pose(component_system_skinned_mesh_renderer_t& renderer, const skeleton_runtime_t& skeleton, const decomposed_bone_t* decomposed, bool in_place);
-
 	private:
-		vector_t<entity_id_t>												_pending_poses	   = {};
-		world_t*															_world			   = nullptr;
-		chunk_allocator_t													_aux			   = {};
-		chunk_allocator_t													_bone_aux		   = {};
-		chunk_allocator_t													_decomposition_aux = {};
+		world_t*															_world				= nullptr;
+		chunk_allocator_t													_aux				= {};
+		chunk_allocator_t													_bone_aux			= {};
+		chunk_allocator_t													_decomposition_aux	= {};
+		chunk_handle32_t													_pose_blend_scratch = {};
+		chunk_handle32_t													_layer_scratch		= {};
+		chunk_handle32_t													_transition_scratch = {};
+		chunk_handle32_t													_propagated_model	= {};
 		dynamic_gen_pool_t<animator_state_t, u32, animator_state_tag_t>		_states;
 		dynamic_gen_pool_t<animator_library_t, u32, animator_library_tag_t> _libraries;
 		resource_reload_listener_handle_t									_resource_reload_listener = {};

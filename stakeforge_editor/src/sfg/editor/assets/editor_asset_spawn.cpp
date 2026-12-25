@@ -297,6 +297,9 @@ namespace sfg
 			if (parent != NULL_ENTITY_ID)
 				world.attach_to(entity, parent, false);
 
+			if (payload.skeleton != NULL_RESOURCE_HANDLE)
+				world.get_component_table<component_skeleton_t>().add_or_get_as<component_skeleton_t>(entity).skeleton = payload.skeleton;
+
 			if (payload.descriptor == "sequence"_hs)
 			{
 				world.get_component_table<component_sequence_player_t>().add_or_get_as<component_sequence_player_t>(entity).sequence = payload.asset;
@@ -305,12 +308,11 @@ namespace sfg
 			{
 				component_skinned_mesh_renderer_t& renderer = world.get_component_table<component_skinned_mesh_renderer_t>().add_or_get_as<component_skinned_mesh_renderer_t>(entity);
 				renderer.mesh								= payload.mesh;
-				renderer.skeleton							= payload.skeleton;
 
 				for (u32 i = 0; i < payload.material_count; ++i)
 					renderer.materials.push_back(payload.materials[i]);
 			}
-			else
+			else if (payload.mesh != NULL_RESOURCE_HANDLE)
 			{
 				component_mesh_renderer_t& renderer = world.get_component_table<component_mesh_renderer_t>().add_or_get_as<component_mesh_renderer_t>(entity);
 				renderer.mesh						= payload.mesh;
@@ -370,6 +372,8 @@ namespace sfg
 			{
 				payload.mesh = asset.guid;
 			}
+			else if (asset.descriptor == "skeleton"_hs)
+				payload.skeleton = asset.guid;
 			else if (asset.descriptor == "animation"_hs)
 			{
 				animation_def_t animation = {};
@@ -413,22 +417,23 @@ namespace sfg
 				return false;
 			}
 
-			if (asset.descriptor != "material"_hs && asset.descriptor != "sequence"_hs)
+			if (payload.skeleton != NULL_RESOURCE_HANDLE)
 			{
-				if (asset.descriptor != "mesh"_hs)
+				skeleton_def_t skeleton = {};
+
+				if (!assets.load_skeleton_def(payload.skeleton, skeleton))
 				{
-					skeleton_def_t skeleton = {};
-
-					if (!assets.load_skeleton_def(payload.skeleton, skeleton))
-					{
-						SFG_WARN("asset {0} needs a valid skeleton before it can be spawned", asset.guid);
-						return false;
-					}
-
-					if (payload.mesh == NULL_RESOURCE_HANDLE)
-						payload.mesh = skeleton.preview_mesh;
+					SFG_WARN("asset {0} needs a valid skeleton before it can be spawned", asset.guid);
+					return false;
 				}
 
+				payload.mesh = skeleton.preview_mesh;
+			}
+			else if (asset.descriptor == "animation"_hs || asset.descriptor == "animation_library"_hs || asset.descriptor == "ragdoll"_hs || asset.descriptor == "skeleton"_hs)
+				return false;
+
+			if (payload.mesh != NULL_RESOURCE_HANDLE && asset.descriptor != "material"_hs)
+			{
 				mesh_def_t mesh = {};
 
 				if (!assets.load_mesh_def(payload.mesh, mesh))
@@ -439,19 +444,16 @@ namespace sfg
 
 				payload.skinned = !mesh.skinned_primitives.empty();
 
-				if (payload.skinned && payload.skeleton == NULL_RESOURCE_HANDLE)
-					payload.skeleton = assets.resolve_mesh_preview_skeleton(payload.mesh);
-
-				if (payload.skinned && payload.skeleton == NULL_RESOURCE_HANDLE)
+				if (payload.skinned && asset.descriptor == "mesh"_hs)
 				{
-					SFG_WARN("skinned mesh {0} needs a unique skeleton preview-mesh association before it can be spawned", payload.mesh);
-					return false;
-				}
+					const auto& rigs  = world.get_component_table<component_skeleton_t>();
+					entity_id_t owner = desc.parent;
 
-				if (asset.descriptor == "ragdoll"_hs && !payload.skinned)
-				{
-					SFG_WARN("ragdoll {0} needs a skinned preview mesh", asset.guid);
-					return false;
+					while (owner != NULL_ENTITY_ID && !rigs.has(owner))
+						owner = world.get_entity_parent(owner);
+
+					if (owner == NULL_ENTITY_ID)
+						payload.skeleton = assets.resolve_mesh_preview_skeleton(payload.mesh);
 				}
 
 				payload.material_count = 1;

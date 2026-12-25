@@ -64,12 +64,32 @@ namespace sfg
 		});
 
 		registry.register_type({
+			.name			 = "component_system_skeleton",
+			.display_name	 = "System Skeleton",
+			.default_init_fn = [](void* ptr) { std::construct_at(static_cast<component_system_skeleton_t*>(ptr), component_system_skeleton_t{}); },
+			.type_id		 = type_id_t<component_system_skeleton_t>::value,
+			.size			 = sizeof(component_system_skeleton_t),
+			.alignment		 = alignof(component_system_skeleton_t),
+			.flags			 = reflected_type_flag_system_component | reflected_type_flag_no_ui | reflected_type_flag_no_serialization,
+		});
+
+		registry.register_type({
 			.name			 = "component_system_skinned_mesh_renderer",
 			.display_name	 = "System Skinned Mesh Renderer",
 			.default_init_fn = [](void* ptr) { std::construct_at(static_cast<component_system_skinned_mesh_renderer_t*>(ptr), component_system_skinned_mesh_renderer_t{}); },
 			.type_id		 = type_id_t<component_system_skinned_mesh_renderer_t>::value,
 			.size			 = sizeof(component_system_skinned_mesh_renderer_t),
 			.alignment		 = alignof(component_system_skinned_mesh_renderer_t),
+			.flags			 = reflected_type_flag_system_component | reflected_type_flag_no_ui | reflected_type_flag_no_serialization,
+		});
+
+		registry.register_type({
+			.name			 = component_system_pose_override_t::DEBUG_NAME,
+			.display_name	 = "System Pose Override",
+			.default_init_fn = [](void* ptr) { std::construct_at(static_cast<component_system_pose_override_t*>(ptr), component_system_pose_override_t{}); },
+			.type_id		 = type_id_t<component_system_pose_override_t>::value,
+			.size			 = sizeof(component_system_pose_override_t),
+			.alignment		 = alignof(component_system_pose_override_t),
 			.flags			 = reflected_type_flag_system_component | reflected_type_flag_no_ui | reflected_type_flag_no_serialization,
 		});
 

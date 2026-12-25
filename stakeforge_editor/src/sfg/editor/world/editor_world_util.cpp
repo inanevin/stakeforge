@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/world/editor_world_util.hpp"
 #include "editor/world/editor_world.hpp"
+#include "editor/assets/editor_asset_manager.hpp"
 #include <sfg/core/runtime/resources/common_resources.hpp>
 #include "editor/ui/panels/editor_theme.hpp"
 #include <sfg/core/common/hashing.hpp>
@@ -33,6 +34,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/quat.hpp>
 #include <sfg/core/math/vec2u16.hpp>
 #include <sfg/core/runtime/resources/mesh.hpp>
+#include <sfg/core/runtime/resources/mesh_def.hpp>
 #include <sfg/core/runtime/resources/physics_collision_mesh.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/resources/texture.hpp>
@@ -128,6 +130,34 @@ namespace sfg
 			case physics_shape_type_e::compound:
 				break;
 			}
+		}
+	}
+
+	void editor_world_util_t::set_skeleton_preview(world_t& world, entity_id_t entity, resource_handle_t skeleton, resource_handle_t mesh)
+	{
+		world.get_component_table<component_skeleton_t>().add_or_get_as<component_skeleton_t>(entity).skeleton = skeleton;
+		auto& renderers																						   = world.get_component_table<component_skinned_mesh_renderer_t>();
+
+		if (mesh == NULL_RESOURCE_HANDLE)
+		{
+			renderers.remove(entity);
+			return;
+		}
+
+		auto& renderer = renderers.add_or_get_as<component_skinned_mesh_renderer_t>(entity);
+		renderer.mesh  = mesh;
+		renderer.materials.resize(0);
+		mesh_def_t def = {};
+
+		if (editor_asset_manager_t::get().load_mesh_def(mesh, def) && !def.preview_materials.empty())
+		{
+			for (const resource_handle_t material : def.preview_materials)
+				renderer.materials.push_back(material);
+		}
+		else
+		{
+			for (size_t i = 0; i < decltype(renderer.materials)::capacity; ++i)
+				renderer.materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
 		}
 	}
 

@@ -1706,7 +1706,8 @@ namespace sfg
 				const mat4x3_t						 model	= mat4x3_t::transform(pos, rot, scale);
 
 				_entity_models[i] = model;
-				gpu_entities[i]	  = {
+
+				gpu_entities[i] = {
 					.model		   = model,
 					.normal_matrix = model.to_linear3x3().inversed().transposed(),
 					.entity_id	   = entity.entity_id,
@@ -1744,6 +1745,23 @@ namespace sfg
 		if (max_entity_id > _entity_history.size())
 			_entity_history.resize(max_entity_id);
 
+		// Read the previous owner's GUID before the entity pass records this frame's identity.
+		for (const stock_world_renderer_skin_t& skin : snapshot.skins)
+		{
+			const stock_world_renderer_entity_t& entity		   = snapshot.entities[skin.entity_index];
+			entity_history_t&					 previous	   = _entity_history[entity.entity_id];
+			const bool							 same_skeleton = previous.skin.skeleton == skin.skeleton && previous.skin.bone_count == skin.bone_count;
+			const bool							 valid		   = _history_valid && previous.skin_seen == _frame - 1 && previous.guid == entity.guid && same_skeleton;
+
+			if (valid)
+				SFG_MEMCPY(gpu_prev_bones + skin.bone_offset, _bone_history.data() + previous.skin.bone_offset, sizeof(stock_world_renderer_gpu_bone_previous_t) * skin.bone_count);
+			else
+				SFG_MEMCPY(gpu_prev_bones + skin.bone_offset, snapshot.bones.data() + skin.bone_offset, sizeof(stock_world_renderer_gpu_bone_previous_t) * skin.bone_count);
+
+			previous.skin	   = skin;
+			previous.skin_seen = _frame;
+		}
+
 		for (u32 i = 0; i < snapshot.entities.size(); ++i)
 		{
 			const stock_world_renderer_entity_t& entity = snapshot.entities[i];
@@ -1753,7 +1771,8 @@ namespace sfg
 			const mat4x3_t						 model	= mat4x3_t::transform(pos, rot, scale);
 
 			_entity_models[i] = model;
-			gpu_entities[i]	  = {
+
+			gpu_entities[i] = {
 				.model		   = model,
 				.normal_matrix = model.to_linear3x3().inversed().transposed(),
 				.entity_id	   = entity.entity_id,
@@ -1772,23 +1791,6 @@ namespace sfg
 
 		if (!snapshot.bones.empty())
 			SFG_MEMCPY(gpu_bones, snapshot.bones.data(), sizeof(stock_world_renderer_gpu_bone_t) * snapshot.bones.size());
-
-		for (const stock_world_renderer_skin_t& skin : snapshot.skins)
-		{
-			const stock_world_renderer_entity_t& entity		   = snapshot.entities[skin.entity_index];
-			entity_history_t&					 previous	   = _entity_history[entity.entity_id];
-			const bool							 same_mesh	   = previous.skin.mesh_handle == skin.mesh_handle;
-			const bool							 same_skeleton = previous.skin.skeleton == skin.skeleton && previous.skin.bone_count == skin.bone_count;
-			const bool							 valid		   = _history_valid && previous.skin_seen == _frame - 1 && previous.guid == entity.guid && same_mesh && same_skeleton;
-
-			if (valid)
-				SFG_MEMCPY(gpu_prev_bones + skin.bone_offset, _bone_history.data() + previous.skin.bone_offset, sizeof(stock_world_renderer_gpu_bone_previous_t) * skin.bone_count);
-			else
-				SFG_MEMCPY(gpu_prev_bones + skin.bone_offset, snapshot.bones.data() + skin.bone_offset, sizeof(stock_world_renderer_gpu_bone_previous_t) * skin.bone_count);
-
-			previous.skin	   = skin;
-			previous.skin_seen = _frame;
-		}
 
 		_bone_history.resize(snapshot.bones.size());
 

@@ -1227,13 +1227,39 @@ namespace sfg
 					});
 		}
 
+		void register_component_skeleton_reflection(reflection_registry_t& registry)
+		{
+			registry.register_type({
+				.name			 = component_skeleton_t::DEBUG_NAME,
+				.display_name	 = "Skeleton",
+				.category		 = "Animation",
+				.tooltip		 = "Drives animation and skinning for this entity and its child meshes.",
+				.icon			 = ICON_COMPONENT_SKINNED_MESH_RENDERER,
+				.default_init_fn = [](void* ptr) { std::construct_at(static_cast<component_skeleton_t*>(ptr), component_skeleton_t{}); },
+				.fields =
+					{
+						{.name		   = "skeleton",
+						 .display_name = "Skeleton",
+						 .tooltip	   = "Shared rig for animation, attachments and skinning.",
+						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_SKELETON,
+						 .offset	   = offsetof(component_skeleton_t, skeleton),
+						 .size		   = sizeof(resource_handle_t),
+						 .type		   = reflected_value_type_e::u64},
+					},
+				.type_id   = type_id_t<component_skeleton_t>::value,
+				.size	   = sizeof(component_skeleton_t),
+				.alignment = alignof(component_skeleton_t),
+				.flags	   = reflected_type_flag_component,
+			});
+		}
+
 		void register_component_skinned_mesh_renderer_reflection(reflection_registry_t& registry)
 		{
 			registry.register_type({
 				.name			 = "component_skinned_mesh_renderer",
 				.display_name	 = "Skinned Mesh Renderer",
 				.category		 = "Graphics",
-				.tooltip		 = "Renders a mesh deformed by a skeleton using its assigned materials.",
+				.tooltip		 = "Renders a mesh deformed by the nearest skeleton on this entity or an ancestor.",
 				.icon			 = ICON_COMPONENT_SKINNED_MESH_RENDERER,
 				.default_init_fn = [](void* ptr) { std::construct_at(static_cast<component_skinned_mesh_renderer_t*>(ptr), component_skinned_mesh_renderer_t{}); },
 				.fields =
@@ -1243,13 +1269,6 @@ namespace sfg
 						 .tooltip	   = "Mesh resource rendered by this entity.",
 						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_MESH,
 						 .offset	   = offsetof(component_skinned_mesh_renderer_t, mesh),
-						 .size		   = sizeof(resource_handle_t),
-						 .type		   = reflected_value_type_e::u64},
-						{.name		   = "skeleton",
-						 .display_name = "Skeleton",
-						 .tooltip	   = "Skeleton resource used to skin the mesh.",
-						 .sub_type_id  = SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_SKELETON,
-						 .offset	   = offsetof(component_skinned_mesh_renderer_t, skeleton),
 						 .size		   = sizeof(resource_handle_t),
 						 .type		   = reflected_value_type_e::u64},
 						{.container_ops = reflection_container_ops_t::inplace_vector_ops_with_default<resource_handle_t, SFG_MESH_RENDERER_MAX_MATERIALS, NULL_RESOURCE_HANDLE>(reflected_value_type_e::u64, SFG_REFLECTION_RESOURCE_SUB_TYPE_ID_MATERIAL),
@@ -5626,6 +5645,7 @@ namespace sfg
 		register_component_line_renderer_reflection(registry);
 		register_component_decal_renderer_reflection(registry);
 		register_particle_reflection(registry);
+		register_component_skeleton_reflection(registry);
 		register_component_skinned_mesh_renderer_reflection(registry);
 		register_component_view_model_reflection(registry);
 		register_component_ragdoll_reflection(registry);

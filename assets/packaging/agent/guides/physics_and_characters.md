@@ -38,11 +38,11 @@ Both standalone (`stakeforge_game`) and Play-in-Editor run a fixed-step accumula
    - Calls **`plugin.tick_post_physics(world, scaled_dt)`**.
 4. **`world.update_world_transforms()`** — propagates transforms modified during `physics_contact` or `tick_post_physics`.
 5. **`world.tick_animation_logic(dt)`**:
-   - `_animation_processor.tick(scaled_dt)` (fires `plugin.animation_event`)
-   - `calculate_skinning_matrices(scaled_dt)` (uses ragdoll pose if active, skipping animation library/player)
-   - `sync_slot_attachments()`
-   - `_sequence_controller.tick(scaled_dt)` (fires `plugin.sequence_event`)
-   - **`plugin.tick_post_animation(world, scaled_dt)`**
+   - `_animation_processor.tick(scaled_dt, view)` synchronizes skeletons and samples animation sources.
+   - `_sequence_controller.tick(scaled_dt)` applies sequence tracks and fires events.
+   - `_animation_processor.evaluate_poses()` evaluates the animated model-space transforms.
+   - **`plugin.tick_post_animation(world, scaled_dt)`** can read those transforms and set bone overrides.
+   - `_animation_processor.finalize_poses()` writes the shared palette using bone overrides or ragdoll globals, then updates slot attachments.
 6. **`world.update_world_transforms()`** -> `update_screen_camera()`.
 7. **`world.tick_post(dt)`**:
    - `_particle_simulation.tick(scaled_dt)`
@@ -63,7 +63,7 @@ Both standalone (`stakeforge_game`) and Play-in-Editor run a fixed-step accumula
 - **`component_physical_t`**: rigid body (`shape`: `box`, `sphere`, `capsule`, `cylinder`, `mesh`, `compound`; `motion_type`: `static_body`, `kinematic_body`, `dynamic_body`; `collision_layer` `0..31`; `is_sensor`; `motion_quality_continuous`; `physical_material`; `collision_mesh`; `mass`, `gravity_factor`, `linear_damping`, `angular_damping`, `allow_sleep`).
 - **`component_compound_shape_t`**: attached to immediate child entities under a parent with `shape = compound`.
 - **`component_character_mover_t`**: Jolt `CharacterVirtual` capsule (`radius`, `half_height`, `shape_offset`, `max_slope_degrees`, `step_up`, `step_down`, `min_step_forward`, `step_forward_test`, `mass`, `max_strength`, `padding`, `collision_layer`).
-- **`component_ragdoll_t`**: `resource_handle_t ragdoll`, `u8 collision_layer` (requires `component_skinned_mesh_renderer_t`).
+- Put `component_ragdoll_t` (`ragdoll`, `collision_layer`) on the entity with `component_skeleton_t`. The rig must match the ragdoll's target skeleton.
 - **Constraints**: `component_fixed_constraint_t`, `distance`, `point`, `hinge`, `cone`, `slider`, `swing_twist`, `six_dof`, `pulley`, and `component_vehicle_constraint_t` (connect `entity` to `target_entity` GUID, or world when `NULL_ENTITY_GUID`).
 
 ### Key `physics_world_t` Calls
@@ -96,7 +96,7 @@ Both standalone (`stakeforge_game`) and Play-in-Editor run a fixed-step accumula
 ### 3. Mutual Exclusion of Physics Components
 - **Never put both `component_physical_t` and `component_character_mover_t` on the same entity** — both creation queries exclude the other, so **neither** will be created!
 - Adding `component_ragdoll_t` destroys any existing `component_system_physics_t` on that entity and takes exclusive physics ownership.
-- A freshly spawned entity with `component_ragdoll_t` waits **1 tick** for `tick_animation_logic()` to allocate `component_system_skinned_mesh_renderer_t` before `sync_ragdoll_create_destroy()` can spawn the Jolt ragdoll on the next `tick_physics()`.
+- A new ragdoll can enter physics on the first physics tick after animation initializes the owner's `component_system_skeleton_t` and finalizes its pose.
 
 ### 4. Sensors, Collision Layers & Query Filter Traps
 - **`physics_query_filter_t` hits sensors by default!** `physics_query_flag_all` includes `static | kinematic | dynamic | sensor | character`. Explicitly clear `physics_query_flag_sensor` (e.g., `flags = physics_query_flag_static | physics_query_flag_kinematic | physics_query_flag_dynamic`) if gameplay raycasts shouldn't stop on trigger volumes.

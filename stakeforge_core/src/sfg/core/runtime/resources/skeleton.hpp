@@ -38,7 +38,7 @@ namespace sfg
 		skeleton_loader_t() = delete;
 
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('S', 'K', 'E', 'L');
-		static constexpr u32 WIRE_VERSION = 0;
+		static constexpr u32 WIRE_VERSION = 1;
 
 		/// <summary>[Engine Internal] Loads cooked skeleton joints, evaluation order, masks, and slots from <paramref name="rfs"/>.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
@@ -48,16 +48,12 @@ namespace sfg
 	};
 
 	/// <summary>
-	/// Runtime bind-pose and hierarchy record for a single joint inside a <see cref="skeleton_runtime_t"/>.
+	/// Joint metadata for name lookups and debugging.
 	/// </summary>
 	struct skeleton_joint_runtime_t
 	{
-		mat4x3_t		 local		  = mat4x3_t::identity;
-		mat4x3_t		 inverse_bind = mat4x3_t::identity;
-		mat4x3_t		 bind_global  = mat4x3_t::identity;
-		sid_t			 name_hash	  = NULL_SID;
-		chunk_handle32_t name		  = {};
-		u32				 parent_index = SKELETON_JOINT_NO_PARENT;
+		sid_t			 name_hash = NULL_SID;
+		chunk_handle32_t name	   = {};
 	};
 
 	/// <summary>
@@ -86,16 +82,21 @@ namespace sfg
 	/// </summary>
 	struct skeleton_runtime_t
 	{
-		chunk_handle32_t masks				= {};
-		chunk_handle32_t joints				= {};
-		chunk_handle32_t evaluation_order	= {};
-		chunk_handle32_t slots				= {};
-		mat4x3_t		 skinning_transform = mat4x3_t::identity;
-		aabb_t			 local_bounds		= {};
-		u32				 root_joint_index	= SKELETON_JOINT_NO_PARENT;
+		chunk_handle32_t masks				   = {};
+		chunk_handle32_t joints				   = {};
+		chunk_handle32_t evaluation_order	   = {};
+		chunk_handle32_t slots				   = {};
+		chunk_handle32_t parent_indices		   = {};
+		chunk_handle32_t inverse_bind_matrices = {};
+		chunk_handle32_t bind_global_pose	   = {};
+		chunk_handle32_t bind_local_pose	   = {};
+		mat4x3_t		 skinning_transform	   = mat4x3_t::identity;
+		aabb_t			 local_bounds		   = {};
+		u32				 root_joint_index	   = SKELETON_JOINT_NO_PARENT;
 
 		/// <summary>Optional joint index used for root-motion extraction, or <see cref="SKELETON_JOINT_NO_PARENT"/> if unset.</summary>
-		u32 motion_joint_index = SKELETON_JOINT_NO_PARENT;
+		u32		motion_joint_index		  = SKELETON_JOINT_NO_PARENT;
+		vec2f_t motion_reference_position = vec2f_t::zero;
 
 		u32 joint_count = 0;
 		u32 mask_count	= 0;

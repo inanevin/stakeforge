@@ -399,7 +399,7 @@ namespace sfg
 				_sync_entities.push_back(row.id);
 
 			for (entity_id_t entity : _sync_entities)
-				destroy_ragdoll(entity, false);
+				destroy_ragdoll(entity);
 
 			const ecs_component_table_ref_t physics_refs[] = {system_physics_table.ref()};
 
@@ -574,12 +574,12 @@ namespace sfg
 			resource_manager_t&		 resource_manager = resource_manager_t::get();
 			const ragdoll_runtime_t* resource		  = &definition;
 
-			const ecs_component_table_t&			 skinned_table = _world->get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value);
-			const component_skinned_mesh_renderer_t& skinned	   = skinned_table.get_as_const<component_skinned_mesh_renderer_t>(entity);
+			const ecs_component_table_t& rig_table = _world->get_component_table(type_id_t<component_skeleton_t>::value);
+			const auto*					 rig	   = rig_table.find_as_const<component_skeleton_t>(entity);
 
-			if (skinned.skeleton != resource->target_skeleton)
+			if (rig == nullptr || rig->skeleton != resource->target_skeleton)
 			{
-				SFG_WARN("ragdoll skeleton does not match skinned renderer for entity {0}", entity);
+				SFG_WARN("ragdoll skeleton does not match skeleton component for entity {0}", entity);
 				return false;
 			}
 
@@ -590,11 +590,17 @@ namespace sfg
 
 			const mat4x3_t entity_matrix = _world->calculate_entity_abs_matrix(entity);
 
-			chunk_allocator32_t&							resource_memory		 = resource_manager.get_memory();
-			const skeleton_joint_runtime_t*					joints				 = resource_memory.get<skeleton_joint_runtime_t>(skeleton->joints);
-			const ecs_component_table_t&					system_skinned_table = _world->get_component_table(type_id_t<component_system_skinned_mesh_renderer_t>::value);
-			const component_system_skinned_mesh_renderer_t& system_skinned		 = system_skinned_table.get_as_const<component_system_skinned_mesh_renderer_t>(entity);
-			const span_t<const mat4x3_t>					current_bones		 = _world->get_animation_processor().get_skinning_matrices(system_skinned.bone_alloc);
+			chunk_allocator32_t&			resource_memory = resource_manager.get_memory();
+			const skeleton_joint_runtime_t* joints			= resource_memory.get<skeleton_joint_runtime_t>(skeleton->joints);
+			const auto*						parents			= resource_memory.get<u32>(skeleton->parent_indices);
+			const auto*						bind			= resource_memory.get<mat4x3_t>(skeleton->bind_global_pose);
+			const ecs_component_table_t&	pose_table		= _world->get_component_table(type_id_t<component_system_skeleton_t>::value);
+			const auto*						pose			= pose_table.find_as_const<component_system_skeleton_t>(entity);
+
+			if (pose == nullptr || pose->skeleton != resource->target_skeleton || pose->needs_evaluation || pose->needs_skinning)
+				return false;
+
+			const span_t<const mat4x3_t> current_bones = _world->get_animation_processor().get_skinning_matrices(pose->skinning_matrices);
 
 			mat4x3_t*			   frozen_local_pose		= nullptr;
 			const chunk_handle32_t frozen_local_pose_handle = _ragdoll_pose_memory.allocate<mat4x3_t>(skeleton->joint_count, frozen_local_pose);
@@ -602,11 +608,11 @@ namespace sfg
 			const chunk_handle32_t joint_global_pose_handle = _ragdoll_pose_memory.allocate<mat4x3_t>(skeleton->joint_count, joint_global_pose);
 
 			for (u32 joint_index = 0; joint_index < skeleton->joint_count; ++joint_index)
-				joint_global_pose[joint_index] = current_bones[joint_index] * joints[joint_index].bind_global;
+				joint_global_pose[joint_index] = current_bones[joint_index] * bind[joint_index];
 
 			for (u32 joint_index = 0; joint_index < skeleton->joint_count; ++joint_index)
 			{
-				const u32 parent_index		   = joints[joint_index].parent_index;
+				const u32 parent_index		   = parents[joint_index];
 				frozen_local_pose[joint_index] = parent_index == SKELETON_JOINT_NO_PARENT ? joint_global_pose[joint_index] : joint_global_pose[parent_index].inverse() * joint_global_pose[joint_index];
 			}
 
@@ -709,7 +715,8 @@ namespace sfg
 
 			for (u32 part_index = 0; part_index < resource->part_count; ++part_index)
 			{
-				const JPH::BodyID body_id		 = ragdoll->GetBodyID(static_cast<i32>(part_index));
+				const JPH::BodyID body_id = ragdoll->GetBodyID(static_cast<i32>(part_index));
+
 				_body_lookup[body_id.GetIndex()] = {
 					.entity		  = entity,
 					.body_id	  = body_id.GetIndexAndSequenceNumber(),
@@ -731,7 +738,8 @@ namespace sfg
 			ecs_component_table_t&		system_ragdoll_table = _world->get_component_table(type_id_t<component_system_ragdoll_t>::value);
 			component_system_ragdoll_t& system_ragdoll		 = system_ragdoll_table.add_or_get_as<component_system_ragdoll_t>(entity);
 			const JPH::AABox			initial_bounds		 = ragdoll->GetWorldSpaceBounds();
-			system_ragdoll									 = {
+
+			system_ragdoll = {
 				.ragdoll		  = ragdoll,
 				.entity_from_root = mat4x3_t::transform(root_position, root_rotation, vec3f_t::one).inverse(),
 				.world_bounds =
@@ -752,7 +760,7 @@ namespace sfg
 			return true;
 		}
 
-		void destroy_ragdoll(entity_id_t entity, bool reset_animation = true)
+		void destroy_ragdoll(entity_id_t entity)
 		{
 			if (_drag_entity == entity)
 				end_ragdoll_drag();
@@ -774,12 +782,6 @@ namespace sfg
 			_ragdoll_pose_memory.free(system_ragdoll.joint_global_pose);
 			_ragdoll_pose_memory.free(system_ragdoll.frozen_local_pose);
 			system_ragdoll_table.remove(entity);
-
-			if (reset_animation)
-				_world->get_animation_processor().reset_skinning_pose(entity);
-
-			// if (reset_animation)
-			// 	_world->get_animation_controller().reset_pose_after_ragdoll(entity);
 		}
 
 		void end_ragdoll_drag()
@@ -796,8 +798,8 @@ namespace sfg
 		void sync_ragdoll_create_destroy()
 		{
 			const ecs_component_table_t& ragdoll_table		  = _world->get_component_table(type_id_t<component_ragdoll_t>::value);
-			const ecs_component_table_t& skinned_table		  = _world->get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value);
-			const ecs_component_table_t& system_skinned_table = _world->get_component_table(type_id_t<component_system_skinned_mesh_renderer_t>::value);
+			const ecs_component_table_t& rig_table			  = _world->get_component_table(type_id_t<component_skeleton_t>::value);
+			const ecs_component_table_t& pose_table			  = _world->get_component_table(type_id_t<component_system_skeleton_t>::value);
 			const ecs_component_table_t& disabled_table		  = _world->get_component_table(type_id_t<component_disabled_t>::value);
 			const ecs_component_table_t& system_ragdoll_table = _world->get_component_table(type_id_t<component_system_ragdoll_t>::value);
 			const ecs_component_table_t& system_physics_table = _world->get_component_table(type_id_t<component_system_physics_t>::value);
@@ -808,12 +810,11 @@ namespace sfg
 
 				for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 				{
-					const component_system_ragdoll_t&		 system_ragdoll = row.get<component_system_ragdoll_t>(0);
-					const component_ragdoll_t*				 component		= ragdoll_table.find_as_const<component_ragdoll_t>(row.id);
-					const component_skinned_mesh_renderer_t* skinned		= skinned_table.find_as_const<component_skinned_mesh_renderer_t>(row.id);
+					const component_system_ragdoll_t& system_ragdoll = row.get<component_system_ragdoll_t>(0);
+					const component_ragdoll_t*		  component		 = ragdoll_table.find_as_const<component_ragdoll_t>(row.id);
+					const component_skeleton_t*		  rig			 = rig_table.find_as_const<component_skeleton_t>(row.id);
 
-					if (component == nullptr || skinned == nullptr || disabled_table.has(row.id) || component->ragdoll != system_ragdoll.ragdoll_resource || component->collision_layer != system_ragdoll.collision_layer ||
-						skinned->skeleton != system_ragdoll.skeleton)
+					if (component == nullptr || rig == nullptr || disabled_table.has(row.id) || component->ragdoll != system_ragdoll.ragdoll_resource || component->collision_layer != system_ragdoll.collision_layer || rig->skeleton != system_ragdoll.skeleton)
 						entities.push_back(row.id);
 				}
 
@@ -824,7 +825,7 @@ namespace sfg
 			entities.resize(0);
 
 			{
-				const ecs_component_table_ref_t refs[] = {ragdoll_table.ref(), skinned_table.ref(), system_skinned_table.ref(), !disabled_table.ref(), !system_ragdoll_table.ref()};
+				const ecs_component_table_ref_t refs[] = {ragdoll_table.ref(), rig_table.ref(), pose_table.ref(), !disabled_table.ref(), !system_ragdoll_table.ref()};
 
 				for (const ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
 					entities.push_back(row.id);
@@ -1369,12 +1370,12 @@ namespace sfg
 
 				SFG_ASSERT(skeleton != nullptr);
 
-				const u32*						part_joints		 = _ragdoll_pose_memory.get<u32>(system_ragdoll.part_joints);
-				const u32						part_count		 = static_cast<u32>(system_ragdoll.ragdoll->GetBodyCount());
-				const skeleton_joint_runtime_t* joints			 = resource_memory.get<skeleton_joint_runtime_t>(skeleton->joints);
-				const u32*						evaluation_order = resource_memory.get<u32>(skeleton->evaluation_order);
-				mat4x3_t*						joint_globals	 = _ragdoll_pose_memory.get<mat4x3_t>(system_ragdoll.joint_global_pose);
-				const mat4x3_t*					frozen_locals	 = _ragdoll_pose_memory.get<mat4x3_t>(system_ragdoll.frozen_local_pose);
+				const u32*		part_joints		 = _ragdoll_pose_memory.get<u32>(system_ragdoll.part_joints);
+				const u32		part_count		 = static_cast<u32>(system_ragdoll.ragdoll->GetBodyCount());
+				const u32*		parents			 = resource_memory.get<u32>(skeleton->parent_indices);
+				const u32*		evaluation_order = resource_memory.get<u32>(skeleton->evaluation_order);
+				mat4x3_t*		joint_globals	 = _ragdoll_pose_memory.get<mat4x3_t>(system_ragdoll.joint_global_pose);
+				const mat4x3_t* frozen_locals	 = _ragdoll_pose_memory.get<mat4x3_t>(system_ragdoll.frozen_local_pose);
 
 				JPH::RVec3 root_offset				   = JPH::RVec3::sZero();
 				JPH::Mat44 part_pose[RAGDOLL_PART_MAX] = {};
@@ -1438,7 +1439,7 @@ namespace sfg
 					if (joint_to_part[joint_index] != UINT8_MAX)
 						continue;
 
-					const u32 parent_index	   = joints[joint_index].parent_index;
+					const u32 parent_index	   = parents[joint_index];
 					joint_globals[joint_index] = parent_index == SKELETON_JOINT_NO_PARENT ? frozen_locals[joint_index] : joint_globals[parent_index] * frozen_locals[joint_index];
 				}
 
@@ -1452,7 +1453,8 @@ namespace sfg
 				_world->set_entity_pos_local(row.id, world_t::abs_pos_to_local(entity_position, parent_matrix));
 				_world->set_entity_rot_local(row.id, world_t::abs_rot_to_local(entity_rotation, parent_rotation));
 
-				const JPH::AABox bounds		= system_ragdoll.ragdoll->GetWorldSpaceBounds();
+				const JPH::AABox bounds = system_ragdoll.ragdoll->GetWorldSpaceBounds();
+
 				system_ragdoll.world_bounds = {
 					{bounds.mMin.GetX(), bounds.mMin.GetY(), bounds.mMin.GetZ()},
 					{bounds.mMax.GetX(), bounds.mMax.GetY(), bounds.mMax.GetZ()},
@@ -1806,7 +1808,7 @@ namespace sfg
 		const ecs_component_table_t& system_ragdoll_table = _impl->_world->get_component_table(type_id_t<component_system_ragdoll_t>::value);
 
 		if (system_ragdoll_table.has(entity))
-			_impl->destroy_ragdoll(entity, false);
+			_impl->destroy_ragdoll(entity);
 
 		const ecs_component_table_t& system_physics_table = _impl->_world->get_component_table(type_id_t<component_system_physics_t>::value);
 

@@ -238,26 +238,26 @@ namespace sfg
 	/// </summary>
 	struct stock_world_renderer_entity_t
 	{
-		entity_guid_t guid		 = NULL_ENTITY_GUID;
-		quat_t		  prev_rot	 = quat_t::identity;
-		quat_t		  rot		 = quat_t::identity;
-		vec3f_t		  prev_pos	 = vec3f_t::zero;
-		vec3f_t		  pos		 = vec3f_t::zero;
-		vec3f_t		  prev_scale = vec3f_t::one;
-		vec3f_t		  scale		 = vec3f_t::one;
-		entity_id_t	  entity_id	 = NULL_ENTITY_ID;
+		entity_guid_t guid			 = NULL_ENTITY_GUID;
+		quat_t		  prev_rot		 = quat_t::identity;
+		quat_t		  rot			 = quat_t::identity;
+		vec3f_t		  prev_pos		 = vec3f_t::zero;
+		vec3f_t		  pos			 = vec3f_t::zero;
+		vec3f_t		  prev_scale	 = vec3f_t::one;
+		vec3f_t		  scale			 = vec3f_t::one;
+		entity_id_t	  entity_id		 = NULL_ENTITY_ID;
+		u32			  skinning_index = UINT32_MAX;
 	};
 
 	/// <summary>
-	/// Snapshot skinning palette range associating a skinned mesh draw with its bone slice in <see cref="stock_world_renderer_snapshot_t::bones"/>.
+	/// Snapshot palette range shared by all draws bound to one skeleton entity.
 	/// </summary>
 	struct stock_world_renderer_skin_t
 	{
-		render_resource_handle_t mesh_handle  = {};
-		resource_handle_t		 skeleton	  = NULL_RESOURCE_HANDLE;
-		u32						 entity_index = UINT32_MAX;
-		u32						 bone_offset  = 0;
-		u32						 bone_count	  = 0;
+		resource_handle_t skeleton	   = NULL_RESOURCE_HANDLE;
+		u32				  entity_index = UINT32_MAX;
+		u32				  bone_offset  = 0;
+		u32				  bone_count   = 0;
 	};
 
 	/// <summary>

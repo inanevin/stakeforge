@@ -151,7 +151,7 @@ namespace sfg
 		/// <summary>[Engine Internal] Advances fixed-step gameplay logic, audio, particles, destroyers, and UI canvases by <paramref name="dt"/> seconds.</summary>
 		void tick_logic(f32 dt);
 
-		/// <summary>[Engine Internal] Resolves a screen camera and suppresses interpolation across hard cuts.</summary>
+		/// <summary>[Engine Internal] Resolves the screen camera, records its pose for the next animation tick and suppresses interpolation across hard cuts.</summary>
 		bool refresh_main_camera(world_renderer_camera_t& out_view, const camera_override_t* request = nullptr);
 
 		/// <summary>[Engine Internal] Runs late fixed-step updates (plugin <c>tick_post</c>, skinning matrices, AABB/sprite/reflection-probe sync) by <paramref name="dt"/> seconds.</summary>
@@ -661,6 +661,7 @@ namespace sfg
 		world_debug_draw_t				_debug_draw					  = {};
 		physics_world_t					_physics_world				  = {};
 		animation_processor_t			_animation_processor		  = {};
+		animation_view_t				_animation_view				  = {};
 		world_audio_controller_t		_audio_controller			  = {};
 		world_canvas_controller_t		_canvas_controller			  = {};
 		world_particle_simulation_t		_particle_simulation		  = {};

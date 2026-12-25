@@ -360,7 +360,7 @@ namespace sfg
 			_preview_skeleton									= editor_asset_manager_t::get().resolve_mesh_preview_skeleton(_preview_mesh_guid);
 			component_skinned_mesh_renderer_t& skinned_renderer = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value).add_or_get_as<component_skinned_mesh_renderer_t>(_display_entity);
 			skinned_renderer.mesh								= _preview_mesh_guid;
-			skinned_renderer.skeleton							= _preview_skeleton;
+			world.get_component_table<component_skeleton_t>().add_or_get_as<component_skeleton_t>(_display_entity).skeleton = _preview_skeleton;
 
 			for (const resource_handle_t material : materials)
 				skinned_renderer.materials.push_back(material);

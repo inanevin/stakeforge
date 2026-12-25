@@ -47,17 +47,18 @@ namespace sfg
 	/// </summary>
 	struct mesh_runtime_t
 	{
-		chunk_handle32_t vertex_data	  = {};
-		chunk_handle32_t index_data		  = {};
-		chunk_handle32_t primitives		  = {};
-		u32				 vertex_data_size = 0;
-		u32				 index_data_size  = 0;
-		u32				 primitive_count  = 0;
-		u32				 vertex_count	  = 0;
-		u32				 index_count	  = 0;
-		u32				 vertex_stride	  = 0;
-		u32				 index_stride	  = 0;
-		u8				 is_skinned		  = 0;
+		chunk_handle32_t vertex_data		  = {};
+		chunk_handle32_t index_data			  = {};
+		chunk_handle32_t primitives			  = {};
+		u32				 vertex_data_size	  = 0;
+		u32				 index_data_size	  = 0;
+		u32				 primitive_count	  = 0;
+		u32				 vertex_count		  = 0;
+		u32				 index_count		  = 0;
+		u32				 vertex_stride		  = 0;
+		u32				 index_stride		  = 0;
+		u32				 required_joint_count = 0;
+		u8				 is_skinned			  = 0;
 	};
 
 	/// <summary>
@@ -89,7 +90,7 @@ namespace sfg
 		mesh_loader_t() = delete;
 
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('M', 'E', 'S', 'H');
-		static constexpr u32 WIRE_VERSION = 1;
+		static constexpr u32 WIRE_VERSION = 2;
 
 		/// <summary>[Engine Internal] Loads a cooked mesh resource from <paramref name="rfs"/> and queues GPU buffer uploads.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);

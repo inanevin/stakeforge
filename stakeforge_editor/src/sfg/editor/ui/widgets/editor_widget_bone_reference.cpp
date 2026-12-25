@@ -174,14 +174,14 @@ namespace sfg
 			return;
 
 		const world_t&				 world = editor_world->get_world();
-		const ecs_component_table_t& table = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value);
+		const ecs_component_table_t& table = world.get_component_table(type_id_t<component_skeleton_t>::value);
 
 		for (size_t entity_index = 0; entity_index < _entities.size(); ++entity_index)
 		{
-			const component_skinned_mesh_renderer_t* renderer = table.find_as_const<component_skinned_mesh_renderer_t>(_entities[entity_index]);
-			skeleton_def_t							 skeleton = {};
+			const component_skeleton_t* rig		 = table.find_as_const<component_skeleton_t>(_entities[entity_index]);
+			skeleton_def_t				skeleton = {};
 
-			if (renderer == nullptr || !editor_asset_manager_t::get().load_skeleton_def(renderer->skeleton, skeleton))
+			if (rig == nullptr || !editor_asset_manager_t::get().load_skeleton_def(rig->skeleton, skeleton))
 			{
 				_bones.resize(0);
 				return;

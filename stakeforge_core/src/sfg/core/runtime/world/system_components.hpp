@@ -114,22 +114,47 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_aabb_t);
 
-	/// <summary>[Engine Internal] Runtime skinning bone allocation and root-motion state owned by <see cref="animation_processor_t"/>.</summary>
+	/// <summary>[Engine Internal] Per-instance skeletal pose buffers owned by <see cref="animation_processor_t"/>.</summary>
+	struct component_system_skeleton_t
+	{
+		static inline constexpr const char* DEBUG_NAME = "component_system_skeleton";
+
+		resource_handle_t skeleton					= NULL_RESOURCE_HANDLE;
+		chunk_handle32_t  local_pose				= {};
+		chunk_handle32_t  model_pose				= {};
+		chunk_handle32_t  skinning_matrices			= {};
+		vec2f_t			  motion_reference_position = vec2f_t::zero;
+		u32				  motion_joint_index		= UINT32_MAX;
+		u32				  joint_count				= 0;
+		bool			  in_place					= false;
+		bool			  needs_evaluation			= true;
+		bool			  needs_skinning			= true;
+		bool			  ragdoll_active			= false;
+	};
+
+	SFG_DEFINE_TYPE_ID(component_system_skeleton_t);
+
+	/// <summary>[Engine Internal] Cached nearest skeleton owner for a renderable mesh.</summary>
 	struct component_system_skinned_mesh_renderer_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_skinned_mesh_renderer";
 
-		resource_handle_t skeleton					= NULL_RESOURCE_HANDLE;
-		chunk_handle32_t  bone_alloc				= {};
-		chunk_handle32_t  pose_override				= {};
-		entity_id_t		  pose_owner				= NULL_ENTITY_ID;
-		vec2f_t			  motion_reference_position = vec2f_t::zero;
-		u32				  motion_joint_index		= UINT32_MAX;
-		bool			  needs_skinning			= true;
-		bool			  in_place					= false;
+		entity_id_t skeleton_entity = NULL_ENTITY_ID;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_system_skinned_mesh_renderer_t);
+
+	/// <summary>[Engine Internal] Optional blended local pose supplied by a sequence player.</summary>
+	struct component_system_pose_override_t
+	{
+		static inline constexpr const char* DEBUG_NAME = "component_system_pose_override";
+
+		chunk_handle32_t local_pose = {};
+		entity_id_t		 owner		= NULL_ENTITY_ID;
+		bool			 in_place	= false;
+	};
+
+	SFG_DEFINE_TYPE_ID(component_system_pose_override_t);
 
 	/// <summary>[Engine Internal] Live Jolt ragdoll handle and joint pose buffers owned by <see cref="physics_world_t"/>.</summary>
 	struct component_system_ragdoll_t
@@ -184,15 +209,13 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_sprite_renderer_t);
 
-	/// <summary>[Engine Internal] Runtime playback cursor and scratch pose chunk owned by <see cref="animation_processor_t"/> for single-clip players.</summary>
+	/// <summary>[Engine Internal] Runtime playback cursor owned by <see cref="animation_processor_t"/> for single-clip players.</summary>
 	struct component_system_animation_player_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_animation_player";
 
 		resource_handle_t animation		   = NULL_RESOURCE_HANDLE;
-		resource_handle_t skeleton		   = NULL_RESOURCE_HANDLE;
 		sid_t			  mask			   = NULL_SID;
-		chunk_handle32_t  decompose_alloc  = {};
 		f32				  sample_time	   = 0.0f;
 		f32				  last_sample_time = -1.0f;
 		u32				  mask_index	   = UINT32_MAX;
@@ -200,20 +223,14 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(component_system_animation_player_t);
 
-	/// <summary>[Engine Internal] Runtime animation library handle, pose chunks, and distance-throttling state owned by <see cref="animation_processor_t"/>.</summary>
+	/// <summary>[Engine Internal] Runtime animation library handle and distance-throttling state owned by <see cref="animation_processor_t"/>.</summary>
 	struct component_system_animation_library_t
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_animation_library";
 
-		resource_handle_t animation_library	   = NULL_RESOURCE_HANDLE;
-		chunk_handle32_t  bone_alloc		   = {};
-		chunk_handle32_t  decompose_alloc	   = {};
-		pool_handle32_t	  lib_alloc			   = {};
-		chunk_handle32_t  evaluation_order	   = {};
-		chunk_handle32_t  parent_indices	   = {};
-		u32				  joint_count		   = 0;
-		u32				  last_throttle_frames = 0;
-		bool			  sample_this_frame	   = false;
+		resource_handle_t animation_library = NULL_RESOURCE_HANDLE;
+		pool_handle32_t	  lib_alloc			= {};
+		bool			  sample_this_frame = false;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_system_animation_library_t);
@@ -223,14 +240,11 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_system_animation_slot";
 
-		mat4x3_t		  local_transform			= mat4x3_t::identity;
-		mat4x3_t		  skinning_to_slot			= mat4x3_t::identity;
-		resource_handle_t skeleton					= NULL_RESOURCE_HANDLE;
-		sid_t			  slot_name					= NULL_SID;
-		vec2f_t			  motion_reference_position = vec2f_t::zero;
-		entity_id_t		  animated_entity			= NULL_ENTITY_ID;
-		u32				  joint_index				= UINT32_MAX;
-		u32				  motion_joint_index		= UINT32_MAX;
+		mat4x3_t		  skinning_to_slot = mat4x3_t::identity;
+		resource_handle_t skeleton		   = NULL_RESOURCE_HANDLE;
+		sid_t			  slot_name		   = NULL_SID;
+		entity_id_t		  animated_entity  = NULL_ENTITY_ID;
+		u32				  joint_index	   = UINT32_MAX;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_system_animation_slot_t);

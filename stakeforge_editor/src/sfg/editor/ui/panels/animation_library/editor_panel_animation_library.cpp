@@ -37,6 +37,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
+#include "editor/world/editor_world_util.hpp"
 
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/data/istream.hpp>
@@ -45,7 +46,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/skeleton_def.hpp>
-#include <sfg/core/runtime/resources/mesh_def.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/system_components.hpp>
@@ -528,13 +528,6 @@ namespace sfg
 			return;
 		}
 
-		if (skeleton.preview_mesh == NULL_RESOURCE_HANDLE)
-		{
-			clear_preview_scene();
-
-			return;
-		}
-
 		editor_world_t&		editor_world   = *editor_world_controller_t::get().get_editor_world(_world);
 		world_t&			world		   = editor_world.get_world();
 		resource_manager_t& resources	   = resource_manager_t::get();
@@ -569,23 +562,7 @@ namespace sfg
 		if (_display_entity == NULL_ENTITY_ID)
 		{
 			_display_entity = world.create_entity("animation_library_preview");
-
-			component_skinned_mesh_renderer_t& renderer = world.get_component_table<component_skinned_mesh_renderer_t>().add_or_get_as<component_skinned_mesh_renderer_t>(_display_entity);
-			mesh_def_t						   mesh		= {};
-
-			renderer.mesh	  = skeleton.preview_mesh;
-			renderer.skeleton = _library.skeleton;
-
-			if (editor_asset_manager_t::get().load_mesh_def(skeleton.preview_mesh, mesh) && !mesh.preview_materials.empty())
-			{
-				for (resource_handle_t material : mesh.preview_materials)
-					renderer.materials.push_back(material);
-			}
-			else
-			{
-				for (size_t i = 0; i < decltype(renderer.materials)::capacity; ++i)
-					renderer.materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
-			}
+			editor_world_util_t::set_skeleton_preview(world, _display_entity, _library.skeleton, skeleton.preview_mesh);
 		}
 
 		if (preview_ready)

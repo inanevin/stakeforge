@@ -62,6 +62,7 @@ in GAME-LINKING-EXCEPTION.md.
 #define TINYGLTF3_IMPLEMENTATION
 #include <sfg/core/vendor/tinygltf/tiny_gltf_v3.h>
 
+#include <algorithm>
 #include <limits>
 #include <memory>
 
@@ -801,7 +802,315 @@ namespace sfg
 			return true;
 		}
 
-		bool build_raw_mesh_def(const tg3_model& model, const tg3_mesh* meshes, const glb_basis_conversion_t& basis, u32 mesh_count, const hash_map_t<u32, sid_t>& material_guid_map, const char* name, bool import_skinning, bool combine_meshes, mesh_def_t& out)
+		struct glb_rig_t
+		{
+			vector_t<i32>	   joints		= {};
+			vector_t<mat4x3_t> inverse_bind = {};
+		};
+
+		struct glb_skin_binding_t
+		{
+			vector_t<u32> remap		  = {};
+			mat4x3_t	  to_rig	  = mat4x3_t::identity;
+			u32			  rig		  = UINT32_MAX;
+			u32			  rigid_joint = UINT32_MAX;
+		};
+
+		struct glb_rigs_t
+		{
+			vector_t<glb_rig_t>			 rigs		   = {};
+			vector_t<glb_skin_binding_t> bindings	   = {};
+			vector_t<u32>				 mesh_bindings = {};
+			vector_t<tg3_node>			 nodes		   = {};
+			vector_t<tg3_mesh>			 meshes		   = {};
+			vector_t<tg3_skin>			 skins		   = {};
+			vector_t<u32>				 parents	   = {};
+		};
+
+		bool same_transform(const mat4x3_t& a, const mat4x3_t& b)
+		{
+			for (u32 i = 0; i < 12; ++i)
+			{
+				if (math::abs(a[i] - b[i]) > 0.0001f * math::max(1.0f, math::abs(b[i])))
+					return false;
+			}
+
+			return true;
+		}
+
+		// Shared joint nodes must agree on one mesh-to-rig transform across the entire skin.
+		bool match_skin(const tg3_skin& skin, const vector_t<mat4x3_t>& inverse_bind, const glb_rig_t& rig, glb_skin_binding_t& binding)
+		{
+			u32 shared = 0;
+
+			for (u32 i = 0; i < skin.joints_count; ++i)
+			{
+				const auto it = std::find(rig.joints.begin(), rig.joints.end(), skin.joints[i]);
+
+				if (it == rig.joints.end())
+					continue;
+
+				const mat4x3_t& reference = rig.inverse_bind[it - rig.joints.begin()];
+
+				if (shared == 0)
+					binding.to_rig = same_transform(reference, inverse_bind[i]) ? mat4x3_t::identity : reference.inverse() * inverse_bind[i];
+
+				if (!same_transform(reference * binding.to_rig, inverse_bind[i]))
+					return false;
+
+				++shared;
+			}
+
+			return shared != 0 && rig.joints.size() + skin.joints_count - shared <= MAX_SKELETON_BONES;
+		}
+
+		mat4x3_t node_local(const tg3_node& node, const glb_basis_conversion_t& basis)
+		{
+			vec3f_t position = vec3f_t::zero;
+			quat_t	rotation = quat_t::identity;
+			vec3f_t scale	 = vec3f_t::one;
+			get_node_transform(node, basis, position, rotation, scale);
+			return mat4x3_t::transform(position, rotation, scale);
+		}
+
+		bool build_rigs(tg3_model& model, const glb_basis_conversion_t& basis, glb_rigs_t& data)
+		{
+			data.bindings.resize(model.skins_count);
+			data.parents.resize(model.nodes_count, UINT32_MAX);
+			data.nodes.assign(model.nodes, model.nodes + model.nodes_count);
+
+			if (model.meshes_count != 0)
+				data.meshes.assign(model.meshes, model.meshes + model.meshes_count);
+
+			for (u32 i = 0; i < model.nodes_count; ++i)
+			{
+				const tg3_node& node = model.nodes[i];
+
+				for (u32 j = 0; j < node.children_count; ++j)
+				{
+					const i32 child = node.children[j];
+
+					if (child < 0 || static_cast<u32>(child) >= model.nodes_count || data.parents[child] != UINT32_MAX)
+						return false;
+
+					data.parents[child] = i;
+				}
+			}
+
+			// Start with complete skins so subsets can reuse their joint order regardless of file order.
+			vector_t<u32> skin_order = {};
+			skin_order.reserve(model.skins_count);
+
+			for (u32 i = 0; i < model.skins_count; ++i)
+				skin_order.push_back(i);
+
+			std::sort(skin_order.begin(), skin_order.end(), [&model](u32 a, u32 b) {
+				const u32 count_a = model.skins[a].joints_count;
+				const u32 count_b = model.skins[b].joints_count;
+				return count_a == count_b ? a < b : count_a > count_b;
+			});
+
+			vector_t<mat4x3_t> inverse_bind = {};
+
+			for (u32 i : skin_order)
+			{
+				const tg3_skin& skin = model.skins[i];
+
+				if (skin.joints_count == 0 || skin.joints_count > MAX_SKELETON_BONES)
+					return false;
+
+				inverse_bind.resize(skin.joints_count);
+
+				for (u32 j = 0; j < skin.joints_count; ++j)
+				{
+					if (skin.joints[j] < 0 || static_cast<u32>(skin.joints[j]) >= model.nodes_count || std::find(skin.joints, skin.joints + j, skin.joints[j]) != skin.joints + j)
+						return false;
+
+					if (!editor_glb_import_util_t::read_inverse_bind_matrix(model, skin, basis, j, inverse_bind[j]))
+						return false;
+				}
+
+				glb_skin_binding_t& binding = data.bindings[i];
+				u32					index	= 0;
+
+				while (index < data.rigs.size() && !match_skin(skin, inverse_bind, data.rigs[index], binding))
+					++index;
+
+				if (index == data.rigs.size())
+				{
+					binding.to_rig = mat4x3_t::identity;
+					data.rigs.emplace_back();
+					data.skins.push_back(skin);
+				}
+
+				binding.rig				= index;
+				glb_rig_t&	   rig		= data.rigs[index];
+				const mat4x3_t from_rig = binding.to_rig.inverse();
+
+				for (u32 j = 0; j < skin.joints_count; ++j)
+				{
+					const auto it = std::find(rig.joints.begin(), rig.joints.end(), skin.joints[j]);
+					binding.remap.push_back(static_cast<u32>(it - rig.joints.begin()));
+
+					if (it == rig.joints.end())
+					{
+						rig.joints.push_back(skin.joints[j]);
+						rig.inverse_bind.push_back(inverse_bind[j] * from_rig);
+					}
+				}
+			}
+
+			for (u32 i = 0; i < data.rigs.size(); ++i)
+			{
+				auto&		 rig			  = data.rigs[i];
+				const size_t skin_joint_count = rig.joints.size();
+
+				// Preserve transform nodes between skin joints without shifting any vertex indices.
+				for (size_t j = 0; j < skin_joint_count; ++j)
+				{
+					const u32 node	   = static_cast<u32>(rig.joints[j]);
+					u32		  ancestor = data.parents[node];
+					u32		  depth	   = 0;
+
+					while (ancestor != UINT32_MAX && std::find(rig.joints.begin(), rig.joints.end(), static_cast<i32>(ancestor)) == rig.joints.end())
+					{
+						if (++depth > model.nodes_count)
+							return false;
+
+						ancestor = data.parents[ancestor];
+					}
+
+					if (ancestor == UINT32_MAX)
+						continue;
+
+					mat4x3_t inverse = rig.inverse_bind[j];
+
+					for (u32 child = node; data.parents[child] != ancestor; child = data.parents[child])
+					{
+						if (rig.joints.size() == MAX_SKELETON_BONES)
+						{
+							SFG_ERR("GLB skeleton exceeds joint capacity including intermediate nodes");
+							return false;
+						}
+
+						inverse = node_local(model.nodes[child], basis) * inverse;
+						rig.joints.push_back(static_cast<i32>(data.parents[child]));
+						rig.inverse_bind.push_back(inverse);
+					}
+				}
+
+				data.skins[i].joints	   = rig.joints.data();
+				data.skins[i].joints_count = static_cast<u32>(rig.joints.size());
+			}
+
+			data.mesh_bindings.resize(model.meshes_count, UINT32_MAX);
+			vector_t<u8> used = {};
+			used.resize(model.meshes_count);
+
+			for (u32 i = 0; i < model.nodes_count; ++i)
+			{
+				tg3_node& node = data.nodes[i];
+
+				if (node.mesh < 0)
+					continue;
+
+				if (static_cast<u32>(node.mesh) >= model.meshes_count || (node.skin >= 0 && static_cast<u32>(node.skin) >= model.skins_count))
+					return false;
+
+				u32 binding = node.skin < 0 ? UINT32_MAX : static_cast<u32>(node.skin);
+
+				// Bake rigid accessories parented to a joint as single-influence meshes.
+				if (binding == UINT32_MAX)
+				{
+					mat4x3_t local = mat4x3_t::identity;
+					u32		 depth = 0;
+
+					for (u32 ancestor = i; ancestor != UINT32_MAX && binding == UINT32_MAX; ancestor = data.parents[ancestor])
+					{
+						if (++depth > model.nodes_count)
+							return false;
+
+						for (u32 j = 0; j < data.rigs.size(); ++j)
+						{
+							const glb_rig_t& rig = data.rigs[j];
+							const auto		 it	 = std::find(rig.joints.begin(), rig.joints.end(), static_cast<i32>(ancestor));
+
+							if (it == rig.joints.end())
+								continue;
+
+							const u32 joint = static_cast<u32>(it - rig.joints.begin());
+							binding			= static_cast<u32>(data.bindings.size());
+							data.bindings.push_back({.to_rig = rig.inverse_bind[joint].inverse() * local, .rig = j, .rigid_joint = joint});
+							break;
+						}
+
+						local = node_local(model.nodes[ancestor], basis) * local;
+					}
+				}
+
+				const u32 mesh = static_cast<u32>(node.mesh);
+
+				if (used[mesh] && data.mesh_bindings[mesh] != binding)
+				{
+					node.mesh = static_cast<i32>(data.meshes.size());
+					data.meshes.push_back(model.meshes[mesh]);
+					data.mesh_bindings.push_back(binding);
+				}
+				else
+				{
+					used[mesh]				 = 1;
+					data.mesh_bindings[mesh] = binding;
+				}
+
+				if (binding != UINT32_MAX)
+					node.skin = static_cast<i32>(data.bindings[binding].rig);
+			}
+
+			model.meshes	   = data.meshes.data();
+			model.meshes_count = static_cast<u32>(data.meshes.size());
+			model.skins		   = data.skins.data();
+			model.skins_count  = static_cast<u32>(data.skins.size());
+			model.nodes		   = data.nodes.data();
+			return true;
+		}
+
+		bool bind_primitive(primitive_skinned_def_t& primitive, const glb_skin_binding_t& binding)
+		{
+			for (auto& vertex : primitive.vertices)
+			{
+				if (binding.rigid_joint != UINT32_MAX)
+				{
+					vertex.bone_indices = {binding.rigid_joint, 0, 0, 0};
+					vertex.bone_weights = {1.0f, 0.0f, 0.0f, 0.0f};
+					continue;
+				}
+
+				const auto remap = [&binding](u32& joint, f32 weight) {
+					if (weight == 0.0f)
+						joint = 0;
+					else if (joint >= binding.remap.size())
+						return false;
+					else
+						joint = binding.remap[joint];
+
+					return true;
+				};
+
+				auto&		indices = vertex.bone_indices;
+				const auto& weights = vertex.bone_weights;
+
+				if (!remap(indices.x, weights.x) || !remap(indices.y, weights.y) || !remap(indices.z, weights.z) || !remap(indices.w, weights.w))
+					return false;
+			}
+
+			if (!same_transform(binding.to_rig, mat4x3_t::identity))
+				mesh_util_t::transform(primitive, binding.to_rig);
+
+			return true;
+		}
+
+		bool build_raw_mesh_def(
+			const tg3_model& model, const tg3_mesh* meshes, const glb_basis_conversion_t& basis, u32 mesh_count, const hash_map_t<u32, sid_t>& material_guid_map, const char* name, const glb_rigs_t& rigs, bool combine_meshes, mesh_def_t& out)
 		{
 			out.name = name;
 
@@ -818,21 +1127,8 @@ namespace sfg
 
 			out.preview_materials = std::move(materials);
 
-			bool is_skinned = false;
-
-			if (import_skinning)
-			{
-				for (u32 mesh_i = 0; mesh_i < mesh_count; ++mesh_i)
-				{
-					const tg3_mesh& mesh = meshes[mesh_i];
-
-					for (u32 primitive_i = 0; primitive_i < mesh.primitives_count; ++primitive_i)
-					{
-						const tg3_primitive& primitive = mesh.primitives[primitive_i];
-						is_skinned					   = is_skinned || editor_glb_import_util_t::find_attribute(primitive, "JOINTS_0") >= 0 || editor_glb_import_util_t::find_attribute(primitive, "WEIGHTS_0") >= 0;
-					}
-				}
-			}
+			const u32  first_mesh = static_cast<u32>(meshes - model.meshes);
+			const bool is_skinned = !rigs.mesh_bindings.empty() && rigs.mesh_bindings[first_mesh] != UINT32_MAX;
 
 			const bool					  bake_node_transforms = combine_meshes && !is_skinned;
 			vector_t<glb_mesh_instance_t> instances			   = {};
@@ -869,6 +1165,11 @@ namespace sfg
 						primitive_skinned_def_t primitive_def = {};
 
 						if (!editor_glb_import_util_t::import_skinned_primitive(model, primitive, basis, material_index, primitive_def))
+							return false;
+
+						const u32 binding = rigs.mesh_bindings[first_mesh + mesh_i];
+
+						if (binding == UINT32_MAX || !bind_primitive(primitive_def, rigs.bindings[binding]))
 							return false;
 
 						out.skinned_primitives.push_back(std::move(primitive_def));
@@ -1019,7 +1320,7 @@ namespace sfg
 						 u32									mesh_count,
 						 const hash_map_t<u32, sid_t>&			material_guid_map,
 						 const hash_map_t<u32, sid_t>&			skeleton_guid_map,
-						 bool									import_skinning,
+						 const glb_rigs_t&						rigs,
 						 bool									optimize_mesh,
 						 bool									combine_meshes,
 						 hash_map_t<u32, sid_t>*				mesh_guid_map,
@@ -1032,7 +1333,7 @@ namespace sfg
 
 			mesh_def_t mesh_def = {};
 
-			if (!build_raw_mesh_def(model, meshes, basis, mesh_count, material_guid_map, asset_name.c_str(), import_skinning, combine_meshes, mesh_def))
+			if (!build_raw_mesh_def(model, meshes, basis, mesh_count, material_guid_map, asset_name.c_str(), rigs, combine_meshes, mesh_def))
 			{
 				SFG_ERR("failed to build raw GLB mesh {0}", asset_name.c_str());
 				return false;
@@ -1178,6 +1479,7 @@ namespace sfg
 							 sid_t									preset_guid,
 							 const tg3_model&						model,
 							 const tg3_skin&						skin,
+							 const glb_rigs_t&						rigs,
 							 const glb_basis_conversion_t&			basis,
 							 u32									skin_index,
 							 const hash_map_t<u32, sid_t>&			mesh_guid_map,
@@ -1229,15 +1531,8 @@ namespace sfg
 				skeleton_joint_def_t& joint = skeleton.joints[i];
 				joint.name					= name;
 				joint.name_hash				= hashing_t::to_sid(name);
-
-				vec3f_t local_pos	= vec3f_t::zero;
-				quat_t	local_rot	= quat_t::identity;
-				vec3f_t local_scale = vec3f_t::one;
-				get_node_transform(node, basis, local_pos, local_rot, local_scale);
-				joint.local = mat4x3_t::transform(local_pos, local_rot, local_scale);
-
-				if (!editor_glb_import_util_t::read_inverse_bind_matrix(model, skin, basis, i, joint.inverse_bind))
-					return false;
+				joint.local					= node_local(node, basis);
+				joint.inverse_bind			= rigs.rigs[skin_index].inverse_bind[i];
 			}
 
 			for (u32 i = 0; i < skin.joints_count; ++i)
@@ -1260,6 +1555,9 @@ namespace sfg
 
 			if (skin.skeleton >= 0 && static_cast<u32>(skin.skeleton) < model.nodes_count)
 				skeleton.root_joint_index = node_to_joint_index[skin.skeleton];
+
+			if (skeleton.root_joint_index != SKELETON_JOINT_NO_PARENT && skeleton.joints[skeleton.root_joint_index].parent_index != SKELETON_JOINT_NO_PARENT)
+				skeleton.root_joint_index = SKELETON_JOINT_NO_PARENT;
 
 			if (skeleton.root_joint_index == SKELETON_JOINT_NO_PARENT)
 			{
@@ -1293,6 +1591,16 @@ namespace sfg
 				const u32 correction_joint_index = skeleton.root_joint_index != SKELETON_JOINT_NO_PARENT ? skeleton.root_joint_index : skeleton.evaluation_order.front();
 				out_bind_correction				 = bind_globals[correction_joint_index] * skeleton.joints[correction_joint_index].inverse_bind;
 				skeleton.skinning_transform		 = out_bind_correction.inverse();
+
+				u32 depth = 0;
+
+				for (u32 parent = rigs.parents[skin.joints[correction_joint_index]]; parent != UINT32_MAX; parent = rigs.parents[parent])
+				{
+					if (++depth > model.nodes_count)
+						return false;
+
+					out_bind_correction = node_local(model.nodes[parent], basis) * out_bind_correction;
+				}
 
 				vec3f_t bounds_min = skeleton.skinning_transform * bind_globals[skeleton.root_joint_index].get_translation();
 				vec3f_t bounds_max = bounds_min;
@@ -1453,9 +1761,45 @@ namespace sfg
 				}
 			}
 
-			vector_t<u8> joint_nodes		= {};
+			vector_t<entity_guid_t> owners = {};
+			owners.resize(model.skins_count, NULL_ENTITY_GUID);
+
+			for (u32 i = 0; import_skinning && i < model.skins_count; ++i)
+			{
+				entity_guid_t owner = root_guid;
+
+				if (model.skins_count > 1 || !same_transform(skin_bind_corrections[i], mat4x3_t::identity))
+				{
+					owner			 = next_guid++;
+					vec3f_t position = vec3f_t::zero;
+					quat_t	rotation = quat_t::identity;
+					vec3f_t scale	 = vec3f_t::one;
+					skin_bind_corrections[i].decompose(position, rotation, scale);
+					string_t name = get_tg3_asset_name(model.skins[i].name);
+
+					if (name.empty())
+						name = "Skeleton " + std::to_string(i + 1);
+
+					prefab_json["local_entities"].push_back(world_cook_entity_header_t{
+						.guid		 = owner,
+						.parent_guid = root_guid,
+						.name		 = name,
+						.local_pos	 = position,
+						.local_rot	 = rotation,
+						.local_scale = scale,
+						.prefab		 = NULL_RESOURCE_HANDLE,
+					});
+				}
+
+				owners[i] = owner;
+				prefab_json["components"].push_back({
+					{"type", type_id_t<component_skeleton_t>::value},
+					{"entity", owner},
+					{"data", {{"skeleton", skeleton_guid_map.at(i)}}},
+				});
+			}
+
 			vector_t<u8> omitted_skin_nodes = {};
-			joint_nodes.resize(model.nodes_count);
 			omitted_skin_nodes.resize(model.nodes_count);
 
 			if (import_skinning)
@@ -1472,7 +1816,6 @@ namespace sfg
 							continue;
 
 						const u32 joint_node_index_u32			 = static_cast<u32>(joint_node_index);
-						joint_nodes[joint_node_index_u32]		 = 1;
 						omitted_skin_nodes[joint_node_index_u32] = 1;
 
 						const u32 parent_index = node_parents[joint_node_index_u32];
@@ -1503,7 +1846,7 @@ namespace sfg
 				});
 			};
 
-			const auto add_skinned_mesh_renderer = [&](entity_guid_t entity_guid, sid_t mesh_guid, sid_t skeleton_guid, const vector_t<resource_handle_t>& materials) {
+			const auto add_skinned_mesh_renderer = [&](entity_guid_t entity_guid, sid_t mesh_guid, const vector_t<resource_handle_t>& materials) {
 				nlohmann::json material_json = nlohmann::json::array();
 
 				for (resource_handle_t mat : materials)
@@ -1512,7 +1855,7 @@ namespace sfg
 				prefab_json["components"].push_back({
 					{"type", type_id_t<component_skinned_mesh_renderer_t>::value},
 					{"entity", entity_guid},
-					{"data", {{"mesh", mesh_guid}, {"skeleton", skeleton_guid}, {"materials", material_json}}},
+					{"data", {{"mesh", mesh_guid}, {"materials", material_json}}},
 				});
 			};
 
@@ -1602,13 +1945,7 @@ namespace sfg
 				const tg3_node& node   = model.nodes[node_index];
 				node_guids[node_index] = root_guid;
 
-				if (joint_nodes[node_index] != 0)
-				{
-					if (!import_lights)
-						return;
-
-					lights_only = true;
-				}
+				const bool skinned = import_skinning && node.mesh >= 0 && node.skin >= 0;
 
 				vec3f_t node_pos   = vec3f_t::zero;
 				quat_t	node_rot   = quat_t::identity;
@@ -1617,7 +1954,7 @@ namespace sfg
 
 				const mat4x3_t node_matrix = omitted_parent_matrix * mat4x3_t::transform(node_pos, node_rot, node_scale);
 
-				if (lights_only || omitted_skin_nodes[node_index] != 0)
+				if (lights_only || (!skinned && omitted_skin_nodes[node_index] != 0))
 				{
 					add_light(node, parent_guid, node_matrix);
 
@@ -1641,10 +1978,11 @@ namespace sfg
 					node_name += std::to_string(node_index);
 				}
 
-				mat4x3_t render_matrix = node_matrix;
+				// Skinning is already expressed in the owner space. A glTF mesh node's transform does not transform its skin.
+				const mat4x3_t render_matrix = skinned ? mat4x3_t::identity : node_matrix;
 
-				if (import_skinning && node.skin >= 0 && static_cast<u32>(node.skin) < skin_bind_corrections.size())
-					render_matrix = render_matrix * skin_bind_corrections[static_cast<u32>(node.skin)];
+				if (skinned)
+					parent_guid = owners[node.skin];
 
 				vec3f_t local_pos	= vec3f_t::zero;
 				quat_t	local_rot	= quat_t::identity;
@@ -1682,18 +2020,7 @@ namespace sfg
 					}
 
 					if (import_skinning && node.skin >= 0)
-					{
-						const u32  skin_index  = static_cast<u32>(node.skin);
-						const auto skeleton_it = skeleton_guid_map.find(skin_index);
-
-						if (skin_index >= model.skins_count || skeleton_it == skeleton_guid_map.end())
-						{
-							prefab_valid = false;
-							return;
-						}
-
-						add_skinned_mesh_renderer(guid, mesh_it->second, skeleton_it->second, materials);
-					}
+						add_skinned_mesh_renderer(guid, mesh_it->second, materials);
 					else
 						add_mesh_renderer(guid, mesh_it->second, materials);
 				}
@@ -1728,31 +2055,24 @@ namespace sfg
 					prefab_valid = false;
 				else
 				{
-					u32		 mesh_node_count		 = 0;
-					u32		 render_node_index		 = UINT32_MAX;
-					i32		 combined_skin_index	 = -1;
-					mat4x3_t render_node_matrix		 = mat4x3_t::identity;
-					bool	 has_skinned_mesh_node	 = false;
-					bool	 has_unskinned_mesh_node = false;
-					bool	 has_multiple_skins		 = false;
+					u32	 mesh_node_count		 = 0;
+					u32	 render_node_index		 = UINT32_MAX;
+					i32	 combined_skin_index	 = -1;
+					bool has_skinned_mesh_node	 = false;
+					bool has_unskinned_mesh_node = false;
+					bool has_multiple_skins		 = false;
 
-					const auto scan_render_node = [&](const auto& self, u32 node_index, const mat4x3_t& parent_matrix) -> void {
+					const auto scan_render_node = [&](const auto& self, u32 node_index) -> void {
 						if (node_index >= model.nodes_count || node_guids[node_index] != NULL_ENTITY_GUID)
 							return;
 
 						node_guids[node_index] = root_guid;
 						const tg3_node& node   = model.nodes[node_index];
-						vec3f_t			lp	   = vec3f_t::zero;
-						quat_t			lr	   = quat_t::identity;
-						vec3f_t			ls	   = vec3f_t::one;
-						get_node_transform(node, basis, lp, lr, ls);
-						const mat4x3_t node_matrix = parent_matrix * mat4x3_t::transform(lp, lr, ls);
 
 						if (node.mesh >= 0 && static_cast<u32>(node.mesh) < model.meshes_count)
 						{
 							++mesh_node_count;
-							render_node_index  = node_index;
-							render_node_matrix = node_matrix;
+							render_node_index = node_index;
 
 							if (import_skinning && node.skin >= 0)
 							{
@@ -1770,7 +2090,7 @@ namespace sfg
 						for (u32 child_i = 0; child_i < node.children_count; ++child_i)
 						{
 							if (node.children[child_i] >= 0)
-								self(self, static_cast<u32>(node.children[child_i]), node_matrix);
+								self(self, static_cast<u32>(node.children[child_i]));
 						}
 					};
 
@@ -1781,7 +2101,7 @@ namespace sfg
 						for (u32 i = 0; i < scene->nodes_count; ++i)
 						{
 							if (scene->nodes[i] >= 0)
-								scan_render_node(scan_render_node, static_cast<u32>(scene->nodes[i]), mat4x3_t::identity);
+								scan_render_node(scan_render_node, static_cast<u32>(scene->nodes[i]));
 						}
 					}
 					else
@@ -1789,7 +2109,7 @@ namespace sfg
 						for (u32 i = 0; i < model.nodes_count; ++i)
 						{
 							if (node_parents[i] == UINT32_MAX)
-								scan_render_node(scan_render_node, i, mat4x3_t::identity);
+								scan_render_node(scan_render_node, i);
 						}
 					}
 
@@ -1809,40 +2129,22 @@ namespace sfg
 							mesh_name = "node_" + std::to_string(render_node_index);
 					}
 
-					vec3f_t local_pos	= vec3f_t::zero;
-					quat_t	local_rot	= quat_t::identity;
-					vec3f_t local_scale = vec3f_t::one;
-
-					if (mesh_node_count == 1 && has_skinned_mesh_node)
-					{
-						if (combined_skin_index >= 0 && static_cast<u32>(combined_skin_index) < skin_bind_corrections.size())
-							render_node_matrix = render_node_matrix * skin_bind_corrections[static_cast<u32>(combined_skin_index)];
-
-						render_node_matrix.decompose(local_pos, local_rot, local_scale);
-					}
+					const entity_guid_t owner = combined_skin_index < 0 ? root_guid : owners[combined_skin_index];
 
 					const entity_guid_t mesh_entity_guid = next_guid++;
 
 					prefab_json["local_entities"].push_back(world_cook_entity_header_t{
 						.guid		 = mesh_entity_guid,
-						.parent_guid = root_guid,
+						.parent_guid = owner,
 						.name		 = mesh_name,
-						.local_pos	 = local_pos,
-						.local_rot	 = local_rot,
-						.local_scale = local_scale,
+						.local_pos	 = vec3f_t::zero,
+						.local_rot	 = quat_t::identity,
+						.local_scale = vec3f_t::one,
 						.prefab		 = NULL_RESOURCE_HANDLE,
 					});
 
 					if (combined_mesh_guid != NULL_SID && combined_skin_index >= 0)
-					{
-						const u32  skin_index  = static_cast<u32>(combined_skin_index);
-						const auto skeleton_it = skeleton_guid_map.find(skin_index);
-
-						if (skin_index >= model.skins_count || skeleton_it == skeleton_guid_map.end())
-							return false;
-
-						add_skinned_mesh_renderer(mesh_entity_guid, combined_mesh_guid, skeleton_it->second, materials);
-					}
+						add_skinned_mesh_renderer(mesh_entity_guid, combined_mesh_guid, materials);
 					else if (combined_mesh_guid != NULL_SID)
 						add_mesh_renderer(mesh_entity_guid, combined_mesh_guid, materials);
 				}
@@ -1902,19 +2204,38 @@ namespace sfg
 			return false;
 		}
 
-		tg3_model		  model			= {};
+		tg3_model		  source_model	= {};
 		tg3_error_stack	  errors		= {};
 		tg3_parse_options parse_options = {};
 		tg3_error_stack_init(&errors);
 		tg3_parse_options_init(&parse_options);
 
 		const string_t		 base_dir	  = file_system_t::get_directory_of_file(source_full_path);
-		const tg3_error_code parse_result = tg3_parse_glb(&model, &errors, glb_data.data(), static_cast<u64>(glb_data.size()), base_dir.c_str(), static_cast<u32>(base_dir.size()), &parse_options);
+		const tg3_error_code parse_result = tg3_parse_glb(&source_model, &errors, glb_data.data(), static_cast<u64>(glb_data.size()), base_dir.c_str(), static_cast<u32>(base_dir.size()), &parse_options);
 
 		bool result = parse_result == TG3_OK;
 
 		if (!result)
 			SFG_ERR("failed to parse GLB file {0}: {1}", source_full_path, static_cast<u32>(parse_result));
+
+		tg3_model  model		  = source_model;
+		glb_rigs_t rigs			  = {};
+		bool	   combine_meshes = cook_config.combine_meshes;
+
+		if (result && cook_config.import_animations && model.skins_count != 0)
+		{
+			result = build_rigs(model, basis, rigs);
+
+			if (!result)
+				SFG_ERR("invalid GLB skin or joint data in {0}", source_full_path);
+
+			// A draw can only reference one palette. Keep mixed static and skinned assets separate.
+			for (u32 binding : rigs.mesh_bindings)
+			{
+				if (binding == UINT32_MAX || rigs.rigs.size() != 1)
+					combine_meshes = false;
+			}
+		}
 
 		if (result)
 		{
@@ -1995,10 +2316,10 @@ namespace sfg
 			// Compute total steps for smooth progress bar updates.
 			const u32  total_textures	= static_cast<u32>(texture_imports.size());
 			const u32  total_materials	= cook_config.import_materials ? model.materials_count : 0;
-			const u32  total_meshes		= model.meshes_count != 0 ? (cook_config.combine_meshes ? 1 : model.meshes_count) : 0;
-			const u32  total_collisions = (model.meshes_count != 0 && cook_config.import_collisions) ? (cook_config.combine_meshes ? 1 : model.meshes_count) : 0;
+			const u32  total_meshes		= model.meshes_count != 0 ? (combine_meshes ? 1 : model.meshes_count) : 0;
+			const u32  total_collisions = (model.meshes_count != 0 && cook_config.import_collisions) ? (combine_meshes ? 1 : model.meshes_count) : 0;
 			const u32  total_skeletons	= import_skinning ? model.skins_count : 0;
-			const bool has_prefab		= (model.meshes_count != 0 && (cook_config.combine_meshes || model.nodes_count != 0)) || (import_lights && model.nodes_count != 0);
+			const bool has_prefab		= (model.meshes_count != 0 && (combine_meshes || model.nodes_count != 0)) || import_skinning || (import_lights && model.nodes_count != 0);
 			const u32  total_anims		= cook_config.import_animations ? model.animations_count : 0;
 			const u32  total_steps		= math::max(1u, total_textures + total_materials + total_meshes + total_collisions + total_skeletons + (has_prefab ? 1u : 0u) + total_anims);
 			u32		   completed_steps	= 0;
@@ -2119,25 +2440,11 @@ namespace sfg
 
 			if (result && model.meshes_count != 0)
 			{
-				if (cook_config.combine_meshes)
+				if (combine_meshes)
 				{
 					report_step("Extracting combined mesh...");
-					result = import_mesh(assets_path,
-										 target_directory,
-										 source_full_path,
-										 model,
-										 model.meshes,
-										 basis,
-										 model.meshes_count,
-										 material_guid_map,
-										 skeleton_guid_map,
-										 import_skinning,
-										 cook_config.optimize_mesh,
-										 true,
-										 nullptr,
-										 asset_names,
-										 callbacks,
-										 &combined_mesh_guid);
+					result = import_mesh(
+						assets_path, target_directory, source_full_path, model, model.meshes, basis, model.meshes_count, material_guid_map, skeleton_guid_map, rigs, cook_config.optimize_mesh, true, nullptr, asset_names, callbacks, &combined_mesh_guid);
 					++completed_steps;
 
 					if (result && cook_config.import_collisions)
@@ -2157,8 +2464,7 @@ namespace sfg
 						msg += std::to_string(model.meshes_count);
 						report_step(msg.c_str());
 
-						result = import_mesh(
-							assets_path, target_directory, source_full_path, model, model.meshes + i, basis, 1, material_guid_map, skeleton_guid_map, import_skinning, cook_config.optimize_mesh, false, &mesh_guid_map, asset_names, callbacks, nullptr);
+						result = import_mesh(assets_path, target_directory, source_full_path, model, model.meshes + i, basis, 1, material_guid_map, skeleton_guid_map, rigs, cook_config.optimize_mesh, false, &mesh_guid_map, asset_names, callbacks, nullptr);
 						++completed_steps;
 
 						if (result && cook_config.import_collisions)
@@ -2187,7 +2493,7 @@ namespace sfg
 					msg += std::to_string(model.skins_count);
 					report_step(msg.c_str());
 
-					result = import_skeleton(assets_path, target_directory, skeleton_asset_names[i], skeleton_guid_map[i], model, model.skins[i], basis, i, mesh_guid_map, combined_mesh_guid, skin_bind_corrections[i], skeleton_guid_map, callbacks);
+					result = import_skeleton(assets_path, target_directory, skeleton_asset_names[i], skeleton_guid_map[i], model, model.skins[i], rigs, basis, i, mesh_guid_map, combined_mesh_guid, skin_bind_corrections[i], skeleton_guid_map, callbacks);
 					++completed_steps;
 				}
 			}
@@ -2196,8 +2502,8 @@ namespace sfg
 			if (result && has_prefab)
 			{
 				report_step("Creating prefab...");
-				const sid_t prefab_mesh_guid	  = cook_config.combine_meshes ? combined_mesh_guid : NULL_SID;
-				const sid_t prefab_collision_guid = cook_config.combine_meshes ? combined_collision_guid : NULL_SID;
+				const sid_t prefab_mesh_guid	  = combine_meshes ? combined_mesh_guid : NULL_SID;
+				const sid_t prefab_collision_guid = combine_meshes ? combined_collision_guid : NULL_SID;
 
 				result = import_prefab(
 					assets_path, target_directory, source_full_path, model, basis, import_skinning, import_lights, mesh_guid_map, skeleton_guid_map, skin_bind_corrections, material_guid_map, asset_names, prefab_mesh_guid, prefab_collision_guid, callbacks);
@@ -2221,7 +2527,7 @@ namespace sfg
 			}
 		}
 
-		tg3_model_free(&model);
+		tg3_model_free(&source_model);
 		tg3_error_stack_free(&errors);
 
 		if (result)

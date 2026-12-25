@@ -33,6 +33,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
+#include "editor/world/editor_world_util.hpp"
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/frame_vector.hpp>
@@ -48,7 +49,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/animation.hpp>
 #include <sfg/core/runtime/resources/font.hpp>
 #include <sfg/core/runtime/resources/mesh.hpp>
-#include <sfg/core/runtime/resources/mesh_def.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/ui/input/input_router.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
@@ -750,31 +750,16 @@ namespace sfg
 		world_t& world	= editor_world_controller_t::get().get_editor_world(_world)->get_world();
 		_display_entity = world.create_entity("animation_viewer_mesh");
 
-		component_skinned_mesh_renderer_t& skinned_renderer = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value).add_or_get_as<component_skinned_mesh_renderer_t>(_display_entity);
-		component_animation_player_t&	   animation_player = world.get_component_table(type_id_t<component_animation_player_t>::value).add_or_get_as<component_animation_player_t>(_display_entity);
-		const animation_runtime_t*		   animation		= resource_manager_t::get().find_runtime<animation_runtime_t>(_animation_guid);
+		editor_world_util_t::set_skeleton_preview(world, _display_entity, _data.target_skeleton, _preview_skeleton.preview_mesh);
+		component_animation_player_t& animation_player = world.get_component_table(type_id_t<component_animation_player_t>::value).add_or_get_as<component_animation_player_t>(_display_entity);
+		const animation_runtime_t*	  animation		   = resource_manager_t::get().find_runtime<animation_runtime_t>(_animation_guid);
 
-		skinned_renderer.mesh			  = _preview_skeleton.preview_mesh;
-		skinned_renderer.skeleton		  = _data.target_skeleton;
 		animation_player.animation		  = _animation_guid;
 		animation_player.scrub_ratio	  = animation != nullptr && animation->duration > 0.0f ? math::min(_cursor_time / animation->duration, 1.0f) : 0.0f;
 		animation_player.speed_multiplier = _data.speed_multiplier;
 		animation_player.is_looping		  = _is_playing;
 		animation_player.is_scrub		  = !_is_playing;
 		animation_player.in_place		  = _data.in_place;
-
-		mesh_def_t mesh_def = {};
-
-		if (editor_asset_manager_t::get().load_mesh_def(_preview_skeleton.preview_mesh, mesh_def) && !mesh_def.preview_materials.empty())
-		{
-			for (const resource_handle_t material : mesh_def.preview_materials)
-				skinned_renderer.materials.push_back(material);
-		}
-		else
-		{
-			for (size_t material_index = 0; material_index < decltype(skinned_renderer.materials)::capacity; ++material_index)
-				skinned_renderer.materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
-		}
 
 		world.scan_for_resources(_display_entity, true);
 

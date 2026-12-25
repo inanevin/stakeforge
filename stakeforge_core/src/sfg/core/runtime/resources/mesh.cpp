@@ -63,7 +63,7 @@ namespace sfg
 			*runtime					 = {};
 			*internals					 = {};
 
-			stream >> internals->local_bounds >> runtime->is_skinned >> runtime->primitive_count >> runtime->vertex_count >> runtime->index_count;
+			stream >> internals->local_bounds >> runtime->is_skinned >> runtime->required_joint_count >> runtime->primitive_count >> runtime->vertex_count >> runtime->index_count;
 			internals->local_bounds.update_half_extents();
 			runtime->vertex_stride		 = runtime->is_skinned ? sizeof(vertex_skinned_gpu_t) : sizeof(vertex_static_gpu_t);
 			runtime->index_stride		 = sizeof(primitive_index_t);

@@ -558,24 +558,7 @@ namespace sfg
 
 		_display_entity = world.create_entity("skeleton_viewer_mesh");
 
-		component_skinned_mesh_renderer_t& skinned_renderer = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value).add_or_get_as<component_skinned_mesh_renderer_t>(_display_entity);
-
-		skinned_renderer.mesh	  = _preview_mesh;
-		skinned_renderer.skeleton = _skeleton_guid;
-
-		mesh_def_t mesh_def = {};
-
-		if (editor_asset_manager_t::get().load_mesh_def(_preview_mesh, mesh_def) && !mesh_def.preview_materials.empty())
-		{
-			for (const resource_handle_t material : mesh_def.preview_materials)
-				skinned_renderer.materials.push_back(material);
-		}
-		else
-		{
-			for (size_t i = 0; i < decltype(skinned_renderer.materials)::capacity; ++i)
-				skinned_renderer.materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
-		}
-
+		editor_world_util_t::set_skeleton_preview(world, _display_entity, _skeleton_guid, _preview_mesh);
 		update_animation_player(true);
 		world.scan_for_resources(_display_entity, true);
 	}
@@ -593,22 +576,23 @@ namespace sfg
 
 	void editor_panel_skeleton_viewer_t::draw_skeleton(world_t& world) const
 	{
-		const ecs_component_table_t&					system_skinned_table = world.get_component_table(type_id_t<component_system_skinned_mesh_renderer_t>::value);
-		const component_system_skinned_mesh_renderer_t* system_skinned		 = system_skinned_table.find_as_const<component_system_skinned_mesh_renderer_t>(_display_entity);
+		const ecs_component_table_t&	   pose_table = world.get_component_table(type_id_t<component_system_skeleton_t>::value);
+		const component_system_skeleton_t* pose		  = pose_table.find_as_const<component_system_skeleton_t>(_display_entity);
 
-		if (system_skinned == nullptr)
+		if (pose == nullptr)
 			return;
 
 		resource_manager_t&		  resource_manager = resource_manager_t::get();
-		const skeleton_runtime_t* skeleton		   = resource_manager.find_runtime<skeleton_runtime_t>(system_skinned->skeleton);
+		const skeleton_runtime_t* skeleton		   = resource_manager.find_runtime<skeleton_runtime_t>(pose->skeleton);
 
 		if (skeleton == nullptr)
 			return;
 
-		const skeleton_joint_runtime_t* joints		   = resource_manager.get_memory().get<skeleton_joint_runtime_t>(skeleton->joints);
-		const span_t<const mat4x3_t>	bones		   = world.get_animation_processor().get_skinning_matrices(system_skinned->bone_alloc);
-		const mat4x3_t					mesh_transform = world.calculate_entity_abs_matrix(_display_entity);
-		world_debug_draw_t&				debug_draw	   = world.get_debug_draw();
+		const auto*					 parents		= resource_manager.get_memory().get<u32>(skeleton->parent_indices);
+		const auto*					 bind			= resource_manager.get_memory().get<mat4x3_t>(skeleton->bind_global_pose);
+		const span_t<const mat4x3_t> bones			= world.get_animation_processor().get_skinning_matrices(pose->skinning_matrices);
+		const mat4x3_t				 mesh_transform = world.calculate_entity_abs_matrix(_display_entity);
+		world_debug_draw_t&			 debug_draw		= world.get_debug_draw();
 
 		frame_vector_t<u8> selected = {};
 
@@ -623,20 +607,20 @@ namespace sfg
 
 		for (u32 joint_index = 0; joint_index < skeleton->joint_count; ++joint_index)
 		{
-			const skeleton_joint_runtime_t& joint = joints[joint_index];
+			const u32 parent = parents[joint_index];
 
-			if (joint.parent_index == SKELETON_JOINT_NO_PARENT)
+			if (parent == SKELETON_JOINT_NO_PARENT)
 				continue;
 
-			const vec3f_t position		  = mesh_transform * (bones.data[joint_index] * joint.bind_global.get_translation());
-			const vec3f_t parent_position = mesh_transform * (bones.data[joint.parent_index] * joints[joint.parent_index].bind_global.get_translation());
+			const vec3f_t position		  = mesh_transform * (bones.data[joint_index] * bind[joint_index].get_translation());
+			const vec3f_t parent_position = mesh_transform * (bones.data[parent] * bind[parent].get_translation());
 
 			debug_draw.draw_line(parent_position, position, selected[joint_index] != 0 ? selected_color : color_t::white, 2.0f, debug_draw_depth_e::always_visible);
 		}
 
 		if (_selected_joint_index != SKELETON_JOINT_NO_PARENT)
 		{
-			const mat4x3_t transform = mesh_transform * bones.data[_selected_joint_index] * joints[_selected_joint_index].bind_global;
+			const mat4x3_t transform = mesh_transform * bones.data[_selected_joint_index] * bind[_selected_joint_index];
 			const f32	   length	 = math::max(0.05f, (_skeleton.local_bounds.bounds_max - _skeleton.local_bounds.bounds_min).magnitude() * 0.08f) * 0.2f;
 
 			editor_world_util_t::draw_transform_axes(debug_draw, transform, length, 2.0f, debug_draw_depth_e::always_visible);
@@ -963,21 +947,21 @@ namespace sfg
 		if (_slot_previews.empty())
 			return;
 
-		const component_system_skinned_mesh_renderer_t* skinned = world.get_component_table(type_id_t<component_system_skinned_mesh_renderer_t>::value).find_as_const<component_system_skinned_mesh_renderer_t>(_display_entity);
+		const component_system_skeleton_t* pose = world.get_component_table(type_id_t<component_system_skeleton_t>::value).find_as_const<component_system_skeleton_t>(_display_entity);
 
-		if (skinned == nullptr)
+		if (pose == nullptr)
 			return;
 
 		resource_manager_t&		  resources = resource_manager_t::get();
-		const skeleton_runtime_t* skeleton	= resources.find_runtime<skeleton_runtime_t>(skinned->skeleton);
+		const skeleton_runtime_t* skeleton	= resources.find_runtime<skeleton_runtime_t>(pose->skeleton);
 
 		if (skeleton == nullptr)
 			return;
 
-		const skeleton_joint_runtime_t* joints		   = resources.get_memory().get<skeleton_joint_runtime_t>(skeleton->joints);
-		const span_t<const mat4x3_t>	bones		   = world.get_animation_processor().get_skinning_matrices(skinned->bone_alloc);
-		const mat4x3_t					mesh_transform = world.calculate_entity_abs_matrix(_display_entity);
-		bool							updated		   = false;
+		const auto*					 bind			= resources.get_memory().get<mat4x3_t>(skeleton->bind_global_pose);
+		const span_t<const mat4x3_t> bones			= world.get_animation_processor().get_skinning_matrices(pose->skinning_matrices);
+		const mat4x3_t				 mesh_transform = world.calculate_entity_abs_matrix(_display_entity);
+		bool						 updated		= false;
 
 		for (size_t i = 0; i < _slot_previews.size(); ++i)
 		{
@@ -987,7 +971,7 @@ namespace sfg
 			if (preview.entity == NULL_ENTITY_ID || slot.slot_joint_index == SKELETON_JOINT_NO_PARENT)
 				continue;
 
-			const mat4x3_t parent	= mesh_transform * bones.data[slot.slot_joint_index] * joints[slot.slot_joint_index].bind_global;
+			const mat4x3_t parent	= mesh_transform * bones.data[slot.slot_joint_index] * bind[slot.slot_joint_index];
 			vec3f_t		   position = vec3f_t::zero;
 			quat_t		   rotation = quat_t::identity;
 			vec3f_t		   scale	= vec3f_t::one;
@@ -1665,22 +1649,22 @@ namespace sfg
 		if (joint_index == SKELETON_JOINT_NO_PARENT)
 			return false;
 
-		world_t&										world	= editor_world_controller_t::get().get_editor_world(_world)->get_world();
-		const component_system_skinned_mesh_renderer_t* skinned = world.get_component_table(type_id_t<component_system_skinned_mesh_renderer_t>::value).find_as_const<component_system_skinned_mesh_renderer_t>(_display_entity);
+		world_t&						   world = editor_world_controller_t::get().get_editor_world(_world)->get_world();
+		const component_system_skeleton_t* pose	 = world.get_component_table(type_id_t<component_system_skeleton_t>::value).find_as_const<component_system_skeleton_t>(_display_entity);
 
-		if (skinned == nullptr)
+		if (pose == nullptr)
 			return false;
 
 		resource_manager_t&		  resources = resource_manager_t::get();
-		const skeleton_runtime_t* skeleton	= resources.find_runtime<skeleton_runtime_t>(skinned->skeleton);
+		const skeleton_runtime_t* skeleton	= resources.find_runtime<skeleton_runtime_t>(pose->skeleton);
 
 		if (skeleton == nullptr)
 			return false;
 
-		const skeleton_joint_runtime_t* joints = resources.get_memory().get<skeleton_joint_runtime_t>(skeleton->joints);
-		const span_t<const mat4x3_t>	bones  = world.get_animation_processor().get_skinning_matrices(skinned->bone_alloc);
+		const auto*					 bind  = resources.get_memory().get<mat4x3_t>(skeleton->bind_global_pose);
+		const span_t<const mat4x3_t> bones = world.get_animation_processor().get_skinning_matrices(pose->skinning_matrices);
 
-		transform = world.calculate_entity_abs_matrix(_display_entity) * bones.data[joint_index] * joints[joint_index].bind_global;
+		transform = world.calculate_entity_abs_matrix(_display_entity) * bones.data[joint_index] * bind[joint_index];
 
 		return true;
 	}
@@ -2225,10 +2209,10 @@ namespace sfg
 	{
 		editor_panel_skeleton_viewer_t& viewer = *static_cast<editor_panel_skeleton_viewer_t*>(user_data);
 
-		component_system_skinned_mesh_renderer_t* renderer = viewer._display_entity == NULL_ENTITY_ID ? nullptr : world.get_component_table<component_system_skinned_mesh_renderer_t>().find_as<component_system_skinned_mesh_renderer_t>(viewer._display_entity);
-		const u32								  motion_joint = viewer._skeleton.motion_joint_index == SKELETON_JOINT_NO_PARENT ? viewer._skeleton.root_joint_index : viewer._skeleton.motion_joint_index;
+		component_system_skeleton_t* pose		  = viewer._display_entity == NULL_ENTITY_ID ? nullptr : world.get_component_table<component_system_skeleton_t>().find_as<component_system_skeleton_t>(viewer._display_entity);
+		const u32					 motion_joint = viewer._skeleton.motion_joint_index == SKELETON_JOINT_NO_PARENT ? viewer._skeleton.root_joint_index : viewer._skeleton.motion_joint_index;
 
-		if (renderer != nullptr && renderer->motion_joint_index != motion_joint)
+		if (pose != nullptr && pose->motion_joint_index != motion_joint)
 		{
 			mat4x3_t reference = viewer._skeleton.joints[motion_joint].local;
 
@@ -2237,9 +2221,9 @@ namespace sfg
 
 			const vec3f_t position = viewer._skeleton.skinning_transform * reference.get_translation();
 
-			renderer->motion_reference_position = {position.x, position.z};
-			renderer->motion_joint_index		= motion_joint;
-			renderer->needs_skinning			= true;
+			pose->motion_reference_position = {position.x, position.z};
+			pose->motion_joint_index		= motion_joint;
+			pose->needs_evaluation			= true;
 		}
 
 		viewer.update_slot_entity_transforms(world);

@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/runtime/resources/resource_file_system.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
+#include "core/runtime/animation/common_animation.hpp"
 #include "core/common/hashing.hpp"
 #include "core/data/istream.hpp"
 #include "core/data/ostream.hpp"
@@ -70,6 +71,16 @@ namespace sfg
 		runtime->joints				= mem.allocate_bytes(sizeof(skeleton_joint_runtime_t) * joint_count, alignof(skeleton_joint_runtime_t));
 		runtime->evaluation_order	= mem.allocate<u32>(joint_count);
 
+		u32*			   parents		= nullptr;
+		mat4x3_t*		   inverse_bind = nullptr;
+		mat4x3_t*		   bind_global	= nullptr;
+		decomposed_bone_t* bind_local	= nullptr;
+		runtime->parent_indices			= mem.allocate<u32>(joint_count, parents);
+		runtime->inverse_bind_matrices	= mem.allocate<mat4x3_t>(joint_count, inverse_bind);
+		runtime->bind_global_pose		= mem.allocate<mat4x3_t>(joint_count, bind_global);
+		runtime->bind_local_pose		= mem.allocate<decomposed_bone_t>(joint_count, bind_local);
+		stream.read_to_raw(reinterpret_cast<u8*>(bind_local), sizeof(decomposed_bone_t) * joint_count);
+
 		if (runtime->slot_count != 0)
 			runtime->slots = mem.allocate_bytes(sizeof(skeleton_slot_runtime_t) * runtime->slot_count, alignof(skeleton_slot_runtime_t));
 
@@ -82,16 +93,24 @@ namespace sfg
 			const chunk_handle32_t		name  = mem.allocate_text(joint.name.c_str());
 
 			runtime_joints[i] = {
-				.local		  = joint.local,
-				.inverse_bind = joint.inverse_bind,
-				.bind_global  = joint.inverse_bind.inverse(),
-				.name_hash	  = joint.name_hash,
-				.name		  = name,
-				.parent_index = joint.parent_index,
+				.name_hash = joint.name_hash,
+				.name	   = name,
 			};
 
+			parents[i]					= joint.parent_index;
+			inverse_bind[i]				= joint.inverse_bind;
+			bind_global[i]				= joint.inverse_bind.inverse();
 			runtime_evaluation_order[i] = skeleton.evaluation_order[i];
 		}
+
+		const u32 motion_joint = runtime->motion_joint_index == SKELETON_JOINT_NO_PARENT ? runtime->root_joint_index : runtime->motion_joint_index;
+		mat4x3_t  reference	   = mat4x3_t::identity;
+
+		for (u32 joint = motion_joint; joint != SKELETON_JOINT_NO_PARENT; joint = parents[joint])
+			reference = skeleton.joints[joint].local * reference;
+
+		const vec3f_t motion			   = (runtime->skinning_transform * reference).get_translation();
+		runtime->motion_reference_position = {motion.x, motion.z};
 
 		if (runtime->slot_count != 0)
 		{
@@ -154,6 +173,10 @@ namespace sfg
 
 		mem.free(runtime->joints);
 		mem.free(runtime->evaluation_order);
+		mem.free(runtime->parent_indices);
+		mem.free(runtime->inverse_bind_matrices);
+		mem.free(runtime->bind_global_pose);
+		mem.free(runtime->bind_local_pose);
 
 		if (runtime->slot_count != 0)
 		{

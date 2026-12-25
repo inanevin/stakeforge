@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 
 #include <sfg/core/data/span.hpp>
+#include <sfg/core/runtime/resources/resource_handle.hpp>
 #include <sfg/core/runtime/world/ecs_defs.hpp>
 
 namespace sfg
@@ -60,7 +61,9 @@ namespace sfg
 		static aabb_t get_focus_bounds(const world_t& world, span_t<const entity_id_t> selected);
 
 		/// <summary>Collects mesh bounds in world space or in the supplied reference frame.</summary>
-		static bool		   get_entity_tree_mesh_bounds(const world_t& world, entity_id_t root, aabb_t& out_bounds, const mat4x3_t* world_to_frame = nullptr);
+		static bool get_entity_tree_mesh_bounds(const world_t& world, entity_id_t root, aabb_t& out_bounds, const mat4x3_t* world_to_frame = nullptr);
+		/// <summary>Sets the preview skeleton and adds or removes its optional skinned mesh.</summary>
+		static void		   set_skeleton_preview(world_t& world, entity_id_t entity, resource_handle_t skeleton, resource_handle_t mesh);
 		static entity_id_t install_default_scene_light(world_t& world);
 		static void		   apply_preview_environment(world_t& world, editor_preview_scene_t& scene, editor_world_preview_environment_e environment, f32 spotlight_y = 5.0f);
 		static void		   update_preview_spotlight_height(world_t& world, const editor_preview_scene_t& scene, f32 spotlight_y);

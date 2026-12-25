@@ -103,7 +103,10 @@ namespace sfg
 
 	void world_sequence_controller_t::clear()
 	{
-		end_preview();
+		release_tracks(_preview);
+		_preview_entity = NULL_ENTITY_ID;
+		_preview		= {};
+		_preview_camera = {};
 
 		ecs_component_table_t&			systems = _world->get_component_table<component_system_sequence_player_t>();
 		const ecs_component_table_ref_t refs[]	= {systems.ref()};
@@ -388,7 +391,8 @@ namespace sfg
 
 			if (step.finished && is_playing(step.entity) && get_time(step.entity) == step.sample.time)
 			{
-				stop(step.entity);
+				release_tracks(systems.get_as<component_system_sequence_player_t>(step.entity));
+				systems.remove(step.entity);
 				_world->on_sequence_finished(step.entity);
 			}
 		}
@@ -456,7 +460,7 @@ namespace sfg
 		if (sys == nullptr)
 			return;
 
-		release_tracks(*sys);
+		release_tracks(*sys, true);
 		systems.remove(entity);
 	}
 
@@ -481,7 +485,7 @@ namespace sfg
 		const f32 prev_time = sys.previous_time;
 		const f32 end_time	= sequence->duration;
 		evaluate_immediate(sys, *sequence, {.time = end_time, .camera_priority = player->camera_priority, .seek = true});
-		release_tracks(sys);
+		release_tracks(sys, true);
 		sys = {.current_time = end_time, .previous_time = end_time};
 
 		if (fire_remaining_events && sequence->event_count > 0 && prev_time < end_time)
@@ -582,8 +586,8 @@ namespace sfg
 		if (!_preview.bindings)
 			return false;
 
-		const entity_id_t pending = _aux.get<bindings_t>(_preview.bindings)->pending_renderer;
-		return pending != NULL_ENTITY_ID && _world->get_component_table<component_system_skinned_mesh_renderer_t>().has(pending);
+		const entity_id_t pending = _aux.get<bindings_t>(_preview.bindings)->pending_skeleton;
+		return pending != NULL_ENTITY_ID && _world->get_component_table<component_system_skeleton_t>().has(pending);
 	}
 
 	void world_sequence_controller_t::preview(entity_id_t entity, resource_handle_t handle, f32 time, bool playing, bool seek)
@@ -607,7 +611,6 @@ namespace sfg
 		}
 
 		evaluate_immediate(_preview, *sequence, {.time = time, .sound = playing, .preview = true, .seek = seek});
-		_world->get_animation_processor().sync_slot_attachments();
 	}
 
 	span_t<const entity_id_t> world_sequence_controller_t::get_preview_slots() const
@@ -621,7 +624,7 @@ namespace sfg
 
 	void world_sequence_controller_t::end_preview()
 	{
-		release_tracks(_preview);
+		release_tracks(_preview, true);
 		_preview_entity = NULL_ENTITY_ID;
 		_preview		= {};
 		_preview_camera = {};
@@ -714,7 +717,7 @@ namespace sfg
 
 	void world_sequence_controller_t::evaluate_media(bindings_t& bindings, const sequence_runtime_t& sequence, const evaluation_t& sample)
 	{
-		bindings.pending_renderer = NULL_ENTITY_ID;
+		bindings.pending_skeleton = NULL_ENTITY_ID;
 
 		for (size_t i = bindings.media_begin; i < bindings.tracks.size; ++i)
 		{
@@ -739,7 +742,8 @@ namespace sfg
 			_world->update_world_transforms();
 
 		evaluate_media(bindings, sequence, sample);
-		_world->get_animation_processor().flush_pose_overrides();
+		_world->get_animation_processor().evaluate_poses();
+		_world->get_animation_processor().finalize_poses();
 	}
 
 	bool world_sequence_controller_t::is_playing(entity_id_t entity) const
@@ -758,8 +762,10 @@ namespace sfg
 		return sys != nullptr ? sys->current_time : 0.0f;
 	}
 
-	void world_sequence_controller_t::release_tracks(component_system_sequence_player_t& runtime)
+	void world_sequence_controller_t::release_tracks(component_system_sequence_player_t& runtime, bool immediate)
 	{
+		bool released_pose = false;
+
 		if (runtime.bindings)
 		{
 			stop_runtime_audio(runtime);
@@ -769,7 +775,10 @@ namespace sfg
 			for (const resolved_track_t& track : bindings.tracks)
 			{
 				if (track.valid && track.kind == sequence_track_kind_e::animation_clip)
+				{
 					_world->get_animation_processor().clear_pose_override(track.entity, bindings.owner);
+					released_pose = true;
+				}
 			}
 
 			_aux.free(runtime.bindings);
@@ -792,6 +801,12 @@ namespace sfg
 		}
 
 		runtime.bindings_dirty = true;
+
+		if (immediate && released_pose)
+		{
+			_world->get_animation_processor().evaluate_poses();
+			_world->get_animation_processor().finalize_poses();
+		}
 	}
 
 	void world_sequence_controller_t::resolve_bindings(entity_id_t entity, component_system_sequence_player_t& runtime, const component_sequence_player_t& player, const sequence_runtime_t& sequence)
@@ -1477,8 +1492,8 @@ namespace sfg
 		{
 			_world->get_animation_processor().clear_pose_override(resolved.entity, bindings.owner);
 
-			if (sample.preview && !_world->get_component_table<component_system_skinned_mesh_renderer_t>().has(resolved.entity))
-				bindings.pending_renderer = resolved.entity;
+			if (sample.preview && !_world->get_component_table<component_system_skeleton_t>().has(resolved.entity))
+				bindings.pending_skeleton = resolved.entity;
 		}
 	}
 
