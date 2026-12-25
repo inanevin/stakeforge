@@ -51,6 +51,7 @@ namespace sfg
 				return false;
 
 			world.destroy_entity_tree(root);
+			world_util_t::sync_resources(world);
 			editor_command_entity_util_t::restore_selection(payload.previous_selection_context, system.get_aux_data(), payload.previous_selection, payload.previous_anchor_guid);
 
 			return true;
@@ -81,12 +82,10 @@ namespace sfg
 			if (root == NULL_ENTITY_ID)
 				return false;
 
-			world_cooker_t::make_prefab_chain(world, root, payload.prefab);
-
 			if (payload.snapshot)
 			{
-				world.scan_for_resources(root);
-				world.load_all_used_resources();
+				world_cooker_t::make_prefab_chain(world, root, payload.prefab);
+				world_util_t::sync_resources(world);
 			}
 
 			if (parent != NULL_ENTITY_ID)

@@ -412,6 +412,9 @@ namespace sfg
 			{
 				world.destroy_entity(_display_entity);
 				_display_entity = NULL_ENTITY_ID;
+
+				if (_skeleton.joints.empty())
+					world_util_t::sync_resources(world);
 			}
 		}
 
@@ -422,7 +425,7 @@ namespace sfg
 			_display_entity = world.create_entity("ragdoll_preview");
 
 		editor_world_util_t::set_skeleton_preview(world, _display_entity, _ragdoll.target_skeleton, _show_mesh ? _skeleton.preview_mesh : NULL_RESOURCE_HANDLE);
-		world.scan_for_resources(_display_entity, true);
+		world_util_t::sync_resources(world);
 	}
 
 	bool editor_panel_ragdoll_viewer_t::start_simulation()
@@ -443,14 +446,13 @@ namespace sfg
 
 		if (_ragdoll.physical_material != NULL_RESOURCE_HANDLE)
 		{
-			world.add_resource(resource_type_e::physical_material, _ragdoll.physical_material);
-			world.load_all_used_resources();
-
-			if (resource_manager_t::get().find_runtime<physical_material_runtime_t>(_ragdoll.physical_material) == nullptr)
+			if (resource_manager_t::get().load_resource(_ragdoll.physical_material, resource_type_e::physical_material) != resource_state_e::ready)
 			{
 				set_status_text("Material could not be loaded", editor_theme_t::get().color_accent_err);
 				return false;
 			}
+
+			_simulation_material = _ragdoll.physical_material;
 		}
 
 		world.tick_animation_logic(0.0f);
@@ -458,7 +460,7 @@ namespace sfg
 		_simulating = world.get_physics().create_ragdoll(_display_entity, _ragdoll);
 
 		if (!_simulating)
-			world.get_component_table<component_ragdoll_t>().remove(_display_entity);
+			reset_simulation();
 
 		const editor_theme_t& theme = editor_theme_t::get();
 		set_status_text(_simulating ? "Simulating preview" : "Simulation failed; see log", _simulating ? theme.color_accent_green : theme.color_accent_err);
@@ -541,6 +543,12 @@ namespace sfg
 
 		if (ragdolls.has(_display_entity))
 			ragdolls.remove(_display_entity);
+
+		if (_simulation_material != NULL_RESOURCE_HANDLE)
+		{
+			resource_manager_t::get().unload_resource(_simulation_material);
+			_simulation_material = NULL_RESOURCE_HANDLE;
+		}
 
 		world.set_entity_pos_local(_display_entity, vec3f_t::zero);
 		world.set_entity_rot_local(_display_entity, quat_t::identity);
@@ -808,6 +816,9 @@ namespace sfg
 	{
 		if (_world.is_null())
 			return;
+
+		if (_simulating)
+			reset_simulation();
 
 		editor_world_controller_t::get().destroy_world(_world);
 

@@ -216,14 +216,13 @@ namespace sfg
 		if (brush_table.is_empty() && _states.is_empty())
 			return true;
 
-		ecs_component_table_t&			mesh_table				  = world.get_component_table(type_id_t<component_mesh_renderer_t>::value);
-		ecs_component_table_t&			physical_table			  = world.get_component_table(type_id_t<component_physical_t>::value);
-		const ecs_component_table_t&	sys_xform_table			  = world.get_component_table(type_id_t<component_system_transform_t>::value);
-		const span_t<const entity_id_t> selected_entities		  = edit_context != nullptr ? edit_context->get_selected_entities() : span_t<const entity_id_t>{};
-		bool							selected_component_added  = false;
-		bool							selected_mesh_changed	  = false;
-		bool							selected_phys_changed	  = false;
-		bool							needs_world_resource_load = false;
+		ecs_component_table_t&			mesh_table				 = world.get_component_table(type_id_t<component_mesh_renderer_t>::value);
+		ecs_component_table_t&			physical_table			 = world.get_component_table(type_id_t<component_physical_t>::value);
+		const ecs_component_table_t&	sys_xform_table			 = world.get_component_table(type_id_t<component_system_transform_t>::value);
+		const span_t<const entity_id_t> selected_entities		 = edit_context != nullptr ? edit_context->get_selected_entities() : span_t<const entity_id_t>{};
+		bool							selected_component_added = false;
+		bool							selected_mesh_changed	 = false;
+		bool							selected_phys_changed	 = false;
 
 		auto is_selected = [&](entity_id_t entity) -> bool { return selected_entities.size != 0 && std::find(selected_entities.data, selected_entities.data + selected_entities.size, entity) != selected_entities.data + selected_entities.size; };
 
@@ -303,7 +302,6 @@ namespace sfg
 			const mat4x3_t&					  matrix			 = sys_xform_table.get_as_const<component_system_transform_t>(entity).abs_mat;
 			blockout_state_t&				  state				 = _states.add_or_get_as<blockout_state_t>(entity);
 			const resource_handle_t			  previous_collision = state.collision;
-			const bool						  first				 = state.mesh == NULL_RESOURCE_HANDLE;
 
 			if (!update_outputs(state, brush, matrix, world.get_entity_name(entity), !interactive_drag, _build, _payload))
 			{
@@ -337,15 +335,6 @@ namespace sfg
 				selected_mesh_changed |= selected;
 			}
 
-			if (first || default_material)
-			{
-				for (resource_handle_t material : renderer->materials)
-				{
-					if (material != NULL_RESOURCE_HANDLE)
-						needs_world_resource_load |= world.add_resource(resource_type_e::material, material);
-				}
-			}
-
 			if (brush.auto_collider)
 			{
 				if (physical == nullptr)
@@ -361,9 +350,6 @@ namespace sfg
 					physical->collision_mesh = state.collision;
 					selected_phys_changed |= selected;
 				}
-
-				if ((first || previous_collision == NULL_RESOURCE_HANDLE) && physical->physical_material != NULL_RESOURCE_HANDLE)
-					needs_world_resource_load |= world.add_resource(resource_type_e::physical_material, physical->physical_material);
 			}
 			else if (physical != nullptr && previous_collision != NULL_RESOURCE_HANDLE && physical->collision_mesh == previous_collision)
 			{
@@ -372,8 +358,8 @@ namespace sfg
 			}
 		}
 
-		if (needs_world_resource_load)
-			world.load_all_used_resources();
+		if (!changed.empty() || !removed.empty())
+			world_util_t::sync_resources(world);
 
 		if (selected_component_added)
 			edit_context->notify_selected_component_changed(NULL_SID);
@@ -580,7 +566,6 @@ namespace sfg
 			mut_brush_table.remove(target);
 
 		editor_world->get_blockout_controller().sync(world, false, &editor_world->get_edit_context());
-		world.scan_for_resources(target, true);
 		editor_world->get_edit_context().apply_entity_selection({.data = &target, .size = 1}, target);
 		editor_world_controller_t::get().mark_world_dirty(world_handle);
 		editor_world->get_input_controller().show_toast("Baked to assets/blockout/", 2.0f);

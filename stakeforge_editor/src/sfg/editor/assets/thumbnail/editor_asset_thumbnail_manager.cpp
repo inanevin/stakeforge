@@ -186,8 +186,7 @@ namespace sfg
 			if (thumbnail.thumbnail_guid != thumbnail_guid || thumbnail_guid == NULL_SID)
 				continue;
 
-			if (resource_manager_t::get().reload_resource(thumbnail_guid) == resource_state_e::failed)
-				thumbnail = {};
+			resource_manager_t::get().reload_resource(thumbnail_guid);
 
 			return;
 		}
@@ -226,14 +225,9 @@ namespace sfg
 
 		if (action == editor_asset_action_e::cooked)
 		{
-			resource_manager_t& resource_manager = resource_manager_t::get();
-
 			for (size_t i = 0; i < asset_guids.size; ++i)
 			{
 				const sid_t asset_guid = asset_guids.data[i];
-
-				if (resource_manager.find_entry(asset_guid) != nullptr)
-					resource_manager.reload_resource(asset_guid);
 
 				const editor_asset_t* asset = asset_manager.find_asset(asset_guid);
 

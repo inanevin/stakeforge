@@ -101,21 +101,22 @@ namespace sfg
 		_world = nullptr;
 	}
 
-	void world_sequence_controller_t::clear()
+	bool world_sequence_controller_t::clear()
 	{
-		release_tracks(_preview);
-		_preview_entity = NULL_ENTITY_ID;
-		_preview		= {};
-		_preview_camera = {};
+		bool resources_changed = release_tracks(_preview);
+		_preview_entity		   = NULL_ENTITY_ID;
+		_preview			   = {};
+		_preview_camera		   = {};
 
 		ecs_component_table_t&			systems = _world->get_component_table<component_system_sequence_player_t>();
 		const ecs_component_table_ref_t refs[]	= {systems.ref()};
 
 		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
-			release_tracks(row.get_mutable<component_system_sequence_player_t>(0));
+			resources_changed |= release_tracks(row.get_mutable<component_system_sequence_player_t>(0));
 
 		systems.clear();
 		SFG_ASSERT(_snapshot_owners.empty());
+		return resources_changed;
 	}
 
 	void world_sequence_controller_t::begin_play()
@@ -153,7 +154,10 @@ namespace sfg
 	{
 		SFG_ASSERT(_world != nullptr);
 
-		clear();
+		const bool resources_changed = clear();
+
+		if (resources_changed)
+			world_util_t::sync_resources(*_world);
 	}
 
 	void world_sequence_controller_t::destroy_entity(entity_id_t entity)
@@ -170,7 +174,7 @@ namespace sfg
 		}
 
 		if (_preview_entity == entity)
-			end_preview();
+			release_preview();
 
 		if (_preview_camera.from == entity || _preview_camera.to == entity)
 			_preview_camera = {};
@@ -234,12 +238,14 @@ namespace sfg
 			_preview.bindings_dirty = true;
 	}
 
-	void world_sequence_controller_t::prepare(entity_id_t entity, component_system_sequence_player_t& sys, const component_sequence_player_t& player, const sequence_runtime_t& sequence)
+	bool world_sequence_controller_t::prepare(entity_id_t entity, component_system_sequence_player_t& sys, const component_sequence_player_t& player, const sequence_runtime_t& sequence)
 	{
+		bool resources_changed = false;
+
 		if (sys.bindings_dirty || sys.sequence != player.sequence || sys.table_revision != _world->get_component_table_revision())
 		{
-			release_tracks(sys);
-			sys.sequence = player.sequence;
+			resources_changed = release_tracks(sys);
+			sys.sequence	  = player.sequence;
 			resolve_bindings(entity, sys, player, sequence);
 
 			if (sequence.camera_cut_count != 0)
@@ -248,6 +254,8 @@ namespace sfg
 
 		if (player.restore_on_stop && !sys.snapshot_captured)
 			capture_snapshot(sys, sequence);
+
+		return resources_changed;
 	}
 
 	void world_sequence_controller_t::tick(f32 delta_time)
@@ -276,8 +284,9 @@ namespace sfg
 			_world->get_component_table<component_sequence_player_t>().ref().optional(),
 		};
 
-		frame_vector_t<entity_id_t> removed = {};
-		frame_vector_t<pending_t>	pending = {};
+		frame_vector_t<entity_id_t> removed			  = {};
+		frame_vector_t<pending_t>	pending			  = {};
+		bool						resources_changed = false;
 
 		// ECS visits set bits in ascending entity order. Defer structural changes while rows are borrowed.
 		for (ecs_query_row_t& row : ecs_t::inner_join({.data = refs, .size = std::size(refs)}))
@@ -287,7 +296,7 @@ namespace sfg
 
 			if (player == nullptr || disabled.has(row.id) || player->sequence == NULL_RESOURCE_HANDLE)
 			{
-				release_tracks(sys);
+				resources_changed |= release_tracks(sys);
 				removed.push_back(row.id);
 				continue;
 			}
@@ -319,12 +328,12 @@ namespace sfg
 
 			if (sequence == nullptr)
 			{
-				release_tracks(sys);
+				resources_changed |= release_tracks(sys);
 				removed.push_back(row.id);
 				continue;
 			}
 
-			prepare(row.id, sys, *player, *sequence);
+			resources_changed |= prepare(row.id, sys, *player, *sequence);
 			const f32  duration = sequence->duration;
 			const f32  speed	= sys.playing ? math::max(player->speed, 0.0f) : 0.0f;
 			const f32  next		= sys.current_time + delta_time * speed;
@@ -353,7 +362,7 @@ namespace sfg
 		bool dirty = false;
 
 		for (const pending_t& step : pending)
-			dirty |= evaluate(*step.sys, *step.bindings, *step.sequence, step.sample);
+			dirty |= evaluate(*step.sys, *step.bindings, *step.sequence, step.sample, resources_changed);
 
 		if (dirty)
 			_world->update_world_transforms();
@@ -391,11 +400,14 @@ namespace sfg
 
 			if (step.finished && is_playing(step.entity) && get_time(step.entity) == step.sample.time)
 			{
-				release_tracks(systems.get_as<component_system_sequence_player_t>(step.entity));
+				resources_changed |= release_tracks(systems.get_as<component_system_sequence_player_t>(step.entity));
 				systems.remove(step.entity);
 				_world->on_sequence_finished(step.entity);
 			}
 		}
+
+		if (resources_changed)
+			world_util_t::sync_resources(*_world);
 	}
 
 	bool world_sequence_controller_t::play(entity_id_t entity, bool restart)
@@ -415,7 +427,11 @@ namespace sfg
 
 		ecs_component_table_t&				system_table = _world->get_component_table<component_system_sequence_player_t>();
 		component_system_sequence_player_t& sys			 = system_table.add_or_get_as<component_system_sequence_player_t>(entity);
-		prepare(entity, sys, *player, *sequence);
+
+		const bool resources_changed = prepare(entity, sys, *player, *sequence);
+
+		if (resources_changed)
+			world_util_t::sync_resources(*_world);
 
 		if (restart)
 		{
@@ -460,8 +476,11 @@ namespace sfg
 		if (sys == nullptr)
 			return;
 
-		release_tracks(*sys, true);
+		const bool resources_changed = release_tracks(*sys, true);
 		systems.remove(entity);
+
+		if (resources_changed)
+			world_util_t::sync_resources(*_world);
 	}
 
 	void world_sequence_controller_t::skip_to_end(entity_id_t entity, bool fire_remaining_events)
@@ -479,17 +498,20 @@ namespace sfg
 		if (sequence == nullptr)
 			return;
 
-		ecs_component_table_t&				system_table = _world->get_component_table<component_system_sequence_player_t>();
-		component_system_sequence_player_t& sys			 = system_table.add_or_get_as<component_system_sequence_player_t>(entity);
-		prepare(entity, sys, *player, *sequence);
-		const f32 prev_time = sys.previous_time;
-		const f32 end_time	= sequence->duration;
-		evaluate_immediate(sys, *sequence, {.time = end_time, .camera_priority = player->camera_priority, .seek = true});
-		release_tracks(sys, true);
+		ecs_component_table_t&				system_table	  = _world->get_component_table<component_system_sequence_player_t>();
+		component_system_sequence_player_t& sys				  = system_table.add_or_get_as<component_system_sequence_player_t>(entity);
+		bool								resources_changed = prepare(entity, sys, *player, *sequence);
+		const f32							prev_time		  = sys.previous_time;
+		const f32							end_time		  = sequence->duration;
+		resources_changed |= evaluate_immediate(sys, *sequence, {.time = end_time, .camera_priority = player->camera_priority, .seek = true});
+		resources_changed |= release_tracks(sys, true);
 		sys = {.current_time = end_time, .previous_time = end_time};
 
 		if (fire_remaining_events && sequence->event_count > 0 && prev_time < end_time)
 			dispatch_events(entity, sequence->events, sequence->event_count, prev_time, end_time);
+
+		if (resources_changed)
+			world_util_t::sync_resources(*_world);
 
 		if (_world->is_alive(entity))
 			_world->on_sequence_finished(entity);
@@ -571,11 +593,14 @@ namespace sfg
 		if (sequence == nullptr)
 			return;
 
-		ecs_component_table_t&				system_table = _world->get_component_table<component_system_sequence_player_t>();
-		component_system_sequence_player_t& sys			 = system_table.add_or_get_as<component_system_sequence_player_t>(entity);
-		prepare(entity, sys, *player, *sequence);
-		const f32 clamped = math::clamp(time, 0.0f, sequence->duration);
-		evaluate_immediate(sys, *sequence, {.time = clamped, .speed = player->speed, .camera_priority = player->camera_priority, .sound = sys.playing, .seek = true});
+		ecs_component_table_t&				system_table	  = _world->get_component_table<component_system_sequence_player_t>();
+		component_system_sequence_player_t& sys				  = system_table.add_or_get_as<component_system_sequence_player_t>(entity);
+		bool								resources_changed = prepare(entity, sys, *player, *sequence);
+		const f32							clamped			  = math::clamp(time, 0.0f, sequence->duration);
+		resources_changed |= evaluate_immediate(sys, *sequence, {.time = clamped, .speed = player->speed, .camera_priority = player->camera_priority, .sound = sys.playing, .seek = true});
+
+		if (resources_changed)
+			world_util_t::sync_resources(*_world);
 	}
 
 	bool world_sequence_controller_t::preview_dirty() const
@@ -601,16 +626,21 @@ namespace sfg
 			return;
 		}
 
+		bool resources_changed = false;
+
 		if (preview_dirty() || _preview.sequence != handle || _preview_entity != entity)
 		{
-			end_preview();
+			resources_changed = release_preview();
 			_preview_entity	  = entity;
 			_preview.sequence = handle;
 			resolve_bindings(entity, _preview, *player, *sequence);
 			capture_snapshot(_preview, *sequence);
 		}
 
-		evaluate_immediate(_preview, *sequence, {.time = time, .sound = playing, .preview = true, .seek = seek});
+		resources_changed |= evaluate_immediate(_preview, *sequence, {.time = time, .sound = playing, .preview = true, .seek = seek});
+
+		if (resources_changed)
+			world_util_t::sync_resources(*_world);
 	}
 
 	span_t<const entity_id_t> world_sequence_controller_t::get_preview_slots() const
@@ -624,13 +654,22 @@ namespace sfg
 
 	void world_sequence_controller_t::end_preview()
 	{
-		release_tracks(_preview, true);
-		_preview_entity = NULL_ENTITY_ID;
-		_preview		= {};
-		_preview_camera = {};
+		const bool resources_changed = release_preview();
+
+		if (resources_changed)
+			world_util_t::sync_resources(*_world);
 	}
 
-	bool world_sequence_controller_t::evaluate(component_system_sequence_player_t& runtime, const bindings_t& bindings, const sequence_runtime_t& sequence, const evaluation_t& sample)
+	bool world_sequence_controller_t::release_preview()
+	{
+		const bool resources_changed = release_tracks(_preview, true);
+		_preview_entity				 = NULL_ENTITY_ID;
+		_preview					 = {};
+		_preview_camera				 = {};
+		return resources_changed;
+	}
+
+	bool world_sequence_controller_t::evaluate(component_system_sequence_player_t& runtime, const bindings_t& bindings, const sequence_runtime_t& sequence, const evaluation_t& sample, bool& resources_changed)
 	{
 		bool dirty = false;
 
@@ -656,7 +695,7 @@ namespace sfg
 				continue;
 			}
 
-			dirty |= apply_track_state(resolved, keys, track.key_count, sample.time);
+			dirty |= apply_track_state(resolved, keys, track.key_count, sample.time, resources_changed);
 		}
 
 		if (sequence.camera_cut_count == 0)
@@ -731,11 +770,13 @@ namespace sfg
 		}
 	}
 
-	void world_sequence_controller_t::evaluate_immediate(component_system_sequence_player_t& runtime, const sequence_runtime_t& sequence, const evaluation_t& sample)
+	bool world_sequence_controller_t::evaluate_immediate(component_system_sequence_player_t& runtime, const sequence_runtime_t& sequence, const evaluation_t& sample)
 	{
 		bindings_t& bindings = *_aux.get<bindings_t>(runtime.bindings);
 
-		if (evaluate(runtime, bindings, sequence, sample))
+		bool resources_changed = false;
+
+		if (evaluate(runtime, bindings, sequence, sample, resources_changed))
 			_world->update_world_transforms();
 
 		if (evaluate_constraints(bindings, sequence, sample.time))
@@ -744,6 +785,7 @@ namespace sfg
 		evaluate_media(bindings, sequence, sample);
 		_world->get_animation_processor().evaluate_poses();
 		_world->get_animation_processor().finalize_poses();
+		return resources_changed;
 	}
 
 	bool world_sequence_controller_t::is_playing(entity_id_t entity) const
@@ -762,7 +804,7 @@ namespace sfg
 		return sys != nullptr ? sys->current_time : 0.0f;
 	}
 
-	void world_sequence_controller_t::release_tracks(component_system_sequence_player_t& runtime, bool immediate)
+	bool world_sequence_controller_t::release_tracks(component_system_sequence_player_t& runtime, bool immediate)
 	{
 		bool released_pose = false;
 
@@ -785,8 +827,10 @@ namespace sfg
 			runtime.bindings = {};
 		}
 
+		bool resources_changed = false;
+
 		if (runtime.snapshot_captured)
-			restore_snapshot(runtime);
+			resources_changed = restore_snapshot(runtime);
 
 		if (runtime.snapshot)
 		{
@@ -807,6 +851,8 @@ namespace sfg
 			_world->get_animation_processor().evaluate_poses();
 			_world->get_animation_processor().finalize_poses();
 		}
+
+		return resources_changed;
 	}
 
 	void world_sequence_controller_t::resolve_bindings(entity_id_t entity, component_system_sequence_player_t& runtime, const component_sequence_player_t& player, const sequence_runtime_t& sequence)
@@ -1183,9 +1229,10 @@ namespace sfg
 		return !shared;
 	}
 
-	void world_sequence_controller_t::restore_snapshot(component_system_sequence_player_t& runtime)
+	bool world_sequence_controller_t::restore_snapshot(component_system_sequence_player_t& runtime)
 	{
 		bool any_transform_dirty = false;
+		bool resources_changed	 = false;
 
 		for (captured_value_t& captured : snapshot_values(runtime))
 		{
@@ -1227,8 +1274,12 @@ namespace sfg
 				if (!sequence_resolve_field(captured.component, captured.field_path, captured.depth, captured.value_type, captured.subtype, offset))
 					break;
 
-				u8* component_ptr = static_cast<u8*>(table->get(captured.entity));
-				sequence_write_value(component_ptr + offset, captured.value_type, captured.float_value, captured.raw_value);
+				u8* field = static_cast<u8*>(table->get(captured.entity)) + offset;
+
+				if (captured.value_type == sequence_value_type_e::resource_handle)
+					resources_changed |= *reinterpret_cast<const resource_handle_t*>(field) != captured.raw_value;
+
+				sequence_write_value(field, captured.value_type, captured.float_value, captured.raw_value);
 
 				if (captured.component == type_id_t<component_transform_t>::value)
 				{
@@ -1249,9 +1300,11 @@ namespace sfg
 
 		if (any_transform_dirty)
 			_world->update_world_transforms();
+
+		return resources_changed;
 	}
 
-	bool world_sequence_controller_t::apply_track_state(const resolved_track_t& resolved, const sequence_key_t* keys, u32 key_count, f32 time)
+	bool world_sequence_controller_t::apply_track_state(const resolved_track_t& resolved, const sequence_key_t* keys, u32 key_count, f32 time, bool& resources_changed)
 	{
 		if (key_count == 0 || resolved.entity == NULL_ENTITY_ID || !_world->is_alive(resolved.entity))
 			return false;
@@ -1317,7 +1370,17 @@ namespace sfg
 				raw_val = sequence_sample_raw(keys, key_count, resolved.value_type, time, stepped);
 			}
 
-			sequence_write_value(component_ptr + resolved.byte_offset, resolved.value_type, float_val, raw_val);
+			u8* field = component_ptr + resolved.byte_offset;
+
+			if (resolved.value_type == sequence_value_type_e::resource_handle)
+			{
+				if (*reinterpret_cast<const resource_handle_t*>(field) == raw_val)
+					return false;
+
+				resources_changed = true;
+			}
+
+			sequence_write_value(field, resolved.value_type, float_val, raw_val);
 
 			if (resolved.is_transform)
 			{

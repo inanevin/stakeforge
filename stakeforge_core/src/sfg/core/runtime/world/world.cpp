@@ -38,16 +38,12 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/physics/physics_world.hpp"
 #include "core/runtime/world_renderer/world_renderer_camera.hpp"
 #include "core/reflection/reflection_registry.hpp"
-#include "core/runtime/resources/prefab.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
-#include "core/runtime/resources/world_cook.hpp"
-#include "core/runtime/resources/world_cook_entity_header.hpp"
 #include "core/runtime/plugin/game_plugin_runtime.hpp"
 #include "core/runtime/world/ecs.hpp"
 #include "core/runtime/world/engine_components.hpp"
 #include "core/runtime/world/system_components.hpp"
 #include "core/runtime/world/world_init_config.hpp"
-#include "core/vendor/nhlohmann/json.hpp"
 #include <tracy/Tracy.hpp>
 
 namespace sfg
@@ -64,7 +60,8 @@ namespace sfg
 
 		_component_tables.reserve(64);
 		_entity_free_list.reserve(1024);
-		_used_resources.reserve(512);
+		_resource_tables.reserve(32);
+		_resource_fields.reserve(64);
 		_screen.init(config.render_resolution);
 
 		const reflection_registry_t& registry = reflection_registry_t::get();
@@ -122,7 +119,13 @@ namespace sfg
 		for (ecs_component_table_t& table : _component_tables)
 			table.uninit();
 
-		_used_resources.resize(0);
+		for (const auto& [handle, type] : _used_resources)
+			resource_manager_t::get().unload_resource(handle);
+
+		_used_resources.clear();
+		_resource_fields.resize(0);
+		_resource_tables.resize(0);
+		_resource_load_pending = false;
 		_component_tables.resize(0);
 		_entity_free_list.resize(0);
 		_engine_components			  = {};
@@ -131,7 +134,6 @@ namespace sfg
 		_entity_head				  = 0;
 		_main_camera_entity			  = NULL_ENTITY_ID;
 		_camera_cut					  = false;
-		_play_resource_count		  = 0;
 		_active_component_query_count = 0;
 		_elapsed_time				  = 0.0f;
 		_real_elapsed_time			  = 0.0f;
@@ -251,10 +253,9 @@ namespace sfg
 	{
 		SFG_ASSERT(!_is_playing);
 
-		_play_resource_count = static_cast<u32>(_used_resources.size());
-		_is_playing			 = true;
-		_elapsed_time		 = 0.0f;
-		_real_elapsed_time	 = 0.0f;
+		_is_playing		   = true;
+		_elapsed_time	   = 0.0f;
+		_real_elapsed_time = 0.0f;
 
 		update_world_transforms();
 		_audio_controller.set_time_scale(_time_scale);
@@ -285,19 +286,7 @@ namespace sfg
 		if (_physics_world.is_init())
 			_physics_world.clear();
 
-		resource_manager_t& resource_manager = resource_manager_t::get();
-
-		for (size_t i = _used_resources.size(); i > _play_resource_count; --i)
-		{
-			world_resource_t& resource = _used_resources[i - 1];
-
-			if (resource.loaded)
-				resource_manager.unload_resource(resource.handle, false);
-		}
-
-		_used_resources.resize(_play_resource_count);
-		_play_resource_count = 0;
-		_is_playing			 = false;
+		_is_playing = false;
 
 		set_time_scale(1.0f);
 
@@ -1185,198 +1174,6 @@ namespace sfg
 		}
 	}
 
-	bool world_t::add_resource(resource_type_e type, resource_handle_t handle)
-	{
-		auto it = std::find_if(_used_resources.begin(), _used_resources.end(), [handle](const world_resource_t& r) -> bool { return r.handle == handle; });
-		if (it != _used_resources.end())
-			return false;
-		if (handle == 0)
-			return false;
-		_used_resources.push_back({.handle = handle, .type = type});
-		return true;
-	}
-
-	namespace
-	{
-		bool scan_reflected_resources(world_t& world, const reflection_registry_t& registry, const reflected_type_t& type, u8* object)
-		{
-			bool added = false;
-
-			for (u32 i = type.fields.start; i < type.fields.end; ++i)
-			{
-				const reflected_field_t* field = registry.get_field(i);
-				SFG_ASSERT(field != nullptr);
-
-				u8* field_ptr = object + field->offset;
-
-				if (field->value_type == reflected_value_type_e::u64)
-				{
-					const resource_type_e resource_type = resource_type_from_reflection_sub_type_id(field->sub_type_id);
-
-					if (resource_type == resource_type_e::invalid)
-						continue;
-
-					const resource_handle_t handle = *reinterpret_cast<const resource_handle_t*>(field_ptr);
-
-					if (handle != NULL_RESOURCE_HANDLE)
-						added |= world.add_resource(resource_type, handle);
-
-					continue;
-				}
-
-				if (field->value_type == reflected_value_type_e::object)
-				{
-					const reflected_type_t* object_type = registry.find_type(field->sub_type_id);
-					SFG_ASSERT(object_type != nullptr);
-
-					added |= scan_reflected_resources(world, registry, *object_type, field_ptr);
-					continue;
-				}
-
-				if (field->value_type != reflected_value_type_e::container)
-					continue;
-
-				const reflected_value_type_e element_value_type = field->container_ops.element_value_type;
-
-				if (element_value_type != reflected_value_type_e::u64 && element_value_type != reflected_value_type_e::object)
-					continue;
-
-				const u32 element_count = static_cast<u32>(field->container_ops.get_element_size_fn(field_ptr));
-
-				if (element_value_type == reflected_value_type_e::u64)
-				{
-					const resource_type_e resource_type = resource_type_from_reflection_sub_type_id(field->container_ops.element_sub_type_id);
-
-					if (resource_type == resource_type_e::invalid)
-						continue;
-
-					for (u32 j = 0; j < element_count; ++j)
-					{
-						const resource_handle_t handle = *reinterpret_cast<const resource_handle_t*>(field->container_ops.get_element_ptr_fn(field_ptr, j));
-
-						if (handle != NULL_RESOURCE_HANDLE)
-							added |= world.add_resource(resource_type, handle);
-					}
-
-					continue;
-				}
-
-				const reflected_type_t* element_type = registry.find_type(field->container_ops.element_sub_type_id);
-				SFG_ASSERT(element_type != nullptr);
-
-				for (u32 j = 0; j < element_count; ++j)
-					added |= scan_reflected_resources(world, registry, *element_type, field->container_ops.get_element_ptr_fn(field_ptr, j));
-			}
-
-			return added;
-		}
-	}
-
-	void world_t::scan_component_resources(sid_t component_type, span_t<const entity_id_t> entities)
-	{
-		const reflection_registry_t& registry = reflection_registry_t::get();
-		const reflected_type_t*		 type	  = registry.find_type(component_type);
-		ecs_component_table_t*		 table	  = find_component_table(component_type);
-
-		if (type == nullptr || type->fields.start == type->fields.end || table == nullptr)
-			return;
-
-		bool added = false;
-
-		for (entity_id_t entity : entities)
-		{
-			u8* component = static_cast<u8*>(table->get(entity));
-
-			if (component != nullptr)
-				added |= scan_reflected_resources(*this, registry, *type, component);
-		}
-
-		if (added)
-			load_all_used_resources();
-	}
-
-	void world_t::scan_for_resources(entity_id_t entity, bool omit_children)
-	{
-		SFG_ASSERT(is_alive(entity));
-
-		reflection_registry_t& registry = reflection_registry_t::get();
-		bool				   added	= false;
-
-		const auto scan = [&](const auto& self, entity_id_t current) -> void {
-			for (ecs_component_table_t& component_table : _component_tables)
-			{
-				if (!component_table.has(current))
-					continue;
-
-				const reflected_type_t* type = registry.find_type(component_table.get_type_id());
-
-				if (type == nullptr || type->fields.start == type->fields.end)
-					continue;
-
-				void* component = component_table.get(current);
-				SFG_ASSERT(component != nullptr);
-
-				added |= scan_reflected_resources(*this, registry, *type, static_cast<u8*>(component));
-			}
-
-			if (omit_children)
-				return;
-
-			const component_hierarchy_t& hierarchy = _engine_components.hierarchy_table->get_as<component_hierarchy_t>(current);
-
-			for (entity_id_t child = hierarchy.first_child; child != NULL_ENTITY_ID;)
-			{
-				const component_hierarchy_t& child_hierarchy = _engine_components.hierarchy_table->get_as<component_hierarchy_t>(child);
-				const entity_id_t			 next_child		 = child_hierarchy.next_sibling;
-				self(self, child);
-				child = next_child;
-			}
-		};
-
-		scan(scan, entity);
-
-		if (added)
-			load_all_used_resources();
-	}
-
-	void world_t::load_all_used_resources()
-	{
-		resource_manager_t& rm = resource_manager_t::get();
-
-		for (size_t i = 0; i < _used_resources.size(); ++i)
-		{
-			if (_used_resources[i].loaded)
-				continue;
-
-			const resource_handle_t handle = _used_resources[i].handle;
-			const resource_type_e	type   = _used_resources[i].type;
-			const bool				loaded = rm.load_resource(handle, type) != resource_state_e::failed;
-			_used_resources[i].loaded	   = loaded;
-		}
-	}
-
-	void world_t::unload_all_used_resources()
-	{
-		resource_manager_t& rm = resource_manager_t::get();
-
-		for (auto it = _used_resources.rbegin(); it != _used_resources.rend(); ++it)
-		{
-			if (!it->loaded)
-				continue;
-
-			rm.unload_resource(it->handle, false);
-			it->loaded = false;
-		}
-	}
-
-	void world_t::clear_used_resources()
-	{
-		SFG_ASSERT(!_is_playing);
-
-		unload_all_used_resources();
-		_used_resources.resize(0);
-	}
-
 	void world_t::update_entity_transform(entity_id_t id, const component_hierarchy_t& own_hierarchy, const quat_t& parent_abs_rot, const vec3f_t& parent_abs_scale, const mat4x3_t& parent_abs_mat, bool parent_dirty)
 	{
 		component_system_transform_t& system_transform = _system_components.transform_table->get_as<component_system_transform_t>(id);
@@ -1527,6 +1324,64 @@ namespace sfg
 		_engine_components.prefab_table	   = &get_component_table(type_id_t<component_prefab_reference_t>::value);
 		_system_components.transform_table = &get_component_table(type_id_t<component_system_transform_t>::value);
 		_system_components.aabb_table	   = &get_component_table(type_id_t<component_system_aabb_t>::value);
+
+		_resource_fields.resize(0);
+		_resource_tables.resize(0);
+		const reflection_registry_t& registry = reflection_registry_t::get();
+
+		// flatten object fields and retain nested ranges only for containers
+		const auto collect = [&](const auto& self, const reflected_type_t& type, u32 offset) -> void {
+			for (u32 i = type.fields.start; i < type.fields.end; ++i)
+			{
+				const reflected_field_t& field		  = *registry.get_field(i);
+				const u32				 field_offset = offset + static_cast<u32>(field.offset);
+				const bool				 container	  = field.value_type == reflected_value_type_e::container;
+				const auto				 value		  = container ? field.container_ops.element_value_type : field.value_type;
+				const sid_t				 subtype	  = container ? field.container_ops.element_sub_type_id : field.sub_type_id;
+				const u32				 index		  = static_cast<u32>(_resource_fields.size());
+
+				if (value == reflected_value_type_e::u64)
+				{
+					const resource_type_e resource = resource_type_from_reflection_sub_type_id(subtype);
+
+					if (resource != resource_type_e::invalid)
+						_resource_fields.push_back({.offset = field_offset, .container = container ? i : UINT32_MAX, .end = index + 1, .type = resource});
+				}
+				else if (value == reflected_value_type_e::object)
+				{
+					const reflected_type_t& nested = *registry.find_type(subtype);
+
+					if (!container)
+					{
+						self(self, nested, field_offset);
+						continue;
+					}
+
+					_resource_fields.push_back({.offset = field_offset, .container = i});
+					self(self, nested, 0);
+
+					if (_resource_fields.size() == index + 1)
+						_resource_fields.pop_back();
+					else
+						_resource_fields[index].end = static_cast<u32>(_resource_fields.size());
+				}
+			}
+		};
+
+		for (ecs_component_table_t& table : _component_tables)
+		{
+			const reflected_type_t* type = registry.find_type(table.get_type_id());
+
+			if (type == nullptr || type->flags.is_set(reflected_type_flag_system_component))
+				continue;
+
+			const u32 start = static_cast<u32>(_resource_fields.size());
+			collect(collect, *type, 0);
+			const u32 end = static_cast<u32>(_resource_fields.size());
+
+			if (start != end)
+				_resource_tables.push_back({.table = &table, .start = start, .end = end});
+		}
 	}
 
 	const ecs_component_table_t* world_t::find_component_table(sid_t type_id) const

@@ -65,7 +65,8 @@ namespace sfg
 		void uninit();
 
 		/// <summary>[Engine Internal] Clears all active playback runtimes and camera overrides without uninitializing the controller.</summary>
-		void clear();
+		/// <returns>Whether a restored resource handle changed.</returns>
+		bool clear();
 
 		/// <summary>[Engine Internal] Starts all enabled <see cref="component_sequence_player_t"/> entities marked <c>play_on_start</c>.</summary>
 		void begin_play();
@@ -219,20 +220,21 @@ namespace sfg
 
 		static void on_resource_reload(resource_manager_t& resource_manager, sid_t resource_id, resource_type_e resource_type, void* user_data);
 
-		void					 prepare(entity_id_t entity, component_system_sequence_player_t& sys, const component_sequence_player_t& player, const sequence_runtime_t& sequence);
+		bool					 prepare(entity_id_t entity, component_system_sequence_player_t& sys, const component_sequence_player_t& player, const sequence_runtime_t& sequence);
 		void					 resolve_bindings(entity_id_t entity, component_system_sequence_player_t& runtime, const component_sequence_player_t& player, const sequence_runtime_t& sequence);
 		span_t<captured_value_t> snapshot_values(const component_system_sequence_player_t& runtime);
 		void					 append_snapshot(component_system_sequence_player_t& runtime, const captured_value_t& value);
 		void					 capture_snapshot(component_system_sequence_player_t& runtime, const sequence_runtime_t& sequence);
 		void					 capture_enabled(component_system_sequence_player_t& runtime, entity_id_t entity);
 		bool					 unlink_snapshot(captured_value_t& value);
-		void					 restore_snapshot(component_system_sequence_player_t& runtime);
-		void					 release_tracks(component_system_sequence_player_t& runtime, bool immediate = false);
-		bool					 evaluate(component_system_sequence_player_t& runtime, const bindings_t& bindings, const sequence_runtime_t& sequence, const evaluation_t& sample);
+		bool					 restore_snapshot(component_system_sequence_player_t& runtime);
+		bool					 release_preview();
+		bool					 release_tracks(component_system_sequence_player_t& runtime, bool immediate = false);
+		bool					 evaluate(component_system_sequence_player_t& runtime, const bindings_t& bindings, const sequence_runtime_t& sequence, const evaluation_t& sample, bool& resources_changed);
 		bool					 evaluate_constraints(const bindings_t& bindings, const sequence_runtime_t& sequence, f32 time);
 		void					 evaluate_media(bindings_t& bindings, const sequence_runtime_t& sequence, const evaluation_t& sample);
-		void					 evaluate_immediate(component_system_sequence_player_t& runtime, const sequence_runtime_t& sequence, const evaluation_t& sample);
-		bool					 apply_track_state(const resolved_track_t& resolved, const sequence_key_t* keys, u32 key_count, f32 time);
+		bool					 evaluate_immediate(component_system_sequence_player_t& runtime, const sequence_runtime_t& sequence, const evaluation_t& sample);
+		bool					 apply_track_state(const resolved_track_t& resolved, const sequence_key_t* keys, u32 key_count, f32 time, bool& resources_changed);
 		bool					 apply_look_at_track(entity_id_t entity, const sequence_key_t* keys, u32 key_count, f32 time, span_t<const entity_id_t> slot_entities, const quat_t& base);
 		void					 apply_clips(bindings_t& bindings, resolved_track_t& resolved, const sequence_key_t* keys, u32 count, const evaluation_t& sample);
 		void					 stop_runtime_audio(component_system_sequence_player_t& runtime);

@@ -487,7 +487,7 @@ namespace sfg
 			update_animation_player(true);
 
 			if (_display_entity != NULL_ENTITY_ID)
-				editor_world_controller_t::get().get_editor_world(_world)->get_world().scan_for_resources(_display_entity, true);
+				world_util_t::sync_resources(editor_world_controller_t::get().get_editor_world(_world)->get_world());
 		}
 
 		_motion_joint.refresh_title();
@@ -560,7 +560,7 @@ namespace sfg
 
 		editor_world_util_t::set_skeleton_preview(world, _display_entity, _skeleton_guid, _preview_mesh);
 		update_animation_player(true);
-		world.scan_for_resources(_display_entity, true);
+		world_util_t::sync_resources(world);
 	}
 
 	void editor_panel_skeleton_viewer_t::clear_display_entity()
@@ -811,7 +811,7 @@ namespace sfg
 		viewer.update_animation_player(true);
 
 		if (viewer._display_entity != NULL_ENTITY_ID)
-			world.get_world().scan_for_resources(viewer._display_entity, true);
+			world_util_t::sync_resources(world.get_world());
 	}
 
 	void editor_panel_skeleton_viewer_t::on_animation_play_pressed(bool toggled, void* user_data)
@@ -891,13 +891,17 @@ namespace sfg
 
 	void editor_panel_skeleton_viewer_t::refresh_slot_entities()
 	{
-		world_t&	 world		= editor_world_controller_t::get().get_editor_world(_world)->get_world();
-		const size_t slot_count = _skeleton.slots.size();
+		world_t&	 world			   = editor_world_controller_t::get().get_editor_world(_world)->get_world();
+		const size_t slot_count		   = _skeleton.slots.size();
+		bool		 resources_changed = false;
 
 		for (size_t i = slot_count; i < _slot_previews.size(); ++i)
 		{
 			if (_slot_previews[i].entity != NULL_ENTITY_ID)
+			{
 				world.destroy_entity(_slot_previews[i].entity);
+				resources_changed = true;
+			}
 		}
 
 		_slot_previews.resize(slot_count);
@@ -913,7 +917,8 @@ namespace sfg
 			if (preview.entity != NULL_ENTITY_ID)
 				world.destroy_entity(preview.entity);
 
-			preview = {.mesh = slot.preview_mesh};
+			resources_changed = true;
+			preview			  = {.mesh = slot.preview_mesh};
 
 			if (slot.preview_mesh == NULL_RESOURCE_HANDLE)
 				continue;
@@ -935,9 +940,10 @@ namespace sfg
 				for (size_t material_index = 0; material_index < decltype(renderer.materials)::capacity; ++material_index)
 					renderer.materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
 			}
-
-			world.scan_for_resources(preview.entity, true);
 		}
+
+		if (resources_changed)
+			world_util_t::sync_resources(world);
 
 		update_slot_entity_transforms(world);
 	}
@@ -1477,7 +1483,11 @@ namespace sfg
 		const slot_preview_t& preview = _slot_previews[_selected_slot_index];
 
 		if (preview.entity != NULL_ENTITY_ID)
-			editor_world_controller_t::get().get_editor_world(_world)->get_world().destroy_entity(preview.entity);
+		{
+			world_t& world = editor_world_controller_t::get().get_editor_world(_world)->get_world();
+			world.destroy_entity(preview.entity);
+			world_util_t::sync_resources(world);
+		}
 
 		_slot_previews.erase(_slot_previews.begin() + _selected_slot_index);
 		_selected_joint_index = _skeleton.slots[_selected_slot_index].slot_joint_index;
@@ -2165,7 +2175,6 @@ namespace sfg
 		editor_command_system_t::get().clear_user_data(&panel);
 		panel._slot_fields_edit_active = false;
 
-		editor_world.get_world().unload_all_used_resources();
 		panel._selected_joint_index = SKELETON_JOINT_NO_PARENT;
 		panel._selected_slot_index	= UINT32_MAX;
 		++panel._slot_generation;

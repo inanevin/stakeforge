@@ -273,6 +273,7 @@ namespace sfg
 				return false;
 
 			editor_world.get_world().destroy_entity_tree(entity);
+			world_util_t::sync_resources(editor_world.get_world());
 
 			editor_command_entity_util_t::restore_selection(payload.world, system.get_aux_data(), payload.previous_selection, payload.previous_anchor_guid);
 
@@ -328,7 +329,7 @@ namespace sfg
 			else if (payload.descriptor == "ragdoll"_hs)
 				world.get_component_table<component_ragdoll_t>().add_or_get_as<component_ragdoll_t>(entity).ragdoll = payload.asset;
 
-			world.scan_for_resources(entity, true);
+			world_util_t::sync_resources(world);
 
 			if (payload.place)
 				payload.placement.apply(world, entity);

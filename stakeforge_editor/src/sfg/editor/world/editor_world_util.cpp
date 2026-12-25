@@ -278,8 +278,6 @@ namespace sfg
 		environment_component.ambient_color			   = color_t::white;
 		environment_component.intensity				   = 1.0f;
 
-		world.scan_for_resources(environment, true);
-
 		const entity_id_t ground = world.create_entity("ground");
 
 		component_mesh_renderer_t& mesh_renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(ground);
@@ -288,8 +286,6 @@ namespace sfg
 
 		component_transform_t& transform = world.get_component_table(type_id_t<component_transform_t>::value).add_or_get_as<component_transform_t>(ground);
 		transform.scale					 = vec3f_t(50, 1, 50);
-
-		world.scan_for_resources(ground, true);
 
 		return environment;
 	}
@@ -389,8 +385,6 @@ namespace sfg
 		}
 		}
 
-		world.scan_for_resources(scene.environment, true);
-
 		component_mesh_renderer_t& mesh_renderer = world.get_component_table(type_id_t<component_mesh_renderer_t>::value).add_or_get_as<component_mesh_renderer_t>(scene.ground);
 		mesh_renderer.mesh						 = DEFAULT_MESH_PLANE_GUID;
 		mesh_renderer.materials.push_back(ground_material);
@@ -398,7 +392,7 @@ namespace sfg
 		component_transform_t& transform = world.get_component_table(type_id_t<component_transform_t>::value).add_or_get_as<component_transform_t>(scene.ground);
 		transform.scale					 = vec3f_t(50, 1, 50);
 
-		world.scan_for_resources(scene.ground, true);
+		world_util_t::sync_resources(world);
 	}
 
 	void editor_world_util_t::update_preview_spotlight_height(world_t& world, const editor_preview_scene_t& scene, f32 spotlight_y)

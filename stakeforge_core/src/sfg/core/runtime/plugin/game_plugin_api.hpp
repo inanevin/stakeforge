@@ -48,7 +48,7 @@ namespace sfg
 	enum class world_config_type_e : u8;
 
 	/// <summary>ABI version passed to <see cref="game_plugin_entry_fn"/>; plugins must verify an exact match and return false on mismatch.</summary>
-	inline constexpr u32 GAME_PLUGIN_API_VERSION = 26;
+	inline constexpr u32 GAME_PLUGIN_API_VERSION = 27;
 
 	/// <summary>
 	/// Callback table populated by a game plugin DLL's exported <c>sfg_get_game_plugin_callbacks</c> entry point.

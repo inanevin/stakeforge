@@ -313,20 +313,31 @@ namespace sfg
 
 	void editor_widget_mesh_viewer_t::create_display_entity()
 	{
-		clear_display_entity();
-
-		if (_preview_mesh_guid == NULL_SID || _world.is_null())
+		if (_world.is_null())
 		{
 			_preview_skeleton = NULL_SID;
 			return;
 		}
 
-		world_t& world = editor_world_controller_t::get().get_editor_world(_world)->get_world();
-		world.add_resource(resource_type_e::mesh, _preview_mesh_guid);
-		world.load_all_used_resources();
+		const bool had_display = _display_entity != NULL_ENTITY_ID;
+		clear_display_entity();
 
-		const mesh_internals_t*		internals  = resource_manager_t::get().find_internals<mesh_internals_t>(_preview_mesh_guid);
-		const bool					is_skinned = internals != nullptr && internals->is_skinned != 0;
+		world_t&			world	  = editor_world_controller_t::get().get_editor_world(_world)->get_world();
+		resource_manager_t& resources = resource_manager_t::get();
+
+		const bool loaded = _preview_mesh_guid != NULL_SID && resources.load_resource(_preview_mesh_guid, resource_type_e::mesh) == resource_state_e::ready;
+
+		if (!loaded)
+		{
+			if (had_display)
+				world_util_t::sync_resources(world);
+
+			_preview_skeleton = NULL_SID;
+			return;
+		}
+
+		const mesh_internals_t*		internals  = resources.find_internals<mesh_internals_t>(_preview_mesh_guid);
+		const bool					is_skinned = internals->is_skinned != 0;
 		const editor_asset_t*		asset	   = editor_asset_manager_t::get().find_asset(_preview_mesh_guid);
 		vector_t<resource_handle_t> materials  = {};
 
@@ -375,19 +386,17 @@ namespace sfg
 				mesh_renderer.materials.push_back(material);
 		}
 
-		world.scan_for_resources(_display_entity, true);
+		world_util_t::sync_resources(world);
 
-		if (internals != nullptr)
-		{
-			const vec3f_t	display_position{0.0f, -internals->local_bounds.bounds_min.y, 0.0f};
-			const aabb_t	display_bounds(internals->local_bounds.bounds_min + display_position, internals->local_bounds.bounds_max + display_position);
-			const f32		spotlight_y	 = display_bounds.bounds_max.y * 2.0f;
-			editor_world_t* editor_world = editor_world_controller_t::get().get_editor_world(_world);
+		const vec3f_t	display_position{0.0f, -internals->local_bounds.bounds_min.y, 0.0f};
+		const aabb_t	display_bounds(internals->local_bounds.bounds_min + display_position, internals->local_bounds.bounds_max + display_position);
+		const f32		spotlight_y	 = display_bounds.bounds_max.y * 2.0f;
+		editor_world_t* editor_world = editor_world_controller_t::get().get_editor_world(_world);
 
-			world.set_entity_pos_local(_display_entity, display_position);
-			editor_world->set_preview_spotlight_height(spotlight_y);
-			editor_world->fit_camera_to_bounds(display_bounds);
-		}
+		world.set_entity_pos_local(_display_entity, display_position);
+		editor_world->set_preview_spotlight_height(spotlight_y);
+		editor_world->fit_camera_to_bounds(display_bounds);
+		resources.unload_resource(_preview_mesh_guid);
 	}
 
 	void editor_widget_mesh_viewer_t::refresh_info()

@@ -510,26 +510,27 @@ namespace sfg
 
 	void editor_panel_animation_library_t::refresh_scene()
 	{
-		if (!_has_skeleton)
+		editor_world_t& editor_world = *editor_world_controller_t::get().get_editor_world(_world);
+		world_t&		world		 = editor_world.get_world();
+		skeleton_def_t	skeleton	 = {};
+
+		const bool loaded = _has_skeleton && editor_asset_manager_t::get().load_skeleton_def(_library.skeleton, skeleton);
+
+		if (!loaded)
 		{
-			clear_preview_scene();
+			if (_has_skeleton)
+				SFG_ERR("failed to read preview skeleton: {0}", _library.skeleton);
+
+			if (_display_entity != NULL_ENTITY_ID)
+			{
+				clear_preview_scene();
+				world_util_t::sync_resources(world);
+			}
+
 			_preview_skeleton = NULL_RESOURCE_HANDLE;
-
 			return;
 		}
 
-		skeleton_def_t skeleton = {};
-
-		if (!editor_asset_manager_t::get().load_skeleton_def(_library.skeleton, skeleton))
-		{
-			SFG_ERR("failed to read preview skeleton: {0}", _library.skeleton);
-			clear_preview_scene();
-
-			return;
-		}
-
-		editor_world_t&		editor_world   = *editor_world_controller_t::get().get_editor_world(_world);
-		world_t&			world		   = editor_world.get_world();
 		resource_manager_t& resources	   = resource_manager_t::get();
 		ostream_t			library_stream = {};
 		bool				preview_ready  = false;
@@ -573,7 +574,7 @@ namespace sfg
 			library.in_place		  = _in_place;
 		}
 
-		world.scan_for_resources(_display_entity, true);
+		world_util_t::sync_resources(world);
 
 		if (_preview_skeleton != _library.skeleton)
 		{

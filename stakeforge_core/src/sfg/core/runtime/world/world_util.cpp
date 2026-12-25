@@ -26,9 +26,11 @@ in GAME-LINKING-EXCEPTION.md.
 #include "system_components.hpp"
 #include "world.hpp"
 
+#include "core/data/frame_hash_map.hpp"
 #include "core/data/frame_vector.hpp"
 #include "core/math/math.hpp"
 #include "core/math/random.hpp"
+#include "core/reflection/reflection_registry.hpp"
 #include "core/runtime/resources/mesh.hpp"
 #include "core/runtime/resources/resource_manager.hpp"
 #include "core/runtime/resources/texture.hpp"
@@ -37,6 +39,101 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	void world_util_t::sync_resources(world_t& world, sid_t edited_component)
+	{
+		ZoneScoped;
+
+		if (edited_component != NULL_SID)
+		{
+			const auto& tables = world._resource_tables;
+
+			if (std::none_of(tables.begin(), tables.end(), [edited_component](const auto& entry) { return entry.table->get_type_id() == edited_component; }))
+				return;
+		}
+
+		auto&												 acquired = world._used_resources;
+		frame_hash_map_t<resource_handle_t, resource_type_e> required = {};
+		required.reserve(acquired.size());
+		const reflection_registry_t& registry = reflection_registry_t::get();
+
+		const auto collect = [&](const auto& self, u8* object, u32 start, u32 end) -> void {
+			for (u32 i = start; i < end; i = world._resource_fields[i].end)
+			{
+				const world_t::resource_field_t& field = world._resource_fields[i];
+				u8*								 data  = object + field.offset;
+
+				if (field.container == UINT32_MAX)
+				{
+					const resource_handle_t handle = *reinterpret_cast<const resource_handle_t*>(data);
+
+					if (handle != NULL_RESOURCE_HANDLE)
+						required.emplace(handle, field.type);
+
+					continue;
+				}
+
+				const reflected_field_container_ops_t& ops	 = registry.get_field(field.container)->container_ops;
+				const u32							   count = static_cast<u32>(ops.get_element_size_fn(data));
+
+				for (u32 j = 0; j < count; ++j)
+				{
+					u8* element = ops.get_element_ptr_fn(data, j);
+
+					if (field.type == resource_type_e::invalid)
+					{
+						self(self, element, i + 1, field.end);
+						continue;
+					}
+
+					const resource_handle_t handle = *reinterpret_cast<const resource_handle_t*>(element);
+
+					if (handle != NULL_RESOURCE_HANDLE)
+						required.emplace(handle, field.type);
+				}
+			}
+		};
+
+		for (const world_t::resource_table_t& entry : world._resource_tables)
+		{
+			const ecs_component_table_ref_t ref = entry.table->ref();
+
+			for (const ecs_query_chunk_t& chunk : ecs_t::inner_join_chunks({.data = &ref, .size = 1}))
+			{
+				const u32 count = static_cast<u32>(std::popcount(chunk.match_mask));
+				u8*		  row	= static_cast<u8*>(const_cast<void*>(chunk.table_bases[0]));
+
+				for (u32 i = 0; i < count; ++i, row += chunk.component_strides[0])
+					collect(collect, row, entry.start, entry.end);
+			}
+		}
+
+		resource_manager_t& resources = resource_manager_t::get();
+		world._resource_load_pending  = false;
+
+		for (const auto& [handle, type] : required)
+		{
+			if (acquired.contains(handle))
+				continue;
+
+			if (resources.load_resource(handle, type) == resource_state_e::ready)
+				acquired.emplace(handle, type);
+			else
+				world._resource_load_pending = true;
+		}
+
+		for (auto it = acquired.begin(); it != acquired.end();)
+		{
+			if (required.contains(it->first))
+			{
+				++it;
+				continue;
+			}
+
+			resources.unload_resource(it->first);
+			acquired.erase(it++);
+		}
+	}
+
 	void world_util_t::sync_destroyers(world_t& world, f32 dt)
 	{
 		ZoneScoped;
@@ -54,6 +151,7 @@ namespace sfg
 				destroyer_table.ref(),
 				!system_destroyer_table.ref(),
 			};
+
 			frame_vector_t<entity_id_t> create_entities = {};
 
 			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = create_refs, .size = std::size(create_refs)}))
@@ -77,6 +175,7 @@ namespace sfg
 				system_destroyer_table.ref(),
 				disabled_table.ref(),
 			};
+
 			frame_vector_t<entity_id_t> destroy_entities = {};
 
 			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = disabled_refs, .size = std::size(disabled_refs)}))
@@ -92,6 +191,7 @@ namespace sfg
 				system_destroyer_table.ref(),
 				!destroyer_table.ref(),
 			};
+
 			frame_vector_t<entity_id_t> destroy_entities = {};
 
 			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = missing_refs, .size = std::size(missing_refs)}))
@@ -106,6 +206,7 @@ namespace sfg
 			alive_table.ref(),
 			system_destroyer_table.ref(),
 		};
+
 		frame_vector_t<entity_id_t> destroy_entities = {};
 
 		for (ecs_query_row_t& row : ecs_t::inner_join({.data = tick_refs, .size = std::size(tick_refs)}))
@@ -120,6 +221,9 @@ namespace sfg
 
 		for (const entity_id_t entity : destroy_entities)
 			world.destroy_entity(entity);
+
+		if (!destroy_entities.empty())
+			sync_resources(world);
 	}
 
 	void world_util_t::sync_sprite_renderers(world_t& world)

@@ -121,6 +121,7 @@ namespace sfg
 			}
 
 			world.destroy_entity_tree(entity);
+			world_util_t::sync_resources(world);
 			editor_command_entity_util_t::restore_selection(payload.world, system.get_aux_data(), payload.previous_selection, payload.previous_anchor_guid);
 
 			return true;
@@ -148,7 +149,7 @@ namespace sfg
 			{
 			case editor_entity_preset_e::decal:
 				world.get_component_table<component_decal_renderer_t>().add_or_get_as<component_decal_renderer_t>(entity);
-				world.scan_for_resources(entity, true);
+				world_util_t::sync_resources(world);
 				break;
 			case editor_entity_preset_e::camera:
 				world.get_component_table<component_camera_t>().add_or_get_as<component_camera_t>(entity);
@@ -193,7 +194,7 @@ namespace sfg
 					world.set_entity_pos_local(entity, {0.0f, 1.0f, 0.0f});
 				}
 
-				world.scan_for_resources(entity, true);
+				world_util_t::sync_resources(world);
 				break;
 			}
 
@@ -239,6 +240,7 @@ namespace sfg
 					world.destroy_entity_tree(entities[i]);
 			}
 
+			world_util_t::sync_resources(world);
 			editor_command_entity_util_t::restore_selection(payload.world, system.get_aux_data(), payload.previous_selection, payload.previous_anchor_guid);
 
 			return true;
@@ -343,6 +345,7 @@ namespace sfg
 				}
 			}
 
+			world_util_t::sync_resources(world);
 			editor_world_controller_t::get().get_editor_world(payload.world)->get_edit_context().apply_entity_selection({.data = entities.data(), .size = entities.size()}, entities.back());
 
 			return true;
@@ -379,6 +382,7 @@ namespace sfg
 				restored.push_back(entity);
 			}
 
+			world_util_t::sync_resources(world);
 			free_streams(system, payload.streams, payload.count);
 			editor_command_entity_util_t::restore_selection(payload.world, system.get_aux_data(), payload.previous_selection, payload.previous_anchor_guid);
 
@@ -438,6 +442,7 @@ namespace sfg
 			for (entity_id_t entity : entities)
 				world.destroy_entity_tree(entity);
 
+			world_util_t::sync_resources(world);
 			return true;
 		}
 

@@ -238,26 +238,22 @@ namespace sfg
 			return resource_state_e::failed;
 		}
 
-		resource_entry_t&	  entry		= it->second;
-		const u32			  ref_count = entry.ref_count;
-		const resource_type_e type		= entry.type;
+		resource_entry_t	  previous = it->second;
+		const resource_type_e type	   = previous.type;
+		SFG_ASSERT(previous.ref_count != 0);
 
-		SFG_ASSERT(ref_count != 0);
-
-		unload_dependencies(entry);
-		unload_entry(entry);
 		_entries.erase(it);
-		_generation++;
-
 		const resource_state_e state = load_resource(hash, type);
 
 		if (state == resource_state_e::failed)
+		{
+			_entries.emplace(hash, previous);
 			return state;
+		}
 
-		auto reloaded_it = _entries.find(hash);
-		SFG_ASSERT(reloaded_it != _entries.end());
-		reloaded_it->second.ref_count = ref_count;
-
+		_entries.find(hash)->second.ref_count = previous.ref_count;
+		unload_dependencies(previous);
+		unload_entry(previous);
 		notify_reload(hash, type);
 
 		return state;

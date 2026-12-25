@@ -47,6 +47,10 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Acquires missing component resources and releases unused ones on the main thread. Call once after adding, editing or removing resource-bearing components, including entity deletion.</summary>
+		/// <param name="edited_component">When supplied, skip the scan if this component has no resource fields.</param>
+		static void sync_resources(world_t& world, sid_t edited_component = NULL_SID);
+
 		/// <summary>[Engine Internal] Advances <see cref="component_destroyer_t"/> countdowns and destroys expired entities.</summary>
 		static void sync_destroyers(world_t& world, f32 dt);
 

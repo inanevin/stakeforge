@@ -172,6 +172,7 @@ namespace sfg
 		editor_asset_action_listener_handle_t			   _asset_action_listener = {};
 		chunk_handle32_t								   _edit_previous_stream  = {};
 		resource_handle_t								   _preview_skeleton	  = NULL_RESOURCE_HANDLE;
+		resource_handle_t								   _simulation_material	  = NULL_RESOURCE_HANDLE;
 		sid_t											   _ragdoll_guid		  = NULL_SID;
 		ui::widget_id_t									   _left_pane			  = NULL_WIDGET;
 		ui::widget_id_t									   _right_pane			  = NULL_WIDGET;

@@ -518,6 +518,7 @@ namespace sfg
 			world_t& world = editor_world->get_world();
 
 			editor_world_util_t::install_default_scene_light(world);
+			world_util_t::sync_resources(world);
 			set_main_world(handle, NULL_SID, "unnamed");
 
 			return true;
@@ -865,21 +866,31 @@ namespace sfg
 
 		if (action == editor_asset_action_e::cooked)
 		{
-			resource_manager_t& resource_manager = resource_manager_t::get();
+			resource_manager_t& resources = resource_manager_t::get();
 
-			for (size_t i = 0; i < asset_guids.size; ++i)
+			for (sid_t guid : asset_guids)
 			{
-				const sid_t			  asset_guid = asset_guids.data[i];
-				const editor_asset_t* asset		 = asset_manager.find_asset(asset_guid);
+				if (resources.find_entry(guid) != nullptr)
+					resources.reload_resource(guid);
+			}
+
+			for (editor_world_t* editor_world : controller._worlds)
+			{
+				world_t& world = editor_world->get_world();
+
+				if (world.is_resource_load_pending())
+					world_util_t::sync_resources(world);
+			}
+
+			for (sid_t guid : asset_guids)
+			{
+				const editor_asset_t* asset = asset_manager.find_asset(guid);
 
 				if (asset == nullptr || asset->descriptor != "widget"_hs)
 					continue;
 
-				if (resource_manager.find_entry(asset_guid) != nullptr)
-					resource_manager.reload_resource(asset_guid);
-
 				for (editor_world_t* editor_world : controller._worlds)
-					editor_world->get_world().get_canvas_controller().respawn_widget(asset_guid);
+					editor_world->get_world().get_canvas_controller().respawn_widget(guid);
 			}
 
 			return;

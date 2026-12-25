@@ -2332,9 +2332,9 @@ namespace sfg
 			target_folder_rel = folder->relative_path;
 		}
 
-		editor_asset_operations_t& operations = editor_asset_manager_t::get().get_operations();
-		editor_world_controller_t& worlds	  = editor_world_controller_t::get();
-		bool					   created	  = false;
+		editor_asset_operations_t&			  operations	 = editor_asset_manager_t::get().get_operations();
+		editor_world_controller_t&			  worlds		 = editor_world_controller_t::get();
+		frame_vector_t<editor_world_handle_t> changed_worlds = {};
 
 		for (size_t i = 0; i < entities.size; ++i)
 		{
@@ -2408,11 +2408,18 @@ namespace sfg
 				continue;
 
 			world_cooker_t::make_prefab_chain(world, entity_payload.entity, created_guid);
-			worlds.mark_world_dirty(entity_payload.world);
-			created = true;
+
+			if (std::find(changed_worlds.begin(), changed_worlds.end(), entity_payload.world) == changed_worlds.end())
+				changed_worlds.push_back(entity_payload.world);
 		}
 
-		return created;
+		for (editor_world_handle_t handle : changed_worlds)
+		{
+			world_util_t::sync_resources(worlds.get_editor_world(handle)->get_world());
+			worlds.mark_world_dirty(handle);
+		}
+
+		return !changed_worlds.empty();
 	}
 
 	void editor_panel_assets_t::notify_asset_selection_changed()

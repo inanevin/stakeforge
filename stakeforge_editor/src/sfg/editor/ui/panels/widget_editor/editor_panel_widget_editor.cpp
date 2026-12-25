@@ -1200,7 +1200,6 @@ namespace sfg
 				{
 					if (loaded.handle == id)
 					{
-						resource_manager_t::get().reload_resource(id);
 						any_tracked = true;
 						break;
 					}

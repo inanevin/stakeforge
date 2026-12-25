@@ -517,6 +517,7 @@ namespace sfg
 				{
 					if (std::find(roots.begin(), roots.end(), current) == roots.end())
 						roots.push_back(current);
+
 					break;
 				}
 			}
@@ -527,6 +528,7 @@ namespace sfg
 
 		if (!roots.empty())
 		{
+			world_util_t::sync_resources(world);
 			editor_world_controller_t::get().mark_world_dirty(_edit_world);
 			refresh_display();
 

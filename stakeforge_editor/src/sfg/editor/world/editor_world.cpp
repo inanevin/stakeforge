@@ -221,7 +221,6 @@ namespace sfg
 
 		_render_context.uninit();
 		_edit_context.uninit();
-		_world.unload_all_used_resources();
 		_world.uninit();
 		_pick_result.store(0, std::memory_order_relaxed);
 		_box_pick_result_id.store(0, std::memory_order_relaxed);

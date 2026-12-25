@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/sfg_exports.hpp"
 
 #include "core/common/size_definitions.hpp"
+#include "core/data/hash_map.hpp"
 #include "core/data/span.hpp"
 #include "core/data/vector.hpp"
 #include "core/data/string.hpp"
@@ -79,6 +80,7 @@ namespace sfg
 	class SFG_API world_t final
 	{
 		friend class world_component_util_t;
+		friend class world_util_t;
 
 	public:
 		world_t();
@@ -87,14 +89,6 @@ namespace sfg
 		world_t& operator=(const world_t&)	= delete;
 		world_t(world_t&& other)			= delete;
 		world_t& operator=(world_t&& other) = delete;
-
-		/// <summary>Tracks a resource handle referenced by entities in this world and whether it has been loaded by the world.</summary>
-		struct world_resource_t
-		{
-			resource_handle_t handle = NULL_RESOURCE_HANDLE;
-			resource_type_e	  type	 = resource_type_e::invalid;
-			bool			  loaded = false;
-		};
 
 		// -----------------------------------------------------------------------------
 		// lifetime
@@ -109,7 +103,7 @@ namespace sfg
 		/// <summary>[Engine Internal] Transitions the world into play mode (starts audio/particles, dispatches plugin <c>begin_play</c>).</summary>
 		void begin_play();
 
-		/// <summary>[Engine Internal] Exits play mode (dispatches plugin <c>end_play</c>, stops audio/particles, resets cursor and play-only resources).</summary>
+		/// <summary>[Engine Internal] Exits play mode (dispatches plugin <c>end_play</c>, stops audio/particles, resets the cursor).</summary>
 		void end_play();
 
 		/// <summary>Pauses all active audio voices owned by this world.</summary>
@@ -188,10 +182,10 @@ namespace sfg
 		/// <summary>Allocates a new entity with default transform, hierarchy, GUID (auto-generated if <c>NULL_ENTITY_GUID</c>), and optional <paramref name="name"/>.</summary>
 		entity_id_t create_entity(const char* name = nullptr, entity_guid_t guid = NULL_ENTITY_GUID);
 
-		/// <summary>Destroys a single entity <paramref name="id"/>, detaching its children and removing all of its components and subsystem state.</summary>
+		/// <summary>Destroys a single entity <paramref name="id"/>. Call <see cref="world_util_t::sync_resources"/> once after the deletion batch.</summary>
 		void destroy_entity(entity_id_t id);
 
-		/// <summary>Recursively destroys entity <paramref name="id"/> and all of its descendants.</summary>
+		/// <summary>Recursively destroys entity <paramref name="id"/> and all of its descendants. Call <see cref="world_util_t::sync_resources"/> once after the deletion batch.</summary>
 		void destroy_entity_tree(entity_id_t id);
 
 		/// <summary>Updates the display name of entity <paramref name="id"/> (truncates/copies into its 64-byte name buffer).</summary>
@@ -234,28 +228,16 @@ namespace sfg
 		// resource
 		// -----------------------------------------------------------------------------
 
-		/// <summary>Registers <paramref name="handle"/> (<paramref name="type"/>) in the world's tracked resource list (loading it immediately if already in play mode). Returns true if newly added.</summary>
-		bool add_resource(resource_type_e type, resource_handle_t handle);
-
-		/// <summary>Reflects over all components on <paramref name="entity"/> (and its descendants unless <paramref name="omit_children"/> is true) and registers every referenced resource via <see cref="add_resource"/>.</summary>
-		void scan_for_resources(entity_id_t entity, bool omit_children = false);
-
-		/// <summary>Registers and loads references from just the edited component on each target entity.</summary>
-		void scan_component_resources(sid_t component_type, span_t<const entity_id_t> entities);
-
-		/// <summary>[Engine Internal] Loads all registered resources in <see cref="get_used_resources"/> through <see cref="resource_manager_t"/>.</summary>
-		void load_all_used_resources();
-
-		/// <summary>[Engine Internal] Unloads all loaded resources in <see cref="get_used_resources"/> through <see cref="resource_manager_t"/>.</summary>
-		void unload_all_used_resources();
-
-		/// <summary>[Engine Internal] Unloads and clears the world's tracked resource list.</summary>
-		void clear_used_resources();
-
-		/// <summary>Returns the list of resources tracked by this world.</summary>
-		inline const vector_t<world_resource_t>& get_used_resources() const
+		/// <summary>Resources acquired for component fields at the last synchronization.</summary>
+		inline const hash_map_t<resource_handle_t, resource_type_e>& get_used_resources() const
 		{
 			return _used_resources;
+		}
+
+		/// <summary>Whether a referenced asset or one of its dependencies failed to load.</summary>
+		inline bool is_resource_load_pending() const
+		{
+			return _resource_load_pending;
 		}
 
 		// -----------------------------------------------------------------------------
@@ -623,6 +605,21 @@ namespace sfg
 		void set_entity_snap_interpolation_recursive(entity_id_t id);
 
 	private:
+		struct resource_field_t
+		{
+			u32				offset	  = 0;
+			u32				container = UINT32_MAX;
+			u32				end		  = 0;
+			resource_type_e type	  = resource_type_e::invalid;
+		};
+
+		struct resource_table_t
+		{
+			ecs_component_table_t* table = nullptr;
+			u32					   start = 0;
+			u32					   end	 = 0;
+		};
+
 		struct stats_debug_state_t
 		{
 			string_t text			 = {};
@@ -653,39 +650,41 @@ namespace sfg
 		};
 
 	private:
-		stats_debug_state_t				_stats_debug = {};
-		vector_t<ecs_component_table_t> _component_tables;
-		vector_t<entity_id_t>			_entity_free_list;
-		vector_t<world_resource_t>		_used_resources;
-		world_screen_t					_screen						  = {};
-		world_debug_draw_t				_debug_draw					  = {};
-		physics_world_t					_physics_world				  = {};
-		animation_processor_t			_animation_processor		  = {};
-		animation_view_t				_animation_view				  = {};
-		world_audio_controller_t		_audio_controller			  = {};
-		world_canvas_controller_t		_canvas_controller			  = {};
-		world_particle_simulation_t		_particle_simulation		  = {};
-		u32								_component_table_revision	  = 0;
-		world_camera_controller_t		_camera_controller			  = {};
-		world_sequence_controller_t		_sequence_controller		  = {};
-		engine_components_t				_engine_components			  = {};
-		system_components_t				_system_components			  = {};
-		key_state_t						_key_states[256]			  = {};
-		sid_t							_world_name					  = NULL_SID;
-		sid_t							_requested_level_load		  = NULL_SID;
-		f32								_elapsed_time				  = 0.0f;
-		f32								_real_elapsed_time			  = 0.0f;
-		u64								_tick_count					  = 0;
-		f32								_time_scale					  = 1.0f;
-		entity_id_t						_entity_head				  = 0;
-		entity_id_t						_main_camera_entity			  = NULL_ENTITY_ID;
-		u32								_play_resource_count		  = 0;
-		u32								_active_component_query_count = 0;
-		world_stats_debug_type_e		_stats_debug_type			  = world_stats_debug_type_e::none;
-		environment_debug_view_e		_debug_view					  = environment_debug_view_e::none;
-		bool							_wireframe					  = false;
-		bool							_is_playing					  = false;
-		bool							_camera_cut					  = false;
+		stats_debug_state_t							   _stats_debug = {};
+		vector_t<ecs_component_table_t>				   _component_tables;
+		vector_t<entity_id_t>						   _entity_free_list;
+		hash_map_t<resource_handle_t, resource_type_e> _used_resources;
+		vector_t<resource_field_t>					   _resource_fields;
+		vector_t<resource_table_t>					   _resource_tables;
+		world_screen_t								   _screen						 = {};
+		world_debug_draw_t							   _debug_draw					 = {};
+		physics_world_t								   _physics_world				 = {};
+		animation_processor_t						   _animation_processor			 = {};
+		animation_view_t							   _animation_view				 = {};
+		world_audio_controller_t					   _audio_controller			 = {};
+		world_canvas_controller_t					   _canvas_controller			 = {};
+		world_particle_simulation_t					   _particle_simulation			 = {};
+		u32											   _component_table_revision	 = 0;
+		world_camera_controller_t					   _camera_controller			 = {};
+		world_sequence_controller_t					   _sequence_controller			 = {};
+		engine_components_t							   _engine_components			 = {};
+		system_components_t							   _system_components			 = {};
+		key_state_t									   _key_states[256]				 = {};
+		sid_t										   _world_name					 = NULL_SID;
+		sid_t										   _requested_level_load		 = NULL_SID;
+		f32											   _elapsed_time				 = 0.0f;
+		f32											   _real_elapsed_time			 = 0.0f;
+		u64											   _tick_count					 = 0;
+		f32											   _time_scale					 = 1.0f;
+		entity_id_t									   _entity_head					 = 0;
+		entity_id_t									   _main_camera_entity			 = NULL_ENTITY_ID;
+		bool										   _resource_load_pending		 = false;
+		u32											   _active_component_query_count = 0;
+		world_stats_debug_type_e					   _stats_debug_type			 = world_stats_debug_type_e::none;
+		environment_debug_view_e					   _debug_view					 = environment_debug_view_e::none;
+		bool										   _wireframe					 = false;
+		bool										   _is_playing					 = false;
+		bool										   _camera_cut					 = false;
 	};
 
 }

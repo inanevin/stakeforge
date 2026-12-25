@@ -123,11 +123,17 @@ namespace sfg
 		if (descriptor == "prefab"_hs)
 			setup_world_for_prefab(thumbnail_world, asset_guid);
 		else if (descriptor == "material"_hs)
+		{
 			setup_world_for_material(thumbnail_world, asset_guid);
+			world_util_t::sync_resources(*thumbnail_world.world);
+		}
 		else if (descriptor == "mesh"_hs)
 			setup_world_for_mesh(thumbnail_world, asset_guid);
 		else if (descriptor == "physics_collision_mesh"_hs)
+		{
 			setup_world_for_collision_mesh(thumbnail_world, asset_guid);
+			world_util_t::sync_resources(*thumbnail_world.world);
+		}
 		else
 			SFG_ASSERT(false);
 
@@ -238,7 +244,6 @@ namespace sfg
 			environment.skybox_material			 = asset_guid;
 			environment.intensity				 = 1.0f;
 
-			world.scan_for_resources(thumbnail_world.environment_entity, true);
 			return;
 		}
 
@@ -249,13 +254,11 @@ namespace sfg
 			mesh.mesh						= DEFAULT_MESH_CUBE_GUID;
 			mesh.materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
 			world.set_entity_scale_local(thumbnail_world.display_entity, {1.0f, 1.0f, 0.1f});
-			world.scan_for_resources(thumbnail_world.display_entity, true);
 
 			const entity_id_t			projector = world.create_entity("thumbnail_decal");
 			component_decal_renderer_t& decal	  = world.get_component_table<component_decal_renderer_t>().add_or_get_as<component_decal_renderer_t>(projector);
 			decal.material						  = asset_guid;
 			decal.half_extents					  = {0.5f, 0.5f, 0.2f};
-			world.scan_for_resources(projector, true);
 			world.set_entity_pos_local(thumbnail_world.camera_entity, {0.0f, 0.0f, 1.5f});
 			return;
 		}
@@ -266,7 +269,6 @@ namespace sfg
 			component_line_renderer_t& line = world.get_component_table<component_line_renderer_t>().add_or_get_as<component_line_renderer_t>(thumbnail_world.display_entity);
 			line.material					= asset_guid;
 			line.positions					= {{-0.5f, -0.3f, 0.0f}, {-0.2f, 0.3f, 0.0f}, {0.2f, -0.2f, 0.0f}, {0.5f, 0.3f, 0.0f}};
-			world.scan_for_resources(thumbnail_world.display_entity, true);
 			world.set_entity_pos_local(thumbnail_world.camera_entity, {0.0f, 0.0f, 1.5f});
 			return;
 		}
@@ -277,21 +279,18 @@ namespace sfg
 		mesh_renderer.mesh						 = DEFAULT_MESH_SPHERE_GUID;
 		mesh_renderer.materials.push_back(asset_guid);
 
-		world.scan_for_resources(thumbnail_world.display_entity, true);
 		world.set_entity_pos_local(thumbnail_world.camera_entity, vec3f_t(0, 0, 1.5f));
 	}
 
 	void editor_thumbnail_render_util_t::setup_world_for_mesh(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid)
 	{
-		world_t& world = *thumbnail_world.world;
-		world.add_resource(resource_type_e::mesh, asset_guid);
-		world.load_all_used_resources();
+		world_t&			world	  = *thumbnail_world.world;
+		resource_manager_t& resources = resource_manager_t::get();
 
-		const mesh_internals_t* runtime = resource_manager_t::get().find_internals<mesh_internals_t>(asset_guid);
-
-		if (runtime == nullptr)
+		if (resources.load_resource(asset_guid, resource_type_e::mesh) != resource_state_e::ready)
 			return;
 
+		const mesh_internals_t*		runtime	  = resources.find_internals<mesh_internals_t>(asset_guid);
 		const editor_asset_t*		asset	  = editor_asset_manager_t::get().find_asset(asset_guid);
 		vector_t<resource_handle_t> materials = {};
 
@@ -338,22 +337,24 @@ namespace sfg
 				mesh_renderer.materials.push_back(material);
 		}
 
-		world.scan_for_resources(thumbnail_world.display_entity, true);
+		world_util_t::sync_resources(world);
 
 		const vec3f_t display_position{0.0f, -runtime->local_bounds.bounds_min.y, 0.0f};
 		const aabb_t  display_bounds(runtime->local_bounds.bounds_min + display_position, runtime->local_bounds.bounds_max + display_position);
 
 		world.set_entity_pos_local(thumbnail_world.display_entity, display_position);
 		place_camera_for_aabb(world, thumbnail_world.camera_entity, display_bounds);
+		resources.unload_resource(asset_guid);
 	}
 
 	void editor_thumbnail_render_util_t::setup_world_for_collision_mesh(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid)
 	{
-		world_t& world				   = *thumbnail_world.world;
-		thumbnail_world.collision_mesh = asset_guid;
+		world_t& world = *thumbnail_world.world;
 
-		world.add_resource(resource_type_e::physics_collision_mesh, asset_guid);
-		world.load_all_used_resources();
+		if (resource_manager_t::get().load_resource(asset_guid, resource_type_e::physics_collision_mesh) != resource_state_e::ready)
+			return;
+
+		thumbnail_world.collision_mesh = asset_guid;
 
 		const physics_collision_mesh_runtime_t* collision_mesh = resource_manager_t::get().find_runtime<physics_collision_mesh_runtime_t>(asset_guid);
 
@@ -387,12 +388,14 @@ namespace sfg
 				return;
 
 			auto it = std::find(thumbnail_world.texture_resources.begin(), thumbnail_world.texture_resources.end(), handle);
+
 			if (it == thumbnail_world.texture_resources.end())
 				thumbnail_world.texture_resources.push_back(handle);
 		};
 
 		const auto scan_dependencies = [&](const auto& self, resource_handle_t handle) -> void {
 			const resource_entry_t* entry = resource_manager.find_entry(handle);
+
 			if (entry == nullptr)
 				return;
 
@@ -403,6 +406,7 @@ namespace sfg
 				return;
 
 			const resource_dependency_t* deps = resource_manager.get_memory().get<resource_dependency_t>(entry->dependencies);
+
 			for (u32 i = 0; i < entry->dependency_count; ++i)
 			{
 				if (deps[i].type == resource_type_e::texture)
@@ -412,12 +416,12 @@ namespace sfg
 			}
 		};
 
-		for (const world_t::world_resource_t& world_resource : thumbnail_world.world->get_used_resources())
+		for (const auto& [handle, type] : thumbnail_world.world->get_used_resources())
 		{
-			if (world_resource.type == resource_type_e::texture)
-				append_texture(world_resource.handle);
+			if (type == resource_type_e::texture)
+				append_texture(handle);
 			else
-				scan_dependencies(scan_dependencies, world_resource.handle);
+				scan_dependencies(scan_dependencies, handle);
 		}
 	}
 

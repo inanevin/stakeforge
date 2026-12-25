@@ -295,7 +295,7 @@ namespace sfg
 		const entity_id_t			 entity = world->create_entity("Sequence_Player");
 		component_sequence_player_t& player = world->get_component_table<component_sequence_player_t>().add_or_get_as<component_sequence_player_t>(entity);
 		player.sequence						= new_asset_guid;
-		world->scan_for_resources(entity, true);
+		world_util_t::sync_resources(*world);
 		editor_world_controller_t::get().mark_world_dirty(_edit_world);
 
 		select_player_by_entity(entity);

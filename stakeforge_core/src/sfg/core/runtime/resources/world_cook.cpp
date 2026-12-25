@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/resources/world_cook.hpp"
 #include "core/runtime/resources/world_cook_entity_header.hpp"
 
+#include "core/data/frame_hash_map.hpp"
 #include "core/data/istream.hpp"
 #include "core/data/ostream.hpp"
 #include "core/io/assert.hpp"
@@ -46,6 +47,20 @@ namespace sfg
 			world_cook_entity_header_t header	= {};
 			entity_guid_t			   new_guid = NULL_ENTITY_GUID;
 			entity_id_t				   entity	= NULL_ENTITY_ID;
+		};
+
+		struct prefab_batch_t
+		{
+			frame_hash_map_t<resource_handle_t, nlohmann::json> sources = {};
+
+			~prefab_batch_t()
+			{
+				for (const auto& [handle, source] : sources)
+					resource_manager_t::get().unload_resource(handle);
+			}
+
+			entity_id_t read_entity(world_t& world, const nlohmann::json& in_json);
+			entity_id_t spawn(world_t& world, resource_handle_t prefab_handle, const vector_t<entity_guid_t>& reserved_guids);
 		};
 
 		struct json_entity_load_t
@@ -192,7 +207,7 @@ namespace sfg
 				return false;
 			}
 
-			const nlohmann::json root_entities_json = in_json.value<nlohmann::json>("root_entities", nlohmann::json::array());
+			const nlohmann::json& root_entities_json = in_json.at("root_entities");
 
 			if (!root_entities_json.is_array())
 			{
@@ -200,11 +215,12 @@ namespace sfg
 				return false;
 			}
 
+			prefab_batch_t batch = {};
 			load.entities.reserve(root_entities_json.size());
 
 			for (const nlohmann::json& root_entity_json : root_entities_json)
 			{
-				const entity_id_t entity = entity_from_json(world, root_entity_json);
+				const entity_id_t entity = batch.read_entity(world, root_entity_json);
 
 				if (entity == NULL_ENTITY_ID)
 					return false;
@@ -212,22 +228,7 @@ namespace sfg
 				load.entities.push_back(entity);
 			}
 
-			const ecs_component_table_t& alive_table	 = *world.find_component_table(type_id_t<component_alive_t>::value);
-			const ecs_component_table_t& hierarchy_table = *world.find_component_table(type_id_t<component_hierarchy_t>::value);
-
-			const ecs_component_table_ref_t table_refs[] = {
-				alive_table.ref(),
-				hierarchy_table.ref(),
-			};
-
-			for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
-			{
-				const component_hierarchy_t& hierarchy = row.get<component_hierarchy_t>(1);
-
-				if (hierarchy.parent == NULL_ENTITY_ID)
-					world.scan_for_resources(row.id);
-			}
-
+			world_util_t::sync_resources(world);
 			load.complete = true;
 
 			return true;
@@ -411,11 +412,22 @@ namespace sfg
 
 	entity_id_t world_cooker_t::entity_from_json(world_t& world, const nlohmann::json& in_json)
 	{
+		prefab_batch_t	  batch = {};
+		const entity_id_t root	= batch.read_entity(world, in_json);
+
+		if (root != NULL_ENTITY_ID)
+			world_util_t::sync_resources(world);
+
+		return root;
+	}
+
+	entity_id_t prefab_batch_t::read_entity(world_t& world, const nlohmann::json& in_json)
+	{
 		json_entity_load_t load{.world = world};
 
 		try
 		{
-			const nlohmann::json entities_json = in_json.value<nlohmann::json>("local_entities", nlohmann::json::array());
+			const nlohmann::json& entities_json = in_json.at("local_entities");
 
 			if (!entities_json.is_array() || entities_json.empty())
 			{
@@ -444,12 +456,11 @@ namespace sfg
 
 				if (header.prefab != NULL_RESOURCE_HANDLE)
 				{
-					const entity_id_t prefab = spawn_prefab(world, header.prefab, header.prefab_entity_guids);
+					const entity_id_t prefab = spawn(world, header.prefab, header.prefab_entity_guids);
 
 					if (prefab == NULL_ENTITY_ID)
 						return NULL_ENTITY_ID;
 
-					make_prefab_chain(world, prefab, header.prefab);
 					entity = prefab;
 				}
 				else
@@ -472,7 +483,7 @@ namespace sfg
 				world.set_entity_scale_local(read_entity.entity, read_entity.header.local_scale);
 			}
 
-			const nlohmann::json components_json = in_json.value<nlohmann::json>("components", nlohmann::json::array());
+			const nlohmann::json& components_json = in_json.at("components");
 
 			if (!components_json.is_array())
 			{
@@ -488,9 +499,9 @@ namespace sfg
 					return NULL_ENTITY_ID;
 				}
 
-				const sid_t			component_type_id  = component_json.value<sid_t>("type", 0);
-				const entity_guid_t target_entity_guid = component_json.value<entity_guid_t>("entity", NULL_ENTITY_GUID);
-				nlohmann::json		component_data	   = component_json.value<nlohmann::json>("data", nlohmann::json::object());
+				const sid_t			  component_type_id	 = component_json.value<sid_t>("type", 0);
+				const entity_guid_t	  target_entity_guid = component_json.value<entity_guid_t>("entity", NULL_ENTITY_GUID);
+				const nlohmann::json& component_data	 = component_json.at("data");
 
 				if (!component_data.is_object())
 				{
@@ -504,8 +515,6 @@ namespace sfg
 
 				if (reflected_type == nullptr || component_table == nullptr || target_it == read_entities.end())
 					continue;
-
-				const reflected_field_span_t fields = reflected_type->fields;
 
 				void* component = component_table->add(target_it->entity);
 
@@ -538,31 +547,43 @@ namespace sfg
 
 	entity_id_t world_cooker_t::spawn_prefab(world_t& world, resource_handle_t prefab_handle, const vector_t<entity_guid_t>& reserved_guids)
 	{
+		prefab_batch_t	  batch = {};
+		const entity_id_t root	= batch.spawn(world, prefab_handle, reserved_guids);
+
+		if (root != NULL_ENTITY_ID)
+			world_util_t::sync_resources(world);
+
+		return root;
+	}
+
+	entity_id_t prefab_batch_t::spawn(world_t& world, resource_handle_t prefab_handle, const vector_t<entity_guid_t>& reserved_guids)
+	{
 		json_entity_load_t load{.world = world};
 
 		try
 		{
-			if (world.add_resource(resource_type_e::prefab, prefab_handle))
-				world.load_all_used_resources();
+			auto it = sources.find(prefab_handle);
 
-			const prefab_internals_t* prefab_data = resource_manager_t::get().find_internals<prefab_internals_t>(prefab_handle);
-
-			if (prefab_data == nullptr)
+			if (it == sources.end())
 			{
-				SFG_ERR("failed to load prefab resource {0}", prefab_handle);
-				return NULL_ENTITY_ID;
+				resource_manager_t& resources = resource_manager_t::get();
+
+				if (resources.load_resource(prefab_handle, resource_type_e::prefab) != resource_state_e::ready)
+					return NULL_ENTITY_ID;
+
+				const prefab_internals_t* prefab = resources.find_internals<prefab_internals_t>(prefab_handle);
+				const char*				  source = resources.get_memory().get_text(prefab->source);
+				it								 = sources.emplace(prefab_handle, nlohmann::json::parse(source, nullptr, false)).first;
+
+				if (it->second.is_discarded() || !it->second.is_object())
+				{
+					SFG_ERR("invalid prefab JSON for resource {0}", prefab_handle);
+					return NULL_ENTITY_ID;
+				}
 			}
 
-			const char*			 prefab_source = resource_manager_t::get().get_memory().get_text(prefab_data->source);
-			const nlohmann::json prefab_json   = nlohmann::json::parse(prefab_source, nullptr, false);
-
-			if (prefab_json.is_discarded() || !prefab_json.is_object())
-			{
-				SFG_ERR("invalid prefab JSON for resource {0}", prefab_handle);
-				return NULL_ENTITY_ID;
-			}
-
-			const nlohmann::json entities_json = prefab_json.value<nlohmann::json>("local_entities", nlohmann::json::array());
+			const nlohmann::json& prefab_json	= it->second;
+			const nlohmann::json& entities_json = prefab_json.at("local_entities");
 
 			if (!entities_json.is_array() || entities_json.empty())
 			{
@@ -606,7 +627,7 @@ namespace sfg
 				world.set_entity_scale_local(read_entity.entity, read_entity.header.local_scale);
 			}
 
-			const nlohmann::json components_json = prefab_json.value<nlohmann::json>("components", nlohmann::json::array());
+			const nlohmann::json& components_json = prefab_json.at("components");
 
 			if (!components_json.is_array())
 			{
@@ -622,9 +643,9 @@ namespace sfg
 					return NULL_ENTITY_ID;
 				}
 
-				const sid_t			component_type_id  = component_json.value<sid_t>("type", 0);
-				const entity_guid_t target_entity_guid = component_json.value<entity_guid_t>("entity", NULL_ENTITY_GUID);
-				nlohmann::json		component_data	   = component_json.value<nlohmann::json>("data", nlohmann::json::object());
+				const sid_t			  component_type_id	 = component_json.value<sid_t>("type", 0);
+				const entity_guid_t	  target_entity_guid = component_json.value<entity_guid_t>("entity", NULL_ENTITY_GUID);
+				const nlohmann::json& component_data	 = component_json.at("data");
 
 				if (!component_data.is_object())
 				{
@@ -658,8 +679,7 @@ namespace sfg
 			if (read_entities.empty())
 				return NULL_ENTITY_ID;
 
-			world.scan_for_resources(read_entities[0].entity);
-			world.load_all_used_resources();
+			world_cooker_t::make_prefab_chain(world, read_entities[0].entity, prefab_handle);
 			load.complete = true;
 
 			return read_entities[0].entity;

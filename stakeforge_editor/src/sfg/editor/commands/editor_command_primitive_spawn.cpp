@@ -94,6 +94,7 @@ namespace sfg
 			}
 
 			world.destroy_entity_tree(entity);
+			world_util_t::sync_resources(world);
 			editor_command_entity_util_t::restore_selection(payload.world, system.get_aux_data(), payload.previous_selection, payload.previous_anchor_guid);
 
 			return true;
@@ -121,7 +122,7 @@ namespace sfg
 			mesh_renderer.mesh						 = get_primitive_mesh(payload.primitive);
 			mesh_renderer.materials.resize(0);
 			mesh_renderer.materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
-			world.scan_for_resources(entity, true);
+			world_util_t::sync_resources(world);
 
 			payload.guid = world.get_entity_guid(entity);
 

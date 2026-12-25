@@ -653,8 +653,7 @@ namespace sfg
 				return false;
 			}
 
-			world.scan_for_resources(entity, true);
-			world.load_all_used_resources();
+			world_util_t::sync_resources(world);
 			world.update_world_transforms();
 
 			out_updated_json = nlohmann::json::object();
@@ -1066,8 +1065,7 @@ namespace sfg
 				}
 			}
 
-			world.scan_for_resources(created, false);
-			world.load_all_used_resources();
+			world_util_t::sync_resources(world);
 			world.update_world_transforms();
 
 			out_result = serialize_entity_detail(world, created);
@@ -1459,8 +1457,7 @@ namespace sfg
 					return false;
 			}
 
-			world.scan_for_resources(root, false);
-			world.load_all_used_resources();
+			world_util_t::sync_resources(world);
 			world.update_world_transforms();
 
 			out_result = serialize_entity_detail(world, root);

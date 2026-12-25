@@ -123,5 +123,6 @@ namespace sfg
 		}
 
 		world.refresh_component_table_cache();
+		world_util_t::sync_resources(world);
 	}
 }

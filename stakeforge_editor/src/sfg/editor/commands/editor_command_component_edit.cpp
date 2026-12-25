@@ -132,7 +132,7 @@ namespace sfg
 			const chunk_handle32_t*			streams = system.get_aux_data().get<chunk_handle32_t>(streams_handle);
 			const span_t<const entity_id_t> targets{.data = entities.data(), .size = entities.size()};
 
-			if (!editor_commands_component_t::apply_streams(*table, targets, system.get_aux_data(), {.data = streams, .size = payload.count}, editor_component_stream_mode_e::edit))
+			if (!editor_commands_component_t::apply_streams(world, *table, targets, system.get_aux_data(), {.data = streams, .size = payload.count}, editor_component_stream_mode_e::edit))
 				return false;
 
 			if (payload.component_type == type_id_t<component_transform_t>::value)
@@ -148,7 +148,6 @@ namespace sfg
 			for (entity_id_t entity : entities)
 				world.mark_entity_teleported(entity);
 
-			world.scan_component_resources(payload.component_type, targets);
 			editor_world_controller_t::get().mark_world_dirty(payload.world);
 
 			return true;
@@ -184,7 +183,9 @@ namespace sfg
 		if (streams_equal(previous_streams, post_streams))
 			return true;
 
-		const editor_world_edit_context_t& context = editor_world_controller_t::get().get_editor_world(world)->get_edit_context();
+		editor_world_t&					   editor_world = *editor_world_controller_t::get().get_editor_world(world);
+		const editor_world_edit_context_t& context		= editor_world.get_edit_context();
+		world_util_t::sync_resources(editor_world.get_world(), component_type);
 
 		if (component_type == type_id_t<component_transform_t>::value && context.has_property_listener())
 		{
@@ -214,7 +215,7 @@ namespace sfg
 
 		payload.previous_streams = copy_streams_to_aux(command_system, previous_streams);
 		payload.post_streams	 = copy_streams_to_aux(command_system, post_streams);
-		payload.entity_guids	 = editor_command_entity_util_t::capture_entities(editor_world_controller_t::get().get_editor_world(world)->get_world(), command_system.get_aux_data(), entities);
+		payload.entity_guids	 = editor_command_entity_util_t::capture_entities(editor_world.get_world(), command_system.get_aux_data(), entities);
 		payload.world			 = world;
 		payload.component_type	 = component_type;
 		payload.count			 = static_cast<u32>(entities.size);
@@ -241,10 +242,6 @@ namespace sfg
 		}
 
 		editor_world_controller_t::get().mark_world_dirty(payload.world);
-
-		world_t& scan_world = editor_world_controller_t::get().get_editor_world(world)->get_world();
-
-		scan_world.scan_component_resources(component_type, entities);
 
 		return true;
 	}

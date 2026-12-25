@@ -121,6 +121,7 @@ namespace sfg
 					table.remove(entities[i]);
 			}
 
+			world_util_t::sync_resources(world, payload.component_type);
 			return true;
 		}
 
@@ -143,7 +144,7 @@ namespace sfg
 			for (u32 i = 0; i < payload.count; ++i)
 				add_empty_component(table, entities[i]);
 
-			world.scan_component_resources(payload.component_type, {.data = entities.data(), .size = entities.size()});
+			world_util_t::sync_resources(world, payload.component_type);
 
 			return true;
 		}
@@ -178,7 +179,7 @@ namespace sfg
 			ecs_component_table_t&	table	= *target_table;
 			const chunk_handle32_t* streams = system.get_aux_data().get<chunk_handle32_t>(payload.streams);
 
-			return editor_commands_component_t::apply_streams(table, {.data = entities.data(), .size = payload.count}, system.get_aux_data(), {.data = streams, .size = payload.count}, editor_component_stream_mode_e::restore);
+			return editor_commands_component_t::apply_streams(world, table, {.data = entities.data(), .size = payload.count}, system.get_aux_data(), {.data = streams, .size = payload.count}, editor_component_stream_mode_e::restore);
 		}
 
 		bool remove_component_redo(editor_command_system_t& system, editor_command_t& command)
@@ -203,6 +204,7 @@ namespace sfg
 					table.remove(entities[i]);
 			}
 
+			world_util_t::sync_resources(world, payload.component_type);
 			return true;
 		}
 
@@ -247,7 +249,7 @@ namespace sfg
 			ecs_component_table_t&	table	= *target_table;
 			const chunk_handle32_t* streams = system.get_aux_data().get<chunk_handle32_t>(payload.streams);
 
-			return editor_commands_component_t::apply_streams(table, {.data = entities.data(), .size = payload.count}, system.get_aux_data(), {.data = streams, .size = payload.count}, editor_component_stream_mode_e::restore);
+			return editor_commands_component_t::apply_streams(world, table, {.data = entities.data(), .size = payload.count}, system.get_aux_data(), {.data = streams, .size = payload.count}, editor_component_stream_mode_e::restore);
 		}
 
 		bool reset_component_redo(editor_command_system_t& system, editor_command_t& command)
@@ -272,6 +274,7 @@ namespace sfg
 					initialize_component_data(table, table.get(entities[i]));
 			}
 
+			world_util_t::sync_resources(world, payload.component_type);
 			return true;
 		}
 
@@ -316,7 +319,7 @@ namespace sfg
 			ecs_component_table_t&	table	= *target_table;
 			const chunk_handle32_t* streams = system.get_aux_data().get<chunk_handle32_t>(payload.old_streams);
 
-			return editor_commands_component_t::apply_streams(table, {.data = entities.data(), .size = payload.count}, system.get_aux_data(), {.data = streams, .size = payload.count}, editor_component_stream_mode_e::restore);
+			return editor_commands_component_t::apply_streams(world, table, {.data = entities.data(), .size = payload.count}, system.get_aux_data(), {.data = streams, .size = payload.count}, editor_component_stream_mode_e::restore);
 		}
 
 		bool paste_component_redo(editor_command_system_t& system, editor_command_t& command)
@@ -335,7 +338,7 @@ namespace sfg
 
 			ecs_component_table_t& table = *target_table;
 
-			return editor_commands_component_t::apply_streams(table, {.data = entities.data(), .size = payload.count}, system.get_aux_data(), {.data = &payload.paste_stream, .size = 1}, editor_component_stream_mode_e::paste);
+			return editor_commands_component_t::apply_streams(world, table, {.data = entities.data(), .size = payload.count}, system.get_aux_data(), {.data = &payload.paste_stream, .size = 1}, editor_component_stream_mode_e::paste);
 		}
 
 		void free_paste_component_payload(editor_command_system_t& system, editor_command_paste_component_payload_t& payload)
@@ -393,7 +396,7 @@ namespace sfg
 		}
 	}
 
-	bool editor_commands_component_t::apply_streams(ecs_component_table_t& table, span_t<const entity_id_t> entities, chunk_allocator_t& aux_data, span_t<const chunk_handle32_t> streams, editor_component_stream_mode_e mode)
+	bool editor_commands_component_t::apply_streams(world_t& world, ecs_component_table_t& table, span_t<const entity_id_t> entities, chunk_allocator_t& aux_data, span_t<const chunk_handle32_t> streams, editor_component_stream_mode_e mode)
 	{
 		SFG_ASSERT(streams.size == entities.size || streams.size == 1);
 
@@ -442,6 +445,7 @@ namespace sfg
 				SFG_MEMCPY(component, staged + i * stride, type.size);
 		}
 
+		world_util_t::sync_resources(world, table.get_type_id());
 		return true;
 	}
 

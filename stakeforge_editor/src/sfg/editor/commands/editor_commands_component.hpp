@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	class chunk_allocator_t;
+	class world_t;
 
 	enum class editor_component_stream_mode_e : u8
 	{
@@ -81,7 +82,7 @@ namespace sfg
 	public:
 		editor_commands_component_t() = delete;
 
-		static bool apply_streams(ecs_component_table_t& table, span_t<const entity_id_t> entities, chunk_allocator_t& aux_data, span_t<const chunk_handle32_t> streams, editor_component_stream_mode_e mode);
+		static bool apply_streams(world_t& world, ecs_component_table_t& table, span_t<const entity_id_t> entities, chunk_allocator_t& aux_data, span_t<const chunk_handle32_t> streams, editor_component_stream_mode_e mode);
 		static bool add(editor_world_handle_t world, entity_id_t entity, sid_t component_type);
 		static bool add(editor_world_handle_t world, const frame_vector_t<entity_id_t>& entities, sid_t component_type);
 		static bool remove(editor_world_handle_t world, entity_id_t entity, sid_t component_type);

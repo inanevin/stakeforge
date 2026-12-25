@@ -89,7 +89,6 @@ namespace sfg
 		game_plugin_runtime_t::get().destroy_world_renderer(_world_renderer);
 		_world_renderer = nullptr;
 
-		_main_world.unload_all_used_resources();
 		_main_world.uninit();
 
 		_package_meta	  = nullptr;
@@ -213,7 +212,6 @@ namespace sfg
 		if (_main_world.is_playing())
 			_main_world.end_play();
 
-		_main_world.clear_used_resources();
 		_main_world.reset_world_state();
 
 		if (!world_cooker_t::world_from_json(_main_world, world_json))

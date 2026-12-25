@@ -204,7 +204,6 @@ namespace sfg
 
 		for (editor_thumbnail_world_t& thumbnail_world : _worlds)
 		{
-			thumbnail_world.world->unload_all_used_resources();
 			thumbnail_world.world->uninit();
 			delete thumbnail_world.world;
 			thumbnail_world.world = nullptr;
@@ -385,7 +384,9 @@ namespace sfg
 	{
 		editor_thumbnail_world_t& thumbnail_world = _worlds[world_index];
 
-		thumbnail_world.world->unload_all_used_resources();
+		if (thumbnail_world.collision_mesh != NULL_RESOURCE_HANDLE)
+			resource_manager_t::get().unload_resource(thumbnail_world.collision_mesh);
+
 		thumbnail_world.world->uninit();
 		thumbnail_world.world->init(_config.world);
 
@@ -422,7 +423,6 @@ namespace sfg
 		const u32				  world_index	  = acquire_world();
 		editor_thumbnail_world_t& thumbnail_world = _worlds[world_index];
 		editor_thumbnail_render_util_t::setup_world_for_asset(thumbnail_world, request.descriptor, request.asset_guid);
-		thumbnail_world.world->load_all_used_resources();
 
 		pending_render_t& pending_render = _pending_renders.emplace_back();
 		pending_render.request			 = request;

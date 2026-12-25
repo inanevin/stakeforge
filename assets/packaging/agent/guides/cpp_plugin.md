@@ -45,7 +45,8 @@ Include `<sfg/core/runtime/world/world.hpp>` and `<sfg/core/runtime/world/engine
 - Creation/destruction: `world.create_entity("name")`, `world.destroy_entity(entity)`.
 - Hierarchy: `world.attach_to(child, parent)`, `world.detach_from_parent(child)`, `world.get_entity_parent(entity)`.
 - Transforms: `world.get_entity_pos_local` / `set_entity_pos_local`, `get_entity_rot_local` / `set_entity_rot_local`, `get_entity_scale_local` / `set_entity_scale_local`, `get_entity_pos_abs` / `set_entity_pos_abs`, `get_entity_rot_abs` / `set_entity_rot_abs`, `get_entity_scale_abs` / `set_entity_scale_abs`.
-- Prefabs: `world.spawn_prefab(prefab_handle, params)` (requires prefab resource loaded or `world.add_resource` + `world.load_all_used_resources()`).
+- Include `<sfg/core/runtime/resources/world_cook.hpp>` and use `sfg::world_cooker_t::spawn_prefab(world, prefab_handle, {})` to instantiate a linked prefab. The call loads the prefab and synchronizes its component resources.
+- Call `sfg::world_util_t::sync_resources(world)` on the main thread once after a batch that adds, edits or removes resource-bearing components, including entity deletion.
 
 ### Component Tables & Queries
 

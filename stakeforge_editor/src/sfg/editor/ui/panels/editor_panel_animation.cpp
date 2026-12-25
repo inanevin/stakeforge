@@ -707,14 +707,10 @@ namespace sfg
 		_world = controller.create_world(init_config, editor_world_camera_type_e::orbit, editor_world_edit_type_e::view_with_debug);
 
 		editor_world_t* const editor_world = controller.get_editor_world(_world);
-		world_t&			  world		   = editor_world->get_world();
 
 		editor_world->set_preview_environment(editor_world_preview_environment_e::dark);
 
 		_world_view.set_edit_world(_world);
-
-		world.add_resource(resource_type_e::animation, _animation_guid);
-		world.load_all_used_resources();
 
 		if (editor_asset_manager_t::get().load_animation_def(_animation_guid, _animation))
 		{
@@ -752,16 +748,15 @@ namespace sfg
 
 		editor_world_util_t::set_skeleton_preview(world, _display_entity, _data.target_skeleton, _preview_skeleton.preview_mesh);
 		component_animation_player_t& animation_player = world.get_component_table(type_id_t<component_animation_player_t>::value).add_or_get_as<component_animation_player_t>(_display_entity);
-		const animation_runtime_t*	  animation		   = resource_manager_t::get().find_runtime<animation_runtime_t>(_animation_guid);
+		animation_player.animation					   = _animation_guid;
+		world_util_t::sync_resources(world);
 
-		animation_player.animation		  = _animation_guid;
-		animation_player.scrub_ratio	  = animation != nullptr && animation->duration > 0.0f ? math::min(_cursor_time / animation->duration, 1.0f) : 0.0f;
-		animation_player.speed_multiplier = _data.speed_multiplier;
-		animation_player.is_looping		  = _is_playing;
-		animation_player.is_scrub		  = !_is_playing;
-		animation_player.in_place		  = _data.in_place;
-
-		world.scan_for_resources(_display_entity, true);
+		const animation_runtime_t* animation = resource_manager_t::get().find_runtime<animation_runtime_t>(_animation_guid);
+		animation_player.scrub_ratio		 = animation != nullptr && animation->duration > 0.0f ? math::min(_cursor_time / animation->duration, 1.0f) : 0.0f;
+		animation_player.speed_multiplier	 = _data.speed_multiplier;
+		animation_player.is_looping			 = _is_playing;
+		animation_player.is_scrub			 = !_is_playing;
+		animation_player.in_place			 = _data.in_place;
 
 		const f32 spotlight_y = _preview_skeleton.joints.empty() ? 5.0f : _preview_skeleton.local_bounds.bounds_max.y * 2.0f;
 
@@ -1619,7 +1614,6 @@ namespace sfg
 
 		editor_command_animation_events_edit_t::cancel(panel);
 		editor_command_system_t::get().clear_user_data(&panel);
-		editor_world_controller_t::get().get_editor_world(panel._world)->get_world().unload_all_used_resources();
 
 		panel._animation_guid = NULL_SID;
 		panel._asset_name.resize(0);
