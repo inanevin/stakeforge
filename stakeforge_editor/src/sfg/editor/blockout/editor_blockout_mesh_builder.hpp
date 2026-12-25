@@ -29,19 +29,31 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/mat4x3.hpp>
 #include <sfg/core/math/vec2f.hpp>
 #include <sfg/core/math/vec3f.hpp>
+#include <sfg/core/runtime/resources/mesh_def.hpp>
+#include <sfg/core/runtime/resources/physics_collision_mesh_def.hpp>
 #include <sfg/core/runtime/resources/resource_handle.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
 
 namespace sfg
 {
-	struct mesh_def_t;
-	struct physics_collision_mesh_def_t;
-
 	struct blockout_solid_t
 	{
 		vector_t<vec3f_t> positions = {};
 		vector_t<u32>	  indices	= {};
 		vector_t<u8>	  tri_slots = {};
+
+		vector_t<vec2f_t> profile	= {};
+		vector_t<u32>	  cap_tris	= {};
+		vector_t<u32>	  remaining = {};
+		vector_t<u8>	  aux		= {};
+	};
+
+	/// <summary>Reusable geometry and output storage owned by one editor world or asset cook.</summary>
+	struct blockout_build_context_t
+	{
+		blockout_solid_t			 solid	   = {};
+		mesh_def_t					 mesh	   = {};
+		physics_collision_mesh_def_t collision = {};
 	};
 
 	struct blockout_uv_params_t
@@ -69,32 +81,15 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
+		/// <summary>Builds the requested outputs with reusable scratch storage. Pass nullptr for an unneeded output.</summary>
+		static bool				 build_defs(const component_blockout_brush_t& brush, const mat4x3_t& world_matrix, const char* name, bool optimize_mesh, blockout_solid_t& scratch, mesh_def_t* mesh, physics_collision_mesh_def_t* collision);
 		static bool				 build_brush_solid(const component_blockout_brush_t& brush, blockout_solid_t& out_solid, bool smooth_stair_collision = false);
-		static bool				 build_mesh_def_from_solid(const blockout_solid_t& solid, const blockout_uv_params_t& uv_params, const char* name, bool optimize_mesh, mesh_def_t& out_mesh_def);
+		static bool				 build_mesh_def_from_solid(blockout_solid_t& solid, const blockout_uv_params_t& uv_params, const char* name, bool optimize_mesh, mesh_def_t& out_mesh_def);
 		static bool				 build_collision_def_from_solid(const blockout_solid_t& solid, physics_collision_mesh_def_t& out_collision_def);
 		static void				 build_expanded_poly_points(const component_blockout_brush_t& brush, vector_t<vec2f_t>& out_points);
 		static void				 ensure_default_poly_points(component_blockout_brush_t& brush);
 		static u64				 hash_brush_recipe(const component_blockout_brush_t& brush, const mat4x3_t& world_matrix, bool for_collision);
 		static resource_handle_t derive_mesh_guid(u64 recipe_hash);
 		static resource_handle_t derive_collision_guid(u64 collision_recipe_hash);
-
-		// -----------------------------------------------------------------------------
-		// queries
-		// -----------------------------------------------------------------------------
-
-		static inline bool is_derived_mesh_guid(resource_handle_t handle)
-		{
-			return (handle & DERIVED_GUID_MASK) == DERIVED_MESH_GUID_PREFIX;
-		}
-
-		static inline bool is_derived_collision_guid(resource_handle_t handle)
-		{
-			return (handle & DERIVED_GUID_MASK) == DERIVED_COLLISION_GUID_PREFIX;
-		}
-
-		static inline bool is_derived_guid(resource_handle_t handle)
-		{
-			return is_derived_mesh_guid(handle) || is_derived_collision_guid(handle);
-		}
 	};
 }

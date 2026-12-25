@@ -44,10 +44,10 @@ namespace sfg
 		const char* hint_text_for_mode(editor_blockout_tool_mode_e mode)
 		{
 			if (mode == editor_blockout_tool_mode_e::draw_poly)
-				return "POLY  |  LMB: Add Point  |  Click Start / Enter: Extrude  |  Backspace: Undo  |  Esc: Cancel";
+				return "POLY  |  Click points  |  Enter to extrude  |  Backspace to undo  |  R align  |  Alt+wheel rotate  |  Esc cancel";
 
 			if (mode != editor_blockout_tool_mode_e::select_edit)
-				return "PLACE  |  LMB Drag: Place Brush  |  Shift: Keep Placing  |  Esc: Select";
+				return "PLACE  |  Drag footprint  |  R align  |  Alt+wheel rotate  |  Alt+MMB reset  |  Esc select";
 
 			return "BLOCKOUT  |  Cyan: Pull Face (Alt: Symmetric)  |  Magenta: Curve / Fillet  |  B: Exit";
 		}
@@ -312,6 +312,7 @@ namespace sfg
 		if (editor_world == nullptr)
 			return;
 
+		editor_world->end_asset_placement();
 		editor_world->get_blockout_tool().set_mode(data.mode);
 		data.rail->sync();
 	}

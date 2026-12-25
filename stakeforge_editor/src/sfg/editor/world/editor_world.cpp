@@ -117,6 +117,7 @@ namespace sfg
 		_pending_pick_request			 = {};
 		_pending_surface_request		 = {};
 		_pending_asset_drop				 = {};
+		_placement						 = {};
 		_last_surface_hit				 = {};
 		_last_render_pick_request_id	 = 0;
 		_next_pick_request_id			 = 0;
@@ -477,7 +478,7 @@ namespace sfg
 
 	bool editor_world_t::get_gizmo_input(editor_gizmo_input_t& input) const
 	{
-		if (!is_gizmo_editing_supported() || !is_editor_control_enabled() || _edit_context.is_game_view_enabled())
+		if (is_placing() || !is_gizmo_editing_supported() || !is_editor_control_enabled() || _edit_context.is_game_view_enabled())
 			return false;
 
 		input.control_type = _edit_context.get_transform_control_type();
@@ -729,6 +730,28 @@ namespace sfg
 		_surface_probe_is_material = false;
 	}
 
+	bool editor_world_t::resolve_placement(vec2f_t relative_position, editor_placement_t& placement) const
+	{
+		const editor_world_surface_hit_t hit = _last_surface_hit.valid ? _last_surface_hit : resolve_fallback_surface_hit(relative_position);
+
+		if (!hit.valid)
+			return false;
+
+		placement = _placement.resolve(hit, _placement.settings(_edit_context));
+		return true;
+	}
+
+	void editor_world_t::end_asset_placement()
+	{
+		_pending_asset_drop.repeat = false;
+		_placement.preview_asset(NULL_SID);
+
+		if (!_pending_asset_drop.active)
+			_pending_asset_drop.asset_guids.resize(0);
+
+		clear_surface_probe();
+	}
+
 	bool editor_world_t::request_asset_drop(const editor_payload_t& payload, vec2f_t relative_position)
 	{
 		SFG_ASSERT(SFG_IS_MAIN_THREAD());
@@ -736,7 +759,7 @@ namespace sfg
 		if (payload.user_ptr == nullptr || (payload.type != editor_payload_type_e::asset && payload.type != editor_payload_type_e::asset_multi))
 			return false;
 
-		if (_edit_context.get_edit_type() != editor_world_edit_type_e::full_control || !is_editor_control_enabled())
+		if (_pending_asset_drop.active || _edit_context.get_edit_type() != editor_world_edit_type_e::full_control || !is_editor_control_enabled())
 			return false;
 
 		_pending_asset_drop.asset_guids.resize(0);
@@ -755,6 +778,26 @@ namespace sfg
 		if (_pending_asset_drop.asset_guids.empty())
 			return false;
 
+		const bool material = editor_asset_spawn_t::is_material_payload(payload);
+
+		if (!material)
+			_blockout_tool.set_mode(editor_blockout_tool_mode_e::select_edit);
+
+		_pending_asset_drop.repeat = !material;
+		_placement.preview_asset(material ? NULL_SID : _pending_asset_drop.asset_guids.front());
+
+		if (!material)
+			_input_controller.show_toast("Click to place again  |  R align  |  Alt+wheel rotate  |  Esc exit", 2.5f);
+
+		return repeat_asset_drop(relative_position);
+	}
+
+	bool editor_world_t::repeat_asset_drop(vec2f_t relative_position)
+	{
+		if (_pending_asset_drop.active || _pending_asset_drop.asset_guids.empty())
+			return false;
+
+		_pending_asset_drop.settings = _placement.settings(_edit_context);
 		++_next_surface_request_id;
 
 		if (_next_surface_request_id == 0)
@@ -772,7 +815,7 @@ namespace sfg
 		_pending_asset_drop.request_id		  = _next_surface_request_id;
 		_pending_asset_drop.wait_frames		  = 0;
 		_pending_asset_drop.active			  = true;
-		_surface_probe_is_material			  = false;
+		_surface_probe_is_material			  = !_pending_asset_drop.repeat;
 		return true;
 	}
 
@@ -923,31 +966,32 @@ namespace sfg
 	{
 		const editor_world_surface_hit_t resolved_hit = hit.valid ? hit : resolve_fallback_surface_hit(_pending_asset_drop.relative_position);
 
-		frame_vector_t<sid_t> asset_guids = {};
-		asset_guids.reserve(_pending_asset_drop.asset_guids.size());
-
-		for (const sid_t guid : _pending_asset_drop.asset_guids)
-			asset_guids.push_back(guid);
-
-		_pending_asset_drop.asset_guids.resize(0);
-		_pending_asset_drop.active		= false;
-		_pending_asset_drop.request_id	= 0;
-		_pending_asset_drop.wait_frames = 0;
-		_pending_surface_request.active = false;
-		_last_surface_hit				= {};
+		const editor_placement_t placement = _placement.resolve(resolved_hit, _pending_asset_drop.settings);
+		_pending_asset_drop.active		   = false;
+		_pending_asset_drop.request_id	   = 0;
+		_pending_asset_drop.wait_frames	   = 0;
+		_pending_surface_request.active	   = false;
+		_last_surface_hit				   = resolved_hit;
 
 		if (!resolved_hit.valid)
+		{
+			end_asset_placement();
 			return;
+		}
 
-		editor_asset_spawn_t::spawn_from_assets({.data = asset_guids.data(), .size = asset_guids.size()},
-												{
-													.world_position		  = &resolved_hit.world_position,
-													.surface_normal		  = &resolved_hit.world_normal,
-													.world				  = _edit_context.get_world(),
-													.parent				  = NULL_ENTITY_ID,
-													.target_entity		  = resolved_hit.entity_id,
-													.target_material_slot = resolved_hit.material_slot,
-												});
+		const span_t<const sid_t> assets = {.data = _pending_asset_drop.asset_guids.data(), .size = _pending_asset_drop.asset_guids.size()};
+
+		const bool placed = editor_asset_spawn_t::spawn_from_assets(assets,
+																	{
+																		.placement			  = &placement,
+																		.world				  = _edit_context.get_world(),
+																		.parent				  = NULL_ENTITY_ID,
+																		.target_entity		  = resolved_hit.entity_id,
+																		.target_material_slot = resolved_hit.material_slot,
+																	});
+
+		if (!placed || !_pending_asset_drop.repeat)
+			end_asset_placement();
 	}
 
 	editor_world_surface_hit_t editor_world_t::resolve_fallback_surface_hit(vec2f_t relative_position) const
@@ -1151,6 +1195,8 @@ namespace sfg
 		_pending_pick_request	 = {};
 		_pending_surface_request = {};
 		_pending_asset_drop.asset_guids.resize(0);
+		_pending_asset_drop.repeat = false;
+		_placement.preview_asset(NULL_SID);
 		_pending_asset_drop.active		 = false;
 		_pending_asset_drop.request_id	 = 0;
 		_pending_asset_drop.wait_frames	 = 0;
@@ -1205,7 +1251,7 @@ namespace sfg
 		const span_t<const entity_id_t> selected			 = _edit_context.get_selected_entities();
 		const entity_id_t				editor_camera_entity = _edit_context.get_editor_camera_entity();
 
-		if (is_editor_control_enabled() && selected.size != 0)
+		if (is_editor_control_enabled() && !is_placing() && selected.size != 0)
 		{
 			editor_world_util_t::draw_selection_gizmos(_world, selected, _render_resolution);
 
@@ -1232,7 +1278,10 @@ namespace sfg
 			_blockout_tool.draw_debug(blockout_view, _render_resolution);
 		}
 
-		if (is_editor_control_enabled() && _pending_surface_request.active && _last_surface_hit.valid)
+		if (is_editor_control_enabled() && _pending_surface_request.active && _last_surface_hit.valid && _placement.has_asset())
+			_placement.draw(_world.get_debug_draw(), _placement.resolve(_last_surface_hit, _placement.settings(_edit_context)));
+
+		if (is_editor_control_enabled() && _pending_surface_request.active && _last_surface_hit.valid && _surface_probe_is_material)
 		{
 			world_debug_draw_t&	  debug_draw = _world.get_debug_draw();
 			const editor_theme_t& theme		 = editor_theme_t::get();
@@ -1246,7 +1295,7 @@ namespace sfg
 			u8	 resolved_slot = 0;
 			bool uses_slot	   = false;
 
-			if (_surface_probe_is_material && editor_asset_spawn_t::resolve_material_assignment_slot(_edit_context.get_world(), _last_surface_hit.entity_id, _last_surface_hit.material_slot, resolved_slot, uses_slot))
+			if (editor_asset_spawn_t::resolve_material_assignment_slot(_edit_context.get_world(), _last_surface_hit.entity_id, _last_surface_hit.material_slot, resolved_slot, uses_slot))
 			{
 				const char* entity_name = _world.get_entity_name(_last_surface_hit.entity_id);
 				char		label[128]	= {};
@@ -1271,11 +1320,14 @@ namespace sfg
 	void editor_world_t::update_world_transforms()
 	{
 		_world.update_world_transforms();
+		sync_blockouts();
+		update_screen_camera();
+	}
 
+	void editor_world_t::sync_blockouts()
+	{
 		if (is_editor_control_enabled())
 			_blockout_controller.sync(_world, _component_handles.is_action_active() || _gizmo.is_action_active(), &_edit_context);
-
-		update_screen_camera();
 	}
 
 	bool editor_world_t::resolve_camera_view(world_renderer_camera_t& camera)

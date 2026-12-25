@@ -76,6 +76,10 @@ namespace sfg
 	void editor_world_input_controller_t::deactivate()
 	{
 		cancel_box_select();
+
+		if (_world != nullptr)
+			_world->get_blockout_tool().cancel_active();
+
 		cancel_pointer_drag();
 		cancel_gizmo_action();
 		cancel_component_handle_action();
@@ -87,6 +91,19 @@ namespace sfg
 
 	void editor_world_input_controller_t::tick(const vec2f_t& relative_position, bool hovered)
 	{
+		if (_world->is_placing() && _world->is_editor_control_enabled())
+		{
+			if (hovered && !_camera_control)
+			{
+				if (_world->is_placing_assets())
+					_world->set_surface_probe(relative_position, true);
+				else if (!_world->get_placement_controller().has_asset())
+					_world->get_blockout_tool().update_hover(relative_position);
+			}
+
+			return;
+		}
+
 		if (!_pointer_drag_active && !_gizmo_press_consumed && !_component_handle_press_consumed && !_box_select_active && hovered)
 		{
 			_world->update_gizmo_hover(relative_position);
@@ -111,15 +128,25 @@ namespace sfg
 		if (button == editor_world_input_pointer_button_e::right)
 		{
 			cancel_box_select();
+
+			if (_pointer_drag_active)
+				_world->get_blockout_tool().cancel_active();
+
 			cancel_pointer_drag();
 			cancel_component_handle_action();
 			begin_camera_control(*s_event_runtime, false);
 			return;
 		}
 
+		if (_world->is_placing_assets())
+		{
+			_world->repeat_asset_drop(relative_position);
+			return;
+		}
+
 		const bool shift_pressed = process_t::is_key_down(input_code_e::key_lshift) || process_t::is_key_down(input_code_e::key_rshift);
 
-		if (shift_pressed)
+		if (shift_pressed && !_world->is_placing())
 		{
 			cancel_box_select();
 			cancel_component_handle_action();
@@ -251,7 +278,8 @@ namespace sfg
 
 	void editor_world_input_controller_t::pointer_hover_move(const vec2f_t& relative_position)
 	{
-		_world->get_blockout_tool().update_hover(relative_position);
+		if (_world->is_placing())
+			return;
 
 		if (!_pointer_drag_active && !_gizmo_press_consumed && !_component_handle_press_consumed && !_box_select_active)
 		{
@@ -266,6 +294,12 @@ namespace sfg
 
 	void editor_world_input_controller_t::pointer_hover_exit()
 	{
+		if (_world->is_placing())
+		{
+			_world->clear_surface_probe();
+			_world->get_blockout_tool().clear_hover();
+		}
+
 		_world->clear_gizmo_hover();
 		_world->clear_component_handle_hover();
 	}
@@ -341,6 +375,12 @@ namespace sfg
 	{
 		if (!_world->is_editor_control_enabled())
 			return false;
+
+		if (key == static_cast<u16>(input_code_e::key_escape) && _world->is_placing_assets())
+		{
+			_world->end_asset_placement();
+			return true;
+		}
 
 		if (_world->get_edit_context().get_edit_type() == editor_world_edit_type_e::full_control && _world->get_blockout_tool().key_press(key))
 			return true;
@@ -691,11 +731,35 @@ namespace sfg
 			return;
 		}
 
-		_world->set_surface_probe(relative_position, true, editor_asset_spawn_t::is_material_payload(payload));
+		const bool material = editor_asset_spawn_t::is_material_payload(payload);
+		sid_t	   guid		= NULL_SID;
+
+		if (!material && payload.user_ptr != nullptr)
+		{
+			if (payload.type == editor_payload_type_e::asset)
+				guid = *static_cast<const sid_t*>(payload.user_ptr);
+			else
+			{
+				const vector_t<sid_t>& guids = *static_cast<const vector_t<sid_t>*>(payload.user_ptr);
+
+				if (!guids.empty())
+					guid = guids.front();
+			}
+		}
+
+		if (_world->is_placing_assets())
+			_world->end_asset_placement();
+
+		_world->get_blockout_tool().clear_hover();
+		_world->get_placement_controller().preview_asset(guid);
+		_world->set_surface_probe(relative_position, true, material);
 	}
 
 	void editor_world_input_controller_t::payload_hover_end()
 	{
+		if (!_world->is_placing_assets())
+			_world->get_placement_controller().preview_asset(NULL_SID);
+
 		_world->clear_surface_probe();
 	}
 
@@ -707,6 +771,61 @@ namespace sfg
 		return _world->request_asset_drop(payload, relative_position);
 	}
 
+	bool editor_world_input_controller_t::placement_event(const window_event_t& ev)
+	{
+		if (_camera_control || !_world->is_editor_control_enabled() || !_world->is_placing())
+			return false;
+
+		const bool							 drawing   = _world->get_blockout_tool().is_drawing_active();
+		editor_world_placement_controller_t& placement = _world->get_placement_controller();
+
+		if (ev.type == window_event_type_e::key && ev.sub_type == window_event_sub_type_e::press)
+		{
+			if (ev.button == static_cast<u16>(input_code_e::key_escape))
+			{
+				if (placement.has_asset() && editor_payload_controller_t::get().is_payload_active())
+				{
+					editor_payload_controller_t::get().cancel_payload();
+					_world->end_asset_placement();
+					return true;
+				}
+
+				return key_press(ev.button);
+			}
+
+			if (ev.button != static_cast<u16>(input_code_e::key_r) || process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl))
+				return false;
+
+			if (!drawing)
+				placement.toggle_alignment();
+
+			return true;
+		}
+
+		if (!process_t::is_key_down(input_code_e::key_lalt) && !process_t::is_key_down(input_code_e::key_ralt))
+			return false;
+
+		if (ev.type == window_event_type_e::wheel)
+		{
+			const f32 delta = ev.flags.is_set(static_cast<u8>(window_event_flags_e::high_freq)) ? static_cast<f32>(ev.value.y) / EDITOR_WORLD_INPUT_RAW_WHEEL_DELTA : static_cast<f32>(ev.value.y);
+
+			if (!drawing)
+				placement.rotate(delta, _world->get_edit_context());
+
+			return true;
+		}
+
+		if (ev.type == window_event_type_e::mouse && ev.button == static_cast<u16>(input_code_e::mouse_middle) && ev.sub_type == window_event_sub_type_e::press)
+		{
+			if (!drawing)
+				placement.reset_angle();
+
+			return true;
+		}
+
+		return false;
+	}
+
 	bool editor_world_input_controller_t::on_window_event(window_runtime_t& runtime, const window_event_t& ev)
 	{
 		s_event_runtime = &runtime;
@@ -714,7 +833,7 @@ namespace sfg
 		if (ev.type == window_event_type_e::focus && ev.sub_type == window_event_sub_type_e::release)
 		{
 			if (s_active_drag_controller != nullptr && s_active_drag_controller->_pointer_drag_runtime == &runtime)
-				s_active_drag_controller->cancel_pointer_drag();
+				s_active_drag_controller->deactivate();
 
 			reset_camera_input(runtime);
 			return false;
@@ -730,6 +849,7 @@ namespace sfg
 			if (active->_camera_pan_control)
 			{
 				const bool shift_pressed = process_t::is_key_down(input_code_e::key_lshift) || process_t::is_key_down(input_code_e::key_rshift);
+
 				if (!shift_pressed)
 					return true;
 			}

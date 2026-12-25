@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 
 #include "editor/world/editor_world_handle.hpp"
+#include "editor/world/editor_world_placement_controller.hpp"
 #include <sfg/core/data/inplace_vector.hpp>
 #include <sfg/core/math/vec2f.hpp>
 #include <sfg/core/math/vec2u16.hpp>
@@ -67,11 +68,16 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		void set_enabled(bool enabled);
-		void set_mode(editor_blockout_tool_mode_e mode);
-		void update_hover(vec2f_t relative_position);
-		bool key_press(u16 key);
-		void cancel_active();
+		void		set_enabled(bool enabled);
+		void		set_mode(editor_blockout_tool_mode_e mode);
+		void		update_hover(vec2f_t relative_position);
+		bool		key_press(u16 key);
+		void		cancel_active();
+		inline void clear_hover()
+		{
+			_hover_valid = false;
+		}
+
 		bool commit_poly_draw();
 		void draw_debug(const world_renderer_view_t& view, vec2u16_t resolution) const;
 
@@ -103,8 +109,8 @@ namespace sfg
 
 	private:
 		void update_pointer_capture();
-		bool resolve_placement_point(vec2f_t relative_position, vec3f_t& out_point) const;
-		f32	 resolve_snap_step() const;
+		bool resolve_placement_point(vec2f_t relative_position, vec3f_t& out_point);
+		void get_footprint(vec3f_t& center, vec3f_t& size) const;
 
 		static bool on_drag_begin(const vec2f_t& relative_position, void* user_data);
 		static void on_drag_update(const vec2f_t& relative_position, void* user_data);
@@ -114,7 +120,7 @@ namespace sfg
 		inplace_vector_t<vec3f_t, component_blockout_brush_t::MAX_POLY_POINTS> _poly_points_world = {};
 		editor_world_t*														   _editor_world	  = nullptr;
 		editor_world_handle_t												   _world_handle	  = {};
-		vec3f_t																   _drag_start		  = vec3f_t::zero;
+		editor_placement_t													   _plane			  = {};
 		vec3f_t																   _drag_current	  = vec3f_t::zero;
 		vec3f_t																   _hover_point		  = vec3f_t::zero;
 		u32																	   _state_generation  = 0;

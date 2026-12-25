@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/editor_asset_cooker.hpp"
+#include "editor/assets/editor_asset_dependencies.hpp"
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
@@ -175,10 +176,12 @@ namespace sfg
 		if (cook_fn == nullptr || cache_dir == nullptr || cache_dir[0] == '\0' || cache_path == nullptr || cache_path[0] == '\0')
 			return false;
 
-		resource_header_t header  = {};
-		ostream_t		  payload = {};
+		resource_header_t			header		 = {};
+		ostream_t					payload		 = {};
+		editor_asset_cook_context_t cook_context = context;
+		cook_context.cache_dir					 = cache_dir;
 
-		if (!cook_fn(context, header, payload))
+		if (!cook_fn(cook_context, header, payload))
 			return false;
 
 		if (context.asset_name != nullptr)
@@ -483,6 +486,12 @@ namespace sfg
 			SFG_ERR("prefab has no embedded source: {0}", context.asset_guid);
 			return false;
 		}
+
+		const nlohmann::json				source		 = nlohmann::json::parse(*context.embedded_source, nullptr, false);
+		vector_t<editor_asset_dependency_t> dependencies = {};
+
+		if (source.is_discarded() || !editor_asset_dependencies_t::fetch_dependencies("prefab"_hs, source, dependencies, context.cache_dir))
+			return false;
 
 		out_header = {
 			.type	 = resource_type_e::prefab,

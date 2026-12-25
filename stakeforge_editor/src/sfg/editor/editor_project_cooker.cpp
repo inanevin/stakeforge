@@ -24,8 +24,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_dependencies.hpp"
 #include "editor/assets/editor_mesh_generator.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
-#include "editor/blockout/editor_blockout_controller.hpp"
-#include "editor/blockout/editor_blockout_mesh_builder.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
@@ -465,6 +463,7 @@ namespace sfg
 				.offset = resource_stream.get_size(),
 				.size	= world_json.size(),
 			};
+
 			const bool inserted = _package_meta->resource_map.emplace(world.sid, resource_info).second;
 
 			if (!inserted)
@@ -480,16 +479,11 @@ namespace sfg
 
 			dependencies.resize(0);
 
-			if (!editor_asset_dependencies_t::fetch_dependencies(asset, dependencies))
+			if (!editor_asset_dependencies_t::fetch_dependencies(asset, dependencies, project_cache_path.c_str()))
 			{
 				_cook_failure_reason = string_t("Failed to resolve world resources: ") + std::to_string(world.sid);
 				return false;
 			}
-
-			const nlohmann::json parsed_world = nlohmann::json::parse(world_json, nullptr, false);
-
-			if (!parsed_world.is_discarded() && parsed_world.is_object())
-				editor_blockout_controller_t::cook_world_json_to_cache(parsed_world, project_cache_path.c_str(), dependencies);
 
 			for (const editor_asset_dependency_t& dependency : dependencies)
 			{
@@ -526,7 +520,7 @@ namespace sfg
 
 			if (asset == nullptr)
 			{
-				if (editor_blockout_mesh_builder_t::is_derived_guid(resource.sid))
+				if (resource.generated)
 					continue;
 
 				_cook_failure_reason = string_t("Referenced resource asset does not exist: ") + std::to_string(resource.sid);
@@ -541,18 +535,10 @@ namespace sfg
 
 			dependencies.resize(0);
 
-			if (!editor_asset_dependencies_t::fetch_dependencies(*asset, dependencies))
+			if (!editor_asset_dependencies_t::fetch_dependencies(*asset, dependencies, project_cache_path.c_str()))
 			{
 				_cook_failure_reason = string_t("Failed to resolve resource dependencies: ") + std::to_string(resource.sid);
 				return false;
-			}
-
-			if (asset->descriptor == "prefab"_hs && !asset->embedded_source.empty())
-			{
-				const nlohmann::json parsed_prefab = nlohmann::json::parse(asset->embedded_source, nullptr, false);
-
-				if (!parsed_prefab.is_discarded() && parsed_prefab.is_object())
-					editor_blockout_controller_t::cook_entity_group_json_to_cache(parsed_prefab, project_cache_path.c_str(), dependencies);
 			}
 
 			for (const editor_asset_dependency_t& dependency : dependencies)
@@ -581,6 +567,7 @@ namespace sfg
 				.offset = resource_stream.get_size(),
 				.size	= cached_file.get_size(),
 			};
+
 			const bool inserted = _package_meta->resource_map.emplace(resource.sid, resource_info).second;
 
 			if (!inserted)

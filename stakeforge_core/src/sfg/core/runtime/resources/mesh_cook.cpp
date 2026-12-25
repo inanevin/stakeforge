@@ -379,8 +379,10 @@ namespace sfg
 			return false;
 		}
 
-		ostream_t mesh_stream = {};
-		const u8  is_skinned  = def.static_primitives.empty() ? 1 : 0;
+		ostream_t  temporary   = {};
+		ostream_t& mesh_stream = compress ? temporary : stream;
+		mesh_stream.shrink(0);
+		const u8 is_skinned = def.static_primitives.empty() ? 1 : 0;
 		mesh_stream << def.local_bounds << is_skinned;
 
 		if (is_skinned)
@@ -403,10 +405,7 @@ namespace sfg
 		};
 
 		if (!compress)
-		{
-			stream = std::move(mesh_stream);
 			return true;
-		}
 
 		stream = compressor_t::compress(mesh_stream);
 

@@ -29,7 +29,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
 #include "editor/world/editor_world.hpp"
-#include "editor/world/editor_world_util.hpp"
+#include "editor/world/editor_world_placement_controller.hpp"
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/ostream.hpp>
 #include <sfg/core/io/file_system.hpp>
@@ -63,8 +63,7 @@ namespace sfg
 			resource_handle_t	  asset																  = NULL_RESOURCE_HANDLE;
 			sid_t				  descriptor														  = NULL_SID;
 			entity_guid_t		  guid																  = NULL_ENTITY_GUID;
-			vec3f_t				  position															  = vec3f_t::zero;
-			vec3f_t				  surface_normal													  = vec3f_t::up;
+			editor_placement_t	  placement															  = {};
 			chunk_handle32_t	  name																  = {};
 			chunk_handle32_t	  previous_selection												  = {};
 			editor_world_handle_t world																  = {};
@@ -73,8 +72,6 @@ namespace sfg
 			u32					  material_count													  = 0;
 			bool				  skinned															  = false;
 			bool				  place																  = false;
-			bool				  align_to_surface													  = false;
-			bool				  surface_offset_applied											  = false;
 		};
 
 		static_assert(std::is_trivially_copyable_v<asset_spawn_payload_t>);
@@ -300,12 +297,6 @@ namespace sfg
 			if (parent != NULL_ENTITY_ID)
 				world.attach_to(entity, parent, false);
 
-			if (payload.place)
-			{
-				const mat4x3_t parent_matrix = world.calculate_entity_parent_abs_matrix(entity);
-				world.set_entity_pos_local(entity, world_t::abs_pos_to_local(payload.position, parent_matrix));
-			}
-
 			if (payload.descriptor == "sequence"_hs)
 			{
 				world.get_component_table<component_sequence_player_t>().add_or_get_as<component_sequence_player_t>(entity).sequence = payload.asset;
@@ -337,23 +328,8 @@ namespace sfg
 
 			world.scan_for_resources(entity, true);
 
-			if (payload.place && payload.align_to_surface && !payload.surface_offset_applied)
-			{
-				world.update_world_transforms();
-
-				aabb_t mesh_bounds = {};
-
-				if (editor_world_util_t::get_entity_tree_mesh_bounds(world, entity, mesh_bounds))
-				{
-					payload.position += editor_world_util_t::calculate_surface_offset(mesh_bounds, payload.position, payload.surface_normal);
-
-					const mat4x3_t parent_matrix = world.calculate_entity_parent_abs_matrix(entity);
-					world.set_entity_pos_local(entity, world_t::abs_pos_to_local(payload.position, parent_matrix));
-					world.update_world_transforms();
-				}
-
-				payload.surface_offset_applied = true;
-			}
+			if (payload.place)
+				payload.placement.apply(world, entity);
 
 			payload.guid = world.get_entity_guid(entity);
 			editor_world.get_edit_context().apply_entity_selection({.data = &entity, .size = 1}, entity);
@@ -379,7 +355,7 @@ namespace sfg
 			asset_spawn_payload_t		  payload{.asset = asset.guid, .descriptor = asset.descriptor, .world = desc.world, .parent_guid = world.get_entity_guid(desc.parent)};
 
 			if (asset.descriptor == "prefab"_hs)
-				return editor_command_prefab_spawn_t::spawn(desc.world, asset.guid, desc.parent, desc.world_position, desc.surface_normal) != NULL_ENTITY_ID;
+				return editor_command_prefab_spawn_t::spawn(desc.world, asset.guid, desc.parent, nullptr, desc.placement) != NULL_ENTITY_ID;
 
 			if (asset.descriptor == "material"_hs)
 			{
@@ -502,16 +478,10 @@ namespace sfg
 					payload.materials[i] = i < mesh.preview_materials.size() && mesh.preview_materials[i] != NULL_RESOURCE_HANDLE ? mesh.preview_materials[i] : DEFAULT_OPAQUE_MATERIAL_ASSET_GUID;
 			}
 
-			if (desc.world_position != nullptr)
+			if (desc.placement != nullptr)
 			{
-				payload.position = *desc.world_position;
-				payload.place	 = true;
-
-				if (desc.surface_normal != nullptr)
-				{
-					payload.surface_normal	 = *desc.surface_normal;
-					payload.align_to_surface = true;
-				}
+				payload.placement = *desc.placement;
+				payload.place	  = true;
 			}
 
 			editor_world_edit_context_t&	context	  = editor_world_controller_t::get().get_editor_world(desc.world)->get_edit_context();

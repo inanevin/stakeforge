@@ -73,6 +73,7 @@ namespace sfg
 	using editor_world_folder_handle_t		 = pool_handle_t<u32, editor_world_folder_tag_t>;
 	using editor_selection_listener_handle_t = pool_handle_t<u32, editor_selection_listener_tag_t>;
 	using editor_selection_listener_fn		 = void (*)(editor_world_edit_context_t& context, void* user_data);
+	using editor_selected_component_fn		 = void (*)(sid_t type, void* user_data);
 
 	enum class editor_world_view_e : u8
 	{
@@ -83,8 +84,9 @@ namespace sfg
 
 	struct editor_selection_listener_t
 	{
-		editor_selection_listener_fn fn		   = nullptr;
-		void*						 user_data = nullptr;
+		editor_selection_listener_fn fn				   = nullptr;
+		void*						 user_data		   = nullptr;
+		editor_selected_component_fn component_changed = nullptr;
 	};
 
 	struct editor_world_folder_t
@@ -304,8 +306,10 @@ namespace sfg
 		void							   clear_entity_selection();
 		size_t							   collect_mutable_entities(const world_t& world, span_t<const entity_id_t> entities, span_t<entity_id_t> out_entities) const;
 		size_t							   collect_selected_mutable_root_entities(const world_t& world, span_t<entity_id_t> out_entities) const;
-		editor_selection_listener_handle_t add_selection_listener(editor_selection_listener_fn fn, void* user_data);
-		void							   remove_selection_listener(editor_selection_listener_handle_t handle);
+		editor_selection_listener_handle_t add_selection_listener(editor_selection_listener_fn fn, void* user_data, editor_selected_component_fn component_changed = nullptr);
+		/// <summary>Reports a change to the selected entities. NULL_SID requests a full component list refresh.</summary>
+		void notify_selected_component_changed(sid_t type);
+		void remove_selection_listener(editor_selection_listener_handle_t handle);
 
 		// -----------------------------------------------------------------------------
 		// queries

@@ -50,6 +50,7 @@ namespace sfg
 		const string_t* cook_options	 = nullptr;
 		void*			user_data		 = nullptr;
 		sid_t			asset_guid		 = NULL_SID;
+		const char*		cache_dir		 = nullptr;
 	};
 
 	using editor_asset_cook_fn		  = bool (*)(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);

@@ -381,15 +381,29 @@ namespace sfg
 			return;
 		}
 
+		editor_world_controller_t& worlds = editor_world_controller_t::get();
+
+		if (!blocked && (ev.type == window_event_type_e::key || ev.type == window_event_type_e::wheel || ev.type == window_event_type_e::mouse) && !worlds.get_main_world_handle().is_null())
+		{
+			editor_world_t* world = worlds.get_editor_world(worlds.get_main_world_handle());
+
+			if (world != nullptr && world->is_placing())
+			{
+				editor_panel_world_t* panel = static_cast<editor_panel_world_t*>(surfaces.find_panel_on_surface(EDITOR_PANEL_TYPE_WORLD, surface_handle));
+
+				if (panel != nullptr && surface.ui->get_input().get_hovered() == panel->get_world_view().get_view_widget() && world->get_input_controller().placement_event(ev))
+					return;
+			}
+		}
+
 		if (!blocked && handle_editor_shortcut(surface, ev))
 		{
 			release_game_key(surface_handle, ev);
 			return;
 		}
 
-		editor_world_controller_t& worlds			= editor_world_controller_t::get();
-		const bool				   edit_play		= worlds.get_play_session().get_state() == editor_play_state_e::playing_editor_controlled;
-		const bool				   focus_navigation = ev.type == window_event_type_e::key && (ev.button == static_cast<u16>(input_code_e::key_tab) || ev.button == static_cast<u16>(input_code_e::key_up) || ev.button == static_cast<u16>(input_code_e::key_down));
+		const bool edit_play		= worlds.get_play_session().get_state() == editor_play_state_e::playing_editor_controlled;
+		const bool focus_navigation = ev.type == window_event_type_e::key && (ev.button == static_cast<u16>(input_code_e::key_tab) || ev.button == static_cast<u16>(input_code_e::key_up) || ev.button == static_cast<u16>(input_code_e::key_down));
 
 		if (edit_play && !blocked && ev.type == window_event_type_e::key && !focus_navigation)
 		{

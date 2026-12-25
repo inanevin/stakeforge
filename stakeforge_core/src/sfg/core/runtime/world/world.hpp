@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/sfg_exports.hpp"
 
 #include "core/common/size_definitions.hpp"
+#include "core/data/span.hpp"
 #include "core/data/vector.hpp"
 #include "core/data/string.hpp"
 #include "core/math/quat.hpp"
@@ -238,6 +239,9 @@ namespace sfg
 
 		/// <summary>Reflects over all components on <paramref name="entity"/> (and its descendants unless <paramref name="omit_children"/> is true) and registers every referenced resource via <see cref="add_resource"/>.</summary>
 		void scan_for_resources(entity_id_t entity, bool omit_children = false);
+
+		/// <summary>Registers and loads references from just the edited component on each target entity.</summary>
+		void scan_component_resources(sid_t component_type, span_t<const entity_id_t> entities);
 
 		/// <summary>[Engine Internal] Loads all registered resources in <see cref="get_used_resources"/> through <see cref="resource_manager_t"/>.</summary>
 		void load_all_used_resources();

@@ -82,16 +82,17 @@ namespace sfg
 		}
 
 		// Eric Lengyel - https://terathon.com/blog/tangent-space.html
-		template <typename vertex_t> bool generate_tangents_impl(vector_t<vertex_t>& vertices, const vector_t<primitive_index_t>& indices)
+		template <typename vertex_t> bool generate_tangents_impl(vector_t<vertex_t>& vertices, const vector_t<primitive_index_t>& indices, span_t<vec3f_t> scratch)
 		{
-			if (indices.size() % 3 != 0)
+			if (indices.size() % 3 != 0 || scratch.size < 2 * vertices.size())
 				return false;
 
-			vector_t<vec3f_t> tangents	 = {};
-			vector_t<vec3f_t> bitangents = {};
+			if (vertices.empty())
+				return indices.empty();
 
-			tangents.resize(vertices.size());
-			bitangents.resize(vertices.size());
+			vec3f_t* tangents	= scratch.data;
+			vec3f_t* bitangents = scratch.data + vertices.size();
+			SFG_MEMSET(scratch.data, 0, 2 * vertices.size() * sizeof(vec3f_t));
 
 			for (size_t i = 0; i < indices.size(); i += 3)
 			{
@@ -149,12 +150,19 @@ namespace sfg
 
 	bool mesh_util_t::generate_tangents(primitive_static_def_t& primitive)
 	{
-		return generate_tangents_impl(primitive.vertices, primitive.indices);
+		vector_t<vec3f_t> scratch(primitive.vertices.size() * 2);
+		return generate_tangents(primitive, {.data = scratch.data(), .size = scratch.size()});
+	}
+
+	bool mesh_util_t::generate_tangents(primitive_static_def_t& primitive, span_t<vec3f_t> scratch)
+	{
+		return generate_tangents_impl(primitive.vertices, primitive.indices, scratch);
 	}
 
 	bool mesh_util_t::generate_tangents(primitive_skinned_def_t& primitive)
 	{
-		return generate_tangents_impl(primitive.vertices, primitive.indices);
+		vector_t<vec3f_t> scratch(primitive.vertices.size() * 2);
+		return generate_tangents_impl(primitive.vertices, primitive.indices, {.data = scratch.data(), .size = scratch.size()});
 	}
 
 	void mesh_util_t::optimize(primitive_static_def_t& primitive)

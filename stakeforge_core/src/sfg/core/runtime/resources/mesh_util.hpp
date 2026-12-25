@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/common/sfg_exports.hpp"
 
+#include "core/data/span.hpp"
 #include "core/runtime/resources/mesh_def.hpp"
 
 namespace sfg
@@ -38,6 +39,9 @@ namespace sfg
 	public:
 		/// <summary>Generates per-vertex tangent vectors (with bitangent sign in <c>w</c>) for a static mesh primitive.</summary>
 		static bool generate_tangents(primitive_static_def_t& primitive);
+
+		/// <summary>Generates static mesh tangents using caller-provided storage for two vectors per vertex.</summary>
+		static bool generate_tangents(primitive_static_def_t& primitive, span_t<vec3f_t> scratch);
 
 		/// <summary>Generates per-vertex tangent vectors (with bitangent sign in <c>w</c>) for a skinned mesh primitive.</summary>
 		static bool generate_tangents(primitive_skinned_def_t& primitive);

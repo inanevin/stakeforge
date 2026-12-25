@@ -1222,13 +1222,16 @@ namespace sfg
 			}
 
 			world.update_world_transforms();
-			editor_world.get_blockout_controller().sync(world, false, &editor_world.get_edit_context());
+
+			if (!editor_world.get_blockout_controller().sync(world, false, &editor_world.get_edit_context()))
+			{
+				out_error = "Failed to generate blockout resources.";
+				return NULL_ENTITY_ID;
+			}
 
 			if (!apply_renderer_overrides(world_hdl, world, entity, params, out_error))
 				return NULL_ENTITY_ID;
 
-			world.update_world_transforms();
-			editor_world.get_blockout_controller().sync(world, false, &editor_world.get_edit_context());
 			return entity;
 		}
 
@@ -1384,7 +1387,13 @@ namespace sfg
 				return false;
 
 			world.update_world_transforms();
-			editor_world->get_blockout_controller().sync(world, false, &editor_world->get_edit_context());
+
+			if (!editor_world->get_blockout_controller().sync(world, false, &editor_world->get_edit_context()))
+			{
+				out_error = "Failed to generate blockout resources.";
+				return false;
+			}
+
 			out_result = serialize_blockout_entity(world, entity, true);
 			return true;
 		}

@@ -116,12 +116,6 @@ namespace sfg
 			return true;
 		}
 
-		void scan_resources(world_t& world, span_t<const entity_id_t> entities)
-		{
-			for (size_t i = 0; i < entities.size; ++i)
-				world.scan_for_resources(entities.data[i], true);
-		}
-
 		bool apply_component_streams(editor_command_system_t& system, editor_command_component_edit_payload_t& payload, chunk_handle32_t streams_handle)
 		{
 			world_t&					world	 = editor_world_controller_t::get().get_editor_world(payload.world)->get_world();
@@ -154,7 +148,7 @@ namespace sfg
 			for (entity_id_t entity : entities)
 				world.mark_entity_teleported(entity);
 
-			scan_resources(world, targets);
+			world.scan_component_resources(payload.component_type, targets);
 			editor_world_controller_t::get().mark_world_dirty(payload.world);
 
 			return true;
@@ -250,7 +244,7 @@ namespace sfg
 
 		world_t& scan_world = editor_world_controller_t::get().get_editor_world(world)->get_world();
 
-		scan_resources(scan_world, entities);
+		scan_world.scan_component_resources(component_type, entities);
 
 		return true;
 	}

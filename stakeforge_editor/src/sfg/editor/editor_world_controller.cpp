@@ -22,7 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_world_controller.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
-#include "editor/blockout/editor_blockout_controller.hpp"
+#include "editor/assets/editor_asset_dependencies.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_notification_controller.hpp"
@@ -340,7 +340,10 @@ namespace sfg
 			const bool					main_world_paused = handle == _main_world && _play_session.is_paused();
 
 			if (steps == 0 && !main_world_paused)
-				editor_world->update_world_transforms();
+			{
+				editor_world->get_world().update_world_transforms();
+				editor_world->update_screen_camera();
+			}
 
 			editor_world->invoke_tick_callback(frame_delta_seconds);
 
@@ -348,6 +351,9 @@ namespace sfg
 				game_plugin_runtime_t::get().editor_tick(editor_world->get_world(), frame_delta_seconds);
 
 			world_t& world = editor_world->get_world();
+
+			if (!main_world_paused)
+				editor_world->sync_blockouts();
 
 			world.update();
 
@@ -554,8 +560,14 @@ namespace sfg
 			if (!project_cache.empty())
 			{
 				file_system_t::fix_path_end_slash(project_cache);
-				vector_t<editor_asset_dependency_t> derived_deps = {};
-				editor_blockout_controller_t::cook_world_json_to_cache(embedded_source, project_cache.c_str(), derived_deps);
+				vector_t<editor_asset_dependency_t> dependencies = {};
+
+				if (!editor_asset_dependencies_t::fetch_dependencies("world"_hs, embedded_source, dependencies, project_cache.c_str()))
+				{
+					SFG_ERR("failed to prepare world dependencies for {0}", asset_guid);
+					destroy_world(handle);
+					return false;
+				}
 			}
 
 			if (!world_cooker_t::world_from_json(world, embedded_source))
@@ -565,9 +577,14 @@ namespace sfg
 				return false;
 			}
 
-			// world.load_all_used_resources();
 			world.update_world_transforms();
-			editor_world->get_blockout_controller().sync(world, false);
+
+			if (!editor_world->get_blockout_controller().sync(world))
+			{
+				destroy_world(handle);
+				return false;
+			}
+
 			editor_world->deserialize_camera(embedded_source.value<nlohmann::json>("editor_camera", nlohmann::json::object()));
 			editor_world->get_edit_context().read_folders_from_json(embedded_source.value<nlohmann::json>("folders", nlohmann::json::array()));
 		}
@@ -622,12 +639,14 @@ namespace sfg
 				editor_world->get_sequence_controller().suspend();
 				const preview_scope_t scope{*editor_world};
 				editor_world->get_world().update_world_transforms();
-				editor_world->get_blockout_controller().sync(editor_world->get_world(), false);
 
-				if (!world_cooker_t::world_to_json(editor_world->get_world(), world_json))
+				if (!editor_world->get_blockout_controller().sync(editor_world->get_world()) || !world_cooker_t::world_to_json(editor_world->get_world(), world_json))
 					return false;
 
-				editor_blockout_controller_t::cook_world_to_cache(editor_world->get_world(), editor_project_t::get()._runtime.cache_path.c_str());
+				vector_t<editor_asset_dependency_t> dependencies = {};
+
+				if (!editor_asset_dependencies_t::fetch_dependencies("world"_hs, world_json, dependencies, editor_project_t::get()._runtime.cache_path.c_str()))
+					return false;
 			}
 
 			editor_world->get_edit_context().write_folders_to_json(world_json["folders"]);

@@ -31,17 +31,16 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg
 {
 	struct editor_payload_t;
-	struct vec3f_t;
+	struct editor_placement_t;
 
 	struct editor_asset_spawn_desc_t
 	{
-		const editor_payload_t* payload				 = nullptr;
-		const vec3f_t*			world_position		 = nullptr;
-		const vec3f_t*			surface_normal		 = nullptr;
-		editor_world_handle_t	world				 = {};
-		entity_id_t				parent				 = NULL_ENTITY_ID;
-		entity_id_t				target_entity		 = NULL_ENTITY_ID;
-		u8						target_material_slot = 0;
+		const editor_payload_t*	  payload			   = nullptr;
+		const editor_placement_t* placement			   = nullptr;
+		editor_world_handle_t	  world				   = {};
+		entity_id_t				  parent			   = NULL_ENTITY_ID;
+		entity_id_t				  target_entity		   = NULL_ENTITY_ID;
+		u8						  target_material_slot = 0;
 	};
 
 	class SFG_EDITOR_API editor_asset_spawn_t final

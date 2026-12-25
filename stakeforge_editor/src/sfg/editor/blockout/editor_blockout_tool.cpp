@@ -26,7 +26,6 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/commands/editor_command_entity_util.hpp"
 #include "editor/editor_command_system.hpp"
-#include "editor/editor_settings.hpp"
 #include "editor/editor_surface_controller.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/panels/editor_panel_entities.hpp"
@@ -39,7 +38,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/input/input_mappings.hpp>
 #include <sfg/core/math/color.hpp>
 #include <sfg/core/math/math.hpp>
-#include <sfg/core/platform/process.hpp>
 #include <sfg/core/runtime/physics/physics_types.hpp>
 #include <sfg/core/runtime/resources/common_resources.hpp>
 #include <sfg/core/runtime/resources/world_cook.hpp>
@@ -50,16 +48,11 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/world/world_screen.hpp>
 #include <sfg/core/runtime/world_renderer/world_renderer_view.hpp>
 
-#include <cmath>
-
 namespace sfg
 {
-#define BLOCKOUT_DEFAULT_HEIGHT		 2.0f
-#define BLOCKOUT_DEFAULT_EXTENT		 2.0f
-#define BLOCKOUT_MIN_DRAG_FOOTPRINT	 0.15f
-#define BLOCKOUT_POLY_CLOSE_PX		 14.0f
-#define BLOCKOUT_GROUND_MAX_RAY_DIST 250.0f
-#define BLOCKOUT_FALLBACK_RAY_DIST	 8.0f
+#define BLOCKOUT_DEFAULT_HEIGHT		2.0f
+#define BLOCKOUT_DEFAULT_EXTENT		2.0f
+#define BLOCKOUT_MIN_DRAG_FOOTPRINT 0.15f
 
 	namespace
 	{
@@ -243,15 +236,7 @@ namespace sfg
 			}
 		}
 
-		f32 snap_val(f32 v, f32 step)
-		{
-			if (step <= MATH_EPS)
-				return v;
-
-			return std::round(v / step) * step;
-		}
-
-		entity_id_t spawn_brush_entity_impl(editor_world_handle_t world_handle, blockout_shape_e shape, const vec3f_t& world_pos, const vec3f_t& size, entity_id_t explicit_parent, span_t<const vec3f_t> poly_world_points)
+		entity_id_t spawn_brush_entity_impl(editor_world_handle_t world_handle, blockout_shape_e shape, const vec3f_t& world_pos, const vec3f_t& size, entity_id_t explicit_parent, span_t<const vec3f_t> poly_world_points, const quat_t& rotation)
 		{
 			editor_world_t* editor_world = editor_world_controller_t::get().get_editor_world(world_handle);
 
@@ -276,6 +261,7 @@ namespace sfg
 			else
 				world.set_entity_pos_local(entity, world_pos);
 
+			world.set_entity_rot_local(entity, rotation);
 			ecs_component_table_t&		brush_table = world.get_component_table(type_id_t<component_blockout_brush_t>::value);
 			component_blockout_brush_t& brush		= brush_table.add_or_get_as<component_blockout_brush_t>(entity);
 			brush.shape								= shape;
@@ -387,7 +373,11 @@ namespace sfg
 	void editor_blockout_tool_t::cancel_active()
 	{
 		_drag_placing = false;
+		_hover_valid  = false;
 		_poly_points_world.resize(0);
+
+		if (_editor_world != nullptr && _mode != editor_blockout_tool_mode_e::select_edit)
+			_editor_world->get_input_controller().cancel_pointer_drag();
 	}
 
 	void editor_blockout_tool_t::update_pointer_capture()
@@ -397,6 +387,7 @@ namespace sfg
 
 		if (_enabled && _mode != editor_blockout_tool_mode_e::select_edit)
 		{
+			_editor_world->end_asset_placement();
 			_editor_world->get_input_controller().set_pointer_drag_callbacks({
 				.begin	   = on_drag_begin,
 				.update	   = on_drag_update,
@@ -411,75 +402,32 @@ namespace sfg
 		}
 	}
 
-	f32 editor_blockout_tool_t::resolve_snap_step() const
+	bool editor_blockout_tool_t::resolve_placement_point(vec2f_t relative_position, vec3f_t& out_point)
 	{
-		if (_editor_world == nullptr)
-			return 0.0f;
-
-		const editor_world_edit_context_t& ctx		   = _editor_world->get_edit_context();
-		const bool						   ctrl		   = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
-		const bool						   snap_active = (ctx.get_transform_snapping() == editor_transform_snapping_e::default_) != ctrl;
-		return snap_active ? editor_settings_t::get().configurable.world_view_settings.snap_translate : 0.0f;
-	}
-
-	bool editor_blockout_tool_t::resolve_placement_point(vec2f_t relative_position, vec3f_t& out_point) const
-	{
-		if (_editor_world == nullptr)
-			return false;
-
-		const f32						  snap_step = resolve_snap_step();
-		const editor_world_surface_hit_t& hit		= _editor_world->get_last_surface_hit();
-
-		if (hit.valid && hit.hit_surface && !_drag_placing && _poly_points_world.empty())
+		if (!is_drawing_active())
 		{
-			out_point = hit.world_position;
+			if (!_editor_world->resolve_placement(relative_position, _plane))
+				return false;
 
-			if (snap_step > MATH_EPS)
-			{
-				out_point.x = snap_val(out_point.x, snap_step);
-				out_point.y = snap_val(out_point.y, snap_step);
-				out_point.z = snap_val(out_point.z, snap_step);
-			}
-
+			out_point = _plane.position;
 			return true;
 		}
 
-		physics_raycast_t ray = {};
+		physics_raycast_t ray  = {};
+		const f32		  step = _editor_world->get_placement_controller().settings(_editor_world->get_edit_context()).step;
+		return _editor_world->get_camera_ray(relative_position, ray) && _plane.project(ray, step, out_point);
+	}
 
-		if (!_editor_world->get_camera_ray(relative_position, ray))
-			return false;
-
-		const f32 plane_y = _drag_placing ? _drag_start.y : (!_poly_points_world.empty() ? _poly_points_world[0].y : 0.0f);
-
-		if (math::abs(ray.direction.y) > 0.001f)
-		{
-			const f32 dist = (plane_y - ray.origin.y) / ray.direction.y;
-
-			if (dist > 0.0f && dist <= BLOCKOUT_GROUND_MAX_RAY_DIST)
-			{
-				out_point	= ray.origin + ray.direction * dist;
-				out_point.y = plane_y;
-
-				if (snap_step > MATH_EPS)
-				{
-					out_point.x = snap_val(out_point.x, snap_step);
-					out_point.z = snap_val(out_point.z, snap_step);
-				}
-
-				return true;
-			}
-		}
-
-		out_point = ray.origin + ray.direction * BLOCKOUT_FALLBACK_RAY_DIST;
-
-		if (snap_step > MATH_EPS)
-		{
-			out_point.x = snap_val(out_point.x, snap_step);
-			out_point.y = snap_val(out_point.y, snap_step);
-			out_point.z = snap_val(out_point.z, snap_step);
-		}
-
-		return true;
+	void editor_blockout_tool_t::get_footprint(vec3f_t& center, vec3f_t& size) const
+	{
+		const vec3f_t delta	 = _plane.rotation.inverse() * (_drag_current - _plane.position);
+		const f32	  dx	 = math::abs(delta.x);
+		const f32	  dz	 = math::abs(delta.z);
+		const f32	  width	 = dx >= BLOCKOUT_MIN_DRAG_FOOTPRINT ? dx : BLOCKOUT_DEFAULT_EXTENT;
+		const f32	  depth	 = dz >= BLOCKOUT_MIN_DRAG_FOOTPRINT ? dz : BLOCKOUT_DEFAULT_EXTENT;
+		const vec3f_t offset = {dx >= BLOCKOUT_MIN_DRAG_FOOTPRINT ? delta.x * 0.5f : 0.0f, BLOCKOUT_DEFAULT_HEIGHT * 0.5f, dz >= BLOCKOUT_MIN_DRAG_FOOTPRINT ? delta.z * 0.5f : 0.0f};
+		size				 = {width, BLOCKOUT_DEFAULT_HEIGHT, depth};
+		center				 = _plane.resting_position(aabb_t(offset - size * 0.5f, offset + size * 0.5f)) + _plane.rotation * offset;
 	}
 
 	void editor_blockout_tool_t::update_hover(vec2f_t relative_position)
@@ -490,8 +438,13 @@ namespace sfg
 			return;
 		}
 
-		_editor_world->set_surface_probe(relative_position, true, false);
+		if (!is_drawing_active())
+			_editor_world->set_surface_probe(relative_position, true);
+
 		_hover_valid = resolve_placement_point(relative_position, _hover_point);
+
+		if (_hover_valid && !_drag_placing)
+			_drag_current = _hover_point;
 	}
 
 	bool editor_blockout_tool_t::key_press(u16 key)
@@ -558,7 +511,7 @@ namespace sfg
 			// close polygon when clicking near first point
 			if (tool._poly_points_world.size() >= 3)
 			{
-				const f32 close_dist = math::max(tool.resolve_snap_step() * 0.75f, 0.35f);
+				const f32 close_dist = math::max(tool._editor_world->get_placement_controller().settings(tool._editor_world->get_edit_context()).step * 0.75f, 0.35f);
 
 				if (vec3f_t::distance(point, tool._poly_points_world[0]) <= close_dist)
 				{
@@ -576,7 +529,6 @@ namespace sfg
 			return true;
 		}
 
-		tool._drag_start   = point;
 		tool._drag_current = point;
 		tool._drag_placing = true;
 		return true;
@@ -602,30 +554,12 @@ namespace sfg
 		if (!tool._drag_placing)
 			return;
 
-		tool._drag_placing = false;
-
-		const vec3f_t min_p	 = vec3f_t::min(tool._drag_start, tool._drag_current);
-		const vec3f_t max_p	 = vec3f_t::max(tool._drag_start, tool._drag_current);
-		const f32	  dx	 = max_p.x - min_p.x;
-		const f32	  dz	 = max_p.z - min_p.z;
-		const f32	  width	 = dx >= BLOCKOUT_MIN_DRAG_FOOTPRINT ? dx : BLOCKOUT_DEFAULT_EXTENT;
-		const f32	  depth	 = dz >= BLOCKOUT_MIN_DRAG_FOOTPRINT ? dz : BLOCKOUT_DEFAULT_EXTENT;
-		const f32	  height = BLOCKOUT_DEFAULT_HEIGHT;
-
 		vec3f_t center = vec3f_t::zero;
-
-		if (dx >= BLOCKOUT_MIN_DRAG_FOOTPRINT || dz >= BLOCKOUT_MIN_DRAG_FOOTPRINT)
-			center = {(min_p.x + max_p.x) * 0.5f, tool._drag_start.y + height * 0.5f, (min_p.z + max_p.z) * 0.5f};
-		else
-			center = {tool._drag_start.x, tool._drag_start.y + height * 0.5f, tool._drag_start.z};
-
-		const blockout_shape_e shape = mode_to_shape(tool._mode);
-		spawn_brush_entity(tool._world_handle, shape, center, {width, height, depth}, NULL_ENTITY_ID);
-
-		const bool keep_placing = process_t::is_key_down(input_code_e::key_lshift) || process_t::is_key_down(input_code_e::key_rshift);
-
-		if (!keep_placing)
-			tool.set_mode(editor_blockout_tool_mode_e::select_edit);
+		vec3f_t size   = vec3f_t::zero;
+		tool.get_footprint(center, size);
+		tool._drag_placing = false;
+		tool._hover_valid  = false;
+		spawn_brush_entity_impl(tool._world_handle, mode_to_shape(tool._mode), center, size, NULL_ENTITY_ID, {}, tool._plane.rotation);
 	}
 
 	bool editor_blockout_tool_t::commit_poly_draw()
@@ -641,28 +575,29 @@ namespace sfg
 		centroid = centroid / static_cast<f32>(_poly_points_world.size());
 
 		const f32	  height	= BLOCKOUT_DEFAULT_HEIGHT;
-		const vec3f_t world_pos = {centroid.x, centroid.y + height * 0.5f, centroid.z};
+		const quat_t  inverse	= _plane.rotation.inverse();
+		const vec3f_t world_pos = centroid + _plane.rotation.get_up() * (height * 0.5f);
 		vec2f_t		  min_xz	= {1e30f, 1e30f};
 		vec2f_t		  max_xz	= {-1e30f, -1e30f};
 
 		for (const vec3f_t& pt : _poly_points_world)
 		{
-			const vec2f_t rel{pt.x - centroid.x, pt.z - centroid.z};
-			min_xz = vec2f_t::min(min_xz, rel);
-			max_xz = vec2f_t::max(max_xz, rel);
+			const vec3f_t local = inverse * (pt - centroid);
+			const vec2f_t rel	= {local.x, local.z};
+			min_xz				= vec2f_t::min(min_xz, rel);
+			max_xz				= vec2f_t::max(max_xz, rel);
 		}
 
 		const vec3f_t bounds_size{math::max(max_xz.x - min_xz.x, 0.2f), height, math::max(max_xz.y - min_xz.y, 0.2f)};
-		spawn_brush_entity_impl(_world_handle, blockout_shape_e::poly_extrude, world_pos, bounds_size, NULL_ENTITY_ID, {.data = _poly_points_world.data(), .size = _poly_points_world.size()});
-
+		spawn_brush_entity_impl(_world_handle, blockout_shape_e::poly_extrude, world_pos, bounds_size, NULL_ENTITY_ID, {.data = _poly_points_world.data(), .size = _poly_points_world.size()}, _plane.rotation);
 		_poly_points_world.resize(0);
-		set_mode(editor_blockout_tool_mode_e::select_edit);
+		_hover_valid = false;
 		return true;
 	}
 
 	entity_id_t editor_blockout_tool_t::spawn_brush_entity(editor_world_handle_t world_handle, blockout_shape_e shape, const vec3f_t& world_pos, const vec3f_t& size, entity_id_t explicit_parent)
 	{
-		return spawn_brush_entity_impl(world_handle, shape, world_pos, size, explicit_parent, {});
+		return spawn_brush_entity_impl(world_handle, shape, world_pos, size, explicit_parent, {}, quat_t::identity);
 	}
 
 	void editor_blockout_tool_t::draw_debug(const world_renderer_view_t& view, vec2u16_t resolution) const
@@ -707,26 +642,30 @@ namespace sfg
 			}
 		}
 
-		// draw active footprint placement preview
-		if (_drag_placing)
-		{
-			const vec3f_t min_p	 = vec3f_t::min(_drag_start, _drag_current);
-			const vec3f_t max_p	 = vec3f_t::max(_drag_start, _drag_current);
-			const f32	  w		 = math::max(max_p.x - min_p.x, BLOCKOUT_MIN_DRAG_FOOTPRINT);
-			const f32	  d		 = math::max(max_p.z - min_p.z, BLOCKOUT_MIN_DRAG_FOOTPRINT);
-			const f32	  h		 = BLOCKOUT_DEFAULT_HEIGHT;
-			const vec3f_t center = {(min_p.x + max_p.x) * 0.5f, _drag_start.y + h * 0.5f, (min_p.z + max_p.z) * 0.5f};
+		if (!_enabled || _mode == editor_blockout_tool_mode_e::select_edit || _editor_world->get_placement_controller().has_asset())
+			return;
 
-			debug_draw.draw_box(mat4x3_t::translation(center), {w * 0.5f, h * 0.5f, d * 0.5f}, cyan_col, 2.0f, debug_draw_depth_e::always_visible);
+		if (_hover_valid || is_drawing_active())
+			_editor_world->get_placement_controller().draw(debug_draw, _plane);
+
+		if (_mode != editor_blockout_tool_mode_e::draw_poly && (_drag_placing || _hover_valid))
+		{
+			vec3f_t center = vec3f_t::zero;
+			vec3f_t size   = vec3f_t::zero;
+			get_footprint(center, size);
+			debug_draw.draw_box(mat4x3_t::transform(center, _plane.rotation, vec3f_t::one), size * 0.5f, cyan_col, 2.0f, debug_draw_depth_e::always_visible);
+
+			if (!_drag_placing)
+				return;
 
 			char  label[64] = {};
 			char* cur		= label;
 			char* end		= label + sizeof(label);
-			char_util::append_double(cur, end, w, 2);
+			char_util::append_double(cur, end, size.x, 2);
 			char_util::append(cur, end, "m x ");
-			char_util::append_double(cur, end, d, 2);
+			char_util::append_double(cur, end, size.z, 2);
 			char_util::append(cur, end, "m");
-			debug_draw.draw_text_3d(center + vec3f_t{0.0f, h * 0.5f + 0.15f, 0.0f}, label, color_t::white, theme.text_small_px_size * 1.4f, debug_draw_depth_e::always_visible, debug_draw_text_alignment_e::bottom_center);
+			debug_draw.draw_text_3d(center + _plane.rotation.get_up() * (size.y * 0.5f + 0.15f), label, color_t::white, theme.text_small_px_size * 1.4f, debug_draw_depth_e::always_visible, debug_draw_text_alignment_e::bottom_center);
 		}
 
 		// draw active 2D poly-extrude footprint being clicked out
@@ -758,13 +697,9 @@ namespace sfg
 					char_util::append(cur, end, "m  (");
 					char_util::append_u64(cur, end, count);
 					char_util::append(cur, end, " pts)");
-					debug_draw.draw_text_3d(_hover_point + vec3f_t{0.0f, 0.18f, 0.0f}, label, color_t::white, theme.text_small_px_size * 1.35f, debug_draw_depth_e::always_visible, debug_draw_text_alignment_e::bottom_center);
+					debug_draw.draw_text_3d(_hover_point + _plane.rotation.get_up() * 0.18f, label, color_t::white, theme.text_small_px_size * 1.35f, debug_draw_depth_e::always_visible, debug_draw_text_alignment_e::bottom_center);
 				}
 			}
-			else if (_hover_valid)
-				debug_draw.draw_circle(_hover_point, 0.16f, vec3f_t::up, cyan_col, 2.0f, debug_draw_depth_e::always_visible, 16);
 		}
-		else if (_enabled && _mode != editor_blockout_tool_mode_e::select_edit && !_drag_placing && _hover_valid)
-			debug_draw.draw_circle(_hover_point, 0.18f, vec3f_t::up, cyan_col, 2.0f, debug_draw_depth_e::always_visible, 20);
 	}
 }

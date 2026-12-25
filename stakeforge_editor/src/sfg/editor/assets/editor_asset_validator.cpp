@@ -24,7 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_validator.hpp"
 #include "editor/assets/editor_asset_cooker.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
-#include "editor/blockout/editor_blockout_mesh_builder.hpp"
+#include "editor/assets/editor_asset_dependencies.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
 #include "editor/editor_upgrader.hpp"
@@ -703,6 +703,8 @@ namespace sfg
 		hash_map_t<sid_t, u8> valid_guids = {};
 		valid_guids.reserve(manager._table_assets.size() * 2);
 
+		vector_t<editor_asset_dependency_t> dependencies = {};
+
 		for (const auto& pair : manager._table_assets)
 		{
 			const editor_asset_t& asset = pair.second;
@@ -714,6 +716,20 @@ namespace sfg
 
 			if (asset.thumbnail_guid != NULL_SID && descriptor != nullptr && descriptor->thumbnail_mode != editor_asset_thumbnail_mode_e::builtin)
 				valid_guids.emplace(asset.thumbnail_guid, 1);
+
+			if (asset.descriptor != "world"_hs && asset.descriptor != "prefab"_hs)
+				continue;
+
+			dependencies.resize(0);
+
+			if (!editor_asset_dependencies_t::fetch_dependencies(asset, dependencies))
+				return 0;
+
+			for (const editor_asset_dependency_t& dependency : dependencies)
+			{
+				if (dependency.generated)
+					valid_guids.emplace(dependency.sid, 1);
+			}
 		}
 
 		std::error_code						ec = {};
@@ -750,7 +766,7 @@ namespace sfg
 				const auto	   res		   = std::from_chars(stem.data(), stem.data() + stem.size(), parsed_guid);
 				const bool	   valid_parse = res.ec == std::errc{} && res.ptr == stem.data() + stem.size() && parsed_guid != NULL_SID;
 
-				if (!valid_parse || (!editor_blockout_mesh_builder_t::is_derived_guid(parsed_guid) && valid_guids.find(parsed_guid) == valid_guids.end()))
+				if (!valid_parse || valid_guids.find(parsed_guid) == valid_guids.end())
 					should_delete = true;
 			}
 

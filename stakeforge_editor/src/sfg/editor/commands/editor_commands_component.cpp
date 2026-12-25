@@ -141,11 +141,9 @@ namespace sfg
 			ecs_component_table_t& table = *target_table;
 
 			for (u32 i = 0; i < payload.count; ++i)
-			{
 				add_empty_component(table, entities[i]);
 
-				world.scan_for_resources(entities[i], true);
-			}
+			world.scan_component_resources(payload.component_type, {.data = entities.data(), .size = entities.size()});
 
 			return true;
 		}

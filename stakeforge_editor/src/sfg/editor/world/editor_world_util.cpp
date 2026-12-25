@@ -131,6 +131,14 @@ namespace sfg
 		}
 	}
 
+	aabb_t editor_world_util_t::transform_bounds(const aabb_t& local, const mat4x3_t& matrix)
+	{
+		const vec3f_t center = matrix * ((local.bounds_min + local.bounds_max) * 0.5f);
+		const vec3f_t half	 = (local.bounds_max - local.bounds_min) * 0.5f;
+		const vec3f_t extent = vec3f_t::abs(matrix.get_column(0)) * half.x + vec3f_t::abs(matrix.get_column(1)) * half.y + vec3f_t::abs(matrix.get_column(2)) * half.z;
+		return aabb_t(center - extent, center + extent);
+	}
+
 	aabb_t editor_world_util_t::get_focus_bounds(const world_t& world, span_t<const entity_id_t> selected)
 	{
 		if (selected.size == 0)
@@ -146,7 +154,6 @@ namespace sfg
 		resource_manager_t&			 resource_manager		= resource_manager_t::get();
 		vec3f_t						 bounds_min				= vec3f_t::zero;
 		vec3f_t						 bounds_max				= vec3f_t::zero;
-		bool						 has_bounds				= false;
 
 		for (size_t entity_index = 0; entity_index < selected.size; ++entity_index)
 		{
@@ -160,55 +167,16 @@ namespace sfg
 				mesh = renderer->mesh;
 
 			const mesh_internals_t* mesh_internals = mesh == NULL_RESOURCE_HANDLE ? nullptr : resource_manager.find_internals<mesh_internals_t>(mesh);
-
-			if (mesh_internals == nullptr)
-			{
-				const vec3f_t half_extent = vec3f_t::one * EDITOR_WORLD_FOCUS_POINT_HALF_EXTENT;
-				const vec3f_t point_min	  = transform.abs_pos - half_extent;
-				const vec3f_t point_max	  = transform.abs_pos + half_extent;
-
-				if (!has_bounds)
-				{
-					bounds_min = point_min;
-					bounds_max = point_max;
-					has_bounds = true;
-				}
-				else
-				{
-					bounds_min = vec3f_t::min(bounds_min, point_min);
-					bounds_max = vec3f_t::max(bounds_max, point_max);
-				}
-
-				continue;
-			}
-
-			for (u8 corner_index = 0; corner_index < 8; ++corner_index)
-			{
-				const vec3f_t local_corner{
-					(corner_index & 1) != 0 ? mesh_internals->local_bounds.bounds_max.x : mesh_internals->local_bounds.bounds_min.x,
-					(corner_index & 2) != 0 ? mesh_internals->local_bounds.bounds_max.y : mesh_internals->local_bounds.bounds_min.y,
-					(corner_index & 4) != 0 ? mesh_internals->local_bounds.bounds_max.z : mesh_internals->local_bounds.bounds_min.z,
-				};
-				const vec3f_t world_corner = transform.abs_mat * local_corner;
-
-				if (!has_bounds)
-				{
-					bounds_min = world_corner;
-					bounds_max = world_corner;
-					has_bounds = true;
-				}
-				else
-				{
-					bounds_min = vec3f_t::min(bounds_min, world_corner);
-					bounds_max = vec3f_t::max(bounds_max, world_corner);
-				}
-			}
+			const vec3f_t			half_extent	   = vec3f_t::one * EDITOR_WORLD_FOCUS_POINT_HALF_EXTENT;
+			const aabb_t			bounds		   = mesh_internals != nullptr ? transform_bounds(mesh_internals->local_bounds, transform.abs_mat) : aabb_t(transform.abs_pos - half_extent, transform.abs_pos + half_extent);
+			bounds_min							   = entity_index == 0 ? bounds.bounds_min : vec3f_t::min(bounds_min, bounds.bounds_min);
+			bounds_max							   = entity_index == 0 ? bounds.bounds_max : vec3f_t::max(bounds_max, bounds.bounds_max);
 		}
 
 		return aabb_t(bounds_min, bounds_max);
 	}
 
-	bool editor_world_util_t::get_entity_tree_mesh_bounds(const world_t& world, entity_id_t root, aabb_t& out_bounds)
+	bool editor_world_util_t::get_entity_tree_mesh_bounds(const world_t& world, entity_id_t root, aabb_t& out_bounds, const mat4x3_t* world_to_frame)
 	{
 		if (root == NULL_ENTITY_ID || !world.is_alive(root))
 			return false;
@@ -250,29 +218,11 @@ namespace sfg
 				continue;
 
 			const component_system_transform_t& transform = transform_table.get_as_const<component_system_transform_t>(entity);
-
-			for (u8 corner_index = 0; corner_index < 8; ++corner_index)
-			{
-				const vec3f_t local_corner{
-					(corner_index & 1) != 0 ? mesh_internals->local_bounds.bounds_max.x : mesh_internals->local_bounds.bounds_min.x,
-					(corner_index & 2) != 0 ? mesh_internals->local_bounds.bounds_max.y : mesh_internals->local_bounds.bounds_min.y,
-					(corner_index & 4) != 0 ? mesh_internals->local_bounds.bounds_max.z : mesh_internals->local_bounds.bounds_min.z,
-				};
-
-				const vec3f_t world_corner = transform.abs_mat * local_corner;
-
-				if (!has_bounds)
-				{
-					bounds_min = world_corner;
-					bounds_max = world_corner;
-					has_bounds = true;
-				}
-				else
-				{
-					bounds_min = vec3f_t::min(bounds_min, world_corner);
-					bounds_max = vec3f_t::max(bounds_max, world_corner);
-				}
-			}
+			const mat4x3_t						matrix	  = world_to_frame != nullptr ? *world_to_frame * transform.abs_mat : transform.abs_mat;
+			const aabb_t						bounds	  = transform_bounds(mesh_internals->local_bounds, matrix);
+			bounds_min									  = has_bounds ? vec3f_t::min(bounds_min, bounds.bounds_min) : bounds.bounds_min;
+			bounds_max									  = has_bounds ? vec3f_t::max(bounds_max, bounds.bounds_max) : bounds.bounds_max;
+			has_bounds									  = true;
 		}
 
 		if (!has_bounds)
@@ -280,16 +230,6 @@ namespace sfg
 
 		out_bounds = aabb_t(bounds_min, bounds_max);
 		return true;
-	}
-
-	vec3f_t editor_world_util_t::calculate_surface_offset(const aabb_t& world_bounds, const vec3f_t& pivot, const vec3f_t& surface_normal)
-	{
-		const vec3f_t normal   = surface_normal.is_zero() ? vec3f_t::up : surface_normal.normalized();
-		const vec3f_t center   = (world_bounds.bounds_min + world_bounds.bounds_max) * 0.5f - pivot;
-		const vec3f_t extent   = (world_bounds.bounds_max - world_bounds.bounds_min) * 0.5f;
-		const f32	  min_proj = vec3f_t::dot(center, normal) - vec3f_t::dot(vec3f_t::abs(normal), extent);
-
-		return normal * (-min_proj);
 	}
 
 	entity_id_t editor_world_util_t::install_default_scene_light(world_t& world)

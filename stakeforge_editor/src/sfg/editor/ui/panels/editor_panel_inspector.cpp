@@ -342,8 +342,20 @@ namespace sfg
 
 		_edit_world = world;
 		_entity_inspector.set_edit_world(world);
+
 		if (!_edit_world.is_null() && _selection_listener.is_null())
-			_selection_listener = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context().add_selection_listener(on_entity_selection_changed, this);
+		{
+			const auto component_changed = [](sid_t type, void* user_data) {
+				editor_panel_inspector_t& panel = *static_cast<editor_panel_inspector_t*>(user_data);
+
+				if (type == NULL_SID)
+					panel.refresh_display();
+				else
+					panel.refresh_component_reflection(type);
+			};
+
+			_selection_listener = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context().add_selection_listener(on_entity_selection_changed, this, component_changed);
+		}
 	}
 
 	void editor_panel_inspector_t::on_asset_selection_changed()

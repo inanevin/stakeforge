@@ -24,7 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor_command_entity_util.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
-#include "editor/world/editor_world_util.hpp"
+#include "editor/world/editor_world_placement_controller.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/world/editor_world_edit_context.hpp"
 #include <sfg/core/data/istream.hpp>
@@ -92,26 +92,10 @@ namespace sfg
 			if (parent != NULL_ENTITY_ID)
 				world.attach_to(root, parent, false);
 
-			if (payload.place)
-			{
-				const mat4x3_t parent_matrix = world.calculate_entity_parent_abs_matrix(root);
-
-				world.set_entity_pos_local(root, world_t::abs_pos_to_local(payload.position, parent_matrix));
-
-				if (!payload.snapshot && payload.align_to_surface)
-				{
-					world.update_world_transforms();
-
-					aabb_t tree_bounds = {};
-
-					if (editor_world_util_t::get_entity_tree_mesh_bounds(world, root, tree_bounds))
-					{
-						payload.position += editor_world_util_t::calculate_surface_offset(tree_bounds, payload.position, payload.surface_normal);
-						world.set_entity_pos_local(root, world_t::abs_pos_to_local(payload.position, parent_matrix));
-						world.update_world_transforms();
-					}
-				}
-			}
+			if (!payload.snapshot && payload.on_surface)
+				payload.placement.apply(world, root);
+			else if (!payload.snapshot && payload.place)
+				world.set_entity_pos_local(root, world_t::abs_pos_to_local(payload.placement.position, world.calculate_entity_parent_abs_matrix(root)));
 
 			if (!payload.snapshot)
 			{
@@ -142,7 +126,7 @@ namespace sfg
 		}
 	}
 
-	entity_id_t editor_command_prefab_spawn_t::spawn(editor_world_handle_t world, resource_handle_t prefab, entity_id_t parent, const vec3f_t* world_position, const vec3f_t* surface_normal)
+	entity_id_t editor_command_prefab_spawn_t::spawn(editor_world_handle_t world, resource_handle_t prefab, entity_id_t parent, const vec3f_t* world_position, const editor_placement_t* placement)
 	{
 		editor_command_system_t&   command_system	= editor_command_system_t::get();
 		editor_world_controller_t& world_controller = editor_world_controller_t::get();
@@ -158,14 +142,13 @@ namespace sfg
 			.world						= world,
 			.previous_selection_context = selection_controller.get_world(),
 			.prefab						= prefab,
-			.position					= world_position != nullptr ? *world_position : vec3f_t::zero,
-			.surface_normal				= surface_normal != nullptr ? *surface_normal : vec3f_t::up,
+			.placement					= placement != nullptr ? *placement : editor_placement_t{.position = world_position != nullptr ? *world_position : vec3f_t::zero},
 			.previous_selection			= editor_command_entity_util_t::capture_entities(world_controller.get_editor_world(selection_controller.get_world())->get_world(), command_system.get_aux_data(), selection),
 			.parent_guid				= target_world->get_world().get_entity_guid(parent),
 			.root_guid					= NULL_ENTITY_GUID,
 			.previous_anchor_guid		= world_controller.get_editor_world(selection_controller.get_world())->get_world().get_entity_guid(selection_controller.get_entity_anchor()),
 			.place						= world_position != nullptr,
-			.align_to_surface			= world_position != nullptr && surface_normal != nullptr,
+			.on_surface					= placement != nullptr,
 		};
 
 		const editor_command_issue_desc_t desc{

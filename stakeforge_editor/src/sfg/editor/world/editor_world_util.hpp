@@ -54,9 +54,13 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		static aabb_t	   get_focus_bounds(const world_t& world, span_t<const entity_id_t> selected);
-		static bool		   get_entity_tree_mesh_bounds(const world_t& world, entity_id_t root, aabb_t& out_bounds);
-		static vec3f_t	   calculate_surface_offset(const aabb_t& world_bounds, const vec3f_t& pivot, const vec3f_t& surface_normal);
+		/// <summary>Returns the axis-aligned bounds of a local box after an affine transformation.</summary>
+		static aabb_t transform_bounds(const aabb_t& local, const mat4x3_t& matrix);
+
+		static aabb_t get_focus_bounds(const world_t& world, span_t<const entity_id_t> selected);
+
+		/// <summary>Collects mesh bounds in world space or in the supplied reference frame.</summary>
+		static bool		   get_entity_tree_mesh_bounds(const world_t& world, entity_id_t root, aabb_t& out_bounds, const mat4x3_t* world_to_frame = nullptr);
 		static entity_id_t install_default_scene_light(world_t& world);
 		static void		   apply_preview_environment(world_t& world, editor_preview_scene_t& scene, editor_world_preview_environment_e environment, f32 spotlight_y = 5.0f);
 		static void		   update_preview_spotlight_height(world_t& world, const editor_preview_scene_t& scene, f32 spotlight_y);

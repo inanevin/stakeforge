@@ -205,13 +205,14 @@ namespace sfg
 		issue_entity_selection({}, NULL_ENTITY_ID);
 	}
 
-	editor_selection_listener_handle_t editor_world_edit_context_t::add_selection_listener(editor_selection_listener_fn fn, void* user_data)
+	editor_selection_listener_handle_t editor_world_edit_context_t::add_selection_listener(editor_selection_listener_fn fn, void* user_data, editor_selected_component_fn component_changed)
 	{
 		SFG_ASSERT(fn != nullptr);
 		const editor_selection_listener_handle_t handle	  = _selection_listeners.emplace();
 		editor_selection_listener_t&			 listener = _selection_listeners.get(handle);
 		listener.fn										  = fn;
 		listener.user_data								  = user_data;
+		listener.component_changed						  = component_changed;
 		return handle;
 	}
 
@@ -219,6 +220,17 @@ namespace sfg
 	{
 		if (_selection_listeners.is_valid(handle))
 			_selection_listeners.remove(handle);
+	}
+
+	void editor_world_edit_context_t::notify_selected_component_changed(sid_t type)
+	{
+		for (auto it = _selection_listeners.begin_handle(); it != _selection_listeners.end_handle(); ++it)
+		{
+			const editor_selection_listener_t& listener = _selection_listeners.get(*it);
+
+			if (listener.component_changed != nullptr)
+				listener.component_changed(type, listener.user_data);
+		}
 	}
 
 	void editor_world_edit_context_t::notify_selection_listeners()

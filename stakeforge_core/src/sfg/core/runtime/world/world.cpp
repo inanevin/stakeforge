@@ -1191,14 +1191,12 @@ namespace sfg
 		return true;
 	}
 
-	void world_t::scan_for_resources(entity_id_t entity, bool omit_children)
+	namespace
 	{
-		SFG_ASSERT(is_alive(entity));
+		bool scan_reflected_resources(world_t& world, const reflection_registry_t& registry, const reflected_type_t& type, u8* object)
+		{
+			bool added = false;
 
-		reflection_registry_t& registry = reflection_registry_t::get();
-		bool				   added	= false;
-
-		const auto scan_reflected_object = [&](const auto& self, const reflected_type_t& type, u8* object) -> void {
 			for (u32 i = type.fields.start; i < type.fields.end; ++i)
 			{
 				const reflected_field_t* field = registry.get_field(i);
@@ -1216,7 +1214,7 @@ namespace sfg
 					const resource_handle_t handle = *reinterpret_cast<const resource_handle_t*>(field_ptr);
 
 					if (handle != NULL_RESOURCE_HANDLE)
-						added = add_resource(resource_type, handle) || added;
+						added |= world.add_resource(resource_type, handle);
 
 					continue;
 				}
@@ -1226,7 +1224,7 @@ namespace sfg
 					const reflected_type_t* object_type = registry.find_type(field->sub_type_id);
 					SFG_ASSERT(object_type != nullptr);
 
-					self(self, *object_type, field_ptr);
+					added |= scan_reflected_resources(world, registry, *object_type, field_ptr);
 					continue;
 				}
 
@@ -1252,7 +1250,7 @@ namespace sfg
 						const resource_handle_t handle = *reinterpret_cast<const resource_handle_t*>(field->container_ops.get_element_ptr_fn(field_ptr, j));
 
 						if (handle != NULL_RESOURCE_HANDLE)
-							added = add_resource(resource_type, handle) || added;
+							added |= world.add_resource(resource_type, handle);
 					}
 
 					continue;
@@ -1262,9 +1260,42 @@ namespace sfg
 				SFG_ASSERT(element_type != nullptr);
 
 				for (u32 j = 0; j < element_count; ++j)
-					self(self, *element_type, field->container_ops.get_element_ptr_fn(field_ptr, j));
+					added |= scan_reflected_resources(world, registry, *element_type, field->container_ops.get_element_ptr_fn(field_ptr, j));
 			}
-		};
+
+			return added;
+		}
+	}
+
+	void world_t::scan_component_resources(sid_t component_type, span_t<const entity_id_t> entities)
+	{
+		const reflection_registry_t& registry = reflection_registry_t::get();
+		const reflected_type_t*		 type	  = registry.find_type(component_type);
+		ecs_component_table_t*		 table	  = find_component_table(component_type);
+
+		if (type == nullptr || type->fields.start == type->fields.end || table == nullptr)
+			return;
+
+		bool added = false;
+
+		for (entity_id_t entity : entities)
+		{
+			u8* component = static_cast<u8*>(table->get(entity));
+
+			if (component != nullptr)
+				added |= scan_reflected_resources(*this, registry, *type, component);
+		}
+
+		if (added)
+			load_all_used_resources();
+	}
+
+	void world_t::scan_for_resources(entity_id_t entity, bool omit_children)
+	{
+		SFG_ASSERT(is_alive(entity));
+
+		reflection_registry_t& registry = reflection_registry_t::get();
+		bool				   added	= false;
 
 		const auto scan = [&](const auto& self, entity_id_t current) -> void {
 			for (ecs_component_table_t& component_table : _component_tables)
@@ -1280,7 +1311,7 @@ namespace sfg
 				void* component = component_table.get(current);
 				SFG_ASSERT(component != nullptr);
 
-				scan_reflected_object(scan_reflected_object, *type, static_cast<u8*>(component));
+				added |= scan_reflected_resources(*this, registry, *type, static_cast<u8*>(component));
 			}
 
 			if (omit_children)

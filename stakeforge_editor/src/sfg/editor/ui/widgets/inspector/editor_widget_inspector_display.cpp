@@ -22,7 +22,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/inspector/editor_widget_inspector.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/blockout/editor_blockout_controller.hpp"
-#include "editor/blockout/editor_blockout_mesh_builder.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/world/editor_world_edit_context.hpp"
 #include "editor/editor_surface_controller.hpp"
@@ -317,26 +316,6 @@ namespace sfg
 
 		if (component_type == type_id_t<component_skinned_mesh_renderer_t>::value)
 			refresh_skeleton_dependent_components();
-
-		if (component_type == type_id_t<component_blockout_brush_t>::value)
-		{
-			if (editor_world_t* ew = editor_world_controller_t::get().get_editor_world(_edit_world))
-			{
-				world_t&			   world	 = ew->get_world();
-				ecs_component_table_t& brush_tbl = world.get_component_table(type_id_t<component_blockout_brush_t>::value);
-
-				for (entity_id_t entity : _display_entities)
-				{
-					if (world.is_alive(entity) && brush_tbl.has(entity))
-					{
-						component_blockout_brush_t& brush = brush_tbl.get_as<component_blockout_brush_t>(entity);
-
-						if (brush.shape == blockout_shape_e::poly_extrude)
-							editor_blockout_mesh_builder_t::ensure_default_poly_points(brush);
-					}
-				}
-			}
-		}
 	}
 
 	editor_widget_reflection_field_override_t editor_widget_inspector_t::override_field(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_reflection_field_context_t& context, void* user_data)
@@ -632,26 +611,6 @@ namespace sfg
 
 		if (component_type == type_id_t<component_skinned_mesh_renderer_t>::value)
 			refresh_skeleton_dependent_components();
-
-		if (component_type == type_id_t<component_blockout_brush_t>::value)
-		{
-			if (editor_world_t* ew = editor_world_controller_t::get().get_editor_world(_edit_world))
-			{
-				world_t&			   world	 = ew->get_world();
-				ecs_component_table_t& brush_tbl = world.get_component_table(type_id_t<component_blockout_brush_t>::value);
-
-				for (entity_id_t entity : _display_entities)
-				{
-					if (world.is_alive(entity) && brush_tbl.has(entity))
-					{
-						component_blockout_brush_t& brush = brush_tbl.get_as<component_blockout_brush_t>(entity);
-
-						if (brush.shape == blockout_shape_e::poly_extrude)
-							editor_blockout_mesh_builder_t::ensure_default_poly_points(brush);
-					}
-				}
-			}
-		}
 	}
 
 	void editor_widget_inspector_t::refresh_skeleton_dependent_components()

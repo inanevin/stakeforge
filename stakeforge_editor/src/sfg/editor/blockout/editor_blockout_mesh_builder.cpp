@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/blockout/editor_blockout_mesh_builder.hpp"
 
 #include <sfg/core/common/hashing.hpp>
+#include <sfg/core/memory/bump_allocator.hpp>
 #include <sfg/core/math/aabb.hpp>
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/runtime/resources/mesh_def.hpp>
@@ -103,14 +104,14 @@ namespace sfg
 			return c0 >= -1e-6f && c1 >= -1e-6f && c2 >= -1e-6f;
 		}
 
-		void triangulate_polygon_2d(span_t<const vec2f_t> ccw_pts, vector_t<u32>& out_tris)
+		void triangulate_polygon_2d(span_t<const vec2f_t> ccw_pts, vector_t<u32>& out_tris, vector_t<u32>& remaining)
 		{
 			out_tris.resize(0);
 
 			if (ccw_pts.size < 3)
 				return;
 
-			vector_t<u32> remaining = {};
+			remaining.resize(0);
 			remaining.reserve(ccw_pts.size);
 
 			for (u32 i = 0; i < static_cast<u32>(ccw_pts.size); ++i)
@@ -216,20 +217,23 @@ namespace sfg
 			return {p.x, p.y, depth};
 		}
 
-		bool extrude_2d_polygon(vector_t<vec2f_t>& raw_pts, f32 min_depth, f32 max_depth, extrude_axis_e axis, const component_blockout_brush_t& brush, blockout_solid_t& out_solid)
+		bool extrude_2d_polygon(vector_t<vec2f_t>& pts, f32 min_depth, f32 max_depth, extrude_axis_e axis, const component_blockout_brush_t& brush, blockout_solid_t& out_solid)
 		{
-			// remove consecutive duplicates
-			vector_t<vec2f_t> pts = {};
-			pts.reserve(raw_pts.size());
+			if (pts.size() < 3)
+				return false;
 
-			for (size_t i = 0; i < raw_pts.size(); ++i)
+			size_t	count	 = 0;
+			vec2f_t previous = pts.back();
+
+			for (const vec2f_t& point : pts)
 			{
-				const vec2f_t& cur	= raw_pts[i];
-				const vec2f_t& prev = raw_pts[(i + raw_pts.size() - 1) % raw_pts.size()];
+				if ((point - previous).magnitude_sqr() > 1e-8f)
+					pts[count++] = point;
 
-				if ((cur - prev).magnitude_sqr() > 1e-8f)
-					pts.push_back(cur);
+				previous = point;
 			}
+
+			pts.resize(count);
 
 			if (pts.size() < 3)
 				return false;
@@ -242,8 +246,9 @@ namespace sfg
 			if (area < 0.0f)
 				std::reverse(pts.begin(), pts.end());
 
-			vector_t<u32> cap_tris = {};
-			triangulate_polygon_2d({.data = pts.data(), .size = pts.size()}, cap_tris);
+			vector_t<u32>& cap_tris = out_solid.cap_tris;
+			cap_tris.reserve((pts.size() - 2) * 3);
+			triangulate_polygon_2d({.data = pts.data(), .size = pts.size()}, cap_tris, out_solid.remaining);
 
 			if (cap_tris.empty())
 				return false;
@@ -318,6 +323,10 @@ namespace sfg
 			const f32 hy = math::max(brush.size.y, BLOCKOUT_MIN_EXTENT) * 0.5f;
 			const f32 hz = math::max(brush.size.z, BLOCKOUT_MIN_EXTENT) * 0.5f;
 			const f32 b	 = math::clamp(brush.bevel_size, 0.0f, math::min(hx, math::min(hy, hz)) * 0.45f);
+
+			const u32 triangle_count = b <= 1e-4f ? 12 : 44;
+			out_solid.indices.reserve(triangle_count * 3);
+			out_solid.tri_slots.reserve(triangle_count);
 
 			if (b <= 1e-4f)
 			{
@@ -434,7 +443,8 @@ namespace sfg
 			const vec2f_t corner = curve < 0.0f ? vec2f_t{-hz, -hy} : vec2f_t{hz, hy};
 			const vec2f_t p1	 = corner * (std::fabs(curve) * 0.92f);
 
-			vector_t<vec2f_t> profile = {};
+			vector_t<vec2f_t>& profile = out_solid.profile;
+			profile.resize(0);
 			profile.reserve(static_cast<size_t>(segs) + 3);
 			profile.push_back({-hz, -hy});
 
@@ -458,7 +468,8 @@ namespace sfg
 
 			if (smooth_collision)
 			{
-				vector_t<vec2f_t> profile = {};
+				vector_t<vec2f_t>& profile = out_solid.profile;
+				profile.resize(0);
 
 				if (brush.stair_style == blockout_stair_style_e::floating)
 				{
@@ -478,9 +489,10 @@ namespace sfg
 				return extrude_2d_polygon(profile, -hx, hx, extrude_axis_e::along_x, brush, out_solid);
 			}
 
-			const f32		  step_y  = (hy * 2.0f) / static_cast<f32>(steps);
-			const f32		  step_z  = (hz * 2.0f) / static_cast<f32>(steps);
-			vector_t<vec2f_t> profile = {};
+			const f32		   step_y  = (hy * 2.0f) / static_cast<f32>(steps);
+			const f32		   step_z  = (hz * 2.0f) / static_cast<f32>(steps);
+			vector_t<vec2f_t>& profile = out_solid.profile;
+			profile.resize(0);
 			profile.reserve(static_cast<size_t>(steps) * 2 + 4);
 
 			if (brush.stair_style == blockout_stair_style_e::floating)
@@ -532,7 +544,8 @@ namespace sfg
 			const u16 segs = math::clamp<u16>(brush.segments, 4, 64);
 
 			// 2D profile in (x, y) plane extruded along Z
-			vector_t<vec2f_t> profile = {};
+			vector_t<vec2f_t>& profile = out_solid.profile;
+			profile.resize(0);
 
 			if (brush.arch_mode == blockout_arch_mode_e::solid_plug)
 			{
@@ -595,6 +608,13 @@ namespace sfg
 			const u8   top_slot	  = brush.material_slot_top;
 			const u8   side_slot  = brush.material_slot_side;
 			const u8   bot_slot	  = brush.material_slot_bottom;
+
+			const u32 wall_count	 = is_hollow ? 2 : 1;
+			const u32 cap_vertices	 = is_hollow ? 0 : (is_full ? 2 : v_rings + 1);
+			const u32 triangle_count = 2 * segs * v_rings * wall_count + (is_hollow ? 4 : 2) * segs + (is_full ? 0 : 4 * v_rings);
+			out_solid.positions.reserve(wall_count * (v_rings + 1) * ring_verts + cap_vertices);
+			out_solid.indices.reserve(triangle_count * 3);
+			out_solid.tri_slots.reserve(triangle_count);
 
 			auto eval_bowl_scale = [bowl_curve](f32 v) -> f32 {
 				if (std::fabs(bowl_curve) <= 1e-4f)
@@ -768,7 +788,7 @@ namespace sfg
 
 		bool build_poly_extrude_solid(const component_blockout_brush_t& brush, blockout_solid_t& out_solid)
 		{
-			vector_t<vec2f_t> expanded = {};
+			vector_t<vec2f_t>& expanded = out_solid.profile;
 			editor_blockout_mesh_builder_t::build_expanded_poly_points(brush, expanded);
 
 			if (expanded.size() < 3)
@@ -862,7 +882,7 @@ namespace sfg
 		}
 
 		const u16 arc_segs = math::clamp<u16>(brush.segments, 2, 32);
-		out_points.reserve(static_cast<size_t>(count) * static_cast<size_t>(arc_segs));
+		out_points.reserve(static_cast<size_t>(count) * (static_cast<size_t>(arc_segs) + 1));
 
 		for (u32 i = 0; i < count; ++i)
 		{
@@ -934,6 +954,33 @@ namespace sfg
 		}
 	}
 
+	bool editor_blockout_mesh_builder_t::build_defs(const component_blockout_brush_t& brush, const mat4x3_t& world_matrix, const char* name, bool optimize_mesh, blockout_solid_t& scratch, mesh_def_t* mesh, physics_collision_mesh_def_t* collision)
+	{
+		const bool smooth = brush.shape == blockout_shape_e::stairs && brush.smooth_stair_collision;
+
+		if (mesh != nullptr)
+		{
+			const blockout_uv_params_t uv_params{
+				.world_matrix = world_matrix,
+				.uv_scale	  = brush.uv_scale,
+				.uv_offset	  = brush.uv_offset,
+				.uv_rotation  = brush.uv_rotation,
+				.uv_mode	  = brush.uv_mode,
+			};
+
+			if (!build_brush_solid(brush, scratch) || !build_mesh_def_from_solid(scratch, uv_params, name, optimize_mesh, *mesh))
+				return false;
+		}
+
+		if (collision == nullptr)
+			return true;
+
+		if ((mesh == nullptr || smooth) && !build_brush_solid(brush, scratch, smooth))
+			return false;
+
+		return build_collision_def_from_solid(scratch, *collision);
+	}
+
 	bool editor_blockout_mesh_builder_t::build_brush_solid(const component_blockout_brush_t& brush, blockout_solid_t& out_solid, bool smooth_stair_collision)
 	{
 		out_solid.positions.resize(0);
@@ -959,10 +1006,8 @@ namespace sfg
 		}
 	}
 
-	bool editor_blockout_mesh_builder_t::build_mesh_def_from_solid(const blockout_solid_t& solid, const blockout_uv_params_t& uv_params, const char* name, bool optimize_mesh, mesh_def_t& out_mesh_def)
+	bool editor_blockout_mesh_builder_t::build_mesh_def_from_solid(blockout_solid_t& solid, const blockout_uv_params_t& uv_params, const char* name, bool optimize_mesh, mesh_def_t& out_mesh_def)
 	{
-		out_mesh_def = {};
-
 		if (solid.positions.empty() || solid.indices.size() < 3 || solid.indices.size() % 3 != 0)
 			return false;
 
@@ -970,13 +1015,22 @@ namespace sfg
 		const u32 tri_count	 = static_cast<u32>(solid.indices.size() / 3);
 
 		// compute face normals, area weights, and CSR vertex->triangle adjacency for crease-aware smooth normals
-		vector_t<vec3f_t> face_normals = {};
-		vector_t<f32>	  face_areas   = {};
-		vector_t<u32>	  adj_counts   = {};
-		face_normals.resize(tri_count);
-		face_areas.resize(tri_count);
-		adj_counts.resize(vert_count);
-		SFG_MEMSET(adj_counts.data(), 0, adj_counts.size() * sizeof(u32));
+		const size_t adjacency_bytes = tri_count * (sizeof(vec3f_t) + sizeof(f32) + 3 * sizeof(u32)) + (2 * vert_count + 1) * sizeof(u32);
+		const size_t tangent_bytes	 = solid.indices.size() * 2 * sizeof(vec3f_t);
+		const size_t aux_bytes		 = math::max(adjacency_bytes, tangent_bytes);
+
+		if (solid.aux.size() < aux_bytes)
+			solid.aux.resize(aux_bytes);
+
+		bump_allocator_t aux = {};
+		aux.init(solid.aux.data(), solid.aux.size());
+		vec3f_t* face_normals					= aux.allocate<vec3f_t>(tri_count);
+		f32*	 face_areas						= aux.allocate<f32>(tri_count);
+		u32*	 adj_counts						= aux.allocate<u32>(vert_count);
+		u32*	 adj_offsets					= aux.allocate<u32>(vert_count + 1);
+		u32*	 adj_tris						= aux.allocate<u32>(solid.indices.size());
+		u32		 slot_sizes[BLOCKOUT_MAX_SLOTS] = {};
+		SFG_MEMSET(adj_counts, 0, vert_count * sizeof(u32));
 
 		for (u32 t = 0; t < tri_count; ++t)
 		{
@@ -988,21 +1042,23 @@ namespace sfg
 			face_areas[t]		= len * 0.5f;
 			face_normals[t]		= len > 1e-7f ? (cross / len) : vec3f_t::up;
 
+			const u8 slot = t < solid.tri_slots.size() ? math::min<u8>(solid.tri_slots[t], static_cast<u8>(BLOCKOUT_MAX_SLOTS - 1)) : 0;
+
+			if (face_areas[t] >= 1e-8f)
+				slot_sizes[slot] += 3;
+
 			++adj_counts[i0];
 			++adj_counts[i1];
 			++adj_counts[i2];
 		}
 
-		vector_t<u32> adj_offsets = {};
-		adj_offsets.resize(static_cast<size_t>(vert_count) + 1);
 		adj_offsets[0] = 0;
 
 		for (u32 v = 0; v < vert_count; ++v)
 			adj_offsets[v + 1] = adj_offsets[v] + adj_counts[v];
 
-		vector_t<u32> adj_tris = {};
-		adj_tris.resize(adj_offsets[vert_count]);
-		vector_t<u32> adj_cursor = adj_offsets;
+		u32* adj_cursor = adj_counts;
+		SFG_MEMCPY(adj_cursor, adj_offsets, sizeof(u32) * vert_count);
 
 		for (u32 t = 0; t < tri_count; ++t)
 		{
@@ -1011,11 +1067,35 @@ namespace sfg
 			adj_tris[adj_cursor[solid.indices[t * 3 + 2]]++] = t;
 		}
 
-		const f32			   cos_crease					  = math::cos(BLOCKOUT_CREASE_ANGLE_DEG * DEG_2_RAD);
-		primitive_static_def_t slot_prims[BLOCKOUT_MAX_SLOTS] = {};
-		bool				   slot_used[BLOCKOUT_MAX_SLOTS]  = {};
-		vec3f_t				   bounds_min					  = {1e30f, 1e30f, 1e30f};
-		vec3f_t				   bounds_max					  = {-1e30f, -1e30f, -1e30f};
+		const f32 cos_crease					   = math::cos(BLOCKOUT_CREASE_ANGLE_DEG * DEG_2_RAD);
+		u32		  slot_indices[BLOCKOUT_MAX_SLOTS] = {};
+		u32		  primitive_count				   = 0;
+
+		for (u32 slot = 0; slot < BLOCKOUT_MAX_SLOTS; ++slot)
+		{
+			if (slot_sizes[slot] != 0)
+				slot_indices[slot] = primitive_count++;
+		}
+
+		out_mesh_def.preview_materials.resize(0);
+		out_mesh_def.skinned_primitives.resize(0);
+		out_mesh_def.static_primitives.resize(primitive_count);
+
+		for (u32 slot = 0; slot < BLOCKOUT_MAX_SLOTS; ++slot)
+		{
+			if (slot_sizes[slot] == 0)
+				continue;
+
+			primitive_static_def_t& primitive = out_mesh_def.static_primitives[slot_indices[slot]];
+			primitive.material_index		  = slot;
+			primitive.vertices.resize(0);
+			primitive.indices.resize(0);
+			primitive.vertices.reserve(slot_sizes[slot]);
+			primitive.indices.reserve(slot_sizes[slot]);
+		}
+
+		vec3f_t bounds_min = {1e30f, 1e30f, 1e30f};
+		vec3f_t bounds_max = {-1e30f, -1e30f, -1e30f};
 
 		for (u32 t = 0; t < tri_count; ++t)
 		{
@@ -1023,8 +1103,7 @@ namespace sfg
 				continue;
 
 			const u8				slot = t < solid.tri_slots.size() ? math::min<u8>(solid.tri_slots[t], static_cast<u8>(BLOCKOUT_MAX_SLOTS - 1)) : 0;
-			primitive_static_def_t& prim = slot_prims[slot];
-			slot_used[slot]				 = true;
+			primitive_static_def_t& prim = out_mesh_def.static_primitives[slot_indices[slot]];
 
 			const vec3f_t& fn	= face_normals[t];
 			const u32	   base = static_cast<u32>(prim.vertices.size());
@@ -1066,18 +1145,16 @@ namespace sfg
 			prim.indices.push_back(static_cast<primitive_index_t>(base + 2));
 		}
 
-		for (u32 s = 0; s < BLOCKOUT_MAX_SLOTS; ++s)
-		{
-			if (!slot_used[s] || slot_prims[s].indices.empty())
-				continue;
+		aux.reset();
+		const span_t<vec3f_t> tangent_scratch = {.data = aux.allocate<vec3f_t>(solid.indices.size() * 2), .size = solid.indices.size() * 2};
 
-			slot_prims[s].material_index = s;
-			mesh_util_t::generate_tangents(slot_prims[s]);
+		for (primitive_static_def_t& primitive : out_mesh_def.static_primitives)
+		{
+			if (!mesh_util_t::generate_tangents(primitive, tangent_scratch))
+				return false;
 
 			if (optimize_mesh)
-				mesh_util_t::optimize(slot_prims[s]);
-
-			out_mesh_def.static_primitives.push_back(std::move(slot_prims[s]));
+				mesh_util_t::optimize(primitive);
 		}
 
 		if (out_mesh_def.static_primitives.empty())
@@ -1090,12 +1167,11 @@ namespace sfg
 
 	bool editor_blockout_mesh_builder_t::build_collision_def_from_solid(const blockout_solid_t& solid, physics_collision_mesh_def_t& out_collision_def)
 	{
-		out_collision_def = {};
-
 		if (solid.positions.empty() || solid.indices.size() < 3 || solid.indices.size() % 3 != 0)
 			return false;
 
 		out_collision_def.vertices = solid.positions;
+		out_collision_def.indices.resize(0);
 		out_collision_def.indices.reserve(solid.indices.size());
 
 		for (u32 idx : solid.indices)

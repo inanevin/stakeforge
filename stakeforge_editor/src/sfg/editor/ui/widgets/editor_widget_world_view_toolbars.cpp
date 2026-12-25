@@ -602,6 +602,8 @@ namespace sfg
 	{
 		editor_world_t& world = *editor_world_controller_t::get().get_editor_world(_edit_world);
 		world.cancel_gizmo_action();
+		world.end_asset_placement();
+		world.get_blockout_tool().set_mode(editor_blockout_tool_mode_e::select_edit);
 		world.get_edit_context().set_transform_control_type(type);
 		refresh();
 	}
@@ -714,6 +716,7 @@ namespace sfg
 		if (editor_world == nullptr)
 			return;
 
+		editor_world->end_asset_placement();
 		editor_world->get_blockout_tool().set_enabled(toggled);
 		toolbar.refresh();
 	}

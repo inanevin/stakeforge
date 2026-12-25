@@ -75,24 +75,26 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		void		tick(const vec2f_t& relative_position, bool hovered);
-		void		pointer_press(const vec2f_t& relative_position, editor_world_input_pointer_button_e button);
-		void		pointer_release(const vec2f_t& relative_position, editor_world_input_pointer_button_e button, bool hovered);
-		void		pointer_hover_move(const vec2f_t& relative_position);
-		void		pointer_hover_exit();
-		void		pointer_drag(const vec2f_t& relative_position);
-		void		cancel_pointer_drag();
-		void		cancel_box_select();
-		void		focus_lost();
-		bool		key_press(u16 key);
-		void		wheel(f32 delta);
-		void		toggle_entity_enabled(entity_id_t entity, bool recurse_children = true);
-		void		toggle_folder_enabled(editor_world_folder_handle_t folder);
-		void		toggle_entity_locked(entity_id_t entity, bool recurse_children = true);
-		void		toggle_folder_locked(editor_world_folder_handle_t folder);
-		void		payload_hover(const editor_payload_t& payload, const vec2f_t& relative_position);
-		void		payload_hover_end();
-		bool		payload_drop(const editor_payload_t& payload, const vec2f_t& relative_position);
+		void tick(const vec2f_t& relative_position, bool hovered);
+		void pointer_press(const vec2f_t& relative_position, editor_world_input_pointer_button_e button);
+		void pointer_release(const vec2f_t& relative_position, editor_world_input_pointer_button_e button, bool hovered);
+		void pointer_hover_move(const vec2f_t& relative_position);
+		void pointer_hover_exit();
+		void pointer_drag(const vec2f_t& relative_position);
+		void cancel_pointer_drag();
+		void cancel_box_select();
+		void focus_lost();
+		bool key_press(u16 key);
+		void wheel(f32 delta);
+		void toggle_entity_enabled(entity_id_t entity, bool recurse_children = true);
+		void toggle_folder_enabled(editor_world_folder_handle_t folder);
+		void toggle_entity_locked(entity_id_t entity, bool recurse_children = true);
+		void toggle_folder_locked(editor_world_folder_handle_t folder);
+		void payload_hover(const editor_payload_t& payload, const vec2f_t& relative_position);
+		void payload_hover_end();
+		bool payload_drop(const editor_payload_t& payload, const vec2f_t& relative_position);
+		/// <summary>Handles viewport placement shortcuts while dragging an asset or drawing a brush.</summary>
+		bool		placement_event(const window_event_t& ev);
 		static bool on_window_event(window_runtime_t& runtime, const window_event_t& ev);
 		static void reset_camera_input(window_runtime_t& runtime);
 

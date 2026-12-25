@@ -27,6 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/common/size_definitions.hpp>
 #include <sfg/core/data/vector.hpp>
 #include <sfg/core/runtime/resources/resource_type.hpp>
+#include <sfg/core/vendor/nhlohmann/json_fwd.hpp>
 
 namespace sfg
 {
@@ -34,8 +35,9 @@ namespace sfg
 
 	struct editor_asset_dependency_t
 	{
-		sid_t			sid	 = NULL_SID;
-		resource_type_e type = resource_type_e::invalid;
+		sid_t			sid		  = NULL_SID;
+		resource_type_e type	  = resource_type_e::invalid;
+		bool			generated = false;
 	};
 
 	class SFG_EDITOR_API editor_asset_dependencies_t final
@@ -46,6 +48,10 @@ namespace sfg
 		editor_asset_dependencies_t(const editor_asset_dependencies_t&)			   = delete;
 		editor_asset_dependencies_t& operator=(const editor_asset_dependencies_t&) = delete;
 
-		static bool fetch_dependencies(const editor_asset_t& asset, vector_t<editor_asset_dependency_t>& out_dependencies);
+		/// <summary>Collects resource references and optionally prepares generated dependencies in the supplied cache directory.</summary>
+		static bool fetch_dependencies(const editor_asset_t& asset, vector_t<editor_asset_dependency_t>& out_dependencies, const char* cache_dir = nullptr);
+
+		/// <summary>Collects dependencies directly from a parsed source document.</summary>
+		static bool fetch_dependencies(sid_t descriptor, const nlohmann::json& source, vector_t<editor_asset_dependency_t>& out_dependencies, const char* cache_dir = nullptr);
 	};
 }

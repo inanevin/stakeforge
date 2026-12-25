@@ -175,6 +175,7 @@ namespace sfg
 			SFG_ERR("physics collision mesh definition has invalid geometry");
 			return false;
 		}
+
 		for (primitive_index_t index : def.indices)
 		{
 			if (index >= def.vertices.size())
@@ -184,7 +185,10 @@ namespace sfg
 			}
 		}
 
-		ostream_t def_stream;
+		ostream_t  temporary  = {};
+		ostream_t& def_stream = compress ? temporary : stream;
+		def_stream.shrink(0);
+
 		if (!reflection_registry_t::get().type_to_stream(type_id_t<physics_collision_mesh_def_t>::value, const_cast<physics_collision_mesh_def_t*>(&def), nullptr, def_stream))
 		{
 			SFG_ERR("failed to serialize physics collision mesh definition");
@@ -198,12 +202,10 @@ namespace sfg
 		};
 
 		if (!compress)
-		{
-			stream = std::move(def_stream);
 			return true;
-		}
 
 		stream = compressor_t::compress(def_stream);
+
 		if (stream.get_size() == 0)
 		{
 			SFG_ERR("failed to compress physics collision mesh payload");

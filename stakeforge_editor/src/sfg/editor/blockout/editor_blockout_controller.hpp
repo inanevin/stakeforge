@@ -24,21 +24,16 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
-#include "editor/assets/editor_asset_dependencies.hpp"
+#include "editor/blockout/editor_blockout_mesh_builder.hpp"
 #include "editor/world/editor_world_handle.hpp"
-#include <sfg/core/data/hash_map.hpp>
+#include <sfg/core/data/ostream.hpp>
 #include <sfg/core/data/string.hpp>
-#include <sfg/core/data/vector.hpp>
-#include <sfg/core/runtime/resources/resource_handle.hpp>
-#include <sfg/core/runtime/world/ecs_defs.hpp>
-#include <sfg/core/vendor/nhlohmann/json_fwd.hpp>
+#include <sfg/core/runtime/world/ecs_table.hpp>
 
 namespace sfg
 {
 	class editor_world_edit_context_t;
 	class world_t;
-	struct mesh_def_t;
-	struct physics_collision_mesh_def_t;
 
 	struct blockout_bake_result_t
 	{
@@ -68,10 +63,8 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		void		sync(world_t& world, bool interactive_drag = false, const editor_world_edit_context_t* edit_context = nullptr);
-		static bool cook_world_to_cache(world_t& world, const char* cache_dir);
-		static bool cook_world_json_to_cache(const nlohmann::json& world_json, const char* cache_dir, vector_t<editor_asset_dependency_t>& out_dependencies);
-		static bool cook_entity_group_json_to_cache(const nlohmann::json& entity_group_json, const char* cache_dir, vector_t<editor_asset_dependency_t>& out_dependencies);
+		/// <summary>Updates generated components and retains one resource reference per brush and output. Returns false if an output could not be acquired.</summary>
+		bool		sync(world_t& world, bool interactive_drag = false, editor_world_edit_context_t* edit_context = nullptr);
 		static bool bake_entity_to_static_mesh(editor_world_handle_t world_handle, entity_id_t entity, blockout_bake_result_t* out_result = nullptr);
 
 		// -----------------------------------------------------------------------------
@@ -81,22 +74,8 @@ namespace sfg
 		static bool evaluate_entity_defs(const world_t& world, entity_id_t entity, bool optimize_mesh, mesh_def_t& out_mesh_def, physics_collision_mesh_def_t* out_collision_def, bool& out_has_collision);
 
 	private:
-		struct tracked_entity_t
-		{
-			resource_handle_t mesh_guid		 = NULL_RESOURCE_HANDLE;
-			resource_handle_t collision_guid = NULL_RESOURCE_HANDLE;
-			u32				  seen_frame	 = 0;
-		};
-
-		void acquire_runtime_mesh(resource_handle_t guid, const mesh_def_t& mesh_def);
-		void release_runtime_mesh(resource_handle_t guid);
-		void acquire_runtime_collision(resource_handle_t guid, const physics_collision_mesh_def_t& collision_def);
-		void release_runtime_collision(resource_handle_t guid);
-
-	private:
-		hash_map_t<entity_id_t, tracked_entity_t> _tracked_entities		  = {};
-		hash_map_t<resource_handle_t, u32>		  _runtime_mesh_refs	  = {};
-		hash_map_t<resource_handle_t, u32>		  _runtime_collision_refs = {};
-		u32										  _sync_frame			  = 0;
+		ecs_component_table_t	 _states  = {};
+		blockout_build_context_t _build	  = {};
+		ostream_t				 _payload = {};
 	};
 }
