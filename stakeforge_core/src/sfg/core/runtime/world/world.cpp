@@ -60,6 +60,7 @@ namespace sfg
 
 		_component_tables.reserve(64);
 		_entity_free_list.reserve(1024);
+		_entities_by_guid.reserve(1024);
 		_resource_tables.reserve(32);
 		_resource_fields.reserve(64);
 		_screen.init(config.render_resolution);
@@ -128,6 +129,7 @@ namespace sfg
 		_resource_load_pending = false;
 		_component_tables.resize(0);
 		_entity_free_list.resize(0);
+		_entities_by_guid.clear();
 		_engine_components			  = {};
 		_system_components			  = {};
 		_tick_count					  = 0;
@@ -351,6 +353,7 @@ namespace sfg
 			table.clear();
 
 		_entity_free_list.resize(0);
+		_entities_by_guid.clear();
 		_tick_count			= 0;
 		_elapsed_time		= 0.0f;
 		_real_elapsed_time	= 0.0f;
@@ -623,13 +626,10 @@ namespace sfg
 		}
 
 		if (guid == NULL_ENTITY_GUID)
-		{
 			guid = generate_guid();
-		}
-		else
-		{
-			SFG_ASSERT(find_by_guid(guid) == NULL_ENTITY_ID);
-		}
+
+		const bool inserted = _entities_by_guid.emplace(guid, id).second;
+		SFG_ASSERT(inserted);
 
 		_engine_components.alive_table->add(id);
 		_engine_components.hierarchy_table->add_or_get_as<component_hierarchy_t>(id);
@@ -680,11 +680,10 @@ namespace sfg
 		SFG_ASSERT(hierarchy.first_child == NULL_ENTITY_ID);
 
 		detach(id, false);
+		_entities_by_guid.erase(get_entity_guid(id));
 
 		for (ecs_component_table_t& t : _component_tables)
-		{
 			t.remove(id);
-		}
 
 		_entity_free_list.push_back(id);
 	}
@@ -768,20 +767,8 @@ namespace sfg
 		if (guid == NULL_ENTITY_GUID)
 			return NULL_ENTITY_ID;
 
-		const ecs_component_table_ref_t table_refs[] = {
-			_engine_components.alive_table->ref(),
-			_engine_components.guid_table->ref(),
-		};
-
-		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = std::size(table_refs)}))
-		{
-			const component_guid_t& g = row.get<component_guid_t>(1);
-
-			if (g.guid == guid)
-				return row.id;
-		}
-
-		return NULL_ENTITY_ID;
+		const auto it = _entities_by_guid.find(guid);
+		return it == _entities_by_guid.end() ? NULL_ENTITY_ID : it->second;
 	}
 
 	entity_id_t world_t::find_by_name(const char* name) const

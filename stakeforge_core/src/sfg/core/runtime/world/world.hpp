@@ -653,6 +653,7 @@ namespace sfg
 		stats_debug_state_t							   _stats_debug = {};
 		vector_t<ecs_component_table_t>				   _component_tables;
 		vector_t<entity_id_t>						   _entity_free_list;
+		hash_map_t<entity_guid_t, entity_id_t>		   _entities_by_guid;
 		hash_map_t<resource_handle_t, resource_type_e> _used_resources;
 		vector_t<resource_field_t>					   _resource_fields;
 		vector_t<resource_table_t>					   _resource_tables;
