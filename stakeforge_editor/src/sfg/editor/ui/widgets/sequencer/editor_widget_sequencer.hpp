@@ -348,7 +348,6 @@ namespace sfg
 		static void		   on_player_pressed(u16 value, void* user_data);
 		static const char* on_player_build_title(u64 value, void* user_data);
 		static void		   on_player_dropdown_open(editor_dropdown_t& dropdown, void* user_data);
-		static void		   on_new_sequence_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void		   on_add_selected_entity_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
 		static void		   on_jump_start_clicked(bool toggled, void* user_data);
 		static void		   on_prev_key_clicked(bool toggled, void* user_data);
@@ -432,7 +431,6 @@ namespace sfg
 		vector_t<editor_action_menu_row_desc_t> _menu_root_rows														 = {};
 		vector_t<editor_action_menu_row_desc_t> _menu_child_rows													 = {};
 		editor_dropdown_t						_player_dropdown													 = {};
-		editor_widget_button_t					_new_sequence_button												 = {};
 		editor_widget_button_t					_add_entity_button													 = {};
 		editor_icon_button_t					_jump_start_button													 = {};
 		editor_icon_button_t					_prev_key_button													 = {};
@@ -602,7 +600,7 @@ namespace sfg
 		f32										_inspector_batch_shift_value										 = 0.0f;
 		f32										_inspector_batch_anchor_time										 = 0.0f;
 		f32										_menu_click_time													 = 0.0f;
-		u32										_selected_player_index												 = 0;
+		u16										_selected_player_index												 = UINT16_MAX;
 		u32										_drag_edge_track													 = UINT32_MAX;
 		u32										_drag_edge_key														 = UINT32_MAX;
 		u32										_menu_track_index													 = UINT32_MAX;

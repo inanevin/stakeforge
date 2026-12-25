@@ -95,7 +95,6 @@ namespace sfg
 		void begin_edit();
 		/// <summary>Records the current edit as one undoable command and reapplies the preview.</summary>
 		bool		commit_edit(const char* debug_name);
-		void		create_new_sequence_and_player();
 		u16			ensure_slot_for_entity(entity_id_t entity, bool& out_modified_sequence);
 		void		bind_slot_to_entity(u16 slot_index, entity_id_t entity);
 		entity_id_t resolve_slot_entity(u16 slot_index) const;

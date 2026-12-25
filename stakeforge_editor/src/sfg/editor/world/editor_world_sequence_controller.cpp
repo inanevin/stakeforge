@@ -26,8 +26,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/commands/editor_command_component_edit.hpp"
 #include "editor/commands/editor_command_entity_util.hpp"
 #include "editor/commands/editor_commands_sequence.hpp"
-#include "editor/editor_project.hpp"
-#include "editor/editor_world_controller.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/world/editor_world_edit_context.hpp"
@@ -36,8 +34,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/istream.hpp>
 #include <sfg/core/data/ostream.hpp>
-#include <sfg/core/io/file_system.hpp>
-#include <sfg/core/io/log.hpp>
 #include <sfg/core/math/color.hpp>
 #include <sfg/core/math/mat4x3.hpp>
 #include <sfg/core/math/math.hpp>
@@ -245,60 +241,6 @@ namespace sfg
 		_sequence	 = std::move(loaded);
 		_cursor_time = math::clamp(_cursor_time, 0.0f, math::max(_sequence.duration, 0.1f));
 		return true;
-	}
-
-	void editor_world_sequence_controller_t::create_new_sequence_and_player()
-	{
-		world_t* world = get_world();
-
-		sequence_def_t default_def = {};
-		nlohmann::json json		   = nlohmann::json::object();
-
-		if (!reflection_registry_t::get().type_to_json(type_id_t<sequence_def_t>::value, &default_def, nullptr, json))
-			return;
-
-		json["schema"] = "sfg.schema.sequence";
-
-		editor_asset_create_desc_t desc = {};
-		desc.embedded_source			= json.dump();
-		desc.descriptor					= "sequence"_hs;
-
-		const string_t& assets_path	   = editor_project_t::get()._runtime.assets_path;
-		sid_t			new_asset_guid = NULL_SID;
-		char			name_buf[32]   = {};
-
-		for (u32 suffix = 0; suffix < 64; ++suffix)
-		{
-			if (suffix == 0)
-				std::snprintf(name_buf, sizeof(name_buf), "Sequence");
-			else
-				std::snprintf(name_buf, sizeof(name_buf), "Sequence_%u", suffix);
-
-			string_t candidate = assets_path;
-			candidate += name_buf;
-			candidate += ".sfg_asset";
-
-			if (file_system_t::exists(candidate.c_str()))
-				continue;
-
-			desc.name = name_buf;
-			editor_asset_manager_t::get().get_operations().create_asset(desc, &new_asset_guid);
-			break;
-		}
-
-		if (new_asset_guid == NULL_SID)
-		{
-			SFG_ERR("failed to create sequence asset from sequencer");
-			return;
-		}
-
-		const entity_id_t			 entity = world->create_entity("Sequence_Player");
-		component_sequence_player_t& player = world->get_component_table<component_sequence_player_t>().add_or_get_as<component_sequence_player_t>(entity);
-		player.sequence						= new_asset_guid;
-		world_util_t::sync_resources(*world);
-		editor_world_controller_t::get().mark_world_dirty(_edit_world);
-
-		select_player_by_entity(entity);
 	}
 
 	bool editor_world_sequence_controller_t::rebuild_preview()

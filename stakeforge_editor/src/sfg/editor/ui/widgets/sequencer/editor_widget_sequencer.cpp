@@ -23,14 +23,12 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/sequencer/editor_widget_sequencer.hpp"
 #include "editor/assets/editor_asset_descriptions.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
-#include "editor/editor_surface_controller.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_action_menu_controller.hpp"
 #include "editor/ui/editor_payload_controller.hpp"
 #include "editor/ui/editor_popup_controller.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
 #include "editor/ui/editor_tooltip_controller.hpp"
-#include "editor/ui/panels/editor_panel_entities.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
@@ -106,7 +104,7 @@ namespace sfg
 		tb_in.child_margins	   = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
 		paint.set_rect(_toolbar, {.fill_color_a = theme.color_frame_light, .fill_color_b = theme.color_frame_light});
 
-		// left group: sequence selector + new + add selected entity
+		// left group: sequence selector + add selected entity
 		const ui::widget_id_t left_group = ui.allocate_widget();
 		ui.set_widget_debug_name(left_group, "sequencer_toolbar_left");
 		tree.attach(_toolbar, left_group);
@@ -136,20 +134,6 @@ namespace sfg
 								  .fixed_width	   = 170.0f,
 								  .clip_title	   = true,
 							  });
-
-		_new_sequence_button.init(ui,
-								  left_group,
-								  {
-									  .text	  = "+ New",
-									  .width  = {.mode = editor_widget_width_e::fixed, .value = 56.0f},
-									  .height = theme.action_button_height,
-									  .style  = editor_widget_button_style_e::accent_subtle,
-								  });
-
-		tree.in(_new_sequence_button.get_root()).pos_mode_y	 = ui::pos_mode_e::relative_in_parent;
-		tree.in(_new_sequence_button.get_root()).pos_value.y = 0.5f;
-		tree.in(_new_sequence_button.get_root()).anchor_y	 = ui::anchor_e::center;
-		ui.get_input().set_listener(_new_sequence_button.get_root(), {.on_click = on_new_sequence_clicked, .user_data = this});
 
 		_add_entity_button.init(ui,
 								left_group,
@@ -587,7 +571,8 @@ namespace sfg
 		empty_in.pos_value	= {0.5f, 0.5f};
 		empty_in.anchor_x	= ui::anchor_e::center;
 		empty_in.anchor_y	= ui::anchor_e::center;
-		ui.set_widget_text(_empty_label, "Click '+ New' to create a Sequence or select an entity with Sequence Player.");
+		ui.set_widget_text(_empty_label, "Create a Sequence asset and assign it to a Sequence Player in this world.");
+
 		paint.set_text(_empty_label,
 					   ui.widget_text(_empty_label),
 					   ui.widget_text_len(_empty_label),
@@ -1658,7 +1643,6 @@ namespace sfg
 		_prev_key_button.uninit();
 		_jump_start_button.uninit();
 		_add_entity_button.uninit();
-		_new_sequence_button.uninit();
 		_player_dropdown.uninit();
 
 		if (_ui != nullptr && _root != NULL_WIDGET)
@@ -1748,6 +1732,7 @@ namespace sfg
 	{
 		_player_options.resize(0);
 		_player_dropdown_items.resize(0);
+		_selected_player_index = UINT16_MAX;
 
 		world_t* world = get_world();
 
@@ -1770,14 +1755,16 @@ namespace sfg
 				if (player.sequence == NULL_RESOURCE_HANDLE)
 					continue;
 
-				const char*			  entity_name = world->get_entity_name(row.id);
-				const editor_asset_t* asset		  = assets.find_asset(player.sequence);
-				string_t			  asset_name  = asset != nullptr && !asset->runtime.relative_path.empty() ? file_system_t::get_filename_from_path(asset->runtime.relative_path) : "Sequence";
+				const editor_asset_t* asset = assets.find_asset(player.sequence);
 
-				if (const size_t dot = asset_name.rfind('.'); dot != string_t::npos)
-					asset_name.resize(dot);
+				if (asset == nullptr || asset->descriptor != "sequence"_hs || asset->embedded_source.empty())
+					continue;
 
-				string_t label = asset_name;
+				if (row.id == _controller->get_active_player_entity() && player.sequence == _controller->get_active_sequence_guid())
+					_selected_player_index = static_cast<u16>(_player_options.size());
+
+				const char* entity_name = world->get_entity_name(row.id);
+				string_t	label		= file_system_t::get_filename_from_path(asset->runtime.relative_path);
 
 				if (entity_name != nullptr && entity_name[0] != '\0')
 				{
@@ -1811,22 +1798,6 @@ namespace sfg
 		}
 
 		_player_dropdown.set_items(_player_dropdown_items.data(), static_cast<u16>(_player_dropdown_items.size()));
-
-		u32 matched_index = UINT32_MAX;
-
-		for (u32 i = 0; i < static_cast<u32>(_player_options.size()); ++i)
-		{
-			if (_player_options[i].entity == _controller->get_active_player_entity() && _player_options[i].sequence_guid == _controller->get_active_sequence_guid())
-			{
-				matched_index = i;
-				break;
-			}
-		}
-
-		if (matched_index == UINT32_MAX && !_player_options.empty())
-			matched_index = 0;
-
-		_selected_player_index = matched_index == UINT32_MAX ? 0 : matched_index;
 		_player_dropdown.refresh_title();
 	}
 
@@ -4184,7 +4155,7 @@ namespace sfg
 	u16 editor_widget_sequencer_t::on_player_selected(void* user_data)
 	{
 		const editor_widget_sequencer_t& self = *static_cast<const editor_widget_sequencer_t*>(user_data);
-		return self._player_options.empty() ? UINT16_MAX : static_cast<u16>(self._selected_player_index);
+		return self._selected_player_index;
 	}
 
 	void editor_widget_sequencer_t::on_player_pressed(u16 value, void* user_data)
@@ -4208,17 +4179,6 @@ namespace sfg
 	void editor_widget_sequencer_t::on_player_dropdown_open(editor_dropdown_t& dropdown, void* user_data)
 	{
 		static_cast<editor_widget_sequencer_t*>(user_data)->refresh_players();
-	}
-
-	void editor_widget_sequencer_t::on_new_sequence_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
-	{
-		if (btn != ui::mouse_button_e::left)
-			return;
-
-		static_cast<editor_widget_sequencer_t*>(user_data)->_controller->create_new_sequence_and_player();
-
-		if (editor_panel_t* entities_panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_ENTITIES))
-			static_cast<editor_panel_entities_t*>(entities_panel)->refresh_entities();
 	}
 
 	void editor_widget_sequencer_t::on_add_selected_entity_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
