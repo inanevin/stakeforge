@@ -33,12 +33,11 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
-#define PLUGIN_FIELD_BASE		   0x80000000u
+#define PLUGIN_INDEX_BASE		   0x80000000u
 #define FLOAT_ROUND_PRECISION_JSON 1'000'000.0f
 
 	namespace
 	{
-
 		bool field_to_stream(const reflected_field_t& field, void* obj, void* user_data, ostream_t& out_stream)
 		{
 			u8* data = reinterpret_cast<u8*>(obj) + field.offset;
@@ -47,12 +46,6 @@ namespace sfg
 			{
 				SFG_ERR("can't write field to stream because value type is invalid!");
 				return false;
-			}
-
-			if (field.custom_serialization.to_stream_fn)
-			{
-				field.custom_serialization.to_stream_fn(data, user_data, out_stream);
-				return true;
 			}
 
 			if (field.value_type == reflected_value_type_e::object)
@@ -68,16 +61,17 @@ namespace sfg
 				const u32 item_size = static_cast<u32>(field.container_ops.get_element_size_fn(data));
 				out_stream << item_size;
 
+				const reflected_field_t element_field = {
+					.sub_type_id = field.container_ops.element_sub_type_id,
+					.size		 = field.container_ops.element_value_size,
+					.value_type	 = field.container_ops.element_value_type,
+				};
+
 				for (size_t i = 0; i < item_size; i++)
 				{
-					u8*						element_data = field.container_ops.get_element_ptr_fn(data, i);
-					const reflected_field_t temp_field	 = {
-						.sub_type_id = field.container_ops.element_sub_type_id,
-						.size		 = field.container_ops.element_value_size,
-						.value_type	 = field.container_ops.element_value_type,
-					};
+					u8* element_data = field.container_ops.get_element_ptr_fn(data, static_cast<u32>(i));
 
-					if (!field_to_stream(temp_field, element_data, user_data, out_stream))
+					if (!field_to_stream(element_field, element_data, user_data, out_stream))
 						return false;
 				}
 
@@ -107,12 +101,6 @@ namespace sfg
 				return false;
 			}
 
-			if (field.custom_serialization.from_stream_fn)
-			{
-				field.custom_serialization.from_stream_fn(data, user_data, in_stream);
-				return true;
-			}
-
 			if (field.value_type == reflected_value_type_e::object)
 			{
 				return reflection_registry_t::get().type_from_stream(field.sub_type_id, data, user_data, in_stream);
@@ -134,6 +122,12 @@ namespace sfg
 				if (!fixed_array)
 					field.container_ops.reset_fn(data);
 
+				const reflected_field_t element_field = {
+					.sub_type_id = field.container_ops.element_sub_type_id,
+					.size		 = field.container_ops.element_value_size,
+					.value_type	 = field.container_ops.element_value_type,
+				};
+
 				for (size_t i = 0; i < item_size; i++)
 				{
 					u8* element_data = fixed_array ? field.container_ops.get_element_ptr_fn(data, static_cast<u32>(i)) : field.container_ops.add_element_ptr_fn(data);
@@ -141,13 +135,7 @@ namespace sfg
 					if (element_data == nullptr)
 						return false;
 
-					const reflected_field_t temp_field = {
-						.sub_type_id = field.container_ops.element_sub_type_id,
-						.size		 = field.container_ops.element_value_size,
-						.value_type	 = field.container_ops.element_value_type,
-					};
-
-					if (!field_from_stream(temp_field, element_data, user_data, in_stream))
+					if (!field_from_stream(element_field, element_data, user_data, in_stream))
 						return false;
 				}
 
@@ -167,7 +155,7 @@ namespace sfg
 			return true;
 		}
 
-		bool field_to_json(const reflected_field_t& field, void* obj, void* user_data, nlohmann::json& out_json, bool dismiss_name = false)
+		bool field_to_json(const reflected_field_t& field, void* obj, void* user_data, nlohmann::json& out_json)
 		{
 			u8* data = reinterpret_cast<u8*>(obj) + field.offset;
 
@@ -175,19 +163,6 @@ namespace sfg
 			{
 				SFG_ERR("can't write field to stream because value type is invalid!");
 				return false;
-			}
-
-			if (field.custom_serialization.to_json_fn)
-			{
-				nlohmann::json child_json = nlohmann::json::object();
-				field.custom_serialization.to_json_fn(data, user_data, child_json);
-
-				if (dismiss_name)
-					out_json = child_json;
-				else
-					out_json[field.name] = child_json;
-
-				return true;
 			}
 
 			if (field.value_type == reflected_value_type_e::container)
@@ -197,180 +172,105 @@ namespace sfg
 
 				const size_t item_size = field.container_ops.get_element_size_fn(data);
 
-				nlohmann::json container_json = nlohmann::json::array();
+				out_json	   = nlohmann::json::array();
+				auto& elements = out_json.get_ref<nlohmann::json::array_t&>();
+				elements.resize(item_size);
+
+				const reflected_field_t element_field = {
+					.sub_type_id = field.container_ops.element_sub_type_id,
+					.size		 = field.container_ops.element_value_size,
+					.value_type	 = field.container_ops.element_value_type,
+				};
 
 				for (size_t i = 0; i < item_size; i++)
 				{
-					u8*						element_data = field.container_ops.get_element_ptr_fn(data, i);
-					const reflected_field_t temp_field	 = {
-						.sub_type_id = field.container_ops.element_sub_type_id,
-						.size		 = field.container_ops.element_value_size,
-						.value_type	 = field.container_ops.element_value_type,
-					};
+					u8* element_data = field.container_ops.get_element_ptr_fn(data, static_cast<u32>(i));
 
-					nlohmann::json elem_json = nlohmann::json::object();
-					if (!field_to_json(temp_field, element_data, user_data, elem_json, true))
+					if (!field_to_json(element_field, element_data, user_data, elements[i]))
 						return false;
-					container_json.push_back(elem_json);
 				}
 
-				out_json[field.name] = container_json;
-
-				return true;
-			}
-
-			if (field.value_type == reflected_value_type_e::object)
-			{
-				if (dismiss_name)
-					return reflection_registry_t::get().type_to_json(field.sub_type_id, data, user_data, out_json);
-				else
-				{
-					nlohmann::json child_json = nlohmann::json::object();
-					if (!reflection_registry_t::get().type_to_json(field.sub_type_id, data, user_data, child_json))
-						return false;
-					out_json[field.name] = child_json;
-				}
-
-				return true;
-			}
-
-			if (field.value_type == reflected_value_type_e::string)
-			{
-				string_t* str = reinterpret_cast<string_t*>(data);
-				if (dismiss_name)
-					out_json = *str;
-				else
-					out_json[field.name] = *str;
 				return true;
 			}
 
 			switch (field.value_type)
 			{
+			case reflected_value_type_e::object:
+				return reflection_registry_t::get().type_to_json(field.sub_type_id, data, user_data, out_json);
+			case reflected_value_type_e::string:
+				out_json = *reinterpret_cast<const string_t*>(data);
+				break;
 			case reflected_value_type_e::char_array:
-				if (dismiss_name)
-					out_json = reinterpret_cast<const char*>(data);
-				else
-					out_json[field.name] = reinterpret_cast<const char*>(data);
+				out_json = reinterpret_cast<const char*>(data);
 				break;
 			case reflected_value_type_e::boolean:
-				if (dismiss_name)
-					out_json = *reinterpret_cast<const bool*>(data);
-				else
-					out_json[field.name] = *reinterpret_cast<const bool*>(data);
+				out_json = *reinterpret_cast<const bool*>(data);
 				break;
 			case reflected_value_type_e::f32: {
-				float v = *reinterpret_cast<const float*>(data);
-				v		= math::round(v * FLOAT_ROUND_PRECISION_JSON) / FLOAT_ROUND_PRECISION_JSON;
-				if (dismiss_name)
-					out_json = v;
-				else
-					out_json[field.name] = v;
+				const float v = *reinterpret_cast<const float*>(data);
+				out_json	  = math::round(v * FLOAT_ROUND_PRECISION_JSON) / FLOAT_ROUND_PRECISION_JSON;
 				break;
 			}
 
 			case reflected_value_type_e::u64:
 			case reflected_value_type_e::bitmask:
-				if (dismiss_name)
+				switch (field.size)
 				{
-					switch (field.size)
-					{
-					case sizeof(u8):
-						out_json = *reinterpret_cast<const u8*>(data);
-						break;
-					case sizeof(u16):
-						out_json = *reinterpret_cast<const u16*>(data);
-						break;
-					case sizeof(u32):
-						out_json = *reinterpret_cast<const u32*>(data);
-						break;
-					case sizeof(u64):
-						out_json = *reinterpret_cast<const u64*>(data);
-						break;
-					default:
-						SFG_ASSERT(false);
-						break;
-					}
-				}
-				else
-				{
-					switch (field.size)
-					{
-					case sizeof(u8):
-						out_json[field.name] = *reinterpret_cast<const u8*>(data);
-						break;
-					case sizeof(u16):
-						out_json[field.name] = *reinterpret_cast<const u16*>(data);
-						break;
-					case sizeof(u32):
-						out_json[field.name] = *reinterpret_cast<const u32*>(data);
-						break;
-					case sizeof(u64):
-						out_json[field.name] = *reinterpret_cast<const u64*>(data);
-						break;
-					default:
-						SFG_ASSERT(false);
-						break;
-					}
+				case sizeof(u8):
+					out_json = *reinterpret_cast<const u8*>(data);
+					break;
+				case sizeof(u16):
+					out_json = *reinterpret_cast<const u16*>(data);
+					break;
+				case sizeof(u32):
+					out_json = *reinterpret_cast<const u32*>(data);
+					break;
+				case sizeof(u64):
+					out_json = *reinterpret_cast<const u64*>(data);
+					break;
+				default:
+					SFG_ASSERT(false);
+					break;
 				}
 				break;
 
 			case reflected_value_type_e::i64:
-				if (dismiss_name)
-					out_json = *reinterpret_cast<const i64*>(data);
-				else
-					out_json[field.name] = *reinterpret_cast<const i64*>(data);
+				out_json = *reinterpret_cast<const i64*>(data);
 				break;
 
 			case reflected_value_type_e::u32:
-				if (dismiss_name)
-					out_json = *reinterpret_cast<const u32*>(data);
-				else
-					out_json[field.name] = *reinterpret_cast<const u32*>(data);
+				out_json = *reinterpret_cast<const u32*>(data);
 				break;
 
 			case reflected_value_type_e::i32:
-				if (dismiss_name)
-					out_json = *reinterpret_cast<const i32*>(data);
-				else
-					out_json[field.name] = *reinterpret_cast<const i32*>(data);
+				out_json = *reinterpret_cast<const i32*>(data);
 				break;
 
 			case reflected_value_type_e::u16:
-				if (dismiss_name)
-					out_json = *reinterpret_cast<const u16*>(data);
-				else
-					out_json[field.name] = *reinterpret_cast<const u16*>(data);
+				out_json = *reinterpret_cast<const u16*>(data);
 				break;
 
 			case reflected_value_type_e::i16:
-				if (dismiss_name)
-					out_json = *reinterpret_cast<const i16*>(data);
-				else
-					out_json[field.name] = *reinterpret_cast<const i16*>(data);
+				out_json = *reinterpret_cast<const i16*>(data);
 				break;
 
 			case reflected_value_type_e::u8:
-				if (dismiss_name)
-					out_json = *reinterpret_cast<const u8*>(data);
-				else
-					out_json[field.name] = *reinterpret_cast<const u8*>(data);
+				out_json = *reinterpret_cast<const u8*>(data);
 				break;
 
 			case reflected_value_type_e::i8:
-				if (dismiss_name)
-					out_json = *reinterpret_cast<const i8*>(data);
-				else
-					out_json[field.name] = *reinterpret_cast<const i8*>(data);
+				out_json = *reinterpret_cast<const i8*>(data);
 				break;
 
 			default:
 				SFG_ERR("unsupported reflected value type");
 				return false;
 			}
+
 			return true;
 		}
 
-		bool field_from_json(const reflected_field_t& field, void* obj, void* user_data, const nlohmann::json& in_json, bool dismiss_name = false)
+		bool field_from_json(const reflected_field_t& field, void* obj, void* user_data, const nlohmann::json& in_json)
 		{
 			u8* data = reinterpret_cast<u8*>(obj) + field.offset;
 
@@ -380,19 +280,6 @@ namespace sfg
 				return false;
 			}
 
-			if (field.custom_serialization.from_json_fn)
-			{
-				if (dismiss_name)
-					field.custom_serialization.from_json_fn(data, user_data, in_json);
-				else
-				{
-					const nlohmann::json child_json = in_json.value<nlohmann::json>(field.name, {});
-					field.custom_serialization.from_json_fn(data, user_data, child_json);
-				}
-
-				return true;
-			}
-
 			if (field.value_type == reflected_value_type_e::container)
 			{
 				const bool fixed_array = field.container_ops.storage == reflected_container_storage_e::fixed_array;
@@ -400,18 +287,19 @@ namespace sfg
 				if (!fixed_array && (field.container_ops.reset_fn == nullptr || field.container_ops.add_element_ptr_fn == nullptr))
 					return false;
 
-				if (!in_json.contains(field.name))
-					return true;
-
-				const nlohmann::json container_json = in_json.value<nlohmann::json>(field.name, nlohmann::json::array());
-
-				if (!container_json.is_array())
+				if (!in_json.is_array())
 					return false;
 
-				const size_t sz = field.container_ops.storage == reflected_container_storage_e::dynamic ? container_json.size() : std::min(container_json.size(), static_cast<size_t>(field.container_ops.capacity));
+				const size_t sz = field.container_ops.storage == reflected_container_storage_e::dynamic ? in_json.size() : std::min(in_json.size(), static_cast<size_t>(field.container_ops.capacity));
 
 				if (!fixed_array)
 					field.container_ops.reset_fn(data);
+
+				const reflected_field_t element_field = {
+					.sub_type_id = field.container_ops.element_sub_type_id,
+					.size		 = field.container_ops.element_value_size,
+					.value_type	 = field.container_ops.element_value_type,
+				};
 
 				for (size_t i = 0; i < sz; i++)
 				{
@@ -420,66 +308,22 @@ namespace sfg
 					if (element_data == nullptr)
 						return false;
 
-					const reflected_field_t temp_field = {
-						.sub_type_id = field.container_ops.element_sub_type_id,
-						.size		 = field.container_ops.element_value_size,
-						.value_type	 = field.container_ops.element_value_type,
-					};
-
-					if (!field_from_json(temp_field, element_data, user_data, container_json[i], true))
+					if (!field_from_json(element_field, element_data, user_data, in_json[i]))
 						return false;
 				}
 
 				return true;
 			}
-
-			if (field.value_type == reflected_value_type_e::object)
-			{
-				if (dismiss_name)
-					return reflection_registry_t::get().type_from_json(field.sub_type_id, data, user_data, in_json);
-				else
-				{
-					if (!in_json.contains(field.name))
-						return true;
-
-					const nlohmann::json child_json = in_json.value<nlohmann::json>(field.name, {});
-
-					if (!reflection_registry_t::get().type_from_json(field.sub_type_id, data, user_data, child_json))
-						return false;
-				}
-
-				return true;
-			}
-
-			if (field.value_type == reflected_value_type_e::string)
-			{
-				string_t& str = *reinterpret_cast<string_t*>(data);
-
-				if (dismiss_name)
-					str = in_json;
-				else
-				{
-					if (!in_json.contains(field.name))
-						return true;
-
-					str = in_json.value<string_t>(field.name, "");
-				}
-
-				return true;
-			}
-
-			if (!dismiss_name && !in_json.contains(field.name))
-				return true;
 
 			switch (field.value_type)
 			{
+			case reflected_value_type_e::object:
+				return reflection_registry_t::get().type_from_json(field.sub_type_id, data, user_data, in_json);
+			case reflected_value_type_e::string:
+				in_json.get_to(*reinterpret_cast<string_t*>(data));
+				break;
 			case reflected_value_type_e::char_array: {
-				string_t val = "";
-
-				if (dismiss_name)
-					val = in_json;
-				else
-					val = in_json.value<string_t>(field.name, "");
+				const auto& val = in_json.get_ref<const nlohmann::json::string_t&>();
 
 				if (val.size() >= field.size)
 				{
@@ -492,21 +336,15 @@ namespace sfg
 				break;
 			}
 			case reflected_value_type_e::boolean:
-				if (dismiss_name)
-					*reinterpret_cast<bool*>(data) = in_json;
-				else
-					*reinterpret_cast<bool*>(data) = in_json.value<bool>(field.name, false);
+				*reinterpret_cast<bool*>(data) = in_json;
 				break;
 			case reflected_value_type_e::f32:
-				if (dismiss_name)
-					*reinterpret_cast<f32*>(data) = in_json;
-				else
-					*reinterpret_cast<f32*>(data) = in_json.value<f32>(field.name, 0.0f);
+				*reinterpret_cast<f32*>(data) = in_json;
 				break;
 
 			case reflected_value_type_e::u64:
 			case reflected_value_type_e::bitmask: {
-				const u64 value = dismiss_name ? in_json.get<u64>() : in_json.value<u64>(field.name, 0);
+				const u64 value = in_json.get<u64>();
 
 				switch (field.size)
 				{
@@ -530,52 +368,31 @@ namespace sfg
 			}
 
 			case reflected_value_type_e::i64:
-				if (dismiss_name)
-					*reinterpret_cast<i64*>(data) = in_json;
-				else
-					*reinterpret_cast<i64*>(data) = in_json.value<i64>(field.name, 0);
+				*reinterpret_cast<i64*>(data) = in_json;
 				break;
 
 			case reflected_value_type_e::u32:
-				if (dismiss_name)
-					*reinterpret_cast<u32*>(data) = in_json;
-				else
-					*reinterpret_cast<u32*>(data) = in_json.value<u32>(field.name, 0);
+				*reinterpret_cast<u32*>(data) = in_json;
 				break;
 
 			case reflected_value_type_e::i32:
-				if (dismiss_name)
-					*reinterpret_cast<i32*>(data) = in_json;
-				else
-					*reinterpret_cast<i32*>(data) = in_json.value<i32>(field.name, 0);
+				*reinterpret_cast<i32*>(data) = in_json;
 				break;
 
 			case reflected_value_type_e::u16:
-				if (dismiss_name)
-					*reinterpret_cast<u16*>(data) = in_json;
-				else
-					*reinterpret_cast<u16*>(data) = in_json.value<u16>(field.name, 0);
+				*reinterpret_cast<u16*>(data) = in_json;
 				break;
 
 			case reflected_value_type_e::i16:
-				if (dismiss_name)
-					*reinterpret_cast<i16*>(data) = in_json;
-				else
-					*reinterpret_cast<i16*>(data) = in_json.value<i16>(field.name, 0);
+				*reinterpret_cast<i16*>(data) = in_json;
 				break;
 
 			case reflected_value_type_e::u8:
-				if (dismiss_name)
-					*reinterpret_cast<u8*>(data) = in_json;
-				else
-					*reinterpret_cast<u8*>(data) = in_json.value<u8>(field.name, 0);
+				*reinterpret_cast<u8*>(data) = in_json;
 				break;
 
 			case reflected_value_type_e::i8:
-				if (dismiss_name)
-					*reinterpret_cast<i8*>(data) = in_json;
-				else
-					*reinterpret_cast<i8*>(data) = in_json.value<i8>(field.name, 0);
+				*reinterpret_cast<i8*>(data) = in_json;
 				break;
 
 			default:
@@ -600,6 +417,7 @@ namespace sfg
 	void reflection_registry_t::init()
 	{
 		_types.reserve(512);
+		_type_indices.reserve(_types.capacity());
 		_fields.reserve(1024);
 
 		_text_allocator.init(2 * 1024 * 1024);
@@ -610,6 +428,7 @@ namespace sfg
 
 	void reflection_registry_t::uninit()
 	{
+		_type_indices.clear();
 		_types.resize(0);
 		_fields.resize(0);
 
@@ -696,11 +515,11 @@ namespace sfg
 			{
 				const reflected_field_t& field = *get_field(static_cast<u32>(i));
 
-				if (!field_to_json(field, obj, user_data, type_json))
+				if (!field_to_json(field, obj, user_data, type_json[field.name]))
 					return false;
 			}
 
-			out_json = type_json;
+			out_json = std::move(type_json);
 			return true;
 		}
 		catch (const nlohmann::json::exception& error)
@@ -776,8 +595,12 @@ namespace sfg
 			for (size_t i = type->fields.start; i < type->fields.end; i++)
 			{
 				const reflected_field_t& field = *get_field(static_cast<u32>(i));
+				const auto				 value = in_json.find(field.name);
 
-				if (!field_from_json(field, obj, user_data, in_json))
+				if (value == in_json.end())
+					continue;
+
+				if (!field_from_json(field, obj, user_data, *value))
 					return false;
 			}
 
@@ -792,6 +615,9 @@ namespace sfg
 
 	void reflection_registry_t::remove_plugin_types()
 	{
+		for (const reflected_type_t& type : _game_plugin_types)
+			_type_indices.erase(type.type_id);
+
 		_game_plugin_types.resize(0);
 		_game_plugin_fields.resize(0);
 		_game_plugin_text_allocator.reset();
@@ -799,21 +625,20 @@ namespace sfg
 
 	const reflected_type_t* reflection_registry_t::find_type(sid_t type_id) const
 	{
-		const auto it = std::find_if(_types.begin(), _types.end(), [type_id](const reflected_type_t& type) { return type.type_id == type_id; });
+		const auto it = _type_indices.find(type_id);
 
-		if (it != _types.end())
-			return &*it;
+		if (it == _type_indices.end())
+			return nullptr;
 
-		const auto game_plugin_it = std::find_if(_game_plugin_types.begin(), _game_plugin_types.end(), [type_id](const reflected_type_t& type) { return type.type_id == type_id; });
-
-		return game_plugin_it == _game_plugin_types.end() ? nullptr : &*game_plugin_it;
+		const u32 index = it->second;
+		return index >= PLUGIN_INDEX_BASE ? &_game_plugin_types[index - PLUGIN_INDEX_BASE] : &_types[index];
 	}
 
 	const reflected_field_t* reflection_registry_t::get_field(u32 index) const
 	{
-		const bool						   plugin	   = index >= PLUGIN_FIELD_BASE;
+		const bool						   plugin	   = index >= PLUGIN_INDEX_BASE;
 		const vector_t<reflected_field_t>& fields	   = plugin ? _game_plugin_fields : _fields;
-		const u32						   field_index = plugin ? index - PLUGIN_FIELD_BASE : index;
+		const u32						   field_index = plugin ? index - PLUGIN_INDEX_BASE : index;
 
 		return field_index < fields.size() ? &fields[field_index] : nullptr;
 	}
@@ -837,7 +662,7 @@ namespace sfg
 		vector_t<reflected_type_t>&	 types			= plugin ? _game_plugin_types : _types;
 		vector_t<reflected_field_t>& fields			= plugin ? _game_plugin_fields : _fields;
 		text_allocator_t&			 text_allocator = plugin ? _game_plugin_text_allocator : _text_allocator;
-		const u32					 field_base		= plugin ? PLUGIN_FIELD_BASE : 0;
+		const u32					 index_base		= plugin ? PLUGIN_INDEX_BASE : 0;
 		reflected_type_t			 type			= {};
 
 		SFG_ASSERT(!plugin || (types.size() < PLUGIN_TYPE_CAPACITY && fields.size() + descriptor.fields.size() <= PLUGIN_FIELD_CAPACITY));
@@ -866,7 +691,7 @@ namespace sfg
 			SFG_ASSERT(descriptor.size == sizeof(u8) || descriptor.size == sizeof(u16) || descriptor.size == sizeof(u32));
 		}
 
-		type.fields.start	 = field_base + static_cast<u32>(fields.size());
+		type.fields.start	 = index_base + static_cast<u32>(fields.size());
 		type.default_init_fn = descriptor.default_init_fn;
 
 		if (descriptor.flags.is_set(reflected_type_flags_e::reflected_type_flag_component) || descriptor.flags.is_set(reflected_type_flags_e::reflected_type_flag_system_component) ||
@@ -908,17 +733,17 @@ namespace sfg
 			field.offset		 = field_desc.offset;
 			field.size			 = field_desc.size;
 
-			field.ui_definition		   = field_desc.ui_definition;
-			field.min_clamp			   = field_desc.min_clamp;
-			field.max_clamp			   = field_desc.max_clamp;
-			field.clamp_granularity	   = field_desc.clamp_granularity;
-			field.container_ops		   = field_desc.container_ops;
-			field.custom_serialization = field_desc.custom_serialization;
+			field.ui_definition		= field_desc.ui_definition;
+			field.min_clamp			= field_desc.min_clamp;
+			field.max_clamp			= field_desc.max_clamp;
+			field.clamp_granularity = field_desc.clamp_granularity;
+			field.container_ops		= field_desc.container_ops;
 
 			fields.push_back(field);
 		}
 
-		type.fields.end = field_base + static_cast<u32>(fields.size());
+		type.fields.end = index_base + static_cast<u32>(fields.size());
+		_type_indices.emplace(type.type_id, index_base + static_cast<u32>(types.size()));
 		types.push_back(type);
 	}
 }

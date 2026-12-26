@@ -27,6 +27,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/size_definitions.hpp"
 #include "core/common/type_id.hpp"
 #include "core/data/bitmask.hpp"
+#include "core/data/hash_map.hpp"
 #include "core/data/span.hpp"
 #include "core/data/vector.hpp"
 #include "core/memory/text_allocator.hpp"
@@ -138,22 +139,6 @@ namespace sfg
 		reflected_container_storage_e storage			  = reflected_container_storage_e::dynamic;
 	};
 
-	typedef void (*fn_field_custom_to_stream)(void* obj, void* user_data, ostream_t& out_stream);
-	typedef void (*fn_field_custom_to_json)(void* obj, void* user_data, nlohmann::json& out_json);
-	typedef void (*fn_field_custom_from_stream)(void* obj, void* user_data, istream_t& in_stream);
-	typedef void (*fn_field_custom_from_json)(void* obj, void* user_data, const nlohmann::json& in_json);
-
-	/// <summary>
-	/// Optional per-field binary and JSON serialization overrides invoked instead of generic reflection serialization.
-	/// </summary>
-	struct reflected_field_custom_serialization_t
-	{
-		fn_field_custom_to_stream	to_stream_fn   = nullptr;
-		fn_field_custom_to_json		to_json_fn	   = nullptr;
-		fn_field_custom_from_stream from_stream_fn = nullptr;
-		fn_field_custom_from_json	from_json_fn   = nullptr;
-	};
-
 	/// <summary>
 	/// Comparison mode used by <see cref="reflected_field_ui_definition_t"/> to conditionally show or hide an inspector field based on a sibling field's value.
 	/// </summary>
@@ -182,22 +167,21 @@ namespace sfg
 	/// </summary>
 	struct reflected_field_t
 	{
-		reflected_field_container_ops_t		   container_ops		= {};
-		reflected_field_custom_serialization_t custom_serialization = {};
-		reflected_field_ui_definition_t		   ui_definition		= {};
-		const char*							   name					= nullptr;
-		const char*							   display_name			= nullptr;
-		const char*							   tooltip				= nullptr;
-		sid_t								   field_identifier		= 0;
-		sid_t								   sub_type_id			= 0;
-		sid_t								   filter_type_id		= 0;
-		size_t								   offset				= 0;
-		size_t								   size					= 0;
-		bitmask32_t							   flags				= 0;
-		f32									   min_clamp			= 0.0f;
-		f32									   max_clamp			= 0.0f;
-		f32									   clamp_granularity	= 0.1f;
-		reflected_value_type_e				   value_type			= reflected_value_type_e::invalid;
+		reflected_field_container_ops_t container_ops	  = {};
+		reflected_field_ui_definition_t ui_definition	  = {};
+		const char*						name			  = nullptr;
+		const char*						display_name	  = nullptr;
+		const char*						tooltip			  = nullptr;
+		sid_t							field_identifier  = 0;
+		sid_t							sub_type_id		  = 0;
+		sid_t							filter_type_id	  = 0;
+		size_t							offset			  = 0;
+		size_t							size			  = 0;
+		bitmask32_t						flags			  = 0;
+		f32								min_clamp		  = 0.0f;
+		f32								max_clamp		  = 0.0f;
+		f32								clamp_granularity = 0.1f;
+		reflected_value_type_e			value_type		  = reflected_value_type_e::invalid;
 	};
 
 	/// <summary>
@@ -205,8 +189,7 @@ namespace sfg
 	/// </summary>
 	struct reflected_field_descriptor_t
 	{
-		reflected_field_container_ops_t		   container_ops		= {};
-		reflected_field_custom_serialization_t custom_serialization = {};
+		reflected_field_container_ops_t container_ops = {};
 		/// <summary>Inspector conditional visibility dependency settings.</summary>
 		reflected_field_ui_definition_t ui_definition = {};
 		const char*						name		  = "";
@@ -415,5 +398,6 @@ namespace sfg
 		vector_t<reflected_type_t>	_types;
 		vector_t<reflected_field_t> _fields;
 		text_allocator_t			_text_allocator = {};
+		hash_map_t<sid_t, u32>		_type_indices	= {};
 	};
 }

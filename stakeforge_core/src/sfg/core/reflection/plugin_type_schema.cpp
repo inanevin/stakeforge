@@ -292,9 +292,7 @@ namespace sfg
 			const reflected_field_descriptor_t& other = candidate_type.fields[index];
 
 			if (field.field_identifier != other.field_identifier || field.offset != other.offset || field.size != other.size || field.type != other.type || field.sub_type_id != other.sub_type_id ||
-				field.flags.is_set(reflected_field_flag_no_serialization) != other.flags.is_set(reflected_field_flag_no_serialization) || field.custom_serialization.to_stream_fn != other.custom_serialization.to_stream_fn ||
-				field.custom_serialization.from_stream_fn != other.custom_serialization.from_stream_fn || field.custom_serialization.to_json_fn != other.custom_serialization.to_json_fn ||
-				field.custom_serialization.from_json_fn != other.custom_serialization.from_json_fn)
+				field.flags.is_set(reflected_field_flag_no_serialization) != other.flags.is_set(reflected_field_flag_no_serialization))
 				return false;
 
 			if (field.type == reflected_value_type_e::container)

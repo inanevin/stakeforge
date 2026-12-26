@@ -24,9 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/common/sfg_exports.hpp"
 
-#include "core/common/type_id.hpp"
-
-#include "core/runtime/resources/common_resources.hpp"
+#include "core/runtime/resources/resource_type.hpp"
 #include "core/data/string.hpp"
 #include "core/data/vector.hpp"
 #include "core/vendor/nhlohmann/json.hpp"
@@ -56,13 +54,4 @@ namespace sfg
 		/// <returns><c>true</c> if the manifest was opened and parsed successfully.</returns>
 		bool load_from_file(const char* path);
 	};
-
-	SFG_DEFINE_TYPE_ID(resource_manifest_entry_t);
-
-	/// <summary>[Engine Internal] Static reflection registrar for <see cref="resource_manifest_entry_t"/>.</summary>
-	struct resource_manifest_entry_reflection_t
-	{
-		resource_manifest_entry_reflection_t();
-	};
-
 }
