@@ -23,7 +23,9 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_project_cooker.hpp"
 #include "editor/assets/editor_asset_dependencies.hpp"
 #include "editor/assets/editor_mesh_generator.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
+#include "editor/blockout/editor_blockout_resources.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_project.hpp"
@@ -47,6 +49,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/resource_manifest.hpp>
 #include <sfg/core/reflection/plugin_type_schema.hpp>
 #include <sfg/core/serialization/serialization.hpp>
+
+#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -455,10 +459,27 @@ namespace sfg
 
 		vector_t<editor_asset_dependency_t> dependencies = {};
 
+		const auto missing_blockout_resource = [&](const editor_asset_dependency_t& dependency) {
+			if (!dependency.generated)
+				return false;
+
+			const string_t path = project_cache_path + std::to_string(dependency.sid) + ".sfg_bin";
+			return !file_system_t::exists(path.c_str());
+		};
+
 		for (const world_meta_t& world : _package_meta->worlds)
 		{
-			const editor_asset_t&	  asset		 = *asset_manager.find_asset(world.sid);
-			const string_t&			  world_json = asset.embedded_source;
+			const editor_asset_t& asset	 = *asset_manager.find_asset(world.sid);
+			const nlohmann::json  source = editor_asset_io_t::read_source(asset);
+
+			if (source.is_discarded() || !source.is_object())
+			{
+				_cook_failure_reason = string_t("Failed to load world: ") + std::to_string(world.sid);
+				return false;
+			}
+
+			const string_t world_json = source.dump();
+
 			const resource_map_info_t resource_info{
 				.offset = resource_stream.get_size(),
 				.size	= world_json.size(),
@@ -479,10 +500,19 @@ namespace sfg
 
 			dependencies.resize(0);
 
-			if (!editor_asset_dependencies_t::fetch_dependencies(asset, dependencies, project_cache_path.c_str()))
+			if (!editor_asset_dependencies_t::fetch_dependencies(asset.descriptor, source, dependencies))
 			{
 				_cook_failure_reason = string_t("Failed to resolve world resources: ") + std::to_string(world.sid);
 				return false;
+			}
+
+			if (std::any_of(dependencies.begin(), dependencies.end(), missing_blockout_resource))
+			{
+				if (!editor_blockout_resources_t::ensure_cached(asset.descriptor, source, project_cache_path.c_str()))
+				{
+					_cook_failure_reason = string_t("Failed to prepare blockout resources for asset ") + std::to_string(world.sid);
+					return false;
+				}
 			}
 
 			for (const editor_asset_dependency_t& dependency : dependencies)
@@ -535,10 +565,21 @@ namespace sfg
 
 			dependencies.resize(0);
 
-			if (!editor_asset_dependencies_t::fetch_dependencies(*asset, dependencies, project_cache_path.c_str()))
+			if (!editor_asset_dependencies_t::fetch_dependencies(*asset, dependencies))
 			{
 				_cook_failure_reason = string_t("Failed to resolve resource dependencies: ") + std::to_string(resource.sid);
 				return false;
+			}
+
+			if (std::any_of(dependencies.begin(), dependencies.end(), missing_blockout_resource))
+			{
+				const nlohmann::json prefab = editor_asset_io_t::read_source(*asset);
+
+				if (!editor_blockout_resources_t::ensure_cached(asset->descriptor, prefab, project_cache_path.c_str()))
+				{
+					_cook_failure_reason = string_t("Failed to prepare blockout resources for asset ") + std::to_string(resource.sid);
+					return false;
+				}
 			}
 
 			for (const editor_asset_dependency_t& dependency : dependencies)

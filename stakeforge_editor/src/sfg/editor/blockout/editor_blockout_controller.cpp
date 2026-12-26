@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/assets/editor_asset_cooker.hpp"
 #include "editor/assets/editor_asset_importer.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/assets/editor_asset_operations.hpp"
 #include "editor/editor_directories.hpp"
@@ -457,8 +458,7 @@ namespace sfg
 		{
 			const component_mesh_renderer_t& renderer = mesh_table.get_as_const<component_mesh_renderer_t>(target);
 
-			for (resource_handle_t mat : renderer.materials)
-				mesh_meta["preview_materials"].push_back(mat);
+			mesh_meta["preview_materials"] = renderer.materials;
 		}
 
 		const string_t					mesh_source_rel	 = string_t("blockout/") + mesh_stem + ".sfg_mesh";
@@ -467,7 +467,17 @@ namespace sfg
 		editor_asset_import_callbacks_t empty_callbacks	 = {};
 		sid_t							baked_mesh_guid	 = NULL_SID;
 
-		if (!editor_asset_importer_t::write_asset_and_emit(assets_path, target_dir.c_str(), mesh_stem.c_str(), "mesh"_hs, mesh_source_guid, mesh_source_rel, folder_guid, {}, mesh_cook_j.dump(), mesh_meta.dump(), true, empty_callbacks, &baked_mesh_guid))
+		if (!editor_asset_importer_t::write_asset_and_emit(assets_path,
+														   target_dir.c_str(),
+														   mesh_stem.c_str(),
+														   "mesh"_hs,
+														   mesh_source_guid,
+														   mesh_source_rel,
+														   folder_guid,
+														   {.options = editor_asset_value_t::take_json(mesh_cook_j), .metadata = editor_asset_value_t::take_json(mesh_meta)},
+														   true,
+														   empty_callbacks,
+														   &baked_mesh_guid))
 			return false;
 
 		// optionally write raw .sfg_col and its .sfg_asset
@@ -491,7 +501,8 @@ namespace sfg
 			const string_t col_source_rel  = string_t("blockout/") + col_stem + ".sfg_col";
 			const sid_t	   col_source_guid = TO_SID(col_source_rel);
 
-			if (!editor_asset_importer_t::write_asset_and_emit(assets_path, target_dir.c_str(), col_stem.c_str(), "physics_collision_mesh"_hs, col_source_guid, col_source_rel, folder_guid, {}, col_j.dump(), {}, true, empty_callbacks, &baked_col_guid))
+			if (!editor_asset_importer_t::write_asset_and_emit(
+					assets_path, target_dir.c_str(), col_stem.c_str(), "physics_collision_mesh"_hs, col_source_guid, col_source_rel, folder_guid, {.options = editor_asset_value_t::take_json(col_j)}, true, empty_callbacks, &baked_col_guid))
 				return false;
 		}
 
@@ -517,14 +528,19 @@ namespace sfg
 				return false;
 
 			const string_t asset_name  = !asset->runtime.relative_path.empty() ? file_system_t::get_filename_from_path(asset->runtime.relative_path) : string_t("asset");
-			const u64	   fingerprint = editor_asset_cooker_t::compute_cook_fingerprint(*descriptor, source_full_path.c_str(), asset->embedded_source, asset->cook_options);
+			const u64	   fingerprint = editor_asset_cooker_t::compute_cook_fingerprint(*descriptor, source_full_path.c_str(), *asset);
 			const string_t cache_path  = project_cache + std::to_string(guid) + ".sfg_bin";
+
+			nlohmann::json doc = {};
+
+			if (!editor_asset_io_t::read(*asset, doc))
+				return false;
 
 			const editor_asset_cook_context_t ctx = {
 				.asset_name		  = asset_name.c_str(),
 				.source_full_path = source_full_path.c_str(),
-				.embedded_source  = &asset->embedded_source,
-				.cook_options	  = &asset->cook_options,
+				.embedded_source  = &doc["embedded_source"],
+				.cook_options	  = &doc["cook_options"],
 				.user_data		  = descriptor->cook_user_data,
 				.asset_guid		  = guid,
 			};

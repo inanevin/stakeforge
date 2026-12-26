@@ -36,6 +36,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	struct editor_project_settings_data_t;
+
 	struct editor_import_settings_t
 	{
 		texture_cook_config_t texture = {};
@@ -80,6 +82,7 @@ namespace sfg
 		}
 
 		bool save();
+		bool save_with_project(const editor_project_settings_data_t& project_settings, const editor_settings_configurable_t& editor_settings) const;
 		void record_recent_project(const char* path);
 		void remove_recent_project(const char* path);
 

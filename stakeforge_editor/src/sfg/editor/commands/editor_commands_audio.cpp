@@ -24,10 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_command_system.hpp"
 
-#include <sfg/core/common/type_id.hpp>
 #include <sfg/core/io/log.hpp>
-#include <sfg/core/reflection/reflection_registry.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -35,15 +32,7 @@ namespace sfg
 	{
 		bool apply_audio_config(const editor_command_audio_edit_payload_t& payload, const audio_cook_config_t& config)
 		{
-			nlohmann::json cook_options = nlohmann::json::object();
-
-			if (!reflection_registry_t::get().type_to_json(type_id_t<audio_cook_config_t>::value, const_cast<audio_cook_config_t*>(&config), nullptr, cook_options))
-			{
-				SFG_ERR("failed to serialize audio cook options for asset {0}", payload.audio_id);
-				return false;
-			}
-
-			return editor_asset_manager_t::get().get_operations().save_cook_options(payload.audio_id, cook_options.dump());
+			return editor_asset_manager_t::get().get_operations().save_asset({.guid = payload.audio_id, .options = &config});
 		}
 
 		bool audio_edit_undo(editor_command_system_t& system, editor_command_t& command)

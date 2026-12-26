@@ -33,10 +33,10 @@ namespace sfg
 {
 	struct editor_command_material_edit_payload_t
 	{
-		chunk_handle32_t material_ids	= {};
-		chunk_handle32_t previous_jsons = {};
-		chunk_handle32_t post_jsons		= {};
-		u32				 count			= 0;
+		chunk_handle32_t material_ids		= {};
+		chunk_handle32_t previous_materials = {};
+		chunk_handle32_t post_materials		= {};
+		u32				 count				= 0;
 	};
 
 	class SFG_EDITOR_API editor_command_material_edit_t final

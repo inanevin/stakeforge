@@ -26,19 +26,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include <sfg/core/common/size_definitions.hpp>
 #include <sfg/core/data/span.hpp>
-#include <sfg/core/memory/chunk_allocator.hpp>
 #include <sfg/core/runtime/resources/physical_material_def.hpp>
 
 namespace sfg
 {
-	struct editor_command_physical_material_edit_payload_t
-	{
-		chunk_handle32_t physical_material_ids = {};
-		chunk_handle32_t previous_jsons		   = {};
-		chunk_handle32_t post_jsons			   = {};
-		u32				 count				   = 0;
-	};
-
 	class SFG_EDITOR_API editor_command_physical_material_edit_t final
 	{
 	public:

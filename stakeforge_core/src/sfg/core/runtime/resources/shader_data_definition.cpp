@@ -206,43 +206,30 @@ namespace sfg
 
 	void to_json(nlohmann::json& j, const shader_data_definition_t& definition)
 	{
-		j["textures"]	= nlohmann::json::array();
-		j["samplers"]	= nlohmann::json::array();
-		j["parameters"] = nlohmann::json::array();
-		for (const shader_texture_definition_t& texture : definition.textures)
-			j["textures"].push_back(texture);
-		for (const shader_sampler_definition_t& sampler : definition.samplers)
-			j["samplers"].push_back(sampler);
-		for (const shader_param_definition_t& parameter : definition.parameters)
-			j["parameters"].push_back(parameter);
+		j["textures"]	= definition.textures;
+		j["samplers"]	= definition.samplers;
+		j["parameters"] = definition.parameters;
 	}
 
 	void from_json(const nlohmann::json& j, shader_data_definition_t& definition)
 	{
 		definition = {};
 
-		const nlohmann::json textures = j.value("textures", nlohmann::json::array());
-		for (const nlohmann::json& item : textures)
-		{
-			if (definition.textures.full())
-				break;
-			definition.textures.push_back(item.get<shader_texture_definition_t>());
-		}
+		const auto read_entries = [&](const char* key, auto& entries) {
+			if (!j.contains(key))
+				return;
 
-		const nlohmann::json samplers = j.value("samplers", nlohmann::json::array());
-		for (const nlohmann::json& item : samplers)
-		{
-			if (definition.samplers.full())
-				break;
-			definition.samplers.push_back(item.get<shader_sampler_definition_t>());
-		}
+			for (const nlohmann::json& item : j.at(key))
+			{
+				if (entries.full())
+					break;
 
-		const nlohmann::json parameters = j.value("parameters", nlohmann::json::array());
-		for (const nlohmann::json& item : parameters)
-		{
-			if (definition.parameters.full())
-				break;
-			definition.parameters.push_back(item.get<shader_param_definition_t>());
-		}
+				item.get_to(entries.emplace_back());
+			}
+		};
+
+		read_entries("textures", definition.textures);
+		read_entries("samplers", definition.samplers);
+		read_entries("parameters", definition.parameters);
 	}
 }

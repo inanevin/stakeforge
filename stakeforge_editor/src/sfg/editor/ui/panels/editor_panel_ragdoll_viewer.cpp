@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/assets/editor_asset_builtin_types.hpp"
 #include "editor/assets/editor_ragdoll_util.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_command_ragdoll.hpp"
 #include "editor/editor_command_system.hpp"
@@ -332,13 +333,8 @@ namespace sfg
 
 		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(ragdoll_guid);
 
-		if (asset != nullptr && asset->descriptor == "ragdoll"_hs && !asset->embedded_source.empty())
-		{
-			const nlohmann::json embedded_source = nlohmann::json::parse(asset->embedded_source, nullptr, false);
-
-			if (embedded_source.is_discarded() || !embedded_source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<ragdoll_def_t>::value, &_ragdoll, nullptr, embedded_source))
-				_ragdoll = {};
-		}
+		if (asset != nullptr && asset->runtime.has_source && !editor_asset_io_t::load_source(asset->guid, _ragdoll))
+			_ragdoll = {};
 
 		reload_skeleton();
 		rebuild_preview();
@@ -837,7 +833,7 @@ namespace sfg
 		if (_ragdoll.target_skeleton == NULL_RESOURCE_HANDLE)
 			return;
 
-		editor_asset_manager_t::get().load_skeleton_def(_ragdoll.target_skeleton, _skeleton);
+		editor_asset_io_t::load_skeleton_def(_ragdoll.target_skeleton, _skeleton);
 	}
 
 	void editor_panel_ragdoll_viewer_t::rebuild_preview()

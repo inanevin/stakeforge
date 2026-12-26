@@ -23,12 +23,12 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "editor/editor_exports.hpp"
+#include "editor/commands/editor_command_snapshot.hpp"
 #include "editor/world/editor_world_handle.hpp"
 #include <sfg/core/data/span.hpp>
 #include <sfg/core/runtime/world/ecs_defs.hpp>
 
 #include <sfg/core/common/size_definitions.hpp>
-#include <sfg/core/memory/chunk_allocator.hpp>
 
 namespace sfg
 {
@@ -44,11 +44,10 @@ namespace sfg
 
 	struct editor_command_sequence_edit_payload_t
 	{
-		sid_t			 sequence_id   = NULL_SID;
-		chunk_handle32_t bindings	   = {};
-		u32				 binding_count = 0;
-		chunk_handle32_t previous_json = {};
-		chunk_handle32_t post_json	   = {};
+		sid_t									  sequence_id	= NULL_SID;
+		chunk_handle32_t						  bindings		= {};
+		u32										  binding_count = 0;
+		editor_command_snapshot_t<sequence_def_t> definitions	= {};
 	};
 
 	class SFG_EDITOR_API editor_command_sequence_edit_t final

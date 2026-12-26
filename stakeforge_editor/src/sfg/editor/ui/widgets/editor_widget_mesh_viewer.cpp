@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_mesh_viewer.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/assets/thumbnail/editor_asset_thumbnail_manager.hpp"
 #include "editor/commands/editor_commands_asset_cook_options.hpp"
@@ -36,7 +37,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/math/aabb.hpp>
 #include <sfg/core/math/math.hpp>
-#include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/common_resources.hpp>
 #include <sfg/core/runtime/resources/mesh.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
@@ -45,7 +45,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/world.hpp>
 #include <sfg/core/runtime/world/world_init_config.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -190,22 +189,8 @@ namespace sfg
 
 			mesh_cook_config_t config = {};
 
-			if (!asset->cook_options.empty())
-			{
-				const nlohmann::json options = nlohmann::json::parse(asset->cook_options, nullptr, false);
-
-				if (options.is_discarded() || !options.is_object())
-				{
-					SFG_ERR("invalid mesh cook options JSON for asset {0}", asset_id);
-					continue;
-				}
-
-				if (!reflection_registry_t::get().type_from_json(type_id_t<mesh_cook_config_t>::value, &config, nullptr, options))
-				{
-					SFG_ERR("failed to deserialize mesh cook options for asset {0}", asset_id);
-					continue;
-				}
-			}
+			if (asset->runtime.has_options && !editor_asset_io_t::load_cook_options(asset->guid, config))
+				continue;
 
 			if (asset->runtime.is_engine_asset)
 				_block_edits = true;
@@ -341,20 +326,16 @@ namespace sfg
 		const editor_asset_t*						   asset	  = editor_asset_manager_t::get().find_asset(_preview_mesh_guid);
 		decltype(component_mesh_renderer_t::materials) materials  = {};
 
-		if (asset != nullptr && !asset->editor_metadata.empty())
+		editor_mesh_preview_t preview = {};
+
+		if (asset != nullptr && asset->runtime.has_metadata && editor_asset_io_t::load_editor_metadata(_preview_mesh_guid, preview))
 		{
-			const nlohmann::json metadata = nlohmann::json::parse(asset->editor_metadata, nullptr, false);
-
-			if (!metadata.is_discarded() && metadata.is_object() && metadata.contains("preview_materials") && metadata["preview_materials"].is_array())
+			for (const sid_t material : preview.materials)
 			{
-				for (const nlohmann::json& item : metadata["preview_materials"])
-				{
-					if (materials.full())
-						break;
+				if (materials.full())
+					break;
 
-					if (item.is_number_unsigned())
-						materials.push_back(item.get<resource_handle_t>());
-				}
+				materials.push_back(material);
 			}
 		}
 
@@ -368,7 +349,7 @@ namespace sfg
 
 		if (is_skinned)
 		{
-			_preview_skeleton									= editor_asset_manager_t::get().resolve_mesh_preview_skeleton(_preview_mesh_guid);
+			_preview_skeleton									= editor_asset_io_t::resolve_mesh_preview_skeleton(_preview_mesh_guid, &preview);
 			component_skinned_mesh_renderer_t& skinned_renderer = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value).add_or_get_as<component_skinned_mesh_renderer_t>(_display_entity);
 			skinned_renderer.mesh								= _preview_mesh_guid;
 			world.get_component_table<component_skeleton_t>().add_or_get_as<component_skeleton_t>(_display_entity).skeleton = _preview_skeleton;
@@ -489,28 +470,11 @@ namespace sfg
 		if (_preview_mesh_guid == NULL_SID || _block_edits)
 			return;
 
-		editor_asset_manager_t& manager = editor_asset_manager_t::get();
-		const editor_asset_t*	asset	= manager.find_asset(_preview_mesh_guid);
+		const editor_mesh_preview_skeleton_t edit{.skeleton = _preview_skeleton};
 
-		if (asset == nullptr)
+		if (!editor_asset_manager_t::get().get_operations().save_asset({.guid = _preview_mesh_guid, .metadata = &edit}))
 			return;
 
-		nlohmann::json metadata = nlohmann::json::object();
-
-		if (!asset->editor_metadata.empty())
-		{
-			const nlohmann::json parsed = nlohmann::json::parse(asset->editor_metadata, nullptr, false);
-
-			if (!parsed.is_discarded() && parsed.is_object())
-				metadata = parsed;
-		}
-
-		if (_preview_skeleton != NULL_SID)
-			metadata["preview_skeleton"] = _preview_skeleton;
-		else
-			metadata.erase("preview_skeleton");
-
-		manager.get_operations().save_editor_metadata(_preview_mesh_guid, metadata.dump());
 		create_display_entity();
 		refresh_preview_skeleton_reference();
 		editor_asset_thumbnail_manager_t::get().request_render(_preview_mesh_guid);
@@ -560,29 +524,7 @@ namespace sfg
 		if (!_edit_active)
 			return;
 
-		frame_vector_t<string_t> previous_jsons = {};
-		frame_vector_t<string_t> post_jsons		= {};
-		previous_jsons.reserve(_edit_ids.size());
-		post_jsons.reserve(_edit_ids.size());
-
-		for (size_t i = 0; i < _edit_ids.size(); ++i)
-		{
-			nlohmann::json prev_json = nlohmann::json::object();
-			nlohmann::json post_json = nlohmann::json::object();
-
-			if (!reflection_registry_t::get().type_to_json(type_id_t<mesh_cook_config_t>::value, &_edit_previous_configs[i], nullptr, prev_json) ||
-				!reflection_registry_t::get().type_to_json(type_id_t<mesh_cook_config_t>::value, &_configs[i], nullptr, post_json))
-			{
-				SFG_ERR("failed to serialize mesh cook options for asset {0}", _edit_ids[i]);
-				clear_edit();
-				return;
-			}
-
-			previous_jsons.push_back(prev_json.dump());
-			post_jsons.push_back(post_json.dump());
-		}
-
-		editor_command_asset_cook_options_edit_t::edit({.data = _edit_ids.data(), .size = _edit_ids.size()}, {.data = previous_jsons.data(), .size = previous_jsons.size()}, {.data = post_jsons.data(), .size = post_jsons.size()});
+		editor_command_asset_cook_options_edit_t::edit({.data = _edit_ids.data(), .size = _edit_ids.size()}, {.data = _edit_previous_configs.data(), .size = _edit_previous_configs.size()}, {.data = _configs.data(), .size = _configs.size()});
 		clear_edit();
 	}
 

@@ -56,6 +56,12 @@ namespace sfg
 		static bool write_to_file(const char* target_path, string_view_t file_input);
 
 		/// <summary>
+		/// Writes <paramref name="contents"/> to a unique sibling temporary file and atomically replaces <paramref name="path"/>.
+		/// </summary>
+		/// <returns>False if writing or replacing the file fails.</returns>
+		static bool write_to_file_atomic(const char* path, string_view_t contents);
+
+		/// <summary>
 		/// Stages all entries in <paramref name="files"/> to temporary files, backs up existing targets, and replaces them atomically; rolls back already-committed files if any step fails.
 		/// </summary>
 		/// <returns><c>true</c> if all files were committed; <c>false</c> if any stage or commit step failed.</returns>

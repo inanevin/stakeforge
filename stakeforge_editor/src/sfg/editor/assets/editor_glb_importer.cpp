@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_glb_importer.hpp"
 #include "editor/assets/editor_asset_builtin_types.hpp"
 #include "editor/assets/editor_asset_importer.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_validator.hpp"
 #include "editor/assets/editor_glb_import_util.hpp"
 #include "editor/editor_directories.hpp"
@@ -407,19 +408,7 @@ namespace sfg
 
 		template <typename T> bool serialize_reflected_to_json(const T& value, nlohmann::json& out)
 		{
-			reflection_registry_t&	registry = reflection_registry_t::get();
-			const reflected_type_t* type	 = registry.find_type(type_id_t<T>::value);
-
-			if (type == nullptr)
-				return false;
-
-			nlohmann::json wrapped = nlohmann::json::object();
-
-			if (!registry.type_to_json(type_id_t<T>::value, const_cast<T*>(&value), nullptr, wrapped))
-				return false;
-
-			out = std::move(wrapped);
-			return true;
+			return reflection_registry_t::get().type_to_json(type_id_t<T>::value, const_cast<T*>(&value), nullptr, out);
 		}
 
 		sid_t get_sampler_guid(const tg3_model& model, const tg3_material& material)
@@ -571,7 +560,7 @@ namespace sfg
 			texture_config.is_linear			 = is_linear;
 			texture_config.force_4_channels		 = true;
 
-			nlohmann::json cook_options = nlohmann::json::object();
+			nlohmann::json cook_options = {};
 
 			if (!serialize_reflected_to_json(texture_config, cook_options))
 			{
@@ -593,7 +582,8 @@ namespace sfg
 			const sid_t	   source_guid		  = TO_SID(source_rel);
 			const sid_t	   source_parent_guid = compute_parent_folder_guid(source_rel);
 
-			return editor_asset_importer_t::write_asset_and_emit(assets_path, target_directory, asset_name.c_str(), "texture"_hs, source_guid, source_rel, source_parent_guid, {}, cook_options.dump(), {}, true, callbacks, &out_guid);
+			return editor_asset_importer_t::write_asset_and_emit(
+				assets_path, target_directory, asset_name.c_str(), "texture"_hs, source_guid, source_rel, source_parent_guid, {.options = editor_asset_value_t::take_json(cook_options)}, true, callbacks, &out_guid);
 		}
 
 		bool import_orm_texture(const string_t&						   assets_path,
@@ -667,7 +657,7 @@ namespace sfg
 			texture_config.is_linear			 = true;
 			texture_config.force_4_channels		 = true;
 
-			nlohmann::json cook_options = nlohmann::json::object();
+			nlohmann::json cook_options = {};
 
 			if (!serialize_reflected_to_json(texture_config, cook_options))
 				return false;
@@ -684,7 +674,8 @@ namespace sfg
 			const sid_t	   source_guid		  = TO_SID(source_rel);
 			const sid_t	   source_parent_guid = compute_parent_folder_guid(source_rel);
 
-			return editor_asset_importer_t::write_asset_and_emit(assets_path, target_directory, asset_name.c_str(), "texture"_hs, source_guid, source_rel, source_parent_guid, {}, cook_options.dump(), {}, true, callbacks, &out_guid);
+			return editor_asset_importer_t::write_asset_and_emit(
+				assets_path, target_directory, asset_name.c_str(), "texture"_hs, source_guid, source_rel, source_parent_guid, {.options = editor_asset_value_t::take_json(cook_options)}, true, callbacks, &out_guid);
 		}
 
 		bool import_material(const string_t&						assets_path,
@@ -795,7 +786,7 @@ namespace sfg
 			embedded_source["schema"]	   = "sfg.schema.material";
 			sid_t guid					   = NULL_SID;
 
-			if (!editor_asset_importer_t::write_asset_and_emit(assets_path, target_directory, asset_name.c_str(), "material"_hs, NULL_SID, {}, NULL_SID, embedded_source.dump(), {}, {}, true, callbacks, &guid))
+			if (!editor_asset_importer_t::write_asset_and_emit(assets_path, target_directory, asset_name.c_str(), "material"_hs, NULL_SID, {}, NULL_SID, {.source = editor_asset_value_t::take_json(embedded_source)}, true, callbacks, &guid))
 				return false;
 
 			material_guid_map[material_index] = guid;
@@ -1351,16 +1342,13 @@ namespace sfg
 				return false;
 
 			const mesh_cook_config_t mesh_cook_config = {.optimize_mesh = optimize_mesh};
-			nlohmann::json			 cook_options	  = nlohmann::json::object();
+			nlohmann::json			 cook_options	  = {};
 
 			if (!serialize_reflected_to_json(mesh_cook_config, cook_options))
 				return false;
 
 			nlohmann::json editor_metadata		 = nlohmann::json::object();
-			editor_metadata["preview_materials"] = nlohmann::json::array();
-
-			for (resource_handle_t mat : mesh_def.preview_materials)
-				editor_metadata["preview_materials"].push_back(mat);
+			editor_metadata["preview_materials"] = mesh_def.preview_materials;
 
 			if (!mesh_def.skinned_primitives.empty())
 			{
@@ -1375,7 +1363,17 @@ namespace sfg
 			const sid_t	   source_parent_guid = compute_parent_folder_guid(source_rel);
 			sid_t		   guid				  = NULL_SID;
 
-			if (!editor_asset_importer_t::write_asset_and_emit(assets_path, target_directory, asset_name.c_str(), "mesh"_hs, source_guid, source_rel, source_parent_guid, {}, cook_options.dump(), editor_metadata.dump(), true, callbacks, &guid))
+			if (!editor_asset_importer_t::write_asset_and_emit(assets_path,
+															   target_directory,
+															   asset_name.c_str(),
+															   "mesh"_hs,
+															   source_guid,
+															   source_rel,
+															   source_parent_guid,
+															   {.options = editor_asset_value_t::take_json(cook_options), .metadata = editor_asset_value_t::take_json(editor_metadata)},
+															   true,
+															   callbacks,
+															   &guid))
 				return false;
 
 			if (mesh_guid_map != nullptr && mesh_count == 1)
@@ -1427,7 +1425,7 @@ namespace sfg
 				return false;
 
 			const physics_collision_mesh_cook_config_t collision_cook_config = {.optimize_mesh = optimize_mesh};
-			nlohmann::json							   cook_options			 = nlohmann::json::object();
+			nlohmann::json							   cook_options			 = {};
 
 			if (!serialize_reflected_to_json(collision_cook_config, cook_options))
 				return false;
@@ -1437,7 +1435,8 @@ namespace sfg
 			const sid_t	   source_parent_guid = compute_parent_folder_guid(source_rel);
 			sid_t		   guid				  = NULL_SID;
 
-			if (!editor_asset_importer_t::write_asset_and_emit(assets_path, target_directory, asset_name.c_str(), "physics_collision_mesh"_hs, source_guid, source_rel, source_parent_guid, {}, cook_options.dump(), {}, true, callbacks, &guid))
+			if (!editor_asset_importer_t::write_asset_and_emit(
+					assets_path, target_directory, asset_name.c_str(), "physics_collision_mesh"_hs, source_guid, source_rel, source_parent_guid, {.options = editor_asset_value_t::take_json(cook_options)}, true, callbacks, &guid))
 				return false;
 
 			if (collision_guid_map != nullptr && mesh_count == 1)
@@ -1629,7 +1628,17 @@ namespace sfg
 
 			sid_t guid = NULL_SID;
 
-			if (!editor_asset_importer_t::write_asset_and_emit(assets_path, target_directory, asset_name.c_str(), "skeleton"_hs, NULL_SID, {}, NULL_SID, embedded_source.dump(), {}, editor_metadata.dump(), true, callbacks, &guid, preset_guid))
+			if (!editor_asset_importer_t::write_asset_and_emit(assets_path,
+															   target_directory,
+															   asset_name.c_str(),
+															   "skeleton"_hs,
+															   NULL_SID,
+															   {},
+															   NULL_SID,
+															   {.guid = preset_guid, .source = editor_asset_value_t::take_json(embedded_source), .metadata = editor_asset_value_t::take_json(editor_metadata)},
+															   true,
+															   callbacks,
+															   &guid))
 				return false;
 
 			skeleton_guid_map[skin_index] = guid;
@@ -1686,7 +1695,7 @@ namespace sfg
 				return false;
 
 			const animation_cook_config_t anim_cook_config = {};
-			nlohmann::json				  cook_options	   = nlohmann::json::object();
+			nlohmann::json				  cook_options	   = {};
 
 			if (!serialize_reflected_to_json(anim_cook_config, cook_options))
 				return false;
@@ -1701,7 +1710,16 @@ namespace sfg
 			const sid_t	   source_guid		  = TO_SID(source_rel);
 			const sid_t	   source_parent_guid = compute_parent_folder_guid(source_rel);
 
-			return editor_asset_importer_t::write_asset_and_emit(assets_path, target_directory, asset_name.c_str(), "animation"_hs, source_guid, source_rel, source_parent_guid, embedded.dump(), cook_options.dump(), editor_metadata.dump(), true, callbacks);
+			return editor_asset_importer_t::write_asset_and_emit(assets_path,
+																 target_directory,
+																 asset_name.c_str(),
+																 "animation"_hs,
+																 source_guid,
+																 source_rel,
+																 source_parent_guid,
+																 {.source = editor_asset_value_t::take_json(embedded), .options = editor_asset_value_t::take_json(cook_options), .metadata = editor_asset_value_t::take_json(editor_metadata)},
+																 true,
+																 callbacks);
 		}
 
 		bool import_prefab(const string_t&						  assets_path,
@@ -1834,28 +1852,18 @@ namespace sfg
 			bool prefab_valid = true;
 
 			const auto add_mesh_renderer = [&](entity_guid_t entity_guid, sid_t mesh_guid, const vector_t<resource_handle_t>& materials) {
-				nlohmann::json material_json = nlohmann::json::array();
-
-				for (resource_handle_t mat : materials)
-					material_json.push_back(mat);
-
 				prefab_json["components"].push_back({
 					{"type", type_id_t<component_mesh_renderer_t>::value},
 					{"entity", entity_guid},
-					{"data", {{"mesh", mesh_guid}, {"materials", material_json}}},
+					{"data", {{"mesh", mesh_guid}, {"materials", materials}}},
 				});
 			};
 
 			const auto add_skinned_mesh_renderer = [&](entity_guid_t entity_guid, sid_t mesh_guid, const vector_t<resource_handle_t>& materials) {
-				nlohmann::json material_json = nlohmann::json::array();
-
-				for (resource_handle_t mat : materials)
-					material_json.push_back(mat);
-
 				prefab_json["components"].push_back({
 					{"type", type_id_t<component_skinned_mesh_renderer_t>::value},
 					{"entity", entity_guid},
-					{"data", {{"mesh", mesh_guid}, {"materials", material_json}}},
+					{"data", {{"mesh", mesh_guid}, {"materials", materials}}},
 				});
 			};
 
@@ -1899,7 +1907,7 @@ namespace sfg
 					light.outer_cone_degrees = math::radians_to_degrees(static_cast<f32>(source.spot.outer_cone_angle));
 				}
 
-				nlohmann::json light_json = nlohmann::json::object();
+				nlohmann::json light_json = {};
 
 				if (!serialize_reflected_to_json(light, light_json))
 				{
@@ -1911,6 +1919,7 @@ namespace sfg
 
 				if (light_name.empty())
 					light_name = get_tg3_asset_name(node.name);
+
 				if (light_name.empty())
 					light_name = "light_" + std::to_string(light_index);
 
@@ -2175,7 +2184,7 @@ namespace sfg
 			if (!prefab_valid)
 				return false;
 
-			return editor_asset_importer_t::write_asset_and_emit(assets_path, target_directory, asset_name.c_str(), "prefab"_hs, NULL_SID, {}, NULL_SID, prefab_json.dump(), {}, {}, true, callbacks);
+			return editor_asset_importer_t::write_asset_and_emit(assets_path, target_directory, asset_name.c_str(), "prefab"_hs, NULL_SID, {}, NULL_SID, {.source = editor_asset_value_t::take_json(prefab_json)}, true, callbacks);
 		}
 	}
 

@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/animation_library/editor_widget_animation_library_states.hpp"
 
 #include "editor/assets/editor_asset_builtin_types.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_command_animation_library.hpp"
 #include "editor/editor_command_system.hpp"
@@ -397,9 +398,8 @@ namespace sfg
 		}
 
 		animation_library_def_t definition = {};
-		const nlohmann::json	source	   = asset->embedded_source.empty() ? nlohmann::json::object() : nlohmann::json::parse(asset->embedded_source, nullptr, false);
 
-		if (source.is_discarded() || !source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<animation_library_def_t>::value, &definition, nullptr, source))
+		if (!editor_asset_io_t::load_source(asset->guid, definition))
 		{
 			SFG_ERR("failed to deserialize animation library asset: {0}", library_guid);
 			return;
@@ -514,7 +514,7 @@ namespace sfg
 		world_t&		world		 = editor_world.get_world();
 		skeleton_def_t	skeleton	 = {};
 
-		const bool loaded = _has_skeleton && editor_asset_manager_t::get().load_skeleton_def(_library.skeleton, skeleton);
+		const bool loaded = _has_skeleton && editor_asset_io_t::load_skeleton_def(_library.skeleton, skeleton);
 
 		if (!loaded)
 		{
@@ -652,7 +652,7 @@ namespace sfg
 		{
 			skeleton_def_t skeleton = {};
 
-			if (editor_asset_manager_t::get().load_skeleton_def(_library.skeleton, skeleton))
+			if (editor_asset_io_t::load_skeleton_def(_library.skeleton, skeleton))
 			{
 				_has_skeleton = true;
 				_mask_names.reserve(skeleton.masks.size());

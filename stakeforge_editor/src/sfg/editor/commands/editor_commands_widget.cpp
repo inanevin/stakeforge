@@ -26,71 +26,30 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_command_system.hpp"
 #include "editor/ui/panels/widget_editor/editor_panel_widget_editor.hpp"
 #include <sfg/core/io/log.hpp>
-#include <sfg/core/memory/memory.hpp>
 #include <sfg/core/runtime/resources/widget_def.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
 	namespace
 	{
-		chunk_handle32_t copy_widget_json(editor_command_system_t& system, const widget_def_t& def)
+		template <bool undo> bool apply_widget(editor_command_system_t& system, editor_command_t& command)
 		{
-			const nlohmann::json   json	  = def;
-			const string_t		   text	  = json.dump();
-			const chunk_handle32_t handle = system.get_aux_data().allocate_bytes(text.size(), alignof(char));
-			SFG_MEMCPY(system.get_aux_data().get<char>(handle), text.data(), text.size());
-			return handle;
-		}
+			const editor_command_widget_edit_payload_t& payload = system.get_payload_as<editor_command_widget_edit_payload_t>(command);
+			const widget_def_t*							def		= payload.definitions.get(system.get_aux_data(), undo);
 
-		bool apply_widget_json(editor_command_system_t& system, const editor_command_widget_edit_payload_t& payload, chunk_handle32_t json_handle, sid_t selected_node_guid, bool notify_panel)
-		{
-			const char*	   text			   = system.get_aux_data().get<char>(json_handle);
-			const string_t embedded_source = string_t(text, json_handle.size);
-
-			if (!editor_asset_manager_t::get().get_operations().save_embedded_source(payload.widget_id, embedded_source))
+			if (!editor_asset_manager_t::get().get_operations().save_asset({.guid = payload.widget_id, .source = def}))
 				return false;
 
-			if (notify_panel && payload.panel != nullptr)
-			{
-				const nlohmann::json parsed = nlohmann::json::parse(embedded_source, nullptr, false);
-
-				if (!parsed.is_discarded() && parsed.is_object())
-				{
-					widget_def_t def = {};
-
-					try
-					{
-						parsed.get_to(def);
-						payload.panel->apply_external_edit(def, selected_node_guid);
-					}
-					catch (const nlohmann::json::exception& error)
-					{
-						SFG_ERR("failed to deserialize widget undo/redo state: {0}", error.what());
-					}
-				}
-			}
+			if (payload.panel != nullptr)
+				payload.panel->apply_external_edit(*def, undo ? payload.previous_selected : payload.post_selected);
 
 			return true;
-		}
-
-		bool widget_edit_undo(editor_command_system_t& system, editor_command_t& command)
-		{
-			const editor_command_widget_edit_payload_t& payload = system.get_payload_as<editor_command_widget_edit_payload_t>(command);
-			return apply_widget_json(system, payload, payload.previous_json, payload.previous_selected, true);
-		}
-
-		bool widget_edit_redo(editor_command_system_t& system, editor_command_t& command)
-		{
-			const editor_command_widget_edit_payload_t& payload = system.get_payload_as<editor_command_widget_edit_payload_t>(command);
-			return apply_widget_json(system, payload, payload.post_json, payload.post_selected, true);
 		}
 
 		bool widget_edit_cleanup(editor_command_system_t& system, editor_command_t& command)
 		{
 			editor_command_widget_edit_payload_t& payload = system.get_payload_as<editor_command_widget_edit_payload_t>(command);
-			system.get_aux_data().free(payload.previous_json);
-			system.get_aux_data().free(payload.post_json);
+			payload.definitions.destroy(system.get_aux_data());
 			payload = {};
 			return true;
 		}
@@ -104,6 +63,9 @@ namespace sfg
 		if (previous == post)
 			return true;
 
+		if (!editor_asset_manager_t::get().get_operations().save_asset({.guid = widget_id, .source = &post}))
+			return false;
+
 		editor_command_system_t& system = editor_command_system_t::get();
 
 		const editor_command_widget_edit_payload_t payload{
@@ -111,13 +73,12 @@ namespace sfg
 			.widget_id		   = widget_id,
 			.previous_selected = previous_selected,
 			.post_selected	   = post_selected,
-			.previous_json	   = copy_widget_json(system, previous),
-			.post_json		   = copy_widget_json(system, post),
+			.definitions	   = editor_command_snapshot_t<widget_def_t>::capture(system.get_aux_data(), previous, post),
 		};
 
 		const editor_command_issue_desc_t desc{
-			.undo		= widget_edit_undo,
-			.redo		= widget_edit_redo,
+			.undo		= apply_widget<true>,
+			.redo		= apply_widget<false>,
 			.cleanup	= widget_edit_cleanup,
 			.user_data	= panel,
 			.debug_name = "Widget Edit",
@@ -125,13 +86,6 @@ namespace sfg
 			.run_redo	= false,
 			.notify		= false,
 		};
-
-		if (!apply_widget_json(system, payload, payload.post_json, post_selected, false))
-		{
-			system.get_aux_data().free(payload.previous_json);
-			system.get_aux_data().free(payload.post_json);
-			return false;
-		}
 
 		const editor_command_handle_t handle = system.issue_command(desc, payload);
 

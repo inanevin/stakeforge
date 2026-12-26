@@ -24,19 +24,11 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 
 #include <sfg/core/data/span.hpp>
-#include <sfg/core/memory/chunk_allocator.hpp>
+#include <sfg/core/common/size_definitions.hpp>
 
 namespace sfg
 {
 	struct curve_def_t;
-
-	struct editor_command_curve_edit_payload_t
-	{
-		chunk_handle32_t curve_ids		= {};
-		chunk_handle32_t previous_jsons = {};
-		chunk_handle32_t post_jsons		= {};
-		u32				 count			= 0;
-	};
 
 	class SFG_EDITOR_API editor_command_curve_edit_t final
 	{

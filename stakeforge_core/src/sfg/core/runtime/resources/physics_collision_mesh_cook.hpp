@@ -39,6 +39,9 @@ namespace sfg
 	struct SFG_API physics_collision_mesh_cook_config_t
 	{
 		bool optimize_mesh = true;
+
+		/// <summary>Compares all authored settings.</summary>
+		bool operator==(const physics_collision_mesh_cook_config_t&) const = default;
 	};
 
 	SFG_DEFINE_TYPE_ID(physics_collision_mesh_cook_config_t);

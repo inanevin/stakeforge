@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/world/editor_world_sequence_controller.hpp"
 #include "editor/assets/editor_asset_descriptions.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_command_component_edit.hpp"
 #include "editor/commands/editor_command_entity_util.hpp"
@@ -210,17 +211,12 @@ namespace sfg
 	{
 		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(sequence_guid);
 
-		if (asset == nullptr || asset->descriptor != "sequence"_hs || asset->embedded_source.empty())
-			return false;
-
-		const nlohmann::json parsed = nlohmann::json::parse(asset->embedded_source, nullptr, false);
-
-		if (parsed.is_discarded() || !parsed.is_object())
+		if (asset == nullptr || asset->descriptor != "sequence"_hs || !asset->runtime.has_source)
 			return false;
 
 		sequence_def_t loaded = {};
 
-		if (!reflection_registry_t::get().type_from_json(type_id_t<sequence_def_t>::value, &loaded, nullptr, parsed))
+		if (!editor_asset_io_t::load_source(sequence_guid, loaded))
 			return false;
 
 		for (sequence_track_def_t& track : loaded.tracks)

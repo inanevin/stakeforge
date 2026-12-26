@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_material_editor.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_material.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
@@ -33,14 +34,11 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/ui/widgets/editor_widgets_vec_fields.hpp"
 #include <sfg/core/common/hashing.hpp>
-#include <sfg/core/common/type_id.hpp>
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/io/assert.hpp>
-#include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/shader_cook.hpp>
 #include <sfg/core/runtime/resources/shader_types.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -94,24 +92,16 @@ namespace sfg
 		_materials.reserve(materials.size);
 		_material_ids.reserve(materials.size);
 
-		const editor_asset_manager_t& assets = editor_asset_manager_t::get();
 		for (size_t i = 0; i < materials.size; ++i)
 		{
-			const sid_t			  material_id = materials.data[i];
-			const editor_asset_t* asset		  = assets.find_asset(material_id);
-			if (asset == nullptr || asset->descriptor != "material"_hs || asset->embedded_source.empty())
+			const sid_t	   material_id = materials.data[i];
+			material_def_t material	   = {};
+
+			if (!editor_asset_io_t::load_source(material_id, material))
 				continue;
-
-			material_def_t		 material		 = {};
-			const nlohmann::json embedded_source = nlohmann::json::parse(asset->embedded_source, nullptr, false);
-
-			if (embedded_source.is_discarded() || !embedded_source.is_object())
-				continue;
-
-			embedded_source.get_to(material);
 
 			_material_ids.push_back(material_id);
-			_materials.push_back(material);
+			_materials.push_back(std::move(material));
 		}
 
 		refresh_display();
@@ -186,21 +176,11 @@ namespace sfg
 			_checkboxes.push_back(control);
 		};
 
-		const editor_asset_t* shader_asset = _materials.empty() ? nullptr : editor_asset_manager_t::get().find_asset(_materials.front().shader);
-		shader_type_e		  shader_type  = shader_type_e::invalid;
+		shader_type_e		 shader_type   = shader_type_e::invalid;
+		shader_cook_config_t shader_config = {};
 
-		if (shader_asset != nullptr && shader_asset->descriptor == "shader"_hs && !shader_asset->cook_options.empty())
-		{
-			const nlohmann::json shader_options = nlohmann::json::parse(shader_asset->cook_options, nullptr, false);
-
-			if (!shader_options.is_discarded() && shader_options.is_object())
-			{
-				shader_cook_config_t shader_config = {};
-
-				if (reflection_registry_t::get().type_from_json(type_id_t<shader_cook_config_t>::value, &shader_config, nullptr, shader_options))
-					shader_type = shader_config.type;
-			}
-		}
+		if (!_materials.empty() && editor_asset_io_t::load_cook_options(_materials.front().shader, shader_config))
+			shader_type = shader_config.type;
 
 		if (shader_type == shader_type_e::decal_shader)
 			return;

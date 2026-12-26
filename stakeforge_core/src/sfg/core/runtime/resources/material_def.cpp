@@ -227,6 +227,7 @@ namespace sfg
 		j["name"] = value.name;
 		j["type"] = shader_param_type_to_string(value.type);
 		j["hint"] = shader_param_hint_to_string(value.hint);
+
 		if (value.type == shader_param_type_e::u32)
 		{
 			j["value"]	   = {value.value_u32[0], value.value_u32[1], value.value_u32[2], value.value_u32[3]};
@@ -250,11 +251,16 @@ namespace sfg
 		value.hint		= shader_param_hint_from_string(j.value<string_t>("hint", "none"));
 
 		const auto read_array = [&](const char* key, f32* dst_f32, u32* dst_u32) {
-			const nlohmann::json values = j.value(key, nlohmann::json::array());
+			if (!j.contains(key))
+				return;
+
+			const nlohmann::json& values = j.at(key);
+
 			if (!values.is_array())
 				return;
 
 			const size_t count = values.size() < 4 ? values.size() : 4;
+
 			for (size_t i = 0; i < count; ++i)
 			{
 				if (value.type == shader_param_type_e::u32)
@@ -277,18 +283,9 @@ namespace sfg
 		j["write_reflections"] = value.write_reflections;
 		j["double_sided"]	   = value.double_sided;
 		j["use_alpha_cutoff"]  = value.use_alpha_cutoff;
-		j["textures"]		   = nlohmann::json::array();
-		j["samplers"]		   = nlohmann::json::array();
-		j["parameters"]		   = nlohmann::json::array();
-
-		for (const material_texture_value_t& texture : value.textures)
-			j["textures"].push_back(texture);
-
-		for (const material_sampler_value_t& sampler : value.samplers)
-			j["samplers"].push_back(sampler);
-
-		for (const material_param_value_t& parameter : value.parameters)
-			j["parameters"].push_back(parameter);
+		j["textures"]		   = value.textures;
+		j["samplers"]		   = value.samplers;
+		j["parameters"]		   = value.parameters;
 	}
 
 	void from_json(const nlohmann::json& j, material_def_t& value)
@@ -301,32 +298,22 @@ namespace sfg
 		value.double_sided		= j.value<bool>("double_sided", false);
 		value.use_alpha_cutoff	= j.value<bool>("use_alpha_cutoff", false);
 
-		const nlohmann::json textures = j.value("textures", nlohmann::json::array());
+		const auto read_entries = [&](const char* key, auto& entries) {
+			if (!j.contains(key))
+				return;
 
-		for (const nlohmann::json& item : textures)
-		{
-			if (value.textures.full())
-				break;
-			value.textures.push_back(item.get<material_texture_value_t>());
-		}
+			for (const nlohmann::json& item : j.at(key))
+			{
+				if (entries.full())
+					break;
 
-		const nlohmann::json samplers = j.value("samplers", nlohmann::json::array());
+				item.get_to(entries.emplace_back());
+			}
+		};
 
-		for (const nlohmann::json& item : samplers)
-		{
-			if (value.samplers.full())
-				break;
-			value.samplers.push_back(item.get<material_sampler_value_t>());
-		}
-
-		const nlohmann::json parameters = j.value("parameters", nlohmann::json::array());
-
-		for (const nlohmann::json& item : parameters)
-		{
-			if (value.parameters.full())
-				break;
-			value.parameters.push_back(item.get<material_param_value_t>());
-		}
+		read_entries("textures", value.textures);
+		read_entries("samplers", value.samplers);
+		read_entries("parameters", value.parameters);
 	}
 
 	void to_json(nlohmann::json& j, material_blend_mode_e value)

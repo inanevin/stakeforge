@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_audio_viewer.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_audio.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
@@ -36,7 +37,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <sfg/core/runtime/ui/vg/vg_canvas.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -161,22 +161,8 @@ namespace sfg
 
 		audio_cook_config_t config = {};
 
-		if (!asset->cook_options.empty())
-		{
-			const nlohmann::json cook_options = nlohmann::json::parse(asset->cook_options, nullptr, false);
-
-			if (cook_options.is_discarded() || !cook_options.is_object())
-			{
-				SFG_ERR("invalid audio cook options JSON for asset {0}", audio_id);
-				return;
-			}
-
-			if (!reflection_registry_t::get().type_from_json(type_id_t<audio_cook_config_t>::value, &config, nullptr, cook_options))
-			{
-				SFG_ERR("failed to deserialize audio cook options for asset {0}", audio_id);
-				return;
-			}
-		}
+		if (asset->runtime.has_options && !editor_asset_io_t::load_cook_options(asset->guid, config))
+			return;
 
 		_config	  = config;
 		_audio_id = audio_id;

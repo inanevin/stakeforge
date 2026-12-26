@@ -49,6 +49,5 @@ namespace sfg
 		static bool resolve_shader_source_full_path(const editor_asset_manager_t& manager, sid_t shader_guid, string_t& out_full_path);
 		static bool validate_material_def_with_shader_path(const char* shader_source_full_path, material_def_t& in_out_material);
 		static bool validate_material_def(const editor_asset_manager_t& manager, material_def_t& in_out_material);
-		static bool validate_material_embedded_source(const editor_asset_manager_t& manager, string_t& in_out_embedded_source);
 	};
 }

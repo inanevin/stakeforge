@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/editor_asset_operations.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_notification_controller.hpp"
@@ -34,7 +35,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/serialization/serialization.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 #include <cctype>
 #include <filesystem>
@@ -171,52 +171,6 @@ namespace sfg
 			out_path = cache_path;
 			out_path += guid_text;
 			out_path += ".sfg_bin";
-		}
-
-		bool read_scanned_asset(const string_t& path, nlohmann::json& doc, editor_asset_t& asset)
-		{
-			const string_t text = file_system_t::read_file_as_string(path.c_str());
-			doc					= nlohmann::json::parse(text, nullptr, false);
-
-			if (doc.is_discarded())
-			{
-				SFG_ERR("failed to parse asset {0}", path);
-				return false;
-			}
-
-			try
-			{
-				doc.get_to(asset);
-			}
-			catch (const nlohmann::json::exception& error)
-			{
-				SFG_ERR("failed to deserialize asset {0}: {1}", path, error.what());
-				return false;
-			}
-
-			if (asset.guid == NULL_SID)
-			{
-				SFG_ERR("asset {0} has an invalid guid", path);
-				return false;
-			}
-
-			return true;
-		}
-
-		bool write_asset_file(const char* full_path, const editor_asset_t& asset)
-		{
-			try
-			{
-				const nlohmann::json json_data = asset;
-				const string_t		 data	   = json_data.dump(4);
-
-				return serializer_t::write_to_file(full_path, string_view_t(data.data(), data.size()));
-			}
-			catch (const nlohmann::json::exception& error)
-			{
-				SFG_ERR("failed to serialize asset {0}: {1}", full_path, error.what());
-				return false;
-			}
 		}
 
 		void collect_unique_root_folder_paths(const hash_map_t<sid_t, editor_asset_folder_t>& table_folders, span_t<const sid_t> folder_guids, sid_t skip_parent_guid, bool use_skip_parent, frame_vector_t<string_t>& out_root_paths, bool& out_had_engine_folder)
@@ -579,10 +533,9 @@ namespace sfg
 			full_path = assets_path;
 			full_path += relative_path;
 
-			nlohmann::json doc	 = {};
 			editor_asset_t asset = {};
 
-			if (!read_scanned_asset(full_path, doc, asset))
+			if (!editor_asset_io_t::read_index(full_path, asset))
 				return;
 
 			asset.runtime.parent_folder_guid = compute_parent_folder_guid(relative_path);
@@ -634,7 +587,7 @@ namespace sfg
 						full_path = existing_path;
 						asset	  = {};
 
-						if (!read_scanned_asset(full_path, doc, asset))
+						if (!editor_asset_io_t::read_index(full_path, asset))
 							return;
 
 						if (asset.guid != guid)
@@ -645,15 +598,10 @@ namespace sfg
 					}
 				}
 
-				asset.guid			  = generate_unique_guid();
-				asset.thumbnail_guid  = generate_unique_guid(asset.guid);
-				doc["guid"]			  = asset.guid;
-				doc["thumbnail_guid"] = asset.thumbnail_guid;
+				asset.guid			 = generate_unique_guid();
+				asset.thumbnail_guid = generate_unique_guid(asset.guid);
 
-				const string_t			contents = doc.dump(4);
-				const serialized_file_t file	 = {.contents = contents, .path = full_path.c_str()};
-
-				if (!serializer_t::write_files_transactional({.data = &file, .size = 1}))
+				if (!editor_asset_io_t::rewrite_ids(asset, full_path))
 					return;
 			}
 
@@ -931,26 +879,8 @@ namespace sfg
 				}
 			}
 
-			if (existing_guid == NULL_SID && file_exists)
-			{
-				const string_t		 existing_text = file_system_t::read_file_as_string(asset_full.c_str());
-				const nlohmann::json existing_doc  = nlohmann::json::parse(existing_text, nullptr, false);
-
-				if (!existing_doc.is_discarded())
-				{
-					editor_asset_t existing_asset = {};
-
-					try
-					{
-						existing_doc.get_to(existing_asset);
-						existing_guid			= existing_asset.guid;
-						existing_thumbnail_guid = existing_asset.thumbnail_guid;
-					}
-					catch (const nlohmann::json::exception&)
-					{
-					}
-				}
-			}
+			if (existing_guid == NULL_SID && file_exists && !editor_asset_io_t::read_ids(asset_full, existing_guid, existing_thumbnail_guid))
+				return false;
 
 			if (desc.guid != NULL_SID)
 			{
@@ -1048,15 +978,14 @@ namespace sfg
 		asset.thumbnail_guid			 = resolved_thumbnail_guid;
 		asset.source_guid				 = source_guid;
 		asset.descriptor				 = desc.descriptor;
-		asset.embedded_source			 = desc.embedded_source;
-		asset.cook_options				 = desc.cook_options;
-		asset.editor_metadata			 = desc.editor_metadata;
 		asset.runtime.relative_path		 = std::move(asset_rel);
 		asset.runtime.parent_folder_guid = desc.parent_folder_guid;
 		asset.runtime.fingerprint		 = 0;
 		asset.runtime.is_engine_asset	 = false;
 
-		if (!write_asset_file(asset_full.c_str(), asset))
+		const editor_asset_update_t update = {.guid = asset.guid, .source = desc.source, .options = desc.options, .metadata = desc.metadata};
+
+		if (!editor_asset_io_t::create(asset, update))
 		{
 			if (copied_source)
 			{
@@ -1487,15 +1416,16 @@ namespace sfg
 			file_system_t::fix_path(duplicated_full_path);
 			string_t duplicated_rel = make_relative_entry_path(assets_path, duplicated_full_path);
 
-			editor_asset_t duplicated_asset				= asset_it->second;
-			duplicated_asset.guid						= generate_unique_guid();
-			duplicated_asset.thumbnail_guid				= generate_unique_guid(duplicated_asset.guid);
-			duplicated_asset.runtime.relative_path		= std::move(duplicated_rel);
-			duplicated_asset.runtime.parent_folder_guid = compute_parent_folder_guid(duplicated_asset.runtime.relative_path);
-			duplicated_asset.runtime.fingerprint		= 0;
-			duplicated_asset.runtime.is_engine_asset	= false;
+			editor_asset_t duplicated_asset				 = asset_it->second;
+			duplicated_asset.guid						 = generate_unique_guid();
+			duplicated_asset.thumbnail_guid				 = generate_unique_guid(duplicated_asset.guid);
+			duplicated_asset.runtime.relative_path		 = std::move(duplicated_rel);
+			duplicated_asset.runtime.parent_folder_guid	 = compute_parent_folder_guid(duplicated_asset.runtime.relative_path);
+			duplicated_asset.runtime.fingerprint		 = 0;
+			duplicated_asset.runtime.pending_fingerprint = 0;
+			duplicated_asset.runtime.is_engine_asset	 = false;
 
-			if (!write_asset_file(duplicated_full_path.c_str(), duplicated_asset))
+			if (!editor_asset_io_t::rewrite_ids(duplicated_asset, duplicated_full_path))
 			{
 				if (file_system_t::exists(duplicated_full_path.c_str()))
 					file_system_t::delete_file(duplicated_full_path.c_str());
@@ -1790,7 +1720,7 @@ namespace sfg
 					new_full_path = assets_path;
 					new_full_path += asset.runtime.relative_path;
 
-					if (!write_asset_file(new_full_path.c_str(), asset))
+					if (!editor_asset_io_t::rewrite_ids(asset, new_full_path))
 					{
 						update_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 						all_moved = false;
@@ -1968,7 +1898,7 @@ namespace sfg
 				new_full_path = assets_path;
 				new_full_path += asset.runtime.relative_path;
 
-				if (!write_asset_file(new_full_path.c_str(), asset))
+				if (!editor_asset_io_t::rewrite_ids(asset, new_full_path))
 				{
 					update_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 					all_updated = false;
@@ -2096,13 +2026,14 @@ namespace sfg
 				string_t duplicated_rel = new_prefix;
 				duplicated_rel += source_asset.runtime.relative_path.substr(old_prefix.size());
 
-				editor_asset_t duplicated_asset				= source_asset;
-				duplicated_asset.guid						= generate_unique_guid();
-				duplicated_asset.thumbnail_guid				= generate_unique_guid(duplicated_asset.guid);
-				duplicated_asset.runtime.relative_path		= std::move(duplicated_rel);
-				duplicated_asset.runtime.parent_folder_guid = compute_parent_folder_guid(duplicated_asset.runtime.relative_path);
-				duplicated_asset.runtime.fingerprint		= 0;
-				duplicated_asset.runtime.is_engine_asset	= false;
+				editor_asset_t duplicated_asset				 = source_asset;
+				duplicated_asset.guid						 = generate_unique_guid();
+				duplicated_asset.thumbnail_guid				 = generate_unique_guid(duplicated_asset.guid);
+				duplicated_asset.runtime.relative_path		 = std::move(duplicated_rel);
+				duplicated_asset.runtime.parent_folder_guid	 = compute_parent_folder_guid(duplicated_asset.runtime.relative_path);
+				duplicated_asset.runtime.fingerprint		 = 0;
+				duplicated_asset.runtime.pending_fingerprint = 0;
+				duplicated_asset.runtime.is_engine_asset	 = false;
 
 				if (_manager->is_file_source_asset(duplicated_asset))
 				{
@@ -2119,7 +2050,7 @@ namespace sfg
 				new_full_path = assets_path;
 				new_full_path += duplicated_asset.runtime.relative_path;
 
-				if (!write_asset_file(new_full_path.c_str(), duplicated_asset))
+				if (!editor_asset_io_t::rewrite_ids(duplicated_asset, new_full_path))
 				{
 					if (file_system_t::exists(new_full_path.c_str()))
 						file_system_t::delete_file(new_full_path.c_str());
@@ -2147,16 +2078,11 @@ namespace sfg
 		return all_duplicated;
 	}
 
-	bool editor_asset_operations_t::save_embedded_source(sid_t asset_guid, const string_t& embedded_source)
-	{
-		return save_embedded_sources({.data = &asset_guid, .size = 1}, {.data = &embedded_source, .size = 1});
-	}
-
-	bool editor_asset_operations_t::save_embedded_sources(span_t<const sid_t> asset_guids, span_t<const string_t> embedded_sources)
+	bool editor_asset_operations_t::save_assets(span_t<const editor_asset_update_t> updates)
 	{
 		SFG_ASSERT(_manager != nullptr);
 
-		if (asset_guids.size == 0 || asset_guids.size != embedded_sources.size)
+		if (updates.size == 0)
 			return false;
 
 		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
@@ -2165,20 +2091,20 @@ namespace sfg
 			return false;
 
 		bool				  all_saved			 = true;
-		string_t			  full_path			 = {};
 		frame_vector_t<sid_t> saved_guids		 = {};
 		batch_issue_t		  read_only_issues	 = {};
 		batch_issue_t		  save_failed_issues = {};
-		saved_guids.reserve(asset_guids.size);
+		saved_guids.reserve(updates.size);
 
-		for (size_t i = 0; i < asset_guids.size; ++i)
+		for (size_t i = 0; i < updates.size; ++i)
 		{
-			const sid_t asset_guid = asset_guids.data[i];
-			const auto	it		   = _manager->_table_assets.find(asset_guid);
+			const editor_asset_update_t& update		= updates.data[i];
+			const sid_t					 asset_guid = update.guid;
+			const auto					 it			= _manager->_table_assets.find(asset_guid);
 
 			if (it == _manager->_table_assets.end())
 			{
-				SFG_ERR("cannot save embedded source for missing asset {0}", asset_guid);
+				SFG_ERR("cannot save missing asset {0}", asset_guid);
 				save_failed_issues.record("asset");
 				all_saved = false;
 				continue;
@@ -2196,195 +2122,27 @@ namespace sfg
 
 			if (asset.runtime.relative_path.empty())
 			{
-				SFG_ERR("cannot save embedded source for asset {0} with empty path", asset_guid);
+				SFG_ERR("cannot save asset {0} with empty path", asset_guid);
 				save_failed_issues.record("asset");
 				all_saved = false;
 				continue;
 			}
 
-			if (asset.embedded_source == embedded_sources.data[i])
-				continue;
+			bool needs_cook = false;
 
-			const string_t previous_embedded = asset.embedded_source;
-			asset.embedded_source			 = embedded_sources.data[i];
-
-			full_path = assets_path;
-			full_path += asset.runtime.relative_path;
-
-			if (!write_asset_file(full_path.c_str(), asset))
+			if (!editor_asset_io_t::save(asset, update, needs_cook))
 			{
-				asset.embedded_source = previous_embedded;
 				save_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 				all_saved = false;
 				continue;
 			}
 
-			saved_guids.push_back(asset_guid);
+			if (needs_cook)
+				saved_guids.push_back(asset_guid);
 		}
 
 		if (!saved_guids.empty())
 			enqueue_cook_for_cookable({.data = saved_guids.data(), .size = saved_guids.size()});
-
-		push_batch_notification(read_only_issues, editor_notification_severity_e::warning, "Cannot modify read-only engine asset '%s'.", "Cannot modify %u read-only engine assets.");
-		push_batch_notification(save_failed_issues, editor_notification_severity_e::error, "Failed to save asset '%s'.", "Failed to save %u assets.");
-
-		return all_saved;
-	}
-
-	bool editor_asset_operations_t::save_cook_options(sid_t asset_guid, const string_t& cook_options)
-	{
-		return save_cook_options({.data = &asset_guid, .size = 1}, {.data = &cook_options, .size = 1});
-	}
-
-	bool editor_asset_operations_t::save_cook_options(span_t<const sid_t> asset_guids, span_t<const string_t> cook_options)
-	{
-		SFG_ASSERT(_manager != nullptr);
-
-		if (asset_guids.size == 0 || asset_guids.size != cook_options.size)
-			return false;
-
-		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
-
-		if (assets_path.empty())
-			return false;
-
-		bool				  all_saved			 = true;
-		string_t			  full_path			 = {};
-		frame_vector_t<sid_t> saved_guids		 = {};
-		batch_issue_t		  read_only_issues	 = {};
-		batch_issue_t		  save_failed_issues = {};
-		saved_guids.reserve(asset_guids.size);
-
-		for (size_t i = 0; i < asset_guids.size; ++i)
-		{
-			const sid_t asset_guid = asset_guids.data[i];
-			const auto	it		   = _manager->_table_assets.find(asset_guid);
-
-			if (it == _manager->_table_assets.end())
-			{
-				SFG_ERR("cannot save cook options for missing asset {0}", asset_guid);
-				save_failed_issues.record("asset");
-				all_saved = false;
-				continue;
-			}
-
-			editor_asset_t& asset = it->second;
-
-			if (asset.runtime.is_engine_asset)
-			{
-				SFG_WARN("cannot modify engine asset {0}", asset.runtime.relative_path);
-				read_only_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
-				all_saved = false;
-				continue;
-			}
-
-			if (asset.runtime.relative_path.empty())
-			{
-				SFG_ERR("cannot save cook options for asset {0} with empty path", asset_guid);
-				save_failed_issues.record("asset");
-				all_saved = false;
-				continue;
-			}
-
-			if (asset.cook_options == cook_options.data[i])
-				continue;
-
-			const string_t previous_options = asset.cook_options;
-			asset.cook_options				= cook_options.data[i];
-
-			full_path = assets_path;
-			full_path += asset.runtime.relative_path;
-
-			if (!write_asset_file(full_path.c_str(), asset))
-			{
-				asset.cook_options = previous_options;
-				save_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
-				all_saved = false;
-				continue;
-			}
-
-			saved_guids.push_back(asset_guid);
-		}
-
-		if (!saved_guids.empty())
-			enqueue_cook_for_cookable({.data = saved_guids.data(), .size = saved_guids.size()});
-
-		push_batch_notification(read_only_issues, editor_notification_severity_e::warning, "Cannot modify read-only engine asset '%s'.", "Cannot modify %u read-only engine assets.");
-		push_batch_notification(save_failed_issues, editor_notification_severity_e::error, "Failed to save asset '%s'.", "Failed to save %u assets.");
-
-		return all_saved;
-	}
-
-	bool editor_asset_operations_t::save_editor_metadata(sid_t asset_guid, const string_t& editor_metadata)
-	{
-		return save_editor_metadata({.data = &asset_guid, .size = 1}, {.data = &editor_metadata, .size = 1});
-	}
-
-	bool editor_asset_operations_t::save_editor_metadata(span_t<const sid_t> asset_guids, span_t<const string_t> editor_metadata)
-	{
-		SFG_ASSERT(_manager != nullptr);
-
-		if (asset_guids.size == 0 || asset_guids.size != editor_metadata.size)
-			return false;
-
-		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
-
-		if (assets_path.empty())
-			return false;
-
-		bool		  all_saved			 = true;
-		string_t	  full_path			 = {};
-		batch_issue_t read_only_issues	 = {};
-		batch_issue_t save_failed_issues = {};
-
-		for (size_t i = 0; i < asset_guids.size; ++i)
-		{
-			const sid_t asset_guid = asset_guids.data[i];
-			const auto	it		   = _manager->_table_assets.find(asset_guid);
-
-			if (it == _manager->_table_assets.end())
-			{
-				SFG_ERR("cannot save editor metadata for missing asset {0}", asset_guid);
-				save_failed_issues.record("asset");
-				all_saved = false;
-				continue;
-			}
-
-			editor_asset_t& asset = it->second;
-
-			if (asset.runtime.is_engine_asset)
-			{
-				SFG_WARN("cannot modify engine asset {0}", asset.runtime.relative_path);
-				read_only_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
-				all_saved = false;
-				continue;
-			}
-
-			if (asset.runtime.relative_path.empty())
-			{
-				SFG_ERR("cannot save editor metadata for asset {0} with empty path", asset_guid);
-				save_failed_issues.record("asset");
-				all_saved = false;
-				continue;
-			}
-
-			if (asset.editor_metadata == editor_metadata.data[i])
-				continue;
-
-			const string_t previous_metadata = asset.editor_metadata;
-			asset.editor_metadata			 = editor_metadata.data[i];
-
-			full_path = assets_path;
-			full_path += asset.runtime.relative_path;
-
-			if (!write_asset_file(full_path.c_str(), asset))
-			{
-				asset.editor_metadata = previous_metadata;
-				save_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
-				all_saved = false;
-				continue;
-			}
-		}
 
 		push_batch_notification(read_only_issues, editor_notification_severity_e::warning, "Cannot modify read-only engine asset '%s'.", "Cannot modify %u read-only engine assets.");
 		push_batch_notification(save_failed_issues, editor_notification_severity_e::error, "Failed to save asset '%s'.", "Failed to save %u assets.");

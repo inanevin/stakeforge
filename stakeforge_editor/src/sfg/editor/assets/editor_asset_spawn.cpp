@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/editor_asset_spawn.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_command_component_edit.hpp"
 #include "editor/commands/editor_command_entity_util.hpp"
@@ -49,7 +50,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/skeleton_def.hpp>
 #include <sfg/core/runtime/world/ecs.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
+#include <sfg/core/runtime/resources/shader_cook.hpp>
 
 namespace sfg
 {
@@ -83,42 +84,18 @@ namespace sfg
 
 			if (const material_runtime_t* runtime = resource_manager_t::get().find_runtime<material_runtime_t>(asset.guid))
 				shader_guid = runtime->shader_guid;
-			else if (!asset.embedded_source.empty())
+			else
 			{
-				const nlohmann::json source = nlohmann::json::parse(asset.embedded_source, nullptr, false);
+				material_def_t def = {};
 
-				if (!source.is_discarded() && source.is_object())
-				{
-					material_def_t def = {};
+				if (!editor_asset_io_t::load_source(asset.guid, def))
+					return shader_type_e::invalid;
 
-					try
-					{
-						source.get_to(def);
-						shader_guid = def.shader;
-					}
-					catch (const nlohmann::json::exception& err)
-					{
-					}
-				}
+				shader_guid = def.shader;
 			}
 
-			if (shader_guid == NULL_SID)
-				return shader_type_e::invalid;
-
-			if (const shader_runtime_t* shader_runtime = resource_manager_t::get().find_runtime<shader_runtime_t>(shader_guid))
-				return shader_runtime->type;
-
-			const editor_asset_t* shader_asset = editor_asset_manager_t::get().find_asset(shader_guid);
-
-			if (shader_asset == nullptr || shader_asset->cook_options.empty())
-				return shader_type_e::invalid;
-
-			const nlohmann::json options = nlohmann::json::parse(shader_asset->cook_options, nullptr, false);
-
-			if (options.is_discarded() || !options.is_object())
-				return shader_type_e::invalid;
-
-			return static_cast<shader_type_e>(options.value<u8>("type", static_cast<u8>(shader_type_e::invalid)));
+			shader_cook_config_t config = {};
+			return editor_asset_io_t::load_cook_options(shader_guid, config) ? config.type : shader_type_e::invalid;
 		}
 
 		template <typename component_t, typename mutate_fn_t> bool edit_single_component(editor_world_handle_t world_handle, world_t& world, entity_id_t entity, mutate_fn_t&& mutate)
@@ -379,7 +356,7 @@ namespace sfg
 			{
 				animation_def_t animation = {};
 
-				if (!assets.load_animation_def(asset.guid, animation))
+				if (!editor_asset_io_t::load_animation_def(asset.guid, animation))
 					return false;
 
 				payload.skeleton = animation.preview_skeleton;
@@ -387,9 +364,8 @@ namespace sfg
 			else if (asset.descriptor == "animation_library"_hs)
 			{
 				animation_library_def_t library = {};
-				const nlohmann::json	source	= asset.embedded_source.empty() ? nlohmann::json{} : nlohmann::json::parse(asset.embedded_source, nullptr, false);
 
-				if (source.is_discarded() || !source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<animation_library_def_t>::value, &library, nullptr, source))
+				if (!editor_asset_io_t::load_source(asset.guid, library))
 				{
 					SFG_ERR("failed to read animation library {0} for spawning", asset.guid);
 					return false;
@@ -399,10 +375,9 @@ namespace sfg
 			}
 			else if (asset.descriptor == "ragdoll"_hs)
 			{
-				ragdoll_def_t		 ragdoll = {};
-				const nlohmann::json source	 = asset.embedded_source.empty() ? nlohmann::json{} : nlohmann::json::parse(asset.embedded_source, nullptr, false);
+				ragdoll_def_t ragdoll = {};
 
-				if (source.is_discarded() || !source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<ragdoll_def_t>::value, &ragdoll, nullptr, source))
+				if (!editor_asset_io_t::load_source(asset.guid, ragdoll))
 				{
 					SFG_ERR("failed to read ragdoll {0} for spawning", asset.guid);
 					return false;
@@ -422,7 +397,7 @@ namespace sfg
 			{
 				skeleton_def_t skeleton = {};
 
-				if (!assets.load_skeleton_def(payload.skeleton, skeleton))
+				if (!editor_asset_io_t::load_skeleton_def(payload.skeleton, skeleton))
 				{
 					SFG_WARN("asset {0} needs a valid skeleton before it can be spawned", asset.guid);
 					return false;
@@ -437,7 +412,7 @@ namespace sfg
 			{
 				mesh_def_t mesh = {};
 
-				if (!assets.load_mesh_def(payload.mesh, mesh))
+				if (!editor_asset_io_t::load_mesh_def(payload.mesh, mesh))
 				{
 					SFG_WARN("asset {0} needs a valid preview mesh before it can be spawned", asset.guid);
 					return false;
@@ -454,7 +429,7 @@ namespace sfg
 						owner = world.get_entity_parent(owner);
 
 					if (owner == NULL_ENTITY_ID)
-						payload.skeleton = assets.resolve_mesh_preview_skeleton(payload.mesh);
+						payload.skeleton = editor_asset_io_t::resolve_mesh_preview_skeleton(payload.mesh);
 				}
 
 				payload.material_count = 1;

@@ -191,12 +191,17 @@ namespace sfg
 
 	bool serializer_t::save_to_file_atomic(const char* path, const ostream_t& stream)
 	{
+		return write_to_file_atomic(path, string_view_t(reinterpret_cast<const char*>(stream.get_raw()), stream.get_size()));
+	}
+
+	bool serializer_t::write_to_file_atomic(const char* path, string_view_t contents)
+	{
 		string_t temporary_path = path;
 		temporary_path += ".";
 		temporary_path += std::to_string(hashing_t::generate_guid64());
 		temporary_path += ".tmp";
 
-		if (!save_to_file(temporary_path.c_str(), stream))
+		if (!write_to_file(temporary_path.c_str(), contents))
 		{
 			if (file_system_t::exists(temporary_path.c_str()))
 				file_system_t::delete_file(temporary_path.c_str());

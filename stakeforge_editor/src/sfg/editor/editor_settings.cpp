@@ -21,6 +21,8 @@ in GAME-LINKING-EXCEPTION.md.
 */
 #include "editor/editor_settings.hpp"
 #include "editor/editor_directories.hpp"
+#include "editor/editor_project.hpp"
+#include "editor/editor_upgrader.hpp"
 
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/io/file_system.hpp>
@@ -40,7 +42,7 @@ namespace sfg
 	{
 		template <typename T> nlohmann::json reflected_to_json(const T& value)
 		{
-			nlohmann::json out = nlohmann::json::object();
+			nlohmann::json out = {};
 
 			if (!reflection_registry_t::get().type_to_json(type_id_t<T>::value, const_cast<T*>(&value), nullptr, out))
 				throw nlohmann::json::type_error::create(302, "failed to serialize reflected editor settings", &out);
@@ -48,10 +50,40 @@ namespace sfg
 			return out;
 		}
 
-		template <typename T> void reflected_from_json(const nlohmann::json& json, T& value)
+		template <typename T> void reflected_from_json(const nlohmann::json& doc, const char* key, T& value)
 		{
+			if (!doc.contains(key))
+				return;
+
+			const nlohmann::json& json = doc.at(key);
+
 			if (!json.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<T>::value, &value, nullptr, json))
 				throw nlohmann::json::type_error::create(302, "failed to deserialize reflected editor settings", &json);
+		}
+
+		void write_settings(nlohmann::json& j, const editor_settings_t& settings, const editor_settings_configurable_t& configurable)
+		{
+			j["wire_version"]	= editor_settings_t::WIRE_VERSION;
+			j["import"]			= settings.import;
+			j["import_options"] = nlohmann::json::object();
+
+			for (const auto& pair : settings.import_options)
+			{
+				nlohmann::json parsed = nlohmann::json::parse(pair.second, nullptr, false);
+
+				if (!parsed.is_discarded() && parsed.is_object())
+					j["import_options"][pair.first] = std::move(parsed);
+			}
+
+			j["project_cook"]				  = reflected_to_json(settings.project_cook);
+			j["configurable"]				  = reflected_to_json(configurable);
+			j["project_path"]				  = settings.last_project_path;
+			j["recent_projects"]			  = settings.recent_projects;
+			j["texture_preview_channel_mask"] = settings.texture_preview_channel_mask;
+			j["panel_window_sizes"]			  = nlohmann::json::object();
+
+			for (const auto& pair : settings.panel_window_sizes)
+				j["panel_window_sizes"][std::to_string(pair.first)] = pair.second;
 		}
 	}
 
@@ -66,6 +98,44 @@ namespace sfg
 		world_view_settings.camera_pan_multiplier		= math::clamp(world_view_settings.camera_pan_multiplier, 0.0f, 100.0f);
 		world_view_settings.camera_wheel_speed			= math::clamp(world_view_settings.camera_wheel_speed, 0.0f, 100.0f);
 		world_view_settings.framing_guides.mask_opacity = math::clamp(world_view_settings.framing_guides.mask_opacity, 0.0f, 1.0f);
+	}
+
+	bool editor_settings_t::save_with_project(const editor_project_settings_data_t& project_settings, const editor_settings_configurable_t& editor_settings) const
+	{
+		const editor_project_t& project			 = editor_project_t::get();
+		const string_t&			editor_path		 = editor_directories_t::get_editor_settings();
+		string_t				project_contents = {};
+		string_t				editor_contents	 = {};
+
+		try
+		{
+			nlohmann::json project_json = {};
+			nlohmann::json editor_json	= {};
+			project_json["settings"]	= reflected_to_json(project_settings);
+			editor_upgrader_t::write_project_wire_versions(project_json);
+			project_json["layout"] = project.layout;
+			write_settings(editor_json, *this, editor_settings);
+			project_contents = project_json.dump(4);
+			editor_contents	 = editor_json.dump(4);
+		}
+		catch (const nlohmann::json::exception& error)
+		{
+			SFG_ERR("failed to serialize settings for project {0}: {1}", project._runtime.path, error.what());
+			return false;
+		}
+
+		const serialized_file_t files[] = {
+			{
+				.contents = project_contents,
+				.path	  = project._runtime.path.c_str(),
+			},
+			{
+				.contents = editor_contents,
+				.path	  = editor_path.c_str(),
+			},
+		};
+
+		return serializer_t::write_files_transactional({.data = files, .size = std::size(files)});
 	}
 
 	bool editor_settings_t::save()
@@ -140,10 +210,10 @@ namespace sfg
 
 	void from_json(const nlohmann::json& j, editor_import_settings_t& settings)
 	{
-		reflected_from_json(j.value("texture", nlohmann::json::object()), settings.texture);
-		reflected_from_json(j.value("audio", nlohmann::json::object()), settings.audio);
-		reflected_from_json(j.value("cubemap", nlohmann::json::object()), settings.cubemap);
-		reflected_from_json(j.value("glb", nlohmann::json::object()), settings.glb);
+		reflected_from_json(j, "texture", settings.texture);
+		reflected_from_json(j, "audio", settings.audio);
+		reflected_from_json(j, "cubemap", settings.cubemap);
+		reflected_from_json(j, "glb", settings.glb);
 	}
 
 	void to_json(nlohmann::json& j, const editor_panel_window_size_t& size)
@@ -223,27 +293,7 @@ namespace sfg
 
 	void to_json(nlohmann::json& j, const editor_settings_t& settings)
 	{
-		j["wire_version"]	= editor_settings_t::WIRE_VERSION;
-		j["import"]			= settings.import;
-		j["import_options"] = nlohmann::json::object();
-
-		for (const auto& pair : settings.import_options)
-		{
-			const nlohmann::json parsed = nlohmann::json::parse(pair.second, nullptr, false);
-
-			if (!parsed.is_discarded() && parsed.is_object())
-				j["import_options"][pair.first] = parsed;
-		}
-
-		j["project_cook"]				  = reflected_to_json(settings.project_cook);
-		j["configurable"]				  = reflected_to_json(settings.configurable);
-		j["project_path"]				  = settings.last_project_path;
-		j["recent_projects"]			  = settings.recent_projects;
-		j["texture_preview_channel_mask"] = settings.texture_preview_channel_mask;
-		j["panel_window_sizes"]			  = nlohmann::json::object();
-
-		for (const auto& pair : settings.panel_window_sizes)
-			j["panel_window_sizes"][std::to_string(pair.first)] = pair.second;
+		write_settings(j, settings, settings.configurable);
 	}
 
 	void from_json(const nlohmann::json& j, editor_settings_t& settings)
@@ -260,20 +310,18 @@ namespace sfg
 			}
 		}
 
-		reflected_from_json(j.value("project_cook", nlohmann::json::object()), settings.project_cook);
+		reflected_from_json(j, "project_cook", settings.project_cook);
 		settings.configurable = {};
-		reflected_from_json(j.value("configurable", nlohmann::json::object()), settings.configurable);
+		reflected_from_json(j, "configurable", settings.configurable);
 		settings.configurable.normalize();
 		settings.last_project_path			  = j.value<string_t>("project_path", {});
 		settings.recent_projects			  = j.value<vector_t<editor_recent_project_t>>("recent_projects", {});
 		settings.texture_preview_channel_mask = static_cast<u8>(j.value<u32>("texture_preview_channel_mask", 0x0Fu) & 0x0Fu);
 		settings.panel_window_sizes.clear();
 
-		const nlohmann::json panel_window_sizes = j.value("panel_window_sizes", nlohmann::json::object());
-
-		if (panel_window_sizes.is_object())
+		if (j.contains("panel_window_sizes") && j.at("panel_window_sizes").is_object())
 		{
-			for (const auto& item : panel_window_sizes.items())
+			for (const auto& item : j.at("panel_window_sizes").items())
 			{
 				u64 key = 0;
 

@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor_commands_shader.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_command_system.hpp"
 
@@ -30,7 +31,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/runtime/resources/shader_cook.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -49,38 +49,26 @@ namespace sfg
 			u32 count = 0;
 			stream >> count;
 
-			frame_vector_t<sid_t>	 asset_ids	  = {};
-			frame_vector_t<string_t> cook_options = {};
-			asset_ids.reserve(count);
-			cook_options.reserve(count);
+			frame_vector_t<shader_cook_config_t>  configs = {};
+			frame_vector_t<editor_asset_update_t> updates = {};
+			configs.resize(count);
+			updates.reserve(count);
 
 			editor_asset_manager_t& assets = editor_asset_manager_t::get();
 
 			for (u32 i = 0; i < count; ++i)
 			{
-				sid_t	 id		   = NULL_SID;
-				string_t type_name = {};
-				stream >> id >> type_name;
+				sid_t id = NULL_SID;
+				stream >> id;
 
-				const editor_asset_t* asset = assets.find_asset(id);
-
-				if (asset == nullptr)
+				if (!editor_asset_io_t::load_cook_options(id, configs[i]))
 					return false;
 
-				nlohmann::json options = asset->cook_options.empty() ? nlohmann::json::object() : nlohmann::json::parse(asset->cook_options, nullptr, false);
-
-				if (options.is_discarded() || !options.is_object())
-				{
-					SFG_ERR("invalid shader cook options for asset {0}", id);
-					return false;
-				}
-
-				options["custom_type_name"] = type_name;
-				asset_ids.push_back(id);
-				cook_options.push_back(options.dump());
+				stream >> configs[i].custom_type_name;
+				updates.push_back({.guid = id, .options = &configs[i]});
 			}
 
-			return assets.get_operations().save_cook_options({.data = asset_ids.data(), .size = asset_ids.size()}, {.data = cook_options.data(), .size = cook_options.size()});
+			return assets.get_operations().save_assets({.data = updates.data(), .size = updates.size()});
 		}
 
 		bool shader_options_edit_undo(editor_command_system_t& system, editor_command_t& command)

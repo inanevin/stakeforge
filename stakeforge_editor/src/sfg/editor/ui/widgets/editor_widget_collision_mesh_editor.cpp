@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_collision_mesh_editor.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_asset_cook_options.hpp"
 #include "editor/editor_world_controller.hpp"
@@ -36,7 +37,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/aabb.hpp>
 #include <sfg/core/math/color.hpp>
 #include <sfg/core/math/math.hpp>
-#include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/physics_collision_mesh.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
@@ -45,7 +45,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/world/world.hpp>
 #include <sfg/core/runtime/world/world_debug_draw.hpp>
 #include <sfg/core/runtime/world/world_init_config.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -160,22 +159,8 @@ namespace sfg
 
 			physics_collision_mesh_cook_config_t config = {};
 
-			if (!asset->cook_options.empty())
-			{
-				const nlohmann::json options = nlohmann::json::parse(asset->cook_options, nullptr, false);
-
-				if (options.is_discarded() || !options.is_object())
-				{
-					SFG_ERR("invalid collision mesh cook options JSON for asset {0}", asset_id);
-					continue;
-				}
-
-				if (!reflection_registry_t::get().type_from_json(type_id_t<physics_collision_mesh_cook_config_t>::value, &config, nullptr, options))
-				{
-					SFG_ERR("failed to deserialize collision mesh cook options for asset {0}", asset_id);
-					continue;
-				}
-			}
+			if (asset->runtime.has_options && !editor_asset_io_t::load_cook_options(asset->guid, config))
+				continue;
 
 			if (asset->runtime.is_engine_asset)
 				_block_edits = true;
@@ -420,29 +405,7 @@ namespace sfg
 		if (!_edit_active)
 			return;
 
-		frame_vector_t<string_t> previous_jsons = {};
-		frame_vector_t<string_t> post_jsons		= {};
-		previous_jsons.reserve(_edit_ids.size());
-		post_jsons.reserve(_edit_ids.size());
-
-		for (size_t i = 0; i < _edit_ids.size(); ++i)
-		{
-			nlohmann::json prev_json = nlohmann::json::object();
-			nlohmann::json post_json = nlohmann::json::object();
-
-			if (!reflection_registry_t::get().type_to_json(type_id_t<physics_collision_mesh_cook_config_t>::value, &_edit_previous_configs[i], nullptr, prev_json) ||
-				!reflection_registry_t::get().type_to_json(type_id_t<physics_collision_mesh_cook_config_t>::value, &_configs[i], nullptr, post_json))
-			{
-				SFG_ERR("failed to serialize collision mesh cook options for asset {0}", _edit_ids[i]);
-				clear_edit();
-				return;
-			}
-
-			previous_jsons.push_back(prev_json.dump());
-			post_jsons.push_back(post_json.dump());
-		}
-
-		editor_command_asset_cook_options_edit_t::edit({.data = _edit_ids.data(), .size = _edit_ids.size()}, {.data = previous_jsons.data(), .size = previous_jsons.size()}, {.data = post_jsons.data(), .size = post_jsons.size()});
+		editor_command_asset_cook_options_edit_t::edit({.data = _edit_ids.data(), .size = _edit_ids.size()}, {.data = _edit_previous_configs.data(), .size = _edit_previous_configs.size()}, {.data = _configs.data(), .size = _configs.size()});
 		clear_edit();
 	}
 

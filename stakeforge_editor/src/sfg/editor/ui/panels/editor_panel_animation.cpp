@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 #include "editor/ui/panels/editor_panel_animation.hpp"
 #include "editor/assets/editor_asset_builtin_types.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_command_animation_events.hpp"
 #include "editor/editor_command_system.hpp"
@@ -712,7 +713,7 @@ namespace sfg
 
 		_world_view.set_edit_world(_world);
 
-		if (editor_asset_manager_t::get().load_animation_def(_animation_guid, _animation))
+		if (editor_asset_io_t::load_animation_def(_animation_guid, _animation))
 		{
 			_events.resize(_animation.event_count);
 
@@ -780,7 +781,7 @@ namespace sfg
 		_selected_joint = SKELETON_JOINT_NO_PARENT;
 
 		if (_data.target_skeleton != NULL_RESOURCE_HANDLE)
-			editor_asset_manager_t::get().load_skeleton_def(_data.target_skeleton, _preview_skeleton);
+			editor_asset_io_t::load_skeleton_def(_data.target_skeleton, _preview_skeleton);
 
 		refresh_joint_rows();
 	}

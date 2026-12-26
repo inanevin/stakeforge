@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/thumbnail/editor_asset_thumbnailer.hpp"
 #include "editor/assets/editor_asset_validator.hpp"
 #include "editor/assets/editor_asset_cooker.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/assets/editor_asset_dependencies.hpp"
 #include "editor/editor_directories.hpp"
@@ -170,27 +171,6 @@ namespace sfg
 
 			if (file_system_t::exists(full_path.c_str()))
 				file_system_t::delete_file(full_path.c_str());
-		}
-
-		bool write_asset_json_to_disk(const string_t& assets_path, const editor_asset_t& asset)
-		{
-			if (assets_path.empty() || asset.runtime.relative_path.empty() || asset.runtime.is_engine_asset)
-				return false;
-
-			string_t full_path = assets_path;
-			full_path += asset.runtime.relative_path;
-
-			try
-			{
-				const nlohmann::json json_data = asset;
-				const string_t		 data	   = json_data.dump(4);
-				return serializer_t::write_to_file(full_path.c_str(), string_view_t(data.data(), data.size()));
-			}
-			catch (const nlohmann::json::exception& error)
-			{
-				SFG_ERR("failed to serialize validated asset {0}: {1}", full_path, error.what());
-				return false;
-			}
 		}
 
 		const cached_shader_def_t& get_or_parse_shader_def(const editor_asset_manager_t& manager, sid_t shader_guid, hash_map_t<sid_t, cached_shader_def_t>& cache)
@@ -382,7 +362,6 @@ namespace sfg
 
 	u32 editor_asset_validator_t::validate_project_assets(editor_asset_manager_t& manager)
 	{
-		const string_t&						   assets_path	= editor_project_t::get()._runtime.assets_path;
 		const string_t&						   cache_path	= editor_project_t::get()._runtime.cache_path;
 		hash_map_t<sid_t, cached_shader_def_t> shader_cache = {};
 		u32									   broken_count = 0;
@@ -392,7 +371,7 @@ namespace sfg
 			editor_asset_t&					 asset		= pair.second;
 			const editor_asset_descriptor_t* descriptor = manager.find_descriptor(asset.descriptor);
 
-			asset.runtime.issue_flags = editor_asset_issue_none;
+			asset.runtime.issue_flags = asset.runtime.dependencies_valid ? editor_asset_issue_none : editor_asset_issue_invalid_data;
 
 			if (descriptor == nullptr)
 			{
@@ -412,265 +391,143 @@ namespace sfg
 
 			if (asset.descriptor == "material"_hs)
 			{
-				const nlohmann::json parsed = asset.embedded_source.empty() ? nlohmann::json() : nlohmann::json::parse(asset.embedded_source, nullptr, false);
+				material_def_t material = {};
 
-				if (asset.embedded_source.empty() || parsed.is_discarded() || !parsed.is_object())
+				if (!editor_asset_io_t::load_source(asset.guid, material))
 				{
 					asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
-					SFG_ERR("material validation failed ({0}): invalid embedded JSON", asset.runtime.relative_path.c_str());
+					SFG_ERR("material validation failed ({0}): invalid embedded source", asset.runtime.relative_path.c_str());
 				}
 				else
 				{
-					material_def_t material	   = {};
-					bool		   parsed_good = true;
+					const cached_shader_def_t& shader_entry = get_or_parse_shader_def(manager, material.shader, shader_cache);
 
-					try
+					if (shader_entry.issue_flags != editor_asset_issue_none)
 					{
-						parsed.get_to(material);
+						asset.runtime.issue_flags |= shader_entry.issue_flags;
+						SFG_ERR("material validation failed ({0}): shader {1} is missing or invalid", asset.runtime.relative_path.c_str(), material.shader);
 					}
-					catch (const nlohmann::json::exception& error)
+					else
 					{
-						parsed_good = false;
-						asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
-						SFG_ERR("material validation failed ({0}): {1}", asset.runtime.relative_path.c_str(), error.what());
-					}
+						normalize_material_def_with_shader_def(shader_entry.definition, material);
 
-					if (parsed_good)
-					{
-						const cached_shader_def_t& shader_entry = get_or_parse_shader_def(manager, material.shader, shader_cache);
-
-						if (shader_entry.issue_flags != editor_asset_issue_none)
+						if (!asset.runtime.is_engine_asset)
 						{
-							asset.runtime.issue_flags |= shader_entry.issue_flags;
-							SFG_ERR("material validation failed ({0}): shader {1} is missing or invalid", asset.runtime.relative_path.c_str(), material.shader);
-						}
-						else
-						{
-							normalize_material_def_with_shader_def(shader_entry.definition, material);
+							bool needs_cook = false;
 
-							if (!asset.runtime.is_engine_asset)
-							{
-								nlohmann::json normalized_json = material;
-								normalized_json["schema"]	   = "sfg.schema.material";
-								const string_t normalized_dump = normalized_json.dump();
-
-								if (normalized_dump != asset.embedded_source)
-								{
-									const string_t previous_embedded = asset.embedded_source;
-									asset.embedded_source			 = normalized_dump;
-
-									if (!write_asset_json_to_disk(assets_path, asset))
-										asset.embedded_source = previous_embedded;
-								}
-							}
-
-							for (const material_texture_value_t& tex : material.textures)
-							{
-								if (tex.texture == NULL_SID)
-									continue;
-
-								const sid_t expected_desc = shader_texture_type_to_resource_type(tex.type) == resource_type_e::cubemap ? "cubemap"_hs : "texture"_hs;
-
-								if (!has_asset_of_type(manager, tex.texture, expected_desc))
-								{
-									asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
-									SFG_ERR("material validation failed ({0}): missing texture dependency '{1}' ({2})", asset.runtime.relative_path.c_str(), tex.name.c_str(), tex.texture);
-								}
-							}
-
-							for (const material_sampler_value_t& sampler : material.samplers)
-							{
-								if (sampler.sampler == NULL_SID)
-									continue;
-
-								if (!has_asset_of_type(manager, sampler.sampler, "texture_sampler"_hs))
-								{
-									asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
-									SFG_ERR("material validation failed ({0}): missing sampler dependency '{1}' ({2})", asset.runtime.relative_path.c_str(), sampler.name.c_str(), sampler.sampler);
-								}
-							}
-						}
-					}
-				}
-			}
-			else if (asset.descriptor == "ragdoll"_hs)
-			{
-				const nlohmann::json parsed = asset.embedded_source.empty() ? nlohmann::json() : nlohmann::json::parse(asset.embedded_source, nullptr, false);
-				ragdoll_def_t		 def	= {};
-
-				if (asset.embedded_source.empty() || parsed.is_discarded() || !parsed.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<ragdoll_def_t>::value, &def, nullptr, parsed))
-				{
-					asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
-					SFG_ERR("ragdoll validation failed ({0}): invalid embedded JSON", asset.runtime.relative_path.c_str());
-				}
-				else
-				{
-					if (!has_asset_of_type(manager, def.target_skeleton, "skeleton"_hs))
-					{
-						asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
-						SFG_ERR("ragdoll validation failed ({0}): missing target skeleton {1}", asset.runtime.relative_path.c_str(), def.target_skeleton);
-					}
-
-					if (def.physical_material != NULL_RESOURCE_HANDLE && !has_asset_of_type(manager, def.physical_material, "physical_material"_hs))
-					{
-						asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
-						SFG_ERR("ragdoll validation failed ({0}): missing physical material {1}", asset.runtime.relative_path.c_str(), def.physical_material);
-					}
-				}
-			}
-			else if (asset.descriptor == "animation_library"_hs)
-			{
-				const nlohmann::json	parsed = asset.embedded_source.empty() ? nlohmann::json() : nlohmann::json::parse(asset.embedded_source, nullptr, false);
-				animation_library_def_t def	   = {};
-
-				if (asset.embedded_source.empty() || parsed.is_discarded() || !parsed.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<animation_library_def_t>::value, &def, nullptr, parsed))
-				{
-					asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
-					SFG_ERR("animation library validation failed ({0}): invalid embedded JSON", asset.runtime.relative_path.c_str());
-				}
-				else
-				{
-					if (def.skeleton != NULL_RESOURCE_HANDLE && !has_asset_of_type(manager, def.skeleton, "skeleton"_hs))
-					{
-						asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
-						SFG_ERR("animation library validation failed ({0}): missing skeleton {1}", asset.runtime.relative_path.c_str(), def.skeleton);
-					}
-
-					const size_t layer_count = def.layer_count < MAX_ANIMATION_LIBRARY_LAYERS ? def.layer_count : MAX_ANIMATION_LIBRARY_LAYERS;
-
-					for (size_t layer_idx = 0; layer_idx < layer_count; ++layer_idx)
-					{
-						const animation_library_layer_def_t& layer = def.layers[layer_idx];
-
-						for (const animation_library_state_def_t& state : layer.states)
-						{
-							const size_t clip_count = state.clip_count < MAX_ANIMATION_LIBRARY_STATE_CLIPS ? state.clip_count : MAX_ANIMATION_LIBRARY_STATE_CLIPS;
-
-							for (size_t clip_idx = 0; clip_idx < clip_count; ++clip_idx)
-							{
-								const resource_handle_t clip_guid = state.clips[clip_idx].animation_clip;
-
-								if (clip_guid != NULL_RESOURCE_HANDLE && !has_asset_of_type(manager, clip_guid, "animation"_hs))
-								{
-									asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
-									SFG_ERR("animation library validation failed ({0}): missing animation clip {1}", asset.runtime.relative_path.c_str(), clip_guid);
-								}
-							}
-						}
-					}
-				}
-			}
-			else if (asset.descriptor == "sequence"_hs)
-			{
-				const nlohmann::json parsed = asset.embedded_source.empty() ? nlohmann::json() : nlohmann::json::parse(asset.embedded_source, nullptr, false);
-				sequence_def_t		 def	= {};
-
-				if (asset.embedded_source.empty() || parsed.is_discarded() || !parsed.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<sequence_def_t>::value, &def, nullptr, parsed))
-				{
-					asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
-					SFG_ERR("sequence validation failed ({0}): invalid embedded JSON", asset.runtime.relative_path.c_str());
-				}
-				else
-				{
-					for (const sequence_track_def_t& track : def.tracks)
-					{
-						const resource_type_e resource_type = track.get_resource_type();
-
-						if (resource_type == resource_type_e::invalid)
-							continue;
-
-						const sid_t target_descriptor = editor_asset_descriptor_from_resource_type(resource_type);
-
-						for (const sequence_key_t& key : track.keys)
-						{
-							const resource_handle_t handle = static_cast<resource_handle_t>(key.raw_value);
-
-							if (handle == NULL_RESOURCE_HANDLE)
-								continue;
-
-							if (handle == asset.guid)
-							{
+							if (!editor_asset_io_t::save(asset, {.guid = asset.guid, .source = &material}, needs_cook))
 								asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
-								SFG_ERR("sequence validation failed ({0}): track references itself", asset.runtime.relative_path.c_str());
-								continue;
-							}
+						}
 
-							if (target_descriptor == NULL_SID || !has_asset_of_type(manager, handle, target_descriptor))
+						for (const material_texture_value_t& tex : material.textures)
+						{
+							if (tex.texture == NULL_SID)
+								continue;
+
+							const sid_t expected_desc = shader_texture_type_to_resource_type(tex.type) == resource_type_e::cubemap ? "cubemap"_hs : "texture"_hs;
+
+							if (!has_asset_of_type(manager, tex.texture, expected_desc))
 							{
 								asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
-								SFG_ERR("sequence validation failed ({0}): missing referenced resource {1}", asset.runtime.relative_path.c_str(), handle);
+								SFG_ERR("material validation failed ({0}): missing texture dependency '{1}' ({2})", asset.runtime.relative_path.c_str(), tex.name.c_str(), tex.texture);
+							}
+						}
+
+						for (const material_sampler_value_t& sampler : material.samplers)
+						{
+							if (sampler.sampler == NULL_SID)
+								continue;
+
+							if (!has_asset_of_type(manager, sampler.sampler, "texture_sampler"_hs))
+							{
+								asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
+								SFG_ERR("material validation failed ({0}): missing sampler dependency '{1}' ({2})", asset.runtime.relative_path.c_str(), sampler.name.c_str(), sampler.sampler);
 							}
 						}
 					}
+				}
+			}
+			else if (asset.descriptor == "ragdoll"_hs || asset.descriptor == "animation_library"_hs || asset.descriptor == "sequence"_hs)
+			{
+				bool has_skeleton = false;
+
+				for (const editor_asset_dependency_t& dependency : asset.dependencies)
+				{
+					if (dependency.type == resource_type_e::skeleton)
+						has_skeleton = true;
+
+					if (dependency.sid == asset.guid)
+					{
+						asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
+						SFG_ERR("asset validation failed ({0}): asset references itself", asset.runtime.relative_path);
+						continue;
+					}
+
+					const sid_t target = editor_asset_descriptor_from_resource_type(dependency.type);
+
+					if (target == NULL_SID || !has_asset_of_type(manager, dependency.sid, target))
+					{
+						asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
+						SFG_ERR("asset validation failed ({0}): missing dependency {1}", asset.runtime.relative_path, dependency.sid);
+					}
+				}
+
+				if (asset.descriptor == "ragdoll"_hs && !has_skeleton)
+				{
+					asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
+					SFG_ERR("ragdoll validation failed ({0}): missing target skeleton", asset.runtime.relative_path);
 				}
 			}
 			else if (asset.descriptor == "data_table"_hs)
 			{
-				const nlohmann::json parsed = asset.embedded_source.empty() ? nlohmann::json() : nlohmann::json::parse(asset.embedded_source, nullptr, false);
+				data_table_def_t def = {};
 
-				if (asset.embedded_source.empty() || parsed.is_discarded() || !parsed.is_object())
+				if (!editor_asset_io_t::load_source(asset.guid, def))
 				{
 					asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
-					SFG_ERR("data table validation failed ({0}): invalid embedded JSON", asset.runtime.relative_path.c_str());
+					SFG_ERR("data table validation failed ({0}): invalid embedded source", asset.runtime.relative_path.c_str());
 				}
 				else
 				{
-					data_table_def_t def	   = {};
-					bool			 parsed_ok = true;
+					for (size_t i = 0; i < def.entries.size(); ++i)
+					{
+						const data_table_entry_def_t& entry = def.entries[i];
 
-					try
-					{
-						parsed.get_to(def);
-					}
-					catch (const nlohmann::json::exception& error)
-					{
-						parsed_ok = false;
-						asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
-						SFG_ERR("data table validation failed ({0}): {1}", asset.runtime.relative_path.c_str(), error.what());
-					}
-
-					if (parsed_ok)
-					{
-						for (size_t i = 0; i < def.entries.size(); ++i)
+						if (entry.type == data_table_value_type_e::invalid || entry.key.empty())
 						{
-							const data_table_entry_def_t& entry = def.entries[i];
+							asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
+							SFG_ERR("data table validation failed ({0}): entry {1} has invalid type or empty key", asset.runtime.relative_path.c_str(), i);
+							continue;
+						}
 
-							if (entry.type == data_table_value_type_e::invalid || entry.key.empty())
+						const sid_t key_hash = hashing_t::to_sid(entry.key);
+
+						for (size_t j = 0; j < i; ++j)
+						{
+							if (hashing_t::to_sid(def.entries[j].key) == key_hash)
 							{
 								asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
-								SFG_ERR("data table validation failed ({0}): entry {1} has invalid type or empty key", asset.runtime.relative_path.c_str(), i);
-								continue;
+								SFG_ERR("data table validation failed ({0}): duplicate key '{1}'", asset.runtime.relative_path.c_str(), entry.key.c_str());
+								break;
 							}
+						}
 
-							const sid_t key_hash = hashing_t::to_sid(entry.key);
+						if (entry.type != data_table_value_type_e::resource || entry.resource_handle == NULL_RESOURCE_HANDLE)
+							continue;
 
-							for (size_t j = 0; j < i; ++j)
-							{
-								if (hashing_t::to_sid(def.entries[j].key) == key_hash)
-								{
-									asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
-									SFG_ERR("data table validation failed ({0}): duplicate key '{1}'", asset.runtime.relative_path.c_str(), entry.key.c_str());
-									break;
-								}
-							}
+						if (entry.resource_handle == asset.guid)
+						{
+							asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
+							SFG_ERR("data table validation failed ({0}): entry '{1}' references itself", asset.runtime.relative_path.c_str(), entry.key.c_str());
+							continue;
+						}
 
-							if (entry.type != data_table_value_type_e::resource || entry.resource_handle == NULL_RESOURCE_HANDLE)
-								continue;
+						const sid_t target_descriptor = editor_asset_descriptor_from_resource_type(entry.resource_type);
 
-							if (entry.resource_handle == asset.guid)
-							{
-								asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
-								SFG_ERR("data table validation failed ({0}): entry '{1}' references itself", asset.runtime.relative_path.c_str(), entry.key.c_str());
-								continue;
-							}
-
-							const sid_t target_descriptor = editor_asset_descriptor_from_resource_type(entry.resource_type);
-
-							if (target_descriptor == NULL_SID || !has_asset_of_type(manager, entry.resource_handle, target_descriptor))
-							{
-								asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
-								SFG_ERR("data table validation failed ({0}): missing resource dependency '{1}' ({2})", asset.runtime.relative_path.c_str(), entry.key.c_str(), entry.resource_handle);
-							}
+						if (target_descriptor == NULL_SID || !has_asset_of_type(manager, entry.resource_handle, target_descriptor))
+						{
+							asset.runtime.issue_flags |= editor_asset_issue_missing_dependency;
+							SFG_ERR("data table validation failed ({0}): missing resource dependency '{1}' ({2})", asset.runtime.relative_path.c_str(), entry.key.c_str(), entry.resource_handle);
 						}
 					}
 				}
@@ -703,8 +560,6 @@ namespace sfg
 		hash_map_t<sid_t, u8> valid_guids = {};
 		valid_guids.reserve(manager._table_assets.size() * 2);
 
-		vector_t<editor_asset_dependency_t> dependencies = {};
-
 		for (const auto& pair : manager._table_assets)
 		{
 			const editor_asset_t& asset = pair.second;
@@ -720,12 +575,10 @@ namespace sfg
 			if (asset.descriptor != "world"_hs && asset.descriptor != "prefab"_hs)
 				continue;
 
-			dependencies.resize(0);
-
-			if (!editor_asset_dependencies_t::fetch_dependencies(asset, dependencies))
+			if (!asset.runtime.dependencies_valid)
 				return 0;
 
-			for (const editor_asset_dependency_t& dependency : dependencies)
+			for (const editor_asset_dependency_t& dependency : asset.dependencies)
 			{
 				if (dependency.generated)
 					valid_guids.emplace(dependency.sid, 1);
@@ -849,7 +702,7 @@ namespace sfg
 				continue;
 			}
 
-			const u64  expected_fp = editor_asset_cooker_t::compute_cook_fingerprint(*descriptor, source_full_path.c_str(), asset.embedded_source, asset.cook_options);
+			const u64  expected_fp = editor_asset_cooker_t::compute_cook_fingerprint(*descriptor, source_full_path.c_str(), asset);
 			const bool needs_cook  = asset.runtime.fingerprint != expected_fp;
 			bool	   needs_thumb = false;
 
@@ -901,11 +754,19 @@ namespace sfg
 			const f32 progress = 0.50f + 0.45f * (static_cast<f32>(i) / static_cast<f32>(total_to_cook));
 			work_context.set_progress(progress, status);
 
+			nlohmann::json doc = {};
+
+			if (!editor_asset_io_t::read(asset, doc))
+			{
+				asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
+				continue;
+			}
+
 			const editor_asset_cook_context_t ctx = {
 				.asset_name		  = asset_name.c_str(),
 				.source_full_path = entry.source_full_path.c_str(),
-				.embedded_source  = &asset.embedded_source,
-				.cook_options	  = &asset.cook_options,
+				.embedded_source  = &doc["embedded_source"],
+				.cook_options	  = &doc["cook_options"],
 				.user_data		  = descriptor->cook_user_data,
 				.asset_guid		  = asset.guid,
 			};
@@ -1012,36 +873,5 @@ namespace sfg
 			return false;
 
 		return validate_material_def_with_shader_path(shader_source_full_path.c_str(), in_out_material);
-	}
-
-	bool editor_asset_validator_t::validate_material_embedded_source(const editor_asset_manager_t& manager, string_t& in_out_embedded_source)
-	{
-		if (in_out_embedded_source.empty())
-			return false;
-
-		const nlohmann::json parsed = nlohmann::json::parse(in_out_embedded_source, nullptr, false);
-
-		if (parsed.is_discarded() || !parsed.is_object())
-			return false;
-
-		material_def_t material = {};
-
-		try
-		{
-			parsed.get_to(material);
-		}
-		catch (const nlohmann::json::exception& error)
-		{
-			SFG_ERR("material validation failed: invalid material JSON: {0}", error.what());
-			return false;
-		}
-
-		if (!validate_material_def(manager, material))
-			return false;
-
-		nlohmann::json normalized_json = material;
-		normalized_json["schema"]	   = "sfg.schema.material";
-		in_out_embedded_source		   = normalized_json.dump();
-		return true;
 	}
 }

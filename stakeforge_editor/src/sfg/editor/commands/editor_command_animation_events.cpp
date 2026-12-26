@@ -33,7 +33,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 #include <algorithm>
 
@@ -108,28 +107,9 @@ namespace sfg
 			animation.event_count = math::min<size_t>(events.size(), MAX_CLIP_EVENTS);
 			std::copy_n(events.begin(), animation.event_count, animation.events);
 
-			nlohmann::json embedded_source = nlohmann::json::object();
-			embedded_source["events"]	   = nlohmann::json::array();
-
-			for (size_t i = 0; i < animation.event_count; ++i)
-			{
-				nlohmann::json ev_json = nlohmann::json::object();
-
-				if (!reflection_registry_t::get().type_to_json(type_id_t<animation_event_def_t>::value, &animation.events[i], nullptr, ev_json))
-				{
-					SFG_ERR("failed to serialize animation event for asset {0}", animation_guid);
-					return false;
-				}
-
-				embedded_source["events"].push_back(std::move(ev_json));
-			}
-
-			nlohmann::json editor_metadata		= nlohmann::json::object();
-			editor_metadata["preview_skeleton"] = animation.preview_skeleton;
-
 			editor_asset_operations_t& operations = editor_asset_manager_t::get().get_operations();
 
-			if (!operations.save_embedded_source(animation_guid, embedded_source.dump()) || !operations.save_editor_metadata(animation_guid, editor_metadata.dump()))
+			if (!operations.save_asset({.guid = animation_guid, .source = &animation, .metadata = &animation}))
 			{
 				SFG_ERR("failed to save animation asset {0}", animation_guid);
 				return false;

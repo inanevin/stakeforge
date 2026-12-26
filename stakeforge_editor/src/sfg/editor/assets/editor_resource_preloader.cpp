@@ -359,8 +359,8 @@ namespace sfg
 				}
 
 				const editor_asset_descriptor_t& shader_descriptor = *editor_asset_manager_t::get().find_descriptor("shader"_hs);
-				const string_t					 cook_options	   = entry.config.dump();
-				expected.fingerprint							   = editor_asset_cooker_t::compute_cook_fingerprint(shader_descriptor, source_path.c_str(), {}, cook_options);
+				const u64						 payload		   = editor_asset_cooker_t::payload_fingerprint(shader_descriptor.wire_version, shader_descriptor.raw_blob_version, nullptr, entry.config);
+				expected.fingerprint							   = editor_asset_cooker_t::compute_cook_fingerprint(shader_descriptor, source_path.c_str(), payload, entry.config);
 			}
 			else if (entry.type == resource_type_e::material)
 			{

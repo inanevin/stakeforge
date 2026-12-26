@@ -2353,18 +2353,6 @@ namespace sfg
 			if (!world_cooker_t::entity_to_prefab_json(world, entity_payload.entity, prefab_json))
 				continue;
 
-			string_t json_text = {};
-
-			try
-			{
-				json_text = prefab_json.dump();
-			}
-			catch (const nlohmann::json::exception& error)
-			{
-				SFG_ERR("failed to serialize prefab asset: {0}", error.what());
-				continue;
-			}
-
 			const char* const entity_name = world.get_entity_name(entity_payload.entity);
 			const string_t	  base_name	  = entity_name != nullptr && editor_directories_t::is_valid_asset_name(entity_name) ? entity_name : "prefab";
 			string_t		  unique_name = base_name;
@@ -2396,7 +2384,7 @@ namespace sfg
 
 			const editor_asset_create_desc_t desc{
 				.name				= unique_name.c_str(),
-				.embedded_source	= std::move(json_text),
+				.source				= editor_asset_value_t::take_json(prefab_json),
 				.parent_folder_guid = target_folder_guid,
 				.descriptor			= "prefab"_hs,
 				.allow_overwrite	= false,

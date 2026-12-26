@@ -31,7 +31,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -74,17 +73,9 @@ namespace sfg
 			if (library_guid == NULL_SID)
 				return false;
 
-			nlohmann::json source = nlohmann::json::object();
+			editor_asset_operations_t& operations = editor_asset_manager_t::get().get_operations();
 
-			if (!reflection_registry_t::get().type_to_json(type_id_t<animation_library_def_t>::value, &panel.get_library_def(), nullptr, source))
-			{
-				SFG_ERR("failed to serialize animation library asset: {0}", library_guid);
-				return false;
-			}
-
-			source["schema"] = "sfg.schema.animation_library";
-
-			if (!editor_asset_manager_t::get().get_operations().save_embedded_source(library_guid, source.dump()))
+			if (!operations.save_asset({.guid = library_guid, .source = &panel.get_library_def()}))
 			{
 				SFG_ERR("failed to save animation library asset: {0}", library_guid);
 				return false;

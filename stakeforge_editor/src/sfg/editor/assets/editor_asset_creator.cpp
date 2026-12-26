@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_creator.hpp"
 #include "editor/assets/editor_ragdoll_util.hpp"
 #include "editor/assets/editor_asset_descriptions.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/assets/editor_asset_validator.hpp"
 #include "editor/editor_directories.hpp"
@@ -34,13 +35,14 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
-#include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/animation_library_def.hpp>
 #include <sfg/core/runtime/resources/curve_def.hpp>
 #include <sfg/core/runtime/resources/data_table_def.hpp>
+#include <sfg/core/runtime/resources/material_def.hpp>
 #include <sfg/core/runtime/resources/ragdoll_def.hpp>
 #include <sfg/core/runtime/resources/sequence_def.hpp>
 #include <sfg/core/runtime/resources/widget_def.hpp>
+#include <sfg/core/runtime/resources/shader_cook.hpp>
 #include <sfg/core/runtime/resources/shader_types.hpp>
 #include <sfg/core/runtime/resources/skeleton_def.hpp>
 #include <sfg/core/runtime/resources/world_cook.hpp>
@@ -145,20 +147,35 @@ namespace sfg
 				return false;
 			}
 
-			const string_t		 template_text = file_system_t::read_file_as_string(full_template_path.c_str());
-			const nlohmann::json template_doc  = nlohmann::json::parse(template_text, nullptr, false);
+			nlohmann::json template_doc = {};
 
-			if (template_doc.is_discarded())
-			{
-				SFG_ERR("failed to parse asset template: {0}", full_template_path);
+			if (!editor_asset_io_t::read_file(full_template_path, template_doc))
 				return false;
-			}
 
-			editor_asset_t template_asset = {};
+			material_def_t			   material = {};
+			editor_asset_create_desc_t desc		= {};
+			desc.name							= name;
+			desc.parent_folder_guid				= parent_folder_guid;
+			desc.descriptor						= descriptor;
 
 			try
 			{
-				template_doc.get_to(template_asset);
+				if (descriptor == "material"_hs)
+				{
+					template_doc.at("embedded_source").get_to(material);
+
+					if (!editor_asset_validator_t::validate_material_def(manager, material))
+						return false;
+
+					desc.source = &material;
+				}
+				else
+				{
+					desc.source = editor_asset_value_t::take_json(template_doc.at("embedded_source"));
+				}
+
+				if (template_doc.contains("cook_options"))
+					desc.options = editor_asset_value_t::take_json(template_doc.at("cook_options"));
 			}
 			catch (const nlohmann::json::exception& error)
 			{
@@ -166,39 +183,17 @@ namespace sfg
 				return false;
 			}
 
-			editor_asset_create_desc_t desc = {};
-			desc.name						= name;
-			desc.embedded_source			= std::move(template_asset.embedded_source);
-			desc.cook_options				= std::move(template_asset.cook_options);
-			desc.parent_folder_guid			= parent_folder_guid;
-			desc.descriptor					= descriptor;
-
-			if (descriptor == "material"_hs && !editor_asset_validator_t::validate_material_embedded_source(manager, desc.embedded_source))
-				return false;
-
 			return manager.get_operations().create_asset(desc);
 		}
 
-		template <typename def_t> bool create_from_reflected_def(editor_asset_operations_t& operations, sid_t descriptor, const char* schema, sid_t parent_folder_guid, const char* name)
+		template <typename T> bool create_from_def(editor_asset_manager_t& manager, sid_t descriptor, sid_t parent_folder_guid, const char* name, const T& definition = {})
 		{
-			def_t		   definition	   = {};
-			nlohmann::json embedded_source = nlohmann::json::object();
-
-			if (!reflection_registry_t::get().type_to_json(type_id_t<def_t>::value, &definition, nullptr, embedded_source))
-			{
-				SFG_ERR("failed to serialize initial definition for schema {0}", schema);
-				return false;
-			}
-
-			embedded_source["schema"] = schema;
-
 			editor_asset_create_desc_t desc = {};
+			desc.source						= &definition;
 			desc.name						= name;
-			desc.embedded_source			= embedded_source.dump();
 			desc.parent_folder_guid			= parent_folder_guid;
 			desc.descriptor					= descriptor;
-
-			return operations.create_asset(desc);
+			return manager.get_operations().create_asset(desc);
 		}
 
 		bool create_shader(editor_asset_operations_t& operations, sid_t item_id, sid_t parent_folder_guid, const char* name)
@@ -211,13 +206,9 @@ namespace sfg
 				return false;
 			}
 
-			nlohmann::json cook_options	 = nlohmann::json::object();
-			cook_options["schema"]		 = "sfg.schema.shader";
-			cook_options["include_dirs"] = {"assets/shaders/"};
-			cook_options["type"]		 = static_cast<u8>(entry.shader_type);
-
-			if (entry.shader_type == shader_type_e::custom_shader)
-				cook_options["custom_type_name"] = "";
+			shader_cook_config_t config = {};
+			config.include_dirs.emplace_back("assets/shaders/");
+			config.type = entry.shader_type;
 
 			string_t source_template_full = editor_directories_t::get_editor_assets();
 			source_template_full += entry.template_rel;
@@ -226,7 +217,7 @@ namespace sfg
 			desc.name						= name;
 			desc.source_template_full_path	= source_template_full.c_str();
 			desc.source_extension			= "hlsl";
-			desc.cook_options				= cook_options.dump();
+			desc.options					= &config;
 			desc.parent_folder_guid			= parent_folder_guid;
 			desc.descriptor					= "shader"_hs;
 
@@ -252,34 +243,19 @@ namespace sfg
 		case "world"_hs:
 			return create_from_template(manager, descriptor, "editor/templates/worlds/world.sfg_asset", parent_folder_guid, name);
 		case "curve"_hs:
-			return create_from_reflected_def<curve_def_t>(operations, descriptor, "sfg.schema.curve", parent_folder_guid, name);
+			return create_from_def<curve_def_t>(manager, descriptor, parent_folder_guid, name);
 		case "animation_library"_hs:
-			return create_from_reflected_def<animation_library_def_t>(operations, descriptor, "sfg.schema.animation_library", parent_folder_guid, name);
+			return create_from_def<animation_library_def_t>(manager, descriptor, parent_folder_guid, name);
 		case "ragdoll"_hs:
-			return create_from_reflected_def<ragdoll_def_t>(operations, descriptor, "sfg.schema.ragdoll", parent_folder_guid, name);
+			return create_from_def<ragdoll_def_t>(manager, descriptor, parent_folder_guid, name);
 		case "sequence"_hs:
-			return create_from_reflected_def<sequence_def_t>(operations, descriptor, "sfg.schema.sequence", parent_folder_guid, name);
-		case "data_table"_hs: {
-			const data_table_def_t	   def	= {};
-			const nlohmann::json	   json = def;
-			editor_asset_create_desc_t desc = {};
-			desc.name						= name;
-			desc.embedded_source			= json.dump();
-			desc.parent_folder_guid			= parent_folder_guid;
-			desc.descriptor					= descriptor;
-			return operations.create_asset(desc);
-		}
+			return create_from_def<sequence_def_t>(manager, descriptor, parent_folder_guid, name);
+		case "data_table"_hs:
+			return create_from_def<data_table_def_t>(manager, descriptor, parent_folder_guid, name);
 		case "widget"_hs: {
 			widget_def_t def = {};
 			def.add_template_node(widget_node_type_e::rect, NULL_SID);
-
-			const nlohmann::json	   json = def;
-			editor_asset_create_desc_t desc = {};
-			desc.name						= name;
-			desc.embedded_source			= json.dump();
-			desc.parent_folder_guid			= parent_folder_guid;
-			desc.descriptor					= descriptor;
-			return operations.create_asset(desc);
+			return create_from_def(manager, descriptor, parent_folder_guid, name, def);
 		}
 		default:
 			SFG_ERR("unhandled asset create menu descriptor: {0}", descriptor);
@@ -310,7 +286,7 @@ namespace sfg
 
 		editor_asset_create_desc_t desc = {};
 		desc.name						= resolved_name;
-		desc.embedded_source			= prefab_json.dump();
+		desc.source						= editor_asset_value_t::take_json(prefab_json);
 		desc.parent_folder_guid			= parent_folder_guid;
 		desc.descriptor					= "prefab"_hs;
 		desc.allow_overwrite			= allow_overwrite;
@@ -333,7 +309,7 @@ namespace sfg
 
 		editor_asset_create_desc_t desc = {};
 		desc.name						= name;
-		desc.embedded_source			= world_json.dump();
+		desc.source						= editor_asset_value_t::take_json(world_json);
 		desc.parent_folder_guid			= parent_folder_guid;
 		desc.descriptor					= "world"_hs;
 		desc.guid						= existing_guid;
@@ -354,21 +330,11 @@ namespace sfg
 		ragdoll_def_t  ragdoll	= {};
 		ragdoll.target_skeleton = skeleton_guid;
 
-		if (!manager.load_skeleton_def(skeleton_guid, skeleton) || !editor_ragdoll_util_t::generate(skeleton, ragdoll))
+		if (!editor_asset_io_t::load_skeleton_def(skeleton_guid, skeleton) || !editor_ragdoll_util_t::generate(skeleton, ragdoll))
 		{
 			SFG_ERR("failed to generate ragdoll definition from skeleton {0}", skeleton_guid);
 			return false;
 		}
-
-		nlohmann::json definition = nlohmann::json::object();
-
-		if (!reflection_registry_t::get().type_to_json(type_id_t<ragdoll_def_t>::value, &ragdoll, nullptr, definition))
-		{
-			SFG_ERR("failed to serialize generated ragdoll definition for skeleton {0}", skeleton_guid);
-			return false;
-		}
-
-		definition["schema"] = "sfg.schema.ragdoll";
 
 		const sid_t target_folder_guid = skeleton_asset->runtime.is_engine_asset ? NULL_SID : skeleton_asset->runtime.parent_folder_guid;
 		string_t	target_folder_full = editor_project_t::get()._runtime.assets_path;
@@ -415,7 +381,7 @@ namespace sfg
 
 		editor_asset_create_desc_t desc = {};
 		desc.name						= name.c_str();
-		desc.embedded_source			= definition.dump();
+		desc.source						= &ragdoll;
 		desc.parent_folder_guid			= target_folder_guid;
 		desc.descriptor					= "ragdoll"_hs;
 

@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world_placement_controller.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/world/editor_world_util.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_settings.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
@@ -79,7 +80,7 @@ namespace sfg
 
 			mesh_def_t def = {};
 
-			if (!editor_asset_manager_t::get().load_mesh_def(guid, def))
+			if (!editor_asset_io_t::load_mesh_def(guid, def))
 				return false;
 
 			bounds = def.local_bounds;
@@ -88,7 +89,7 @@ namespace sfg
 
 		bool prefab_bounds(const editor_asset_t& asset, aabb_t& bounds)
 		{
-			const nlohmann::json source = nlohmann::json::parse(asset.embedded_source, nullptr, false);
+			const nlohmann::json source = editor_asset_io_t::read_source(asset);
 
 			if (!source.is_object())
 				return false;

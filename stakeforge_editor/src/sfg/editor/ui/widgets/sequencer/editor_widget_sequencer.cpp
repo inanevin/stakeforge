@@ -1757,7 +1757,7 @@ namespace sfg
 
 				const editor_asset_t* asset = assets.find_asset(player.sequence);
 
-				if (asset == nullptr || asset->descriptor != "sequence"_hs || asset->embedded_source.empty())
+				if (asset == nullptr || asset->descriptor != "sequence"_hs || !asset->runtime.has_source)
 					continue;
 
 				if (row.id == _controller->get_active_player_entity() && player.sequence == _controller->get_active_sequence_guid())

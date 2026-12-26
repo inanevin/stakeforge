@@ -23,9 +23,9 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "editor/editor_exports.hpp"
+#include "editor/commands/editor_command_snapshot.hpp"
 
 #include <sfg/core/common/size_definitions.hpp>
-#include <sfg/core/memory/chunk_allocator.hpp>
 
 namespace sfg
 {
@@ -34,12 +34,11 @@ namespace sfg
 
 	struct editor_command_widget_edit_payload_t
 	{
-		editor_panel_widget_editor_t* panel				= nullptr;
-		sid_t						  widget_id			= NULL_SID;
-		sid_t						  previous_selected = NULL_SID;
-		sid_t						  post_selected		= NULL_SID;
-		chunk_handle32_t			  previous_json		= {};
-		chunk_handle32_t			  post_json			= {};
+		editor_panel_widget_editor_t*			panel			  = nullptr;
+		sid_t									widget_id		  = NULL_SID;
+		sid_t									previous_selected = NULL_SID;
+		sid_t									post_selected	  = NULL_SID;
+		editor_command_snapshot_t<widget_def_t> definitions		  = {};
 	};
 
 	class SFG_EDITOR_API editor_command_widget_edit_t final

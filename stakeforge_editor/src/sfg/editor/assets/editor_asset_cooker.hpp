@@ -33,10 +33,10 @@ namespace sfg
 	public:
 		editor_asset_cooker_t() = delete;
 
-		static u64 compute_cook_fingerprint(
-			u32 wire_version, u32 raw_blob_version, bool file_source, editor_asset_fingerprint_fn fingerprint_extra_fn, void* cook_user_data, const char* source_full_path, const string_t& embedded_source, const string_t& cook_options);
-		static u64	compute_cook_fingerprint(const editor_asset_descriptor_t& descriptor, const char* source_full_path, const string_t& embedded_source, const string_t& cook_options);
-		static u64	shader_fingerprint_extra(const char* source_full_path, const string_t& cook_options, void* user_data);
+		static u64	payload_fingerprint(u32 wire_version, u32 raw_blob_version, const nlohmann::json& embedded_source, const nlohmann::json& cook_options);
+		static u64	compute_cook_fingerprint(const editor_asset_descriptor_t& descriptor, const char* source_full_path, const editor_asset_t& asset);
+		static u64	compute_cook_fingerprint(const editor_asset_descriptor_t& descriptor, const char* source_full_path, u64 payload, const nlohmann::json& options);
+		static u64	shader_fingerprint_extra(const char* source_full_path, const nlohmann::json& cook_options, void* user_data);
 		static bool cook_to_cache(editor_asset_cook_fn cook_fn, const editor_asset_cook_context_t& context, u64 fingerprint, const char* cache_dir, const char* cache_path);
 
 		static bool cook_audio(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload);

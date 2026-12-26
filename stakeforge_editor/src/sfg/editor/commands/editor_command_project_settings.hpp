@@ -27,7 +27,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_settings.hpp"
 
 #include <sfg/core/common/size_definitions.hpp>
-#include <sfg/core/memory/chunk_allocator.hpp>
 
 namespace sfg
 {
@@ -37,16 +36,6 @@ namespace sfg
 		editor_settings_configurable_t editor  = {};
 
 		bool operator==(const editor_command_project_settings_data_t&) const = default;
-	};
-
-	struct editor_command_edit_project_settings_payload_t
-	{
-		chunk_handle32_t previous_project_settings = {};
-		chunk_handle32_t post_project_settings	   = {};
-		chunk_handle32_t previous_editor_settings  = {};
-		chunk_handle32_t post_editor_settings	   = {};
-		sid_t			 previous_last_world_guid  = NULL_SID;
-		sid_t			 post_last_world_guid	   = NULL_SID;
 	};
 
 	class SFG_EDITOR_API editor_command_project_settings_t final

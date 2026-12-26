@@ -21,7 +21,8 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/editor_asset_cooker.hpp"
-#include "editor/assets/editor_asset_dependencies.hpp"
+#include "editor/assets/editor_asset_io.hpp"
+#include "editor/blockout/editor_blockout_resources.hpp"
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
@@ -68,16 +69,72 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/serialization/serialization.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
+#include <cmath>
+
 namespace sfg
 {
 	namespace
 	{
-		template <typename T> bool deserialize_optional_reflected_json(const string_t* json_text, T& out_value, sid_t asset_guid, const char* label)
+		u64 hash_string(u64 seed, const string_t& text)
 		{
-			if (json_text == nullptr || json_text->empty())
+			return hashing_t::hash_u64(hashing_t::hash_u64_combine(seed, static_cast<u64>(text.size())), text.data(), text.size());
+		}
+
+		u64 hash_payload(u64 seed, const nlohmann::json& value)
+		{
+			using kind_e	  = nlohmann::json::value_t;
+			const kind_e kind = value.type();
+
+			switch (kind)
+			{
+			case kind_e::object: {
+				const auto& object = value.get_ref<const nlohmann::json::object_t&>();
+				seed			   = hashing_t::hash_u64_combine(seed, kind, static_cast<u64>(object.size()));
+
+				for (const auto& [key, element] : object)
+					seed = hash_payload(hash_string(seed, key), element);
+
+				return seed;
+			}
+			case kind_e::array: {
+				const auto& array = value.get_ref<const nlohmann::json::array_t&>();
+				seed			  = hashing_t::hash_u64_combine(seed, kind, static_cast<u64>(array.size()));
+
+				for (const nlohmann::json& element : array)
+					seed = hash_payload(seed, element);
+
+				return seed;
+			}
+			case kind_e::string:
+				return hash_string(hashing_t::hash_u64_combine(seed, kind), value.get_ref<const string_t&>());
+			case kind_e::number_integer: {
+				// positive integers parse back as unsigned
+				const i64 number = value.get<i64>();
+				return hashing_t::hash_u64_combine(seed, number < 0 ? kind : kind_e::number_unsigned, number);
+			}
+			case kind_e::number_unsigned:
+				return hashing_t::hash_u64_combine(seed, kind, value.get<u64>());
+			case kind_e::number_float: {
+				const double number = value.get<double>();
+
+				if (!std::isfinite(number))
+					return hashing_t::hash_u64_combine(seed, kind_e::null);
+
+				return hashing_t::hash_u64_combine(seed, kind, number);
+			}
+			case kind_e::boolean:
+				return hashing_t::hash_u64_combine(seed, kind, value.get<bool>());
+			default:
+				return hashing_t::hash_u64_combine(seed, kind);
+			}
+		}
+
+		template <typename T> bool deserialize_optional_reflected_json(const nlohmann::json* json_text, T& out_value, sid_t asset_guid, const char* label)
+		{
+			if (json_text == nullptr || json_text->is_null())
 				return true;
 
-			const nlohmann::json parsed = nlohmann::json::parse(*json_text, nullptr, false);
+			const nlohmann::json& parsed = *json_text;
 
 			if (parsed.is_discarded() || !parsed.is_object())
 			{
@@ -102,9 +159,9 @@ namespace sfg
 			return true;
 		}
 
-		template <typename T> bool deserialize_required_reflected_json(const string_t* json_text, T& out_value, sid_t asset_guid, const char* label)
+		template <typename T> bool deserialize_required_reflected_json(const nlohmann::json* json_text, T& out_value, sid_t asset_guid, const char* label)
 		{
-			if (json_text == nullptr || json_text->empty())
+			if (json_text == nullptr || json_text->is_null())
 			{
 				SFG_ERR("missing {0} for asset {1}", label, asset_guid);
 				return false;
@@ -114,59 +171,48 @@ namespace sfg
 		}
 	}
 
-	u64 editor_asset_cooker_t::compute_cook_fingerprint(
-		u32 wire_version, u32 raw_blob_version, bool file_source, editor_asset_fingerprint_fn fingerprint_extra_fn, void* cook_user_data, const char* source_full_path, const string_t& embedded_source, const string_t& cook_options)
+	u64 editor_asset_cooker_t::payload_fingerprint(u32 wire_version, u32 raw_blob_version, const nlohmann::json& embedded_source, const nlohmann::json& cook_options)
 	{
-		u64 fingerprint = hashing_t::hash_u64(&wire_version, sizeof(wire_version));
-		fingerprint		= hashing_t::hash_u64_combine(fingerprint, raw_blob_version);
+		const u64 seed	  = hashing_t::hash_u64(&wire_version, sizeof(wire_version));
+		const u64 version = hashing_t::hash_u64_combine(seed, raw_blob_version);
+		return hash_payload(hash_payload(version, cook_options), embedded_source);
+	}
 
-		const u64 cook_options_len = static_cast<u64>(cook_options.size());
-		fingerprint				   = hashing_t::hash_u64_combine(fingerprint, cook_options_len);
+	u64 editor_asset_cooker_t::compute_cook_fingerprint(const editor_asset_descriptor_t& descriptor, const char* source_full_path, const editor_asset_t& asset)
+	{
+		const nlohmann::json options = descriptor.fingerprint_extra_fn != nullptr ? editor_asset_io_t::read_options(asset) : nlohmann::json{};
+		return compute_cook_fingerprint(descriptor, source_full_path, asset.runtime.payload_fingerprint, options);
+	}
 
-		if (cook_options_len != 0)
-			fingerprint = hashing_t::hash_u64(fingerprint, cook_options.data(), cook_options.size());
+	u64 editor_asset_cooker_t::compute_cook_fingerprint(const editor_asset_descriptor_t& descriptor, const char* source_full_path, u64 payload, const nlohmann::json& options)
+	{
+		u64 fingerprint = payload;
 
-		const u64 embedded_source_len = static_cast<u64>(embedded_source.size());
-		fingerprint					  = hashing_t::hash_u64_combine(fingerprint, embedded_source_len);
-
-		if (embedded_source_len != 0)
-			fingerprint = hashing_t::hash_u64(fingerprint, embedded_source.data(), embedded_source.size());
-
-		if (file_source && source_full_path != nullptr && source_full_path[0] != '\0')
+		if (descriptor.file_source && source_full_path != nullptr && source_full_path[0] != '\0')
 		{
 			const u64 modified_ticks = file_system_t::get_last_modified_ticks(source_full_path);
 			const u64 file_size		 = static_cast<u64>(file_system_t::get_file_size(source_full_path));
 			fingerprint				 = hashing_t::hash_u64_combine(fingerprint, modified_ticks, file_size);
 		}
 
-		if (fingerprint_extra_fn != nullptr)
+		if (descriptor.fingerprint_extra_fn != nullptr)
 		{
-			const u64 extra = fingerprint_extra_fn(source_full_path, cook_options, cook_user_data);
+			const u64 extra = descriptor.fingerprint_extra_fn(source_full_path, options, descriptor.cook_user_data);
 			fingerprint		= hashing_t::hash_u64_combine(fingerprint, extra);
 		}
 
 		return fingerprint;
 	}
 
-	u64 editor_asset_cooker_t::compute_cook_fingerprint(const editor_asset_descriptor_t& descriptor, const char* source_full_path, const string_t& embedded_source, const string_t& cook_options)
-	{
-		return compute_cook_fingerprint(descriptor.wire_version, descriptor.raw_blob_version, descriptor.file_source, descriptor.fingerprint_extra_fn, descriptor.cook_user_data, source_full_path, embedded_source, cook_options);
-	}
-
-	u64 editor_asset_cooker_t::shader_fingerprint_extra(const char* source_full_path, const string_t& cook_options, void*)
+	u64 editor_asset_cooker_t::shader_fingerprint_extra(const char* source_full_path, const nlohmann::json& cook_options, void*)
 	{
 		if (source_full_path == nullptr || source_full_path[0] == '\0')
 			return 0;
 
 		shader_cook_config_t config = {};
 
-		if (!cook_options.empty())
-		{
-			const nlohmann::json parsed = nlohmann::json::parse(cook_options, nullptr, false);
-
-			if (!parsed.is_discarded() && parsed.is_object())
-				reflection_registry_t::get().type_from_json(type_id_t<shader_cook_config_t>::value, &config, nullptr, parsed);
-		}
+		if (!deserialize_optional_reflected_json(&cook_options, config, NULL_SID, "shader cook options"))
+			return 0;
 
 		return shader_cooker_t::collect_source_tick(config, source_full_path);
 	}
@@ -336,9 +382,9 @@ namespace sfg
 
 		def.event_count = 0;
 
-		if (context.embedded_source != nullptr && !context.embedded_source->empty())
+		if (context.embedded_source != nullptr && !context.embedded_source->is_null())
 		{
-			const nlohmann::json embedded = nlohmann::json::parse(*context.embedded_source, nullptr, false);
+			const nlohmann::json& embedded = *context.embedded_source;
 
 			if (embedded.is_discarded() || !embedded.is_object())
 			{
@@ -372,13 +418,13 @@ namespace sfg
 
 	bool editor_asset_cooker_t::cook_material(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload)
 	{
-		if (context.embedded_source == nullptr || context.embedded_source->empty())
+		if (context.embedded_source == nullptr || context.embedded_source->is_null())
 		{
 			SFG_ERR("missing material embedded source for asset {0}", context.asset_guid);
 			return false;
 		}
 
-		const nlohmann::json embedded = nlohmann::json::parse(*context.embedded_source, nullptr, false);
+		const nlohmann::json& embedded = *context.embedded_source;
 
 		if (embedded.is_discarded() || !embedded.is_object())
 		{
@@ -481,17 +527,22 @@ namespace sfg
 
 	bool editor_asset_cooker_t::cook_prefab(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload)
 	{
-		if (context.embedded_source == nullptr || context.embedded_source->empty())
+		if (context.embedded_source == nullptr || context.embedded_source->is_null())
 		{
 			SFG_ERR("prefab has no embedded source: {0}", context.asset_guid);
 			return false;
 		}
 
-		const nlohmann::json				source		 = nlohmann::json::parse(*context.embedded_source, nullptr, false);
-		vector_t<editor_asset_dependency_t> dependencies = {};
+		const nlohmann::json& source = *context.embedded_source;
 
-		if (source.is_discarded() || !editor_asset_dependencies_t::fetch_dependencies("prefab"_hs, source, dependencies, context.cache_dir))
+		if (!source.is_object() || !source.contains("local_entities") || !source.at("local_entities").is_array())
 			return false;
+
+		if (context.cache_dir != nullptr && !editor_blockout_resources_t::ensure_cached("prefab"_hs, source, context.cache_dir))
+		{
+			SFG_ERR("failed to prepare prefab blockout resources for {0}", context.asset_guid);
+			return false;
+		}
 
 		out_header = {
 			.type	 = resource_type_e::prefab,
@@ -499,7 +550,7 @@ namespace sfg
 			.version = prefab_loader_t::WIRE_VERSION,
 		};
 
-		out_payload << *context.embedded_source;
+		out_payload << source.dump();
 		return true;
 	}
 
@@ -607,13 +658,13 @@ namespace sfg
 
 	bool editor_asset_cooker_t::cook_data_table(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload)
 	{
-		if (context.embedded_source == nullptr || context.embedded_source->empty())
+		if (context.embedded_source == nullptr || context.embedded_source->is_null())
 		{
 			SFG_ERR("data table asset {0} has no embedded source", context.asset_guid);
 			return false;
 		}
 
-		const nlohmann::json parsed = nlohmann::json::parse(*context.embedded_source, nullptr, false);
+		const nlohmann::json& parsed = *context.embedded_source;
 
 		if (parsed.is_discarded() || !parsed.is_object())
 		{
@@ -653,13 +704,13 @@ namespace sfg
 
 	bool editor_asset_cooker_t::cook_widget(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload)
 	{
-		if (context.embedded_source == nullptr || context.embedded_source->empty())
+		if (context.embedded_source == nullptr || context.embedded_source->is_null())
 		{
 			SFG_ERR("widget asset {0} has no embedded source", context.asset_guid);
 			return false;
 		}
 
-		const nlohmann::json parsed = nlohmann::json::parse(*context.embedded_source, nullptr, false);
+		const nlohmann::json& parsed = *context.embedded_source;
 
 		if (parsed.is_discarded() || !parsed.is_object())
 		{

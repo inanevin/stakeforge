@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor_widget_shader_editor.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_shader.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
@@ -30,7 +31,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -90,30 +90,14 @@ namespace sfg
 		for (const sid_t shader : shaders)
 		{
 			const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(shader);
+
 			if (asset == nullptr || asset->descriptor != "shader"_hs)
 				continue;
 
-			shader_cook_config_t config	 = {};
-			const nlohmann::json options = asset->cook_options.empty() ? nlohmann::json::object() : nlohmann::json::parse(asset->cook_options, nullptr, false);
+			shader_cook_config_t config = {};
 
-			if (options.is_discarded() || !options.is_object())
+			if (asset->runtime.has_options && !editor_asset_io_t::load_cook_options(shader, config))
 				continue;
-
-			try
-			{
-				const bool converted = reflection_registry_t::get().type_from_json(type_id_t<shader_cook_config_t>::value, &config, nullptr, options);
-
-				if (!converted)
-				{
-					SFG_ERR("failed to read shader cook options for asset {0}", shader);
-					continue;
-				}
-			}
-			catch (const nlohmann::json::exception& exception)
-			{
-				SFG_ERR("invalid shader cook options for asset {0}: {1}", shader, exception.what());
-				continue;
-			}
 
 			if (config.type != shader_type_e::custom_shader)
 				all_custom = false;

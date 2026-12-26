@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/ui/widgets/inspector/editor_widget_inspector.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/blockout/editor_blockout_controller.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
@@ -43,7 +44,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/runtime/resources/skeleton_def.hpp>
 #include <algorithm>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -385,7 +385,7 @@ namespace sfg
 			const component_skeleton_t* rig		 = table.find_as_const<component_skeleton_t>(panel._display_entities[entity_index]);
 			skeleton_def_t				skeleton = {};
 
-			if (rig == nullptr || !editor_asset_manager_t::get().load_skeleton_def(rig->skeleton, skeleton))
+			if (rig == nullptr || !editor_asset_io_t::load_skeleton_def(rig->skeleton, skeleton))
 			{
 				panel._mask_dropdown_names.resize(0);
 				break;

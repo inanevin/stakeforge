@@ -26,6 +26,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/data/ostream.hpp"
 #include "core/vendor/nhlohmann/json.hpp"
 
+#include <array>
+
 namespace sfg
 {
 	void world_cook_entity_header_t::serialize(ostream_t& stream) const
@@ -40,11 +42,7 @@ namespace sfg
 
 	void to_json(nlohmann::json& j, const world_cook_entity_header_t& header)
 	{
-		nlohmann::json prefab_entities = nlohmann::json::array();
-		for (entity_guid_t g : header.prefab_entity_guids)
-			prefab_entities.push_back(g);
-
-		j["prefab_entity_guids"] = prefab_entities;
+		j["prefab_entity_guids"] = header.prefab_entity_guids;
 		j["guid"]				 = header.guid;
 		j["parent_guid"]		 = header.parent_guid;
 		j["name"]				 = header.name;
@@ -66,15 +64,15 @@ namespace sfg
 				header.prefab_entity_guids.push_back(guid_json.get<entity_guid_t>());
 		}
 
-		header.guid						 = j.value<entity_guid_t>("guid", NULL_ENTITY_GUID);
-		header.parent_guid				 = j.value<entity_guid_t>("parent_guid", NULL_ENTITY_GUID);
-		header.name						 = j.value<string_t>("name", "");
-		header.prefab					 = j.value<resource_handle_t>("prefab", NULL_RESOURCE_HANDLE);
-		const nlohmann::json local_pos	 = j.value("local_pos", nlohmann::json::array());
-		const nlohmann::json local_rot	 = j.value("local_rot", nlohmann::json::array());
-		const nlohmann::json local_scale = j.value("local_scale", nlohmann::json::array());
-		header.local_pos				 = local_pos.is_array() && local_pos.size() >= 3 ? vec3f_t{local_pos.at(0).get<f32>(), local_pos.at(1).get<f32>(), local_pos.at(2).get<f32>()} : vec3f_t::zero;
-		header.local_rot				 = local_rot.is_array() && local_rot.size() >= 4 ? quat_t{local_rot.at(0).get<f32>(), local_rot.at(1).get<f32>(), local_rot.at(2).get<f32>(), local_rot.at(3).get<f32>()} : quat_t{};
-		header.local_scale				 = local_scale.is_array() && local_scale.size() >= 3 ? vec3f_t{local_scale.at(0).get<f32>(), local_scale.at(1).get<f32>(), local_scale.at(2).get<f32>()} : vec3f_t::one;
+		header.guid			   = j.value<entity_guid_t>("guid", NULL_ENTITY_GUID);
+		header.parent_guid	   = j.value<entity_guid_t>("parent_guid", NULL_ENTITY_GUID);
+		header.name			   = j.value<string_t>("name", "");
+		header.prefab		   = j.value<resource_handle_t>("prefab", NULL_RESOURCE_HANDLE);
+		const auto local_pos   = j.value<std::array<f32, 3>>("local_pos", {0.0f, 0.0f, 0.0f});
+		const auto local_rot   = j.value<std::array<f32, 4>>("local_rot", {0.0f, 0.0f, 0.0f, 1.0f});
+		const auto local_scale = j.value<std::array<f32, 3>>("local_scale", {1.0f, 1.0f, 1.0f});
+		header.local_pos	   = {local_pos[0], local_pos[1], local_pos[2]};
+		header.local_rot	   = {local_rot[0], local_rot[1], local_rot[2], local_rot[3]};
+		header.local_scale	   = {local_scale[0], local_scale[1], local_scale[2]};
 	}
 }

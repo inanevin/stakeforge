@@ -36,6 +36,9 @@ namespace sfg
 		f32 friction		= 0.2f;
 		f32 angular_damping = 0.05f;
 		f32 linear_damping	= 0.05f;
+
+		/// <summary>Compares all authored settings.</summary>
+		bool operator==(const physical_material_def_t&) const = default;
 	};
 
 	SFG_DEFINE_TYPE_ID(physical_material_def_t);

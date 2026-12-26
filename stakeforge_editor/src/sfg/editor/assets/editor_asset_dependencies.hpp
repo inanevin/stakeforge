@@ -48,10 +48,10 @@ namespace sfg
 		editor_asset_dependencies_t(const editor_asset_dependencies_t&)			   = delete;
 		editor_asset_dependencies_t& operator=(const editor_asset_dependencies_t&) = delete;
 
-		/// <summary>Collects resource references and optionally prepares generated dependencies in the supplied cache directory.</summary>
-		static bool fetch_dependencies(const editor_asset_t& asset, vector_t<editor_asset_dependency_t>& out_dependencies, const char* cache_dir = nullptr);
+		/// <summary>Appends indexed resource references without reading the asset or touching its cache.</summary>
+		static bool fetch_dependencies(const editor_asset_t& asset, vector_t<editor_asset_dependency_t>& out_dependencies);
 
-		/// <summary>Collects dependencies directly from a parsed source document.</summary>
-		static bool fetch_dependencies(sid_t descriptor, const nlohmann::json& source, vector_t<editor_asset_dependency_t>& out_dependencies, const char* cache_dir = nullptr);
+		/// <summary>Appends references from the parsed document and marks those supplied by blockout brushes.</summary>
+		static bool fetch_dependencies(sid_t descriptor, const nlohmann::json& source, vector_t<editor_asset_dependency_t>& out_dependencies);
 	};
 }

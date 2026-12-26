@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widget_data_table_editor.hpp"
 
 #include "editor/assets/editor_asset_descriptions.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_data_table.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
@@ -39,7 +40,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/runtime/ui/input/input_router.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -361,15 +361,7 @@ namespace sfg
 
 		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(data_table_id);
 
-		if (asset == nullptr || asset->descriptor != "data_table"_hs || asset->embedded_source.empty())
-		{
-			_ui->get_tree().set_visible(_fold.get_root(), false, false);
-			return;
-		}
-
-		const nlohmann::json parsed = nlohmann::json::parse(asset->embedded_source, nullptr, false);
-
-		if (parsed.is_discarded() || !parsed.is_object())
+		if (asset == nullptr || asset->descriptor != "data_table"_hs || !asset->runtime.has_source)
 		{
 			_ui->get_tree().set_visible(_fold.get_root(), false, false);
 			return;
@@ -377,13 +369,8 @@ namespace sfg
 
 		data_table_def_t loaded = {};
 
-		try
+		if (!editor_asset_io_t::load_source(asset->guid, loaded))
 		{
-			parsed.get_to(loaded);
-		}
-		catch (const nlohmann::json::exception& error)
-		{
-			SFG_ERR("failed to parse data table {0}: {1}", data_table_id, error.what());
 			_ui->get_tree().set_visible(_fold.get_root(), false, false);
 			return;
 		}

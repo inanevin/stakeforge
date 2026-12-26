@@ -52,6 +52,9 @@ namespace sfg
 
 		cubemap_compression_e compression	   = cubemap_compression_e::block;
 		bool				  generate_mipmaps = true;
+
+		/// <summary>Compares all authored settings.</summary>
+		bool operator==(const cubemap_cook_config_t&) const = default;
 	};
 
 	/// <summary>

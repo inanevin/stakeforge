@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/ui/panels/editor_panel_skeleton_viewer.hpp"
 #include "editor/assets/editor_asset_builtin_types.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_command_skeleton.hpp"
 #include "editor/editor_command_system.hpp"
@@ -411,7 +412,7 @@ namespace sfg
 		_root_joint_index = UINT32_MAX;
 
 		if (skeleton_guid != NULL_SID)
-			editor_asset_manager_t::get().load_skeleton_def(skeleton_guid, _skeleton);
+			editor_asset_io_t::load_skeleton_def(skeleton_guid, _skeleton);
 
 		_selected_joints.reserve(_skeleton.joints.size());
 
@@ -930,7 +931,7 @@ namespace sfg
 
 			renderer.mesh = slot.preview_mesh;
 
-			if (editor_asset_manager_t::get().load_mesh_def(slot.preview_mesh, mesh_def) && !mesh_def.preview_materials.empty())
+			if (editor_asset_io_t::load_mesh_def(slot.preview_mesh, mesh_def) && !mesh_def.preview_materials.empty())
 			{
 				for (const resource_handle_t material : mesh_def.preview_materials)
 					renderer.materials.push_back(material);

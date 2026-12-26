@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_creator.hpp"
 #include "editor/assets/editor_asset_descriptions.hpp"
 #include "editor/assets/editor_asset_importer.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/assets/editor_asset_operations.hpp"
 #include "editor/assets/editor_ragdoll_util.hpp"
@@ -199,7 +200,7 @@ namespace sfg
 			entry["relative_path"]		 = asset.runtime.relative_path;
 			entry["parent_folder_guid"]	 = asset.runtime.parent_folder_guid;
 			entry["is_engine_asset"]	 = asset.runtime.is_engine_asset;
-			entry["has_embedded_source"] = !asset.embedded_source.empty();
+			entry["has_embedded_source"] = asset.runtime.has_source;
 			entry["source_guid"]		 = asset.source_guid;
 			entry["broken"]				 = asset.runtime.is_broken();
 
@@ -214,7 +215,7 @@ namespace sfg
 			nlohmann::json joints = nlohmann::json::array();
 			skeleton_def_t def	  = {};
 
-			if (!editor_asset_manager_t::get().load_skeleton_def(skeleton_guid, def))
+			if (!editor_asset_io_t::load_skeleton_def(skeleton_guid, def))
 				return joints;
 
 			for (u32 i = 0; i < static_cast<u32>(def.joints.size()); ++i)
@@ -368,24 +369,25 @@ namespace sfg
 				return false;
 			}
 
-			const bool merge = params.value<bool>("merge", true);
+			string_t			  next_embedded = {};
+			string_t			  next_cook		= {};
+			editor_asset_update_t update		= {.guid = asset_guid};
+			const bool			  merge			= params.value<bool>("merge", true);
 
 			if (params.contains("embedded_source"))
 			{
-				string_t next_embedded = {};
-
 				if (params["embedded_source"].is_string())
 					next_embedded = params["embedded_source"].get<std::string>();
 				else if (params["embedded_source"].is_object())
 				{
 					nlohmann::json next_doc = nlohmann::json::object();
 
-					if (merge && !asset->embedded_source.empty())
+					if (merge && asset->runtime.has_source)
 					{
-						const nlohmann::json cur_doc = nlohmann::json::parse(asset->embedded_source, nullptr, false);
+						nlohmann::json cur_doc = editor_asset_io_t::read_source(*asset);
 
 						if (!cur_doc.is_discarded() && cur_doc.is_object())
-							next_doc = cur_doc;
+							next_doc = std::move(cur_doc);
 					}
 
 					if (merge)
@@ -422,29 +424,23 @@ namespace sfg
 					return false;
 				}
 
-				if (!manager.get_operations().save_embedded_source(asset_guid, next_embedded))
-				{
-					out_error = "failed to save embedded_source";
-					return false;
-				}
+				update.source = string_view_t(next_embedded);
 			}
 
 			if (params.contains("cook_options"))
 			{
-				string_t next_cook = {};
-
 				if (params["cook_options"].is_string())
 					next_cook = params["cook_options"].get<std::string>();
 				else if (params["cook_options"].is_object())
 				{
 					nlohmann::json next_doc = nlohmann::json::object();
 
-					if (merge && !asset->cook_options.empty())
+					if (merge && asset->runtime.has_options)
 					{
-						const nlohmann::json cur_doc = nlohmann::json::parse(asset->cook_options, nullptr, false);
+						nlohmann::json cur_doc = editor_asset_io_t::read_options(*asset);
 
 						if (!cur_doc.is_discarded() && cur_doc.is_object())
-							next_doc = cur_doc;
+							next_doc = std::move(cur_doc);
 					}
 
 					if (merge)
@@ -460,11 +456,13 @@ namespace sfg
 					return false;
 				}
 
-				if (!manager.get_operations().save_cook_options(asset_guid, next_cook))
-				{
-					out_error = "failed to save cook_options";
-					return false;
-				}
+				update.options = string_view_t(next_cook);
+			}
+
+			if (!manager.get_operations().save_asset(update))
+			{
+				out_error = "failed to save asset";
+				return false;
 			}
 
 			return true;
@@ -568,25 +566,19 @@ namespace sfg
 					out_result["source_full_path"] = full_source;
 			}
 
-			if (!asset->embedded_source.empty())
-			{
-				const nlohmann::json parsed = nlohmann::json::parse(asset->embedded_source, nullptr, false);
+			nlohmann::json doc = {};
 
-				if (!parsed.is_discarded())
-					out_result["embedded_source"] = parsed;
-				else
-					out_result["embedded_source_raw"] = asset->embedded_source;
+			if (!editor_asset_io_t::read(*asset, doc))
+			{
+				out_error = "failed to read asset";
+				return false;
 			}
 
-			if (!asset->cook_options.empty())
-			{
-				const nlohmann::json parsed = nlohmann::json::parse(asset->cook_options, nullptr, false);
+			if (!doc["embedded_source"].is_null())
+				out_result["embedded_source"] = std::move(doc["embedded_source"]);
 
-				if (!parsed.is_discarded())
-					out_result["cook_options"] = parsed;
-				else
-					out_result["cook_options_raw"] = asset->cook_options;
-			}
+			if (!doc["cook_options"].is_null())
+				out_result["cook_options"] = std::move(doc["cook_options"]);
 
 			if (asset->descriptor == "skeleton"_hs)
 				out_result["joints"] = serialize_skeleton_joints(guid);
@@ -893,9 +885,9 @@ namespace sfg
 			out_result["skeleton_guid"]	  = skeleton_guid;
 			out_result["skeleton_joints"] = serialize_skeleton_joints(skeleton_guid);
 
-			if (ragdoll_asset != nullptr && !ragdoll_asset->embedded_source.empty())
+			if (ragdoll_asset != nullptr && ragdoll_asset->runtime.has_source)
 			{
-				const nlohmann::json parsed = nlohmann::json::parse(ragdoll_asset->embedded_source, nullptr, false);
+				const nlohmann::json parsed = editor_asset_io_t::read_source(*ragdoll_asset);
 
 				if (!parsed.is_discarded())
 					out_result["ragdoll_def"] = parsed;

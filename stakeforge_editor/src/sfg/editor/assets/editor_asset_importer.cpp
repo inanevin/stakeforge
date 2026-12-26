@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_importer.hpp"
 #include "editor/assets/editor_asset_builtin_types.hpp"
 #include "editor/assets/editor_asset_cooker.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/assets/editor_asset_validator.hpp"
 #include "editor/editor_directories.hpp"
@@ -43,7 +44,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/memory/frame_allocator.hpp>
 #include <sfg/core/runtime/engine/engine_threads.hpp>
 #include <sfg/core/runtime/resources/common_resources.hpp>
-#include <sfg/core/serialization/serialization.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
 
 #include <cstdio>
@@ -142,26 +142,6 @@ namespace sfg
 			return rel;
 		}
 
-		void reset_import_result(editor_asset_import_result_t& result)
-		{
-			result.asset.runtime.relative_path.resize(0);
-			result.asset.runtime.fingerprint		 = 0;
-			result.asset.runtime.pending_fingerprint = 0;
-			result.asset.runtime.parent_folder_guid	 = NULL_SID;
-			result.asset.runtime.issue_flags		 = editor_asset_issue_none;
-			result.asset.runtime.is_engine_asset	 = false;
-			result.asset.embedded_source.resize(0);
-			result.asset.cook_options.resize(0);
-			result.asset.editor_metadata.resize(0);
-			result.asset.guid			= NULL_SID;
-			result.asset.thumbnail_guid = NULL_SID;
-			result.asset.source_guid	= NULL_SID;
-			result.asset.descriptor		= NULL_SID;
-			result.source_relative_path.resize(0);
-			result.source_guid				 = NULL_SID;
-			result.source_parent_folder_guid = NULL_SID;
-		}
-
 		struct sub_progress_context_t
 		{
 			editor_asset_importer_t* importer	   = nullptr;
@@ -206,8 +186,8 @@ namespace sfg
 		_pending_completed_cooks.store(0, std::memory_order_relaxed);
 		_work_available.store(false, std::memory_order_relaxed);
 		_stop.store(false, std::memory_order_relaxed);
-		reset_import_result(_dequeue_result);
-		_worker = std::thread(&editor_asset_importer_t::worker_loop, this);
+		_dequeue_result = {};
+		_worker			= std::thread(&editor_asset_importer_t::worker_loop, this);
 	}
 
 	void editor_asset_importer_t::uninit()
@@ -253,7 +233,7 @@ namespace sfg
 		{
 		}
 
-		reset_import_result(_dequeue_result);
+		_dequeue_result = {};
 
 		if (!_notification_handle.is_null())
 		{
@@ -313,15 +293,25 @@ namespace sfg
 				if (_dequeue_result.source_guid != NULL_SID && !_dequeue_result.source_relative_path.empty())
 					_manager->upsert_source(_dequeue_result.source_guid, _dequeue_result.source_relative_path, _dequeue_result.source_parent_folder_guid, false);
 
-				const sid_t guid = _dequeue_result.asset.guid;
+				const sid_t	   guid	   = _dequeue_result.asset.guid;
+				editor_asset_t indexed = {};
+
+				if (!editor_asset_io_t::read_index(editor_asset_io_t::file_path(_dequeue_result.asset), indexed) || indexed.guid != guid)
+				{
+					_dequeue_result = {};
+					continue;
+				}
+
+				indexed.runtime.relative_path	   = std::move(_dequeue_result.asset.runtime.relative_path);
+				indexed.runtime.parent_folder_guid = _dequeue_result.asset.runtime.parent_folder_guid;
 
 				if (_manager->find_asset(guid) != nullptr)
 					_manager->remove_asset(guid);
 
-				if (_manager->insert_asset(std::move(_dequeue_result.asset)))
+				if (_manager->insert_asset(std::move(indexed)))
 					inserted_guids.push_back(guid);
 
-				reset_import_result(_dequeue_result);
+				_dequeue_result = {};
 			}
 
 			if (!inserted_guids.empty())
@@ -453,6 +443,17 @@ namespace sfg
 					--_in_flight_cooks;
 
 				++_cook_batch_completed;
+
+				const editor_asset_t* asset = _manager->find_asset(cook_result.asset_guid);
+
+				if (asset == nullptr || asset->runtime.pending_fingerprint != cook_result.fingerprint)
+					continue;
+
+				if (cook_result.superseded)
+				{
+					_manager->set_asset_pending_fingerprint(cook_result.asset_guid, 0);
+					continue;
+				}
 
 				if (cook_result.success)
 				{
@@ -719,23 +720,28 @@ namespace sfg
 			cache_path += guid_text;
 			cache_path += ".sfg_bin";
 
-			const u64 expected_fingerprint = editor_asset_cooker_t::compute_cook_fingerprint(*descriptor, source_full_path.c_str(), asset->embedded_source, asset->cook_options);
+			const u64 expected_fingerprint = editor_asset_cooker_t::compute_cook_fingerprint(*descriptor, source_full_path.c_str(), *asset);
 			_manager->set_asset_pending_fingerprint(asset->guid, expected_fingerprint);
 
-			cook_item_t item	  = {};
-			item.cook_fn		  = descriptor->cook_fn;
-			item.thumbnail_fn	  = descriptor->thumbnail_fn;
-			item.cook_user_data	  = descriptor->cook_user_data;
-			item.asset_name		  = asset_name;
-			item.source_full_path = std::move(source_full_path);
-			item.embedded_source  = asset->embedded_source;
-			item.cook_options	  = asset->cook_options;
-			item.cache_dir		  = cache_dir;
-			item.cache_path		  = std::move(cache_path);
-			item.asset_guid		  = asset->guid;
-			item.thumbnail_guid	  = asset->thumbnail_guid;
-			item.fingerprint	  = expected_fingerprint;
-			item.thumbnail_mode	  = descriptor->thumbnail_mode;
+			cook_item_t item		 = {};
+			item.cook_fn			 = descriptor->cook_fn;
+			item.thumbnail_fn		 = descriptor->thumbnail_fn;
+			item.cook_user_data		 = descriptor->cook_user_data;
+			item.asset_name			 = asset_name;
+			item.source_full_path	 = std::move(source_full_path);
+			item.asset_path			 = editor_asset_io_t::file_path(*asset);
+			item.file_hash			 = asset->runtime.file_hash;
+			item.source_guid		 = asset->source_guid;
+			item.descriptor			 = asset->descriptor;
+			item.payload_fingerprint = asset->runtime.payload_fingerprint;
+			item.wire_version		 = descriptor->wire_version;
+			item.raw_blob_version	 = descriptor->raw_blob_version;
+			item.cache_dir			 = cache_dir;
+			item.cache_path			 = std::move(cache_path);
+			item.asset_guid			 = asset->guid;
+			item.thumbnail_guid		 = asset->thumbnail_guid;
+			item.fingerprint		 = expected_fingerprint;
+			item.thumbnail_mode		 = descriptor->thumbnail_mode;
 
 			const bool enqueued = _pending_cooks.enqueue(std::move(item));
 			SFG_ASSERT(enqueued);
@@ -846,24 +852,11 @@ namespace sfg
 
 			if (file_system_t::exists(asset_full.c_str()))
 			{
-				const string_t		 existing_text = file_system_t::read_file_as_string(asset_full.c_str());
-				const nlohmann::json existing_doc  = nlohmann::json::parse(existing_text, nullptr, false);
+				sid_t guid			 = NULL_SID;
+				sid_t thumbnail_guid = NULL_SID;
 
-				if (!existing_doc.is_discarded())
-				{
-					editor_asset_t existing = {};
-
-					try
-					{
-						existing_doc.get_to(existing);
-
-						if (existing.guid != NULL_SID)
-							return existing.guid;
-					}
-					catch (const nlohmann::json::exception&)
-					{
-					}
-				}
+				if (editor_asset_io_t::read_ids(asset_full, guid, thumbnail_guid) && guid != NULL_SID)
+					return guid;
 			}
 		}
 
@@ -877,13 +870,10 @@ namespace sfg
 													   sid_t								  source_guid,
 													   const string_t&						  source_relative,
 													   sid_t								  source_parent_folder_guid,
-													   const string_t&						  embedded_source,
-													   const string_t&						  cook_options,
-													   const string_t&						  editor_metadata,
+													   editor_asset_update_t				  update,
 													   bool									  allow_overwrite,
 													   const editor_asset_import_callbacks_t& callbacks,
-													   sid_t*								  out_guid,
-													   sid_t								  preset_guid)
+													   sid_t*								  out_guid)
 	{
 		if (!editor_directories_t::is_valid_asset_name(asset_name))
 		{
@@ -903,31 +893,18 @@ namespace sfg
 			return false;
 		}
 
-		sid_t guid			 = preset_guid;
+		sid_t guid			 = update.guid;
 		sid_t thumbnail_guid = NULL_SID;
 
 		if (allow_overwrite && file_exists)
 		{
-			const string_t		 existing_text = file_system_t::read_file_as_string(asset_full.c_str());
-			const nlohmann::json existing_doc  = nlohmann::json::parse(existing_text, nullptr, false);
+			sid_t previous = NULL_SID;
 
-			if (!existing_doc.is_discarded())
-			{
-				editor_asset_t existing = {};
+			if (!editor_asset_io_t::read_ids(asset_full, previous, thumbnail_guid))
+				return false;
 
-				try
-				{
-					existing_doc.get_to(existing);
-
-					if (guid == NULL_SID)
-						guid = existing.guid;
-
-					thumbnail_guid = existing.thumbnail_guid;
-				}
-				catch (const nlohmann::json::exception&)
-				{
-				}
-			}
+			if (guid == NULL_SID)
+				guid = previous;
 		}
 
 		if (guid == NULL_SID)
@@ -949,28 +926,16 @@ namespace sfg
 		asset.thumbnail_guid			 = thumbnail_guid;
 		asset.source_guid				 = source_guid;
 		asset.descriptor				 = descriptor;
-		asset.embedded_source			 = embedded_source;
-		asset.cook_options				 = cook_options;
-		asset.editor_metadata			 = editor_metadata;
 		asset.runtime.relative_path		 = asset_rel;
 		asset.runtime.parent_folder_guid = compute_parent_folder_guid(asset_rel);
 		asset.runtime.fingerprint		 = 0;
 		asset.runtime.is_engine_asset	 = false;
 
-		try
-		{
-			const nlohmann::json json_data = asset;
-			const string_t		 data	   = json_data.dump(4);
+		update.guid = guid;
 
-			if (!serializer_t::write_to_file(asset_full.c_str(), string_view_t(data.data(), data.size())))
-			{
-				SFG_ERR("failed to write imported asset {0}", asset_full.c_str());
-				return false;
-			}
-		}
-		catch (const nlohmann::json::exception& error)
+		if (!editor_asset_io_t::write_import(asset_full, asset, update))
 		{
-			SFG_ERR("failed to serialize imported asset {0}: {1}", asset_full.c_str(), error.what());
+			SFG_ERR("failed to write imported asset {0}", asset_full.c_str());
 			return false;
 		}
 
@@ -1069,11 +1034,28 @@ namespace sfg
 		result.fingerprint	 = item.fingerprint;
 		copy_status_text(result.asset_name, item.asset_name.c_str());
 
+		nlohmann::json doc	= {};
+		u64			   hash = 0;
+
+		if (!editor_asset_io_t::read_file(item.asset_path, doc, &hash))
+		{
+			push_completed_cook(result);
+			return;
+		}
+
+		if (hash != item.file_hash && (doc["guid"] != item.asset_guid || doc["descriptor"] != item.descriptor || (doc.contains("source_guid") && doc.at("source_guid") != item.source_guid) ||
+									   editor_asset_io_t::payload_fingerprint(item.wire_version, item.raw_blob_version, doc) != item.payload_fingerprint))
+		{
+			result.superseded = true;
+			push_completed_cook(result);
+			return;
+		}
+
 		const editor_asset_cook_context_t ctx = {
 			.asset_name		  = item.asset_name.c_str(),
 			.source_full_path = item.source_full_path.c_str(),
-			.embedded_source  = &item.embedded_source,
-			.cook_options	  = &item.cook_options,
+			.embedded_source  = &doc["embedded_source"],
+			.cook_options	  = &doc["cook_options"],
 			.user_data		  = item.cook_user_data,
 			.asset_guid		  = item.asset_guid,
 		};
@@ -1197,7 +1179,16 @@ namespace sfg
 			}
 		}
 
-		if (!write_asset_and_emit(request.assets_path, request.target_directory.c_str(), asset_name.c_str(), item.descriptor.target_asset_type, source_guid, source_rel, source_parent_guid, embedded_source, item.options_json, {}, false, callbacks))
+		if (!write_asset_and_emit(request.assets_path,
+								  request.target_directory.c_str(),
+								  asset_name.c_str(),
+								  item.descriptor.target_asset_type,
+								  source_guid,
+								  source_rel,
+								  source_parent_guid,
+								  {.source = string_view_t(embedded_source), .options = string_view_t(item.options_json)},
+								  false,
+								  callbacks))
 			return false;
 
 		callbacks.report_progress(1.0f, status.c_str());

@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/ui/panels/widget_editor/editor_panel_widget_editor.hpp"
 
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_widget.hpp"
 #include "editor/editor_app.hpp"
@@ -338,26 +339,13 @@ namespace sfg
 
 		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(widget_guid);
 
-		if (asset == nullptr || asset->descriptor != "widget"_hs || asset->embedded_source.empty())
+		if (asset == nullptr || asset->descriptor != "widget"_hs || !asset->runtime.has_source)
 			return;
-
-		const nlohmann::json parsed = nlohmann::json::parse(asset->embedded_source, nullptr, false);
-
-		if (parsed.is_discarded() || !parsed.is_object())
-		{
-			SFG_ERR("invalid widget JSON for asset {0}", widget_guid);
-			return;
-		}
 
 		widget_def_t loaded = {};
 
-		try
+		if (!editor_asset_io_t::load_source(asset->guid, loaded))
 		{
-			parsed.get_to(loaded);
-		}
-		catch (const nlohmann::json::exception& error)
-		{
-			SFG_ERR("failed to parse widget asset {0}: {1}", widget_guid, error.what());
 			return;
 		}
 

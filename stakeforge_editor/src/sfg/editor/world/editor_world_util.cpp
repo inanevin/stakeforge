@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/world/editor_world_util.hpp"
 #include "editor/world/editor_world.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include <sfg/core/runtime/resources/common_resources.hpp>
 #include "editor/ui/panels/editor_theme.hpp"
@@ -149,7 +150,7 @@ namespace sfg
 		renderer.materials.resize(0);
 		mesh_def_t def = {};
 
-		if (editor_asset_manager_t::get().load_mesh_def(mesh, def) && !def.preview_materials.empty())
+		if (editor_asset_io_t::load_mesh_def(mesh, def) && !def.preview_materials.empty())
 		{
 			for (const resource_handle_t material : def.preview_materials)
 				renderer.materials.push_back(material);

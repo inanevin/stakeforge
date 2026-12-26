@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_curve_editor.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_curve.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
@@ -27,7 +28,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -88,13 +88,12 @@ namespace sfg
 			const sid_t			  curve_id = curves.data[index];
 			const editor_asset_t* asset	   = assets.find_asset(curve_id);
 
-			if (asset == nullptr || asset->descriptor != "curve"_hs || asset->embedded_source.empty())
+			if (asset == nullptr || asset->descriptor != "curve"_hs || !asset->runtime.has_source)
 				continue;
 
-			curve_def_t			 definition = {};
-			const nlohmann::json embedded	= nlohmann::json::parse(asset->embedded_source, nullptr, false);
+			curve_def_t definition = {};
 
-			if (embedded.is_discarded() || !embedded.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<curve_def_t>::value, &definition, nullptr, embedded))
+			if (!editor_asset_io_t::load_source(asset->guid, definition))
 				continue;
 
 			std::sort(definition.keys.begin(), definition.keys.end(), [](const curve_key_t& left, const curve_key_t& right) { return left.time < right.time; });

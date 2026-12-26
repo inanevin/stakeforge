@@ -30,36 +30,18 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/memory/memory.hpp>
-#include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/sequence_def.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
 	namespace
 	{
-		chunk_handle32_t serialize_sequence_def(editor_command_system_t& system, const sequence_def_t& sequence)
-		{
-			nlohmann::json json = nlohmann::json::object();
-
-			if (!reflection_registry_t::get().type_to_json(type_id_t<sequence_def_t>::value, const_cast<sequence_def_t*>(&sequence), nullptr, json))
-				return {};
-
-			json["schema"] = "sfg.schema.sequence";
-
-			const string_t		   text	  = json.dump();
-			const chunk_handle32_t handle = system.get_aux_data().allocate_bytes(text.size(), alignof(char));
-			SFG_MEMCPY(system.get_aux_data().get<char>(handle), text.data(), text.size());
-			return handle;
-		}
-
 		bool apply_edit(editor_command_system_t& system, editor_command_t& command, bool undo)
 		{
-			const editor_command_sequence_edit_payload_t& payload	  = system.get_payload_as<editor_command_sequence_edit_payload_t>(command);
-			const chunk_handle32_t						  json_handle = undo ? payload.previous_json : payload.post_json;
-			const editor_sequence_binding_t*			  bindings	  = nullptr;
-			world_t*									  world		  = nullptr;
-			frame_vector_t<entity_id_t>					  entities	  = {};
+			const editor_command_sequence_edit_payload_t& payload  = system.get_payload_as<editor_command_sequence_edit_payload_t>(command);
+			const editor_sequence_binding_t*			  bindings = nullptr;
+			world_t*									  world	   = nullptr;
+			frame_vector_t<entity_id_t>					  entities = {};
 
 			if (payload.binding_count != 0)
 			{
@@ -83,12 +65,11 @@ namespace sfg
 				}
 			}
 
-			if (json_handle)
+			if (payload.definitions.count != 0)
 			{
-				const char*	   text = system.get_aux_data().get<char>(json_handle);
-				const string_t source(text, json_handle.size);
+				const sequence_def_t* source = payload.definitions.get(system.get_aux_data(), undo);
 
-				if (!editor_asset_manager_t::get().get_operations().save_embedded_sources({.data = &payload.sequence_id, .size = 1}, {.data = &source, .size = 1}))
+				if (!editor_asset_manager_t::get().get_operations().save_asset({.guid = payload.sequence_id, .source = source}))
 					return false;
 			}
 
@@ -124,11 +105,8 @@ namespace sfg
 		{
 			editor_command_sequence_edit_payload_t& payload = system.get_payload_as<editor_command_sequence_edit_payload_t>(command);
 
-			if (payload.previous_json)
-			{
-				system.get_aux_data().free(payload.previous_json);
-				system.get_aux_data().free(payload.post_json);
-			}
+			if (payload.definitions.count != 0)
+				payload.definitions.destroy(system.get_aux_data());
 
 			if (payload.bindings)
 				system.get_aux_data().free(payload.bindings);
@@ -209,23 +187,8 @@ namespace sfg
 		if (!changed && changes.empty())
 			return true;
 
-		editor_command_system_t& system		   = editor_command_system_t::get();
-		const chunk_handle32_t	 previous_json = changed ? serialize_sequence_def(system, previous) : chunk_handle32_t{};
-		const chunk_handle32_t	 post_json	   = changed ? serialize_sequence_def(system, post) : chunk_handle32_t{};
-
-		if (changed && (previous_json.size == 0 || post_json.size == 0))
-		{
-			if (previous_json.size != 0)
-				system.get_aux_data().free(previous_json);
-
-			if (post_json.size != 0)
-				system.get_aux_data().free(post_json);
-
-			SFG_ERR("failed to serialize sequence edit payload for {0}", sequence_id);
-			return false;
-		}
-
-		chunk_handle32_t binding_data = {};
+		editor_command_system_t& system		  = editor_command_system_t::get();
+		chunk_handle32_t		 binding_data = {};
 
 		if (!changes.empty())
 		{
@@ -237,8 +200,7 @@ namespace sfg
 			.sequence_id   = sequence_id,
 			.bindings	   = binding_data,
 			.binding_count = static_cast<u32>(changes.size()),
-			.previous_json = previous_json,
-			.post_json	   = post_json,
+			.definitions   = changed ? editor_command_snapshot_t<sequence_def_t>::capture(system.get_aux_data(), previous, post) : editor_command_snapshot_t<sequence_def_t>{},
 		};
 
 		const editor_command_issue_desc_t desc{

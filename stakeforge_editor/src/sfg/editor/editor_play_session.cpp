@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor_play_session.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor_app.hpp"
 #include "editor_command_system.hpp"
 #include "editor_surface_controller.hpp"
@@ -457,13 +458,13 @@ namespace sfg
 			return;
 		}
 
-		if (matched_asset->embedded_source.empty())
+		if (!matched_asset->runtime.has_source)
 		{
 			SFG_ERR("requested world asset has an empty embedded source: {0}", matched_name.c_str());
 			return;
 		}
 
-		const nlohmann::json embedded_source = nlohmann::json::parse(matched_asset->embedded_source, nullptr, false);
+		const nlohmann::json embedded_source = editor_asset_io_t::read_source(*matched_asset);
 
 		if (embedded_source.is_discarded() || !embedded_source.is_object())
 		{

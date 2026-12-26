@@ -24,6 +24,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/vendor/nhlohmann/json.hpp"
 
+#include <array>
+
 namespace sfg
 {
 	bool data_table_entry_def_t::operator==(const data_table_entry_def_t& other) const
@@ -95,7 +97,7 @@ namespace sfg
 			return;
 		}
 
-		const string_t text = j.get<string_t>();
+		const string_t& text = j.get_ref<const string_t&>();
 
 		if (text == "string")
 			value = data_table_value_type_e::string;
@@ -175,25 +177,14 @@ namespace sfg
 			return;
 		case data_table_value_type_e::color:
 		case data_table_value_type_e::vec4: {
-			const vector_t<f32> components = j.value<vector_t<f32>>("value", vector_t<f32>{});
-
-			if (components.size() == 4)
-				value.vec4_value = {components[0], components[1], components[2], components[3]};
-			else if (value.type == data_table_value_type_e::color)
-				value.vec4_value = {1.0f, 1.0f, 1.0f, 1.0f};
-			else
-				value.vec4_value = vec4f_t::zero;
-
+			const f32  fallback	  = value.type == data_table_value_type_e::color ? 1.0f : 0.0f;
+			const auto components = j.value<std::array<f32, 4>>("value", {fallback, fallback, fallback, fallback});
+			value.vec4_value	  = {components[0], components[1], components[2], components[3]};
 			return;
 		}
 		case data_table_value_type_e::vec2: {
-			const vector_t<f32> components = j.value<vector_t<f32>>("value", vector_t<f32>{});
-
-			if (components.size() == 2)
-				value.vec2_value = {components[0], components[1]};
-			else
-				value.vec2_value = vec2f_t::zero;
-
+			const auto components = j.value<std::array<f32, 2>>("value", {});
+			value.vec2_value	  = {components[0], components[1]};
 			return;
 		}
 		case data_table_value_type_e::resource:

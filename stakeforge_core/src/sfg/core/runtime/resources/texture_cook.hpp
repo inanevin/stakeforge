@@ -48,6 +48,9 @@ namespace sfg
 		bool				  is_linear		   = false;
 		bool				  use_streaming	   = true;
 		bool				  force_4_channels = false;
+
+		/// <summary>Compares all authored settings.</summary>
+		bool operator==(const texture_cook_config_t&) const = default;
 	};
 
 	/// <summary>

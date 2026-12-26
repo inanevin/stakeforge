@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_file_watch_controller.hpp"
 
 #include <sfg/core/common/hashing.hpp>
+#include <sfg/core/data/string_view.hpp>
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/io/file_system.hpp>
@@ -59,6 +60,24 @@ namespace sfg
 
 	namespace
 	{
+		bool is_temporary_asset_file(string_view_t path)
+		{
+			constexpr string_view_t prefix	  = ".sfg_asset.";
+			constexpr string_view_t extension = ".tmp";
+
+			if (!path.ends_with(extension))
+				return false;
+
+			const size_t suffix = path.rfind(prefix);
+
+			if (suffix == string_view_t::npos)
+				return false;
+
+			const size_t start = suffix + prefix.size();
+			const size_t end   = path.size() - extension.size();
+			return start < end && path.find_first_not_of("0123456789", start) == end;
+		}
+
 		bool request_file_notifications(editor_file_watch_platform_state_t::watch_t& watch)
 		{
 			watch.overlapped = {};
@@ -285,14 +304,19 @@ namespace sfg
 								relative_path[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(relative_path[i])));
 						}
 
-						const bool enqueued = _raw_changes.enqueue(_raw_change_producer,
-																   {
-																	   .path_id = hashing_t::hash_u64(_root_path_hash_seeds[root_index], relative_path, static_cast<size_t>(relative_path_size)),
-																	   .root	= static_cast<editor_file_watch_root_e>(root_index),
-																   });
+						const string_view_t path(relative_path, static_cast<size_t>(relative_path_size));
 
-						if (!enqueued)
-							changes_lost = true;
+						if (root_index != static_cast<u8>(editor_file_watch_root_e::assets) || !is_temporary_asset_file(path))
+						{
+							const bool enqueued = _raw_changes.enqueue(_raw_change_producer,
+																	   {
+																		   .path_id = hashing_t::hash_u64(_root_path_hash_seeds[root_index], relative_path, static_cast<size_t>(relative_path_size)),
+																		   .root	= static_cast<editor_file_watch_root_e>(root_index),
+																	   });
+
+							if (!enqueued)
+								changes_lost = true;
+						}
 					}
 
 					if (notification.NextEntryOffset == 0)

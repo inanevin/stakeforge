@@ -42,6 +42,45 @@ namespace sfg
 {
 	namespace
 	{
+		struct written_entity_t
+		{
+			entity_id_t	  entity = NULL_ENTITY_ID;
+			entity_guid_t guid	 = NULL_ENTITY_GUID;
+		};
+
+		bool write_components(const world_t& world, const frame_vector_t<written_entity_t>& written_entities, nlohmann::json& components)
+		{
+			const vector_t<ecs_component_table_t>& component_tables = world.get_component_tables();
+
+			for (const written_entity_t& written_entity : written_entities)
+			{
+				for (const ecs_component_table_t& component_table : component_tables)
+				{
+					if (!component_table.has(written_entity.entity))
+						continue;
+
+					const sid_t				component_type_id = component_table.get_type_desc().type_id;
+					const reflected_type_t* reflected_type	  = reflection_registry_t::get().find_type(component_type_id);
+					SFG_ASSERT(reflected_type != nullptr);
+
+					if (reflected_type->flags.is_set(reflected_type_flag_no_serialization))
+						continue;
+
+					nlohmann::json& entry = components.emplace_back();
+					entry["type"]		  = component_type_id;
+					entry["entity"]		  = written_entity.guid;
+					const void* component = component_table.get(written_entity.entity);
+
+					if (component == nullptr)
+						entry["data"] = nlohmann::json::object();
+					else if (!reflection_registry_t::get().type_to_json(component_type_id, const_cast<void*>(component), nullptr, entry["data"]))
+						return false;
+				}
+			}
+
+			return true;
+		}
+
 		struct read_entity_t
 		{
 			world_cook_entity_header_t header	= {};
@@ -177,13 +216,13 @@ namespace sfg
 				if (hierarchy.parent != NULL_ENTITY_ID || no_serialize_table.has(row.id))
 					continue;
 
-				nlohmann::json root_entity_json = nlohmann::json::object();
+				nlohmann::json root_entity_json = {};
 
 				if (!entity_into_world_json(world, row.id, root_entity_json))
 					return false;
 
-				if (!root_entity_json.value<nlohmann::json>("local_entities", nlohmann::json::array()).empty())
-					out_json["root_entities"].push_back(root_entity_json);
+				if (!root_entity_json.at("local_entities").empty())
+					out_json["root_entities"].push_back(std::move(root_entity_json));
 			}
 
 			return true;
@@ -258,7 +297,7 @@ namespace sfg
 			entity			   = world.create_entity(header.name.c_str(), generate_new_guids ? NULL_ENTITY_GUID : header.guid);
 
 			const component_guid_t& guid = guid_table.get_as_const<component_guid_t>(entity);
-			read_entities.push_back({.header = header, .new_guid = guid.guid, .entity = entity});
+			read_entities.push_back({.header = std::move(header), .new_guid = guid.guid, .entity = entity});
 		}
 
 		for (const read_entity_t& read_entity : read_entities)
@@ -318,12 +357,6 @@ namespace sfg
 	void world_cooker_t::entity_to_stream(const world_t& world, entity_id_t entity, ostream_t& out_stream)
 	{
 		SFG_ASSERT(world.is_alive(entity));
-
-		struct written_entity_t
-		{
-			entity_id_t	  entity = NULL_ENTITY_ID;
-			entity_guid_t guid	 = NULL_ENTITY_GUID;
-		};
 
 		frame_vector_t<written_entity_t> written_entities = {};
 
@@ -450,7 +483,7 @@ namespace sfg
 					return NULL_ENTITY_ID;
 				}
 
-				const world_cook_entity_header_t header = entity_json.get<world_cook_entity_header_t>();
+				world_cook_entity_header_t header = entity_json.get<world_cook_entity_header_t>();
 
 				entity_id_t entity = NULL_ENTITY_ID;
 
@@ -468,7 +501,7 @@ namespace sfg
 
 				const component_guid_t& guid = guid_table.get_as_const<component_guid_t>(entity);
 				load.entities.push_back(entity);
-				read_entities.push_back({.header = header, .new_guid = guid.guid, .entity = entity});
+				read_entities.push_back({.header = std::move(header), .new_guid = guid.guid, .entity = entity});
 			}
 
 			for (const read_entity_t& read_entity : read_entities)
@@ -606,13 +639,13 @@ namespace sfg
 					return NULL_ENTITY_ID;
 				}
 
-				const u32						 id		= static_cast<u32>(read_entities.size());
-				const world_cook_entity_header_t header = entity_json.get<world_cook_entity_header_t>();
+				const u32				   id	  = static_cast<u32>(read_entities.size());
+				world_cook_entity_header_t header = entity_json.get<world_cook_entity_header_t>();
 
 				entity_id_t				entity = world.create_entity(header.name.c_str(), id < reserved_guids.size() ? reserved_guids[id] : NULL_ENTITY_GUID);
 				const component_guid_t& guid   = guid_table.get_as_const<component_guid_t>(entity);
 				load.entities.push_back(entity);
-				read_entities.push_back({.header = header, .new_guid = guid.guid, .entity = entity});
+				read_entities.push_back({.header = std::move(header), .new_guid = guid.guid, .entity = entity});
 			}
 
 			for (const read_entity_t& read_entity : read_entities)
@@ -766,15 +799,9 @@ namespace sfg
 		try
 		{
 			SFG_ASSERT(world.is_alive(entity));
-			out_json				   = nlohmann::json::object();
-			out_json["local_entities"] = nlohmann::json::array();
-			out_json["components"]	   = nlohmann::json::array();
-
-			struct written_entity_t
-			{
-				entity_id_t	  entity = NULL_ENTITY_ID;
-				entity_guid_t guid	 = NULL_ENTITY_GUID;
-			};
+			out_json				 = nlohmann::json::object();
+			nlohmann::json& entities = out_json["local_entities"] = nlohmann::json::array();
+			nlohmann::json& components = out_json["components"] = nlohmann::json::array();
 
 			frame_vector_t<written_entity_t> written_entities = {};
 
@@ -804,7 +831,7 @@ namespace sfg
 				if (header.prefab != NULL_ENTITY_GUID)
 					write_entity_guids(world, current, header.prefab_entity_guids);
 
-				out_json["local_entities"].push_back(header);
+				entities.emplace_back(header);
 				written_entities.push_back({.entity = current, .guid = guid});
 
 				if (header.prefab != NULL_RESOURCE_HANDLE)
@@ -822,42 +849,7 @@ namespace sfg
 
 			write_entity(write_entity, entity);
 
-			const vector_t<ecs_component_table_t>& component_tables = world.get_component_tables();
-
-			for (const written_entity_t& written_entity : written_entities)
-			{
-				for (const ecs_component_table_t& component_table : component_tables)
-				{
-					const sid_t				component_type_id = component_table.get_type_desc().type_id;
-					const reflected_type_t* reflected_type	  = reflection_registry_t::get().find_type(component_type_id);
-					SFG_ASSERT(reflected_type != nullptr);
-
-					if (reflected_type->flags.is_set(reflected_type_flag_no_serialization))
-						continue;
-
-					if (!component_table.has(written_entity.entity))
-						continue;
-
-					nlohmann::json component_data = nlohmann::json::object();
-					const void*	   component	  = component_table.get(written_entity.entity);
-
-					if (component != nullptr)
-					{
-						const bool serialized = reflection_registry_t::get().type_to_json(component_type_id, const_cast<void*>(component), nullptr, component_data);
-
-						if (!serialized)
-							return false;
-					}
-
-					out_json["components"].push_back({
-						{"type", component_type_id},
-						{"entity", written_entity.guid},
-						{"data", component_data},
-					});
-				}
-			}
-
-			return true;
+			return write_components(world, written_entities, components);
 		}
 		catch (const nlohmann::json::exception& error)
 		{
@@ -871,15 +863,9 @@ namespace sfg
 		try
 		{
 			SFG_ASSERT(world.is_alive(entity));
-			out_json				   = nlohmann::json::object();
-			out_json["local_entities"] = nlohmann::json::array();
-			out_json["components"]	   = nlohmann::json::array();
-
-			struct written_entity_t
-			{
-				entity_id_t	  entity = NULL_ENTITY_ID;
-				entity_guid_t guid	 = NULL_ENTITY_GUID;
-			};
+			out_json				 = nlohmann::json::object();
+			nlohmann::json& entities = out_json["local_entities"] = nlohmann::json::array();
+			nlohmann::json& components = out_json["components"] = nlohmann::json::array();
 
 			frame_vector_t<written_entity_t> written_entities = {};
 
@@ -906,7 +892,7 @@ namespace sfg
 					.prefab		 = prefab,
 				};
 
-				out_json["local_entities"].push_back(header);
+				entities.emplace_back(header);
 				written_entities.push_back({.entity = current, .guid = guid});
 
 				const component_hierarchy_t& hierarchy = hierarchy_table.get_as_const<component_hierarchy_t>(current);
@@ -921,42 +907,7 @@ namespace sfg
 
 			write_entity(write_entity, entity);
 
-			const vector_t<ecs_component_table_t>& component_tables = world.get_component_tables();
-
-			for (const written_entity_t& written_entity : written_entities)
-			{
-				for (const ecs_component_table_t& component_table : component_tables)
-				{
-					const sid_t				component_type_id = component_table.get_type_desc().type_id;
-					const reflected_type_t* reflected_type	  = reflection_registry_t::get().find_type(component_type_id);
-					SFG_ASSERT(reflected_type != nullptr);
-
-					if (reflected_type->flags.is_set(reflected_type_flag_no_serialization))
-						continue;
-
-					if (!component_table.has(written_entity.entity))
-						continue;
-
-					nlohmann::json component_data = nlohmann::json::object();
-					const void*	   component	  = component_table.get(written_entity.entity);
-
-					if (component != nullptr)
-					{
-						const bool serialized = reflection_registry_t::get().type_to_json(component_type_id, const_cast<void*>(component), nullptr, component_data);
-
-						if (!serialized)
-							return false;
-					}
-
-					out_json["components"].push_back({
-						{"type", component_type_id},
-						{"entity", written_entity.guid},
-						{"data", component_data},
-					});
-				}
-			}
-
-			return true;
+			return write_components(world, written_entities, components);
 		}
 		catch (const nlohmann::json::exception& error)
 		{

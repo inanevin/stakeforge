@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "editor/editor_exports.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/span.hpp>
@@ -47,17 +48,17 @@ namespace sfg
 
 	struct SFG_EDITOR_API editor_asset_create_desc_t
 	{
-		const char* name					  = nullptr;
-		const char* source_template_full_path = nullptr;
-		const char* source_extension		  = nullptr;
-		string_t	embedded_source			  = {};
-		string_t	cook_options			  = {};
-		string_t	editor_metadata			  = {};
-		sid_t		parent_folder_guid		  = NULL_SID;
-		sid_t		descriptor				  = NULL_SID;
-		sid_t		source_guid				  = NULL_SID;
-		sid_t		guid					  = NULL_SID;
-		bool		allow_overwrite			  = false;
+		const char*			 name					   = nullptr;
+		const char*			 source_template_full_path = nullptr;
+		const char*			 source_extension		   = nullptr;
+		editor_asset_value_t source					   = {};
+		editor_asset_value_t options				   = {};
+		editor_asset_value_t metadata				   = {};
+		sid_t				 parent_folder_guid		   = NULL_SID;
+		sid_t				 descriptor				   = NULL_SID;
+		sid_t				 source_guid			   = NULL_SID;
+		sid_t				 guid					   = NULL_SID;
+		bool				 allow_overwrite		   = false;
 	};
 
 	using editor_asset_action_listener_handle_t = pool_handle_t<u32, editor_asset_action_listener_tag_t>;
@@ -88,28 +89,29 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		void								  rescan_folders(sid_t parent_folder_guid = NULL_SID, bool recursive = true);
-		void								  purge_folders();
-		void								  rescan_sources(sid_t parent_folder_guid = NULL_SID, bool recursive = true);
-		void								  purge_sources();
-		void								  rescan_assets(sid_t parent_folder_guid = NULL_SID, bool recursive = true, frame_vector_t<sid_t>* out_added = nullptr);
-		void								  purge_assets(frame_vector_t<sid_t>* out_removed = nullptr);
-		bool								  create_folder(sid_t parent_folder_guid, const char* name, sid_t* out_guid = nullptr);
-		bool								  create_asset(const editor_asset_create_desc_t& desc, sid_t* out_guid = nullptr);
-		bool								  delete_folders(span_t<const sid_t> folder_guids);
-		bool								  move_folders(span_t<const sid_t> folder_guids, sid_t target_folder_guid);
-		bool								  rename_folder(sid_t folder_guid, const char* new_name, sid_t* out_new_folder_guid = nullptr);
-		bool								  duplicate_folders(span_t<const sid_t> folder_guids);
-		bool								  delete_assets(span_t<const sid_t> asset_guids);
-		bool								  move_assets(span_t<const sid_t> asset_guids, sid_t target_folder_guid);
-		bool								  rename_asset(sid_t asset_guid, const char* new_name);
-		bool								  duplicate_assets(span_t<const sid_t> asset_guids);
-		bool								  save_embedded_source(sid_t asset_guid, const string_t& embedded_source);
-		bool								  save_embedded_sources(span_t<const sid_t> asset_guids, span_t<const string_t> embedded_sources);
-		bool								  save_cook_options(sid_t asset_guid, const string_t& cook_options);
-		bool								  save_cook_options(span_t<const sid_t> asset_guids, span_t<const string_t> cook_options);
-		bool								  save_editor_metadata(sid_t asset_guid, const string_t& editor_metadata);
-		bool								  save_editor_metadata(span_t<const sid_t> asset_guids, span_t<const string_t> editor_metadata);
+		void rescan_folders(sid_t parent_folder_guid = NULL_SID, bool recursive = true);
+		void purge_folders();
+		void rescan_sources(sid_t parent_folder_guid = NULL_SID, bool recursive = true);
+		void purge_sources();
+		void rescan_assets(sid_t parent_folder_guid = NULL_SID, bool recursive = true, frame_vector_t<sid_t>* out_added = nullptr);
+		void purge_assets(frame_vector_t<sid_t>* out_removed = nullptr);
+		bool create_folder(sid_t parent_folder_guid, const char* name, sid_t* out_guid = nullptr);
+		bool create_asset(const editor_asset_create_desc_t& desc, sid_t* out_guid = nullptr);
+		bool delete_folders(span_t<const sid_t> folder_guids);
+		bool move_folders(span_t<const sid_t> folder_guids, sid_t target_folder_guid);
+		bool rename_folder(sid_t folder_guid, const char* new_name, sid_t* out_new_folder_guid = nullptr);
+		bool duplicate_folders(span_t<const sid_t> folder_guids);
+		bool delete_assets(span_t<const sid_t> asset_guids);
+		bool move_assets(span_t<const sid_t> asset_guids, sid_t target_folder_guid);
+		bool rename_asset(sid_t asset_guid, const char* new_name);
+		bool duplicate_assets(span_t<const sid_t> asset_guids);
+		bool save_assets(span_t<const editor_asset_update_t> updates);
+
+		inline bool save_asset(const editor_asset_update_t& update)
+		{
+			return save_assets({.data = &update, .size = 1});
+		}
+
 		editor_asset_action_listener_handle_t add_action_listener(editor_asset_action_listener_fn on_assets_action, void* user_data);
 		void								  remove_action_listener(editor_asset_action_listener_handle_t handle);
 		void								  notify_assets_action(editor_asset_action_e action, span_t<const sid_t> asset_guids);

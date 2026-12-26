@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/thumbnail/editor_thumbnail_render_util.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/world/editor_world_util.hpp"
@@ -41,7 +42,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/system_components.hpp>
 #include <sfg/core/runtime/world/world_debug_draw.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
+#include <sfg/core/runtime/resources/material_def.hpp>
+#include <sfg/core/runtime/resources/shader_cook.hpp>
 
 namespace sfg
 {
@@ -51,30 +53,13 @@ namespace sfg
 	{
 		shader_type_e resolve_material_shader_type(const editor_asset_t& material_asset)
 		{
-			if (material_asset.embedded_source.empty())
+			material_def_t		 material = {};
+			shader_cook_config_t shader	  = {};
+
+			if (!editor_asset_io_t::load_source(material_asset.guid, material) || !editor_asset_io_t::load_cook_options(material.shader, shader))
 				return shader_type_e::object_shader;
 
-			const nlohmann::json material_json = nlohmann::json::parse(material_asset.embedded_source, nullptr, false);
-
-			if (material_json.is_discarded() || !material_json.is_object())
-				return shader_type_e::object_shader;
-
-			const sid_t shader_guid = material_json.value<sid_t>("shader", NULL_SID);
-
-			if (shader_guid == NULL_SID)
-				return shader_type_e::object_shader;
-
-			const editor_asset_t* shader_asset = editor_asset_manager_t::get().find_asset(shader_guid);
-
-			if (shader_asset == nullptr || shader_asset->cook_options.empty())
-				return shader_type_e::object_shader;
-
-			const nlohmann::json shader_opts = nlohmann::json::parse(shader_asset->cook_options, nullptr, false);
-
-			if (shader_opts.is_discarded() || !shader_opts.is_object())
-				return shader_type_e::object_shader;
-
-			return static_cast<shader_type_e>(shader_opts.value<u8>("type", static_cast<u8>(shader_type_e::object_shader)));
+			return shader.type;
 		}
 	}
 
@@ -294,20 +279,16 @@ namespace sfg
 		const editor_asset_t*						   asset	 = editor_asset_manager_t::get().find_asset(asset_guid);
 		decltype(component_mesh_renderer_t::materials) materials = {};
 
-		if (asset != nullptr && !asset->editor_metadata.empty())
+		editor_mesh_preview_t preview = {};
+
+		if (asset != nullptr && asset->runtime.has_metadata && editor_asset_io_t::load_editor_metadata(asset_guid, preview))
 		{
-			const nlohmann::json metadata = nlohmann::json::parse(asset->editor_metadata, nullptr, false);
-
-			if (!metadata.is_discarded() && metadata.is_object() && metadata.contains("preview_materials") && metadata["preview_materials"].is_array())
+			for (const sid_t material : preview.materials)
 			{
-				for (const nlohmann::json& item : metadata["preview_materials"])
-				{
-					if (materials.full())
-						break;
+				if (materials.full())
+					break;
 
-					if (item.is_number_unsigned())
-						materials.push_back(item.get<resource_handle_t>());
-				}
+				materials.push_back(material);
 			}
 		}
 
@@ -323,7 +304,7 @@ namespace sfg
 		{
 			component_skinned_mesh_renderer_t& skinned_renderer = world.get_component_table(type_id_t<component_skinned_mesh_renderer_t>::value).add_or_get_as<component_skinned_mesh_renderer_t>(thumbnail_world.display_entity);
 			skinned_renderer.mesh								= asset_guid;
-			world.get_component_table<component_skeleton_t>().add_or_get_as<component_skeleton_t>(thumbnail_world.display_entity).skeleton = editor_asset_manager_t::get().resolve_mesh_preview_skeleton(asset_guid);
+			world.get_component_table<component_skeleton_t>().add_or_get_as<component_skeleton_t>(thumbnail_world.display_entity).skeleton = editor_asset_io_t::resolve_mesh_preview_skeleton(asset_guid, &preview);
 
 			for (const resource_handle_t material : materials)
 				skinned_renderer.materials.push_back(material);

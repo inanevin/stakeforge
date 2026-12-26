@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_bone_reference.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_popup_controller.hpp"
@@ -181,7 +182,7 @@ namespace sfg
 			const component_skeleton_t* rig		 = table.find_as_const<component_skeleton_t>(_entities[entity_index]);
 			skeleton_def_t				skeleton = {};
 
-			if (rig == nullptr || !editor_asset_manager_t::get().load_skeleton_def(rig->skeleton, skeleton))
+			if (rig == nullptr || !editor_asset_io_t::load_skeleton_def(rig->skeleton, skeleton))
 			{
 				_bones.resize(0);
 				return;

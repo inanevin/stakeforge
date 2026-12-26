@@ -1181,7 +1181,7 @@ namespace sfg
 			return;
 		}
 
-		const string_t text = j.get<string_t>();
+		const string_t& text = j.get_ref<const string_t&>();
 
 		if (text == "container")
 			value = widget_node_type_e::container;
@@ -1353,7 +1353,7 @@ namespace sfg
 					if (!f.is_string())
 						continue;
 
-					const string_t fs = f.get<string_t>();
+					const string_t& fs = f.get_ref<const string_t&>();
 
 					if (fs == "visible")
 						value.layout.flags |= ui::wf_visible;

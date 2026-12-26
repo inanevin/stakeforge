@@ -21,8 +21,9 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/editor_world_controller.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
-#include "editor/assets/editor_asset_dependencies.hpp"
+#include "editor/blockout/editor_blockout_resources.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_notification_controller.hpp"
@@ -532,7 +533,7 @@ namespace sfg
 			return false;
 		}
 
-		if (asset->embedded_source.empty())
+		if (!asset->runtime.has_source)
 		{
 			SFG_ERR("world asset {0} has an empty embedded source", asset_guid);
 			return false;
@@ -547,7 +548,7 @@ namespace sfg
 		{
 			editor_world_t* const editor_world	  = _worlds.get(handle);
 			world_t&			  world			  = editor_world->get_world();
-			const nlohmann::json  embedded_source = nlohmann::json::parse(asset->embedded_source, nullptr, false);
+			const nlohmann::json  embedded_source = editor_asset_io_t::read_source(*asset);
 
 			if (embedded_source.is_discarded() || !embedded_source.is_object())
 			{
@@ -558,16 +559,11 @@ namespace sfg
 
 			const string_t& project_cache = editor_project_t::get()._runtime.cache_path;
 
-			if (!project_cache.empty())
+			if (!project_cache.empty() && !editor_blockout_resources_t::ensure_cached("world"_hs, embedded_source, project_cache.c_str()))
 			{
-				vector_t<editor_asset_dependency_t> dependencies = {};
-
-				if (!editor_asset_dependencies_t::fetch_dependencies("world"_hs, embedded_source, dependencies, project_cache.c_str()))
-				{
-					SFG_ERR("failed to prepare world dependencies for {0}", asset_guid);
-					destroy_world(handle);
-					return false;
-				}
+				SFG_ERR("failed to prepare world blockout resources for {0}", asset_guid);
+				destroy_world(handle);
+				return false;
 			}
 
 			if (!world_cooker_t::world_from_json(world, embedded_source))
@@ -585,8 +581,11 @@ namespace sfg
 				return false;
 			}
 
-			editor_world->deserialize_camera(embedded_source.value<nlohmann::json>("editor_camera", nlohmann::json::object()));
-			editor_world->get_edit_context().read_folders_from_json(embedded_source.value<nlohmann::json>("folders", nlohmann::json::array()));
+			if (embedded_source.contains("editor_camera"))
+				editor_world->deserialize_camera(embedded_source.at("editor_camera"));
+
+			if (embedded_source.contains("folders"))
+				editor_world->get_edit_context().read_folders_from_json(embedded_source.at("folders"));
 		}
 		catch (const nlohmann::json::exception& error)
 		{
@@ -625,43 +624,27 @@ namespace sfg
 			if (_play_session.is_playing() || _play_session.is_play_requested())
 				return false;
 
-			struct preview_scope_t
-			{
-				editor_world_t& editor;
+			editor_world->get_sequence_controller().suspend();
+			editor_world->get_world().update_world_transforms();
 
-				~preview_scope_t()
-				{
-					editor.get_sequence_controller().resume();
-				}
-			};
+			const bool serialized = editor_world->get_blockout_controller().sync(editor_world->get_world()) && world_cooker_t::world_to_json(editor_world->get_world(), world_json);
+			editor_world->get_sequence_controller().resume();
 
-			{
-				editor_world->get_sequence_controller().suspend();
-				const preview_scope_t scope{*editor_world};
-				editor_world->get_world().update_world_transforms();
-
-				if (!editor_world->get_blockout_controller().sync(editor_world->get_world()) || !world_cooker_t::world_to_json(editor_world->get_world(), world_json))
-					return false;
-
-				vector_t<editor_asset_dependency_t> dependencies = {};
-
-				if (!editor_asset_dependencies_t::fetch_dependencies("world"_hs, world_json, dependencies, editor_project_t::get()._runtime.cache_path.c_str()))
-					return false;
-			}
+			if (!serialized)
+				return false;
 
 			editor_world->get_edit_context().write_folders_to_json(world_json["folders"]);
 			editor_world->serialize_camera(world_json["editor_camera"]);
 
-			const string_t			   serialized_world = world_json.dump();
-			editor_asset_manager_t&	   asset_manager	= editor_asset_manager_t::get();
-			editor_asset_operations_t& operations		= asset_manager.get_operations();
-			const editor_asset_t*	   existing_asset	= _main_world_asset_guid != NULL_SID ? asset_manager.find_asset(_main_world_asset_guid) : nullptr;
-			string_t				   asset_name		= {};
-			sid_t					   saved_guid		= NULL_SID;
+			editor_asset_manager_t&	   asset_manager  = editor_asset_manager_t::get();
+			editor_asset_operations_t& operations	  = asset_manager.get_operations();
+			const editor_asset_t*	   existing_asset = _main_world_asset_guid != NULL_SID ? asset_manager.find_asset(_main_world_asset_guid) : nullptr;
+			string_t				   asset_name	  = {};
+			sid_t					   saved_guid	  = NULL_SID;
 
 			if (existing_asset != nullptr && existing_asset->descriptor == "world"_hs && !existing_asset->runtime.is_engine_asset)
 			{
-				if (!operations.save_embedded_source(_main_world_asset_guid, serialized_world))
+				if (!operations.save_asset({.guid = _main_world_asset_guid, .source = editor_asset_value_t::take_json(world_json)}))
 				{
 					SFG_ERR("failed to save world asset {0}", _main_world_asset_guid);
 					editor_notification_controller_t::get().push_log_notification({.message = "Failed to save world.", .severity = editor_notification_severity_e::error});
@@ -717,7 +700,7 @@ namespace sfg
 
 				const editor_asset_create_desc_t create_desc{
 					.name				= asset_name.c_str(),
-					.embedded_source	= serialized_world,
+					.source				= editor_asset_value_t::take_json(world_json),
 					.parent_folder_guid = parent_folder_guid,
 					.descriptor			= "world"_hs,
 					.guid				= _main_world_asset_guid,

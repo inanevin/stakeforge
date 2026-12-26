@@ -39,6 +39,9 @@ namespace sfg
 	struct SFG_API mesh_cook_config_t
 	{
 		bool optimize_mesh = true;
+
+		/// <summary>Compares all authored settings.</summary>
+		bool operator==(const mesh_cook_config_t&) const = default;
 	};
 
 	SFG_DEFINE_TYPE_ID(mesh_cook_config_t);

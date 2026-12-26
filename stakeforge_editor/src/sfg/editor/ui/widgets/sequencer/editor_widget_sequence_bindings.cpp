@@ -21,6 +21,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/sequencer/editor_widget_sequence_bindings.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_text_rasterization.hpp"
@@ -39,7 +40,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/world.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -169,16 +169,15 @@ namespace sfg
 
 		const editor_asset_t* asset = editor_asset_manager_t::get().find_asset(seq_guid);
 
-		if (asset == nullptr || asset->descriptor != "sequence"_hs || asset->embedded_source.empty())
+		if (asset == nullptr || asset->descriptor != "sequence"_hs || !asset->runtime.has_source)
 		{
 			add_info_row("Sequence asset not found.", _indentation);
 			return;
 		}
 
-		const nlohmann::json parsed = nlohmann::json::parse(asset->embedded_source, nullptr, false);
-		sequence_def_t		 def	= {};
+		sequence_def_t def = {};
 
-		if (parsed.is_discarded() || !parsed.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<sequence_def_t>::value, &def, nullptr, parsed))
+		if (!editor_asset_io_t::load_source(asset->guid, def))
 		{
 			add_info_row("Failed to load sequence slots.", _indentation);
 			return;

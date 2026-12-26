@@ -43,12 +43,10 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/math/rectf.hpp>
 #include <sfg/core/platform/process.hpp>
-#include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/texture_cook.hpp>
 #include <sfg/core/runtime/ui/input/input_router.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <sfg/core/serialization/serialization.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 #include <cstdio>
 #include <filesystem>
@@ -1216,15 +1214,6 @@ namespace sfg
 		cook_cfg.use_streaming		   = true;
 		cook_cfg.force_4_channels	   = out_channels == 4;
 
-		nlohmann::json cook_json = nlohmann::json::object();
-
-		if (!reflection_registry_t::get().type_to_json(type_id_t<texture_cook_config_t>::value, &cook_cfg, nullptr, cook_json))
-		{
-			file_system_t::delete_file(png_full_path.c_str());
-			push_notification("Failed to serialize texture cook options.", editor_notification_severity_e::error);
-			return;
-		}
-
 		editor_asset_manager_t& manager = editor_asset_manager_t::get();
 		manager.get_operations().rescan_folders();
 
@@ -1236,7 +1225,7 @@ namespace sfg
 
 		editor_asset_create_desc_t create_desc = {};
 		create_desc.name					   = _asset_name.c_str();
-		create_desc.cook_options			   = cook_json.dump();
+		create_desc.options					   = &cook_cfg;
 		create_desc.parent_folder_guid		   = parent_folder_guid;
 		create_desc.descriptor				   = "texture"_hs;
 		create_desc.source_guid				   = source_guid;

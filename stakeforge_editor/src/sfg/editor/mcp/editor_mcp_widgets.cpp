@@ -20,6 +20,7 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/mcp/editor_mcp_widgets.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/commands/editor_commands_widget.hpp"
 #include "editor/editor_surface_controller.hpp"
@@ -200,10 +201,10 @@ namespace sfg
 
 			out_def = {};
 
-			if (asset->embedded_source.empty())
+			if (!asset->runtime.has_source)
 				return true;
 
-			const nlohmann::json parsed = nlohmann::json::parse(asset->embedded_source, nullptr, false);
+			const nlohmann::json parsed = editor_asset_io_t::read_source(*asset);
 
 			if (parsed.is_discarded() || !parsed.is_object())
 			{

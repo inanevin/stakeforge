@@ -25,18 +25,10 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_exports.hpp"
 
 #include <sfg/core/common/size_definitions.hpp>
-#include <sfg/core/memory/chunk_allocator.hpp>
 
 namespace sfg
 {
 	struct data_table_def_t;
-
-	struct editor_command_data_table_edit_payload_t
-	{
-		sid_t			 data_table_id = NULL_SID;
-		chunk_handle32_t previous_json = {};
-		chunk_handle32_t post_json	   = {};
-	};
 
 	class SFG_EDITOR_API editor_command_data_table_edit_t final
 	{

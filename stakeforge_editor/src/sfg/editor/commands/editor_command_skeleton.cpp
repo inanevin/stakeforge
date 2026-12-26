@@ -32,7 +32,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -125,26 +124,9 @@ namespace sfg
 			if (viewer.get_skeleton_guid() == NULL_SID)
 				return false;
 
-			const skeleton_def_t& skeleton		  = viewer.get_skeleton_def();
-			nlohmann::json		  embedded_source = nlohmann::json::object();
-
-			if (!reflection_registry_t::get().type_to_json(type_id_t<skeleton_def_t>::value, &viewer.get_skeleton_def(), nullptr, embedded_source))
-			{
-				SFG_ERR("failed to serialize skeleton definition for asset {0}", viewer.get_skeleton_guid());
-				return false;
-			}
-
-			embedded_source.erase("preview_mesh");
-			embedded_source.erase("preview_animation");
-			embedded_source["schema"] = "sfg.schema.skeleton";
-
-			nlohmann::json editor_metadata		 = nlohmann::json::object();
-			editor_metadata["preview_mesh"]		 = skeleton.preview_mesh;
-			editor_metadata["preview_animation"] = skeleton.preview_animation;
-
 			editor_asset_operations_t& operations = editor_asset_manager_t::get().get_operations();
 
-			if (!operations.save_embedded_source(viewer.get_skeleton_guid(), embedded_source.dump()) || !operations.save_editor_metadata(viewer.get_skeleton_guid(), editor_metadata.dump()))
+			if (!operations.save_asset({.guid = viewer.get_skeleton_guid(), .source = &viewer.get_skeleton_def(), .metadata = &viewer.get_skeleton_def()}))
 			{
 				SFG_ERR("failed to save skeleton asset {0}", viewer.get_skeleton_guid());
 				return false;

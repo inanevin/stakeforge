@@ -26,23 +26,22 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include <sfg/core/common/size_definitions.hpp>
 #include <sfg/core/data/span.hpp>
-#include <sfg/core/data/string.hpp>
-#include <sfg/core/memory/chunk_allocator.hpp>
 
 namespace sfg
 {
-	struct editor_command_asset_cook_options_edit_payload_t
-	{
-		chunk_handle32_t asset_ids		= {};
-		chunk_handle32_t previous_jsons = {};
-		chunk_handle32_t post_jsons		= {};
-		u32				 count			= 0;
-	};
+	struct texture_cook_config_t;
+	struct cubemap_cook_config_t;
+	struct mesh_cook_config_t;
+	struct physics_collision_mesh_cook_config_t;
 
 	class SFG_EDITOR_API editor_command_asset_cook_options_edit_t final
 	{
 	public:
-		static bool edit(sid_t asset_id, const string_t& previous_json, const string_t& post_json);
-		static bool edit(span_t<const sid_t> asset_ids, span_t<const string_t> previous_jsons, span_t<const string_t> post_jsons);
+		editor_command_asset_cook_options_edit_t() = delete;
+
+		static bool edit(span_t<const sid_t> assets, span_t<const texture_cook_config_t> previous, span_t<const texture_cook_config_t> post);
+		static bool edit(span_t<const sid_t> assets, span_t<const cubemap_cook_config_t> previous, span_t<const cubemap_cook_config_t> post);
+		static bool edit(span_t<const sid_t> assets, span_t<const mesh_cook_config_t> previous, span_t<const mesh_cook_config_t> post);
+		static bool edit(span_t<const sid_t> assets, span_t<const physics_collision_mesh_cook_config_t> previous, span_t<const physics_collision_mesh_cook_config_t> post);
 	};
 }
