@@ -40,12 +40,12 @@ Include `<sfg/core/runtime/world/world.hpp>` and `<sfg/core/runtime/world/engine
 ### Entities, GUIDs & Transforms
 
 - `sfg::entity_id_t` (`u32`) is a runtime slot ID within a `world_t` (invalid sentinel: `sfg::NULL_ENTITY_ID`).
-- `sfg::entity_guid_t` (`u64`) is the persistent serialized ID across worlds/prefabs (invalid sentinel: `sfg::NULL_ENTITY_GUID`).
+- `sfg::entity_guid_t` (`u64`) persists for ordinary world entities and prefab instance roots. Children get fresh GUIDs on spawn (invalid sentinel: `sfg::NULL_ENTITY_GUID`).
 - Lookup: `world.find_by_guid(guid)`, `world.get_entity_guid(entity)`, `world.is_alive(entity)`.
 - Creation/destruction: `world.create_entity("name")`, `world.destroy_entity(entity)`.
 - Hierarchy: `world.attach_to(child, parent)`, `world.detach_from_parent(child)`, `world.get_entity_parent(entity)`.
 - Transforms: `world.get_entity_pos_local` / `set_entity_pos_local`, `get_entity_rot_local` / `set_entity_rot_local`, `get_entity_scale_local` / `set_entity_scale_local`, `get_entity_pos_abs` / `set_entity_pos_abs`, `get_entity_rot_abs` / `set_entity_rot_abs`, `get_entity_scale_abs` / `set_entity_scale_abs`.
-- Include `<sfg/core/runtime/resources/world_cook.hpp>` and use `sfg::world_cooker_t::spawn_prefab(world, prefab_handle, {})` to instantiate a linked prefab. The call loads the prefab and synchronizes its component resources.
+- Include `<sfg/core/runtime/resources/world_cook.hpp>` and use `sfg::world_cooker_t::spawn_prefab(world, prefab_handle)` to instantiate a linked prefab. The call loads the prefab and synchronizes its component resources.
 - Call `sfg::world_util_t::sync_resources(world)` on the main thread once after a batch that adds, edits or removes resource-bearing components, including entity deletion.
 
 ### Component Tables & Queries

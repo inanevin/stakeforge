@@ -30,19 +30,18 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/char_util.hpp>
-#include <sfg/core/data/hash_map.hpp>
+#include <sfg/core/data/frame_hash_map.hpp>
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/input/input_mappings.hpp>
-#include <sfg/core/io/log.hpp>
 #include <sfg/core/math/math.hpp>
 #include <sfg/core/platform/process.hpp>
 #include <sfg/core/runtime/physics/physics_types.hpp>
 #include <sfg/core/runtime/resources/mesh.hpp>
 #include <sfg/core/runtime/resources/mesh_def.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
-#include <sfg/core/runtime/resources/world_cook_entity_header.hpp>
+#include <sfg/core/runtime/resources/prefab.hpp>
 #include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/world_debug_draw.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -87,63 +86,48 @@ namespace sfg
 			return true;
 		}
 
-		bool prefab_bounds(const editor_asset_t& asset, aabb_t& bounds)
+		bool prefab_bounds(const prefab_runtime_t& prefab, aabb_t& bounds)
 		{
-			const nlohmann::json source = editor_asset_io_t::read_source(asset);
+			frame_vector_t<mat4x3_t> matrices = {};
+			matrices.reserve(prefab.entity_count);
 
-			if (!source.is_object())
-				return false;
-
-			try
+			for (u32 i = 0; i < prefab.entity_count; ++i)
 			{
-				const nlohmann::json&				entities = source.at("local_entities");
-				hash_map_t<entity_guid_t, mat4x3_t> matrices = {};
-				matrices.reserve(entities.size());
-
-				for (const nlohmann::json& entity : entities)
-				{
-					world_cook_entity_header_t header = {};
-					entity.get_to(header);
-					const auto	   parent = matrices.find(header.parent_guid);
-					const mat4x3_t local  = mat4x3_t::transform(parent == matrices.end() ? vec3f_t::zero : header.local_pos, header.local_rot, header.local_scale);
-					matrices.emplace(header.guid, parent == matrices.end() ? local : parent->second * local);
-				}
-
-				bool					  found	 = false;
-				hash_map_t<sid_t, aabb_t> meshes = {};
-
-				for (const nlohmann::json& component : source.at("components"))
-				{
-					const sid_t type = component.at("type").get<sid_t>();
-
-					if (type != type_id_t<component_mesh_renderer_t>::value && type != type_id_t<component_skinned_mesh_renderer_t>::value)
-						continue;
-
-					const sid_t mesh	  = component.at("data").value<sid_t>("mesh", NULL_SID);
-					const auto	transform = matrices.find(component.at("entity").get<entity_guid_t>());
-
-					if (mesh == NULL_SID || transform == matrices.end())
-						continue;
-
-					const auto [it, inserted] = meshes.emplace(mesh, aabb_t{});
-
-					if (inserted && !mesh_bounds(mesh, it->second))
-						return false;
-
-					const aabb_t box  = editor_world_util_t::transform_bounds(it->second, transform->second);
-					bounds.bounds_min = found ? vec3f_t::min(bounds.bounds_min, box.bounds_min) : box.bounds_min;
-					bounds.bounds_max = found ? vec3f_t::max(bounds.bounds_max, box.bounds_max) : box.bounds_max;
-					found			  = true;
-				}
-
-				bounds.update_half_extents();
-				return found;
+				const prefab_entity_t& node	 = prefab.entities[i];
+				const mat4x3_t		   local = mat4x3_t::transform(node.parent == 0 ? vec3f_t::zero : node.local_pos, node.local_rot, node.local_scale);
+				matrices.push_back(node.parent == 0 ? local : matrices[node.parent - 1] * local);
 			}
-			catch (const nlohmann::json::exception& error)
+
+			bool							found  = false;
+			frame_hash_map_t<sid_t, aabb_t> meshes = {};
+
+			for (u32 i = 0; i < prefab.component_count; ++i)
 			{
-				SFG_WARN("failed to read prefab preview {0}: {1}", asset.guid, error.what());
-				return false;
+				const prefab_component_t& component = prefab.components[i];
+				const u8*				  data		= prefab.data + component.offset;
+				sid_t					  mesh		= NULL_SID;
+
+				if (component.type == type_id_t<component_mesh_renderer_t>::value)
+					mesh = reinterpret_cast<const component_mesh_renderer_t*>(data)->mesh;
+				else if (component.type == type_id_t<component_skinned_mesh_renderer_t>::value)
+					mesh = reinterpret_cast<const component_skinned_mesh_renderer_t*>(data)->mesh;
+
+				if (mesh == NULL_SID)
+					continue;
+
+				const auto [it, inserted] = meshes.emplace(mesh, aabb_t{});
+
+				if (inserted && !mesh_bounds(mesh, it->second))
+					return false;
+
+				const aabb_t box  = editor_world_util_t::transform_bounds(it->second, matrices[component.owner]);
+				bounds.bounds_min = found ? vec3f_t::min(bounds.bounds_min, box.bounds_min) : box.bounds_min;
+				bounds.bounds_max = found ? vec3f_t::max(bounds.bounds_max, box.bounds_max) : box.bounds_max;
+				found			  = true;
 			}
+
+			bounds.update_half_extents();
+			return found;
 		}
 	}
 
@@ -267,7 +251,15 @@ namespace sfg
 		if (asset->descriptor == "mesh"_hs)
 			_has_bounds = mesh_bounds(guid, _bounds);
 		else if (asset->descriptor == "prefab"_hs)
-			_has_bounds = prefab_bounds(*asset, _bounds);
+		{
+			resource_manager_t& resources = resource_manager_t::get();
+
+			if (resources.load_resource(asset->guid, resource_type_e::prefab) == resource_state_e::ready)
+			{
+				_has_bounds = prefab_bounds(*resources.find_runtime<prefab_runtime_t>(asset->guid), _bounds);
+				resources.unload_resource(asset->guid);
+			}
+		}
 	}
 
 	void editor_world_placement_controller_t::draw(world_debug_draw_t& draw, const editor_placement_t& placement) const

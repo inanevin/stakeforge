@@ -311,7 +311,9 @@ namespace sfg
 
 				ostream_t stream = {};
 
-				world_cooker_t::entity_to_stream(world, source, stream);
+				if (!world_cooker_t::entity_to_stream(world, source, stream))
+					return false;
+
 				streams[i] = copy_stream_to_aux(system, stream);
 			}
 
@@ -339,7 +341,14 @@ namespace sfg
 				{
 					ostream_t snapshot = {};
 
-					world_cooker_t::entity_to_stream(world, entity, snapshot);
+					if (!world_cooker_t::entity_to_stream(world, entity, snapshot))
+					{
+						for (entity_id_t created : entities)
+							world.destroy_entity_tree(created);
+
+						return false;
+					}
+
 					system.get_aux_data().free(streams[i]);
 					streams[i] = copy_stream_to_aux(system, snapshot);
 				}
@@ -433,7 +442,9 @@ namespace sfg
 			{
 				ostream_t stream = {};
 
-				world_cooker_t::entity_to_stream(world, entities[i], stream);
+				if (!world_cooker_t::entity_to_stream(world, entities[i], stream))
+					return false;
+
 				streams[i] = copy_stream_to_aux(system, stream);
 			}
 

@@ -77,16 +77,13 @@ namespace sfg
 				root = world_cooker_t::entity_from_stream(world, stream, false);
 			}
 			else
-				root = world_cooker_t::spawn_prefab(world, payload.prefab, {});
+				root = world_cooker_t::spawn_prefab(world, payload.prefab);
 
 			if (root == NULL_ENTITY_ID)
 				return false;
 
 			if (payload.snapshot)
-			{
-				world_cooker_t::make_prefab_chain(world, root, payload.prefab);
 				world_util_t::sync_resources(world);
-			}
 
 			if (parent != NULL_ENTITY_ID)
 				world.attach_to(root, parent, false);
@@ -100,7 +97,13 @@ namespace sfg
 			{
 				ostream_t stream = {};
 
-				world_cooker_t::entity_to_stream(world, root, stream);
+				if (!world_cooker_t::entity_to_stream(world, root, stream))
+				{
+					world.destroy_entity_tree(root);
+					world_util_t::sync_resources(world);
+					return false;
+				}
+
 				payload.snapshot = system.get_aux_data().allocate_bytes(stream.get_size(), alignof(u8));
 				SFG_MEMCPY(system.get_aux_data().get<u8>(payload.snapshot), stream.get_raw(), stream.get_size());
 			}

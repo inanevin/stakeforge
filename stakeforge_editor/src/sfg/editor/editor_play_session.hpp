@@ -24,7 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 #include "editor/world/editor_world_handle.hpp"
-#include <sfg/core/data/string.hpp>
+#include <sfg/core/data/ostream.hpp>
 
 namespace sfg
 {
@@ -113,7 +113,7 @@ namespace sfg
 		void refresh_panels();
 
 	private:
-		string_t			  _world_snapshot	 = {};
+		ostream_t			  _world_snapshot	 = {};
 		editor_world_handle_t _world			 = {};
 		editor_play_state_e	  _state			 = editor_play_state_e::not_playing;
 		editor_play_state_e	  _requested_state	 = editor_play_state_e::not_playing;

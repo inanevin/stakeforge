@@ -24,6 +24,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/editor_command_system.hpp"
+#include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/data/istream.hpp>
 #include <sfg/core/data/ostream.hpp>
 #include <sfg/core/io/assert.hpp>
@@ -371,7 +372,7 @@ namespace sfg
 			return true;
 		}
 
-		bool serialize_removed_components(editor_command_system_t& system, const ecs_component_table_t& table, const frame_vector_t<entity_id_t>& entities, chunk_handle32_t streams_handle)
+		bool serialize_removed_components(editor_command_system_t& system, const world_t& world, const ecs_component_table_t& table, const frame_vector_t<entity_id_t>& entities, chunk_handle32_t streams_handle)
 		{
 			if (table.get_type_desc().size == 0)
 				return true;
@@ -383,7 +384,7 @@ namespace sfg
 				ostream_t	stream	  = {};
 				const void* component = table.get(entities[i]);
 
-				if (!reflection_registry_t::get().type_to_stream(table.get_type_desc().type_id, const_cast<void*>(component), nullptr, stream))
+				if (!world_cooker_t::component_to_stream(world, entities[i], table.get_type_id(), component, stream))
 				{
 					SFG_ERR("failed to serialize component {0} for entity {1}", table.get_type_desc().type_id, entities[i]);
 					return false;
@@ -427,7 +428,7 @@ namespace sfg
 
 			reflection_registry_t::get().initialize_type(type.type_id, component);
 
-			if (!reflection_registry_t::get().type_from_stream(type.type_id, component, nullptr, stream))
+			if (!world_cooker_t::component_from_stream(world, entities.data[i], type.type_id, component, stream))
 			{
 				SFG_ERR("failed to deserialize component {0} for entity {1}", type.type_id, entities.data[i]);
 				return false;
@@ -521,8 +522,9 @@ namespace sfg
 		if (entities.empty())
 			return false;
 
-		ecs_component_table_t&		table	 = editor_world_controller_t::get().get_editor_world(world)->get_world().get_component_table(component_type);
-		frame_vector_t<entity_id_t> affected = {};
+		world_t&					runtime_world = editor_world_controller_t::get().get_editor_world(world)->get_world();
+		ecs_component_table_t&		table		  = runtime_world.get_component_table(component_type);
+		frame_vector_t<entity_id_t> affected	  = {};
 
 		affected.reserve(entities.size());
 
@@ -540,12 +542,12 @@ namespace sfg
 		editor_command_remove_component_payload_t payload = {};
 
 		payload.streams		   = create_stream_array(command_system, affected.size());
-		payload.entity_guids   = editor_command_entity_util_t::capture_entities(editor_world_controller_t::get().get_editor_world(world)->get_world(), command_system.get_aux_data(), {.data = affected.data(), .size = affected.size()});
+		payload.entity_guids   = editor_command_entity_util_t::capture_entities(runtime_world, command_system.get_aux_data(), {.data = affected.data(), .size = affected.size()});
 		payload.world		   = world;
 		payload.component_type = component_type;
 		payload.count		   = static_cast<u32>(affected.size());
 
-		if (!serialize_removed_components(command_system, table, affected, payload.streams))
+		if (!serialize_removed_components(command_system, runtime_world, table, affected, payload.streams))
 		{
 			SFG_ERR("failed to serialize components for remove command");
 			free_remove_component_payload(command_system, payload);
@@ -588,7 +590,8 @@ namespace sfg
 		if (entities.empty())
 			return false;
 
-		ecs_component_table_t& table = editor_world_controller_t::get().get_editor_world(world)->get_world().get_component_table(component_type);
+		world_t&			   runtime_world = editor_world_controller_t::get().get_editor_world(world)->get_world();
+		ecs_component_table_t& table		 = runtime_world.get_component_table(component_type);
 
 		if (table.get_type_desc().size == 0)
 			return true;
@@ -611,12 +614,12 @@ namespace sfg
 		editor_command_reset_component_payload_t payload = {};
 
 		payload.streams		   = create_stream_array(command_system, affected.size());
-		payload.entity_guids   = editor_command_entity_util_t::capture_entities(editor_world_controller_t::get().get_editor_world(world)->get_world(), command_system.get_aux_data(), {.data = affected.data(), .size = affected.size()});
+		payload.entity_guids   = editor_command_entity_util_t::capture_entities(runtime_world, command_system.get_aux_data(), {.data = affected.data(), .size = affected.size()});
 		payload.world		   = world;
 		payload.component_type = component_type;
 		payload.count		   = static_cast<u32>(affected.size());
 
-		if (!serialize_removed_components(command_system, table, affected, payload.streams))
+		if (!serialize_removed_components(command_system, runtime_world, table, affected, payload.streams))
 		{
 			SFG_ERR("failed to serialize components for reset command");
 			free_reset_component_payload(command_system, payload);
@@ -659,7 +662,8 @@ namespace sfg
 		if (entities.empty() || data_size == 0)
 			return false;
 
-		ecs_component_table_t& table = editor_world_controller_t::get().get_editor_world(world)->get_world().get_component_table(component_type);
+		world_t&			   runtime_world = editor_world_controller_t::get().get_editor_world(world)->get_world();
+		ecs_component_table_t& table		 = runtime_world.get_component_table(component_type);
 
 		if (table.get_type_desc().size == 0)
 			return true;
@@ -683,12 +687,12 @@ namespace sfg
 
 		payload.old_streams	   = create_stream_array(command_system, affected.size());
 		payload.paste_stream   = copy_data_to_aux(command_system, data, data_size);
-		payload.entity_guids   = editor_command_entity_util_t::capture_entities(editor_world_controller_t::get().get_editor_world(world)->get_world(), command_system.get_aux_data(), {.data = affected.data(), .size = affected.size()});
+		payload.entity_guids   = editor_command_entity_util_t::capture_entities(runtime_world, command_system.get_aux_data(), {.data = affected.data(), .size = affected.size()});
 		payload.world		   = world;
 		payload.component_type = component_type;
 		payload.count		   = static_cast<u32>(affected.size());
 
-		if (!serialize_removed_components(command_system, table, affected, payload.old_streams))
+		if (!serialize_removed_components(command_system, runtime_world, table, affected, payload.old_streams))
 		{
 			SFG_ERR("failed to serialize components for paste command");
 			free_paste_component_payload(command_system, payload);

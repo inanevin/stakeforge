@@ -3449,7 +3449,7 @@ namespace sfg
 				.type_id   = type_id_t<component_prefab_reference_t>::value,
 				.size	   = sizeof(component_prefab_reference_t),
 				.alignment = alignof(component_prefab_reference_t),
-				.flags	   = reflected_type_flag_component | reflected_type_flag_no_ui,
+				.flags	   = reflected_type_flag_component | reflected_type_flag_no_ui | reflected_type_flag_no_serialization,
 			});
 		}
 

@@ -39,7 +39,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/world/world_config.hpp>
-#include <sfg/core/vendor/nhlohmann/json.hpp>
+#include <sfg/core/data/istream.hpp>
 #include <tracy/Tracy.hpp>
 
 namespace sfg
@@ -199,22 +199,14 @@ namespace sfg
 			return false;
 		}
 
-		const char* const	 world_source_begin = reinterpret_cast<const char*>(world_source.get_raw());
-		const char* const	 world_source_end	= world_source_begin + world_source.get_size();
-		const nlohmann::json world_json			= nlohmann::json::parse(world_source_begin, world_source_end, nullptr, false);
-
-		if (!world_json.is_object() || !world_json.value<nlohmann::json>("root_entities", nlohmann::json::array()).is_array())
-		{
-			SFG_ERR("packaged world JSON is invalid: {0}", world);
-			return false;
-		}
+		istream_t stream = {world_source.get_raw(), world_source.get_size()};
 
 		if (_main_world.is_playing())
 			_main_world.end_play();
 
 		_main_world.reset_world_state();
 
-		if (!world_cooker_t::world_from_json(_main_world, world_json))
+		if (!world_cooker_t::world_from_stream(_main_world, stream))
 		{
 			SFG_ERR("failed to deserialize packaged world: {0}", world);
 			return false;

@@ -132,7 +132,7 @@ namespace sfg
 	void editor_thumbnail_render_util_t::setup_world_for_prefab(editor_thumbnail_world_t& thumbnail_world, resource_handle_t asset_guid)
 	{
 		world_t& world				   = *thumbnail_world.world;
-		thumbnail_world.display_entity = world_cooker_t::spawn_prefab(world, asset_guid, {});
+		thumbnail_world.display_entity = world_cooker_t::spawn_prefab(world, asset_guid);
 
 		if (thumbnail_world.display_entity == NULL_ENTITY_ID)
 			return;

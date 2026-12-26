@@ -95,13 +95,17 @@ namespace sfg
 		istream_t stream(const_cast<u8*>(aux.get<u8>(snapshot)), snapshot.size);
 		u32		  count = 0;
 
+		if (snapshot.size < sizeof(count))
+			return false;
+
 		stream >> count;
 
 		for (u32 i = 0; i < count; ++i)
 		{
 			world_cook_entity_header_t header = {};
 
-			stream >> header;
+			if (!header.deserialize(stream))
+				return false;
 
 			if (world.find_by_guid(header.guid) != NULL_ENTITY_ID)
 			{

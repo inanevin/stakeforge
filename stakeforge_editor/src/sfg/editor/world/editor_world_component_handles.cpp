@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/world/editor_world_edit_context.hpp"
 
+#include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/data/char_util.hpp>
 #include <sfg/core/data/istream.hpp>
 #include <sfg/core/input/input_mappings.hpp>
@@ -1164,7 +1165,7 @@ namespace sfg
 
 		ostream_t initial_comp_stream = {};
 
-		if (!reflection_registry_t::get().type_to_stream(handle.component_type, comp_ptr, nullptr, initial_comp_stream))
+		if (!world_cooker_t::component_to_stream(*_world, entity, handle.component_type, comp_ptr, initial_comp_stream))
 		{
 			SFG_ERR("failed to serialize initial component state for component handle on entity {0}", entity);
 			return false;
@@ -1837,7 +1838,7 @@ namespace sfg
 		void*	  comp_ptr	  = comp_table->get(_active_entity);
 		ostream_t post_stream = {};
 
-		if (comp_ptr == nullptr || !reflection_registry_t::get().type_to_stream(_active_component_type, comp_ptr, nullptr, post_stream))
+		if (comp_ptr == nullptr || !world_cooker_t::component_to_stream(*_world, _active_entity, _active_component_type, comp_ptr, post_stream))
 		{
 			SFG_ERR("failed to serialize post component handle state for entity {0}", _active_entity);
 			cancel_action();
@@ -1893,7 +1894,7 @@ namespace sfg
 			istream_t in_stream = istream_t(_initial_component_stream.get_raw(), _initial_component_stream.get_size());
 
 			if (comp_ptr != nullptr)
-				reflection_registry_t::get().type_from_stream(_active_component_type, comp_ptr, nullptr, in_stream);
+				world_cooker_t::component_from_stream(*_world, _active_entity, _active_component_type, comp_ptr, in_stream);
 		}
 
 		if (_has_initial_transform && _transform_modified)

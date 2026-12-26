@@ -54,6 +54,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/physics_collision_mesh_cook.hpp>
 #include <sfg/core/runtime/resources/physics_collision_mesh_def.hpp>
 #include <sfg/core/runtime/resources/prefab.hpp>
+#include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/runtime/resources/ragdoll_cook.hpp>
 #include <sfg/core/runtime/resources/ragdoll_def.hpp>
 #include <sfg/core/runtime/resources/shader.hpp>
@@ -550,8 +551,7 @@ namespace sfg
 			.version = prefab_loader_t::WIRE_VERSION,
 		};
 
-		out_payload << source.dump();
-		return true;
+		return world_cooker_t::prefab_json_to_stream(source, out_payload);
 	}
 
 	bool editor_asset_cooker_t::cook_animation_library(const editor_asset_cook_context_t& context, resource_header_t& out_header, ostream_t& out_payload)

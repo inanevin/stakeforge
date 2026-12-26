@@ -670,8 +670,10 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_prefab_reference";
 
-		resource_handle_t prefab  = NULL_RESOURCE_HANDLE;
-		bool			  is_root = false;
+		resource_handle_t prefab   = NULL_RESOURCE_HANDLE;
+		entity_id_t		  root	   = NULL_ENTITY_ID;
+		u32				  local_id = 0;
+		bool			  is_root  = false;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_prefab_reference_t);

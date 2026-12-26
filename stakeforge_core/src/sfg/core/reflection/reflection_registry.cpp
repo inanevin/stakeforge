@@ -38,9 +38,24 @@ namespace sfg
 
 	namespace
 	{
-		bool field_to_stream(const reflected_field_t& field, void* obj, void* user_data, ostream_t& out_stream)
+		bool field_to_stream(const reflected_field_t& field, void* obj, const reflected_entity_mapper_t* entities, ostream_t& out_stream)
 		{
 			u8* data = reinterpret_cast<u8*>(obj) + field.offset;
+
+			if (entities != nullptr && field.sub_type_id == REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID && field.value_type == reflected_value_type_e::u64)
+			{
+				if (field.size != sizeof(u64))
+					return false;
+
+				u64	 value = *reinterpret_cast<const u64*>(data);
+				bool local = false;
+
+				if (!entities->map(entities->context, value, local))
+					return false;
+
+				out_stream << static_cast<u8>(local) << value;
+				return true;
+			}
 
 			if (field.value_type == reflected_value_type_e::invalid)
 			{
@@ -50,7 +65,7 @@ namespace sfg
 
 			if (field.value_type == reflected_value_type_e::object)
 			{
-				return reflection_registry_t::get().type_to_stream(field.sub_type_id, data, user_data, out_stream);
+				return reflection_registry_t::get().type_to_stream(field.sub_type_id, data, entities, out_stream);
 			}
 
 			if (field.value_type == reflected_value_type_e::container)
@@ -71,7 +86,7 @@ namespace sfg
 				{
 					u8* element_data = field.container_ops.get_element_ptr_fn(data, static_cast<u32>(i));
 
-					if (!field_to_stream(element_field, element_data, user_data, out_stream))
+					if (!field_to_stream(element_field, element_data, entities, out_stream))
 						return false;
 				}
 
@@ -91,9 +106,24 @@ namespace sfg
 			return true;
 		}
 
-		bool field_from_stream(const reflected_field_t& field, void* obj, void* user_data, istream_t& in_stream)
+		bool field_from_stream(const reflected_field_t& field, void* obj, const reflected_entity_mapper_t* entities, istream_t& in_stream)
 		{
 			u8* data = reinterpret_cast<u8*>(obj) + field.offset;
+
+			if (entities != nullptr && field.sub_type_id == REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID && field.value_type == reflected_value_type_e::u64)
+			{
+				if (field.size != sizeof(u64))
+					return false;
+
+				if (in_stream.get_size() - in_stream.tellg() < sizeof(u8) + sizeof(u64))
+					return false;
+
+				u8	 tag   = 0;
+				u64& value = *reinterpret_cast<u64*>(data);
+				in_stream >> tag >> value;
+				bool local = tag == 1;
+				return tag <= 1 && entities->map(entities->context, value, local);
+			}
 
 			if (field.value_type == reflected_value_type_e::invalid)
 			{
@@ -103,20 +133,23 @@ namespace sfg
 
 			if (field.value_type == reflected_value_type_e::object)
 			{
-				return reflection_registry_t::get().type_from_stream(field.sub_type_id, data, user_data, in_stream);
+				return reflection_registry_t::get().type_from_stream(field.sub_type_id, data, entities, in_stream);
 			}
 
 			if (field.value_type == reflected_value_type_e::container)
 			{
+				if (in_stream.get_size() - in_stream.tellg() < sizeof(u32))
+					return false;
+
 				u32 item_size = 0;
 				in_stream >> item_size;
+
+				if (field.container_ops.capacity != 0 && item_size > field.container_ops.capacity)
+					return false;
 
 				const bool fixed_array = field.container_ops.storage == reflected_container_storage_e::fixed_array;
 
 				if (!fixed_array && (field.container_ops.reset_fn == nullptr || field.container_ops.add_element_ptr_fn == nullptr))
-					return false;
-
-				if (fixed_array && item_size > field.container_ops.capacity)
 					return false;
 
 				if (!fixed_array)
@@ -135,7 +168,7 @@ namespace sfg
 					if (element_data == nullptr)
 						return false;
 
-					if (!field_from_stream(element_field, element_data, user_data, in_stream))
+					if (!field_from_stream(element_field, element_data, entities, in_stream))
 						return false;
 				}
 
@@ -145,19 +178,53 @@ namespace sfg
 			if (field.value_type == reflected_value_type_e::string)
 			{
 				string_t& str = *reinterpret_cast<string_t*>(data);
-				in_stream >> str;
+
+				if (in_stream.get_size() - in_stream.tellg() < sizeof(u32))
+					return false;
+
+				u32 size = 0;
+				in_stream >> size;
+
+				if (size > in_stream.get_size() - in_stream.tellg())
+					return false;
+
+				str.assign(reinterpret_cast<const char*>(in_stream.get_data_current()), size);
+				in_stream.skip_by(size);
 				return true;
 			}
 
 			SFG_ASSERT(field.size != 0);
 			const size_t read_size = field.size;
+
+			if (in_stream.get_size() - in_stream.tellg() < read_size)
+				return false;
+
 			in_stream.read_to_raw(data, read_size);
 			return true;
 		}
 
-		bool field_to_json(const reflected_field_t& field, void* obj, void* user_data, nlohmann::json& out_json)
+		bool field_to_json(const reflected_field_t& field, void* obj, const reflected_entity_mapper_t* entities, nlohmann::json& out_json)
 		{
 			u8* data = reinterpret_cast<u8*>(obj) + field.offset;
+
+			if (entities != nullptr && field.sub_type_id == REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID && field.value_type == reflected_value_type_e::u64)
+			{
+				if (field.size != sizeof(u64))
+					return false;
+
+				u64	 value = *reinterpret_cast<const u64*>(data);
+				bool local = false;
+
+				if (!entities->map(entities->context, value, local))
+					return false;
+
+				if (local)
+					out_json["local_id"] = value;
+				else
+					out_json = value;
+
+				return true;
+			}
 
 			if (field.value_type == reflected_value_type_e::invalid)
 			{
@@ -186,7 +253,7 @@ namespace sfg
 				{
 					u8* element_data = field.container_ops.get_element_ptr_fn(data, static_cast<u32>(i));
 
-					if (!field_to_json(element_field, element_data, user_data, elements[i]))
+					if (!field_to_json(element_field, element_data, entities, elements[i]))
 						return false;
 				}
 
@@ -196,7 +263,7 @@ namespace sfg
 			switch (field.value_type)
 			{
 			case reflected_value_type_e::object:
-				return reflection_registry_t::get().type_to_json(field.sub_type_id, data, user_data, out_json);
+				return reflection_registry_t::get().type_to_json(field.sub_type_id, data, entities, out_json);
 			case reflected_value_type_e::string:
 				out_json = *reinterpret_cast<const string_t*>(data);
 				break;
@@ -270,9 +337,20 @@ namespace sfg
 			return true;
 		}
 
-		bool field_from_json(const reflected_field_t& field, void* obj, void* user_data, const nlohmann::json& in_json)
+		bool field_from_json(const reflected_field_t& field, void* obj, const reflected_entity_mapper_t* entities, const nlohmann::json& in_json)
 		{
 			u8* data = reinterpret_cast<u8*>(obj) + field.offset;
+
+			if (entities != nullptr && field.sub_type_id == REFLECTION_SUB_TYPE_IDENTIFIER_ENTITY_GUID && field.value_type == reflected_value_type_e::u64)
+			{
+				if (field.size != sizeof(u64))
+					return false;
+
+				bool local = in_json.is_object();
+				u64& value = *reinterpret_cast<u64*>(data);
+				value	   = local ? in_json.at("local_id").get<u64>() : in_json.get<u64>();
+				return entities->map(entities->context, value, local);
+			}
 
 			if (field.value_type == reflected_value_type_e::invalid)
 			{
@@ -308,7 +386,7 @@ namespace sfg
 					if (element_data == nullptr)
 						return false;
 
-					if (!field_from_json(element_field, element_data, user_data, in_json[i]))
+					if (!field_from_json(element_field, element_data, entities, in_json[i]))
 						return false;
 				}
 
@@ -318,7 +396,7 @@ namespace sfg
 			switch (field.value_type)
 			{
 			case reflected_value_type_e::object:
-				return reflection_registry_t::get().type_from_json(field.sub_type_id, data, user_data, in_json);
+				return reflection_registry_t::get().type_from_json(field.sub_type_id, data, entities, in_json);
 			case reflected_value_type_e::string:
 				in_json.get_to(*reinterpret_cast<string_t*>(data));
 				break;
@@ -447,7 +525,7 @@ namespace sfg
 		type->default_init_fn(obj);
 	}
 
-	bool reflection_registry_t::type_to_stream(sid_t type_id, void* obj, void* user_data, ostream_t& out_stream)
+	bool reflection_registry_t::type_to_stream(sid_t type_id, void* obj, const reflected_entity_mapper_t* entities, ostream_t& out_stream)
 	{
 		const reflected_type_t* type = find_type(type_id);
 
@@ -467,14 +545,14 @@ namespace sfg
 		{
 			const reflected_field_t& field = *get_field(static_cast<u32>(i));
 
-			if (!field_to_stream(field, obj, user_data, out_stream))
+			if (!field_to_stream(field, obj, entities, out_stream))
 				return false;
 		}
 
 		return true;
 	}
 
-	bool reflection_registry_t::type_to_json(sid_t type_id, void* obj, void* user_data, nlohmann::json& out_json)
+	bool reflection_registry_t::type_to_json(sid_t type_id, void* obj, const reflected_entity_mapper_t* entities, nlohmann::json& out_json)
 	{
 		const reflected_type_t* type = find_type(type_id);
 
@@ -515,7 +593,7 @@ namespace sfg
 			{
 				const reflected_field_t& field = *get_field(static_cast<u32>(i));
 
-				if (!field_to_json(field, obj, user_data, type_json[field.name]))
+				if (!field_to_json(field, obj, entities, type_json[field.name]))
 					return false;
 			}
 
@@ -529,7 +607,7 @@ namespace sfg
 		}
 	}
 
-	bool reflection_registry_t::type_from_stream(sid_t type_id, void* obj, void* user_data, istream_t& in_stream)
+	bool reflection_registry_t::type_from_stream(sid_t type_id, void* obj, const reflected_entity_mapper_t* entities, istream_t& in_stream)
 	{
 		const reflected_type_t* type = find_type(type_id);
 
@@ -542,6 +620,10 @@ namespace sfg
 		if (type->flags.is_set(reflected_type_flags_e::reflected_type_flag_enum))
 		{
 			u8* ptr = reinterpret_cast<u8*>(obj);
+
+			if (in_stream.get_size() - in_stream.tellg() < type->size)
+				return false;
+
 			in_stream.read_to_raw(ptr, type->size);
 			return true;
 		}
@@ -550,14 +632,14 @@ namespace sfg
 		{
 			const reflected_field_t& field = *get_field(static_cast<u32>(i));
 
-			if (!field_from_stream(field, obj, user_data, in_stream))
+			if (!field_from_stream(field, obj, entities, in_stream))
 				return false;
 		}
 
 		return true;
 	}
 
-	bool reflection_registry_t::type_from_json(sid_t type_id, void* obj, void* user_data, const nlohmann::json& in_json)
+	bool reflection_registry_t::type_from_json(sid_t type_id, void* obj, const reflected_entity_mapper_t* entities, const nlohmann::json& in_json)
 	{
 		const reflected_type_t* type = find_type(type_id);
 
@@ -600,7 +682,7 @@ namespace sfg
 				if (value == in_json.end())
 					continue;
 
-				if (!field_from_json(field, obj, user_data, *value))
+				if (!field_from_json(field, obj, entities, *value))
 					return false;
 			}
 

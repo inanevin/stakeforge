@@ -54,7 +54,6 @@ namespace sfg
 	class istream_t;
 	struct world_init_config_t;
 	struct component_hierarchy_t;
-	struct prefab_internals_t;
 	struct sequence_event_t;
 
 	/// <summary>Verbosity level of the on-screen performance stats HUD drawn by <see cref="world_t::draw_stats"/>.</summary>
@@ -356,6 +355,12 @@ namespace sfg
 
 		/// <summary>Returns the null-terminated display name of entity <paramref name="id"/>.</summary>
 		const char* get_entity_name(entity_id_t id) const;
+
+		/// <summary>Number of entity slots available for hierarchy creation.</summary>
+		inline size_t get_available_entity_count() const
+		{
+			return ECS_MAX_ENTITIES - _entities_by_guid.size();
+		}
 
 		/// <summary>Returns true if entity <paramref name="id"/> is currently alive.</summary>
 		inline bool is_alive(entity_id_t id) const

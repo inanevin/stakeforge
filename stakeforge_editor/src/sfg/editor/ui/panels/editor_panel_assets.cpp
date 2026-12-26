@@ -2350,7 +2350,7 @@ namespace sfg
 
 			nlohmann::json prefab_json = {};
 
-			if (!world_cooker_t::entity_to_prefab_json(world, entity_payload.entity, prefab_json))
+			if (!world_cooker_t::can_make_prefab_chain(world, entity_payload.entity) || !world_cooker_t::entity_to_prefab_json(world, entity_payload.entity, prefab_json))
 				continue;
 
 			const char* const entity_name = world.get_entity_name(entity_payload.entity);

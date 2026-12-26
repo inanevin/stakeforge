@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/editor_action_menu_controller.hpp"
 #include "editor/ui/editor_modal_component_add.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
+#include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <sfg/core/runtime/world/ecs.hpp>
@@ -194,8 +195,9 @@ namespace sfg
 		if (reflection_registry_t::get().find_type(type_id) == nullptr)
 			return;
 
-		if (!reflection_registry_t::get().type_to_stream(type_id, const_cast<void*>(component), nullptr, _copied_component_stream))
+		if (!world_cooker_t::component_to_stream(world, _display_entities.front(), type_id, component, _copied_component_stream))
 			return;
+
 		_copied_component_type = type_id;
 	}
 

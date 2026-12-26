@@ -157,9 +157,8 @@ namespace sfg
 
 			world_t&  world		 = editor_world->get_world();
 			ostream_t ent_stream = {};
-			world_cooker_t::entity_to_stream(world, spawned_entity, ent_stream);
 
-			if (ent_stream.get_size() == 0)
+			if (!world_cooker_t::entity_to_stream(world, spawned_entity, ent_stream))
 				return;
 
 			editor_command_system_t& cmd_sys	= editor_command_system_t::get();

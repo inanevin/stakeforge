@@ -446,7 +446,7 @@ namespace sfg
 
 			ostream_t stream = {};
 
-			if (!reflection_registry_t::get().type_to_stream(table.get_type_desc().type_id, table.get(entities.data[i]), nullptr, stream))
+			if (!world_cooker_t::component_to_stream(world, entities.data[i], table.get_type_id(), table.get(entities.data[i]), stream))
 			{
 				out_streams.resize(0);
 				return false;

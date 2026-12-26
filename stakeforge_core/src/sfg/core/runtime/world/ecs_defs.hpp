@@ -36,7 +36,7 @@ namespace sfg
 	/// <summary>Compact 32-bit slot identifier for an entity inside a <see cref="world_t"/>.</summary>
 	using entity_id_t = u32;
 
-	/// <summary>Persistent 64-bit unique identifier assigned to an entity across serialization and prefabs.</summary>
+	/// <summary>World identity persisted for ordinary entities and prefab roots. Prefab children get fresh GUIDs on spawn.</summary>
 	using entity_guid_t = u64;
 
 	/// <summary>Sentinel value representing an invalid or unassigned <see cref="entity_id_t"/>.</summary>

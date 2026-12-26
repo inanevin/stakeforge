@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world_edit_context.hpp"
 #include "editor/editor_command_system.hpp"
 #include "editor/editor_world_controller.hpp"
+#include "editor/world/editor_world.hpp"
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/memory/memory.hpp>
 #include <sfg/core/runtime/world/ecs.hpp>
@@ -147,13 +148,21 @@ namespace sfg
 
 	void editor_world_edit_context_t::write_folders_to_json(nlohmann::json& out_json) const
 	{
-		out_json = nlohmann::json::array();
+		const world_t& world = editor_world_controller_t::get().get_editor_world(_world)->get_world();
+		out_json			 = nlohmann::json::array();
+
 		for (auto it = _folders.begin_handle(); it != _folders.end_handle(); ++it)
 		{
 			const editor_world_folder_t& folder		  = _folders.get(*it);
 			nlohmann::json				 entity_guids = nlohmann::json::array();
+
 			for (entity_guid_t guid : folder.entity_guids)
-				entity_guids.push_back(guid);
+			{
+				const entity_id_t entity = world.find_by_guid(guid);
+
+				if (entity != NULL_ENTITY_ID && is_entity_mutation_allowed(world, entity))
+					entity_guids.push_back(guid);
+			}
 
 			out_json.push_back({
 				{"guid", folder.guid},
@@ -163,7 +172,7 @@ namespace sfg
 				{"folded", folder.folded},
 				{"disabled", folder.disabled},
 				{"locked", folder.locked},
-				{"entities", entity_guids},
+				{"entities", std::move(entity_guids)},
 			});
 		}
 	}

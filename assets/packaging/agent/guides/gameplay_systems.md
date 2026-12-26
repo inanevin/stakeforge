@@ -86,6 +86,6 @@ Headers: `<sfg/core/input/input_common.hpp>`, `<sfg/core/runtime/world/world_scr
 - Call `world.load_level(TO_SID("level_02"))` (from `<sfg/core/common/hashing.hpp>`).
 - **Gotchas**:
   1. **Argument is the world asset's filename stem hash (`TO_SID("level_02")`), NOT its 64-bit resource GUID!**
-  2. **Strictly deferred**: executes between frames after the current tick completes (stops render thread -> `end_play()` -> clears resources & world state -> loads new world JSON -> `begin_play()` -> resumes render thread). The current world remains valid for the rest of the tick.
+  2. **Strictly deferred**: executes between frames after the current tick completes (stops render thread -> `end_play()` -> clears resources & world state -> loads the cooked world stream -> `begin_play()` -> resumes render thread). The current world remains valid for the rest of the tick.
   3. **Last call wins**: calling `load_level()` twice in one tick overwrites the first request; `end_play()` clears pending requests.
   4. **Unique world filenames**: In Play-in-Editor, two world assets in different folders with the same filename cause a load error.

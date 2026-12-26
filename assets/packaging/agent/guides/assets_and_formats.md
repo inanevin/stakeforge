@@ -82,8 +82,7 @@ Every asset in a Stakeforge project is represented on disk by a UTF-8 JSON `.sfg
                     "local_pos": [0.0, 0.0, 0.0],
                     "local_rot": [0.0, 0.0, 0.0, 1.0],
                     "local_scale": [1.0, 1.0, 1.0],
-                    "prefab": 18446744073709551615,
-                    "prefab_entity_guids": []
+                    "prefab": 18446744073709551615
                 }
             ],
             "components": [
@@ -102,11 +101,11 @@ Every asset in a Stakeforge project is represented on disk by a UTF-8 JSON `.sfg
 - **`local_rot`** is a quaternion `[x, y, z, w]` (identity is `[0.0, 0.0, 0.0, 1.0]`).
 - **`components[i].type`** is the `sfg::type_id_t<T>::value` hash of the reflected component type (e.g., `sfg::hashing_t::to_sid("component_mesh_renderer_t")` or `"game::component_example_t"` — verify exact registered type name in `engine_components.cpp` or `game_plugin_type_registry.cpp`).
 - **`components[i].data`** matches the reflected field names from `reflection_registry_t`.
-- **`prefab` instances**: When `local_entities[0].prefab != 18446744073709551615`, `world_cooker_t::entity_from_json` spawns that prefab using `prefab_entity_guids` and then applies component overrides.
+- A linked instance stores its root GUID, parent, name, transform, prefab handle and root components. A root field pointing to one of its children uses `{"local_id": 2}`. Other entities can reference the root only.
 
 ### Prefab (`embedded_source` of a `prefab` `.sfg_asset`)
 
-Same `local_entities` + `components` structure as a single element of `root_entities` above.
+A prefab stores one hierarchy in parent-first order. Entity IDs start at 1 for the root. The guid, parent_guid, component owner and reflected entity fields use those local IDs. The root has no parent. Each spawn gives children fresh world GUIDs and resolves links within the new instance.
 
 ---
 

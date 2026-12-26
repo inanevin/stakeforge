@@ -89,8 +89,7 @@
                         ],
                         "name": "environment",
                         "parent_guid": 18446744073709551615,
-                        "prefab": 18446744073709551615,
-                        "prefab_entity_guids": []
+                        "prefab": 18446744073709551615
                     }
                 ]
             },
@@ -128,8 +127,7 @@
                         ],
                         "name": "ground",
                         "parent_guid": 18446744073709551615,
-                        "prefab": 18446744073709551615,
-                        "prefab_entity_guids": []
+                        "prefab": 18446744073709551615
                     }
                 ]
             }

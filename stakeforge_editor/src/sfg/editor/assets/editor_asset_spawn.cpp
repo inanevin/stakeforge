@@ -31,6 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/editor_payload_controller.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/world/editor_world_placement_controller.hpp"
+#include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/ostream.hpp>
 #include <sfg/core/io/file_system.hpp>
@@ -108,7 +109,7 @@ namespace sfg
 
 			ostream_t previous_stream = {};
 
-			if (!reflection_registry_t::get().type_to_stream(type_id_t<component_t>::value, component, nullptr, previous_stream))
+			if (!world_cooker_t::component_to_stream(world, entity, type_id_t<component_t>::value, component, previous_stream))
 			{
 				SFG_ERR("failed to serialize previous component state for entity {0}", entity);
 				return false;
@@ -121,7 +122,7 @@ namespace sfg
 
 			ostream_t post_stream = {};
 
-			if (!reflection_registry_t::get().type_to_stream(type_id_t<component_t>::value, component, nullptr, post_stream))
+			if (!world_cooker_t::component_to_stream(world, entity, type_id_t<component_t>::value, component, post_stream))
 			{
 				*component = backup;
 				SFG_ERR("failed to serialize updated component state for entity {0}", entity);

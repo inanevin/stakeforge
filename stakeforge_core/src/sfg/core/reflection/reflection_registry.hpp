@@ -288,6 +288,13 @@ namespace sfg
 		reflection_owner_e					   owner		= reflection_owner_e::engine;
 	};
 
+	/// <summary>Maps entity-valued fields during traversal, including nested objects and container elements.</summary>
+	struct reflected_entity_mapper_t
+	{
+		void* context										= nullptr;
+		bool (*map)(void* context, u64& value, bool& local) = nullptr;
+	};
+
 	/// <summary>
 	/// Process-wide reflection registry storing engine and game-plugin type metadata and driving generic binary/JSON serialization.
 	/// Game plugins should register types through <see cref="plugin_type_schema_t::register_type"/> rather than mutating this registry directly.
@@ -326,25 +333,25 @@ namespace sfg
 		/// Serializes an instance <paramref name="obj"/> of reflected type <paramref name="type_id"/> into binary <paramref name="out_stream"/>.
 		/// </summary>
 		/// <returns><c>true</c> on success; <c>false</c> if the type is not found or a field fails to serialize.</returns>
-		bool type_to_stream(sid_t type_id, void* obj, void* user_data, ostream_t& out_stream);
+		bool type_to_stream(sid_t type_id, void* obj, const reflected_entity_mapper_t* entities, ostream_t& out_stream);
 
 		/// <summary>
 		/// Serializes an instance <paramref name="obj"/> of reflected type <paramref name="type_id"/> into <paramref name="out_json"/>.
 		/// </summary>
 		/// <returns><c>true</c> on success; <c>false</c> if the type is not found or a field fails to serialize.</returns>
-		bool type_to_json(sid_t type_id, void* obj, void* user_data, nlohmann::json& out_json);
+		bool type_to_json(sid_t type_id, void* obj, const reflected_entity_mapper_t* entities, nlohmann::json& out_json);
 
 		/// <summary>
 		/// Deserializes an instance <paramref name="obj"/> of reflected type <paramref name="type_id"/> from binary <paramref name="in_stream"/>.
 		/// </summary>
 		/// <returns><c>true</c> on success; <c>false</c> if the type is not found or a field fails to deserialize.</returns>
-		bool type_from_stream(sid_t type_id, void* obj, void* user_data, istream_t& in_stream);
+		bool type_from_stream(sid_t type_id, void* obj, const reflected_entity_mapper_t* entities, istream_t& in_stream);
 
 		/// <summary>
 		/// Deserializes an instance <paramref name="obj"/> of reflected type <paramref name="type_id"/> from <paramref name="in_json"/>.
 		/// </summary>
 		/// <returns><c>true</c> on success; <c>false</c> if the type is not found or a field fails to deserialize.</returns>
-		bool type_from_json(sid_t type_id, void* obj, void* user_data, const nlohmann::json& in_json);
+		bool type_from_json(sid_t type_id, void* obj, const reflected_entity_mapper_t* entities, const nlohmann::json& in_json);
 
 		/// <summary>
 		/// [Engine Internal] Default-initializes uninitialized memory at <paramref name="obj"/> using the registered <c>default_init_fn</c> (or zero-fills if none).

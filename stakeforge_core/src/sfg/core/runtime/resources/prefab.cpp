@@ -26,45 +26,25 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/resources/resource_manager.hpp"
 #include "core/data/istream.hpp"
 #include "core/data/ostream.hpp"
-#include "core/data/string.hpp"
 #include "core/io/log.hpp"
 
 namespace sfg
 {
-	bool prefab_loader_t::read_source(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset, chunk_handle32_t& out_source)
-	{
-		ostream_t file_stream = {};
-
-		if (!rfs.read_resource(entry.hash, payload_offset, 0, file_stream))
-		{
-			SFG_ERR("failed to read prefab resource: {0}", entry.hash);
-			return false;
-		}
-
-		istream_t stream = {};
-
-		stream.open(file_stream.get_raw(), file_stream.get_size());
-		string_t prefab_source = {};
-
-		stream >> prefab_source;
-
-		chunk_allocator_t& mem = ctx.resource_manager.get_memory();
-		out_source			   = mem.allocate_text(prefab_source.c_str());
-
-		return true;
-	}
-
 	bool prefab_loader_t::load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset)
 	{
-		chunk_handle32_t source = {};
+		ostream_t bytes = {};
 
-		if (!read_source(entry, ctx, rfs, payload_offset, source))
+		if (!rfs.read_resource(entry.hash, payload_offset, 0, bytes))
 			return false;
 
-		chunk_allocator_t&	mem		  = ctx.resource_manager.get_memory();
-		prefab_internals_t* internals = mem.get<prefab_internals_t>(entry.internals);
-		*internals					  = {};
-		internals->source			  = source;
+		istream_t		   stream = {bytes.get_raw(), bytes.get_size()};
+		chunk_allocator_t& memory = ctx.resource_manager.get_memory();
+
+		if (!decode(stream, memory, *memory.get<prefab_runtime_t>(entry.runtime), *memory.get<prefab_internals_t>(entry.internals)))
+		{
+			SFG_ERR("invalid prefab resource {0}", entry.hash);
+			return false;
+		}
 
 		return true;
 	}
@@ -73,8 +53,17 @@ namespace sfg
 	{
 		chunk_allocator_t&	mem		  = ctx.resource_manager.get_memory();
 		prefab_internals_t* internals = mem.get<prefab_internals_t>(entry.internals);
-		mem.free(internals->source);
-		*internals = {};
+		mem.free(internals->entities);
+
+		if (internals->components.size != 0)
+			mem.free(internals->components);
+
+		if (internals->reference_offsets.size != 0)
+			mem.free(internals->reference_offsets);
+
+		mem.free(internals->data);
+		*mem.get<prefab_runtime_t>(entry.runtime) = {};
+		*internals								  = {};
 	}
 
 	const resource_type_desc_t prefab_resource_desc = {

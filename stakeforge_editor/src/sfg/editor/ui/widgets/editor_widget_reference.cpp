@@ -43,6 +43,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/math/rectf.hpp>
 #include <sfg/core/runtime/resources/common_resources.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
+#include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/world.hpp>
 
 namespace sfg
@@ -266,6 +267,11 @@ namespace sfg
 		const world_t& world = editor_world_controller_t::get().get_editor_world(_config.world)->get_world();
 
 		if (entity_payload.entity == NULL_ENTITY_ID || !world.is_alive(entity_payload.entity))
+			return NULL_ENTITY_GUID;
+
+		const auto* ref = world.find_component_table(type_id_t<component_prefab_reference_t>::value)->find_as_const<component_prefab_reference_t>(entity_payload.entity);
+
+		if (ref != nullptr && !ref->is_root)
 			return NULL_ENTITY_GUID;
 
 		if (_config.filter_type_id != 0)

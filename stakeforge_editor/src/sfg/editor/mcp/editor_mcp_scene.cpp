@@ -30,6 +30,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_world_controller.hpp"
 #include "editor/world/editor_world.hpp"
 
+#include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/istream.hpp>
@@ -638,7 +639,7 @@ namespace sfg
 			}
 
 			ostream_t  post_stream = {};
-			const bool serialized  = registry.type_to_stream(reflected.type_id, scratch, nullptr, post_stream);
+			const bool serialized  = world_cooker_t::component_to_stream(world, entity, reflected.type_id, scratch, post_stream);
 			::operator delete(scratch, std::align_val_t(align));
 
 			if (!serialized || post_stream.get_size() == 0)

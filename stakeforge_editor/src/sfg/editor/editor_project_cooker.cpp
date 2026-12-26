@@ -39,6 +39,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/hash_map.hpp>
+#include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/data/istream.hpp>
 #include <sfg/core/data/ostream.hpp>
 #include <sfg/core/io/assert.hpp>
@@ -478,11 +479,17 @@ namespace sfg
 				return false;
 			}
 
-			const string_t world_json = source.dump();
+			const size_t offset = resource_stream.get_size();
+
+			if (!world_cooker_t::world_json_to_stream(source, resource_stream))
+			{
+				_cook_failure_reason = string_t("Failed to cook world ") + std::to_string(world.sid);
+				return false;
+			}
 
 			const resource_map_info_t resource_info{
-				.offset = resource_stream.get_size(),
-				.size	= world_json.size(),
+				.offset = offset,
+				.size	= resource_stream.get_size() - offset,
 			};
 
 			const bool inserted = _package_meta->resource_map.emplace(world.sid, resource_info).second;
@@ -495,8 +502,7 @@ namespace sfg
 
 			const string_t world_name = file_system_t::get_filename_from_path(asset.runtime.relative_path);
 
-			resource_stream.write_raw(reinterpret_cast<const u8*>(world_json.data()), world_json.size());
-			SFG_TRACE("writing cooked resource \"{0}\" ({1}, {2} bytes).", world_name, world.sid, world_json.size());
+			SFG_TRACE("writing cooked resource \"{0}\" ({1}, {2} bytes).", world_name, world.sid, resource_info.size);
 
 			dependencies.resize(0);
 

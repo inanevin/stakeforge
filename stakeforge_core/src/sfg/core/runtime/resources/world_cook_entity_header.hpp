@@ -25,7 +25,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/common/sfg_exports.hpp"
 
 #include "core/data/string.hpp"
-#include "core/data/vector.hpp"
 #include "core/math/quat.hpp"
 #include "core/math/vec3f.hpp"
 #include "core/runtime/resources/resource_handle.hpp"
@@ -42,20 +41,23 @@ namespace sfg
 	/// </summary>
 	struct SFG_API world_cook_entity_header_t
 	{
-		vector_t<entity_guid_t> prefab_entity_guids;
-		entity_guid_t			guid		= NULL_ENTITY_GUID;
-		entity_guid_t			parent_guid = NULL_ENTITY_GUID;
-		string_t				name		= {};
-		vec3f_t					local_pos	= vec3f_t::zero;
-		quat_t					local_rot	= {};
-		vec3f_t					local_scale = vec3f_t::one;
-		resource_handle_t		prefab		= NULL_RESOURCE_HANDLE;
+		/// <summary>Serialized header size excluding the variable-length name bytes.</summary>
+		static constexpr size_t MIN_WIRE_SIZE = 2 * sizeof(entity_guid_t) + sizeof(u32) + 10 * sizeof(f32) + sizeof(resource_handle_t);
+
+		/// <summary>World GUID or one-based hierarchy-local ID for a standalone prefab.</summary>
+		entity_guid_t	  guid		  = NULL_ENTITY_GUID;
+		entity_guid_t	  parent_guid = NULL_ENTITY_GUID;
+		string_t		  name		  = {};
+		vec3f_t			  local_pos	  = vec3f_t::zero;
+		quat_t			  local_rot	  = {};
+		vec3f_t			  local_scale = vec3f_t::one;
+		resource_handle_t prefab	  = NULL_RESOURCE_HANDLE;
 
 		/// <summary>[Engine Internal] Writes this entity header to binary <paramref name="stream"/>.</summary>
 		void serialize(ostream_t& stream) const;
 
 		/// <summary>[Engine Internal] Reads this entity header from binary <paramref name="stream"/>.</summary>
-		void deserialize(istream_t& stream);
+		bool deserialize(istream_t& stream);
 	};
 
 	/// <summary>[Engine Internal] Serializes <paramref name="header"/> to JSON.</summary>

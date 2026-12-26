@@ -161,6 +161,7 @@ namespace sfg
 		const ecs_component_table_t* guid_table	 = world.find_component_table(type_id_t<component_guid_t>::value);
 		const ecs_component_table_t* name_table	 = world.find_component_table(type_id_t<component_name_t>::value);
 
+		const auto*				  links			= world.find_component_table(type_id_t<component_prefab_reference_t>::value);
 		ecs_component_table_ref_t table_refs[4] = {
 			alive_table->ref(),
 			guid_table->ref(),
@@ -181,6 +182,11 @@ namespace sfg
 
 		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = table_refs, .size = table_count}))
 		{
+			const auto* ref = links->find_as_const<component_prefab_reference_t>(row.id);
+
+			if (ref != nullptr && !ref->is_root)
+				continue;
+
 			const component_guid_t& guid = row.get<component_guid_t>(1);
 			const component_name_t& name = row.get<component_name_t>(2);
 			_items.push_back({.name = name.text, .guid = guid.guid});

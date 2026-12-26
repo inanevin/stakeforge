@@ -24,24 +24,54 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/common/sfg_exports.hpp"
 
+#include "core/math/vec3f.hpp"
+#include "core/math/quat.hpp"
 #include "core/runtime/resources/common_resources.hpp"
 
 namespace sfg
 {
-	/// <summary>
-	/// Runtime payload for a loaded prefab resource (entity hierarchy bytes live in <see cref="prefab_internals_t"/>).
-	/// </summary>
-	struct prefab_runtime_t
+	class istream_t;
+	class chunk_allocator_t;
+
+	/// <summary>One template node. The array index plus one is its local ID.</summary>
+	struct prefab_entity_t
 	{
-		u32 reserved = 0;
+		const char* name		= nullptr;
+		vec3f_t		local_pos	= vec3f_t::zero;
+		quat_t		local_rot	= quat_t::identity;
+		vec3f_t		local_scale = vec3f_t::one;
+		u32			parent		= 0;
 	};
 
-	/// <summary>
-	/// [Engine Internal] Stores the cooked binary entity-hierarchy stream backing a loaded prefab resource.
-	/// </summary>
+	/// <summary>Decoded ECS value and the range of entity fields to patch on spawn. Owner is a zero-based node index.</summary>
+	struct prefab_component_t
+	{
+		sid_t type			  = 0;
+		u32	  owner			  = 0;
+		u32	  offset		  = 0;
+		u32	  size			  = 0;
+		u32	  first_reference = 0;
+		u32	  reference_count = 0;
+	};
+
+	/// <summary>Loaded prefab template shared by all instances of the resource.</summary>
+	struct prefab_runtime_t
+	{
+		const prefab_entity_t*	  entities			= nullptr;
+		const prefab_component_t* components		= nullptr;
+		const u8*				  data				= nullptr;
+		const u32*				  reference_offsets = nullptr;
+		u32						  entity_count		= 0;
+		u32						  component_count	= 0;
+	};
+
+	/// <summary>[Engine Internal] Owns the template arrays, names and component data.</summary>
 	struct prefab_internals_t
 	{
-		chunk_handle32_t source = {};
+		chunk_handle32_t entities		   = {};
+		chunk_handle32_t components		   = {};
+		chunk_handle32_t data			   = {};
+		chunk_handle32_t reference_offsets = {};
 	};
 
 	/// <summary>
@@ -53,7 +83,7 @@ namespace sfg
 		prefab_loader_t() = delete;
 
 		static constexpr u32 WIRE_MAGIC	  = make_resource_wire_magic('P', 'R', 'F', 'B');
-		static constexpr u32 WIRE_VERSION = 7;
+		static constexpr u32 WIRE_VERSION = 8;
 
 		/// <summary>[Engine Internal] Loads a cooked prefab payload from <paramref name="rfs"/> into <paramref name="entry"/>.</summary>
 		static bool load(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset);
@@ -62,7 +92,7 @@ namespace sfg
 		static void unload(resource_entry_t& entry, resource_context_t& ctx);
 
 	private:
-		static bool read_source(resource_entry_t& entry, resource_context_t& ctx, resource_file_system_t& rfs, size_t payload_offset, chunk_handle32_t& out_source);
+		static bool decode(istream_t& stream, chunk_allocator_t& memory, prefab_runtime_t& runtime, prefab_internals_t& storage);
 	};
 
 	/// <summary>[Engine Internal] Static <see cref="resource_type_desc_t"/> descriptor for prefab resources.</summary>

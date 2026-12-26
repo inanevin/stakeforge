@@ -36,7 +36,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/material_def.hpp>
 #include <sfg/core/runtime/resources/ragdoll_cook.hpp>
 #include <sfg/core/runtime/resources/ragdoll_def.hpp>
-#include <sfg/core/runtime/resources/prefab.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
 #include <sfg/core/runtime/resources/resource_manifest.hpp>
 #include <sfg/core/runtime/resources/shader_cook.hpp>
@@ -254,23 +253,15 @@ namespace sfg
 
 			if (schema == "sfg.schema.prefab")
 			{
-				const string_t prefab_source = file_system_t::read_file_as_string(full_path);
+				const auto source = nlohmann::json::parse(file_system_t::read_file_as_string(full_path), nullptr, false);
 
-				if (prefab_source.empty())
+				if (source.is_discarded() || !editor_asset_cooker_t::cook_prefab({.embedded_source = &source}, out_header, stream))
 				{
-					SFG_ERR("prefab has no source: {0}", full_path);
+					SFG_ERR("failed to cook prefab {0}", full_path);
 					return false;
 				}
 
-				out_header = {
-					.type		 = resource_type_e::prefab,
-					.magic		 = prefab_loader_t::WIRE_MAGIC,
-					.version	 = prefab_loader_t::WIRE_VERSION,
-					.fingerprint = file_system_t::get_last_modified_ticks(full_path),
-				};
-
-				stream << prefab_source;
-
+				out_header.fingerprint = file_system_t::get_last_modified_ticks(full_path);
 				return true;
 			}
 

@@ -38,6 +38,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/runtime/engine/engine_threads.hpp>
 #include <sfg/core/runtime/resources/resource_manager.hpp>
+#include <sfg/core/data/istream.hpp>
 #include <sfg/core/runtime/resources/world_cook.hpp>
 #include <sfg/core/runtime/world_renderer/world_renderer_snapshot_timing.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
@@ -294,40 +295,18 @@ namespace sfg
 
 	bool editor_play_session_t::capture_snapshot(editor_world_t& editor_world)
 	{
-		try
-		{
-			nlohmann::json snapshot = nlohmann::json::object();
-
-			if (!world_cooker_t::world_to_json(editor_world.get_world(), snapshot))
-				return false;
-
-			editor_world.serialize_camera(snapshot["editor_camera"]);
-			_world_snapshot = snapshot.dump();
-
-			return true;
-		}
-		catch (const nlohmann::json::exception& error)
-		{
-			SFG_ERR("failed to serialize play world snapshot: {0}", error.what());
-			return false;
-		}
+		_world_snapshot.shrink(0);
+		return world_cooker_t::world_to_stream(editor_world.get_world(), _world_snapshot);
 	}
 
 	bool editor_play_session_t::restore_snapshot(editor_world_t& editor_world)
 	{
-		SFG_ASSERT(!_world_snapshot.empty());
+		SFG_ASSERT(_world_snapshot.get_size() != 0);
 
 		try
 		{
-			const nlohmann::json snapshot = nlohmann::json::parse(_world_snapshot, nullptr, false);
-
-			if (snapshot.is_discarded() || !snapshot.is_object())
-			{
-				SFG_ERR("invalid play world snapshot JSON");
-				return false;
-			}
-
-			nlohmann::json camera = snapshot.value<nlohmann::json>("editor_camera", nlohmann::json::object());
+			istream_t	   snapshot = {_world_snapshot.get_raw(), _world_snapshot.get_size()};
+			nlohmann::json camera	= nlohmann::json::object();
 
 			editor_world.serialize_camera(camera);
 			editor_world.get_edit_context().apply_entity_selection({}, NULL_ENTITY_ID);
@@ -338,7 +317,7 @@ namespace sfg
 			world.reset_world_state();
 			editor_world.recreate_camera_entity();
 
-			const bool restored = world_cooker_t::world_from_json(world, snapshot);
+			const bool restored = world_cooker_t::world_from_stream(world, snapshot);
 
 			// cam
 			editor_world.deserialize_camera(camera);
@@ -347,7 +326,7 @@ namespace sfg
 			editor_world.update_world_transforms();
 
 			if (restored)
-				_world_snapshot.resize(0);
+				_world_snapshot.destroy();
 
 			return restored;
 		}
