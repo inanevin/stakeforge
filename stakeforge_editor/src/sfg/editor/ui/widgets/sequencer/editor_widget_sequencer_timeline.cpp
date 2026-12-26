@@ -608,7 +608,8 @@ namespace sfg
 
 		if (!_selected_keys.empty())
 		{
-			vector_t<selected_key_t> sorted = _selected_keys;
+			frame_vector_t<selected_key_t> sorted(_selected_keys.begin(), _selected_keys.end());
+
 			std::sort(sorted.begin(), sorted.end(), [](const selected_key_t& a, const selected_key_t& b) {
 				if (a.track_index != b.track_index)
 					return a.track_index > b.track_index;
@@ -630,7 +631,7 @@ namespace sfg
 
 		if (!_selected_cuts.empty())
 		{
-			vector_t<u32> sorted = _selected_cuts;
+			frame_vector_t<u32> sorted(_selected_cuts.begin(), _selected_cuts.end());
 			std::sort(sorted.begin(), sorted.end(), [](u32 a, u32 b) { return a > b; });
 
 			for (u32 idx : sorted)
@@ -642,7 +643,7 @@ namespace sfg
 
 		if (!_selected_events.empty())
 		{
-			vector_t<u32> sorted = _selected_events;
+			frame_vector_t<u32> sorted(_selected_events.begin(), _selected_events.end());
 			std::sort(sorted.begin(), sorted.end(), [](u32 a, u32 b) { return a > b; });
 
 			for (u32 idx : sorted)
@@ -731,8 +732,8 @@ namespace sfg
 		_controller->begin_edit();
 		bool any = false;
 
-		vector_t<u32> pasted_tracks = {};
-		vector_t<f32> pasted_times	= {};
+		frame_vector_t<u32> pasted_tracks = {};
+		frame_vector_t<f32> pasted_times  = {};
 		pasted_tracks.reserve(_copied_keys.size());
 		pasted_times.reserve(_copied_keys.size());
 
@@ -814,7 +815,7 @@ namespace sfg
 		sequence_def_t& sequence = _controller->get_sequence();
 		const f32		step	 = _controller->is_snap_enabled() ? (1.0f / math::max(sequence.fps, 1.0f)) : 0.1f;
 
-		vector_t<copied_key_t> dupes = {};
+		frame_vector_t<copied_key_t> dupes = {};
 		dupes.reserve(_selected_keys.size());
 
 		for (const selected_key_t& sel : _selected_keys)

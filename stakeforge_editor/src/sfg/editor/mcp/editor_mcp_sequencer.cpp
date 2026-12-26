@@ -31,6 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world.hpp"
 
 #include <sfg/core/common/hashing.hpp>
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/math/color.hpp>
@@ -1645,6 +1646,34 @@ namespace sfg
 			return true;
 		}
 
+		template <class T> void erase_sequence_indices(vector_t<T>& items, const nlohmann::json& requested)
+		{
+			const auto erase_sorted = [&](auto indices) {
+				indices.reserve(requested.size());
+
+				for (const nlohmann::json& index : requested)
+				{
+					if (index.is_number_integer() || index.is_number_unsigned())
+						indices.push_back(index.get<u32>());
+				}
+
+				std::sort(indices.begin(), indices.end(), [](u32 a, u32 b) { return a > b; });
+
+				for (u32 index : indices)
+				{
+					if (index < items.size())
+						items.erase(items.begin() + static_cast<ptrdiff_t>(index));
+				}
+			};
+
+			const size_t remaining = frame_allocator_tls_t::get_capacity() - frame_allocator_tls_t::get_head();
+
+			if (requested.size() <= remaining / 2 / sizeof(u32))
+				erase_sorted(frame_vector_t<u32>{});
+			else
+				erase_sorted(vector_t<u32>{});
+		}
+
 		bool handle_sequencer_track(const nlohmann::json& params, nlohmann::json& out_result, string_t& out_error)
 		{
 			const sid_t seq_guid = resolve_target_sequence(params, true, out_error);
@@ -1818,23 +1847,7 @@ namespace sfg
 			else if (action == "remove_keys")
 			{
 				if (params.contains("key_indices") && params["key_indices"].is_array())
-				{
-					vector_t<u32> indices = {};
-
-					for (const nlohmann::json& idx_j : params["key_indices"])
-					{
-						if (idx_j.is_number_integer() || idx_j.is_number_unsigned())
-							indices.push_back(idx_j.get<u32>());
-					}
-
-					std::sort(indices.begin(), indices.end(), [](u32 a, u32 b) { return a > b; });
-
-					for (u32 idx : indices)
-					{
-						if (idx < track.keys.size())
-							track.keys.erase(track.keys.begin() + static_cast<ptrdiff_t>(idx));
-					}
-				}
+					erase_sequence_indices(track.keys, params["key_indices"]);
 
 				if (params.contains("times") && params["times"].is_array())
 				{
@@ -1947,23 +1960,7 @@ namespace sfg
 				else if (action == "remove")
 				{
 					if (params.contains("indices") && params["indices"].is_array())
-					{
-						vector_t<u32> indices = {};
-
-						for (const nlohmann::json& idx_j : params["indices"])
-						{
-							if (idx_j.is_number_integer() || idx_j.is_number_unsigned())
-								indices.push_back(idx_j.get<u32>());
-						}
-
-						std::sort(indices.begin(), indices.end(), [](u32 a, u32 b) { return a > b; });
-
-						for (u32 idx : indices)
-						{
-							if (idx < post.camera_cuts.size())
-								post.camera_cuts.erase(post.camera_cuts.begin() + static_cast<ptrdiff_t>(idx));
-						}
-					}
+						erase_sequence_indices(post.camera_cuts, params["indices"]);
 
 					if (params.contains("times") && params["times"].is_array())
 					{
@@ -2078,23 +2075,7 @@ namespace sfg
 				else if (action == "remove")
 				{
 					if (params.contains("indices") && params["indices"].is_array())
-					{
-						vector_t<u32> indices = {};
-
-						for (const nlohmann::json& idx_j : params["indices"])
-						{
-							if (idx_j.is_number_integer() || idx_j.is_number_unsigned())
-								indices.push_back(idx_j.get<u32>());
-						}
-
-						std::sort(indices.begin(), indices.end(), [](u32 a, u32 b) { return a > b; });
-
-						for (u32 idx : indices)
-						{
-							if (idx < post.events.size())
-								post.events.erase(post.events.begin() + static_cast<ptrdiff_t>(idx));
-						}
-					}
+						erase_sequence_indices(post.events, params["indices"]);
 
 					if (params.contains("times") && params["times"].is_array())
 					{

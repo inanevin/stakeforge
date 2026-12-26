@@ -2086,6 +2086,7 @@ namespace sfg
 
 		/* Early out if compute */
 		const shader_blob_t* compute_blob = nullptr;
+
 		for (size_t i = 0; i < blobs.size; ++i)
 		{
 			if (blobs.data[i].stage == shader_stage_e::compute)
@@ -2094,6 +2095,7 @@ namespace sfg
 				break;
 			}
 		}
+
 		if (compute_blob != nullptr)
 		{
 			D3D12_COMPUTE_PIPELINE_STATE_DESC cpsd = {};
@@ -2105,12 +2107,13 @@ namespace sfg
 			return id;
 		}
 
-		vector_t<D3D12_INPUT_ELEMENT_DESC> input_layout;
+		D3D12_INPUT_ELEMENT_DESC input_layout[shader_desc_t::MAX_VERTEX_INPUTS] = {};
 
 		for (u8 i = 0; i < desc.input_count; i++)
 		{
 			const vertex_input_t& inp = desc.inputs[i];
-			input_layout.push_back({
+
+			input_layout[i] = {
 				.SemanticName		  = inp.name,
 				.SemanticIndex		  = inp.index,
 				.Format				  = get_format(inp.format),
@@ -2118,14 +2121,14 @@ namespace sfg
 				.AlignedByteOffset	  = static_cast<u32>(inp.offset),
 				.InputSlotClass		  = D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
 				.InstanceDataStepRate = 0,
-			});
+			};
 		}
 
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC pso_desc = {
 			.pRootSignature	 = sh.root_signature.Get(),
 			.BlendState		 = {},
 			.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT),
-			.InputLayout	 = {input_layout.data(), static_cast<UINT>(input_layout.size())},
+			.InputLayout	 = {input_layout, desc.input_count},
 		};
 
 		pso_desc.BlendState						   = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
@@ -2150,20 +2153,23 @@ namespace sfg
 			pso_desc.RTVFormats[i]									  = get_format(att.format);
 		}
 
-		pso_desc.DepthStencilState.DepthEnable		   = desc.depth_stencil_desc.flags.is_set(depth_stencil_flags_e::dsf_depth_test);
-		pso_desc.DepthStencilState.DepthWriteMask	   = desc.depth_stencil_desc.flags.is_set(depth_stencil_flags_e::dsf_depth_write) ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
-		pso_desc.DepthStencilState.DepthFunc		   = get_compare_op(desc.depth_stencil_desc.depth_compare);
-		pso_desc.DepthStencilState.StencilEnable	   = desc.depth_stencil_desc.flags.is_set(depth_stencil_flags_e::dsf_enable_stencil);
-		pso_desc.DepthStencilState.StencilReadMask	   = desc.depth_stencil_desc.stencil_compare_mask;
-		pso_desc.DepthStencilState.StencilWriteMask	   = desc.depth_stencil_desc.stencil_write_mask;
-		pso_desc.DepthStencilState.FrontFace		   = {get_stencil_op(desc.depth_stencil_desc.front_stencil_state.fail_op),
-														  get_stencil_op(desc.depth_stencil_desc.front_stencil_state.depth_fail_op),
-														  get_stencil_op(desc.depth_stencil_desc.front_stencil_state.pass_op),
-														  get_compare_op(desc.depth_stencil_desc.front_stencil_state.compare_op)};
-		pso_desc.DepthStencilState.BackFace			   = {get_stencil_op(desc.depth_stencil_desc.front_stencil_state.fail_op),
-														  get_stencil_op(desc.depth_stencil_desc.front_stencil_state.depth_fail_op),
-														  get_stencil_op(desc.depth_stencil_desc.front_stencil_state.pass_op),
-														  get_compare_op(desc.depth_stencil_desc.front_stencil_state.compare_op)};
+		pso_desc.DepthStencilState.DepthEnable		= desc.depth_stencil_desc.flags.is_set(depth_stencil_flags_e::dsf_depth_test);
+		pso_desc.DepthStencilState.DepthWriteMask	= desc.depth_stencil_desc.flags.is_set(depth_stencil_flags_e::dsf_depth_write) ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
+		pso_desc.DepthStencilState.DepthFunc		= get_compare_op(desc.depth_stencil_desc.depth_compare);
+		pso_desc.DepthStencilState.StencilEnable	= desc.depth_stencil_desc.flags.is_set(depth_stencil_flags_e::dsf_enable_stencil);
+		pso_desc.DepthStencilState.StencilReadMask	= desc.depth_stencil_desc.stencil_compare_mask;
+		pso_desc.DepthStencilState.StencilWriteMask = desc.depth_stencil_desc.stencil_write_mask;
+
+		pso_desc.DepthStencilState.FrontFace = {get_stencil_op(desc.depth_stencil_desc.front_stencil_state.fail_op),
+												get_stencil_op(desc.depth_stencil_desc.front_stencil_state.depth_fail_op),
+												get_stencil_op(desc.depth_stencil_desc.front_stencil_state.pass_op),
+												get_compare_op(desc.depth_stencil_desc.front_stencil_state.compare_op)};
+
+		pso_desc.DepthStencilState.BackFace = {get_stencil_op(desc.depth_stencil_desc.front_stencil_state.fail_op),
+											   get_stencil_op(desc.depth_stencil_desc.front_stencil_state.depth_fail_op),
+											   get_stencil_op(desc.depth_stencil_desc.front_stencil_state.pass_op),
+											   get_compare_op(desc.depth_stencil_desc.front_stencil_state.compare_op)};
+
 		pso_desc.SampleMask							   = UINT_MAX;
 		pso_desc.SampleDesc.Count					   = desc.samples;
 		pso_desc.PrimitiveTopologyType				   = get_topology_type(desc.topo);

@@ -92,8 +92,9 @@ namespace sfg
 
 		void destroy_folder_tree(editor_world_edit_context_t& metadata, editor_world_folder_handle_t handle)
 		{
-			vector_t<editor_world_folder_handle_t> folders;
+			frame_vector_t<editor_world_folder_handle_t> folders = {};
 			metadata.collect_folder_tree(handle, folders);
+
 			for (auto it = folders.rbegin(); it != folders.rend(); ++it)
 				metadata.destroy_folder(*it);
 		}
@@ -389,13 +390,15 @@ namespace sfg
 	bool editor_commands_world_edit_context_t::delete_folder(editor_world_handle_t context, editor_world_folder_handle_t handle)
 	{
 		editor_world_edit_context_t& metadata = editor_world_controller_t::get().get_editor_world(context)->get_edit_context();
+
 		if (!metadata.is_folder_valid(handle))
 			return false;
 
-		vector_t<editor_world_folder_handle_t> folder_handles = {};
+		frame_vector_t<editor_world_folder_handle_t> folder_handles = {};
 		metadata.collect_folder_tree(handle, folder_handles);
 
 		u32 entity_guid_count = 0;
+
 		for (editor_world_folder_handle_t folder_handle : folder_handles)
 			entity_guid_count += static_cast<u32>(metadata.get_folder(folder_handle).entity_guids.size());
 
@@ -409,10 +412,12 @@ namespace sfg
 		payload.root_folder_guid									 = metadata.get_folder(handle).guid;
 		payload.folder_count										 = static_cast<u32>(folder_handles.size());
 		payload.entity_guid_count									 = entity_guid_count;
+
 		if (entity_guid_count != 0)
 			payload.entity_guids = command_system.get_aux_data().allocate<entity_guid_t>(entity_guid_count, entity_guids);
 
 		u32 entity_guid_offset = 0;
+
 		for (size_t i = 0; i < folder_handles.size(); ++i)
 		{
 			const editor_world_folder_t& folder	 = metadata.get_folder(folder_handles[i]);
@@ -428,6 +433,7 @@ namespace sfg
 			deleted.entity_guid_count  = static_cast<u32>(folder.entity_guids.size());
 			deleted.folded			   = folder.folded;
 			deleted.disabled		   = folder.disabled;
+
 			for (entity_guid_t guid : folder.entity_guids)
 				entity_guids[entity_guid_offset++] = guid;
 		}
@@ -443,13 +449,17 @@ namespace sfg
 		};
 
 		const editor_command_handle_t command = command_system.issue_command(desc, payload);
+
 		if (command.is_null())
 		{
 			command_system.get_aux_data().free(payload.folders);
+
 			if (payload.entity_guids)
 				command_system.get_aux_data().free(payload.entity_guids);
+
 			return false;
 		}
+
 		return true;
 	}
 

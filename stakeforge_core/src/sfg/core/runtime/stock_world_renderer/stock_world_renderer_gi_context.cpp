@@ -118,6 +118,7 @@ namespace sfg
 
 		_size = size;
 		_instances.reserve(_mesh_capacity);
+		_next_instances.reserve(_mesh_capacity);
 
 		_gi_backend_initialized = _gi.init(size, _config);
 
@@ -169,6 +170,7 @@ namespace sfg
 				.views			= {{.type = view_type_e::sampled}, {.type = view_type_e::render_target}},
 				.view_count		= 2,
 			};
+
 			motion_desc.set_name("world_gi_motion");
 			_motion = backend.create_texture(motion_desc);
 
@@ -180,6 +182,7 @@ namespace sfg
 				.views			= {{.type = view_type_e::sampled}, {.type = view_type_e::gpu_write}, {.type = view_type_e::render_target}},
 				.view_count		= 3,
 			};
+
 			history_light_desc.set_name("world_gi_history_light");
 			_history_light = backend.create_texture(history_light_desc);
 
@@ -196,6 +199,7 @@ namespace sfg
 				.view_count	  = 2,
 				.array_length = 6,
 			};
+
 			environment_desc.set_name("world_gi_environment");
 			_environment = backend.create_texture(environment_desc);
 
@@ -262,13 +266,16 @@ namespace sfg
 
 			if (!_env_cbvs[i].get_gpu().is_null())
 				_env_cbvs[i].destroy();
+
 			_semaphores[i]		 = {};
 			_commands[i]		 = {};
 			_history_commands[i] = {};
 			_semaphore_values[i] = 0;
 		}
 
-		_instances					  = {};
+		_instances.resize(0);
+		_next_instances.resize(0);
+
 		_normals					  = {};
 		_motion						  = {};
 		_history_depth				  = {};
@@ -718,8 +725,7 @@ namespace sfg
 		if (!sorted && candidates.size() > 1)
 			std::sort(candidates.begin(), candidates.end(), [](const gi_candidate_t& a, const gi_candidate_t& b) -> bool { return a.key < b.key; });
 
-		vector_t<instance_t> next_instances = {};
-		next_instances.reserve(candidates.size());
+		_next_instances.resize(0);
 
 		size_t old_i = 0;
 		size_t new_i = 0;
@@ -751,7 +757,7 @@ namespace sfg
 
 				if (!dynamic && old_inst.backend_instance.is_valid() && unchanged)
 				{
-					next_instances.push_back(old_inst);
+					_next_instances.push_back(old_inst);
 					++old_i;
 					++new_i;
 					continue;
@@ -790,7 +796,7 @@ namespace sfg
 			if (!_gi.create_instance(desc, created_inst.backend_instance))
 				return false;
 
-			next_instances.push_back(created_inst);
+			_next_instances.push_back(created_inst);
 			++new_i;
 		}
 
@@ -836,10 +842,10 @@ namespace sfg
 			if (!_gi.create_instance(desc, created_inst.backend_instance))
 				return false;
 
-			next_instances.push_back(created_inst);
+			_next_instances.push_back(created_inst);
 		}
 
-		_instances.swap(next_instances);
+		_instances.swap(_next_instances);
 		return true;
 	}
 }

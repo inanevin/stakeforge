@@ -45,6 +45,7 @@ namespace sfg
 		/// <summary>
 		/// Triangulates a simple 2D polygon or point set into indexed triangles appended to <paramref name="out_triangles"/>.
 		/// </summary>
+		/// <remarks>Requires an initialized frame allocator on the calling thread.</remarks>
 		/// <returns><c>true</c> if triangulation succeeded; <c>false</c> for degenerate input.</returns>
 		SFG_API bool triangulate_2d(span_t<const vec2f_t> points, vector_t<triangle_indices_t>& out_triangles);
 

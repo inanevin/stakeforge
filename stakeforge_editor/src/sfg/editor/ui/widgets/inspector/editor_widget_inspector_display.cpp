@@ -424,7 +424,7 @@ namespace sfg
 		return {.data = panel._mask_dropdown_items.data(), .size = panel._mask_dropdown_items.size()};
 	}
 
-	bool editor_widget_inspector_t::serialize_component_streams(sid_t component_type, span_t<const entity_id_t> entities, vector_t<ostream_t>& out_streams) const
+	template <class Alloc> bool editor_widget_inspector_t::serialize_component_streams(sid_t component_type, span_t<const entity_id_t> entities, vector_t<ostream_t, Alloc>& out_streams) const
 	{
 		out_streams.resize(0);
 
@@ -458,16 +458,19 @@ namespace sfg
 		return true;
 	}
 
-	bool editor_widget_inspector_t::read_entity_infos(span_t<const entity_id_t> entities, vector_t<editor_entity_info_data_t>& out_infos) const
+	template <class Alloc> bool editor_widget_inspector_t::read_entity_infos(span_t<const entity_id_t> entities, vector_t<editor_entity_info_data_t, Alloc>& out_infos) const
 	{
 		out_infos.resize(0);
+
 		if (_edit_world.is_null() || entities.size == 0)
 			return false;
 
 		world_t& world = editor_world_controller_t::get().get_editor_world(_edit_world)->get_world();
 		out_infos.reserve(entities.size);
+
 		for (size_t i = 0; i < entities.size; ++i)
 			out_infos.push_back(editor_commands_entity_info_t::read(world, entities.data[i]));
+
 		return true;
 	}
 
@@ -556,8 +559,8 @@ namespace sfg
 		if (!_entity_info_edit_active)
 			return;
 
-		vector_t<editor_entity_info_data_t> post_infos = {};
-		const bool							has_post   = read_entity_infos({.data = _entity_info_edit_entities.data(), .size = _entity_info_edit_entities.size()}, post_infos);
+		frame_vector_t<editor_entity_info_data_t> post_infos = {};
+		const bool								  has_post	 = read_entity_infos({.data = _entity_info_edit_entities.data(), .size = _entity_info_edit_entities.size()}, post_infos);
 
 		if (has_post)
 		{
@@ -598,7 +601,7 @@ namespace sfg
 		if (!_component_edit_active || _component_edit_type != component_type)
 			return;
 
-		vector_t<ostream_t> post_streams = {};
+		frame_vector_t<ostream_t> post_streams = {};
 
 		if (serialize_component_streams(component_type, {.data = _component_edit_entities.data(), .size = _component_edit_entities.size()}, post_streams))
 		{

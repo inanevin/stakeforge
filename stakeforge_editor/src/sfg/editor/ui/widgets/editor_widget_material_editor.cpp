@@ -34,6 +34,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_vec_fields.hpp"
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/resources/shader_cook.hpp>
@@ -147,13 +148,15 @@ namespace sfg
 		editor_widget_fold_t* const common_fold = append_section_fold("Material");
 		const ui::widget_id_t		common_body = common_fold->get_body();
 
-		vector_t<u64*> shader_fields = {};
+		frame_vector_t<u64*> shader_fields = {};
 		shader_fields.reserve(_materials.size());
+
 		for (material_def_t& material : _materials)
 			shader_fields.push_back(reinterpret_cast<u64*>(&material.shader));
 
 		const editor_property_row_t shader_row = editor_misc_widgets_t::make_property_row_with_label(*_ui, common_body, "Shader");
 		editor_widget_reference_t*	shader_ref = new editor_widget_reference_t();
+
 		shader_ref->init(*_ui,
 						 shader_row.right,
 						 {
@@ -162,12 +165,14 @@ namespace sfg
 							 .asset_type = "shader"_hs,
 							 .type		 = editor_widget_reference_type_e::asset,
 						 });
+
 		fit_control(shader_ref->get_root());
 		_references.push_back(shader_ref);
 
+		frame_vector_t<u8*> fields = {};
+
 		const auto append_bool_property = [&](const char* label, bool material_def_t::* member) {
-			vector_t<u8*> fields = {};
-			fields.reserve(_materials.size());
+			fields.resize(0);
 
 			for (material_def_t& material : _materials)
 				fields.push_back(reinterpret_cast<u8*>(&(material.*member)));
@@ -203,17 +208,20 @@ namespace sfg
 		const bool is_particle_shader = shader_type == shader_type_e::particle_shader;
 		const bool is_line_shader	  = shader_type == shader_type_e::line_shader;
 
+		fields.reserve(_materials.size());
+
 		if (!is_line_shader)
 			append_bool_property("Write Shadows", &material_def_t::write_shadows);
+
 		append_bool_property("Write Reflections", &material_def_t::write_reflections);
+
 		if (!is_line_shader)
 		{
 			append_bool_property("Double Sided", &material_def_t::double_sided);
 			append_bool_property("Alpha Cutoff", &material_def_t::use_alpha_cutoff);
 		}
 
-		vector_t<u8*> fields = {};
-		fields.reserve(_materials.size());
+		fields.resize(0);
 
 		for (material_def_t& material : _materials)
 			fields.push_back(reinterpret_cast<u8*>(&material.blend_mode));
@@ -277,11 +285,13 @@ namespace sfg
 		if (!layout.textures.empty())
 		{
 			const ui::widget_id_t textures_body = append_section_fold("Textures")->get_body();
+			frame_vector_t<u64*>  fields		= {};
+			fields.reserve(_materials.size());
 
 			for (size_t texture_index = 0; texture_index < layout.textures.size(); ++texture_index)
 			{
-				vector_t<u64*> fields = {};
-				fields.reserve(_materials.size());
+				fields.resize(0);
+
 				for (material_def_t& material : _materials)
 					fields.push_back(reinterpret_cast<u64*>(&material.textures[texture_index].texture));
 
@@ -300,6 +310,7 @@ namespace sfg
 
 				const editor_property_row_t row		= editor_misc_widgets_t::make_property_row_with_label(*_ui, textures_body, label);
 				editor_widget_reference_t*	control = new editor_widget_reference_t();
+
 				control->init(*_ui,
 							  row.right,
 							  {
@@ -308,6 +319,7 @@ namespace sfg
 								  .asset_type = asset_type,
 								  .type		  = editor_widget_reference_type_e::asset,
 							  });
+
 				fit_control(control->get_root());
 				_references.push_back(control);
 			}
@@ -316,11 +328,13 @@ namespace sfg
 		if (!layout.samplers.empty())
 		{
 			const ui::widget_id_t samplers_body = append_section_fold("Samplers")->get_body();
+			frame_vector_t<u64*>  fields		= {};
+			fields.reserve(_materials.size());
 
 			for (size_t sampler_index = 0; sampler_index < layout.samplers.size(); ++sampler_index)
 			{
-				vector_t<u64*> fields = {};
-				fields.reserve(_materials.size());
+				fields.resize(0);
+
 				for (material_def_t& material : _materials)
 					fields.push_back(reinterpret_cast<u64*>(&material.samplers[sampler_index].sampler));
 
@@ -328,6 +342,7 @@ namespace sfg
 				const char*						label		 = !sampler_slot.name.empty() ? sampler_slot.name.c_str() : "Sampler";
 				const editor_property_row_t		row			 = editor_misc_widgets_t::make_property_row_with_label(*_ui, samplers_body, label);
 				editor_widget_reference_t*		control		 = new editor_widget_reference_t();
+
 				control->init(*_ui,
 							  row.right,
 							  {
@@ -336,6 +351,7 @@ namespace sfg
 								  .asset_type = "texture_sampler"_hs,
 								  .type		  = editor_widget_reference_type_e::asset,
 							  });
+
 				fit_control(control->get_root());
 				_references.push_back(control);
 			}
@@ -343,7 +359,11 @@ namespace sfg
 
 		if (!layout.parameters.empty())
 		{
-			const ui::widget_id_t parameters_body = append_section_fold("Material Parameters")->get_body();
+			const ui::widget_id_t	 parameters_body = append_section_fold("Material Parameters")->get_body();
+			frame_vector_t<u8*>		 fields			 = {};
+			frame_vector_t<vec2f_t*> vec2_fields	 = {};
+			frame_vector_t<vec4f_t*> vec4_fields	 = {};
+			frame_vector_t<f32*>	 color_fields	 = {};
 
 			for (size_t parameter_index = 0; parameter_index < layout.parameters.size(); ++parameter_index)
 			{
@@ -353,8 +373,9 @@ namespace sfg
 
 				if (definition.hint == shader_param_hint_e::toggle)
 				{
-					vector_t<u8*> fields = {};
+					fields.resize(0);
 					fields.reserve(_materials.size());
+
 					for (material_def_t& material : _materials)
 						fields.push_back(reinterpret_cast<u8*>(&material.parameters[parameter_index].value_u32[0]));
 
@@ -370,13 +391,15 @@ namespace sfg
 				switch (definition.type)
 				{
 				case shader_param_type_e::f32: {
-					vector_t<u8*> fields = {};
+					fields.resize(0);
 					fields.reserve(_materials.size());
+
 					for (material_def_t& material : _materials)
 						fields.push_back(reinterpret_cast<u8*>(&material.parameters[parameter_index].value[0]));
 
 					const bool			  has_range = definition.max_value[0] > definition.min_value[0];
 					editor_input_field_t* control	= new editor_input_field_t();
+
 					control->init(*_ui,
 								  row.right,
 								  {
@@ -393,18 +416,21 @@ namespace sfg
 									  .min_value   = definition.min_value[0],
 									  .max_value   = definition.max_value[0],
 								  });
+
 					fit_control(control->get_root());
 					_inputs.push_back(control);
 					break;
 				}
 				case shader_param_type_e::u32: {
-					vector_t<u8*> fields = {};
+					fields.resize(0);
 					fields.reserve(_materials.size());
+
 					for (material_def_t& material : _materials)
 						fields.push_back(reinterpret_cast<u8*>(&material.parameters[parameter_index].value_u32[0]));
 
 					const bool			  has_range = definition.max_value_u32[0] > definition.min_value_u32[0];
 					editor_input_field_t* control	= new editor_input_field_t();
+
 					control->init(*_ui,
 								  row.right,
 								  {
@@ -422,18 +448,20 @@ namespace sfg
 									  .max_value   = static_cast<f32>(definition.max_value_u32[0]),
 									  .is_integer  = true,
 								  });
+
 					fit_control(control->get_root());
 					_inputs.push_back(control);
 					break;
 				}
 				case shader_param_type_e::vec2: {
-					vector_t<vec2f_t*> fields = {};
-					fields.reserve(_materials.size());
+					vec2_fields.resize(0);
+					vec2_fields.reserve(_materials.size());
+
 					for (material_def_t& material : _materials)
-						fields.push_back(reinterpret_cast<vec2f_t*>(material.parameters[parameter_index].value));
+						vec2_fields.push_back(reinterpret_cast<vec2f_t*>(material.parameters[parameter_index].value));
 
 					editor_vec2_field_t* control = new editor_vec2_field_t();
-					control->init(*_ui, row.right, {.field = {.fields = {.data = fields.data(), .size = fields.size()}}, .callbacks = callbacks});
+					control->init(*_ui, row.right, {.field = {.fields = {.data = vec2_fields.data(), .size = vec2_fields.size()}}, .callbacks = callbacks});
 					fit_control(control->get_root());
 					_vec2_fields.push_back(control);
 					break;
@@ -441,31 +469,35 @@ namespace sfg
 				case shader_param_type_e::vec4: {
 					if (definition.hint == shader_param_hint_e::color || definition.hint == shader_param_hint_e::color_hdr)
 					{
-						vector_t<f32*> fields = {};
-						fields.reserve(_materials.size());
+						color_fields.resize(0);
+						color_fields.reserve(_materials.size());
+
 						for (material_def_t& material : _materials)
-							fields.push_back(material.parameters[parameter_index].value);
+							color_fields.push_back(material.parameters[parameter_index].value);
 
 						editor_color_field_t* control = new editor_color_field_t();
+
 						control->init(*_ui,
 									  row.right,
 									  {
-										  .field	 = {.float4_fields = {.data = fields.data(), .size = fields.size()}},
+										  .field	 = {.float4_fields = {.data = color_fields.data(), .size = color_fields.size()}},
 										  .callbacks = callbacks,
 										  .hdr		 = definition.hint == shader_param_hint_e::color_hdr,
 									  });
+
 						fit_control(control->get_root());
 						_color_fields.push_back(control);
 						break;
 					}
 
-					vector_t<vec4f_t*> fields = {};
-					fields.reserve(_materials.size());
+					vec4_fields.resize(0);
+					vec4_fields.reserve(_materials.size());
+
 					for (material_def_t& material : _materials)
-						fields.push_back(reinterpret_cast<vec4f_t*>(material.parameters[parameter_index].value));
+						vec4_fields.push_back(reinterpret_cast<vec4f_t*>(material.parameters[parameter_index].value));
 
 					editor_vec4_field_t* control = new editor_vec4_field_t();
-					control->init(*_ui, row.right, {.field = {.fields = {.data = fields.data(), .size = fields.size()}}, .callbacks = callbacks});
+					control->init(*_ui, row.right, {.field = {.fields = {.data = vec4_fields.data(), .size = vec4_fields.size()}}, .callbacks = callbacks});
 					fit_control(control->get_root());
 					_vec4_fields.push_back(control);
 					break;
@@ -623,16 +655,18 @@ namespace sfg
 		if (!_shader_edit_active)
 			return;
 
-		vector_t<resource_handle_t> post_shaders = {};
+		frame_vector_t<resource_handle_t> post_shaders = {};
 		post_shaders.reserve(_materials.size());
+
 		for (const material_def_t& material : _materials)
 			post_shaders.push_back(material.shader);
 
 		editor_command_shader_edit_t::edit(
 			{.data = _shader_edit_material_ids.data(), .size = _shader_edit_material_ids.size()}, {.data = _shader_edit_previous_materials.data(), .size = _shader_edit_previous_materials.size()}, {.data = post_shaders.data(), .size = post_shaders.size()});
+
 		clear_shader_edit();
 
-		vector_t<sid_t> material_ids = {};
+		frame_vector_t<sid_t> material_ids = {};
 		material_ids.assign(_material_ids.begin(), _material_ids.end());
 		set_materials({.data = material_ids.data(), .size = material_ids.size()});
 	}

@@ -565,7 +565,7 @@ namespace sfg
 		const bool target_disabled = !context.get_folder(folder).disabled;
 		const bool target_enabled  = !target_disabled;
 
-		vector_t<editor_world_folder_handle_t> folder_handles = {};
+		frame_vector_t<editor_world_folder_handle_t> folder_handles = {};
 		context.collect_folder_tree(folder, folder_handles);
 
 		for (editor_world_folder_handle_t folder_handle : folder_handles)
@@ -658,10 +658,10 @@ namespace sfg
 
 		SFG_ASSERT(context.is_folder_valid(folder));
 
-		const bool							   target_locked   = !context.get_folder(folder).locked;
-		const ecs_component_table_t&		   hierarchy_table = world.get_component_table(type_id_t<component_hierarchy_t>::value);
-		vector_t<editor_world_folder_handle_t> folder_handles  = {};
-		frame_vector_t<entity_id_t>			   pending		   = {};
+		const bool									 target_locked	 = !context.get_folder(folder).locked;
+		const ecs_component_table_t&				 hierarchy_table = world.get_component_table(type_id_t<component_hierarchy_t>::value);
+		frame_vector_t<editor_world_folder_handle_t> folder_handles	 = {};
+		frame_vector_t<entity_id_t>					 pending		 = {};
 
 		context.collect_folder_tree(folder, folder_handles);
 		pending.reserve(32);

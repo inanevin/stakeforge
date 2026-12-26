@@ -247,7 +247,7 @@ namespace sfg
 		frame_vector_t<entity_id_t> candidate_entities = {};
 		append_selected_root_entities(candidate_entities);
 
-		vector_t<editor_world_folder_handle_t> folder_tree = {};
+		frame_vector_t<editor_world_folder_handle_t> folder_tree = {};
 
 		for (editor_world_folder_handle_t root_folder : root_folders)
 		{
@@ -318,8 +318,8 @@ namespace sfg
 		if (root_folders.empty() && !_action_menu_folder.is_null() && metadata.is_folder_valid(_action_menu_folder))
 			root_folders.push_back(_action_menu_folder);
 
-		frame_vector_t<entity_guid_t>		   entity_guids = {};
-		vector_t<editor_world_folder_handle_t> folder_tree	= {};
+		frame_vector_t<entity_guid_t>				 entity_guids = {};
+		frame_vector_t<editor_world_folder_handle_t> folder_tree  = {};
 
 		for (editor_world_folder_handle_t root_folder : root_folders)
 		{
@@ -368,7 +368,7 @@ namespace sfg
 		frame_vector_t<editor_world_folder_handle_t> root_folders = {};
 		append_selected_root_folders(root_folders);
 
-		vector_t<editor_world_folder_handle_t> folder_tree = {};
+		frame_vector_t<editor_world_folder_handle_t> folder_tree = {};
 
 		for (editor_world_folder_handle_t root_folder : root_folders)
 		{

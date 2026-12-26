@@ -166,6 +166,7 @@ namespace sfg
 		brixelizer_gi_settings_t _config							  = {};
 		world_gi_settings_t		 _settings							  = {};
 		vector_t<instance_t>	 _instances							  = {};
+		vector_t<instance_t>	 _next_instances					  = {};
 		mat4x4_t				 _previous_view						  = mat4x4_t::identity;
 		mat4x4_t				 _previous_projection				  = mat4x4_t::identity;
 		u64						 _semaphore_values[BACK_BUFFER_COUNT] = {};

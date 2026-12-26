@@ -38,6 +38,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world_render_context.hpp"
 
 #include <sfg/core/common/hashing.hpp>
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/ostream.hpp>
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/data/vector.hpp>
@@ -616,8 +617,8 @@ namespace sfg
 			const u32	   limit		  = std::clamp<u32>(params.value<u32>("limit", EDITOR_MCP_DEFAULT_LOG_LIMIT), 1u, editor_log_store_t::RECORD_CAPACITY);
 			const bool	   clear_after	  = params.value<bool>("clear", false);
 
-			const u32	  count		  = store.get_record_count();
-			vector_t<u32> matched_idx = {};
+			const u32			count		= store.get_record_count();
+			frame_vector_t<u32> matched_idx = {};
 			matched_idx.reserve(count);
 
 			u64 last_sequence = 0;

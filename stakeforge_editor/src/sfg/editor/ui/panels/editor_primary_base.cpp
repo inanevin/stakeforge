@@ -40,6 +40,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/editor_surface_controller.hpp"
 #include "editor/plugin/editor_plugin_manager.hpp"
 
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/platform/common_window.hpp>
 #include <sfg/core/platform/process.hpp>
@@ -1006,14 +1007,14 @@ namespace sfg
 	{
 		struct category_group_t
 		{
-			string_t								   name		 = {};
-			vector_t<const editor_panel_descriptor_t*> items	 = {};
-			size_t									   label_idx = 0;
-			size_t									   offset	 = 0;
+			const char*										 name	   = nullptr;
+			frame_vector_t<const editor_panel_descriptor_t*> items	   = {};
+			size_t											 label_idx = 0;
+			size_t											 offset	   = 0;
 		};
 
-		const editor_panel_registry_t&			   registry = editor_panel_registry_t::get();
-		vector_t<const editor_panel_descriptor_t*> visible	= {};
+		const editor_panel_registry_t&					 registry = editor_panel_registry_t::get();
+		frame_vector_t<const editor_panel_descriptor_t*> visible  = {};
 		visible.reserve(registry.get_order().size());
 
 		for (sid_t type_id : registry.get_order())
@@ -1026,9 +1027,11 @@ namespace sfg
 
 		std::stable_sort(visible.begin(), visible.end(), [](const editor_panel_descriptor_t* a, const editor_panel_descriptor_t* b) { return a->menu_order < b->menu_order; });
 
-		vector_t<const editor_panel_descriptor_t*> raw_items  = {};
-		vector_t<category_group_t>				   categories = {};
-		size_t									   dd_count	  = 0;
+		frame_vector_t<const editor_panel_descriptor_t*> raw_items	= {};
+		frame_vector_t<category_group_t>				 categories = {};
+		raw_items.reserve(visible.size());
+		categories.reserve(visible.size());
+		size_t dd_count = 0;
 
 		for (const editor_panel_descriptor_t* desc : visible)
 		{
@@ -1038,7 +1041,7 @@ namespace sfg
 				continue;
 			}
 
-			auto cat_it = std::find_if(categories.begin(), categories.end(), [desc](const category_group_t& group) { return group.name == desc->menu_category; });
+			auto cat_it = std::find_if(categories.begin(), categories.end(), [desc](const category_group_t& group) { return std::strcmp(group.name, desc->menu_category) == 0; });
 
 			if (cat_it == categories.end())
 			{

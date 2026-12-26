@@ -26,6 +26,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_theme.hpp"
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/common/type_id.hpp>
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
 #include <sfg/core/vendor/nhlohmann/json.hpp>
@@ -118,7 +119,7 @@ namespace sfg
 		callbacks.edit_submitted			= on_physical_material_edit_submitted;
 		callbacks.user_data					= this;
 
-		vector_t<void*> objects = {};
+		frame_vector_t<void*> objects = {};
 		objects.reserve(_physical_materials.size());
 
 		for (physical_material_def_t& material : _physical_materials)
@@ -132,6 +133,7 @@ namespace sfg
 							 .objects	  = {.data = objects.data(), .size = objects.size()},
 							 .type_id	  = type_id_t<physical_material_def_t>::value,
 						 });
+
 		_reflection_initialized = true;
 	}
 

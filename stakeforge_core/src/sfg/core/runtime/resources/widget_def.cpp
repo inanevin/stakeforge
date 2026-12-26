@@ -23,6 +23,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/resources/widget_def.hpp"
 
 #include "core/common/hashing.hpp"
+#include "core/data/frame_vector.hpp"
+#include "core/data/inplace_vector.hpp"
 #include "core/data/hash_map.hpp"
 #include "core/math/color.hpp"
 #include "core/math/color_utils.hpp"
@@ -284,7 +286,7 @@ namespace sfg
 			return color_utils_t::srgb_to_linear(color_t::from255(r, g, b, a)).to_vector();
 		}
 
-		void collect_subtree_guids(const widget_def_t& def, sid_t guid, vector_t<sid_t>& out_guids)
+		void collect_subtree_guids(const widget_def_t& def, sid_t guid, frame_vector_t<sid_t>& out_guids)
 		{
 			const widget_node_def_t* node = def.find_node(guid);
 
@@ -614,7 +616,7 @@ namespace sfg
 		if (find_node(node_guid) == nullptr)
 			return false;
 
-		vector_t<sid_t> to_remove = {};
+		frame_vector_t<sid_t> to_remove = {};
 		collect_subtree_guids(*this, node_guid, to_remove);
 		detach_node(node_guid);
 
@@ -659,9 +661,9 @@ namespace sfg
 		if (node == nullptr || delta == 0)
 			return false;
 
-		const sid_t		parent_guid = node->parent_guid;
-		vector_t<sid_t> siblings	= {};
-		sid_t			cur			= parent_guid != NULL_SID ? find_node(parent_guid)->first_child_guid : get_first_root_guid();
+		const sid_t			  parent_guid = node->parent_guid;
+		frame_vector_t<sid_t> siblings	  = {};
+		sid_t				  cur		  = parent_guid != NULL_SID ? find_node(parent_guid)->first_child_guid : get_first_root_guid();
 
 		while (cur != NULL_SID)
 		{
@@ -724,7 +726,7 @@ namespace sfg
 		node.type			   = type;
 		node.layout.flags	   = ui::wf_visible;
 
-		vector_t<widget_node_def_t> extra_children = {};
+		inplace_vector_t<widget_node_def_t, 3> extra_children = {};
 
 		switch (type)
 		{

@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/runtime/resources/skeleton_def.hpp"
 
+#include "core/data/frame_vector.hpp"
 #include "core/reflection/reflection_container_ops.hpp"
 #include "core/reflection/reflection_registry.hpp"
 #include "core/runtime/resources/resource_type.hpp"
@@ -40,19 +41,21 @@ namespace sfg
 		evaluation_order.resize(0);
 
 		const u32 joint_count = static_cast<u32>(joints.size());
+
 		if (joint_count == 0 || root_joint_index >= joint_count)
 			return false;
 
-		vector_t<u32> first_child = {};
+		frame_vector_t<u32> first_child = {};
 		first_child.resize(joint_count, SKELETON_JOINT_NO_PARENT);
 
-		vector_t<u32> next_sibling = {};
+		frame_vector_t<u32> next_sibling = {};
 		next_sibling.resize(joint_count, SKELETON_JOINT_NO_PARENT);
 
 		for (u32 i = joint_count; i != 0; --i)
 		{
 			const u32 joint_index  = i - 1;
 			const u32 parent_index = joints[joint_index].parent_index;
+
 			if (parent_index == SKELETON_JOINT_NO_PARENT)
 				continue;
 
@@ -97,10 +100,11 @@ namespace sfg
 	bool skeleton_def_t::is_evaluation_order_valid() const
 	{
 		const u32 joint_count = static_cast<u32>(joints.size());
+
 		if (joint_count == 0 || root_joint_index >= joint_count || evaluation_order.size() != joint_count)
 			return false;
 
-		vector_t<u8> evaluated = {};
+		frame_vector_t<u8> evaluated = {};
 		evaluated.resize(joint_count);
 
 		for (const u32 joint_index : evaluation_order)
@@ -109,6 +113,7 @@ namespace sfg
 				return false;
 
 			const u32 parent_index = joints[joint_index].parent_index;
+
 			if (parent_index != SKELETON_JOINT_NO_PARENT && (parent_index >= joint_count || evaluated[parent_index] == 0))
 				return false;
 

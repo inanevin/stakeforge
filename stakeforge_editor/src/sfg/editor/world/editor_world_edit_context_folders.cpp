@@ -243,13 +243,15 @@ namespace sfg
 		return true;
 	}
 
-	void editor_world_edit_context_t::collect_folder_tree(editor_world_folder_handle_t handle, vector_t<editor_world_folder_handle_t>& out_handles) const
+	void editor_world_edit_context_t::collect_folder_tree(editor_world_folder_handle_t handle, frame_vector_t<editor_world_folder_handle_t>& out_handles) const
 	{
 		SFG_ASSERT(_folders.is_valid(handle));
 		out_handles.push_back(handle);
+
 		for (auto it = _folders.begin_handle(); it != _folders.end_handle(); ++it)
 		{
 			const editor_world_folder_handle_t child_handle = *it;
+
 			if (_folders.get(child_handle).parent_handle == handle)
 				collect_folder_tree(child_handle, out_handles);
 		}

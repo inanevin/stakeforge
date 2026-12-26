@@ -124,6 +124,7 @@ namespace sfg
 		void detach_node(sid_t node_guid);
 
 		/// <summary>Deletes <paramref name="node_guid"/> and all of its descendants from the tree.</summary>
+		/// <remarks>Requires an initialized frame allocator on the calling thread.</remarks>
 		bool delete_subtree(sid_t node_guid);
 
 		/// <summary>Deep-clones <paramref name="node_guid"/> and its descendants with newly generated GUIDs under the same parent.</summary>
@@ -131,6 +132,7 @@ namespace sfg
 		sid_t duplicate_subtree(sid_t node_guid);
 
 		/// <summary>Shifts <paramref name="node_guid"/> among its siblings by <paramref name="delta"/> positions.</summary>
+		/// <remarks>Requires an initialized frame allocator on the calling thread.</remarks>
 		bool move_sibling(sid_t node_guid, i32 delta);
 
 		/// <summary>Creates and attaches a default-configured node of <paramref name="type"/> under <paramref name="parent_guid"/>.</summary>

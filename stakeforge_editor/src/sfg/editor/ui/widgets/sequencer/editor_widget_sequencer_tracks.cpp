@@ -34,6 +34,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/world/editor_world.hpp"
 
 #include <sfg/core/common/hashing.hpp>
+#include <sfg/core/data/frame_string.hpp>
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/math/color.hpp>
 #include <sfg/core/math/math.hpp>
@@ -121,17 +123,17 @@ namespace sfg
 			}
 		}
 
-		void collect_component_fields_recursive(const reflected_type_t&			 type,
-												sid_t							 component_type_id,
-												const char*						 prefix,
-												const sid_t*					 parent_path,
-												u8								 depth,
-												vector_t<sid_t>&				 out_comp_ids,
-												vector_t<sid_t>&				 out_res_subtypes,
-												vector_t<string_t>&				 out_labels,
-												vector_t<u8>&					 out_depths,
-												vector_t<sequence_value_type_e>& out_types,
-												vector_t<sid_t>&				 out_flat_paths)
+		void collect_component_fields_recursive(const reflected_type_t&				   type,
+												sid_t								   component_type_id,
+												const char*							   prefix,
+												const sid_t*						   parent_path,
+												u8									   depth,
+												frame_vector_t<sid_t>&				   out_comp_ids,
+												frame_vector_t<sid_t>&				   out_res_subtypes,
+												frame_vector_t<frame_string_t<char>>&  out_labels,
+												frame_vector_t<u8>&					   out_depths,
+												frame_vector_t<sequence_value_type_e>& out_types,
+												frame_vector_t<sid_t>&				   out_flat_paths)
 		{
 			if (depth >= SEQUENCE_MAX_FIELD_PATH_DEPTH)
 				return;
@@ -152,8 +154,13 @@ namespace sfg
 
 				path[depth] = field->field_identifier;
 
-				const char* field_label = field->display_name != nullptr ? field->display_name : field->name;
-				string_t	full_label	= prefix != nullptr && prefix[0] != '\0' ? (string_t(prefix) + " > " + field_label) : string_t(field_label);
+				const char*			 field_label = field->display_name != nullptr ? field->display_name : field->name;
+				frame_string_t<char> full_label	 = prefix;
+
+				if (!full_label.empty())
+					full_label += " > ";
+
+				full_label += field_label;
 
 				const sequence_value_type_e mapped = sequence_field_type(*field);
 
@@ -584,7 +591,8 @@ namespace sfg
 		_menu_child_rows.resize(0);
 
 		const auto push_option = [&](const char* label, sequence_track_kind_e kind, sequence_value_type_e value_type, sid_t comp_id, sid_t res_sub, const sid_t* path, u8 depth) -> u16 {
-			const u16		   cmd = static_cast<u16>(SEQUENCER_ADD_TRACK_CMD_BASE + _menu_add_track_options.size());
+			const u16 cmd = static_cast<u16>(SEQUENCER_ADD_TRACK_CMD_BASE + _menu_add_track_options.size());
+
 			add_track_option_t opt{
 				.label				  = label,
 				.component_type_id	  = comp_id,
@@ -619,14 +627,22 @@ namespace sfg
 			u16			child_count = 0;
 		};
 
-		vector_t<comp_submenu_span_t> comp_submenus		 = {};
-		vector_t<u32>				  child_option_index = {};
-		world_t*					  world				 = get_world();
-		const entity_id_t			  entity			 = _controller->resolve_slot_entity(slot_index);
+		frame_vector_t<comp_submenu_span_t> comp_submenus	   = {};
+		frame_vector_t<u32>					child_option_index = {};
+		world_t*							world			   = get_world();
+		const entity_id_t					entity			   = _controller->resolve_slot_entity(slot_index);
 
 		if (world != nullptr && entity != NULL_ENTITY_ID && world->is_alive(entity))
 		{
 			const reflection_registry_t& registry = reflection_registry_t::get();
+			comp_submenus.reserve(world->get_component_tables().size());
+
+			frame_vector_t<sid_t>				  comp_ids	 = {};
+			frame_vector_t<sid_t>				  res_subs	 = {};
+			frame_vector_t<frame_string_t<char>>  labels	 = {};
+			frame_vector_t<u8>					  depths	 = {};
+			frame_vector_t<sequence_value_type_e> val_types	 = {};
+			frame_vector_t<sid_t>				  flat_paths = {};
 
 			for (const ecs_component_table_t& table : world->get_component_tables())
 			{
@@ -638,12 +654,12 @@ namespace sfg
 				if (type == nullptr || !type->flags.is_set(reflected_type_flag_component) || type->flags.is_set(reflected_type_flag_no_ui))
 					continue;
 
-				vector_t<sid_t>					comp_ids   = {};
-				vector_t<sid_t>					res_subs   = {};
-				vector_t<string_t>				labels	   = {};
-				vector_t<u8>					depths	   = {};
-				vector_t<sequence_value_type_e> val_types  = {};
-				vector_t<sid_t>					flat_paths = {};
+				comp_ids.resize(0);
+				res_subs.resize(0);
+				labels.resize(0);
+				depths.resize(0);
+				val_types.resize(0);
+				flat_paths.resize(0);
 
 				collect_component_fields_recursive(*type, type->type_id, "", nullptr, 0, comp_ids, res_subs, labels, depths, val_types, flat_paths);
 
@@ -656,6 +672,7 @@ namespace sfg
 				{
 					const u32 opt_idx = static_cast<u32>(_menu_add_track_options.size());
 					const u16 cmd	  = push_option(labels[f].c_str(), sequence_track_kind_e::reflected_property, val_types[f], comp_ids[f], res_subs[f], &flat_paths[f * SEQUENCE_MAX_FIELD_PATH_DEPTH], depths[f]);
+
 					_menu_child_rows.push_back({
 						.text	 = nullptr,
 						.command = cmd,
@@ -720,6 +737,7 @@ namespace sfg
 			return;
 
 		_context_menu_open = true;
+
 		menu->request_action_menu({
 			.style			   = make_default_action_menu_style(editor_theme_t::get()),
 			.rows			   = _menu_root_rows.data(),

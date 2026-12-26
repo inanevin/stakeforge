@@ -22,6 +22,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "core/math/triangulation_2d.hpp"
 
+#include "core/data/frame_vector.hpp"
 #include "core/math/math.hpp"
 
 namespace sfg
@@ -68,7 +69,7 @@ namespace sfg
 		const vec2f_t bounds_center = (bounds_min + bounds_max) * 0.5f;
 		const u32	  super_first	= static_cast<u32>(points.size);
 
-		vector_t<vec2f_t> working_points = {};
+		frame_vector_t<vec2f_t> working_points = {};
 
 		working_points.reserve(points.size + 3);
 
@@ -79,17 +80,21 @@ namespace sfg
 		working_points.push_back({bounds_center.x, bounds_center.y + bounds_span * 20.0f});
 		working_points.push_back({bounds_center.x + bounds_span * 20.0f, bounds_center.y - bounds_span});
 
-		vector_t<triangle_indices_t> triangles = {};
+		frame_vector_t<triangle_indices_t> triangles	  = {};
+		frame_vector_t<u8>				   bad_triangles  = {};
+		frame_vector_t<edge_t>			   boundary_edges = {};
 
-		triangles.reserve(points.size * 2 + 1);
+		const size_t triangle_capacity = points.size * 2 + 1;
+		triangles.reserve(triangle_capacity);
+		bad_triangles.reserve(triangle_capacity);
+		boundary_edges.reserve(triangle_capacity * 3);
 		triangles.push_back({.indices = {super_first, super_first + 1, super_first + 2}});
 
 		for (u32 point_index = 0; point_index < points.size; ++point_index)
 		{
-			vector_t<u8>	 bad_triangles(triangles.size(), 0);
-			vector_t<edge_t> boundary_edges = {};
-
-			boundary_edges.reserve(triangles.size() * 3);
+			bad_triangles.resize(0);
+			bad_triangles.resize(triangles.size(), 0);
+			boundary_edges.resize(0);
 
 			for (u32 triangle_index = 0; triangle_index < triangles.size(); ++triangle_index)
 			{

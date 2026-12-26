@@ -21,6 +21,8 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/assets/editor_ragdoll_util.hpp"
+#include <sfg/core/data/frame_string.hpp>
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/math/math.hpp>
@@ -37,18 +39,18 @@ namespace sfg
 			return false;
 		}
 
-		const u32		   count = static_cast<u32>(skeleton.joints.size());
-		vector_t<mat4x3_t> globals(count, mat4x3_t::identity);
-		vector_t<string_t> names(count);
-		vector_t<u32>	   mapping(count, UINT32_MAX);
-		u32				   root		= skeleton.root_joint_index;
-		bool			   humanoid = false;
+		const u32							 count = static_cast<u32>(skeleton.joints.size());
+		frame_vector_t<mat4x3_t>			 globals(count, mat4x3_t::identity);
+		frame_vector_t<frame_string_t<char>> names(count);
+		frame_vector_t<u32>					 mapping(count, UINT32_MAX);
+		u32									 root	  = skeleton.root_joint_index;
+		bool								 humanoid = false;
 
 		for (const u32 joint : skeleton.evaluation_order)
 		{
 			const skeleton_joint_def_t& source = skeleton.joints[joint];
 			globals[joint]					   = source.parent_index == SKELETON_JOINT_NO_PARENT ? source.local : globals[source.parent_index] * source.local;
-			names[joint]					   = source.name;
+			names[joint].assign(source.name.data(), source.name.size());
 			string_util::to_lower(names[joint]);
 
 			if (names[joint].find("pelvis") != string_t::npos || names[joint].find("hips") != string_t::npos)
@@ -77,16 +79,16 @@ namespace sfg
 
 		for (const u32 joint : skeleton.evaluation_order)
 		{
-			const string_t& name	 = names[joint];
-			const bool		torso	 = name.find("spine") != string_t::npos || name.find("chest") != string_t::npos || joint == root;
-			const bool		head	 = name.find("head") != string_t::npos;
-			const bool		neck	 = name.find("neck") != string_t::npos;
-			const bool		arm		 = name.find("arm") != string_t::npos;
-			const bool		leg		 = name.find("leg") != string_t::npos || name.find("thigh") != string_t::npos || name.find("calf") != string_t::npos;
-			const bool		hand	 = name.find("hand") != string_t::npos;
-			const bool		foot	 = name.find("foot") != string_t::npos;
-			const bool		shoulder = name.find("shoulder") != string_t::npos || name.find("clavicle") != string_t::npos;
-			bool			skip	 = false;
+			const frame_string_t<char>& name	 = names[joint];
+			const bool					torso	 = name.find("spine") != string_t::npos || name.find("chest") != string_t::npos || joint == root;
+			const bool					head	 = name.find("head") != string_t::npos;
+			const bool					neck	 = name.find("neck") != string_t::npos;
+			const bool					arm		 = name.find("arm") != string_t::npos;
+			const bool					leg		 = name.find("leg") != string_t::npos || name.find("thigh") != string_t::npos || name.find("calf") != string_t::npos;
+			const bool					hand	 = name.find("hand") != string_t::npos;
+			const bool					foot	 = name.find("foot") != string_t::npos;
+			const bool					shoulder = name.find("shoulder") != string_t::npos || name.find("clavicle") != string_t::npos;
+			bool						skip	 = false;
 
 			for (const char* token : {"twist", "helper", "ik", "target", "finger", "thumb", "index", "middle", "ring", "pinky", "toe", "end", "nub"})
 				skip |= name.find(token) != string_t::npos;
@@ -171,6 +173,7 @@ namespace sfg
 			const f32	  volume		   = radius * radius * (half_height * 2.0f + radius * 4.0f / 3.0f) * shape_scale * shape_scale * shape_scale;
 
 			mapping[joint] = static_cast<u32>(parts.size());
+
 			parts.push_back({
 				.local_position					= globals[joint].inverse() * ((origin + endpoint) * 0.5f),
 				.local_rotation					= capsule_rotation,
@@ -190,6 +193,7 @@ namespace sfg
 				.joint_index					= joint,
 				.parent_part_index				= joint == root ? RAGDOLL_PART_NO_PARENT : mapping[ancestor],
 			});
+
 			total_volume += volume;
 		}
 

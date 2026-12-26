@@ -92,10 +92,12 @@ namespace sfg
 		u32							   motion_joint_index = SKELETON_JOINT_NO_PARENT;
 
 		/// <summary>Computes a parent-before-child topological <see cref="evaluation_order"/> for all joints.</summary>
+		/// <remarks>Requires an initialized frame allocator on the calling thread.</remarks>
 		/// <returns><c>true</c> if the hierarchy is acyclic and a valid order was built.</returns>
 		bool build_evaluation_order();
 
 		/// <summary>Validates that <see cref="evaluation_order"/> visits every joint exactly once after its parent.</summary>
+		/// <remarks>Requires an initialized frame allocator on the calling thread.</remarks>
 		bool is_evaluation_order_valid() const;
 	};
 

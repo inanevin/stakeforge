@@ -290,9 +290,9 @@ namespace sfg
 		if (resources.load_resource(asset_guid, resource_type_e::mesh) != resource_state_e::ready)
 			return;
 
-		const mesh_internals_t*		runtime	  = resources.find_internals<mesh_internals_t>(asset_guid);
-		const editor_asset_t*		asset	  = editor_asset_manager_t::get().find_asset(asset_guid);
-		vector_t<resource_handle_t> materials = {};
+		const mesh_internals_t*						   runtime	 = resources.find_internals<mesh_internals_t>(asset_guid);
+		const editor_asset_t*						   asset	 = editor_asset_manager_t::get().find_asset(asset_guid);
+		decltype(component_mesh_renderer_t::materials) materials = {};
 
 		if (asset != nullptr && !asset->editor_metadata.empty())
 		{
@@ -302,7 +302,7 @@ namespace sfg
 			{
 				for (const nlohmann::json& item : metadata["preview_materials"])
 				{
-					if (materials.size() >= decltype(component_mesh_renderer_t::materials)::capacity)
+					if (materials.full())
 						break;
 
 					if (item.is_number_unsigned())
@@ -313,7 +313,7 @@ namespace sfg
 
 		if (materials.empty())
 		{
-			for (size_t i = 0; i < decltype(component_mesh_renderer_t::materials)::capacity; ++i)
+			for (size_t i = 0; i < materials.capacity; ++i)
 				materials.push_back(DEFAULT_OPAQUE_MATERIAL_ASSET_GUID);
 		}
 

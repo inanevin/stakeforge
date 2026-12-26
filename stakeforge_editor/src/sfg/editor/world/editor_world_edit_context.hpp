@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/world/editor_world_handle.hpp"
 #include "editor/world/editor_transform.hpp"
+#include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/span.hpp>
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/data/vector.hpp>
@@ -329,7 +330,7 @@ namespace sfg
 		bool						 is_entity_expanded(entity_guid_t guid) const;
 		bool						 is_entity_locked(entity_guid_t guid) const;
 		bool						 is_entity_locked(const world_t& world, entity_id_t entity) const;
-		void						 collect_folder_tree(editor_world_folder_handle_t handle, vector_t<editor_world_folder_handle_t>& out_handles) const;
+		void						 collect_folder_tree(editor_world_folder_handle_t handle, frame_vector_t<editor_world_folder_handle_t>& out_handles) const;
 
 		inline editor_world_folder_t& get_folder(editor_world_folder_handle_t handle)
 		{

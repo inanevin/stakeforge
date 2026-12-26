@@ -172,7 +172,7 @@ namespace sfg
 		editor_command_curve_edit_t::edit({.data = _edit_curve_ids.data(), .size = _edit_curve_ids.size()}, {.data = _edit_previous_curves.data(), .size = _edit_previous_curves.size()}, {.data = _curves.data(), .size = _curves.size()});
 		clear_curve_edit();
 
-		vector_t<sid_t> curve_ids = {};
+		frame_vector_t<sid_t> curve_ids = {};
 		curve_ids.assign(_curve_ids.begin(), _curve_ids.end());
 		set_curves({.data = curve_ids.data(), .size = curve_ids.size()});
 	}

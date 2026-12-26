@@ -482,7 +482,7 @@ namespace sfg
 			const u32					  limit			  = std::clamp<u32>(params.value<u32>("limit", EDITOR_MCP_ASSET_DEFAULT_LIST_LIMIT), 1u, EDITOR_MCP_ASSET_MAX_LIST_LIMIT);
 			const u32					  offset		  = params.value<u32>("offset", 0u);
 
-			vector_t<const editor_asset_t*> matched = {};
+			frame_vector_t<const editor_asset_t*> matched = {};
 			matched.reserve(manager.get_assets().size());
 
 			for (const auto& [guid, asset] : manager.get_assets())
