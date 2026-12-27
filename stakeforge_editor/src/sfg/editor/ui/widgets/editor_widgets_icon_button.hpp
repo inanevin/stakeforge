@@ -29,7 +29,9 @@ in GAME-LINKING-EXCEPTION.md.
 namespace sfg::ui
 {
 	class input_router_t;
+	class paint_layer_t;
 	class ui_context_t;
+	class vg_canvas_t;
 	enum class mouse_button_e : u8;
 }
 
@@ -45,32 +47,36 @@ namespace sfg
 		rail,
 		rail_mode,
 		rail_toggle,
+		channel_card,
 	};
 
 	struct editor_icon_button_config_t
 	{
-		vec4f_t						  frame_color			= {};
-		vec4f_t						  outline_color			= {};
-		vec4f_t						  toggled_frame_color	= {};
-		vec4f_t						  toggled_outline_color = {};
-		vec4f_t						  hover_color			= {};
-		vec4f_t						  toggled_hover_color	= {};
-		vec4f_t						  press_color			= {};
-		vec4f_t						  icon_color			= {1.0f, 1.0f, 1.0f, 1.0f};
-		vec4f_t						  disabled_color		= {1.0f, 1.0f, 1.0f, 1.0f};
-		vec4f_t						  toggled_icon_color	= vec4f_t::zero; // zero alpha keeps icon_color
-		const char*					  icon					= nullptr;
-		const char*					  toggled_icon			= nullptr;
-		const char*					  tooltip				= nullptr;
-		editor_icon_button_clicked_fn on_clicked			= nullptr;
-		void*						  user_data				= nullptr;
-		f32							  size					= 0.0f;
-		f32							  icon_size				= 0.0f;
-		f32							  rounding				= 0.0f;
-		editor_icon_button_style_e	  style					= editor_icon_button_style_e::custom;
-		bool						  toggle_enabled		= false;
-		bool						  toggled				= false;
-		bool						  use_regular_font		= false;
+		vec4f_t						  frame_color				 = vec4f_t::zero;
+		vec4f_t						  outline_color				 = vec4f_t::zero;
+		vec4f_t						  toggled_frame_color		 = vec4f_t::zero;
+		vec4f_t						  toggled_outline_color		 = vec4f_t::zero;
+		vec4f_t						  hover_color				 = vec4f_t::zero;
+		vec4f_t						  toggled_hover_color		 = vec4f_t::zero;
+		vec4f_t						  press_color				 = vec4f_t::zero;
+		vec4f_t						  accent_color				 = vec4f_t::zero;
+		vec4f_t						  icon_color				 = {1.0f, 1.0f, 1.0f, 1.0f};
+		vec4f_t						  disabled_color			 = {1.0f, 1.0f, 1.0f, 1.0f};
+		vec4f_t						  toggled_icon_color		 = vec4f_t::zero; // zero alpha keeps icon_color
+		const char*					  icon						 = nullptr;
+		const char*					  toggled_icon				 = nullptr;
+		const char*					  tooltip					 = nullptr;
+		editor_icon_button_clicked_fn on_clicked				 = nullptr;
+		void*						  user_data					 = nullptr;
+		f32							  size						 = 0.0f;
+		f32							  width						 = 0.0f;
+		f32							  icon_size					 = 0.0f;
+		f32							  rounding					 = 0.0f;
+		editor_icon_button_style_e	  style						 = editor_icon_button_style_e::custom;
+		bool						  toggle_enabled			 = false;
+		bool						  toggled					 = false;
+		bool						  use_regular_font			 = false;
+		bool						  keep_accent_when_untoggled = false;
 	};
 
 	class SFG_EDITOR_API editor_icon_button_t final
@@ -86,6 +92,8 @@ namespace sfg
 		void set_toggled(bool toggled);
 		void set_disabled(bool disabled);
 		void set_style(editor_icon_button_style_e style);
+		void set_accent_color(const vec4f_t& accent_color);
+		void set_icon(const char* icon, const char* toggled_icon = nullptr);
 
 		inline ui::widget_id_t get_root() const
 		{
@@ -102,6 +110,7 @@ namespace sfg
 		const char* get_icon() const;
 
 		static void on_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data);
+		static void draw_channel_card(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data);
 
 	private:
 		editor_icon_button_config_t _config	  = {};

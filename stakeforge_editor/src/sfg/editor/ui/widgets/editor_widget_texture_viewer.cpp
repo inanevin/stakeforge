@@ -123,6 +123,7 @@ namespace sfg
 
 		const char* const channel_labels[4]	  = {"R", "G", "B", "A"};
 		const char* const channel_tooltips[4] = {"Toggle Red Channel", "Toggle Green Channel", "Toggle Blue Channel", "Toggle Alpha Channel"};
+		const vec4f_t	  channel_colors[4]	  = {theme.color_accent_err_light, theme.color_accent_green, theme.color_accent1, theme.color_highlight};
 		const u8		  channel_mask		  = editor_settings_t::get().texture_preview_channel_mask;
 
 		for (u8 i = 0; i < 4; ++i)
@@ -135,14 +136,16 @@ namespace sfg
 			_channel_buttons[i].init(ui,
 									 _channel_row,
 									 {
+										 .accent_color	   = channel_colors[i],
 										 .icon			   = channel_labels[i],
 										 .toggled_icon	   = channel_labels[i],
 										 .tooltip		   = channel_tooltips[i],
 										 .on_clicked	   = on_channel_toggled,
 										 .user_data		   = &_channel_button_contexts[i],
 										 .size			   = theme.item_height,
-										 .icon_size		   = theme.text_default_px_size,
-										 .style			   = editor_icon_button_style_e::rail_toggle,
+										 .width			   = 28.0f,
+										 .icon_size		   = theme.text_small_px_size,
+										 .style			   = editor_icon_button_style_e::channel_card,
 										 .toggle_enabled   = true,
 										 .toggled		   = (channel_mask & _channel_button_contexts[i].channel_bit) != 0,
 										 .use_regular_font = true,

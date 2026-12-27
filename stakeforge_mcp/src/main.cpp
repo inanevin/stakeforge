@@ -55,13 +55,22 @@ namespace
 		std::filesystem::path file_path	  = {};
 	};
 
+	enum class process_probe_e : uint8_t
+	{
+		dead,
+		alive,
+		access_denied,
+	};
+
 	struct editor_discovery_t
 	{
-		std::string pipe		 = {};
-		std::string token		 = {};
-		std::string project_name = {};
-		uint32_t	pid			 = 0;
-		bool		valid		 = false;
+		std::string		pipe		 = {};
+		std::string		token		 = {};
+		std::string		project_name = {};
+		uint32_t		pid			 = 0;
+		process_probe_e pid_state	 = process_probe_e::dead;
+		bool			file_found	 = false;
+		bool			valid		 = false;
 	};
 
 	std::string normalize_slashes(std::string path)
@@ -85,20 +94,36 @@ namespace
 		return ss.str();
 	}
 
-	bool is_process_alive(uint32_t pid)
+	process_probe_e probe_process(uint32_t pid)
 	{
 		if (pid == 0)
-			return false;
+			return process_probe_e::dead;
 
 		HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
 
 		if (proc == nullptr)
-			return false;
+			return GetLastError() == ERROR_ACCESS_DENIED ? process_probe_e::access_denied : process_probe_e::dead;
 
 		DWORD	   exit_code = 0;
 		const BOOL queried	 = GetExitCodeProcess(proc, &exit_code);
 		CloseHandle(proc);
-		return queried != FALSE && exit_code == STILL_ACTIVE;
+		return queried != FALSE && exit_code == STILL_ACTIVE ? process_probe_e::alive : process_probe_e::dead;
+	}
+
+	std::string find_project_file(const std::filesystem::path& project_dir)
+	{
+		std::error_code ec = {};
+
+		if (!std::filesystem::is_directory(project_dir, ec))
+			return {};
+
+		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(project_dir, ec))
+		{
+			if (entry.is_regular_file(ec) && entry.path().extension() == ".sfg_proj")
+				return normalize_slashes(entry.path().string());
+		}
+
+		return {};
 	}
 
 	std::filesystem::path resolve_project_directory(int argc, char** argv)
@@ -123,23 +148,27 @@ namespace
 			dir = dir.parent_path();
 
 		const std::filesystem::path abs_dir = std::filesystem::weakly_canonical(dir, ec);
-		return ec ? dir : abs_dir;
-	}
+		std::filesystem::path		base	= ec ? dir : abs_dir;
 
-	std::string find_project_file(const std::filesystem::path& project_dir)
-	{
-		std::error_code ec = {};
-
-		if (!std::filesystem::is_directory(project_dir, ec))
-			return {};
-
-		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(project_dir, ec))
+		if (arg_project.empty() && !base.empty())
 		{
-			if (entry.is_regular_file(ec) && entry.path().extension() == ".sfg_proj")
-				return normalize_slashes(entry.path().string());
+			std::filesystem::path cursor = base;
+
+			while (!cursor.empty())
+			{
+				if (!find_project_file(cursor).empty() || std::filesystem::is_regular_file(cursor / "Intermediate" / "editor_mcp.json", ec))
+					return cursor;
+
+				const std::filesystem::path parent = cursor.parent_path();
+
+				if (parent == cursor)
+					break;
+
+				cursor = parent;
+			}
 		}
 
-		return {};
+		return base;
 	}
 
 	nlohmann::json parse_sdk_paths_txt(const std::filesystem::path& project_dir)
@@ -207,7 +236,9 @@ namespace
 		info.token		  = doc.value<std::string>("token", "");
 		info.project_name = doc.value<std::string>("project_name", "");
 		info.pid		  = doc.value<uint32_t>("pid", 0u);
-		info.valid		  = !info.pipe.empty() && !info.token.empty() && is_process_alive(info.pid);
+		info.file_found	  = !info.pipe.empty() && !info.token.empty();
+		info.pid_state	  = info.file_found ? probe_process(info.pid) : process_probe_e::dead;
+		info.valid		  = info.file_found && info.pid_state != process_probe_e::dead;
 		return info;
 	}
 
@@ -251,9 +282,11 @@ namespace
 		return true;
 	}
 
-	bool call_editor_pipe(const editor_discovery_t& discovery, const std::string& method, const nlohmann::json& params, nlohmann::json& out_envelope, std::string& out_transport_error)
+	bool call_editor_pipe(const editor_discovery_t& discovery, const std::string& method, const nlohmann::json& params, nlohmann::json& out_envelope, std::string& out_transport_error, DWORD& out_win32_error)
 	{
-		HANDLE pipe = INVALID_HANDLE_VALUE;
+		out_win32_error = 0;
+		HANDLE pipe		= INVALID_HANDLE_VALUE;
+		DWORD  last_err = 0;
 
 		for (int attempt = 0; attempt < 3; ++attempt)
 		{
@@ -262,7 +295,9 @@ namespace
 			if (pipe != INVALID_HANDLE_VALUE)
 				break;
 
-			if (GetLastError() == ERROR_PIPE_BUSY)
+			last_err = GetLastError();
+
+			if (last_err == ERROR_PIPE_BUSY)
 				WaitNamedPipeA(discovery.pipe.c_str(), SFG_MCP_PIPE_WAIT_MS);
 			else
 				break;
@@ -270,7 +305,20 @@ namespace
 
 		if (pipe == INVALID_HANDLE_VALUE)
 		{
-			out_transport_error = "could not connect to running Stakeforge Editor pipe (" + discovery.pipe + ")";
+			out_win32_error = last_err;
+
+			if (last_err == ERROR_ACCESS_DENIED)
+			{
+				out_transport_error = "access denied (Windows error 5) connecting to Stakeforge Editor pipe (" + discovery.pipe + "). The editor appears to be running (PID " + std::to_string(discovery.pid) +
+									  "), but this MCP process lacks permission to open the pipe (likely sandbox restrictions or an elevation mismatch between the MCP client and Stakeforge Editor)";
+			}
+			else if (last_err == ERROR_FILE_NOT_FOUND)
+				out_transport_error = "Stakeforge Editor pipe not found (" + discovery.pipe + ", Windows error 2). The editor may have closed or disabled its MCP server";
+			else if (last_err == ERROR_PIPE_BUSY)
+				out_transport_error = "Stakeforge Editor pipe is busy (" + discovery.pipe + ", Windows error 231). The editor may be blocked on a long operation or modal dialog";
+			else
+				out_transport_error = "could not connect to Stakeforge Editor pipe (" + discovery.pipe + ", Windows error " + std::to_string(last_err) + ")";
+
 			return false;
 		}
 
@@ -294,8 +342,9 @@ namespace
 
 		if (!wrote)
 		{
+			out_win32_error = GetLastError();
 			CloseHandle(pipe);
-			out_transport_error = "failed writing request to Stakeforge Editor pipe";
+			out_transport_error = "failed writing request to Stakeforge Editor pipe (Windows error " + std::to_string(out_win32_error) + ")";
 			return false;
 		}
 
@@ -303,8 +352,9 @@ namespace
 
 		if (!read_exact_pipe(pipe, &resp_len, sizeof(uint32_t)) || resp_len == 0 || resp_len > SFG_MCP_MAX_FRAME_BYTES)
 		{
+			out_win32_error = GetLastError();
 			CloseHandle(pipe);
-			out_transport_error = "failed reading response header from Stakeforge Editor pipe";
+			out_transport_error = "failed reading response header from Stakeforge Editor pipe (Windows error " + std::to_string(out_win32_error) + ")";
 			return false;
 		}
 
@@ -312,8 +362,9 @@ namespace
 
 		if (!read_exact_pipe(pipe, resp_payload.data(), resp_len))
 		{
+			out_win32_error = GetLastError();
 			CloseHandle(pipe);
-			out_transport_error = "failed reading response body from Stakeforge Editor pipe";
+			out_transport_error = "failed reading response body from Stakeforge Editor pipe (Windows error " + std::to_string(out_win32_error) + ")";
 			return false;
 		}
 
@@ -515,6 +566,28 @@ namespace
 					  {"edit_mode", {{"type", "boolean"}, {"description", "When action is start or set_edit_mode, selects editor-controlled camera/editing (true) vs game-controlled input (false)."}}},
 					  {"steps", {{"type", "integer"}, {"minimum", 1}, {"maximum", 120}, {"description", "Number of simulation ticks to advance when action is step (default: 1)."}}},
 					  {"dt_seconds", {{"type", "number"}, {"minimum", 0.0001}, {"maximum", 0.25}, {"description", "Delta time per step in seconds when action is step (defaults to 1 / world_tick_rate)."}}},
+				  }},
+				 {"required", {"action"}},
+				 {"additionalProperties", false},
+			 }},
+		});
+
+		tools.push_back({
+			{"name", "particle_control"},
+			{"description",
+			 "Controls live particle emitters on an entity and its descendants without changing authored settings or stepping the world. Reports per-emitter state, time, seed, live count and world-space bounds. Seek replays at the current transform and "
+			 "leaves the effect paused."},
+			{"inputSchema",
+			 {
+				 {"type", "object"},
+				 {"properties",
+				  {
+					  {"action", {{"type", "string"}, {"enum", {"status", "restart", "pause", "resume", "seek", "stop"}}}},
+					  {"guid", {{"type", "integer"}, {"description", "Root entity GUID."}}},
+					  {"name", {{"type", "string"}, {"description", "Exact root name when GUID is omitted."}}},
+					  {"include_children", {{"type", "boolean"}, {"default", true}, {"description", "Apply to the entire subtree. Disabled emitters are reported and skipped."}}},
+					  {"time_seconds", {{"type", "number"}, {"minimum", 0}, {"maximum", 60}, {"description", "Required for seek. Rounded to the nearest fixed simulation step."}}},
+					  {"clear_particles", {{"type", "boolean"}, {"default", true}, {"description", "Stop clears live particles by default. Set false to let them expire."}}},
 				  }},
 				 {"required", {"action"}},
 				 {"additionalProperties", false},
@@ -1471,7 +1544,7 @@ namespace
 			   name == "asset_update" || name == "asset_import" || name == "asset_move" || name == "asset_rename" || name == "asset_delete" || name == "asset_recook" || name == "ragdoll_create" || name == "sequencer_get" || name == "sequencer_control" ||
 			   name == "sequencer_edit" || name == "sequencer_bind_slot" || name == "sequencer_track" || name == "sequencer_markers" || name == "project_settings_get" || name == "project_settings_set" || name == "project_cook" || name == "blockout_list" ||
 			   name == "blockout_get" || name == "blockout_create_brush" || name == "blockout_update" || name == "blockout_bake" || name == "blockout_tool_state" || name == "widget_get" || name == "widget_add_node" || name == "widget_set_node" ||
-			   name == "widget_reparent_node" || name == "widget_delete_node";
+			   name == "widget_reparent_node" || name == "widget_delete_node" || name == "particle_control";
 	}
 
 	nlohmann::json make_jsonrpc_result(const nlohmann::json& id, const nlohmann::json& result)
@@ -1509,9 +1582,10 @@ namespace
 
 		if (discovery.valid)
 		{
-			nlohmann::json envelope	 = nlohmann::json::object();
-			std::string	   pipe_err	 = {};
-			const bool	   connected = call_editor_pipe(discovery, tool_name, arguments, envelope, pipe_err);
+			nlohmann::json envelope		  = nlohmann::json::object();
+			std::string	   pipe_err		  = {};
+			DWORD		   pipe_win32_err = 0;
+			const bool	   connected	  = call_editor_pipe(discovery, tool_name, arguments, envelope, pipe_err, pipe_win32_err);
 
 			if (connected)
 			{
@@ -1528,22 +1602,49 @@ namespace
 			}
 
 			if (tool_name != "project_info")
-				return make_tool_result_text(pipe_err + ". Ensure Stakeforge Editor has this project open.", true);
-		}
+				return make_tool_result_text(pipe_err, true);
 
-		if (tool_name == "project_info")
-		{
-			nlohmann::json offline	  = nlohmann::json::object();
-			offline["editor_running"] = false;
-			offline["project_dir"]	  = normalize_slashes(project_dir.string());
-			offline["project_file"]	  = find_project_file(project_dir);
-			offline["discovery_file"] = normalize_slashes((project_dir / "Intermediate" / "editor_mcp.json").string());
-			offline["sdk_paths"]	  = parse_sdk_paths_txt(project_dir);
-			offline["hint"]			  = "Stakeforge Editor is not currently running for this project. Open the project in Stakeforge Editor to use live tools (compile, reload, logs, play, reflection, viewport capture).";
-			return make_tool_result_text(offline.dump(2), false);
+			const bool	   pipe_missing = pipe_win32_err == ERROR_FILE_NOT_FOUND;
+			nlohmann::json info			= nlohmann::json::object();
+			info["editor_running"]		= !pipe_missing;
+			info["editor_connected"]	= false;
+			info["editor_pid"]			= discovery.pid;
+			info["pipe"]				= discovery.pipe;
+			info["project_dir"]			= normalize_slashes(project_dir.string());
+			info["project_file"]		= find_project_file(project_dir);
+			info["discovery_file"]		= normalize_slashes((project_dir / "Intermediate" / "editor_mcp.json").string());
+			info["sdk_paths"]			= parse_sdk_paths_txt(project_dir);
+			info["connection_error"]	= pipe_err;
+			info["windows_error"]		= static_cast<uint32_t>(pipe_win32_err);
+
+			info["hint"] = pipe_missing ? "Stakeforge Editor is not currently running or its MCP server is stopped. Open the project in Stakeforge Editor (and ensure the bottom-right MCP indicator is ON) to use live tools."
+										: "Stakeforge Editor appears to be running, but the MCP bridge could not connect to its named pipe. Check connection_error and windows_error (for Windows error 5, run the MCP server outside a sandbox and at the same "
+										  "elevation level as the editor).";
+
+			return make_tool_result_text(info.dump(2), false);
 		}
 
 		const std::string disc_file = normalize_slashes((project_dir / "Intermediate" / "editor_mcp.json").string());
+
+		if (tool_name == "project_info")
+		{
+			nlohmann::json offline		= nlohmann::json::object();
+			offline["editor_running"]	= false;
+			offline["editor_connected"] = false;
+			offline["project_dir"]		= normalize_slashes(project_dir.string());
+			offline["project_file"]		= find_project_file(project_dir);
+			offline["discovery_file"]	= disc_file;
+			offline["sdk_paths"]		= parse_sdk_paths_txt(project_dir);
+
+			offline["hint"] = discovery.file_found ? "Found a stale MCP discovery file referencing exited PID " + std::to_string(discovery.pid) + ". Open the project in Stakeforge Editor to use live tools."
+												   : "Stakeforge Editor is not currently running for this project. Open the project in Stakeforge Editor to use live tools (compile, reload, logs, play, reflection, viewport capture).";
+
+			return make_tool_result_text(offline.dump(2), false);
+		}
+
+		if (discovery.file_found)
+			return make_tool_result_text("Stakeforge Editor is not running for this project (stale discovery file at " + disc_file + " references exited PID " + std::to_string(discovery.pid) + "). Open the project in Stakeforge Editor and retry.", true);
+
 		return make_tool_result_text("Stakeforge Editor is not running for this project (no live editor found via " + disc_file + "). Open the project in Stakeforge Editor and retry.", true);
 	}
 

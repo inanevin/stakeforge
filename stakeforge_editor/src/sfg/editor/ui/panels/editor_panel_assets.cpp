@@ -2751,7 +2751,7 @@ namespace sfg
 		});
 		_action_menu_rows.push_back({
 			.text	  = "Delete",
-			.shortcut = "DEL",
+			.shortcut = "X / DEL",
 			.command  = assets_cmd_delete_folder,
 			.disabled = !folder_ops_enabled,
 		});
@@ -2808,7 +2808,7 @@ namespace sfg
 		});
 		_action_menu_rows.push_back({
 			.text	  = "Delete",
-			.shortcut = "DEL",
+			.shortcut = "X / DEL",
 			.command  = assets_item_cmd_delete,
 			.disabled = !has_user_assets,
 		});
@@ -3469,7 +3469,7 @@ namespace sfg
 
 	void editor_panel_assets_t::on_assets_action(editor_asset_manager_t&, editor_asset_action_e action, span_t<const sid_t>, void* user_data)
 	{
-		if (action == editor_asset_action_e::cooked)
+		if (action == editor_asset_action_e::cooked || action == editor_asset_action_e::metadata_changed)
 			return;
 
 		editor_panel_assets_t& panel = *static_cast<editor_panel_assets_t*>(user_data);
@@ -3769,7 +3769,7 @@ namespace sfg
 			else if (panel.is_focus_in_asset_items())
 				panel.select_all_visible_items();
 		}
-		else if (ev.key == static_cast<u16>(input_code_e::key_delete))
+		else if (ev.key == static_cast<u16>(input_code_e::key_delete) || (!ctrl_pressed && ev.key == static_cast<u16>(input_code_e::key_x)))
 		{
 			if (!panel._selected_asset_guids.empty())
 				panel.delete_selected_assets();

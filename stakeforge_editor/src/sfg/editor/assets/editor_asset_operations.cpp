@@ -1864,6 +1864,7 @@ namespace sfg
 
 		bool				  all_saved			 = true;
 		frame_vector_t<sid_t> saved_guids		 = {};
+		frame_vector_t<sid_t> metadata_guids	 = {};
 		batch_issue_t		  read_only_issues	 = {};
 		batch_issue_t		  save_failed_issues = {};
 		saved_guids.reserve(updates.size);
@@ -1900,9 +1901,10 @@ namespace sfg
 				continue;
 			}
 
-			bool needs_cook = false;
+			bool needs_cook		  = false;
+			bool metadata_changed = false;
 
-			if (!editor_asset_io_t::save(asset, update, needs_cook))
+			if (!editor_asset_io_t::save(asset, update, needs_cook, metadata_changed))
 			{
 				save_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
 				all_saved = false;
@@ -1911,10 +1913,16 @@ namespace sfg
 
 			if (needs_cook)
 				saved_guids.push_back(asset_guid);
+
+			if (metadata_changed)
+				metadata_guids.push_back(asset_guid);
 		}
 
 		if (!saved_guids.empty())
 			enqueue_cook_for_cookable({.data = saved_guids.data(), .size = saved_guids.size()});
+
+		if (!metadata_guids.empty())
+			on_assets_action(editor_asset_action_e::metadata_changed, {.data = metadata_guids.data(), .size = metadata_guids.size()});
 
 		push_batch_notification(read_only_issues, editor_notification_severity_e::warning, "Cannot modify read-only engine asset '%s'.", "Cannot modify %u read-only engine assets.");
 		push_batch_notification(save_failed_issues, editor_notification_severity_e::error, "Failed to save asset '%s'.", "Failed to save %u assets.");

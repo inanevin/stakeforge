@@ -18,10 +18,10 @@ Read `Intermediate/Agent/sdk_paths.txt` in this project to find:
 
 ---
 
-## 1.5 Stakeforge MCP Server (`.mcp.json`)
+## 1.5 Stakeforge MCP Server (`.mcp.json` & `.codex/config.toml`)
 
 Whenever Stakeforge Editor opens a project, it:
-1. Registers `"stakeforge"` inside `<Project>/.mcp.json` pointing to `stakeforge_mcp.exe --project <ProjectDir>` (preserving any other MCP servers you already configured).
+1. Registers `"stakeforge"` inside `<Project>/.mcp.json` (Claude Code / Cursor) and `[mcp_servers.stakeforge]` inside `<Project>/.codex/config.toml` (OpenAI Codex CLI), pointing to `stakeforge_mcp.exe --project <ProjectDir>` while preserving any other MCP servers or settings you already configured.
 2. Starts a local Named Pipe server and writes `<Project>/Intermediate/editor_mcp.json` while the project is open (automatically cleaned up on close).
 
 ### Offline Capabilities (Editor Closed)
@@ -36,6 +36,7 @@ Whenever Stakeforge Editor opens a project, it:
   - `logs_read` — Read recent engine/editor/game logs with sequence cursor and level/source/text filters.
   - `plugin_compile` / `plugin_reload` — Compile and hot-reload the C++ game plugin directly inside the running editor and retrieve full diagnostics + `build.log`.
   - `play_control` — Start, stop, pause, resume, deterministically step (`step`), or toggle `edit_mode` on Play-in-Editor.
+  - `particle_control` — Target a root by `guid` or `name` with `action` set to `status`, `restart`, `pause`, `resume`, `seek` or `stop`. Descendants are included unless `include_children` is false. Use `seek` with `time_seconds` from 0 to 60 to pause on a fixed step before `viewport_capture`. Stop clears particles unless `clear_particles` is false. Results include per-emitter state, time, seed, live count and world-space bounds.
   - `viewport_capture` — Capture the main world viewport to a PNG under `Intermediate/Agent/captures/` for visual verification.
   - `project_cook` — Compile the `Packaged` plugin and cook a standalone game package into `Cooked/`.
 - **Scene, Entities, Components & Prefabs (Undo-Safe)**:
@@ -90,6 +91,7 @@ The generated Visual Studio solution has two configurations:
 Keep generated and machine-local directories out of source control:
 
 ```gitignore
+.codex/
 .mcp.json
 Cache/
 Cooked/

@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/world/system_components.hpp"
 #include "core/runtime/world/world.hpp"
 
+#include "core/common/hashing.hpp"
 #include "core/data/frame_vector.hpp"
 #include "core/io/assert.hpp"
 #include "core/math/color_utils.hpp"
@@ -44,8 +45,9 @@ namespace sfg
 		SFG_ASSERT(config.fixed_step_seconds > 0.0f);
 		SFG_ASSERT(config.max_steps_per_tick != 0);
 
-		_world	= &world;
-		_config = config;
+		_world		= &world;
+		_config		= config;
+		_world_seed = static_cast<u32>(hashing_t::generate_guid64());
 		_particles.init(config.page_size);
 	}
 
@@ -123,6 +125,7 @@ namespace sfg
 		component_system_particle_emitter_t& system = _world->get_component_table<component_system_particle_emitter_t>().get_as<component_system_particle_emitter_t>(entity);
 
 		system.playing = 1;
+		system.paused  = 0;
 	}
 
 	void world_particle_simulation_t::stop(entity_id_t entity, bool clear_particles)
@@ -130,6 +133,7 @@ namespace sfg
 		component_system_particle_emitter_t& system = _world->get_component_table<component_system_particle_emitter_t>().get_as<component_system_particle_emitter_t>(entity);
 
 		system.playing = 0;
+		system.paused  = 0;
 
 		if (clear_particles)
 			system.particle_count = 0;
@@ -137,11 +141,20 @@ namespace sfg
 
 	void world_particle_simulation_t::restart(entity_id_t entity, u32 burst_count)
 	{
-		if (!_world->get_component_table<component_system_particle_emitter_t>().has(entity))
+		const component_particle_emitter_t& emitter = _world->get_component_table<component_particle_emitter_t>().get_as_const<component_particle_emitter_t>(entity);
+		ecs_component_table_t&				systems = _world->get_component_table<component_system_particle_emitter_t>();
+		const auto*							current = systems.find_as_const<component_system_particle_emitter_t>(entity);
+
+		if (current != nullptr && current->max_particles != emitter.max_particles)
+			dealloc_for_entity(entity);
+
+		if (!systems.has(entity))
 			alloc_for_entity(entity);
 
-		component_system_particle_emitter_t& system = _world->get_component_table<component_system_particle_emitter_t>().get_as<component_system_particle_emitter_t>(entity);
+		component_system_particle_emitter_t& system = systems.get_as<component_system_particle_emitter_t>(entity);
 
+		system.paused				= 0;
+		system.elapsed_steps		= 0;
 		system.particle_count		= 0;
 		system.emitter_age			= 0.0f;
 		system.emission_accumulator = 0.0f;
@@ -150,6 +163,39 @@ namespace sfg
 		system.burst_emitted		= 0;
 		system.playing				= 1;
 		system.pending_burst_count	= burst_count;
+	}
+
+	void world_particle_simulation_t::set_paused(entity_id_t entity, bool paused)
+	{
+		ecs_component_table_t& systems = _world->get_component_table<component_system_particle_emitter_t>();
+
+		if (!systems.has(entity))
+			alloc_for_entity(entity);
+
+		systems.get_as<component_system_particle_emitter_t>(entity).paused = paused;
+	}
+
+	void world_particle_simulation_t::seek(entity_id_t entity, f32 time_seconds)
+	{
+		SFG_ASSERT(time_seconds >= 0.0f);
+		restart(entity);
+
+		const component_particle_emitter_t&	 emitter   = _world->get_component_table<component_particle_emitter_t>().get_as_const<component_particle_emitter_t>(entity);
+		const component_system_transform_t&	 transform = _world->get_component_table<component_system_transform_t>().get_as_const<component_system_transform_t>(entity);
+		component_system_particle_emitter_t& system	   = _world->get_component_table<component_system_particle_emitter_t>().get_as<component_system_particle_emitter_t>(entity);
+		const u32							 steps	   = static_cast<u32>(math::round(time_seconds / _config.fixed_step_seconds));
+
+		for (u32 step = 0; step < steps; ++step)
+		{
+			simulate_emitter(system, emitter, transform, _config.fixed_step_seconds);
+
+			if (!system.playing && system.particle_count == 0)
+				break;
+		}
+
+		system.elapsed_steps = steps;
+		system.paused		 = 1;
+		update_bounds(system, emitter, transform);
 	}
 
 	const aabb_t* world_particle_simulation_t::find_bounds(entity_id_t entity) const
@@ -167,6 +213,7 @@ namespace sfg
 
 		system.particles	 = _particles.allocate<particle_state_t>(emitter.max_particles);
 		system.max_particles = emitter.max_particles;
+		system.instance_seed = static_cast<u32>(hashing_t::hash_u64_combine(_world_seed, _world->get_entity_guid(entity)));
 
 		reset_emitter(system, emitter, transform);
 		update_bounds(system, emitter, transform);
@@ -176,6 +223,9 @@ namespace sfg
 	{
 		system.particle_count		= 0;
 		system.bounds				= {};
+		system.paused				= 0;
+		system.pending_burst_count	= 0;
+		system.elapsed_steps		= 0;
 		system.emitter_age			= 0.0f;
 		system.emission_accumulator = 0.0f;
 		system.spawn_serial			= 0;
@@ -308,7 +358,11 @@ namespace sfg
 			const component_system_transform_t&	 transform = row.get<component_system_transform_t>();
 			component_system_particle_emitter_t& system	   = row.get_mutable<component_system_particle_emitter_t>();
 
+			if (system.paused || (!system.playing && system.particle_count == 0))
+				continue;
+
 			simulate_emitter(system, emitter, transform, delta_time);
+			++system.elapsed_steps;
 		}
 	}
 
@@ -407,23 +461,60 @@ namespace sfg
 
 	void world_particle_simulation_t::emit_particles(component_system_particle_emitter_t& system, const component_particle_emitter_t& emitter, const component_system_transform_t& transform, u32 count)
 	{
-		const u32				emitter_available = system.max_particles - system.particle_count;
-		const u32				spawn_count		  = math::min(count, emitter_available);
-		particle_state_t* const particles		  = _particles.get<particle_state_t>(system.particles);
+		const u32 emitter_available = system.max_particles - system.particle_count;
+		const u32 spawn_count		= math::min(count, emitter_available);
+
+		if (spawn_count == 0)
+			return;
+
+		particle_state_t* const particles	= _particles.get<particle_state_t>(system.particles);
+		const u32				seed		= emitter.seed_mode == particle_seed_mode_e::fixed ? emitter.random_seed : system.instance_seed;
+		const bool				directional = emitter.velocity_mode == particle_velocity_mode_e::directional;
+		vec3f_t					axis		= vec3f_t::up;
+		vec3f_t					tangent		= vec3f_t::zero;
+		vec3f_t					bitangent	= vec3f_t::zero;
+		f32						min_cos		= 1.0f;
+
+		if (directional)
+		{
+			axis = emitter.velocity_direction.normalized();
+
+			if (axis == vec3f_t::zero)
+				axis = vec3f_t::up;
+
+			const vec3f_t& reference = math::abs(axis.y) < 0.99f ? vec3f_t::up : vec3f_t::right;
+			tangent					 = vec3f_t::cross(reference, axis).normalized();
+			bitangent				 = vec3f_t::cross(axis, tangent);
+			min_cos					 = math::cos(math::degrees_to_radians(emitter.velocity_cone_angle_degrees));
+		}
 
 		for (u32 particle_index = 0; particle_index < spawn_count; ++particle_index)
 		{
-			u32 random_state = emitter.random_seed ^ (system.spawn_serial++ * 747796405u + 2891336453u);
+			u32 random_state = seed ^ (system.spawn_serial++ * 747796405u + 2891336453u);
 
 			if (random_state == 0)
 				random_state = 1;
 
 			const vec3f_t local_position = random_spawn_position(random_state, emitter);
-			const vec3f_t local_velocity = {
-				random::random_range(random_state, emitter.velocity_min.x, emitter.velocity_max.x),
-				random::random_range(random_state, emitter.velocity_min.y, emitter.velocity_max.y),
-				random::random_range(random_state, emitter.velocity_min.z, emitter.velocity_max.z),
-			};
+			vec3f_t		  local_velocity = vec3f_t::zero;
+
+			if (directional)
+			{
+				const f32	  cosine  = random::random_range(random_state, min_cos, 1.0f);
+				const f32	  sine	  = math::sqrt(math::max(0.0f, 1.0f - cosine * cosine));
+				const f32	  azimuth = random::random_01(random_state) * MATH_PI * 2.0f;
+				const f32	  speed	  = random::random_range(random_state, emitter.speed_min, emitter.speed_max);
+				const vec3f_t radial  = tangent * math::cos(azimuth) + bitangent * math::sin(azimuth);
+				local_velocity		  = (axis * cosine + radial * sine) * speed;
+			}
+			else
+			{
+				local_velocity = {
+					random::random_range(random_state, emitter.velocity_min.x, emitter.velocity_max.x),
+					random::random_range(random_state, emitter.velocity_min.y, emitter.velocity_max.y),
+					random::random_range(random_state, emitter.velocity_min.z, emitter.velocity_max.z),
+				};
+			}
 
 			const f32 color_alpha = random::random_01(random_state);
 

@@ -560,10 +560,26 @@ namespace sfg
 		if (_preview_skeleton != _library.skeleton || !preview_ready)
 			clear_preview_scene();
 
+		sync_display_entity(skeleton.preview_mesh, preview_ready);
+
+		if (_preview_skeleton != _library.skeleton)
+		{
+			const f32 spotlight_y = skeleton.local_bounds.bounds_max.y * 2.0f;
+
+			editor_world.set_preview_spotlight_height(spotlight_y);
+			editor_world.fit_camera_to_bounds(skeleton.local_bounds);
+			_preview_skeleton = _library.skeleton;
+		}
+	}
+
+	void editor_panel_animation_library_t::sync_display_entity(resource_handle_t mesh, bool preview_ready)
+	{
+		world_t& world = editor_world_controller_t::get().get_editor_world(_world)->get_world();
+
 		if (_display_entity == NULL_ENTITY_ID)
 		{
 			_display_entity = world.create_entity("animation_library_preview");
-			editor_world_util_t::set_skeleton_preview(world, _display_entity, _library.skeleton, skeleton.preview_mesh);
+			editor_world_util_t::set_skeleton_preview(world, _display_entity, _library.skeleton, mesh);
 		}
 
 		if (preview_ready)
@@ -575,15 +591,6 @@ namespace sfg
 		}
 
 		world_util_t::sync_resources(world);
-
-		if (_preview_skeleton != _library.skeleton)
-		{
-			const f32 spotlight_y = skeleton.local_bounds.bounds_max.y * 2.0f;
-
-			editor_world.set_preview_spotlight_height(spotlight_y);
-			editor_world.fit_camera_to_bounds(skeleton.local_bounds);
-			_preview_skeleton = _library.skeleton;
-		}
 	}
 
 	void editor_panel_animation_library_t::on_in_place_edited(void* user_data)
@@ -1065,10 +1072,35 @@ namespace sfg
 
 	void editor_panel_animation_library_t::on_assets_action(editor_asset_manager_t& manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data)
 	{
+		editor_panel_animation_library_t& panel = *static_cast<editor_panel_animation_library_t*>(user_data);
+
+		if (action == editor_asset_action_e::metadata_changed)
+		{
+			if (std::find(asset_ids.begin(), asset_ids.end(), panel._preview_skeleton) == asset_ids.end())
+				return;
+
+			skeleton_def_t skeleton = {};
+
+			if (!editor_asset_io_t::load_editor_metadata(panel._preview_skeleton, skeleton))
+				return;
+
+			world_t&				world		  = editor_world_controller_t::get().get_editor_world(panel._world)->get_world();
+			const auto*				renderer	  = world.get_component_table<component_skinned_mesh_renderer_t>().find_as_const<component_skinned_mesh_renderer_t>(panel._display_entity);
+			const resource_handle_t previous_mesh = renderer != nullptr ? renderer->mesh : NULL_RESOURCE_HANDLE;
+
+			if (previous_mesh == skeleton.preview_mesh)
+				return;
+
+			const bool preview_ready = world.get_component_table<component_animation_library_t>().has(panel._display_entity);
+
+			panel.clear_preview_scene();
+			panel.sync_display_entity(skeleton.preview_mesh, preview_ready);
+			world.tick_animation_logic(0.0f);
+			return;
+		}
+
 		if (action != editor_asset_action_e::deleted)
 			return;
-
-		editor_panel_animation_library_t& panel = *static_cast<editor_panel_animation_library_t*>(user_data);
 
 		if (std::find(asset_ids.begin(), asset_ids.end(), panel._library_guid) != asset_ids.end())
 		{

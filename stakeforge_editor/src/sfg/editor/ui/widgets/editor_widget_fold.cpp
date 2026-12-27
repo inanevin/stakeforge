@@ -31,15 +31,16 @@ namespace sfg
 {
 	void editor_widget_fold_t::init(ui::ui_context_t& ui, ui::widget_id_t parent, const editor_widget_fold_config_t& config)
 	{
-		_ui				 = &ui;
-		_folded			 = config.folded;
-		_card_style		 = config.card_style;
-		_card_selected	 = config.card_selected;
-		_card_nested	 = config.card_nested;
-		_badge_pill		 = config.badge_pill;
-		_on_pressed		 = config.on_pressed;
-		_on_fold_changed = config.on_fold_changed;
-		_user_data		 = config.user_data;
+		_ui				  = &ui;
+		_folded			  = config.folded;
+		_card_style		  = config.card_style;
+		_card_selected	  = config.card_selected;
+		_card_nested	  = config.card_nested;
+		_card_accent_rail = config.card_accent_rail;
+		_badge_pill		  = config.badge_pill;
+		_on_pressed		  = config.on_pressed;
+		_on_fold_changed  = config.on_fold_changed;
+		_user_data		  = config.user_data;
 
 		ui::layout_tree_t&	  tree	= ui.get_tree();
 		ui::paint_layer_t&	  paint = ui.get_paint();
@@ -60,8 +61,8 @@ namespace sfg
 
 		if (_card_style)
 		{
-			const f32 rail_w	  = _card_nested ? theme.subgroup_rail_width : theme.fold_accent_width;
-			root_in.child_margins = {theme.outline_thickness, theme.outline_thickness, theme.outline_thickness, rail_w};
+			const f32 left_margin = _card_accent_rail ? (_card_nested ? theme.subgroup_rail_width : theme.fold_accent_width) : theme.outline_thickness;
+			root_in.child_margins = {theme.outline_thickness, theme.outline_thickness, theme.outline_thickness, left_margin};
 			paint.set_custom(_root, draw_card_root, this);
 		}
 		else if (config.background_frame)
@@ -252,25 +253,26 @@ namespace sfg
 	{
 		_ui->deallocate_widget(_root);
 
-		_ui				 = nullptr;
-		_on_pressed		 = nullptr;
-		_on_fold_changed = nullptr;
-		_user_data		 = nullptr;
-		_root			 = NULL_WIDGET;
-		_header			 = NULL_WIDGET;
-		_icon			 = NULL_WIDGET;
-		_diamond		 = NULL_WIDGET;
-		_label			 = NULL_WIDGET;
-		_badge_frame	 = NULL_WIDGET;
-		_badge_label	 = NULL_WIDGET;
-		_body			 = NULL_WIDGET;
-		_settings_button = NULL_WIDGET;
-		_remove_button	 = NULL_WIDGET;
-		_folded			 = false;
-		_card_style		 = false;
-		_card_selected	 = false;
-		_card_nested	 = false;
-		_badge_pill		 = true;
+		_ui				  = nullptr;
+		_on_pressed		  = nullptr;
+		_on_fold_changed  = nullptr;
+		_user_data		  = nullptr;
+		_root			  = NULL_WIDGET;
+		_header			  = NULL_WIDGET;
+		_icon			  = NULL_WIDGET;
+		_diamond		  = NULL_WIDGET;
+		_label			  = NULL_WIDGET;
+		_badge_frame	  = NULL_WIDGET;
+		_badge_label	  = NULL_WIDGET;
+		_body			  = NULL_WIDGET;
+		_settings_button  = NULL_WIDGET;
+		_remove_button	  = NULL_WIDGET;
+		_folded			  = false;
+		_card_style		  = false;
+		_card_selected	  = false;
+		_card_nested	  = false;
+		_card_accent_rail = true;
+		_badge_pill		  = true;
 	}
 
 	void editor_widget_fold_t::set_fold(bool folded)
@@ -406,6 +408,9 @@ namespace sfg
 		};
 
 		canvas.add_rect(out.pos, out.pos + out.size, card_rect, state, draw_order);
+
+		if (!fold._card_accent_rail)
+			return;
 
 		const f32	   rail_w	  = (fold._card_nested ? theme.subgroup_rail_width : theme.fold_accent_width) * scale;
 		const vec4f_t& rail_color = fold._card_selected ? (fold._card_nested ? theme.color_accent1 : theme.color_accent0_light) : (fold._card_nested ? theme.color_panel_light1 : theme.color_subgroup_rail);

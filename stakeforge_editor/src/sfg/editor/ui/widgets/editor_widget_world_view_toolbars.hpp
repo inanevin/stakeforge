@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 namespace sfg
 {
+	class editor_world_t;
 	enum class editor_transform_control_type_e : u8;
 	enum class editor_world_view_e : u8;
 
@@ -111,6 +112,8 @@ namespace sfg
 		};
 
 		void save_editor_settings();
+		void refresh_particle_controls(const editor_world_t* editor_world);
+		void reset_selected_emitters(bool play);
 
 		static void		   on_transform_control_toggled(bool toggled, void* user_data);
 		static void		   on_shading_toggled(bool toggled, void* user_data);
@@ -156,55 +159,61 @@ namespace sfg
 		static void		   on_ragdoll_limits_toggled(bool toggled, void* user_data);
 
 	private:
-		editor_popup_world_view_settings_t	  _settings_popup			 = {};
-		editor_widget_reflection_t			  _framing_guides_reflection = {};
-		editor_popup_transform_tools_t		  _transform_tools_popup	 = {};
-		editor_transform_tools_state_t		  _transform_tools_state	 = {};
-		editor_dropdown_t					  _ambient_dropdown			 = {};
-		editor_dropdown_t					  _debug_view_dropdown		 = {};
-		editor_dropdown_t					  _framing_aspect_dropdown	 = {};
-		editor_icon_button_t				  _transform_buttons[3]		 = {};
-		editor_icon_button_t				  _shading_buttons[2]		 = {};
-		editor_icon_button_t				  _wireframe_button			 = {};
-		editor_icon_button_t				  _settings_button			 = {};
-		editor_icon_button_t				  _perf_metrics_button		 = {};
-		editor_icon_button_t				  _framing_guides_button	 = {};
-		editor_icon_button_t				  _sequencer_button			 = {};
-		editor_icon_button_t				  _locality_button			 = {};
-		editor_icon_button_t				  _pivot_button				 = {};
-		editor_icon_button_t				  _snapping_button			 = {};
-		editor_icon_button_t				  _transform_tools_button	 = {};
-		editor_icon_button_t				  _blockout_button			 = {};
-		editor_icon_button_t				  _grid_button				 = {};
-		editor_icon_button_t				  _bounding_boxes_button	 = {};
-		editor_icon_button_t				  _physics_debug_button		 = {};
-		editor_icon_button_t				  _game_view_button			 = {};
-		editor_icon_button_t				  _reset_camera_button		 = {};
-		editor_icon_button_t				  _ragdoll_simulate_button	 = {};
-		editor_icon_button_t				  _ragdoll_reset_button		 = {};
-		editor_icon_button_t				  _ragdoll_mesh_button		 = {};
-		editor_icon_button_t				  _ragdoll_skeleton_button	 = {};
-		editor_icon_button_t				  _ragdoll_capsules_button	 = {};
-		editor_icon_button_t				  _ragdoll_limits_button	 = {};
-		editor_world_view_ragdoll_callbacks_t _ragdoll_callbacks		 = {};
-		void (*_on_sequencer_toggled)(bool enabled, void* user_data)	 = nullptr;
-		void*							   _sequencer_user_data			 = nullptr;
-		transform_button_data_t			   _transform_button_data[3]	 = {};
-		shading_button_data_t			   _shading_button_data[2]		 = {};
-		ui::ui_context_t*				   _ui							 = nullptr;
-		editor_world_handle_t			   _edit_world					 = {};
-		ui::widget_id_t					   _root						 = NULL_WIDGET;
-		ui::widget_id_t					   _bar							 = NULL_WIDGET;
-		ui::widget_id_t					   _left_group					 = NULL_WIDGET;
-		ui::widget_id_t					   _right_group					 = NULL_WIDGET;
-		ui::widget_id_t					   _transform_divider			 = NULL_WIDGET;
-		ui::widget_id_t					   _controls_divider			 = NULL_WIDGET;
-		ui::widget_id_t					   _shading_divider				 = NULL_WIDGET;
-		ui::widget_id_t					   _ragdoll_sim_divider			 = NULL_WIDGET;
-		ui::widget_id_t					   _ragdoll_debug_divider		 = NULL_WIDGET;
-		ui::widget_id_t					   _framing_guides_popup_root	 = NULL_WIDGET;
-		ui::widget_id_t					   _bottom_divider				 = NULL_WIDGET;
-		editor_world_edit_type_e		   _edit_type					 = editor_world_edit_type_e::full_control;
-		editor_world_preview_environment_e _last_preview_environment	 = editor_world_preview_environment_e::dark;
+		editor_popup_world_view_settings_t	  _settings_popup			   = {};
+		editor_widget_reflection_t			  _framing_guides_reflection   = {};
+		editor_popup_transform_tools_t		  _transform_tools_popup	   = {};
+		editor_transform_tools_state_t		  _transform_tools_state	   = {};
+		editor_dropdown_t					  _ambient_dropdown			   = {};
+		editor_dropdown_t					  _debug_view_dropdown		   = {};
+		editor_dropdown_t					  _framing_aspect_dropdown	   = {};
+		editor_icon_button_t				  _transform_buttons[3]		   = {};
+		editor_icon_button_t				  _shading_buttons[2]		   = {};
+		editor_icon_button_t				  _wireframe_button			   = {};
+		editor_icon_button_t				  _settings_button			   = {};
+		editor_icon_button_t				  _perf_metrics_button		   = {};
+		editor_icon_button_t				  _framing_guides_button	   = {};
+		editor_icon_button_t				  _sequencer_button			   = {};
+		editor_icon_button_t				  _locality_button			   = {};
+		editor_icon_button_t				  _pivot_button				   = {};
+		editor_icon_button_t				  _snapping_button			   = {};
+		editor_icon_button_t				  _transform_tools_button	   = {};
+		editor_icon_button_t				  _blockout_button			   = {};
+		editor_icon_button_t				  _grid_button				   = {};
+		editor_icon_button_t				  _bounding_boxes_button	   = {};
+		editor_icon_button_t				  _physics_debug_button		   = {};
+		editor_icon_button_t				  _game_view_button			   = {};
+		editor_icon_button_t				  _reset_camera_button		   = {};
+		editor_icon_button_t				  _particle_play_button		   = {};
+		editor_icon_button_t				  _particle_reset_button	   = {};
+		editor_icon_button_t				  _ragdoll_simulate_button	   = {};
+		editor_icon_button_t				  _ragdoll_reset_button		   = {};
+		editor_icon_button_t				  _ragdoll_mesh_button		   = {};
+		editor_icon_button_t				  _ragdoll_skeleton_button	   = {};
+		editor_icon_button_t				  _ragdoll_capsules_button	   = {};
+		editor_icon_button_t				  _ragdoll_limits_button	   = {};
+		editor_world_view_ragdoll_callbacks_t _ragdoll_callbacks		   = {};
+		void (*_on_sequencer_toggled)(bool enabled, void* user_data)	   = nullptr;
+		void*							   _sequencer_user_data			   = nullptr;
+		transform_button_data_t			   _transform_button_data[3]	   = {};
+		shading_button_data_t			   _shading_button_data[2]		   = {};
+		ui::ui_context_t*				   _ui							   = nullptr;
+		editor_world_handle_t			   _edit_world					   = {};
+		u32								   _particle_selection_generation  = 0;
+		u32								   _particle_command_generation	   = 0;
+		u32								   _particle_visibility_generation = 0;
+		ui::widget_id_t					   _root						   = NULL_WIDGET;
+		ui::widget_id_t					   _bar							   = NULL_WIDGET;
+		ui::widget_id_t					   _left_group					   = NULL_WIDGET;
+		ui::widget_id_t					   _right_group					   = NULL_WIDGET;
+		ui::widget_id_t					   _transform_divider			   = NULL_WIDGET;
+		ui::widget_id_t					   _controls_divider			   = NULL_WIDGET;
+		ui::widget_id_t					   _shading_divider				   = NULL_WIDGET;
+		ui::widget_id_t					   _particle_divider			   = NULL_WIDGET;
+		ui::widget_id_t					   _ragdoll_sim_divider			   = NULL_WIDGET;
+		ui::widget_id_t					   _ragdoll_debug_divider		   = NULL_WIDGET;
+		ui::widget_id_t					   _framing_guides_popup_root	   = NULL_WIDGET;
+		ui::widget_id_t					   _bottom_divider				   = NULL_WIDGET;
+		editor_world_edit_type_e		   _edit_type					   = editor_world_edit_type_e::full_control;
+		editor_world_preview_environment_e _last_preview_environment	   = editor_world_preview_environment_e::dark;
 	};
 }

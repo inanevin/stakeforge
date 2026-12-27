@@ -55,7 +55,9 @@ Headers: `<sfg/core/runtime/world/world_particle_simulation.hpp>`, `<sfg/core/ru
 
 - Attach **`component_particle_emitter_t`** (`shape`: `point/box/sphere/cone`; `simulation_space`: `local/world`; `alignment`: `camera/velocity/vertical/horizontal`; `loop_mode`: `once/loop/loop_count`; lifetime curve assets; `max_particles`, `burst_count`, `play_on_create`, `prewarm`).
 - Fixed-step CPU simulation (`1/60s`, max 4 steps/tick), ticked in `world.tick_post(scaled_dt)`.
-- **Runtime APIs** on `world.get_particle_simulation()`: `play(entity)`, `stop(entity, clear_particles)`, `restart(entity)`, `find_bounds(entity)`.
+- Set `velocity_mode` to `xyz` (0) for independent axis ranges or `directional` (1) for a uniform solid-angle cone around local `velocity_direction`. Use `velocity_cone_angle_degrees` for the half angle and `speed_min` and `speed_max` for meters per second. The spawn shape controls positions independently.
+- Use `seed_mode` of `fixed` (0) to share an authored `random_seed` across instances. Use `random_per_instance` (1) for a seed derived from the entity GUID and a random world seed. Restart and seek preserve that sequence.
+- On `world.get_particle_simulation()`, use `play(entity)`, `stop(entity, clear_particles)`, `restart(entity)`, `set_paused(entity, paused)`, `seek(entity, time_seconds)` and `find_bounds(entity)`. Seek replays from a restart at the current transform, rounds to the nearest fixed step and pauses. Resume with `set_paused(entity, false)` to preserve the state of a burst that has finished emitting.
 - **Gotchas**:
   - **`play()` and `stop()` assert** that `component_system_particle_emitter_t` already exists — calling them on a freshly spawned or disabled entity before `sync_emitters()` runs will crash! Use **`restart(entity)`** if the emitter may not have ticked yet (it auto-allocates if missing).
   - Changing `max_particles` reallocates the particle buffer and resets all live particles.

@@ -49,7 +49,7 @@ namespace sfg
 			{.text = "Create", .children = editor_entity_create_menu_t::get_rows(false).data, .child_count = static_cast<u16>(editor_entity_create_menu_t::get_rows(false).size)},
 			{.text = "Rename", .shortcut = "F2", .command = entity_action_menu_rename},
 			{.text = "Duplicate Entity", .shortcut = "CTRL+D", .command = entity_action_menu_duplicate},
-			{.text = "Delete Entity", .shortcut = "DEL", .command = entity_action_menu_delete},
+			{.text = "Delete Entity", .shortcut = "X / DEL", .command = entity_action_menu_delete},
 		};
 
 		editor_action_menu_row_desc_t FOLDER_ROW_ACTION_MENU_ROWS[] = {
@@ -57,7 +57,7 @@ namespace sfg
 			{.text = "Rename", .shortcut = "F2", .command = entity_action_menu_rename_folder},
 			{.text = "Change Color", .command = entity_action_menu_change_folder_color},
 			{.text = "Unassign Entities", .command = entity_action_menu_unassign_folder},
-			{.text = "Delete", .shortcut = "DEL", .command = entity_action_menu_delete_folder},
+			{.text = "Delete", .shortcut = "X / DEL", .command = entity_action_menu_delete_folder},
 		};
 	}
 

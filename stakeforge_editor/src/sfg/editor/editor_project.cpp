@@ -139,6 +139,151 @@ namespace sfg
 			return true;
 		}
 
+		void sync_codex_config(const string_t& project_dir, const string_t& abs_project_dir, const string_t& abs_mcp_exe)
+		{
+			const string_t codex_dir = project_dir + ".codex/";
+
+			if (!file_system_t::ensure_directory(codex_dir.c_str()))
+			{
+				SFG_WARN("could not create Codex config directory at {0}", codex_dir);
+				return;
+			}
+
+			string_t toml_exe = abs_mcp_exe;
+			string_util::replace_all(toml_exe, "\\", "\\\\");
+			string_util::replace_all(toml_exe, "\"", "\\\"");
+
+			string_t toml_project = abs_project_dir;
+			string_util::replace_all(toml_project, "\\", "\\\\");
+			string_util::replace_all(toml_project, "\"", "\\\"");
+
+			const string_t command_line		 = "command = \"" + toml_exe + "\"";
+			const string_t args_line		 = "args = [\"--project\", \"" + toml_project + "\"]";
+			const string_t codex_config_path = codex_dir + "config.toml";
+			string_t	   existing_text	 = {};
+
+			if (file_system_t::exists(codex_config_path.c_str()))
+				existing_text = file_system_t::read_file_as_string(codex_config_path.c_str());
+
+			vector_t<string_t> lines = {};
+			size_t			   pos	 = 0;
+
+			while (pos < existing_text.size())
+			{
+				const size_t nl = existing_text.find('\n', pos);
+				string_t	 ln = nl == string_t::npos ? existing_text.substr(pos) : existing_text.substr(pos, nl - pos);
+
+				if (!ln.empty() && ln.back() == '\r')
+					ln.pop_back();
+
+				lines.push_back(std::move(ln));
+
+				if (nl == string_t::npos)
+					break;
+
+				pos = nl + 1;
+			}
+
+			size_t section_start = string_t::npos;
+			size_t section_end	 = lines.size();
+
+			for (size_t i = 0; i < lines.size(); ++i)
+			{
+				const string_t& ln	  = lines[i];
+				size_t			first = 0;
+
+				while (first < ln.size() && (ln[first] == ' ' || ln[first] == '\t'))
+					++first;
+
+				if (first >= ln.size() || ln[first] != '[')
+					continue;
+
+				if (section_start != string_t::npos)
+				{
+					section_end = i;
+					break;
+				}
+
+				const size_t hash_pos = ln.find('#', first);
+				size_t		 last	  = hash_pos == string_t::npos ? ln.size() : hash_pos;
+
+				while (last > first && (ln[last - 1] == ' ' || ln[last - 1] == '\t'))
+					--last;
+
+				if (ln.compare(first, last - first, "[mcp_servers.stakeforge]") == 0)
+					section_start = i;
+			}
+
+			if (section_start != string_t::npos)
+			{
+				bool replaced_command = false;
+				bool replaced_args	  = false;
+
+				for (size_t i = section_start + 1; i < section_end; ++i)
+				{
+					const string_t& ln	  = lines[i];
+					size_t			first = 0;
+
+					while (first < ln.size() && (ln[first] == ' ' || ln[first] == '\t'))
+						++first;
+
+					if (first >= ln.size() || ln[first] == '#')
+						continue;
+
+					const size_t eq = ln.find('=', first);
+
+					if (eq == string_t::npos)
+						continue;
+
+					size_t key_end = eq;
+
+					while (key_end > first && (ln[key_end - 1] == ' ' || ln[key_end - 1] == '\t'))
+						--key_end;
+
+					if (!replaced_command && ln.compare(first, key_end - first, "command") == 0)
+					{
+						lines[i]		 = command_line;
+						replaced_command = true;
+					}
+					else if (!replaced_args && ln.compare(first, key_end - first, "args") == 0)
+					{
+						lines[i]	  = args_line;
+						replaced_args = true;
+					}
+				}
+
+				if (!replaced_args)
+					lines.insert(lines.begin() + static_cast<ptrdiff_t>(section_start + 1), args_line);
+
+				if (!replaced_command)
+					lines.insert(lines.begin() + static_cast<ptrdiff_t>(section_start + 1), command_line);
+			}
+			else
+			{
+				if (!lines.empty() && !lines.back().empty())
+					lines.push_back("");
+
+				lines.push_back("[mcp_servers.stakeforge]");
+				lines.push_back(command_line);
+				lines.push_back(args_line);
+			}
+
+			string_t desired_text = {};
+			desired_text.reserve(existing_text.size() + 256);
+
+			for (const string_t& ln : lines)
+			{
+				desired_text += ln;
+				desired_text += '\n';
+			}
+
+			if (desired_text == existing_text)
+				return;
+
+			if (!serializer_t::write_to_file(codex_config_path.c_str(), desired_text))
+				SFG_WARN("could not write Codex MCP config at {0}", codex_config_path);
+		}
+
 		void sync_mcp_config(const string_t& project_dir, const string_t& abs_mcp_exe)
 		{
 			if (abs_mcp_exe.empty() || !file_system_t::exists(abs_mcp_exe.c_str()))
@@ -173,11 +318,13 @@ namespace sfg
 
 			const string_t desired_text = root.dump(4) + "\n";
 
-			if (desired_text == existing_text)
-				return;
+			if (desired_text != existing_text)
+			{
+				if (!serializer_t::write_to_file(mcp_config_path.c_str(), desired_text))
+					SFG_WARN("could not write MCP config at {0}", mcp_config_path);
+			}
 
-			if (!serializer_t::write_to_file(mcp_config_path.c_str(), desired_text))
-				SFG_WARN("could not write MCP config at {0}", mcp_config_path);
+			sync_codex_config(project_dir, abs_project_dir, abs_mcp_exe);
 		}
 
 		void sync_agent_workspace(const string_t& project_dir, const string_t& intermediate_path, const string_t& assets_path, const string_t& sdk_path, const string_t& cmake_path, const string_t& build_path)

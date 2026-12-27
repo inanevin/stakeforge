@@ -81,8 +81,6 @@ namespace sfg
 #define ANIMATION_VIEWER_TIMELINE_FRAME_RATE		 30.0f
 #define ANIMATION_VIEWER_TIMELINE_PIXELS_PER_FRAME	 12.0f
 #define ANIMATION_VIEWER_TIMELINE_PADDING			 16.0f
-#define ANIMATION_VIEWER_TIMELINE_HEADER_HEIGHT		 44.0f
-#define ANIMATION_VIEWER_TIMELINE_RULER_HEIGHT		 26.0f
 #define ANIMATION_VIEWER_TIMELINE_LABEL_INTERVAL	 5
 #define ANIMATION_VIEWER_TIMELINE_MINOR_TICK_HEIGHT	 4.0f
 #define ANIMATION_VIEWER_TIMELINE_MAJOR_TICK_HEIGHT	 8.0f
@@ -214,6 +212,8 @@ namespace sfg
 		bottom_left_in.child_spacing	= 0.0f;
 		bottom_left_in.child_clip_mode	= ui::clip_mode_e::cpu_rect;
 
+		const f32 header_height = theme.item_area_height + theme.item_height;
+
 		const ui::widget_id_t left_toolbar_wrapper = ui.allocate_widget();
 		ui.set_widget_debug_name(left_toolbar_wrapper, "animation_viewer_left_toolbar_wrapper");
 		tree.attach(_left_pane_bottom_left, left_toolbar_wrapper);
@@ -221,7 +221,9 @@ namespace sfg
 		ui::layout_in_t& left_toolbar_wrapper_in = tree.in(left_toolbar_wrapper);
 		left_toolbar_wrapper_in.size_mode_x		 = ui::axis_mode_e::parent_relative;
 		left_toolbar_wrapper_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		left_toolbar_wrapper_in.size_value		 = {1.0f, ANIMATION_VIEWER_TIMELINE_HEADER_HEIGHT};
+		left_toolbar_wrapper_in.size_value		 = {1.0f, header_height};
+		left_toolbar_wrapper_in.flow			 = ui::flow_e::column;
+		left_toolbar_wrapper_in.child_spacing	 = 0.0f;
 		left_toolbar_wrapper_in.child_margins	 = {0.0f, 0.0f, 0.0f, 0.0f};
 
 		_left_pane_bottom_left_toolbar = ui.allocate_widget();
@@ -230,8 +232,8 @@ namespace sfg
 
 		ui::layout_in_t& bottom_left_toolbar_in = tree.in(_left_pane_bottom_left_toolbar);
 		bottom_left_toolbar_in.size_mode_x		= ui::axis_mode_e::parent_relative;
-		bottom_left_toolbar_in.size_mode_y		= ui::axis_mode_e::parent_relative;
-		bottom_left_toolbar_in.size_value		= {1.0f, 1.0f};
+		bottom_left_toolbar_in.size_mode_y		= ui::axis_mode_e::fixed;
+		bottom_left_toolbar_in.size_value		= {1.0f, theme.item_area_height - theme.outline_thickness};
 		bottom_left_toolbar_in.flow				= ui::flow_e::row;
 		bottom_left_toolbar_in.child_spacing	= theme.item_spacing;
 		bottom_left_toolbar_in.child_margins	= {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
@@ -245,8 +247,8 @@ namespace sfg
 							  .tooltip		  = "Play",
 							  .on_clicked	  = on_play_pressed,
 							  .user_data	  = this,
-							  .size			  = theme.action_button_height,
-							  .icon_size	  = theme.icon_default_px_size,
+							  .size			  = theme.item_height,
+							  .icon_size	  = theme.text_small_px_size,
 							  .style		  = editor_icon_button_style_e::toolbar_accent,
 							  .toggle_enabled = true,
 						  });
@@ -258,46 +260,57 @@ namespace sfg
 							   .tooltip	   = "Reset",
 							   .on_clicked = on_reset_pressed,
 							   .user_data  = this,
-							   .size	   = theme.action_button_height,
-							   .icon_size  = theme.icon_default_px_size,
+							   .size	   = theme.item_height,
+							   .icon_size  = theme.text_small_px_size,
 							   .style	   = editor_icon_button_style_e::toolbar,
 						   });
 
-		_timecode_frame = ui.allocate_widget();
-		ui.set_widget_debug_name(_timecode_frame, "animation_timecode_pill");
-		tree.attach(_left_pane_bottom_left_toolbar, _timecode_frame);
-		tree.draw_order(_timecode_frame) = tree.draw_order(_left_pane_bottom_left_toolbar) + 1;
-
-		ui::layout_in_t& timecode_in = tree.in(_timecode_frame);
-		timecode_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
-		timecode_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
-		timecode_in.pos_value		 = {1.0f, 0.5f};
-		timecode_in.anchor_x		 = ui::anchor_e::end;
-		timecode_in.anchor_y		 = ui::anchor_e::center;
-		timecode_in.size_mode_x		 = ui::axis_mode_e::sum_children;
-		timecode_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		timecode_in.size_value		 = {1.0f, theme.action_button_height};
-		timecode_in.flow			 = ui::flow_e::row;
-		timecode_in.child_margins	 = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
-		paint.set_rect(_timecode_frame,
-					   {
-						   .fill_color_a	  = theme.color_frame,
-						   .fill_color_b	  = theme.color_frame,
-						   .outline_color	  = theme.color_outline_light,
-						   .rounding		  = theme.item_rounding,
-						   .outline_thickness = theme.outline_thickness,
-						   .rounding_segs	  = 4,
-					   });
-
 		_duration_label = ui.allocate_widget();
 		ui.set_widget_debug_name(_duration_label, "animation_timecode_label");
-		tree.attach(_timecode_frame, _duration_label);
-		tree.draw_order(_duration_label) = tree.draw_order(_timecode_frame) + 1;
+		tree.attach(_left_pane_bottom_left_toolbar, _duration_label);
+		tree.draw_order(_duration_label) = tree.draw_order(_left_pane_bottom_left_toolbar) + 1;
 
 		ui::layout_in_t& duration_in = tree.in(_duration_label);
+		duration_in.pos_mode_x		 = ui::pos_mode_e::relative_in_parent;
 		duration_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
-		duration_in.pos_value.y		 = 0.5f;
+		duration_in.pos_value		 = {1.0f, 0.5f};
+		duration_in.anchor_x		 = ui::anchor_e::end;
 		duration_in.anchor_y		 = ui::anchor_e::center;
+
+		const ui::widget_id_t events_lane_sep = editor_dividers_t::add_divider_hor(ui, left_toolbar_wrapper, theme.outline_thickness, theme.color_outline_light, theme.color_outline_light, ui::vg_gradient_e::none);
+		ui.set_widget_debug_name(events_lane_sep, "animation_events_lane_sep");
+
+		const ui::widget_id_t events_lane_header = ui.allocate_widget();
+		ui.set_widget_debug_name(events_lane_header, "animation_events_lane_header");
+		tree.attach(left_toolbar_wrapper, events_lane_header);
+
+		ui::layout_in_t& events_lane_in = tree.in(events_lane_header);
+		events_lane_in.size_mode_x		= ui::axis_mode_e::parent_relative;
+		events_lane_in.size_mode_y		= ui::axis_mode_e::fixed;
+		events_lane_in.size_value		= {1.0f, theme.item_height};
+		events_lane_in.child_margins	= {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
+		paint.set_rect(events_lane_header, {.fill_color_a = theme.color_frame, .fill_color_b = theme.color_frame});
+
+		const ui::widget_id_t events_lane_label = ui.allocate_widget();
+		ui.set_widget_debug_name(events_lane_label, "animation_events_lane_label");
+		tree.attach(events_lane_header, events_lane_label);
+		tree.draw_order(events_lane_label) = tree.draw_order(events_lane_header) + 1;
+
+		ui::layout_in_t& events_lane_label_in = tree.in(events_lane_label);
+		events_lane_label_in.pos_mode_y		  = ui::pos_mode_e::relative_in_parent;
+		events_lane_label_in.pos_value.y	  = 0.5f;
+		events_lane_label_in.anchor_y		  = ui::anchor_e::center;
+		ui.set_widget_text(events_lane_label, "Events");
+
+		paint.set_text(events_lane_label,
+					   ui.widget_text(events_lane_label),
+					   ui.widget_text_len(events_lane_label),
+					   {
+						   .font		= theme.font_default,
+						   .color		= theme.color_text2,
+						   .point_size	= theme.text_small_px_size,
+						   .raster_mode = editor_text_rasterization_t::get_rasterization_type(),
+					   });
 
 		_left_pane_bottom_left_divider = editor_dividers_t::add_divider_hor(ui, _left_pane_bottom_left, theme.border_thickness, theme.color_divider_dark, theme.color_divider_dark, ui::vg_gradient_e::none);
 		ui.set_widget_debug_name(_left_pane_bottom_left_divider, "left_pane_bottom_left_divider");
@@ -348,7 +361,7 @@ namespace sfg
 		ui::layout_in_t& toolbar_wrapper_in = tree.in(toolbar_wrapper);
 		toolbar_wrapper_in.size_mode_x		= ui::axis_mode_e::parent_relative;
 		toolbar_wrapper_in.size_mode_y		= ui::axis_mode_e::fixed;
-		toolbar_wrapper_in.size_value		= {1.0f, ANIMATION_VIEWER_TIMELINE_HEADER_HEIGHT};
+		toolbar_wrapper_in.size_value		= {1.0f, header_height};
 		toolbar_wrapper_in.child_margins	= {0.0f, 0.0f, 0.0f, 0.0f};
 
 		_left_pane_bottom_right_toolbar = ui.allocate_widget();
@@ -619,7 +632,7 @@ namespace sfg
 		_ui->deallocate_widget(_left_pane);
 		_ui->deallocate_widget(_right_pane);
 		_right_content	= NULL_WIDGET;
-		_timecode_frame = NULL_WIDGET;
+		_duration_label = NULL_WIDGET;
 		_joints_focused = false;
 
 		if (!_world.is_null())
@@ -1277,7 +1290,7 @@ namespace sfg
 
 		canvas.push_clip(out.clip, ui::clip_mode_e::scissor_rect);
 
-		const f32 ruler_bottom = out.pos.y + ANIMATION_VIEWER_TIMELINE_RULER_HEIGHT * scale;
+		const f32 ruler_bottom = out.pos.y + theme.item_area_height * scale;
 
 		// two-tier header backgrounds: top ruler strip + lower dedicated event lane
 		canvas.add_rect(out.pos, {out.pos.x + out.size.x, ruler_bottom}, {.fill_color_a = theme.color_frame_light, .fill_color_b = theme.color_frame_light}, state, draw_order);
@@ -1595,11 +1608,42 @@ namespace sfg
 
 	void editor_panel_animation_t::on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_ids, void* user_data)
 	{
+		editor_panel_animation_t& panel = *static_cast<editor_panel_animation_t*>(user_data);
+
+		if (action == editor_asset_action_e::metadata_changed)
+		{
+			if (std::find(asset_ids.begin(), asset_ids.end(), panel._data.target_skeleton) == asset_ids.end())
+				return;
+
+			const resource_handle_t previous_mesh = panel._preview_skeleton.preview_mesh;
+
+			if (!editor_asset_io_t::load_editor_metadata(panel._data.target_skeleton, panel._preview_skeleton))
+				return;
+
+			if (previous_mesh == panel._preview_skeleton.preview_mesh)
+				return;
+
+			world_t& world = editor_world_controller_t::get().get_editor_world(panel._world)->get_world();
+
+			if (panel._is_playing)
+			{
+				if (const auto* player = world.get_component_table<component_system_animation_player_t>().find_as_const<component_system_animation_player_t>(panel._display_entity))
+					panel._cursor_time = player->sample_time;
+			}
+
+			panel.create_display_entity();
+
+			auto& player	= world.get_component_table<component_animation_player_t>().get_as<component_animation_player_t>(panel._display_entity);
+			player.is_scrub = true;
+			world.tick_animation_logic(0.0f);
+			player.is_scrub = !panel._is_playing;
+			return;
+		}
+
 		if (action != editor_asset_action_e::deleted)
 			return;
 
-		editor_panel_animation_t& panel				= *static_cast<editor_panel_animation_t*>(user_data);
-		bool					  animation_deleted = false;
+		bool animation_deleted = false;
 
 		for (size_t i = 0; i < asset_ids.size; ++i)
 		{
@@ -1719,7 +1763,7 @@ namespace sfg
 		const f32		 available_width = tree.out(panel._left_pane_bottom_right).size.x / scale;
 		const f32		 frame_width	 = tree.out(panel._scrub_seconds_frame).size.x / scale;
 
-		frame_in.pos_value = {math::clamp(cursor_x + ANIMATION_VIEWER_TIMELINE_CURSOR_HEAD_WIDTH, 0.0f, math::max(0.0f, available_width - frame_width)), ANIMATION_VIEWER_TIMELINE_HEADER_HEIGHT + theme.item_spacing};
+		frame_in.pos_value = {math::clamp(cursor_x + ANIMATION_VIEWER_TIMELINE_CURSOR_HEAD_WIDTH, 0.0f, math::max(0.0f, available_width - frame_width)), theme.item_area_height + theme.item_height + theme.item_spacing};
 
 		if (!panel._is_playing || panel._display_entity == NULL_ENTITY_ID)
 			return;
@@ -1881,7 +1925,8 @@ namespace sfg
 								.card_style			 = true,
 								.card_selected		 = index == _selected_event,
 								.card_accent_diamond = true,
-								.badge_pill			 = true,
+								.card_accent_rail	 = false,
+								.badge_pill			 = false,
 							});
 
 			_ui->get_input().set_listener(item->fold.get_remove_button(), {.on_click = on_event_remove_pressed, .user_data = item});
@@ -2022,7 +2067,7 @@ namespace sfg
 
 		const f32 scale			   = ui::get_valid_scale(_ui->get_ui_scale());
 		const f32 scroll		   = tree.in_const(_left_pane_bottom_right_body).scroll_offset.x;
-		const f32 ruler_bottom	   = out.pos.y + ANIMATION_VIEWER_TIMELINE_RULER_HEIGHT * scale;
+		const f32 ruler_bottom	   = out.pos.y + editor_theme_t::get().item_area_height * scale;
 		const f32 center_y		   = ruler_bottom + (out.pos.y + out.size.y - ruler_bottom) * 0.5f;
 		u32		  nearest		   = UINT32_MAX;
 		f32		  nearest_distance = (ANIMATION_VIEWER_EVENT_SIZE + 3.0f) * scale;
@@ -2159,7 +2204,7 @@ namespace sfg
 			},
 			{
 				.text	  = "Delete",
-				.shortcut = "DEL",
+				.shortcut = "X / DEL",
 				.command  = ANIMATION_VIEWER_DELETE_EVENT,
 			},
 		};
@@ -2180,7 +2225,7 @@ namespace sfg
 			},
 			{
 				.text	  = "Delete",
-				.shortcut = "DEL",
+				.shortcut = "X / DEL",
 				.command  = ANIMATION_VIEWER_DELETE_EVENT,
 			},
 		};
@@ -2227,7 +2272,7 @@ namespace sfg
 
 		const bool ctrl = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 
-		if (ev.key == static_cast<u16>(input_code_e::key_delete))
+		if (ev.key == static_cast<u16>(input_code_e::key_delete) || (!ctrl && ev.key == static_cast<u16>(input_code_e::key_x)))
 			panel.delete_event();
 		else if (ev.key == static_cast<u16>(input_code_e::key_d) && ctrl)
 			panel.duplicate_event();

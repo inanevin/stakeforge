@@ -413,9 +413,10 @@ namespace sfg
 
 						if (!asset.runtime.is_engine_asset)
 						{
-							bool needs_cook = false;
+							bool needs_cook		  = false;
+							bool metadata_changed = false;
 
-							if (!editor_asset_io_t::save(asset, {.guid = asset.guid, .source = &material}, needs_cook))
+							if (!editor_asset_io_t::save(asset, {.guid = asset.guid, .source = &material}, needs_cook, metadata_changed))
 								asset.runtime.issue_flags |= editor_asset_issue_invalid_data;
 						}
 

@@ -25,7 +25,8 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/ui/widgets/editor_widget_curve_edit.hpp"
 #include "editor/ui/widgets/editor_widget_fold.hpp"
-#include "editor/ui/widgets/editor_widget_reflection.hpp"
+#include "editor/ui/widgets/editor_widget_input_field.hpp"
+#include "editor/ui/widgets/editor_widgets_dropdown.hpp"
 #include <sfg/core/data/vector.hpp>
 #include <sfg/core/runtime/resources/curve_def.hpp>
 
@@ -39,9 +40,22 @@ namespace sfg
 		editor_widget_curve_editor_t(const editor_widget_curve_editor_t&)			 = delete;
 		editor_widget_curve_editor_t& operator=(const editor_widget_curve_editor_t&) = delete;
 
+		// -----------------------------------------------------------------------------
+		// lifetime
+		// -----------------------------------------------------------------------------
+
 		void init(ui::ui_context_t& ui, ui::widget_id_t parent);
 		void uninit();
+
+		// -----------------------------------------------------------------------------
+		// impl
+		// -----------------------------------------------------------------------------
+
 		void set_curves(span_t<const sid_t> curves);
+
+		// -----------------------------------------------------------------------------
+		// accessors
+		// -----------------------------------------------------------------------------
 
 		inline ui::widget_id_t get_root() const
 		{
@@ -49,29 +63,45 @@ namespace sfg
 		}
 
 	private:
-		void refresh_display();
-		void clear_display();
+		void init_properties(ui::ui_context_t& ui);
+		void refresh_properties();
+		void refresh_mode_buttons();
+		void refresh_fold_badge();
+		void apply_interpolation(curve_interpolation_e interpolation);
 		void begin_curve_edit();
 		void submit_curve_edit();
 		void clear_curve_edit();
 
+		static u16	get_selected_type(void* user_data);
+		static void on_type_selected(u16 value, void* user_data);
+		static void on_mode_linear_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
+		static void on_mode_step_clicked(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e button, void* user_data);
+		static void on_granularity_edit_begin(void* user_data);
+		static void on_granularity_edited(void* user_data);
+		static void on_granularity_submitted(void* user_data);
 		static void on_curve_edit_begin(void* user_data);
 		static void on_curve_edited(void* user_data);
 		static void on_curve_edit_submitted(void* user_data);
 
 	private:
-		ui::ui_context_t*								_ui						= nullptr;
-		ui::widget_id_t									_root					= NULL_WIDGET;
-		editor_widget_fold_t							_fold					= {};
-		editor_widget_reflection_t						_reflection				= {};
-		editor_widget_curve_edit_t						_curve_edit				= {};
-		vector_t<editor_widget_reflection_fold_state_t> _field_states			= {};
-		vector_t<curve_def_t>							_curves					= {};
-		vector_t<sid_t>									_curve_ids				= {};
-		vector_t<curve_def_t>							_edit_previous_curves	= {};
-		vector_t<sid_t>									_edit_curve_ids			= {};
-		bool											_reflection_initialized = false;
-		bool											_curve_edit_initialized = false;
-		bool											_edit_active			= false;
+		editor_widget_fold_t	   _fold				   = {};
+		editor_dropdown_t		   _type_dropdown		   = {};
+		editor_input_field_t	   _granularity_input	   = {};
+		editor_widget_curve_edit_t _curve_edit			   = {};
+		vector_t<curve_def_t>	   _curves				   = {};
+		vector_t<sid_t>			   _curve_ids			   = {};
+		vector_t<curve_def_t>	   _edit_previous_curves   = {};
+		vector_t<sid_t>			   _edit_curve_ids		   = {};
+		ui::ui_context_t*		   _ui					   = nullptr;
+		u32						   _granularity_proxy	   = 256;
+		ui::widget_id_t			   _root				   = NULL_WIDGET;
+		ui::widget_id_t			   _props_container		   = NULL_WIDGET;
+		ui::widget_id_t			   _mode_linear_btn		   = NULL_WIDGET;
+		ui::widget_id_t			   _mode_linear_label	   = NULL_WIDGET;
+		ui::widget_id_t			   _mode_step_btn		   = NULL_WIDGET;
+		ui::widget_id_t			   _mode_step_label		   = NULL_WIDGET;
+		bool					   _curve_edit_initialized = false;
+		bool					   _edit_active			   = false;
+		bool					   _syncing_properties	   = false;
 	};
 }

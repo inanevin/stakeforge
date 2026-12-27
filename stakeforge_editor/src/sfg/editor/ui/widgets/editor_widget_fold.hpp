@@ -54,6 +54,7 @@ namespace sfg
 		bool  card_selected									  = false;
 		bool  card_nested									  = false;
 		bool  card_accent_diamond							  = false;
+		bool  card_accent_rail								  = true;
 		bool  badge_pill									  = true;
 	};
 
@@ -131,6 +132,7 @@ namespace sfg
 		bool			_card_style							   = false;
 		bool			_card_selected						   = false;
 		bool			_card_nested						   = false;
+		bool			_card_accent_rail					   = true;
 		bool			_badge_pill							   = true;
 	};
 }

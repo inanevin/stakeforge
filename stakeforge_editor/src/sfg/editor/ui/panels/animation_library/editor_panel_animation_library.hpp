@@ -101,6 +101,7 @@ namespace sfg
 
 		void create_preview_world();
 		void refresh_scene();
+		void sync_display_entity(resource_handle_t mesh, bool preview_ready);
 		void clear_preview_scene();
 		void refresh_skeleton_reference();
 		void refresh_skeleton_overlay();

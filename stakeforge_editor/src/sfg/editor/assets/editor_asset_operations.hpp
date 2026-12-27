@@ -44,6 +44,7 @@ namespace sfg
 		moved,
 		duplicated,
 		cooked,
+		metadata_changed,
 	};
 
 	struct SFG_EDITOR_API editor_asset_create_desc_t

@@ -171,6 +171,24 @@ namespace sfg
 
 	SFG_DEFINE_TYPE_ID(particle_spawn_shape_e);
 
+	/// <summary>Samples launch velocity independently of the volume used for spawn positions.</summary>
+	enum class particle_velocity_mode_e : u8
+	{
+		xyz,
+		directional,
+	};
+
+	SFG_DEFINE_TYPE_ID(particle_velocity_mode_e);
+
+	/// <summary>Chooses the authored seed or a new seed for each emitter instance. Replaying an instance preserves its seed.</summary>
+	enum class particle_seed_mode_e : u8
+	{
+		fixed,
+		random_per_instance,
+	};
+
+	SFG_DEFINE_TYPE_ID(particle_seed_mode_e);
+
 	/// <summary>Coordinate space in which spawned particles simulate after emission.</summary>
 	enum class particle_simulation_space_e : u8
 	{
@@ -206,50 +224,59 @@ namespace sfg
 	{
 		static inline constexpr const char* DEBUG_NAME = "component_particle_emitter";
 
-		resource_handle_t			texture					   = DEFAULT_SPRITE_CIRCLE_ASSET_GUID;
-		resource_handle_t			material				   = DEFAULT_PARTICLE_MATERIAL_ASSET_GUID;
-		resource_handle_t			acceleration_over_lifetime = NULL_RESOURCE_HANDLE;
-		resource_handle_t			color_over_lifetime		   = NULL_RESOURCE_HANDLE;
-		resource_handle_t			size_over_lifetime		   = NULL_RESOURCE_HANDLE;
-		resource_handle_t			opacity_over_lifetime	   = NULL_RESOURCE_HANDLE;
-		vec4f_t						uv_rect					   = {0.0f, 0.0f, 1.0f, 1.0f};
-		vec3f_t						velocity_min			   = {0.0f, 1.0f, 0.0f};
-		vec3f_t						velocity_max			   = {0.0f, 2.0f, 0.0f};
-		vec3f_t						acceleration_amplitude	   = vec3f_t::one;
-		vec3f_t						box_half_extents		   = {0.5f, 0.5f, 0.5f};
-		color_t						start_color_min			   = color_t::white;
-		color_t						start_color_max			   = color_t::white;
-		color_t						color_amplitude			   = color_t::white;
-		f32							lifetime_min			   = 1.0f;
-		f32							lifetime_max			   = 2.0f;
-		f32							start_size_min			   = 0.1f;
-		f32							start_size_max			   = 0.2f;
-		f32							size_amplitude			   = 1.0f;
-		f32							velocity_stretch		   = 0.0f;
-		f32							opacity_amplitude		   = 1.0f;
-		f32							start_rotation_min		   = 0.0f;
-		f32							start_rotation_max		   = 0.0f;
-		f32							angular_velocity_min	   = 0.0f;
-		f32							angular_velocity_max	   = 0.0f;
-		f32							emission_rate			   = 20.0f;
-		f32							duration				   = 5.0f;
-		f32							start_delay				   = 0.0f;
-		f32							shape_radius			   = 0.5f;
-		f32							cone_length				   = 1.0f;
-		f32							cone_angle_degrees		   = 25.0f;
-		f32							gravity_multiplier		   = 0.0f;
-		f32							drag					   = 0.0f;
-		u32							max_particles			   = 1024;
-		u32							burst_count				   = 0;
-		u32							random_seed				   = 1;
-		u32							loop_count				   = 1;
-		particle_spawn_shape_e		shape					   = particle_spawn_shape_e::point;
-		particle_simulation_space_e simulation_space		   = particle_simulation_space_e::world;
-		particle_alignment_e		alignment				   = particle_alignment_e::camera;
-		particle_loop_mode_e		loop_mode				   = particle_loop_mode_e::loop;
-		bool						play_on_create			   = true;
-		bool						prewarm					   = false;
-		bool						is_linear_sample		   = true;
+		resource_handle_t texture					 = DEFAULT_SPRITE_CIRCLE_ASSET_GUID;
+		resource_handle_t material					 = DEFAULT_PARTICLE_MATERIAL_ASSET_GUID;
+		resource_handle_t acceleration_over_lifetime = NULL_RESOURCE_HANDLE;
+		resource_handle_t color_over_lifetime		 = NULL_RESOURCE_HANDLE;
+		resource_handle_t size_over_lifetime		 = NULL_RESOURCE_HANDLE;
+		resource_handle_t opacity_over_lifetime		 = NULL_RESOURCE_HANDLE;
+		vec4f_t			  uv_rect					 = {0.0f, 0.0f, 1.0f, 1.0f};
+		vec3f_t			  velocity_min				 = {0.0f, 1.0f, 0.0f};
+		vec3f_t			  velocity_max				 = {0.0f, 2.0f, 0.0f};
+		vec3f_t			  velocity_direction		 = vec3f_t::up;
+		vec3f_t			  acceleration_amplitude	 = vec3f_t::one;
+		vec3f_t			  box_half_extents			 = {0.5f, 0.5f, 0.5f};
+		color_t			  start_color_min			 = color_t::white;
+		color_t			  start_color_max			 = color_t::white;
+		color_t			  color_amplitude			 = color_t::white;
+
+		/// <summary>Maximum deviation from the local launch direction in degrees. 180 covers the full sphere.</summary>
+		f32 velocity_cone_angle_degrees = 30.0f;
+
+		f32							speed_min			 = 1.0f;
+		f32							speed_max			 = 2.0f;
+		f32							lifetime_min		 = 1.0f;
+		f32							lifetime_max		 = 2.0f;
+		f32							start_size_min		 = 0.1f;
+		f32							start_size_max		 = 0.2f;
+		f32							size_amplitude		 = 1.0f;
+		f32							velocity_stretch	 = 0.0f;
+		f32							opacity_amplitude	 = 1.0f;
+		f32							start_rotation_min	 = 0.0f;
+		f32							start_rotation_max	 = 0.0f;
+		f32							angular_velocity_min = 0.0f;
+		f32							angular_velocity_max = 0.0f;
+		f32							emission_rate		 = 20.0f;
+		f32							duration			 = 5.0f;
+		f32							start_delay			 = 0.0f;
+		f32							shape_radius		 = 0.5f;
+		f32							cone_length			 = 1.0f;
+		f32							cone_angle_degrees	 = 25.0f;
+		f32							gravity_multiplier	 = 0.0f;
+		f32							drag				 = 0.0f;
+		u32							max_particles		 = 1024;
+		u32							burst_count			 = 0;
+		u32							random_seed			 = 1;
+		u32							loop_count			 = 1;
+		particle_spawn_shape_e		shape				 = particle_spawn_shape_e::point;
+		particle_velocity_mode_e	velocity_mode		 = particle_velocity_mode_e::xyz;
+		particle_seed_mode_e		seed_mode			 = particle_seed_mode_e::fixed;
+		particle_simulation_space_e simulation_space	 = particle_simulation_space_e::world;
+		particle_alignment_e		alignment			 = particle_alignment_e::camera;
+		particle_loop_mode_e		loop_mode			 = particle_loop_mode_e::loop;
+		bool						play_on_create		 = true;
+		bool						prewarm				 = false;
+		bool						is_linear_sample	 = true;
 	};
 
 	SFG_DEFINE_TYPE_ID(component_particle_emitter_t);

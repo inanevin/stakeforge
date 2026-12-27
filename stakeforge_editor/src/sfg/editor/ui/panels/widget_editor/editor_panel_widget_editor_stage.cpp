@@ -737,7 +737,7 @@ namespace sfg
 		const bool ctrl	 = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 		const bool shift = ev.shift;
 
-		if (ev.key == static_cast<u16>(input_code_e::key_delete))
+		if (ev.key == static_cast<u16>(input_code_e::key_delete) || (!ctrl && ev.key == static_cast<u16>(input_code_e::key_x)))
 		{
 			delete_selected_nodes();
 			return;

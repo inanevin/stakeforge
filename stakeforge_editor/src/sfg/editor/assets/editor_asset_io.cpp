@@ -558,13 +558,14 @@ namespace sfg
 		return commit(asset, path, doc);
 	}
 
-	bool editor_asset_io_t::save(editor_asset_t& asset, const editor_asset_update_t& update, bool& needs_cook)
+	bool editor_asset_io_t::save(editor_asset_t& asset, const editor_asset_update_t& update, bool& needs_cook, bool& metadata_changed)
 	{
 		const editor_asset_descriptor_t* descriptor = editor_asset_manager_t::get().find_descriptor(asset.descriptor);
 		nlohmann::json					 doc		= {};
 		const string_t					 path		= file_path(asset);
 		u64								 hash		= 0;
 		needs_cook									= false;
+		metadata_changed							= false;
 
 		if (asset.guid != update.guid || asset.runtime.is_engine_asset || descriptor == nullptr || !read_file(path, doc, &hash))
 			return false;
@@ -575,8 +576,7 @@ namespace sfg
 		if (hash != asset.runtime.file_hash && (doc.contains("source_guid") ? doc.at("source_guid") != asset.source_guid : asset.source_guid != NULL_SID))
 			return false;
 
-		bool payload_changed  = false;
-		bool metadata_changed = false;
+		bool payload_changed = false;
 
 		if (!apply_update(*descriptor, update, doc, payload_changed, metadata_changed))
 			return false;
@@ -876,16 +876,16 @@ namespace sfg
 		});
 
 		manager.register_descriptor({
-			.cook_fn				= editor_asset_cooker_t::cook_cubemap,
-			.color					= make_asset_color(87.0f, 175.0f, 142.0f),
-			.asset_type				= "cubemap"_hs,
-			.builtin_thumbnail_guid = "editor/resources/textures/thumbnails/world.png"_hs,
-			.wire_version			= cubemap_loader_t::WIRE_VERSION,
-			.display_name			= "Cubemap",
-			.extension				= "hdr",
-			.thumbnail_mode			= editor_asset_thumbnail_mode_e::builtin,
-			.file_source			= true,
-			.options_codec			= reflected_codec<cubemap_cook_config_t>(),
+			.cook_fn		= editor_asset_cooker_t::cook_cubemap,
+			.thumbnail_fn	= editor_asset_thumbnailer_t::generate_texture_thumbnail,
+			.color			= make_asset_color(87.0f, 175.0f, 142.0f),
+			.asset_type		= "cubemap"_hs,
+			.wire_version	= cubemap_loader_t::WIRE_VERSION,
+			.display_name	= "Cubemap",
+			.extension		= "hdr",
+			.thumbnail_mode = editor_asset_thumbnail_mode_e::cpu_generated,
+			.file_source	= true,
+			.options_codec	= reflected_codec<cubemap_cook_config_t>(),
 		});
 
 		manager.register_descriptor({

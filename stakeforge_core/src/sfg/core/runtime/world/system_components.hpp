@@ -188,9 +188,12 @@ namespace sfg
 		u32				 particle_count		  = 0;
 		u32				 max_particles		  = 0;
 		u32				 spawn_serial		  = 0;
+		u32				 instance_seed		  = 0;
+		u32				 elapsed_steps		  = 0;
 		u32				 completed_loops	  = 0;
 		u32				 pending_burst_count  = 0;
 		u8				 burst_emitted		  = 0;
+		u8				 paused				  = 0;
 		u8				 playing			  = 0;
 	};
 

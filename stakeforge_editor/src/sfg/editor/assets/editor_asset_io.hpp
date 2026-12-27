@@ -106,7 +106,7 @@ namespace sfg
 		static nlohmann::json read_options(const editor_asset_t& asset);
 		static nlohmann::json read_metadata(const editor_asset_t& asset);
 		static bool			  create(editor_asset_t& asset, const editor_asset_update_t& update);
-		static bool			  save(editor_asset_t& asset, const editor_asset_update_t& update, bool& needs_cook);
+		static bool			  save(editor_asset_t& asset, const editor_asset_update_t& update, bool& needs_cook, bool& metadata_changed);
 		static bool			  rewrite_ids(editor_asset_t& asset, const string_t& path);
 		static bool			  write_import(const string_t& path, const editor_asset_t& asset, const editor_asset_update_t& update);
 		static bool			  load_mesh_def(sid_t mesh_guid, mesh_def_t& out_def);

@@ -988,7 +988,7 @@ namespace sfg
 			else if (track.kind == sequence_track_kind_e::audio_trigger && total_sel <= 1)
 				delete_label = "Delete Audio";
 
-			_menu_root_rows.push_back({.text = delete_label, .command = SEQUENCER_KEY_DELETE_CMD});
+			_menu_root_rows.push_back({.text = delete_label, .shortcut = "X / DEL", .command = SEQUENCER_KEY_DELETE_CMD});
 		}
 		else if (track.kind == sequence_track_kind_e::animation_clip)
 		{
@@ -1062,7 +1062,7 @@ namespace sfg
 			}
 
 			const char* delete_label = get_total_selection_count() > 1 ? "Delete Selected" : "Delete Camera Cut";
-			_menu_root_rows.push_back({.text = delete_label, .command = SEQUENCER_CAM_CUT_DELETE_CMD});
+			_menu_root_rows.push_back({.text = delete_label, .shortcut = "X / DEL", .command = SEQUENCER_CAM_CUT_DELETE_CMD});
 		}
 		else
 		{
@@ -1135,7 +1135,7 @@ namespace sfg
 			}
 
 			const char* delete_label = get_total_selection_count() > 1 ? "Delete Selected" : "Delete Event";
-			_menu_root_rows.push_back({.text = delete_label, .command = SEQUENCER_EVENT_DELETE_CMD});
+			_menu_root_rows.push_back({.text = delete_label, .shortcut = "X / DEL", .command = SEQUENCER_EVENT_DELETE_CMD});
 		}
 		else
 			_menu_root_rows.push_back({.text = "Add Custom Event Here", .command = SEQUENCER_EVENT_ADD_CMD});

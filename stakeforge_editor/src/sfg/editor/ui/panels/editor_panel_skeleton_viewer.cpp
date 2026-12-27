@@ -254,7 +254,7 @@ namespace sfg
 		init_animation_controls();
 		editor_misc_widgets_t::apply_alternating_row_backgrounds(ui, skeleton_body);
 
-		_masks_fold.init(ui, _right_content, {.label = "Masks", .folded = false});
+		_masks_fold.init(ui, _right_content, {.label = "Masks", .badge = "0", .folded = false, .badge_pill = false});
 		const ui::widget_id_t masks_body	= _masks_fold.get_body();
 		ui::layout_in_t&	  masks_body_in = tree.in(masks_body);
 		masks_body_in.child_spacing			= theme.item_spacing;
@@ -1110,20 +1110,8 @@ namespace sfg
 
 	void editor_panel_skeleton_viewer_t::refresh_mask_backgrounds()
 	{
-		const editor_theme_t& theme = editor_theme_t::get();
-
 		for (u32 index = 0; index < _mask_items.size(); ++index)
-		{
-			_ui->get_paint().set_rect(_mask_items[index]->fold.get_root(),
-									  {
-										  .fill_color_a		 = theme.color_frame,
-										  .fill_color_b		 = theme.color_frame,
-										  .outline_color	 = index == _selected_mask ? theme.color_accent1 : theme.color_frame,
-										  .rounding			 = theme.item_rounding,
-										  .outline_thickness = theme.border_thickness,
-										  .rounding_segs	 = 4,
-									  });
-		}
+			_mask_items[index]->fold.set_card_selected(index == _selected_mask);
 	}
 
 	void editor_panel_skeleton_viewer_t::apply_mask(u32 index)
@@ -1135,6 +1123,11 @@ namespace sfg
 		std::sort(_skeleton.masks[index].joint_indices.begin(), _skeleton.masks[index].joint_indices.end());
 		_selected_mask = index;
 		editor_command_skeleton_edit_t::submit(*this, "Skeleton Apply Mask Joints", false);
+
+		char badge_text[32] = {};
+		std::snprintf(badge_text, sizeof(badge_text), "%zu %s", _skeleton.masks[index].joint_indices.size(), _skeleton.masks[index].joint_indices.size() == 1 ? "joint" : "joints");
+		_mask_items[index]->fold.set_badge_text(badge_text);
+
 		refresh_mask_backgrounds();
 	}
 
@@ -1248,11 +1241,9 @@ namespace sfg
 
 		for (mask_item_t* item : viewer._mask_items)
 		{
-			const skeleton_mask_def_t& mask										   = viewer._skeleton.masks[item->index];
-			char					   label[sizeof(mask.name) + sizeof("Mask: ")] = {};
-
-			std::snprintf(label, sizeof(label), "Mask: %s", mask.name);
-			item->fold.set_text(label);
+			const skeleton_mask_def_t& mask		 = viewer._skeleton.masks[item->index];
+			const char*				   mask_name = mask.name[0] != '\0' ? mask.name : "Mask";
+			item->fold.set_text(mask_name);
 		}
 	}
 
@@ -1276,27 +1267,40 @@ namespace sfg
 		_mask_expanded.resize(_skeleton.masks.size(), false);
 		_mask_items.reserve(_skeleton.masks.size());
 
-		ui::layout_tree_t& tree = _ui->get_tree();
+		ui::layout_tree_t& tree			  = _ui->get_tree();
+		char			   count_text[16] = {};
+
+		std::snprintf(count_text, sizeof(count_text), "%zu", _skeleton.masks.size());
+		_masks_fold.set_badge_text(count_text);
 
 		for (u32 index = 0; index < _skeleton.masks.size(); ++index)
 		{
-			skeleton_mask_def_t& mask										 = _skeleton.masks[index];
-			mask_item_t*		 item										 = new mask_item_t{};
-			char				 label[sizeof(mask.name) + sizeof("Mask: ")] = {};
+			skeleton_mask_def_t& mask			= _skeleton.masks[index];
+			mask_item_t*		 item			= new mask_item_t{};
+			char				 badge_text[32] = {};
 
 			item->owner = this;
 			item->index = index;
-			std::snprintf(label, sizeof(label), "Mask: %s", mask.name);
+
+			const char* mask_name = mask.name[0] != '\0' ? mask.name : "Mask";
+
+			std::snprintf(badge_text, sizeof(badge_text), "%zu %s", mask.joint_indices.size(), mask.joint_indices.size() == 1 ? "joint" : "joints");
+
 			item->fold.init(*_ui,
 							_mask_list,
 							{
-								.label			  = label,
-								.on_pressed		  = on_mask_pressed,
-								.on_fold_changed  = on_mask_fold_changed,
-								.user_data		  = item,
-								.folded			  = !_mask_expanded[index],
-								.remove_button	  = true,
-								.background_frame = true,
+								.label				 = mask_name,
+								.badge				 = badge_text,
+								.on_pressed			 = on_mask_pressed,
+								.on_fold_changed	 = on_mask_fold_changed,
+								.user_data			 = item,
+								.folded				 = !_mask_expanded[index],
+								.remove_button		 = true,
+								.card_style			 = true,
+								.card_selected		 = index == _selected_mask,
+								.card_accent_diamond = true,
+								.card_accent_rail	 = false,
+								.badge_pill			 = false,
 							});
 			_ui->set_widget_debug_name(item->fold.get_root(), "skeleton_mask");
 			_ui->get_input().set_listener(item->fold.get_remove_button(), {.on_click = on_mask_remove_pressed, .user_data = this});
@@ -1567,7 +1571,7 @@ namespace sfg
 			},
 			{
 				.text	  = "Delete",
-				.shortcut = "DEL",
+				.shortcut = "X / DEL",
 				.command  = SKELETON_VIEWER_DELETE_SLOT,
 			},
 		};
@@ -1616,7 +1620,7 @@ namespace sfg
 
 		const bool ctrl = process_t::is_key_down(input_code_e::key_lctrl) || process_t::is_key_down(input_code_e::key_rctrl);
 
-		if (ev.key == static_cast<u16>(input_code_e::key_delete))
+		if (ev.key == static_cast<u16>(input_code_e::key_delete) || (!ctrl && ev.key == static_cast<u16>(input_code_e::key_x)))
 			viewer.delete_slot();
 		else if (ev.key == static_cast<u16>(input_code_e::key_d) && ctrl)
 			viewer.duplicate_slot();

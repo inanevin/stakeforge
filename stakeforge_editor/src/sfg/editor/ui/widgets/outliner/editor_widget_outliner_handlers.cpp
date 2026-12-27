@@ -227,7 +227,7 @@ namespace sfg
 		if (selected_entities.size == 0 && panel._selected_folders.empty())
 			return;
 
-		if (ev.key == static_cast<u16>(input_code_e::key_delete) || ev.key == static_cast<u16>(input_code_e::key_x))
+		if (ev.key == static_cast<u16>(input_code_e::key_delete) || (!ctrl_pressed && ev.key == static_cast<u16>(input_code_e::key_x)))
 			panel.destroy_selected_items();
 		else if (ev.key == static_cast<u16>(input_code_e::key_d) && ctrl_pressed && selected_entities.size != 0)
 			panel.duplicate_selected_entities();

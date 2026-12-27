@@ -15,7 +15,8 @@ Read `Intermediate/Agent/sdk_paths.txt` to find the exact local paths for this m
 | `Source/editor/` | Yes | Editor-only C++ code (panels, edit-time tools) — automatically stripped from `Packaged` builds |
 | `assets/` | Yes | Project assets (`.sfg_asset` descriptors, `.hlsl` shaders, imported source files) |
 | `AGENTS.md` | Yes | Project-specific agent instructions (owned by the game developer) |
-| `.mcp.json` | No | Machine-local MCP server registration (`stakeforge`) auto-updated by the editor |
+| `.mcp.json` | No | Machine-local MCP server registration (`stakeforge`) auto-updated by the editor (Claude Code / Cursor) |
+| `.codex/config.toml` | No | Machine-local Codex CLI MCP server registration (`[mcp_servers.stakeforge]`) auto-updated by the editor |
 | `Intermediate/` | No | Generated VS solution, CMake/compiler logs (`generation.log`, `build.log`), MCP discovery (`editor_mcp.json`), and synced `Agent/` docs |
 | `Cache/` | No | Cooked binary asset cache managed by the editor — **never edit directly** |
 | `Cooked/` | No | Packaged game build output — **never edit directly** |
@@ -48,7 +49,7 @@ All guides are synced into `Intermediate/Agent/guides/` alongside this file (and
 
 - **`guides/cpp_plugin.md`** — Plugin callbacks, `world_t` & ECS queries (`ecs_t::inner_join`), reflection registration (`plugin_type_schema_t`), math/containers, and starter plugin layout.
 - **`guides/assets_and_formats.md`** — `.sfg_asset` envelope, all 19 built-in asset types, world/prefab JSON contracts, UI widget JSON layout/paint schema, and default asset GUIDs.
-- **`guides/editor_and_workflows.md`** — `Debug` vs. `Packaged` builds, Stakeforge MCP server (`.mcp.json`) & full live tool index, reading build logs, and SDK header paths.
+- **`guides/editor_and_workflows.md`** — `Debug` vs. `Packaged` builds, Stakeforge MCP server (`.mcp.json` / `.codex/config.toml`) & full live tool index, reading build logs, and SDK header paths.
 - **`guides/shaders_and_materials.md`** — DXC SM 6.6 / HLSL 2021 rules, global root constants & static samplers, bindless helpers, `SFG_MATERIAL_*` macros & cbuffer packing, pass hooks (GBuffer, forward, decals, sprites, particles, lines, skybox), and `custom_shader` cooking (`cook_custom_shader`).
 - **`guides/rendering_and_postprocess.md`** — `world_renderer_t` vs. `stock_world_renderer_t` pipeline, extending the stock renderer via composition, injecting pre-tonemap / post-tonemap / post-finalize post-process passes, exact render target states & view indices, and threading/GPU lifetime rules.
 - **`guides/physics_and_characters.md`** — Exact fixed-step & per-frame tick ordering, `physics_world_t` & Jolt components, `component_character_mover_t` rotation/position ownership rules, kinematic moving platforms, sensor & query filter traps, constraints, vehicles, ragdolls, and collider scaling rules.

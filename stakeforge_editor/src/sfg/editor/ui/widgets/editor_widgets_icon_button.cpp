@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/panels/editor_theme.hpp"
 
 #include <sfg/core/runtime/ui/ui_context.hpp>
+#include <sfg/core/runtime/ui/vg/vg_canvas.hpp>
 
 namespace sfg
 {
@@ -63,11 +64,14 @@ namespace sfg
 		ui.set_widget_debug_name(_root, "icon_button");
 		tree.attach(parent, _root);
 
+		const bool is_channel_card = _config.style == editor_icon_button_style_e::channel_card;
+		const f32  resolved_width  = _config.width > 0.0f ? _config.width : (is_channel_card ? _config.size * 1.4f : _config.size);
+
 		ui::layout_in_t& root_in = tree.in(_root);
 		root_in.flags			 = ui::wf_visible | ui::wf_input;
-		root_in.size_mode_x		 = ui::axis_mode_e::copy_other;
+		root_in.size_mode_x		 = is_channel_card || _config.width > 0.0f ? ui::axis_mode_e::fixed : ui::axis_mode_e::copy_other;
 		root_in.size_mode_y		 = ui::axis_mode_e::fixed;
-		root_in.size_value		 = {_config.size, _config.size};
+		root_in.size_value		 = {resolved_width, _config.size};
 		root_in.pos_mode_y		 = ui::pos_mode_e::relative_in_parent;
 		root_in.pos_value.y		 = 0.5f;
 		root_in.anchor_y		 = ui::anchor_e::center;
@@ -137,6 +141,19 @@ namespace sfg
 	void editor_icon_button_t::set_style(editor_icon_button_style_e style)
 	{
 		_config.style = style;
+		refresh();
+	}
+
+	void editor_icon_button_t::set_accent_color(const vec4f_t& accent_color)
+	{
+		_config.accent_color = accent_color;
+		refresh();
+	}
+
+	void editor_icon_button_t::set_icon(const char* icon, const char* toggled_icon)
+	{
+		_config.icon		 = icon;
+		_config.toggled_icon = toggled_icon;
 		refresh();
 	}
 
@@ -214,14 +231,40 @@ namespace sfg
 			}
 		}
 
-		ui::vg_rect_paint_t rect	= {};
-		const bool			toggled = _config.toggle_enabled && _toggled;
-		const vec4f_t		color	= toggled ? toggled_frame_color : frame_color;
-		rect.fill_color_a			= color;
-		rect.fill_color_b			= color;
-		rect.rounding				= _config.rounding;
-		rect.outline_color			= toggled ? toggled_outline_color : outline_color;
-		rect.outline_thickness		= theme.outline_thickness;
+		const bool toggled = _config.toggle_enabled && _toggled;
+
+		if (_config.style == editor_icon_button_style_e::channel_card)
+		{
+			paint.set_custom(_root, draw_channel_card, this);
+
+			const vec4f_t text_color = toggled ? theme.color_text0 : (_config.keep_accent_when_untoggled ? _config.accent_color : theme.color_text2);
+			const sid_t	  label_font = _config.use_regular_font ? theme.font_default_mono : theme.font_icons;
+			_ui->set_widget_text(_icon, get_icon());
+
+			paint.set_text(_icon,
+						   _ui->widget_text(_icon),
+						   _ui->widget_text_len(_icon),
+						   {
+							   .font		 = label_font,
+							   .color		 = text_color,
+							   .point_size	 = _config.icon_size,
+							   .spacing		 = 0,
+							   .raster_mode	 = editor_text_rasterization_t::get_rasterization_type(),
+							   .tight_bounds = !_config.use_regular_font,
+						   });
+
+			paint.set_disabled_color(_icon, theme.color_text_disabled);
+			paint.set_state_source(_icon, _root);
+			return;
+		}
+
+		ui::vg_rect_paint_t rect  = {};
+		const vec4f_t		color = toggled ? toggled_frame_color : frame_color;
+		rect.fill_color_a		  = color;
+		rect.fill_color_b		  = color;
+		rect.rounding			  = _config.rounding;
+		rect.outline_color		  = toggled ? toggled_outline_color : outline_color;
+		rect.outline_thickness	  = theme.outline_thickness;
 
 		paint.set_rect(_root, rect);
 		paint.set_hover_color(_root, toggled ? toggled_hover_color : hover_color);
@@ -247,6 +290,55 @@ namespace sfg
 		paint.set_state_source(_icon, _root);
 	}
 
+	void editor_icon_button_t::draw_channel_card(ui::paint_layer_t& paint, ui::widget_id_t id, ui::vg_canvas_t& canvas, void* user_data)
+	{
+		const editor_icon_button_t& button = *static_cast<const editor_icon_button_t*>(user_data);
+		const ui::layout_tree_t&	tree   = button._ui->get_tree();
+		const ui::layout_out_t&		out	   = tree.out(id);
+
+		if (out.size.x <= 0.0f || out.size.y <= 0.0f)
+			return;
+
+		const editor_theme_t&	  theme		 = editor_theme_t::get();
+		const ui::input_router_t& input		 = button._ui->get_input();
+		const bool				  disabled	 = tree.is_disabled(id);
+		const bool				  hovered	 = !disabled && input.get_hovered() == id;
+		const bool				  pressed	 = !disabled && input.is_pressed(ui::mouse_button_e::left) == id;
+		const bool				  toggled	 = button._config.toggle_enabled && button._toggled;
+		const f32				  scale		 = ui::get_valid_scale(button._ui->get_ui_scale());
+		const u32				  draw_order = tree.draw_order(id);
+		const vec4f_t			  accent	 = disabled ? theme.color_panel_light1 : button._config.accent_color;
+		vec4f_t					  fill		 = vec4f_t::zero;
+		vec4f_t					  outline	 = vec4f_t::zero;
+
+		if (toggled)
+		{
+			const f32 mix = pressed ? 0.28f : (hovered ? 0.24f : 0.16f);
+			fill		  = theme.color_frame + (accent - theme.color_frame) * mix;
+			fill.w		  = 1.0f;
+			outline		  = theme.color_outline_light + (accent - theme.color_outline_light) * (hovered ? 0.95f : 0.78f);
+			outline.w	  = 1.0f;
+		}
+		else
+		{
+			fill	= pressed ? theme.color_frame : (hovered ? theme.color_panel_light : theme.color_frame_light);
+			outline = hovered ? theme.color_panel_light2 : theme.color_outline_light;
+		}
+
+		const ui::ui_render_state_t state{.pipeline = paint.get_pipelines().default_pipeline};
+
+		const ui::vg_rect_paint_t card_rect{
+			.fill_color_a	   = fill,
+			.fill_color_b	   = fill,
+			.outline_color	   = outline,
+			.rounding		   = button._config.rounding * scale,
+			.outline_thickness = theme.outline_thickness * scale,
+			.rounding_segs	   = 4,
+		};
+
+		canvas.add_rect(out.pos, out.pos + out.size, card_rect, state, draw_order);
+	}
+
 	const char* editor_icon_button_t::get_icon() const
 	{
 		if (_config.toggle_enabled && _toggled && _config.toggled_icon != nullptr)
@@ -254,7 +346,7 @@ namespace sfg
 		return _config.icon;
 	}
 
-	void editor_icon_button_t::on_click(ui::input_router_t&, ui::widget_id_t, const vec2f_t&, ui::mouse_button_e btn, void* user_data)
+	void editor_icon_button_t::on_click(ui::input_router_t& router, ui::widget_id_t id, const vec2f_t& pos, ui::mouse_button_e btn, void* user_data)
 	{
 		if (btn != ui::mouse_button_e::left)
 			return;

@@ -105,12 +105,24 @@ namespace sfg
 		/// <param name="burst_count">Overrides the first burst only. Zero uses the emitter setting.</param>
 		void restart(entity_id_t entity, u32 burst_count = 0);
 
+		/// <summary>Freezes or resumes emission and live particles without changing the emission state.</summary>
+		void set_paused(entity_id_t entity, bool paused);
+
+		/// <summary>Replays from restart at the current transform and pauses on the nearest fixed step. Time must be nonnegative and is in seconds.</summary>
+		void seek(entity_id_t entity, f32 time_seconds);
+
 		// -----------------------------------------------------------------------------
 		// queries
 		// -----------------------------------------------------------------------------
 
 		/// <summary>Returns the current world-space bounding box of live particles for <paramref name="entity"/>, or <c>nullptr</c> if the entity has no active emitter runtime.</summary>
 		const aabb_t* find_bounds(entity_id_t entity) const;
+
+		/// <summary>Duration of one particle simulation step in seconds.</summary>
+		inline f32 get_fixed_step_seconds() const
+		{
+			return _config.fixed_step_seconds;
+		}
 
 		// -----------------------------------------------------------------------------
 		// accessors
@@ -139,5 +151,6 @@ namespace sfg
 		world_t*						   _world			  = nullptr;
 		world_particle_simulation_config_t _config			  = {};
 		f32								   _fixed_accumulator = 0.0f;
+		u32								   _world_seed		  = 0;
 	};
 }

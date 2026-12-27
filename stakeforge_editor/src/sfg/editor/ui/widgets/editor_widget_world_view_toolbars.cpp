@@ -21,17 +21,20 @@ in GAME-LINKING-EXCEPTION.md.
 */
 
 #include "editor/ui/widgets/editor_widget_world_view_toolbars.hpp"
+#include "editor/editor_command_system.hpp"
 #include "editor/editor_settings.hpp"
 #include "editor/editor_world_controller.hpp"
 #include "editor/ui/editor_popup_controller.hpp"
 #include "editor/ui/panels/editor_theme.hpp"
 #include "editor/ui/widgets/editor_widgets_dividers.hpp"
 #include "editor/ui/widgets/editor_widgets_icons.hpp"
+#include "editor/ui/widgets/editor_widgets_misc.hpp"
 #include "editor/world/editor_world.hpp"
 #include "editor/world/editor_world_edit_context.hpp"
 
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/runtime/ui/ui_context.hpp>
+#include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/environment_debug_view.hpp>
 #include <sfg/core/runtime/world/world.hpp>
 
@@ -73,6 +76,63 @@ namespace sfg
 			{.text = "4:3", .value = static_cast<u64>(editor_framing_aspect_e::aspect_4_3)},
 			{.text = "1:1", .value = static_cast<u64>(editor_framing_aspect_e::aspect_1_1)},
 		};
+
+		template <typename F> void visit_selected_emitters(const editor_world_t& editor_world, F&& visit)
+		{
+			const span_t<const entity_id_t> selected = editor_world.get_edit_context().get_selected_entities();
+
+			if (selected.size == 0)
+				return;
+
+			const world_t&				 world	  = editor_world.get_world();
+			const ecs_component_table_t& emitters = world.get_component_table<component_particle_emitter_t>();
+
+			if (emitters.is_empty())
+				return;
+
+			const ecs_component_table_t& hierarchy = world.get_component_table<component_hierarchy_t>();
+
+			for (const entity_id_t root : selected)
+			{
+				if (!world.is_alive(root))
+					continue;
+
+				if (selected.size > 1)
+				{
+					entity_id_t parent = world.get_entity_parent(root);
+
+					while (parent != NULL_ENTITY_ID && std::find(selected.begin(), selected.end(), parent) == selected.end())
+						parent = world.get_entity_parent(parent);
+
+					if (parent != NULL_ENTITY_ID)
+						continue;
+				}
+
+				entity_id_t entity = root;
+
+				while (entity != NULL_ENTITY_ID)
+				{
+					if (emitters.has(entity) && !visit(entity, world.is_entity_enabled(entity)))
+						return;
+
+					const component_hierarchy_t* node = &hierarchy.get_as_const<component_hierarchy_t>(entity);
+
+					if (node->first_child != NULL_ENTITY_ID)
+					{
+						entity = node->first_child;
+						continue;
+					}
+
+					while (entity != root && node->next_sibling == NULL_ENTITY_ID)
+					{
+						entity = node->parent;
+						node   = &hierarchy.get_as_const<component_hierarchy_t>(entity);
+					}
+
+					entity = entity == root ? NULL_ENTITY_ID : node->next_sibling;
+				}
+			}
+		}
 	}
 
 	void editor_widget_world_view_toolbars_t::init(ui::ui_context_t& ui, ui::widget_id_t parent)
@@ -270,6 +330,8 @@ namespace sfg
 
 		_ambient_dropdown.init(ui, _left_group, ambient_config);
 
+		editor_misc_widgets_t::add_spacer(ui, _left_group, {theme.item_spacing, 1.0f});
+
 		const editor_dropdown_config_t debug_view_config = {
 			.items				  = WORLD_VIEW_DEBUG_VIEW_ITEMS,
 			.title				  = "Debug View",
@@ -330,6 +392,30 @@ namespace sfg
 		reset_camera_config.on_clicked					= on_reset_camera_pressed;
 		reset_camera_config.user_data					= this;
 		_reset_camera_button.init(ui, _left_group, reset_camera_config);
+
+		_particle_divider = editor_dividers_t::add_rail_divider(ui, _left_group, "world_view_toolbar_particle_divider");
+
+		_particle_play_button.init(ui,
+								   _left_group,
+								   {
+									   .icon	   = ICON_PLAY,
+									   .tooltip	   = "Play Particles on Selection and Children",
+									   .on_clicked = [](bool toggled, void* user_data) { static_cast<editor_widget_world_view_toolbars_t*>(user_data)->reset_selected_emitters(true); },
+									   .user_data  = this,
+									   .style	   = editor_icon_button_style_e::rail,
+								   });
+
+		_particle_reset_button.init(ui,
+									_left_group,
+									{
+										.icon		= ICON_RESET,
+										.tooltip	= "Reset Particles on Selection and Children (Stop and Clear)",
+										.on_clicked = [](bool toggled, void* user_data) { static_cast<editor_widget_world_view_toolbars_t*>(user_data)->reset_selected_emitters(false); },
+										.user_data	= this,
+										.style		= editor_icon_button_style_e::rail,
+									});
+
+		refresh_particle_controls(nullptr);
 
 		_ragdoll_sim_divider = editor_dividers_t::add_rail_divider(ui, _left_group, "world_view_toolbar_ragdoll_sim_divider");
 
@@ -405,6 +491,8 @@ namespace sfg
 
 		_framing_aspect_dropdown.init(ui, _right_group, framing_aspect_config);
 
+		editor_misc_widgets_t::add_spacer(ui, _right_group, {theme.item_spacing, 1.0f});
+
 		editor_icon_button_config_t framing_config = {};
 		framing_config.style					   = editor_icon_button_style_e::rail_toggle;
 		framing_config.toggle_enabled			   = false;
@@ -453,6 +541,8 @@ namespace sfg
 		_ragdoll_mesh_button.uninit();
 		_ragdoll_reset_button.uninit();
 		_ragdoll_simulate_button.uninit();
+		_particle_reset_button.uninit();
+		_particle_play_button.uninit();
 		_reset_camera_button.uninit();
 		_game_view_button.uninit();
 		_physics_debug_button.uninit();
@@ -493,6 +583,7 @@ namespace sfg
 		_transform_divider		   = NULL_WIDGET;
 		_controls_divider		   = NULL_WIDGET;
 		_shading_divider		   = NULL_WIDGET;
+		_particle_divider		   = NULL_WIDGET;
 		_ragdoll_sim_divider	   = NULL_WIDGET;
 		_ragdoll_debug_divider	   = NULL_WIDGET;
 		_framing_guides_popup_root = NULL_WIDGET;
@@ -542,6 +633,7 @@ namespace sfg
 		tree.set_visible(_ragdoll_capsules_button.get_root(), ragdoll_editor);
 		tree.set_visible(_ragdoll_limits_button.get_root(), ragdoll_editor);
 		tree.set_visible(_right_group, full_control);
+		refresh_particle_controls(editor_world);
 
 		const editor_world_view_settings_t& view_settings = editor_settings_t::get().configurable.world_view_settings;
 
@@ -559,6 +651,54 @@ namespace sfg
 
 			refresh();
 		}
+	}
+
+	void editor_widget_world_view_toolbars_t::refresh_particle_controls(const editor_world_t* editor_world)
+	{
+		bool visible  = false;
+		bool disabled = true;
+
+		if (editor_world != nullptr && _edit_type == editor_world_edit_type_e::full_control)
+		{
+			_particle_selection_generation	= editor_world->get_edit_context().get_selection_generation();
+			_particle_command_generation	= editor_command_system_t::get().get_generation();
+			_particle_visibility_generation = editor_world->get_input_controller().get_visibility_generation();
+
+			visit_selected_emitters(*editor_world, [&](entity_id_t entity, bool enabled) {
+				visible	 = true;
+				disabled = !enabled;
+				return disabled;
+			});
+		}
+
+		ui::layout_tree_t& tree = _ui->get_tree();
+		tree.set_visible(_particle_divider, visible);
+		tree.set_visible(_particle_play_button.get_root(), visible);
+		tree.set_visible(_particle_reset_button.get_root(), visible);
+
+		if (visible && tree.is_disabled(_particle_play_button.get_root()) != disabled)
+		{
+			_particle_play_button.set_disabled(disabled);
+			_particle_reset_button.set_disabled(disabled);
+		}
+	}
+
+	void editor_widget_world_view_toolbars_t::reset_selected_emitters(bool play)
+	{
+		editor_world_t&				 editor_world = *editor_world_controller_t::get().get_editor_world(_edit_world);
+		world_particle_simulation_t& simulation	  = editor_world.get_world().get_particle_simulation();
+
+		visit_selected_emitters(editor_world, [&](entity_id_t entity, bool enabled) {
+			if (!enabled)
+				return true;
+
+			simulation.restart(entity);
+
+			if (!play)
+				simulation.stop(entity, true);
+
+			return true;
+		});
 	}
 
 	void editor_widget_world_view_toolbars_t::set_ragdoll_callbacks(const editor_world_view_ragdoll_callbacks_t& callbacks)
@@ -830,10 +970,23 @@ namespace sfg
 
 		editor_world_t* const			   editor_world = editor_world_controller_t::get().get_editor_world(toolbar._edit_world);
 		const editor_world_edit_context_t& context		= editor_world->get_edit_context();
-		const editor_world_view_e		   view			= context.get_world_view();
-		const bool						   guides_on	= editor_settings_t::get().configurable.world_view_settings.framing_guides.is_any_enabled();
-		bool							   needs_sync	= toolbar._game_view_button.is_toggled() != context.is_game_view_enabled() || toolbar._wireframe_button.is_toggled() != editor_world->get_world().is_wireframe() ||
-														  toolbar._last_preview_environment != editor_world->get_preview_environment() || toolbar._framing_guides_button.is_toggled() != guides_on;
+
+		if (toolbar._edit_type == editor_world_edit_type_e::full_control)
+		{
+			const bool selection_changed  = toolbar._particle_selection_generation != context.get_selection_generation();
+			const bool command_changed	  = toolbar._particle_command_generation != editor_command_system_t::get().get_generation();
+			const bool visibility_changed = toolbar._particle_visibility_generation != editor_world->get_input_controller().get_visibility_generation();
+			const bool live_selection	  = editor_world->get_world().is_playing() && context.get_selected_entities().size != 0;
+
+			if (selection_changed || command_changed || visibility_changed || live_selection)
+				toolbar.refresh_particle_controls(editor_world);
+		}
+
+		const editor_world_view_e view		= context.get_world_view();
+		const bool				  guides_on = editor_settings_t::get().configurable.world_view_settings.framing_guides.is_any_enabled();
+
+		bool needs_sync = toolbar._game_view_button.is_toggled() != context.is_game_view_enabled() || toolbar._wireframe_button.is_toggled() != editor_world->get_world().is_wireframe() ||
+						  toolbar._last_preview_environment != editor_world->get_preview_environment() || toolbar._framing_guides_button.is_toggled() != guides_on;
 
 		for (size_t i = 0; !needs_sync && i < std::size(toolbar._shading_buttons); ++i)
 			needs_sync = toolbar._shading_buttons[i].is_toggled() != (toolbar._shading_button_data[i].view == view);

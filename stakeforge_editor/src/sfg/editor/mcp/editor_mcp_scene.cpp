@@ -1001,6 +1001,138 @@ namespace sfg
 			return true;
 		}
 
+		bool handle_particle_control(const nlohmann::json& params, nlohmann::json& out_result, string_t& out_error)
+		{
+			editor_world_handle_t world_hdl	   = {};
+			editor_world_t*		  editor_world = nullptr;
+
+			if (!require_main_world(world_hdl, editor_world, out_error))
+				return false;
+
+			world_t&		  world = editor_world->get_world();
+			const entity_id_t root	= resolve_entity(world, params, out_error);
+
+			if (root == NULL_ENTITY_ID)
+				return false;
+
+			const string_t action		 = params.value<std::string>("action", "");
+			const bool	   pause_control = action == "pause" || action == "resume";
+			const bool	   reset_control = action == "restart" || action == "stop" || action == "seek";
+
+			if (!pause_control && !reset_control && action != "status")
+			{
+				out_error = "expected status, restart, pause, resume, seek or stop";
+				return false;
+			}
+
+			const bool include_children = params.value<bool>("include_children", true);
+			const bool clear_particles	= params.value<bool>("clear_particles", true);
+			const f32  time_seconds		= params.value<f32>("time_seconds", -1.0f);
+
+			if (action == "seek" && !(time_seconds >= 0.0f && time_seconds <= 60.0f))
+			{
+				out_error = "seek requires time_seconds between 0 and 60";
+				return false;
+			}
+
+			world_particle_simulation_t& simulation = world.get_particle_simulation();
+			const ecs_component_table_t& hierarchy	= world.get_component_table<component_hierarchy_t>();
+			const ecs_component_table_t& emitters	= world.get_component_table<component_particle_emitter_t>();
+			const ecs_component_table_t& systems	= world.get_component_table<component_system_particle_emitter_t>();
+
+			if (action == "seek")
+				world.update_world_transforms();
+
+			frame_vector_t<entity_id_t> entities = {};
+			entities.push_back(root);
+			nlohmann::json results = nlohmann::json::array();
+			u64			   total   = 0;
+
+			for (size_t index = 0; index < entities.size(); ++index)
+			{
+				const entity_id_t entity = entities[index];
+
+				if (include_children)
+				{
+					entity_id_t child = hierarchy.get_as_const<component_hierarchy_t>(entity).first_child;
+
+					while (child != NULL_ENTITY_ID)
+					{
+						entities.push_back(child);
+						child = hierarchy.get_as_const<component_hierarchy_t>(child).next_sibling;
+					}
+				}
+
+				if (!emitters.has(entity))
+					continue;
+
+				const bool enabled = world.is_entity_enabled(entity);
+
+				if (enabled)
+				{
+					if (action == "restart")
+						simulation.restart(entity);
+					else if (action == "seek")
+						simulation.seek(entity, time_seconds);
+					else if (pause_control)
+						simulation.set_paused(entity, action == "pause");
+					else if (action == "stop")
+					{
+						if (clear_particles || !systems.has(entity))
+							simulation.restart(entity);
+
+						simulation.stop(entity, clear_particles);
+					}
+				}
+
+				const auto&	   emitter	= emitters.get_as_const<component_particle_emitter_t>(entity);
+				const auto*	   system	= systems.find_as_const<component_system_particle_emitter_t>(entity);
+				const char*	   name		= world.get_entity_name(entity);
+				nlohmann::json entry	= nlohmann::json::object();
+				entry["guid"]			= world.get_entity_guid(entity);
+				entry["name"]			= name != nullptr ? name : "";
+				entry["enabled"]		= enabled;
+				entry["max_particles"]	= emitter.max_particles;
+				entry["particle_count"] = 0;
+				entry["bounds"]			= nullptr;
+				entry["state"]			= enabled ? "pending" : "disabled";
+
+				if (enabled && system != nullptr)
+				{
+					entry["particle_count"] = system->particle_count;
+					entry["time_seconds"]	= system->elapsed_steps * simulation.get_fixed_step_seconds();
+					entry["seed"]			= emitter.seed_mode == particle_seed_mode_e::fixed ? emitter.random_seed : system->instance_seed;
+					entry["paused"]			= system->paused != 0;
+					entry["playing"]		= system->playing != 0 && !system->paused;
+					total += system->particle_count;
+
+					if (system->paused)
+						entry["state"] = "paused";
+					else if (system->playing)
+						entry["state"] = "playing";
+					else
+						entry["state"] = system->particle_count == 0 ? "stopped" : "draining";
+
+					if (system->particle_count != 0)
+						entry["bounds"] = {{"min", vec3_to_json(system->bounds.bounds_min)}, {"max", vec3_to_json(system->bounds.bounds_max)}};
+				}
+
+				results.push_back(std::move(entry));
+			}
+
+			if (results.empty())
+			{
+				out_error = "no particle emitters found in the requested selection";
+				return false;
+			}
+
+			out_result["root_guid"]			 = world.get_entity_guid(root);
+			out_result["particle_count"]	 = total;
+			out_result["fixed_step_seconds"] = simulation.get_fixed_step_seconds();
+			out_result["emitters"]			 = std::move(results);
+			return true;
+		}
+
 		bool handle_entity_create(const nlohmann::json& params, nlohmann::json& out_result, string_t& out_error)
 		{
 			editor_world_handle_t world_hdl	   = {};
@@ -1557,6 +1689,21 @@ namespace sfg
 		if (method == "entity_get")
 		{
 			out_ok = handle_entity_get(params, out_result, out_error);
+			return true;
+		}
+
+		if (method == "particle_control")
+		{
+			try
+			{
+				out_ok = handle_particle_control(params, out_result, out_error);
+			}
+			catch (const nlohmann::json::exception& error)
+			{
+				out_ok	  = false;
+				out_error = error.what();
+			}
+
 			return true;
 		}
 

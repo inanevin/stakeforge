@@ -252,7 +252,6 @@ namespace sfg
 		ui::widget_id_t						  _right_pane					  = NULL_WIDGET;
 		ui::widget_id_t						  _right_content				  = NULL_WIDGET;
 		ui::widget_id_t						  _event_list					  = NULL_WIDGET;
-		ui::widget_id_t						  _timecode_frame				  = NULL_WIDGET;
 		ui::widget_id_t						  _duration_label				  = NULL_WIDGET;
 		ui::widget_id_t						  _scrub_seconds_frame			  = NULL_WIDGET;
 		ui::widget_id_t						  _scrub_seconds_label			  = NULL_WIDGET;

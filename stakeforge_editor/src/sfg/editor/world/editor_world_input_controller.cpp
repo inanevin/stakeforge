@@ -433,7 +433,9 @@ namespace sfg
 			return true;
 		}
 
-		if (key == static_cast<u16>(input_code_e::key_x) || (key == static_cast<u16>(input_code_e::key_d) && ctrl_pressed))
+		const bool is_delete = key == static_cast<u16>(input_code_e::key_delete) || (!ctrl_pressed && key == static_cast<u16>(input_code_e::key_x));
+
+		if (is_delete || (key == static_cast<u16>(input_code_e::key_d) && ctrl_pressed))
 		{
 			cancel_gizmo_action();
 			cancel_component_handle_action();
@@ -448,10 +450,8 @@ namespace sfg
 			entities.resize(selected.size);
 			entities.resize(_world->get_edit_context().collect_selected_mutable_root_entities(_world->get_world(), {.data = entities.data(), .size = entities.size()}));
 
-			if (key == static_cast<u16>(input_code_e::key_x))
-			{
+			if (is_delete)
 				editor_commands_entity_t::destroy(_handle, entities);
-			}
 			else
 			{
 				frame_vector_t<entity_id_t> duplicates = {};

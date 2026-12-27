@@ -86,7 +86,7 @@ namespace sfg
 			{.text = "Move Up", .command = whc_move_up},
 			{.text = "Move Down", .command = whc_move_down},
 			{.text = "Toggle Visible", .command = whc_toggle_visible},
-			{.text = "Delete", .shortcut = "Del", .command = whc_delete},
+			{.text = "Delete", .shortcut = "X / DEL", .command = whc_delete},
 		};
 	}
 
@@ -710,7 +710,7 @@ namespace sfg
 		if (panel._selected_node_guids.empty())
 			return;
 
-		if (ev.key == static_cast<u16>(input_code_e::key_delete))
+		if (ev.key == static_cast<u16>(input_code_e::key_delete) || (!ctrl && ev.key == static_cast<u16>(input_code_e::key_x)))
 			panel.delete_selected_nodes();
 		else if (ev.key == static_cast<u16>(input_code_e::key_f2) && panel._selected_node_guid != NULL_SID)
 			panel.request_rename_node(panel._selected_node_guid);
