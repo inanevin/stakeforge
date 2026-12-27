@@ -938,7 +938,8 @@ namespace
 					  {"variant",
 					   {{"type", "string"},
 						{"description",
-						 "Template variant (material: opaque/opaque_unlit/transparent/transparent_unlit/skybox/sprite_lit/sprite_unlit/decal/line/particle; shader: lit/unlit/ui/ui_text/ui_texture/skybox/sprite_lit/sprite_unlit/decal/line/particle/custom)."}}},
+						 "Template variant (material: opaque/opaque_unlit/transparent/transparent_unlit/skybox/sprite_lit/sprite_unlit/decal/line/particle/particle_lit; shader: "
+						 "lit/unlit/ui/ui_text/ui_texture/skybox/sprite_lit/sprite_unlit/decal/line/particle/particle_lit/custom)."}}},
 					  {"folder_path", {{"type", "string"}, {"description", "Target folder relative to assets/ (auto-created if missing)."}}},
 					  {"folder_guid", {{"type", "integer"}, {"description", "Target folder GUID."}}},
 					  {"embedded_source", {{"description", "Optional JSON object (or raw string) applied to embedded_source immediately after creation."}}},

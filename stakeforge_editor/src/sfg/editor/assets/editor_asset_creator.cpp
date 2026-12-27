@@ -83,6 +83,8 @@ namespace sfg
 				return "editor/templates/materials/material_line.sfg_asset";
 			case "particle"_hs:
 				return "editor/templates/materials/material_particle.sfg_asset";
+			case "particle_lit"_hs:
+				return "editor/templates/materials/material_particle_lit.sfg_asset";
 			default:
 				return nullptr;
 			}
@@ -124,6 +126,9 @@ namespace sfg
 				return true;
 			case "particle"_hs:
 				out_entry = {.template_rel = "shaders/stock_renderer/sprite/particle.hlsl", .shader_type = shader_type_e::particle_shader};
+				return true;
+			case "particle_lit"_hs:
+				out_entry = {.template_rel = "shaders/stock_renderer/sprite/particle_lit.hlsl", .shader_type = shader_type_e::particle_shader};
 				return true;
 			case "custom"_hs:
 				out_entry = {.template_rel = "shaders/custom/custom.hlsl", .shader_type = shader_type_e::custom_shader};

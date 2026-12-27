@@ -37,7 +37,6 @@ namespace sfg
 		constexpr f32 CARD_PROGRESS_HEIGHT_MULTIPLIER = 4.2f;
 		constexpr f32 CARD_ROUNDING					  = 4.0f;
 		constexpr u16 CARD_ROUNDING_SEGS			  = 6u;
-		constexpr f32 CARD_ACCENT_WIDTH				  = 3.0f;
 		constexpr f32 ACTION_TEXT_WIDTH_FACTOR		  = 0.65f;
 
 		vec4f_t get_severity_color(editor_notification_severity_e severity)
@@ -72,7 +71,7 @@ namespace sfg
 			}
 		}
 
-		ui::widget_id_t make_card_root(ui::ui_context_t& ui, ui::widget_id_t parent, const char* debug_name, const vec4f_t& accent_color, ui::widget_id_t& out_row, f32 height_multiplier = CARD_HEIGHT_MULTIPLIER)
+		ui::widget_id_t make_card_root(ui::ui_context_t& ui, ui::widget_id_t parent, const char* debug_name, ui::widget_id_t& out_row, f32 height_multiplier = CARD_HEIGHT_MULTIPLIER)
 		{
 			const editor_theme_t& theme = editor_theme_t::get();
 			ui::layout_tree_t&	  tree	= ui.get_tree();
@@ -89,7 +88,6 @@ namespace sfg
 			root_in.size_value		 = {1.0f, theme.item_height * height_multiplier};
 			root_in.flow			 = ui::flow_e::row;
 			root_in.child_spacing	 = 0.0f;
-			root_in.child_margins	 = {0.0f, 0.0f, 0.0f, theme.margin_horizontal * 0.5f};
 			root_in.child_clip_mode	 = ui::clip_mode_e::scissor_rect;
 
 			ui::vg_rect_paint_t card_rect = {};
@@ -104,26 +102,6 @@ namespace sfg
 			paint.set_rect(root, card_rect);
 
 			const u32 content_draw_order = tree.draw_order(root) + 1;
-
-			const ui::widget_id_t accent = ui.allocate_widget();
-			ui.set_widget_debug_name(accent, "notification_accent");
-			tree.attach(root, accent);
-			tree.draw_order(accent) = content_draw_order;
-
-			ui::layout_in_t& accent_in = tree.in(accent);
-			accent_in.pos_mode_y	   = ui::pos_mode_e::relative_in_parent;
-			accent_in.pos_value.y	   = 0.5f;
-			accent_in.anchor_y		   = ui::anchor_e::center;
-			accent_in.size_mode_x	   = ui::axis_mode_e::fixed;
-			accent_in.size_mode_y	   = ui::axis_mode_e::parent_relative;
-			accent_in.size_value	   = {CARD_ACCENT_WIDTH, 0.65f};
-
-			ui::vg_rect_paint_t accent_rect = {};
-			accent_rect.fill_color_a		= accent_color;
-			accent_rect.fill_color_b		= accent_color;
-			accent_rect.rounding			= 1.5f;
-			accent_rect.rounding_segs		= 4;
-			paint.set_rect(accent, accent_rect);
 
 			out_row = ui.allocate_widget();
 			ui.set_widget_debug_name(out_row, "notification_row");
@@ -211,7 +189,7 @@ namespace sfg
 		const vec4f_t		  severity_color = get_severity_color(_severity);
 		ui::widget_id_t		  row			 = NULL_WIDGET;
 
-		_root = make_card_root(ui, parent, "notification_log_card", severity_color, row);
+		_root = make_card_root(ui, parent, "notification_log_card", row);
 
 		const ui::widget_id_t icon_wrapper = ui.allocate_widget();
 		ui.set_widget_debug_name(icon_wrapper, "notification_log_icon_wrapper");
@@ -342,7 +320,7 @@ namespace sfg
 		const vec4f_t inner_color = _spinner_inner.w > 0.0f ? _spinner_inner : theme.color_accent0;
 		const f32	  height_mult = _show_progress_bar ? CARD_PROGRESS_HEIGHT_MULTIPLIER : CARD_HEIGHT_MULTIPLIER;
 
-		_root = make_card_root(ui, parent, "notification_work_card", outer_color, row, height_mult);
+		_root = make_card_root(ui, parent, "notification_work_card", row, height_mult);
 
 		ui::widget_id_t header_row = row;
 

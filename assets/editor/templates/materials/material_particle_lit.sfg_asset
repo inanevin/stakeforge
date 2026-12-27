@@ -1,0 +1,96 @@
+{
+    "cook_options": {},
+    "descriptor": 16236617666659617082,
+    "embedded_source": {
+        "blend_mode": "alpha",
+        "double_sided": true,
+        "parameters": [
+            {
+                "hint": "color_hdr",
+                "name": "tint",
+                "type": "vec4",
+                "value": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            {
+                "hint": "color_hdr",
+                "name": "emissive",
+                "type": "vec4",
+                "value": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            {
+                "hint": "none",
+                "name": "roughness",
+                "type": "f32",
+                "value": [
+                    0.85,
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            {
+                "hint": "none",
+                "name": "metallic",
+                "type": "f32",
+                "value": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            {
+                "hint": "none",
+                "name": "normal_strength",
+                "type": "f32",
+                "value": [
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            {
+                "hint": "none",
+                "name": "spherical_normal",
+                "type": "f32",
+                "value": [
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            }
+        ],
+        "samplers": [
+            {
+                "name": "normal",
+                "sampler": 1009
+            }
+        ],
+        "schema": "sfg.schema.material",
+        "shader": 1063,
+        "textures": [
+            {
+                "name": "normal",
+                "texture": 1004
+            }
+        ],
+        "use_alpha_cutoff": false,
+        "write_reflections": true,
+        "write_shadows": false
+    },
+    "guid": 1064,
+    "source_guid": 0,
+    "thumbnail_guid": 0
+}

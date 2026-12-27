@@ -242,8 +242,6 @@ namespace sfg
 	{
 		editor_tooltip_controller_t* tooltips = editor_tooltip_controller_t::find(*_ui);
 
-		tooltips->clear_tooltip(_canvas);
-		tooltips->clear_tooltip(_gradient_bar);
 		tooltips->clear_tooltip(_range_bipolar_btn);
 		tooltips->clear_tooltip(_range_unipolar_btn);
 
@@ -489,8 +487,6 @@ namespace sfg
 		listener.on_drag_end		   = on_canvas_drag_end;
 		listener.on_key				   = on_canvas_key;
 		ui.get_input().set_listener(_canvas, listener);
-
-		editor_tooltip_controller_t::find(ui)->set_tooltip(_canvas, {.text = "Double-click to add key. Drag empty space to marquee-select. Drag keys to move (Ctrl snaps). Right-click or X/Del to remove."});
 	}
 
 	void editor_widget_curve_edit_t::init_gradient_bar(ui::ui_context_t& ui)
@@ -517,8 +513,6 @@ namespace sfg
 		listener.on_drag			   = on_gradient_drag;
 		listener.on_drag_end		   = on_gradient_drag_end;
 		ui.get_input().set_listener(_gradient_bar, listener);
-
-		editor_tooltip_controller_t::find(ui)->set_tooltip(_gradient_bar, {.text = "Drag color stop to retime. Double-click to insert stop. Right-click stop to remove."});
 	}
 
 	void editor_widget_curve_edit_t::init_key_card(ui::ui_context_t& ui)

@@ -39,7 +39,8 @@ float3 sfg_evaluate_forward_lit(
 	float ambient_occlusion,
 	float roughness,
 	float metallic,
-	float3 emissive)
+	float3 emissive,
+	bool apply_fog = true)
 {
 	StructuredBuffer<sfg_gpu_light> light_buffer = sfg_get_ssbo<sfg_gpu_light>(scene.lights_buffer);
 	StructuredBuffer<sfg_gpu_shadow_view> shadow_buffer = sfg_get_ssbo<sfg_gpu_shadow_view>(scene.shadow_views_buffer);
@@ -91,7 +92,7 @@ float3 sfg_evaluate_forward_lit(
 
 	float3 final_color = lighting + emissive;
 
-	if ((view_data.flags & SFG_VIEW_FLAG_SAMPLE_FOG) != 0)
+	if (apply_fog && (view_data.flags & SFG_VIEW_FLAG_SAMPLE_FOG) != 0)
 		final_color = sfg_apply_fog(final_color, world_pos, view_data.camera_pos.xyz, scene.fog);
 
 	return final_color;

@@ -54,13 +54,13 @@ struct sfg_globals
 
 ### Standard Include Paths
 
-The cooker always searches the shader's own directory first, then `cook_options.include_dirs` (default `["assets/shaders/"]`, resolved relative to the editor/game running directory):
+The cooker always searches the shader's own directory first, then `cook_options.include_dirs` (default `["assets/shaders/"]`, resolved relative to the editor/game running directory). For IDE navigation and reference, the editor also mirrors the engine shader includes (read-only) to `Intermediate/Shaders/` and registers it in `shadertoolsconfig.json` and `.vscode/settings.json`:
 - Core utilities: `"layout_defines.hlsl"`, `"packing_utils.hlsl"`, `"depth.hlsl"`, `"normal.hlsl"`, `"cubemap.hlsl"`
 - Stock renderer defs: `"stock_renderer/definitions/definitions.hlsl"`
 - Pass includes:
   - Objects: `"stock_renderer/object/surface_common.hlsl"`, `"stock_renderer/object/lit_pass.hlsl"`, `"stock_renderer/object/unlit_pass.hlsl"`
   - Sprites: `"stock_renderer/sprite/sprite_common.hlsl"`, `"stock_renderer/sprite/sprite_lit_pass.hlsl"`, `"stock_renderer/sprite/sprite_unlit_pass.hlsl"`
-  - Particles: `"stock_renderer/sprite/particle_common.hlsl"`, `"stock_renderer/sprite/particle_pass.hlsl"`
+  - Particles: `"stock_renderer/sprite/particle_common.hlsl"`, `"stock_renderer/sprite/particle_pass.hlsl"`, `"stock_renderer/sprite/particle_lit_pass.hlsl"`
   - Decals: `"stock_renderer/decal/decal_common.hlsl"`, `"stock_renderer/decal/decal_pass.hlsl"`
   - Lines: `"stock_renderer/line/line_common.hlsl"`, `"stock_renderer/line/line_pass.hlsl"`
   - Skybox: `"stock_renderer/sky/skybox_pass.hlsl"`
@@ -124,7 +124,7 @@ void sfg_modify_vertex(inout sfg_vertex_data v, sfg_gpu_entity entity, sfg_gpu_m
 ### Other Material Shader Hooks
 
 - **Sprites** (`sprite_lit_shader` / `sprite_unlit_shader`): define `sfg_eval_sprite(sfg_sprite_input, sfg_gpu_material, material_data)` then include `sprite_lit_pass.hlsl` or `sprite_unlit_pass.hlsl`.
-- **Particles** (`particle_shader`): define `sfg_eval_particle(...)` then include `particle_pass.hlsl`.
+- **Particles** (`particle_shader`): define `sfg_eval_particle(...)` then include `particle_pass.hlsl` (unlit), or define `sfg_eval_particle_lit(sfg_particle_lit_input, sfg_gpu_material, material_data)` returning `sfg_particle_lit_surface` then include `particle_lit_pass.hlsl` (forward-lit).
 - **Decals** (`decal_shader`): define decal surface eval then include `decal_pass.hlsl`.
 - **Lines** (`line_shader`): define `sfg_eval_line(...)` then include `line_pass.hlsl`.
 - **Skybox** (`skybox_shader`): define `sfg_eval_sky(float3 direction, sfg_gpu_material mat, material_data mat_data)` then include `skybox_pass.hlsl`.

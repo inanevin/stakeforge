@@ -87,9 +87,11 @@ namespace sfg
 	static inline constexpr resource_handle_t DEFAULT_CANVAS_UI_TEXT_SHADER_ASSET_GUID	  = 1056;
 	static inline constexpr resource_handle_t DEFAULT_CANVAS_UI_TEXTURE_SHADER_ASSET_GUID = 1057;
 
-	static inline constexpr resource_handle_t DEFAULT_DECAL_SHADER_ASSET_GUID	= 1060;
-	static inline constexpr resource_handle_t DEFAULT_DECAL_TEXTURE_ASSET_GUID	= 1061;
-	static inline constexpr resource_handle_t DEFAULT_DECAL_MATERIAL_ASSET_GUID = 1062;
+	static inline constexpr resource_handle_t DEFAULT_DECAL_SHADER_ASSET_GUID		   = 1060;
+	static inline constexpr resource_handle_t DEFAULT_DECAL_TEXTURE_ASSET_GUID		   = 1061;
+	static inline constexpr resource_handle_t DEFAULT_DECAL_MATERIAL_ASSET_GUID		   = 1062;
+	static inline constexpr resource_handle_t DEFAULT_PARTICLE_LIT_SHADER_ASSET_GUID   = 1063;
+	static inline constexpr resource_handle_t DEFAULT_PARTICLE_LIT_MATERIAL_ASSET_GUID = 1064;
 
 	class resource_manager_t;
 	class istream_t;

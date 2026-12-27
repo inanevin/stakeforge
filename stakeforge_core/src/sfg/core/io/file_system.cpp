@@ -95,6 +95,23 @@ namespace sfg
 		return removed > 0;
 	}
 
+	bool file_system_t::set_read_only(const char* path, bool read_only)
+	{
+		std::error_code						error		= {};
+		const std::filesystem::perms		write_perms = std::filesystem::perms::owner_write | std::filesystem::perms::group_write | std::filesystem::perms::others_write;
+		const std::filesystem::perm_options options		= read_only ? std::filesystem::perm_options::remove : std::filesystem::perm_options::add;
+
+		std::filesystem::permissions(path, write_perms, options, error);
+
+		if (error)
+		{
+			SFG_ERR("could not update read-only permissions for {0}: {1}", path, error.message());
+			return false;
+		}
+
+		return true;
+	}
+
 	bool file_system_t::is_directory(const char* path)
 	{
 		return std::filesystem::is_directory(path);

@@ -89,6 +89,12 @@ namespace sfg
 		/// <returns><c>true</c> if at least one entry was deleted without error; <c>false</c> if the path did not exist or removal failed.</returns>
 		static bool delete_directory(const char* path);
 
+		/// <summary>
+		/// Sets or clears write permissions on the file at <paramref name="path"/>.
+		/// </summary>
+		/// <returns><c>true</c> on success; <c>false</c> on filesystem error.</returns>
+		static bool set_read_only(const char* path, bool read_only);
+
 		/// <summary>Returns <c>true</c> if <paramref name="path"/> exists and refers to a directory.</summary>
 		static bool is_directory(const char* path);
 

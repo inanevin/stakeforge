@@ -20,8 +20,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 #include "editor/editor_project.hpp"
+#include "editor/editor_directories.hpp"
 #include "editor/editor_upgrader.hpp"
 
+#include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/io/file_system.hpp>
 #include <sfg/core/io/log.hpp>
@@ -327,6 +329,191 @@ namespace sfg
 			sync_codex_config(project_dir, abs_project_dir, abs_mcp_exe);
 		}
 
+		void sync_shader_tools_config(const string_t& project_dir)
+		{
+			const string_t config_path	= project_dir + "shadertoolsconfig.json";
+			const bool	   file_existed = file_system_t::exists(config_path.c_str());
+			nlohmann::json root			= nlohmann::json::object();
+			bool		   changed		= !file_existed;
+
+			if (file_existed)
+			{
+				const string_t		 existing_text = file_system_t::read_file_as_string(config_path.c_str());
+				const nlohmann::json parsed		   = nlohmann::json::parse(existing_text, nullptr, false, true);
+
+				if (parsed.is_discarded() || !parsed.is_object())
+				{
+					SFG_WARN("could not parse shadertoolsconfig.json at {0}; skipping update", config_path);
+					return;
+				}
+
+				root = parsed;
+			}
+
+			if (!root.contains("root"))
+			{
+				root["root"] = true;
+				changed		 = true;
+			}
+
+			if (!root.contains("hlsl.additionalIncludeDirectories") || !root["hlsl.additionalIncludeDirectories"].is_array())
+			{
+				root["hlsl.additionalIncludeDirectories"] = nlohmann::json::array();
+				changed									  = true;
+			}
+
+			nlohmann::json& includes	= root["hlsl.additionalIncludeDirectories"];
+			const auto		existing_it = std::find_if(includes.begin(), includes.end(), [](const nlohmann::json& item) { return item.is_string() && item.get<string_t>() == "Intermediate/Shaders"; });
+
+			if (existing_it == includes.end())
+			{
+				includes.push_back("Intermediate/Shaders");
+				changed = true;
+			}
+
+			if (!changed)
+				return;
+
+			const string_t desired_text = root.dump(4) + "\n";
+
+			if (!serializer_t::write_to_file(config_path.c_str(), desired_text))
+				SFG_WARN("could not write shadertoolsconfig.json at {0}", config_path);
+		}
+
+		void sync_vscode_shader_settings(const string_t& project_dir)
+		{
+			const string_t vscode_dir	 = project_dir + ".vscode/";
+			const string_t settings_path = vscode_dir + "settings.json";
+			const bool	   file_existed	 = file_system_t::exists(settings_path.c_str());
+			nlohmann::json root			 = nlohmann::json::object();
+			bool		   changed		 = !file_existed;
+
+			if (file_existed)
+			{
+				const string_t		 existing_text = file_system_t::read_file_as_string(settings_path.c_str());
+				const nlohmann::json parsed		   = nlohmann::json::parse(existing_text, nullptr, false, true);
+
+				if (parsed.is_discarded() || !parsed.is_object())
+				{
+					SFG_WARN("could not parse VS Code settings at {0}; skipping shader include update", settings_path);
+					return;
+				}
+
+				root = parsed;
+			}
+
+			if (!root.contains("shader-validator.includes") || !root["shader-validator.includes"].is_array())
+			{
+				root["shader-validator.includes"] = nlohmann::json::array();
+				changed							  = true;
+			}
+
+			nlohmann::json& includes	= root["shader-validator.includes"];
+			const auto		existing_it = std::find_if(includes.begin(), includes.end(), [](const nlohmann::json& item) { return item.is_string() && item.get<string_t>() == "${workspaceFolder}/Intermediate/Shaders"; });
+
+			if (existing_it == includes.end())
+			{
+				includes.push_back("${workspaceFolder}/Intermediate/Shaders");
+				changed = true;
+			}
+
+			if (!changed)
+				return;
+
+			if (!file_system_t::ensure_directory(vscode_dir.c_str()))
+			{
+				SFG_WARN("could not create VS Code config directory at {0}", vscode_dir);
+				return;
+			}
+
+			const string_t desired_text = root.dump(4) + "\n";
+
+			if (!serializer_t::write_to_file(settings_path.c_str(), desired_text))
+				SFG_WARN("could not write VS Code settings at {0}", settings_path);
+		}
+
+		void sync_shader_workspace(const string_t& project_dir, const string_t& intermediate_path)
+		{
+			const string_t& editor_assets = editor_directories_t::get_editor_assets();
+
+			if (editor_assets.empty())
+				return;
+
+			const string_t src_dir = editor_assets + "shaders/";
+
+			if (!file_system_t::is_directory(src_dir.c_str()))
+				return;
+
+			sync_shader_tools_config(project_dir);
+			sync_vscode_shader_settings(project_dir);
+
+			vector_t<string_t> src_files = {};
+			file_system_t::get_files_recursive(src_dir.c_str(), src_files);
+			std::sort(src_files.begin(), src_files.end());
+
+			u64 content_hash = hashing_t::hash_u64("shader-includes-v1");
+
+			for (const string_t& src_file : src_files)
+			{
+				const string_t rel		= file_system_t::get_relative(src_dir.c_str(), src_file.c_str());
+				const u64	   size		= file_system_t::get_file_size(src_file.c_str());
+				const u64	   modified = file_system_t::get_last_modified_ticks(src_file.c_str());
+				content_hash			= hashing_t::hash_u64(content_hash, rel.data(), rel.size());
+				content_hash			= hashing_t::hash_u64_combine(content_hash, size, modified);
+			}
+
+			char sig_buf[64] = {};
+			std::snprintf(sig_buf, sizeof(sig_buf), "shader-includes-v1\n%016llx\n", static_cast<unsigned long long>(content_hash));
+
+			const string_t signature = sig_buf;
+			const string_t dst_dir	 = intermediate_path + "Shaders/";
+			const string_t sig_path	 = dst_dir + "sync_signature.txt";
+
+			if (file_system_t::exists(sig_path.c_str()) && file_system_t::read_file_as_string(sig_path.c_str()) == signature)
+				return;
+
+			if (file_system_t::exists(dst_dir.c_str()))
+			{
+				vector_t<string_t> existing_files = {};
+				file_system_t::get_files_recursive(dst_dir.c_str(), existing_files);
+
+				for (const string_t& existing_file : existing_files)
+					file_system_t::set_read_only(existing_file.c_str(), false);
+
+				file_system_t::delete_directory(dst_dir.c_str());
+			}
+
+			if (!file_system_t::ensure_directory(dst_dir.c_str()))
+			{
+				SFG_WARN("could not create shader includes directory at {0}", dst_dir);
+				return;
+			}
+
+			for (const string_t& src_file : src_files)
+			{
+				const string_t rel		  = file_system_t::get_relative(src_dir.c_str(), src_file.c_str());
+				const string_t dst_file	  = dst_dir + rel;
+				const string_t dst_parent = file_system_t::get_directory_of_file(dst_file.c_str());
+
+				if (!dst_parent.empty() && !file_system_t::ensure_directory(dst_parent.c_str()))
+				{
+					SFG_WARN("could not create shader includes subdirectory {0}", dst_parent);
+					continue;
+				}
+
+				if (!file_system_t::copy_file(src_file.c_str(), dst_file.c_str()))
+				{
+					SFG_WARN("could not copy shader include {0} to {1}", src_file, dst_file);
+					continue;
+				}
+
+				file_system_t::set_read_only(dst_file.c_str(), true);
+			}
+
+			if (!serializer_t::write_to_file(sig_path.c_str(), signature))
+				SFG_WARN("could not write shader includes sync signature {0}", sig_path);
+		}
+
 		void sync_agent_workspace(const string_t& project_dir, const string_t& intermediate_path, const string_t& assets_path, const string_t& sdk_path, const string_t& cmake_path, const string_t& build_path)
 		{
 			const string_t project_agents_path	= project_dir + "AGENTS.md";
@@ -338,8 +525,10 @@ namespace sfg
 					SFG_WARN("could not create starter AGENTS.md at {0}", project_agents_path);
 			}
 
-			const string_t abs_sdk_path	  = file_system_t::get_absolute_path(sdk_path.c_str());
-			const string_t abs_cmake_path = file_system_t::get_absolute_path(cmake_path.c_str());
+			const string_t abs_sdk_path			 = file_system_t::get_absolute_path(sdk_path.c_str());
+			const string_t abs_cmake_path		 = file_system_t::get_absolute_path(cmake_path.c_str());
+			const string_t abs_assets_path		 = file_system_t::get_absolute_path(assets_path.c_str());
+			const string_t abs_intermediate_path = file_system_t::get_absolute_path(intermediate_path.c_str());
 
 			const string_t abs_mcp_exe = abs_sdk_path + "tools/mcp/stakeforge_mcp.exe";
 			sync_mcp_config(project_dir, abs_mcp_exe);
@@ -358,6 +547,8 @@ namespace sfg
 			sdk_paths_content += "configuration = " + string_t(SFG_CONFIGURATION) + "\n";
 			sdk_paths_content += "sdk_root = " + abs_sdk_path + "\n";
 			sdk_paths_content += "engine_include_and_sources = " + abs_sdk_path + "include/sfg/\n";
+			sdk_paths_content += "engine_shaders = " + abs_assets_path + "shaders/\n";
+			sdk_paths_content += "project_shader_includes = " + abs_intermediate_path + "Shaders/\n";
 			sdk_paths_content += "cmake_exe = " + abs_cmake_path + "\n";
 			sdk_paths_content += "mcp_exe = " + abs_mcp_exe + "\n";
 			sdk_paths_content += "plugin_build_dir = " + build_path + "\n";
@@ -432,6 +623,9 @@ namespace sfg
 
 		*this = std::move(project);
 		engine_runtime_t::get().update_project_settings(settings.project_settings);
+
+		const string_t project_dir = file_system_t::get_directory_of_file(_runtime.path.c_str());
+		sync_shader_workspace(project_dir, _runtime.intermediate_path);
 
 		return true;
 	}

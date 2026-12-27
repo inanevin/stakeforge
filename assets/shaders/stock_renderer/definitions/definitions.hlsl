@@ -23,6 +23,25 @@ in GAME-LINKING-EXCEPTION.md.
 #ifndef SFG_DEFINITIONS_HLSL
 #define SFG_DEFINITIONS_HLSL
 
+#ifndef SFG_MATERIAL_TEXTURE
+#define SFG_MATERIAL_TEXTURE(...)
+#endif
+#ifndef SFG_MATERIAL_SAMPLER
+#define SFG_MATERIAL_SAMPLER(...)
+#endif
+#ifndef SFG_MATERIAL_PARAM_F32
+#define SFG_MATERIAL_PARAM_F32(...)
+#endif
+#ifndef SFG_MATERIAL_PARAM_U32
+#define SFG_MATERIAL_PARAM_U32(...)
+#endif
+#ifndef SFG_MATERIAL_PARAM_VEC2
+#define SFG_MATERIAL_PARAM_VEC2(...)
+#endif
+#ifndef SFG_MATERIAL_PARAM_VEC4
+#define SFG_MATERIAL_PARAM_VEC4(...)
+#endif
+
 #include "layout_defines.hlsl"
 
 static const uint SFG_INVALID_GPU_INDEX = 0xffffffffu;
@@ -139,6 +158,9 @@ float4 sfg_unpack_direction_10_10_10_2(uint packed)
 }
 
 /* materials (srv) */
+
+static const uint SFG_MATERIAL_FLAG_DOUBLE_SIDED = 1u << 0;
+static const uint SFG_MATERIAL_FLAG_ALPHA_CUTOFF = 1u << 1;
 
 struct sfg_gpu_material
 {

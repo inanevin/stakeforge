@@ -45,6 +45,11 @@
             "source": "shaders/stock_renderer/sprite/particle.hlsl"
         },
         {
+            "name": "default_shader_particle_lit",
+            "template": "editor/templates/shaders/default_shader_particle_lit.sfg_asset",
+            "source": "shaders/stock_renderer/sprite/particle_lit.hlsl"
+        },
+        {
             "name": "default_sprite_circle",
             "template": "editor/templates/textures/default_sprite_circle.sfg_asset",
             "source": "editor/templates/textures/default_sprite_circle.png"
@@ -168,6 +173,10 @@
         {
             "name": "default_particle_material",
             "template": "editor/templates/materials/default_particle_material.sfg_asset"
+        },
+        {
+            "name": "default_particle_lit_material",
+            "template": "editor/templates/materials/default_particle_lit_material.sfg_asset"
         },
         {
             "name": "default_sprite_lit_material",
