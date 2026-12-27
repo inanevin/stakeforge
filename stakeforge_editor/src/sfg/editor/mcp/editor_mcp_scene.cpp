@@ -564,6 +564,12 @@ namespace sfg
 
 		bool patch_component_fields(editor_world_handle_t world_hdl, world_t& world, entity_id_t entity, const reflected_type_t& reflected, const nlohmann::json& fields_patch, nlohmann::json& out_updated_json, string_t& out_error)
 		{
+			if (world.get_component_table<component_prefab_reference_t>().has(entity))
+			{
+				out_error = "Break the prefab link before editing components.";
+				return false;
+			}
+
 			if (reflected.flags.is_set(reflected_type_flag_tag_component) || reflected.size == 0)
 			{
 				out_updated_json = nlohmann::json::object();
@@ -668,6 +674,14 @@ namespace sfg
 
 		bool apply_entity_info_edits(editor_world_handle_t world_hdl, world_t& world, entity_id_t entity, const nlohmann::json& params, bool allow_world_space, string_t& out_error)
 		{
+			const auto* link = world.get_component_table<component_prefab_reference_t>().find_as_const<component_prefab_reference_t>(entity);
+
+			if (link != nullptr && (!link->is_root || params.contains("enabled")))
+			{
+				out_error = "Only the name and transform of a linked prefab root can be edited here.";
+				return false;
+			}
+
 			const editor_entity_info_data_t prev	= editor_commands_entity_info_t::read(world, entity);
 			editor_entity_info_data_t		post	= prev;
 			bool							changed = false;
@@ -1228,6 +1242,12 @@ namespace sfg
 			if (entity == NULL_ENTITY_ID)
 				return false;
 
+			if (world.get_component_table<component_prefab_reference_t>().has(entity))
+			{
+				out_error = "Break the prefab link before editing components.";
+				return false;
+			}
+
 			const reflected_type_t* reflected = resolve_component_type(params, out_error);
 
 			if (reflected == nullptr)
@@ -1284,6 +1304,12 @@ namespace sfg
 
 			if (entity == NULL_ENTITY_ID)
 				return false;
+
+			if (world.get_component_table<component_prefab_reference_t>().has(entity))
+			{
+				out_error = "Break the prefab link before editing components.";
+				return false;
+			}
 
 			const reflected_type_t* reflected = resolve_component_type(params, out_error);
 

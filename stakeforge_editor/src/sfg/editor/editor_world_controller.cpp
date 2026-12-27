@@ -842,19 +842,91 @@ namespace sfg
 		controller._pending_show_world_panel	  = false;
 	}
 
+	void editor_world_controller_t::reload_prefabs(span_t<const sid_t> prefabs)
+	{
+		// Stopping play restores the snapshot using the latest prefab templates.
+		if (_main_world.is_null() || _play_session.is_playing())
+			return;
+
+		editor_world_t&				  editor_world = *_worlds.get(_main_world);
+		world_t&					  world		   = editor_world.get_world();
+		auto&						  context	   = editor_world.get_edit_context();
+		frame_vector_t<entity_guid_t> selection	   = {};
+		const entity_guid_t			  anchor_guid  = world.get_entity_guid(context.get_entity_anchor());
+
+		for (entity_id_t entity : context.get_selected_entities())
+			selection.push_back(world.get_entity_guid(entity));
+
+		bool refreshed = false;
+
+		for (sid_t guid : prefabs)
+		{
+			bool changed = false;
+
+			if (!world_cooker_t::reload_prefab_instances(world, guid, changed))
+			{
+				SFG_ERR("failed to refresh prefab instances for {0}", guid);
+				editor_notification_controller_t::get().push_log_notification({.message = "Could not reload prefab instances. Existing instances were kept.", .severity = editor_notification_severity_e::error});
+				continue;
+			}
+
+			refreshed |= changed;
+		}
+
+		if (!refreshed)
+			return;
+
+		// Child slots may have been reused for different entities.
+		frame_vector_t<entity_id_t> selected = {};
+
+		for (entity_guid_t guid : selection)
+		{
+			const entity_id_t entity = world.find_by_guid(guid);
+
+			if (entity != NULL_ENTITY_ID)
+				selected.push_back(entity);
+		}
+
+		entity_id_t anchor = world.find_by_guid(anchor_guid);
+
+		if (anchor == NULL_ENTITY_ID && !selected.empty())
+			anchor = selected.back();
+
+		if (!selection.empty())
+			context.apply_entity_selection({.data = selected.data(), .size = selected.size()}, anchor);
+
+		if (editor_panel_t* panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_ENTITIES))
+			static_cast<editor_panel_entities_t*>(panel)->refresh_entities();
+	}
+
 	void editor_world_controller_t::on_assets_action(editor_asset_manager_t& asset_manager, editor_asset_action_e action, span_t<const sid_t> asset_guids, void* user_data)
 	{
 		editor_world_controller_t& controller = *static_cast<editor_world_controller_t*>(user_data);
 
 		if (action == editor_asset_action_e::cooked)
 		{
-			resource_manager_t& resources = resource_manager_t::get();
+			resource_manager_t&	  resources = resource_manager_t::get();
+			frame_vector_t<sid_t> prefabs	= {};
 
 			for (sid_t guid : asset_guids)
 			{
-				if (resources.find_entry(guid) != nullptr)
-					resources.reload_resource(guid);
+				const auto* asset  = asset_manager.find_asset(guid);
+				const bool	prefab = asset != nullptr && asset->descriptor == "prefab"_hs;
+
+				if (resources.find_entry(guid) != nullptr && resources.reload_resource(guid) != resource_state_e::ready)
+				{
+					if (prefab)
+						editor_notification_controller_t::get().push_log_notification({.message = "Could not reload the prefab. Existing instances were kept.", .severity = editor_notification_severity_e::error});
+
+					continue;
+				}
+
+				if (prefab)
+					prefabs.push_back(guid);
 			}
+
+			if (!prefabs.empty())
+				controller.reload_prefabs({.data = prefabs.data(), .size = prefabs.size()});
 
 			for (editor_world_t* editor_world : controller._worlds)
 			{

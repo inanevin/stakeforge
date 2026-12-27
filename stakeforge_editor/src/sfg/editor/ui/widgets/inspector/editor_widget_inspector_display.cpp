@@ -215,7 +215,7 @@ namespace sfg
 							   {.label			 = reflected_type->display_name != nullptr ? reflected_type->display_name : reflected_type->name,
 								.icon			 = reflected_type->icon[0] != '\0' ? reflected_type->icon : ICON_COMPONENT_GENERIC,
 								.folded			 = state != nullptr && state->folded,
-								.settings_button = !prefab_blocked});
+								.settings_button = !prefab_referenced});
 
 			display.reflect->init(*_ui,
 								  display.fold->get_body(),
@@ -235,10 +235,10 @@ namespace sfg
 									  .dropdown_items_user_data = display.edit_user_data,
 									  .override_field			= override_field,
 									  .override_field_user_data = display.edit_user_data,
-									  .block_edits				= prefab_blocked,
+									  .block_edits				= prefab_referenced,
 								  });
 
-			if (!prefab_blocked)
+			if (!prefab_referenced)
 			{
 				ui::listener_bundle_t settings_listener = {};
 				settings_listener.user_data				= this;
@@ -275,7 +275,7 @@ namespace sfg
 			}
 		}
 
-		if (!prefab_blocked)
+		if (!prefab_referenced)
 			create_add_component_button();
 	}
 
@@ -290,7 +290,7 @@ namespace sfg
 		display->reflect->uninit();
 		delete display->reflect;
 
-		const bool prefab_blocked = _allow_prefab_blocks && is_selection_prefab_child();
+		const bool prefab_blocked = _allow_prefab_blocks && is_selection_prefab_referenced();
 		display->reflect		  = new editor_widget_reflection_t();
 
 		display->reflect->init(*_ui,
@@ -584,14 +584,17 @@ namespace sfg
 	void editor_widget_inspector_t::begin_component_edit(sid_t component_type)
 	{
 		clear_component_edit();
-		if (_allow_prefab_blocks && is_selection_prefab_child())
+
+		if (_allow_prefab_blocks && is_selection_prefab_referenced())
 			return;
 		_component_edit_entities.assign(_display_entities.begin(), _display_entities.end());
+
 		if (!serialize_component_streams(component_type, {.data = _component_edit_entities.data(), .size = _component_edit_entities.size()}, _component_edit_prev_streams))
 		{
 			clear_component_edit();
 			return;
 		}
+
 		_component_edit_type   = component_type;
 		_component_edit_active = true;
 	}

@@ -117,9 +117,20 @@ namespace sfg
 		void								  notify_assets_action(editor_asset_action_e action, span_t<const sid_t> asset_guids);
 
 	private:
+		friend class editor_asset_watcher_t;
+
+		void  collect_source_extensions(frame_vector_t<sid_t>& allowed_extensions) const;
+		void  scan_asset(string_t relative_path, bool initial_scan, frame_vector_t<sid_t>* out_added);
+		void  insert_discovered_asset(editor_asset_t asset, bool initial_scan, frame_vector_t<sid_t>* out_added);
+		sid_t register_folder(string_t relative_path);
+		void  remove_folder_paths(const string_t& root_rel);
+		void  remove_source(sid_t guid);
+		void  relocate_asset(editor_asset_t& asset, string_t path);
+		bool  relocate_source(sid_t guid, const string_t& path);
+		bool  relocate_folder(const string_t& old_prefix, const string_t& new_prefix, frame_vector_t<sid_t>& moved, frame_vector_t<sid_t>* changed_sources = nullptr);
+
 		bool  resolve_scan_root(const string_t& assets_path, sid_t parent_folder_guid, bool recursive, string_t& out_scan_root, bool& out_recursive) const;
 		bool  is_source_protected(const editor_asset_source_t& source) const;
-		u32	  count_source_references(sid_t source_guid) const;
 		sid_t generate_unique_guid(sid_t exclude_guid = NULL_SID) const;
 		void  on_assets_action(editor_asset_action_e action, span_t<const sid_t> asset_guids);
 		void  enqueue_cook_for_cookable(span_t<const sid_t> asset_guids) const;

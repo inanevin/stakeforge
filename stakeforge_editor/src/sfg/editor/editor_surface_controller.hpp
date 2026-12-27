@@ -32,6 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/assert.hpp>
 #include <sfg/core/math/vec2i16.hpp>
 #include <sfg/core/memory/dynamic_gen_pool.hpp>
+#include <sfg/core/vendor/nhlohmann/json_fwd.hpp>
 
 namespace sfg
 {
@@ -74,8 +75,8 @@ namespace sfg
 		void			 tick_surfaces(f32 dt);
 		void			 save_layout();
 		void			 apply_default_layout();
-		bool			 load_surface_dock_layout(editor_surface_t& surface, const string_t& dock_layout);
-		void			 load_primary_main_toolbar(editor_surface_t& surface, const string_t& main_toolbar);
+		bool			 load_surface_dock_layout(editor_surface_t& surface, const nlohmann::json& dock_layout);
+		void			 load_primary_main_toolbar(editor_surface_t& surface, const nlohmann::json& main_toolbar);
 		void			 set_debug_mode(bool enabled);
 		void			 set_text_subpixel_enabled();
 		void			 request_focus_main_world_view();

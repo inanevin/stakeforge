@@ -75,15 +75,16 @@ namespace sfg
 			dst[i] = '\0';
 		}
 
-		const string_t* find_options_json(span_t<const editor_asset_import_option_entry_t> options, sid_t import_descriptor_id)
+		const nlohmann::json& find_import_options(const vector_t<editor_asset_import_option_entry_t>& options, sid_t descriptor)
 		{
-			for (size_t i = 0; i < options.size; ++i)
+			for (const auto& entry : options)
 			{
-				if (options.data[i].import_descriptor_id == import_descriptor_id)
-					return &options.data[i].options_json;
+				if (entry.import_descriptor_id == descriptor)
+					return entry.options;
 			}
 
-			return nullptr;
+			static const nlohmann::json empty = nlohmann::json::object();
+			return empty;
 		}
 
 		string_t normalize_directory(const char* directory)
@@ -582,7 +583,7 @@ namespace sfg
 		});
 	}
 
-	bool editor_asset_importer_t::enqueue_import(sid_t target_folder_guid, span_t<const string_t> paths, span_t<const editor_asset_import_option_entry_t> options)
+	bool editor_asset_importer_t::enqueue_import(sid_t target_folder_guid, span_t<const string_t> paths, vector_t<editor_asset_import_option_entry_t> options)
 	{
 		SFG_ASSERT(SFG_IS_MAIN_THREAD());
 
@@ -600,6 +601,7 @@ namespace sfg
 		request.target_folder_guid = target_folder_guid;
 		request.type			   = request_type_e::import_files;
 		editor_asset_validator_t::resolve_shader_source_full_path(*_manager, DEFAULT_LIT_SHADER_ASSET_GUID, request.default_lit_shader_source_path);
+		request.options = std::move(options);
 		request.items.reserve(paths.size);
 
 		for (size_t i = 0; i < paths.size; ++i)
@@ -614,14 +616,7 @@ namespace sfg
 				continue;
 			}
 
-			import_item_t item = {};
-			item.descriptor	   = *desc;
-			item.source_path   = source_path;
-
-			if (const string_t* options_json = find_options_json(options, desc->id))
-				item.options_json = *options_json;
-
-			request.items.push_back(std::move(item));
+			request.items.push_back({.descriptor = *desc, .source_path = source_path});
 		}
 
 		if (request.items.empty())
@@ -1122,6 +1117,8 @@ namespace sfg
 			.user_data = &sub_ctx,
 		};
 
+		const nlohmann::json& options = find_import_options(request.options, item.descriptor.id);
+
 		if (item.descriptor.custom_import != nullptr)
 		{
 			const editor_asset_import_context_t ctx = {
@@ -1129,7 +1126,7 @@ namespace sfg
 				.target_directory				= request.target_directory.c_str(),
 				.source_full_path				= abs_source.c_str(),
 				.default_lit_shader_source_path = request.default_lit_shader_source_path.c_str(),
-				.options_json					= &item.options_json,
+				.options						= &options,
 				.callbacks						= &callbacks,
 				.user_data						= item.descriptor.user_data,
 			};
@@ -1164,7 +1161,7 @@ namespace sfg
 		if (!stage_source_file(request.assets_path, request.target_directory.c_str(), asset_name.c_str(), abs_source.c_str(), source_rel, source_guid, source_parent_guid))
 			return false;
 
-		string_t embedded_source = {};
+		nlohmann::json embedded_source = nullptr;
 
 		if (item.descriptor.build_embedded_source != nullptr)
 		{
@@ -1172,12 +1169,14 @@ namespace sfg
 			staged_full += source_rel;
 			file_system_t::fix_path(staged_full);
 
-			if (!item.descriptor.build_embedded_source(staged_full.c_str(), item.options_json, embedded_source, item.descriptor.user_data))
+			if (!item.descriptor.build_embedded_source(staged_full.c_str(), options, embedded_source, item.descriptor.user_data))
 			{
 				SFG_ERR("failed to build embedded source for {0}", staged_full.c_str());
 				return false;
 			}
 		}
+
+		nlohmann::json cook_options = options;
 
 		if (!write_asset_and_emit(request.assets_path,
 								  request.target_directory.c_str(),
@@ -1186,7 +1185,7 @@ namespace sfg
 								  source_guid,
 								  source_rel,
 								  source_parent_guid,
-								  {.source = string_view_t(embedded_source), .options = string_view_t(item.options_json)},
+								  {.source = editor_asset_value_t::take_json(embedded_source), .options = editor_asset_value_t::take_json(cook_options)},
 								  false,
 								  callbacks))
 			return false;

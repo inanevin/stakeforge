@@ -658,7 +658,7 @@ namespace sfg
 		return id;
 	}
 
-	void world_t::destroy_entity(entity_id_t id)
+	void world_t::release_entity_runtime(entity_id_t id)
 	{
 		SFG_ASSERT(is_alive(id));
 
@@ -675,6 +675,39 @@ namespace sfg
 		_animation_processor.destroy_entity(id);
 		_audio_controller.destroy_entity(id);
 		_canvas_controller.destroy_entity(id);
+	}
+
+	void world_t::reset_prefab_root(entity_id_t id)
+	{
+		while (true)
+		{
+			const entity_id_t child = _engine_components.hierarchy_table->get_as_const<component_hierarchy_t>(id).first_child;
+
+			if (child == NULL_ENTITY_ID)
+				break;
+
+			destroy_entity_tree(child);
+		}
+
+		release_entity_runtime(id);
+		const auto& engine = _engine_components;
+
+		for (ecs_component_table_t& table : _component_tables)
+		{
+			if (&table == engine.alive_table || &table == engine.guid_table || &table == engine.name_table || &table == engine.hierarchy_table || &table == engine.transform_table || &table == engine.prefab_table)
+				continue;
+
+			if (&table != _system_components.transform_table && &table != _system_components.aabb_table)
+				table.remove(id);
+		}
+
+		_system_components.aabb_table->get_as<component_system_aabb_t>(id) = {};
+		mark_entity_teleported(id);
+	}
+
+	void world_t::destroy_entity(entity_id_t id)
+	{
+		release_entity_runtime(id);
 
 		component_hierarchy_t& hierarchy = _engine_components.hierarchy_table->get_as<component_hierarchy_t>(id);
 		SFG_ASSERT(hierarchy.first_child == NULL_ENTITY_ID);

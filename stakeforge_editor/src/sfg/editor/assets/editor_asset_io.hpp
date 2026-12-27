@@ -84,6 +84,10 @@ namespace sfg
 		editor_asset_value_t source	  = {};
 		editor_asset_value_t options  = {};
 		editor_asset_value_t metadata = {};
+
+		// Runs synchronously on the temporary save document, before indexing and commit.
+		bool (*patch_payload)(nlohmann::json& source, nlohmann::json& options, bool& changed, void* user_data) = nullptr;
+		void* user_data																						   = nullptr;
 	};
 
 	class SFG_EDITOR_API editor_asset_io_t final

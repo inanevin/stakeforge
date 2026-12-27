@@ -128,19 +128,17 @@ namespace sfg
 		_cursor_capture			= editor_cursor_capture_e::none;
 	}
 
-	bool editor_surface_controller_t::load_surface_dock_layout(editor_surface_t& surface, const string_t& dock_layout)
+	bool editor_surface_controller_t::load_surface_dock_layout(editor_surface_t& surface, const nlohmann::json& dock_layout)
 	{
-		const nlohmann::json doc = nlohmann::json::parse(dock_layout, nullptr, false);
-
-		if (doc.is_discarded() || !doc.is_object())
+		if (!dock_layout.is_object())
 			return false;
 
 		if (surface.type == editor_surface_type_e::primary)
-			return surface.primary->get_dock_widget().from_json(doc);
+			return surface.primary->get_dock_widget().from_json(dock_layout);
 
 		if (surface.type == editor_surface_type_e::secondary)
 		{
-			const bool loaded = surface.secondary->get_dock_widget().from_json(doc);
+			const bool loaded = surface.secondary->get_dock_widget().from_json(dock_layout);
 
 			if (loaded)
 				surface.secondary->get_dock_widget().remember_window_size();
@@ -151,14 +149,12 @@ namespace sfg
 		return false;
 	}
 
-	void editor_surface_controller_t::load_primary_main_toolbar(editor_surface_t& surface, const string_t& main_toolbar)
+	void editor_surface_controller_t::load_primary_main_toolbar(editor_surface_t& surface, const nlohmann::json& main_toolbar)
 	{
-		const nlohmann::json doc = nlohmann::json::parse(main_toolbar, nullptr, false);
-
-		if (doc.is_discarded() || !doc.is_object())
+		if (!main_toolbar.is_object())
 			return;
 
-		surface.primary->get_main_toolbar().deserialize(doc);
+		surface.primary->get_main_toolbar().deserialize(main_toolbar);
 	}
 
 	void editor_surface_controller_t::set_debug_mode(bool enabled)
@@ -678,15 +674,13 @@ namespace sfg
 
 			if (surface.type == editor_surface_type_e::primary)
 			{
-				window.dock_layout			= string_t(surface.primary->get_dock_widget().to_json().dump());
-				nlohmann::json main_toolbar = {};
-				surface.primary->get_main_toolbar().serialize(main_toolbar);
-				window.main_toolbar = string_t(main_toolbar.dump());
+				window.dock_layout = surface.primary->get_dock_widget().to_json();
+				surface.primary->get_main_toolbar().serialize(window.main_toolbar);
 			}
 			else if (surface.type == editor_surface_type_e::secondary)
 			{
 				surface.secondary->get_dock_widget().remember_window_size();
-				window.dock_layout = string_t(surface.secondary->get_dock_widget().to_json().dump());
+				window.dock_layout = surface.secondary->get_dock_widget().to_json();
 			}
 
 			if (window.is_primary)

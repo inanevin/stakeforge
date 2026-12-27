@@ -77,6 +77,7 @@ namespace sfg
 	void editor_widget_inspector_t::on_entity_info_action_menu_command(u16 command, void* user_data)
 	{
 		editor_widget_inspector_t& panel = *static_cast<editor_widget_inspector_t*>(user_data);
+
 		switch (command)
 		{
 		case inspector_entity_info_action_menu_copy:
@@ -85,10 +86,13 @@ namespace sfg
 		case inspector_entity_info_action_menu_paste: {
 			if (panel._allow_prefab_blocks && panel.is_selection_prefab_child())
 				break;
-			frame_vector_t<entity_id_t> entities;
-			editor_world_handle_t		world = {};
+
+			frame_vector_t<entity_id_t> entities = {};
+			editor_world_handle_t		world	 = {};
+
 			if (get_selected_entities_from_panel(panel._edit_world, entities, world) && panel._copied_entity_info_valid)
 				editor_commands_entity_info_t::paste(world, entities, panel._copied_entity_info);
+
 			break;
 		}
 		default:
@@ -139,36 +143,46 @@ namespace sfg
 	void editor_widget_inspector_t::on_component_action_menu_command(u16 command, void* user_data)
 	{
 		editor_widget_inspector_t& panel = *static_cast<editor_widget_inspector_t*>(user_data);
+
 		switch (command)
 		{
 		case inspector_component_action_menu_copy:
 			panel.copy_component(panel._action_menu_type_id);
 			break;
 		case inspector_component_action_menu_paste: {
-			if (panel._allow_prefab_blocks && panel.is_selection_prefab_child())
+			if (panel._allow_prefab_blocks && panel.is_selection_prefab_referenced())
 				break;
-			frame_vector_t<entity_id_t> entities;
-			editor_world_handle_t		world = {};
+
+			frame_vector_t<entity_id_t> entities = {};
+			editor_world_handle_t		world	 = {};
+
 			if (get_selected_entities_from_panel(panel._edit_world, entities, world) && panel.is_component_paste_enabled(panel._action_menu_type_id))
 				editor_commands_component_t::paste(world, entities, panel._action_menu_type_id, panel._copied_component_stream.get_raw(), panel._copied_component_stream.get_size());
+
 			break;
 		}
 		case inspector_component_action_menu_reset: {
-			if (panel._allow_prefab_blocks && panel.is_selection_prefab_child())
+			if (panel._allow_prefab_blocks && panel.is_selection_prefab_referenced())
 				break;
-			frame_vector_t<entity_id_t> entities;
-			editor_world_handle_t		world = {};
+
+			frame_vector_t<entity_id_t> entities = {};
+			editor_world_handle_t		world	 = {};
+
 			if (get_selected_entities_from_panel(panel._edit_world, entities, world))
 				editor_commands_component_t::reset(world, entities, panel._action_menu_type_id);
+
 			break;
 		}
 		case inspector_component_action_menu_remove: {
-			if (panel._allow_prefab_blocks && panel.is_selection_prefab_child())
+			if (panel._allow_prefab_blocks && panel.is_selection_prefab_referenced())
 				break;
-			frame_vector_t<entity_id_t> entities;
-			editor_world_handle_t		world = {};
+
+			frame_vector_t<entity_id_t> entities = {};
+			editor_world_handle_t		world	 = {};
+
 			if (get_selected_entities_from_panel(panel._edit_world, entities, world))
 				editor_commands_component_t::remove(world, entities, panel._action_menu_type_id);
+
 			break;
 		}
 		default:
@@ -187,7 +201,8 @@ namespace sfg
 	void editor_widget_inspector_t::on_component_edit_begin(void* user_data)
 	{
 		component_edit_callback_data_t& data = *static_cast<component_edit_callback_data_t*>(user_data);
-		if (data.panel->_allow_prefab_blocks && data.panel->is_selection_prefab_child())
+
+		if (data.panel->_allow_prefab_blocks && data.panel->is_selection_prefab_referenced())
 			return;
 		data.panel->begin_component_edit(data.component_type);
 	}

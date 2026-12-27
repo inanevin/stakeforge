@@ -33,6 +33,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/reflection/reflection_registry.hpp>
 #include <sfg/core/runtime/engine/engine_runtime.hpp>
 #include <sfg/core/runtime/world/ecs.hpp>
+#include <sfg/core/runtime/world/engine_components.hpp>
 #include <sfg/core/runtime/world/world.hpp>
 #include <limits>
 
@@ -100,13 +101,46 @@ namespace sfg
 			}
 		}
 
+		bool collect_component_targets(const world_t& world, const ecs_component_table_t& table, const frame_vector_t<entity_id_t>& entities, bool adding, frame_vector_t<entity_id_t>& affected)
+		{
+			const auto& links = world.get_component_table<component_prefab_reference_t>();
+			affected.reserve(entities.size());
+
+			for (entity_id_t entity : entities)
+			{
+				if (links.has(entity))
+					return false;
+
+				if (table.has(entity) != adding)
+					affected.push_back(entity);
+			}
+
+			return true;
+		}
+
+		bool resolve_component_targets(const world_t& world, const chunk_allocator_t& aux, chunk_handle32_t guids, frame_vector_t<entity_id_t>& entities)
+		{
+			if (!editor_command_entity_util_t::resolve_entities(world, aux, guids, entities))
+				return false;
+
+			const auto& links = world.get_component_table<component_prefab_reference_t>();
+
+			for (entity_id_t entity : entities)
+			{
+				if (links.has(entity))
+					return false;
+			}
+
+			return true;
+		}
+
 		bool add_component_undo(editor_command_system_t& system, editor_command_t& command)
 		{
 			editor_command_add_component_payload_t& payload	 = system.get_payload_as<editor_command_add_component_payload_t>(command);
 			world_t&								world	 = editor_world_controller_t::get().get_editor_world(payload.world)->get_world();
 			frame_vector_t<entity_id_t>				entities = {};
 
-			if (!editor_command_entity_util_t::resolve_entities(world, system.get_aux_data(), payload.entity_guids, entities))
+			if (!resolve_component_targets(world, system.get_aux_data(), payload.entity_guids, entities))
 				return false;
 
 			ecs_component_table_t* target_table = world.find_component_table(payload.component_type);
@@ -132,7 +166,7 @@ namespace sfg
 			world_t&								world	 = editor_world_controller_t::get().get_editor_world(payload.world)->get_world();
 			frame_vector_t<entity_id_t>				entities = {};
 
-			if (!editor_command_entity_util_t::resolve_entities(world, system.get_aux_data(), payload.entity_guids, entities))
+			if (!resolve_component_targets(world, system.get_aux_data(), payload.entity_guids, entities))
 				return false;
 
 			ecs_component_table_t* target_table = world.find_component_table(payload.component_type);
@@ -169,7 +203,7 @@ namespace sfg
 			world_t&								   world	= editor_world_controller_t::get().get_editor_world(payload.world)->get_world();
 			frame_vector_t<entity_id_t>				   entities = {};
 
-			if (!editor_command_entity_util_t::resolve_entities(world, system.get_aux_data(), payload.entity_guids, entities))
+			if (!resolve_component_targets(world, system.get_aux_data(), payload.entity_guids, entities))
 				return false;
 
 			ecs_component_table_t* target_table = world.find_component_table(payload.component_type);
@@ -189,7 +223,7 @@ namespace sfg
 			world_t&								   world	= editor_world_controller_t::get().get_editor_world(payload.world)->get_world();
 			frame_vector_t<entity_id_t>				   entities = {};
 
-			if (!editor_command_entity_util_t::resolve_entities(world, system.get_aux_data(), payload.entity_guids, entities))
+			if (!resolve_component_targets(world, system.get_aux_data(), payload.entity_guids, entities))
 				return false;
 
 			ecs_component_table_t* target_table = world.find_component_table(payload.component_type);
@@ -239,7 +273,7 @@ namespace sfg
 			world_t&								  world	   = editor_world_controller_t::get().get_editor_world(payload.world)->get_world();
 			frame_vector_t<entity_id_t>				  entities = {};
 
-			if (!editor_command_entity_util_t::resolve_entities(world, system.get_aux_data(), payload.entity_guids, entities))
+			if (!resolve_component_targets(world, system.get_aux_data(), payload.entity_guids, entities))
 				return false;
 
 			ecs_component_table_t* target_table = world.find_component_table(payload.component_type);
@@ -259,7 +293,7 @@ namespace sfg
 			world_t&								  world	   = editor_world_controller_t::get().get_editor_world(payload.world)->get_world();
 			frame_vector_t<entity_id_t>				  entities = {};
 
-			if (!editor_command_entity_util_t::resolve_entities(world, system.get_aux_data(), payload.entity_guids, entities))
+			if (!resolve_component_targets(world, system.get_aux_data(), payload.entity_guids, entities))
 				return false;
 
 			ecs_component_table_t* target_table = world.find_component_table(payload.component_type);
@@ -309,7 +343,7 @@ namespace sfg
 			world_t&								  world	   = editor_world_controller_t::get().get_editor_world(payload.world)->get_world();
 			frame_vector_t<entity_id_t>				  entities = {};
 
-			if (!editor_command_entity_util_t::resolve_entities(world, system.get_aux_data(), payload.entity_guids, entities))
+			if (!resolve_component_targets(world, system.get_aux_data(), payload.entity_guids, entities))
 				return false;
 
 			ecs_component_table_t* target_table = world.find_component_table(payload.component_type);
@@ -329,7 +363,7 @@ namespace sfg
 			world_t&								  world	   = editor_world_controller_t::get().get_editor_world(payload.world)->get_world();
 			frame_vector_t<entity_id_t>				  entities = {};
 
-			if (!editor_command_entity_util_t::resolve_entities(world, system.get_aux_data(), payload.entity_guids, entities))
+			if (!resolve_component_targets(world, system.get_aux_data(), payload.entity_guids, entities))
 				return false;
 
 			ecs_component_table_t* target_table = world.find_component_table(payload.component_type);
@@ -464,16 +498,12 @@ namespace sfg
 		if (entities.empty())
 			return false;
 
-		ecs_component_table_t&		table	 = editor_world_controller_t::get().get_editor_world(world)->get_world().get_component_table(component_type);
-		frame_vector_t<entity_id_t> affected = {};
+		world_t&					runtime_world = editor_world_controller_t::get().get_editor_world(world)->get_world();
+		ecs_component_table_t&		table		  = runtime_world.get_component_table(component_type);
+		frame_vector_t<entity_id_t> affected	  = {};
 
-		affected.reserve(entities.size());
-
-		for (entity_id_t entity : entities)
-		{
-			if (!table.has(entity))
-				affected.push_back(entity);
-		}
+		if (!collect_component_targets(runtime_world, table, entities, true, affected))
+			return false;
 
 		if (affected.empty())
 			return true;
@@ -482,7 +512,7 @@ namespace sfg
 
 		editor_command_add_component_payload_t payload = {};
 
-		payload.entity_guids   = editor_command_entity_util_t::capture_entities(editor_world_controller_t::get().get_editor_world(world)->get_world(), command_system.get_aux_data(), {.data = affected.data(), .size = affected.size()});
+		payload.entity_guids   = editor_command_entity_util_t::capture_entities(runtime_world, command_system.get_aux_data(), {.data = affected.data(), .size = affected.size()});
 		payload.world		   = world;
 		payload.component_type = component_type;
 		payload.count		   = static_cast<u32>(affected.size());
@@ -526,13 +556,8 @@ namespace sfg
 		ecs_component_table_t&		table		  = runtime_world.get_component_table(component_type);
 		frame_vector_t<entity_id_t> affected	  = {};
 
-		affected.reserve(entities.size());
-
-		for (entity_id_t entity : entities)
-		{
-			if (table.has(entity))
-				affected.push_back(entity);
-		}
+		if (!collect_component_targets(runtime_world, table, entities, false, affected))
+			return false;
 
 		if (affected.empty())
 			return true;
@@ -598,13 +623,8 @@ namespace sfg
 
 		frame_vector_t<entity_id_t> affected = {};
 
-		affected.reserve(entities.size());
-
-		for (entity_id_t entity : entities)
-		{
-			if (table.has(entity))
-				affected.push_back(entity);
-		}
+		if (!collect_component_targets(runtime_world, table, entities, false, affected))
+			return false;
 
 		if (affected.empty())
 			return true;
@@ -670,13 +690,8 @@ namespace sfg
 
 		frame_vector_t<entity_id_t> affected = {};
 
-		affected.reserve(entities.size());
-
-		for (entity_id_t entity : entities)
-		{
-			if (table.has(entity))
-				affected.push_back(entity);
-		}
+		if (!collect_component_targets(runtime_world, table, entities, false, affected))
+			return false;
 
 		if (affected.empty())
 			return true;

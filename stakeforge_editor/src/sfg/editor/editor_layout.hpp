@@ -23,12 +23,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include "editor/editor_exports.hpp"
 
-#include <sfg/core/vendor/nhlohmann/json_fwd.hpp>
-
-#include <sfg/core/data/string.hpp>
 #include <sfg/core/data/vector.hpp>
 #include <sfg/core/math/vec2i16.hpp>
 #include <sfg/core/math/vec2u16.hpp>
+#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -36,12 +34,12 @@ namespace sfg
 
 	struct editor_layout_window_t
 	{
-		vec2i16_t pos		 = {64, 64};
-		vec2u16_t size		 = {1920, 1080};
-		bool	  is_primary = false;
-		bool	  maximized	 = false;
-		string_t  dock_layout;
-		string_t  main_toolbar;
+		vec2i16_t	   pos			= {64, 64};
+		vec2u16_t	   size			= {1920, 1080};
+		bool		   is_primary	= false;
+		bool		   maximized	= false;
+		nlohmann::json dock_layout	= nlohmann::json::object();
+		nlohmann::json main_toolbar = nlohmann::json::object();
 	};
 
 	struct SFG_EDITOR_API editor_layout_t

@@ -113,7 +113,7 @@ namespace sfg
 
 	void editor_widget_inspector_t::open_add_component_modal()
 	{
-		if (_allow_prefab_blocks && is_selection_prefab_child())
+		if (_allow_prefab_blocks && is_selection_prefab_referenced())
 			return;
 
 		const span_t<const entity_id_t> entities = editor_world_controller_t::get().get_editor_world(_edit_world)->get_edit_context().get_selected_entities();

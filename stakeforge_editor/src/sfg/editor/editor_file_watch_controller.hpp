@@ -47,8 +47,10 @@ namespace sfg
 
 	struct editor_file_change_t
 	{
-		sid_t					 path_id = NULL_SID;
-		editor_file_watch_root_e root	 = editor_file_watch_root_e::assets;
+		string_t				 relative_path	  = {};
+		sid_t					 previous_path_id = NULL_SID;
+		sid_t					 path_id		  = NULL_SID;
+		editor_file_watch_root_e root			  = editor_file_watch_root_e::assets;
 	};
 
 	class SFG_EDITOR_API editor_file_watch_controller_t final

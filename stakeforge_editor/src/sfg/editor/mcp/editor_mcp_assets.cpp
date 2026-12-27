@@ -93,21 +93,33 @@ namespace sfg
 			return result;
 		}
 
-		void merge_json_objects(nlohmann::json& target, const nlohmann::json& patch)
+		bool merge_json_objects(nlohmann::json& target, const nlohmann::json& patch)
 		{
 			if (!target.is_object() || !patch.is_object())
 			{
+				if (target == patch)
+					return false;
+
 				target = patch;
-				return;
+				return true;
 			}
 
-			for (auto it = patch.begin(); it != patch.end(); ++it)
+			bool changed = false;
+
+			for (const auto& entry : patch.items())
 			{
-				if (it.value().is_object() && target.contains(it.key()) && target[it.key()].is_object())
-					merge_json_objects(target[it.key()], it.value());
+				const auto it = target.find(entry.key());
+
+				if (it == target.end())
+				{
+					target[entry.key()] = entry.value();
+					changed				= true;
+				}
 				else
-					target[it.key()] = it.value();
+					changed |= merge_json_objects(*it, entry.value());
 			}
+
+			return changed;
 		}
 
 		const char* descriptor_sid_to_name(sid_t descriptor)
@@ -352,6 +364,63 @@ namespace sfg
 			return NULL_SID;
 		}
 
+		struct asset_patch_t
+		{
+			const nlohmann::json& params;
+			string_t&			  error;
+			sid_t				  descriptor = NULL_SID;
+			bool				  merge		 = true;
+		};
+
+		bool patch_asset_payload(nlohmann::json& source, nlohmann::json& options, bool& changed, void* user_data)
+		{
+			auto& patch = *static_cast<asset_patch_t*>(user_data);
+
+			const auto apply = [&](const char* key, nlohmann::json& target) {
+				const auto it = patch.params.find(key);
+
+				if (it == patch.params.end() || it->is_string())
+					return;
+
+				if (patch.merge)
+					changed |= merge_json_objects(target, *it);
+				else if (target != *it)
+				{
+					target	= *it;
+					changed = true;
+				}
+			};
+
+			apply("embedded_source", source);
+			apply("cook_options", options);
+
+			// validate ragdoll_def_t when editing a ragdoll asset
+			if (patch.descriptor != "ragdoll"_hs || !patch.params.contains("embedded_source"))
+				return true;
+
+			ragdoll_def_t def = {};
+
+			if (!source.is_object() || !reflection_registry_t::get().type_from_json(type_id_t<ragdoll_def_t>::value, &def, nullptr, source))
+			{
+				patch.error = "invalid ragdoll_def_t JSON";
+				return false;
+			}
+
+			if (!def.is_valid())
+			{
+				patch.error = "ragdoll_def_t failed validation (check part indices, parent_part_index, radius > 0, half_height > 0)";
+				return false;
+			}
+
+			if (!source.contains("schema"))
+			{
+				source["schema"] = "sfg.schema.ragdoll";
+				changed			 = true;
+			}
+
+			return true;
+		}
+
 		bool apply_embedded_or_cook_update(sid_t asset_guid, const nlohmann::json& params, string_t& out_error)
 		{
 			editor_asset_manager_t& manager = editor_asset_manager_t::get();
@@ -369,99 +438,33 @@ namespace sfg
 				return false;
 			}
 
-			string_t			  next_embedded = {};
-			string_t			  next_cook		= {};
-			editor_asset_update_t update		= {.guid = asset_guid};
-			const bool			  merge			= params.value<bool>("merge", true);
+			asset_patch_t		  patch	 = {.params = params, .error = out_error, .descriptor = asset->descriptor, .merge = params.value<bool>("merge", true)};
+			editor_asset_update_t update = {.guid = asset_guid, .patch_payload = patch_asset_payload, .user_data = &patch};
 
-			if (params.contains("embedded_source"))
-			{
-				if (params["embedded_source"].is_string())
-					next_embedded = params["embedded_source"].get<std::string>();
-				else if (params["embedded_source"].is_object())
+			const auto prepare = [&](const char* key, editor_asset_value_t& value) {
+				const auto it = params.find(key);
+
+				if (it == params.end() || it->is_object())
+					return true;
+
+				if (!it->is_string())
 				{
-					nlohmann::json next_doc = nlohmann::json::object();
-
-					if (merge && asset->runtime.has_source)
-					{
-						nlohmann::json cur_doc = editor_asset_io_t::read_source(*asset);
-
-						if (!cur_doc.is_discarded() && cur_doc.is_object())
-							next_doc = std::move(cur_doc);
-					}
-
-					if (merge)
-						merge_json_objects(next_doc, params["embedded_source"]);
-					else
-						next_doc = params["embedded_source"];
-
-					// validate ragdoll_def_t when editing a ragdoll asset
-					if (asset->descriptor == "ragdoll"_hs)
-					{
-						ragdoll_def_t def = {};
-
-						if (!reflection_registry_t::get().type_from_json(type_id_t<ragdoll_def_t>::value, &def, nullptr, next_doc))
-						{
-							out_error = "invalid ragdoll_def_t JSON";
-							return false;
-						}
-
-						if (!def.is_valid())
-						{
-							out_error = "ragdoll_def_t failed validation (check part indices, parent_part_index, radius > 0, half_height > 0)";
-							return false;
-						}
-
-						if (!next_doc.contains("schema"))
-							next_doc["schema"] = "sfg.schema.ragdoll";
-					}
-
-					next_embedded = next_doc.dump();
-				}
-				else
-				{
-					out_error = "'embedded_source' must be a JSON object or string";
+					out_error = string_t("'") + key + "' must be a JSON object or string";
 					return false;
 				}
 
-				update.source = string_view_t(next_embedded);
-			}
+				value = string_view_t(it->get_ref<const string_t&>());
+				return true;
+			};
 
-			if (params.contains("cook_options"))
-			{
-				if (params["cook_options"].is_string())
-					next_cook = params["cook_options"].get<std::string>();
-				else if (params["cook_options"].is_object())
-				{
-					nlohmann::json next_doc = nlohmann::json::object();
-
-					if (merge && asset->runtime.has_options)
-					{
-						nlohmann::json cur_doc = editor_asset_io_t::read_options(*asset);
-
-						if (!cur_doc.is_discarded() && cur_doc.is_object())
-							next_doc = std::move(cur_doc);
-					}
-
-					if (merge)
-						merge_json_objects(next_doc, params["cook_options"]);
-					else
-						next_doc = params["cook_options"];
-
-					next_cook = next_doc.dump();
-				}
-				else
-				{
-					out_error = "'cook_options' must be a JSON object or string";
-					return false;
-				}
-
-				update.options = string_view_t(next_cook);
-			}
+			if (!prepare("embedded_source", update.source) || !prepare("cook_options", update.options))
+				return false;
 
 			if (!manager.get_operations().save_asset(update))
 			{
-				out_error = "failed to save asset";
+				if (out_error.empty())
+					out_error = "failed to save asset";
+
 				return false;
 			}
 
@@ -1385,9 +1388,15 @@ namespace sfg
 
 		vector_t<editor_asset_import_option_entry_t> options = {};
 
-		if (params.contains("options") && params["options"].is_object())
+		if (params.contains("options"))
 		{
-			const string_t opt_json = params["options"].dump();
+			const auto& supplied = params.at("options");
+
+			if (!supplied.is_object())
+			{
+				out_error = "'options' must be a JSON object";
+				return false;
+			}
 
 			for (const string_t& src : source_paths)
 			{
@@ -1409,7 +1418,7 @@ namespace sfg
 					}
 
 					if (!already_added)
-						options.push_back({.options_json = opt_json, .import_descriptor_id = desc->id});
+						options.push_back({.options = supplied, .import_descriptor_id = desc->id});
 				}
 			}
 		}
@@ -1425,7 +1434,7 @@ namespace sfg
 
 		out_timeout_ms = std::clamp<u32>(params.value<u32>("timeout_ms", EDITOR_MCP_IMPORT_DEFAULT_TIMEOUT_MS), EDITOR_MCP_IMPORT_MIN_TIMEOUT_MS, EDITOR_MCP_IMPORT_MAX_TIMEOUT_MS);
 
-		if (!importer.enqueue_import(folder_guid, {.data = source_paths.data(), .size = source_paths.size()}, {.data = options.data(), .size = options.size()}))
+		if (!importer.enqueue_import(folder_guid, {.data = source_paths.data(), .size = source_paths.size()}, std::move(options)))
 		{
 			out_error = "failed to enqueue asset import (check file extensions are supported)";
 			return false;

@@ -181,7 +181,7 @@ namespace sfg
 			notice_row_in.size_value	   = {1.0f, 1.0f};
 			notice_row_in.child_margins	   = {0.0f, theme.margin_horizontal, 0.0f, theme.margin_horizontal};
 
-			const char* notice_text = config.block_edits ? "Prefab child editing is disabled. Break Prefab to edit it." : "Prefab instance. Break Prefab to detach it.";
+			const char* notice_text = config.block_edits ? "Prefab child editing is disabled. Break Prefab to edit it." : "Prefab components are read-only. Break Prefab to edit them.";
 			_prefab_notice			= editor_misc_widgets_t::make_notice_box(ui, notice_row, notice_text, editor_notice_severity_e::warning, "entity_info_prefab_notice");
 
 			editor_misc_widgets_t::add_spacer(ui, _root, {theme.item_spacing, theme.item_spacing});

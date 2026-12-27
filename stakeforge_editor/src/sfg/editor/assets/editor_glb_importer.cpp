@@ -2569,12 +2569,15 @@ namespace sfg
 
 		glb_cook_config_t cook_config = {};
 
-		if (context.options_json != nullptr && !context.options_json->empty())
+		if (context.options != nullptr)
 		{
-			const nlohmann::json parsed = nlohmann::json::parse(*context.options_json, nullptr, false);
+			const bool valid = context.options->is_object() && reflection_registry_t::get().type_from_json(type_id_t<glb_cook_config_t>::value, &cook_config, nullptr, *context.options);
 
-			if (!parsed.is_discarded() && parsed.is_object())
-				reflection_registry_t::get().type_from_json(type_id_t<glb_cook_config_t>::value, &cook_config, nullptr, parsed);
+			if (!valid)
+			{
+				SFG_ERR("invalid GLB import options for {0}", context.source_full_path);
+				return false;
+			}
 		}
 
 		return import_glb(*context.assets_path, context.target_directory, context.source_full_path, context.default_lit_shader_source_path, cook_config, *context.callbacks);

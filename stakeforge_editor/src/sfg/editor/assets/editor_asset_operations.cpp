@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_operations.hpp"
 #include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
+#include "editor/assets/editor_asset_paths.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_notification_controller.hpp"
 #include "editor/editor_project.hpp"
@@ -36,7 +37,6 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/io/log.hpp>
 #include <sfg/core/serialization/serialization.hpp>
 
-#include <cctype>
 #include <filesystem>
 
 namespace sfg
@@ -88,66 +88,9 @@ namespace sfg
 			});
 		}
 
-		string_t make_relative_entry_path(const string_t& assets_path, const std::filesystem::path& entry_path)
-		{
-			string_t full_path = entry_path.lexically_normal().string();
-			file_system_t::fix_path(full_path);
-
-			string_t relative_path = file_system_t::get_relative(assets_path.c_str(), full_path.c_str());
-			file_system_t::fix_path(relative_path);
-
-			while (!relative_path.empty() && relative_path.back() == '/')
-				relative_path.pop_back();
-
-			if (relative_path == ".")
-				relative_path.resize(0);
-
-			return relative_path;
-		}
-
-		sid_t compute_parent_folder_guid(const string_t& relative_path)
-		{
-			const size_t slash = relative_path.rfind('/');
-
-			if (slash == string_t::npos || slash == 0)
-				return NULL_SID;
-
-			return TO_SID(string_view_t(relative_path.data(), slash));
-		}
-
-		sid_t hash_lower_extension(const char* begin, size_t len)
-		{
-			char   buffer[64] = {};
-			size_t copy_len	  = len < sizeof(buffer) - 1 ? len : sizeof(buffer) - 1;
-
-			for (size_t i = 0; i < copy_len; ++i)
-				buffer[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(begin[i])));
-
-			return hashing_t::to_sid(static_cast<const char*>(buffer));
-		}
-
-		bool contains_sid(const frame_vector_t<sid_t>& values, sid_t target)
-		{
-			for (sid_t value : values)
-			{
-				if (value == target)
-					return true;
-			}
-
-			return false;
-		}
-
 		bool is_same_or_descendant_path(const string_t& path, const string_t& folder_prefix)
 		{
-			if (path == folder_prefix)
-				return true;
-
-			return path.size() > folder_prefix.size() && path.compare(0, folder_prefix.size(), folder_prefix) == 0 && path[folder_prefix.size()] == '/';
-		}
-
-		bool is_strict_descendant_path(const string_t& path, const string_t& folder_prefix)
-		{
-			return path.size() > folder_prefix.size() && path.compare(0, folder_prefix.size(), folder_prefix) == 0 && path[folder_prefix.size()] == '/';
+			return path == folder_prefix || editor_asset_paths::is_strict_descendant_path(path, folder_prefix);
 		}
 
 		string_t get_leaf_name(const string_t& relative_path)
@@ -184,7 +127,7 @@ namespace sfg
 			{
 				const sid_t guid = folder_guids.data[i];
 
-				if (guid == NULL_SID || contains_sid(unique_roots, guid))
+				if (guid == NULL_SID || editor_asset_paths::contains_sid(unique_roots, guid))
 					continue;
 
 				const auto folder_it = table_folders.find(guid);
@@ -216,7 +159,7 @@ namespace sfg
 					if (other == candidate)
 						continue;
 
-					if (is_strict_descendant_path(candidate_path, table_folders.at(other).relative_path))
+					if (editor_asset_paths::is_strict_descendant_path(candidate_path, table_folders.at(other).relative_path))
 					{
 						is_nested = true;
 						break;
@@ -225,42 +168,6 @@ namespace sfg
 
 				if (!is_nested)
 					out_root_paths.push_back(candidate_path);
-			}
-		}
-
-		template <typename fn_t> void for_each_directory_entry(const char* scan_root, bool recursive, fn_t&& fn)
-		{
-			std::error_code ec = {};
-
-			if (recursive)
-			{
-				std::filesystem::recursive_directory_iterator it(scan_root, std::filesystem::directory_options::skip_permission_denied, ec);
-
-				if (ec)
-				{
-					SFG_ERR("failed to scan directory recursively {0}: {1}", scan_root, ec.message());
-					return;
-				}
-
-				const std::filesystem::recursive_directory_iterator end = {};
-
-				for (; !ec && it != end; it.increment(ec))
-					fn(*it);
-			}
-			else
-			{
-				std::filesystem::directory_iterator it(scan_root, std::filesystem::directory_options::skip_permission_denied, ec);
-
-				if (ec)
-				{
-					SFG_ERR("failed to scan directory {0}: {1}", scan_root, ec.message());
-					return;
-				}
-
-				const std::filesystem::directory_iterator end = {};
-
-				for (; !ec && it != end; it.increment(ec))
-					fn(*it);
 			}
 		}
 	}
@@ -317,36 +224,33 @@ namespace sfg
 		if (!resolve_scan_root(assets_path, parent_folder_guid, recursive, scan_root, do_recursive))
 			return;
 
-		for_each_directory_entry(scan_root.c_str(), do_recursive, [&](const std::filesystem::directory_entry& entry) {
+		editor_asset_paths::for_each_directory_entry(scan_root.c_str(), do_recursive, [&](const std::filesystem::directory_entry& entry) {
 			std::error_code ec = {};
 
 			if (!entry.is_directory(ec) || ec)
 				return;
 
-			string_t relative_path = make_relative_entry_path(assets_path, entry.path());
+			string_t relative_path = editor_asset_paths::make_relative_entry_path(assets_path, entry.path());
 
 			if (relative_path.empty())
 				return;
 
-			const sid_t folder_guid = TO_SID(relative_path);
-			const sid_t parent_guid = compute_parent_folder_guid(relative_path);
-			auto [it, inserted]		= _manager->_table_folders.try_emplace(folder_guid);
-
-			if (inserted)
-			{
-				it->second.relative_path	  = std::move(relative_path);
-				it->second.parent_folder_guid = parent_guid;
-				it->second.is_engine_asset	  = false;
-			}
-			else if (!it->second.is_engine_asset)
-			{
-				if (it->second.relative_path != relative_path)
-					it->second.relative_path = std::move(relative_path);
-
-				if (it->second.parent_folder_guid != parent_guid)
-					it->second.parent_folder_guid = parent_guid;
-			}
+			register_folder(std::move(relative_path));
 		});
+	}
+
+	sid_t editor_asset_operations_t::register_folder(string_t relative_path)
+	{
+		const sid_t guid	= TO_SID(relative_path);
+		auto [it, inserted] = _manager->_table_folders.try_emplace(guid);
+
+		if (!inserted && it->second.is_engine_asset)
+			return NULL_SID;
+
+		_manager->index_path(relative_path, editor_asset_manager_t::file_type_e::folder, guid);
+		it->second.parent_folder_guid = editor_asset_paths::compute_parent_folder_guid(relative_path);
+		it->second.relative_path	  = std::move(relative_path);
+		return guid;
 	}
 
 	void editor_asset_operations_t::purge_folders()
@@ -372,24 +276,17 @@ namespace sfg
 			full_path += it->second.relative_path;
 
 			if (it->second.relative_path.empty() || !file_system_t::exists(full_path.c_str()) || !file_system_t::is_directory(full_path.c_str()))
+			{
+				_manager->unindex_path(it->second.relative_path);
 				it = _manager->_table_folders.erase(it);
+			}
 			else
 				++it;
 		}
 	}
 
-	void editor_asset_operations_t::rescan_sources(sid_t parent_folder_guid, bool recursive)
+	void editor_asset_operations_t::collect_source_extensions(frame_vector_t<sid_t>& allowed_extensions) const
 	{
-		SFG_ASSERT(_manager != nullptr);
-
-		const string_t& assets_path	 = editor_project_t::get()._runtime.assets_path;
-		string_t		scan_root	 = {};
-		bool			do_recursive = true;
-
-		if (!resolve_scan_root(assets_path, parent_folder_guid, recursive, scan_root, do_recursive))
-			return;
-
-		frame_vector_t<sid_t> allowed_extensions = {};
 		allowed_extensions.reserve(_manager->_table_descriptors.size());
 
 		for (const auto& pair : _manager->_table_descriptors)
@@ -412,9 +309,9 @@ namespace sfg
 
 				if (len != 0)
 				{
-					const sid_t ext_sid = hash_lower_extension(start, len);
+					const sid_t ext_sid = editor_asset_paths::hash_lower_extension(start, len);
 
-					if (!contains_sid(allowed_extensions, ext_sid))
+					if (!editor_asset_paths::contains_sid(allowed_extensions, ext_sid))
 						allowed_extensions.push_back(ext_sid);
 				}
 
@@ -422,17 +319,32 @@ namespace sfg
 					++cursor;
 			}
 		}
+	}
+
+	void editor_asset_operations_t::rescan_sources(sid_t parent_folder_guid, bool recursive)
+	{
+		SFG_ASSERT(_manager != nullptr);
+
+		const string_t& assets_path	 = editor_project_t::get()._runtime.assets_path;
+		string_t		scan_root	 = {};
+		bool			do_recursive = true;
+
+		if (!resolve_scan_root(assets_path, parent_folder_guid, recursive, scan_root, do_recursive))
+			return;
+
+		frame_vector_t<sid_t> allowed_extensions = {};
+		collect_source_extensions(allowed_extensions);
 
 		if (allowed_extensions.empty())
 			return;
 
-		for_each_directory_entry(scan_root.c_str(), do_recursive, [&](const std::filesystem::directory_entry& entry) {
+		editor_asset_paths::for_each_directory_entry(scan_root.c_str(), do_recursive, [&](const std::filesystem::directory_entry& entry) {
 			std::error_code ec = {};
 
 			if (!entry.is_regular_file(ec) || ec)
 				return;
 
-			string_t relative_path = make_relative_entry_path(assets_path, entry.path());
+			string_t relative_path = editor_asset_paths::make_relative_entry_path(assets_path, entry.path());
 
 			if (relative_path.empty())
 				return;
@@ -442,30 +354,12 @@ namespace sfg
 			if (ext.empty())
 				return;
 
-			const sid_t ext_sid = hash_lower_extension(ext.data(), ext.size());
+			const sid_t ext_sid = editor_asset_paths::hash_lower_extension(ext.data(), ext.size());
 
-			if (!contains_sid(allowed_extensions, ext_sid))
+			if (!editor_asset_paths::contains_sid(allowed_extensions, ext_sid))
 				return;
 
-			const sid_t source_guid = TO_SID(relative_path);
-			const sid_t parent_guid = compute_parent_folder_guid(relative_path);
-			auto [it, inserted]		= _manager->_table_sources.try_emplace(source_guid);
-
-			if (inserted)
-			{
-				it->second.relative_path	  = std::move(relative_path);
-				it->second.parent_folder_guid = parent_guid;
-				it->second.ref_count		  = count_source_references(source_guid);
-				it->second.is_engine_asset	  = false;
-			}
-			else if (!it->second.is_engine_asset)
-			{
-				if (it->second.relative_path != relative_path)
-					it->second.relative_path = std::move(relative_path);
-
-				if (it->second.parent_folder_guid != parent_guid)
-					it->second.parent_folder_guid = parent_guid;
-			}
+			_manager->upsert_source(TO_SID(relative_path), relative_path, editor_asset_paths::compute_parent_folder_guid(relative_path), false);
 		});
 	}
 
@@ -492,7 +386,10 @@ namespace sfg
 			full_path += it->second.relative_path;
 
 			if (it->second.relative_path.empty() || !file_system_t::exists(full_path.c_str()) || file_system_t::is_directory(full_path.c_str()))
+			{
+				_manager->unindex_path(it->second.relative_path);
 				it = _manager->_table_sources.erase(it);
+			}
 			else
 				++it;
 		}
@@ -509,107 +406,115 @@ namespace sfg
 		if (!resolve_scan_root(assets_path, parent_folder_guid, recursive, scan_root, do_recursive))
 			return;
 
-		constexpr sid_t ASSET_EXT_SID = "sfg_asset"_hs;
-		string_t		full_path	  = {};
-		const auto&		assets		  = _manager->get_assets();
-		const bool		initial_scan  = std::none_of(assets.begin(), assets.end(), [](const auto& pair) { return !pair.second.runtime.is_engine_asset; });
+		const bool initial_scan = parent_folder_guid == NULL_SID && std::none_of(_manager->_table_assets.begin(), _manager->_table_assets.end(), [](const auto& pair) { return !pair.second.runtime.is_engine_asset; });
 
-		for_each_directory_entry(scan_root.c_str(), do_recursive, [&](const std::filesystem::directory_entry& entry) {
+		editor_asset_paths::for_each_directory_entry(scan_root.c_str(), do_recursive, [&](const std::filesystem::directory_entry& entry) {
 			std::error_code ec = {};
 
 			if (!entry.is_regular_file(ec) || ec)
 				return;
 
-			string_t relative_path = make_relative_entry_path(assets_path, entry.path());
+			string_t relative_path = editor_asset_paths::make_relative_entry_path(assets_path, entry.path());
 
 			if (relative_path.empty())
 				return;
 
 			const string_t ext = file_system_t::get_file_extension(relative_path);
 
-			if (ext.empty() || hash_lower_extension(ext.data(), ext.size()) != ASSET_EXT_SID)
+			if (ext.empty() || editor_asset_paths::hash_lower_extension(ext.data(), ext.size()) != "sfg_asset"_hs)
 				return;
 
-			full_path = assets_path;
-			full_path += relative_path;
+			if (_manager->find_file(relative_path) == nullptr)
+				scan_asset(std::move(relative_path), initial_scan, out_added);
+		});
+	}
 
-			editor_asset_t asset = {};
+	void editor_asset_operations_t::scan_asset(string_t relative_path, bool initial_scan, frame_vector_t<sid_t>* out_added)
+	{
+		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
+		editor_asset_t	asset		= {};
 
-			if (!editor_asset_io_t::read_index(full_path, asset))
+		if (!editor_asset_io_t::read_index(assets_path + relative_path, asset))
+			return;
+
+		asset.runtime.parent_folder_guid = editor_asset_paths::compute_parent_folder_guid(relative_path);
+		asset.runtime.relative_path		 = std::move(relative_path);
+		insert_discovered_asset(std::move(asset), initial_scan, out_added);
+	}
+
+	void editor_asset_operations_t::insert_discovered_asset(editor_asset_t asset, bool initial_scan, frame_vector_t<sid_t>* out_added)
+	{
+		const auto existing_it = _manager->_table_assets.find(asset.guid);
+
+		if (existing_it != _manager->_table_assets.end())
+		{
+			editor_asset_runtime_t& existing = existing_it->second.runtime;
+
+			if (existing.is_engine_asset || existing.relative_path == asset.runtime.relative_path)
 				return;
 
-			asset.runtime.parent_folder_guid = compute_parent_folder_guid(relative_path);
-			asset.runtime.relative_path		 = std::move(relative_path);
-			const auto existing_it			 = _manager->_table_assets.find(asset.guid);
+			const string_t& assets_path	  = editor_project_t::get()._runtime.assets_path;
+			string_t		full_path	  = assets_path + asset.runtime.relative_path;
+			std::error_code ec			  = {};
+			const string_t	existing_path = assets_path + existing.relative_path;
+			const bool		exists		  = std::filesystem::exists(existing_path, ec);
+			const bool		same_file	  = exists && std::filesystem::equivalent(existing_path, full_path, ec);
 
-			if (existing_it != _manager->_table_assets.end())
+			if (ec)
 			{
-				editor_asset_runtime_t& existing = existing_it->second.runtime;
-
-				if (existing.is_engine_asset || existing.relative_path == asset.runtime.relative_path)
-					return;
-
-				const string_t existing_path = assets_path + existing.relative_path;
-				const bool	   exists		 = std::filesystem::exists(existing_path, ec);
-				const bool	   same_file	 = exists && std::filesystem::equivalent(existing_path, entry.path(), ec);
-
-				if (ec)
-				{
-					SFG_ERR("failed to compare asset paths {0} and {1}: {2}", existing_path, full_path, ec.message());
-					return;
-				}
-
-				if (!exists || same_file)
-				{
-					existing.relative_path		= std::move(asset.runtime.relative_path);
-					existing.parent_folder_guid = asset.runtime.parent_folder_guid;
-					return;
-				}
-
-				// a copy can appear before the original during the first scan
-				const bool discovered_together = initial_scan || (out_added != nullptr && contains_sid(*out_added, asset.guid));
-
-				if (discovered_together)
-				{
-					const u64  existing_time   = file_system_t::get_creation_ticks(existing_path);
-					const u64  incoming_time   = file_system_t::get_creation_ticks(entry.path());
-					const bool same_time	   = incoming_time == existing_time || incoming_time == 0 || existing_time == 0;
-					const bool shorter_path	   = full_path.size() < existing_path.size();
-					const bool prefer_incoming = same_time ? shorter_path : incoming_time < existing_time;
-
-					if (prefer_incoming)
-					{
-						const sid_t guid	  = asset.guid;
-						string_t	copy_path = std::move(existing.relative_path);
-						_manager->remove_asset(guid);
-						_manager->insert_asset(std::move(asset));
-
-						full_path = existing_path;
-						asset	  = {};
-
-						if (!editor_asset_io_t::read_index(full_path, asset))
-							return;
-
-						if (asset.guid != guid)
-							return;
-
-						asset.runtime.parent_folder_guid = compute_parent_folder_guid(copy_path);
-						asset.runtime.relative_path		 = std::move(copy_path);
-					}
-				}
-
-				asset.guid			 = generate_unique_guid();
-				asset.thumbnail_guid = generate_unique_guid(asset.guid);
-
-				if (!editor_asset_io_t::rewrite_ids(asset, full_path))
-					return;
+				SFG_ERR("failed to compare asset paths {0} and {1}: {2}", existing_path, full_path, ec.message());
+				return;
 			}
 
-			const sid_t inserted_guid = asset.guid;
+			if (!exists || same_file)
+			{
+				relocate_asset(existing_it->second, std::move(asset.runtime.relative_path));
+				return;
+			}
 
-			if (_manager->insert_asset(std::move(asset)) && out_added != nullptr)
-				out_added->push_back(inserted_guid);
-		});
+			// a copy can appear before the original during the first scan
+			const bool discovered_together = initial_scan || (out_added != nullptr && editor_asset_paths::contains_sid(*out_added, asset.guid));
+
+			if (discovered_together)
+			{
+				const u64  existing_time   = file_system_t::get_creation_ticks(existing_path);
+				const u64  incoming_time   = file_system_t::get_creation_ticks(full_path);
+				const bool same_time	   = incoming_time == existing_time || incoming_time == 0 || existing_time == 0;
+				const bool shorter_path	   = full_path.size() < existing_path.size();
+				const bool prefer_incoming = same_time ? shorter_path : incoming_time < existing_time;
+
+				if (prefer_incoming)
+				{
+					const sid_t guid	  = asset.guid;
+					string_t	copy_path = existing.relative_path;
+					_manager->remove_asset(guid);
+					_manager->insert_asset(std::move(asset));
+
+					full_path = existing_path;
+					asset	  = {};
+
+					if (!editor_asset_io_t::read_index(full_path, asset))
+						return;
+
+					if (asset.guid != guid)
+						return;
+
+					asset.runtime.parent_folder_guid = editor_asset_paths::compute_parent_folder_guid(copy_path);
+					asset.runtime.relative_path		 = std::move(copy_path);
+				}
+			}
+
+			asset.guid			 = generate_unique_guid();
+			asset.thumbnail_guid = generate_unique_guid(asset.guid);
+
+			if (!editor_asset_io_t::rewrite_ids(asset, full_path))
+				return;
+		}
+
+		const sid_t inserted_guid = asset.guid;
+
+		if (_manager->insert_asset(std::move(asset)) && out_added != nullptr)
+			out_added->push_back(inserted_guid);
 	}
 
 	void editor_asset_operations_t::purge_assets(frame_vector_t<sid_t>* out_removed)
@@ -638,9 +543,7 @@ namespace sfg
 			{
 				const sid_t removed_guid = it->first;
 
-				if (_manager->is_file_source_asset(it->second))
-					_manager->decrement_source_ref(it->second.source_guid);
-
+				_manager->unindex_asset(it->second);
 				it = _manager->_table_assets.erase(it);
 
 				if (out_removed != nullptr)
@@ -672,24 +575,6 @@ namespace sfg
 		}
 
 		return source.relative_path.find("_game_assets/") != string_t::npos;
-	}
-
-	u32 editor_asset_operations_t::count_source_references(sid_t source_guid) const
-	{
-		SFG_ASSERT(_manager != nullptr);
-
-		if (source_guid == NULL_SID)
-			return 0;
-
-		u32 count = 0;
-
-		for (const auto& pair : _manager->_table_assets)
-		{
-			if (pair.second.source_guid == source_guid && _manager->is_file_source_asset(pair.second))
-				++count;
-		}
-
-		return count;
 	}
 
 	sid_t editor_asset_operations_t::generate_unique_guid(sid_t exclude_guid) const
@@ -805,8 +690,7 @@ namespace sfg
 			return false;
 		}
 
-		const sid_t folder_guid = TO_SID(folder_rel);
-		_manager->_table_folders.emplace(folder_guid, editor_asset_folder_t{.relative_path = std::move(folder_rel), .parent_folder_guid = parent_folder_guid, .is_engine_asset = false});
+		const sid_t folder_guid = register_folder(std::move(folder_rel));
 
 		if (out_guid != nullptr)
 			*out_guid = folder_guid;
@@ -869,14 +753,10 @@ namespace sfg
 
 		if (desc.allow_overwrite)
 		{
-			for (const auto& pair : _manager->_table_assets)
+			if (const auto* existing = _manager->find_asset_by_path(asset_rel))
 			{
-				if (!pair.second.runtime.is_engine_asset && pair.second.runtime.relative_path == asset_rel)
-				{
-					existing_guid			= pair.second.guid;
-					existing_thumbnail_guid = pair.second.thumbnail_guid;
-					break;
-				}
+				existing_guid			= existing->guid;
+				existing_thumbnail_guid = existing->thumbnail_guid;
 			}
 
 			if (existing_guid == NULL_SID && file_exists && !editor_asset_io_t::read_ids(asset_full, existing_guid, existing_thumbnail_guid))
@@ -959,14 +839,7 @@ namespace sfg
 
 			source_guid = TO_SID(source_rel);
 
-			auto [source_it, source_inserted]	 = _manager->_table_sources.try_emplace(source_guid);
-			source_it->second.relative_path		 = std::move(source_rel);
-			source_it->second.parent_folder_guid = desc.parent_folder_guid;
-			source_it->second.is_engine_asset	 = false;
-
-			if (source_inserted)
-				source_it->second.ref_count = 0;
-
+			_manager->upsert_source(source_guid, source_rel, desc.parent_folder_guid, false);
 			copied_source = true;
 		}
 
@@ -992,7 +865,7 @@ namespace sfg
 				if (file_system_t::exists(copied_source_full.c_str()))
 					file_system_t::delete_file(copied_source_full.c_str());
 
-				_manager->_table_sources.erase(source_guid);
+				remove_source(source_guid);
 			}
 
 			push_operation_notification(editor_notification_severity_e::error, "Failed to write asset '%s'.", desc.name);
@@ -1050,7 +923,7 @@ namespace sfg
 		{
 			const sid_t guid = asset_guids.data[i];
 
-			if (guid == NULL_SID || contains_sid(processed_guids, guid))
+			if (guid == NULL_SID || editor_asset_paths::contains_sid(processed_guids, guid))
 				continue;
 
 			processed_guids.push_back(guid);
@@ -1131,7 +1004,7 @@ namespace sfg
 				}
 			}
 
-			if (_manager->is_file_source_asset(asset) && !contains_sid(candidate_sources, asset.source_guid))
+			if (_manager->is_file_source_asset(asset) && !editor_asset_paths::contains_sid(candidate_sources, asset.source_guid))
 				candidate_sources.push_back(asset.source_guid);
 
 			_manager->remove_asset(guid);
@@ -1161,7 +1034,7 @@ namespace sfg
 				continue;
 			}
 
-			_manager->_table_sources.erase(source_it);
+			remove_source(source_guid);
 		}
 
 		push_batch_notification(cleanup_failed_issues, editor_notification_severity_e::error, "Failed to clean up cached or source files for '%s'.", "Failed to clean up %u cached or source files.");
@@ -1216,7 +1089,7 @@ namespace sfg
 		{
 			const sid_t guid = asset_guids.data[i];
 
-			if (guid == NULL_SID || contains_sid(processed_guids, guid))
+			if (guid == NULL_SID || editor_asset_paths::contains_sid(processed_guids, guid))
 				continue;
 
 			processed_guids.push_back(guid);
@@ -1272,8 +1145,7 @@ namespace sfg
 				continue;
 			}
 
-			asset.runtime.relative_path		 = std::move(new_rel);
-			asset.runtime.parent_folder_guid = target_folder_guid;
+			relocate_asset(asset, std::move(new_rel));
 			moved_guids.push_back(guid);
 		}
 
@@ -1349,7 +1221,7 @@ namespace sfg
 			return false;
 		}
 
-		asset.runtime.relative_path = std::move(new_rel);
+		relocate_asset(asset, std::move(new_rel));
 		on_assets_action(editor_asset_action_e::moved, {.data = &asset_guid, .size = 1});
 
 		return true;
@@ -1382,7 +1254,7 @@ namespace sfg
 		{
 			const sid_t guid = asset_guids.data[i];
 
-			if (guid == NULL_SID || contains_sid(processed_guids, guid))
+			if (guid == NULL_SID || editor_asset_paths::contains_sid(processed_guids, guid))
 				continue;
 
 			processed_guids.push_back(guid);
@@ -1414,13 +1286,13 @@ namespace sfg
 			}
 
 			file_system_t::fix_path(duplicated_full_path);
-			string_t duplicated_rel = make_relative_entry_path(assets_path, duplicated_full_path);
+			string_t duplicated_rel = editor_asset_paths::make_relative_entry_path(assets_path, duplicated_full_path);
 
 			editor_asset_t duplicated_asset				 = asset_it->second;
 			duplicated_asset.guid						 = generate_unique_guid();
 			duplicated_asset.thumbnail_guid				 = generate_unique_guid(duplicated_asset.guid);
 			duplicated_asset.runtime.relative_path		 = std::move(duplicated_rel);
-			duplicated_asset.runtime.parent_folder_guid	 = compute_parent_folder_guid(duplicated_asset.runtime.relative_path);
+			duplicated_asset.runtime.parent_folder_guid	 = editor_asset_paths::compute_parent_folder_guid(duplicated_asset.runtime.relative_path);
 			duplicated_asset.runtime.fingerprint		 = 0;
 			duplicated_asset.runtime.pending_fingerprint = 0;
 			duplicated_asset.runtime.is_engine_asset	 = false;
@@ -1484,7 +1356,7 @@ namespace sfg
 
 			for (const string_t& root_rel : root_paths)
 			{
-				if (is_strict_descendant_path(asset_rel, root_rel))
+				if (editor_asset_paths::is_strict_descendant_path(asset_rel, root_rel))
 				{
 					assets_to_delete.push_back(pair.first);
 					break;
@@ -1511,26 +1383,144 @@ namespace sfg
 				continue;
 			}
 
-			for (auto it = _manager->_table_folders.begin(); it != _manager->_table_folders.end();)
-			{
-				if (!it->second.is_engine_asset && is_same_or_descendant_path(it->second.relative_path, root_rel))
-					it = _manager->_table_folders.erase(it);
-				else
-					++it;
-			}
-
-			for (auto it = _manager->_table_sources.begin(); it != _manager->_table_sources.end();)
-			{
-				if (!it->second.is_engine_asset && is_strict_descendant_path(it->second.relative_path, root_rel))
-					it = _manager->_table_sources.erase(it);
-				else
-					++it;
-			}
+			remove_folder_paths(root_rel);
 		}
 
 		push_batch_notification(delete_failed_issues, editor_notification_severity_e::error, "Failed to delete folder '%s'.", "Failed to delete %u folders.");
 
 		return all_deleted;
+	}
+
+	void editor_asset_operations_t::remove_folder_paths(const string_t& root_rel)
+	{
+		for (auto it = _manager->_table_folders.begin(); it != _manager->_table_folders.end();)
+		{
+			if (!it->second.is_engine_asset && is_same_or_descendant_path(it->second.relative_path, root_rel))
+			{
+				_manager->unindex_path(it->second.relative_path);
+				it = _manager->_table_folders.erase(it);
+			}
+			else
+				++it;
+		}
+
+		for (auto it = _manager->_table_sources.begin(); it != _manager->_table_sources.end();)
+		{
+			if (!it->second.is_engine_asset && editor_asset_paths::is_strict_descendant_path(it->second.relative_path, root_rel))
+			{
+				_manager->unindex_path(it->second.relative_path);
+				it = _manager->_table_sources.erase(it);
+			}
+			else
+				++it;
+		}
+	}
+
+	void editor_asset_operations_t::remove_source(sid_t guid)
+	{
+		const auto it = _manager->_table_sources.find(guid);
+		_manager->unindex_path(it->second.relative_path);
+		_manager->_table_sources.erase(it);
+	}
+
+	void editor_asset_operations_t::relocate_asset(editor_asset_t& asset, string_t path)
+	{
+		_manager->unindex_path(asset.runtime.relative_path);
+		_manager->index_path(path, editor_asset_manager_t::file_type_e::asset, asset.guid);
+		asset.runtime.parent_folder_guid = editor_asset_paths::compute_parent_folder_guid(path);
+		asset.runtime.relative_path		 = std::move(path);
+	}
+
+	bool editor_asset_operations_t::relocate_source(sid_t guid, const string_t& path)
+	{
+		const sid_t new_guid = TO_SID(path);
+
+		if (guid == new_guid)
+			return true;
+
+		remove_source(guid);
+		_manager->upsert_source(new_guid, path, editor_asset_paths::compute_parent_folder_guid(path), false);
+		const auto links = _manager->_assets_by_source.find(guid);
+
+		if (links == _manager->_assets_by_source.end())
+			return true;
+
+		vector_t<sid_t> users = std::move(links->second);
+		_manager->_assets_by_source.erase(links);
+		bool success = true;
+
+		for (const sid_t user : users)
+		{
+			editor_asset_t& asset = _manager->_table_assets.at(user);
+			asset.source_guid	  = new_guid;
+
+			if (asset.runtime.is_engine_asset || !editor_asset_io_t::rewrite_ids(asset, editor_asset_io_t::file_path(asset)))
+			{
+				SFG_ERR("failed to update source reference in {0}", asset.runtime.relative_path);
+				asset.source_guid = guid;
+				success			  = false;
+			}
+
+			_manager->link_source(asset.source_guid, user);
+		}
+
+		return success;
+	}
+
+	bool editor_asset_operations_t::relocate_folder(const string_t& old_prefix, const string_t& new_prefix, frame_vector_t<sid_t>& moved, frame_vector_t<sid_t>* changed_sources)
+	{
+		frame_vector_t<string_t> folders = {};
+
+		for (auto it = _manager->_table_folders.begin(); it != _manager->_table_folders.end();)
+		{
+			const auto& folder = it->second;
+
+			if (folder.is_engine_asset || !is_same_or_descendant_path(folder.relative_path, old_prefix))
+			{
+				++it;
+				continue;
+			}
+
+			folders.push_back(new_prefix + folder.relative_path.substr(old_prefix.size()));
+			_manager->unindex_path(folder.relative_path);
+			it = _manager->_table_folders.erase(it);
+		}
+
+		for (string_t& path : folders)
+			register_folder(std::move(path));
+
+		// Source IDs are stored in the asset files, so resolve all moved asset paths first.
+		for (auto& pair : _manager->_table_assets)
+		{
+			editor_asset_t& asset = pair.second;
+
+			if (asset.runtime.is_engine_asset || !editor_asset_paths::is_strict_descendant_path(asset.runtime.relative_path, old_prefix))
+				continue;
+
+			relocate_asset(asset, new_prefix + asset.runtime.relative_path.substr(old_prefix.size()));
+			moved.push_back(asset.guid);
+		}
+
+		frame_vector_t<sid_t> sources = {};
+
+		for (const auto& pair : _manager->_table_sources)
+		{
+			if (!pair.second.is_engine_asset && editor_asset_paths::is_strict_descendant_path(pair.second.relative_path, old_prefix))
+				sources.push_back(pair.first);
+		}
+
+		bool success = true;
+
+		for (const sid_t guid : sources)
+		{
+			const string_t path = new_prefix + _manager->_table_sources.at(guid).relative_path.substr(old_prefix.size());
+			success &= relocate_source(guid, path);
+
+			if (changed_sources != nullptr)
+				changed_sources->push_back(TO_SID(path));
+		}
+
+		return success;
 	}
 
 	bool editor_asset_operations_t::move_folders(span_t<const sid_t> folder_guids, sid_t target_folder_guid)
@@ -1571,22 +1561,6 @@ namespace sfg
 
 		if (root_paths.empty())
 			return all_moved;
-
-		struct moved_folder_entry_t
-		{
-			string_t relative_path = {};
-			sid_t	 guid		   = NULL_SID;
-			sid_t	 parent_guid   = NULL_SID;
-		};
-
-		struct moved_source_entry_t
-		{
-			string_t relative_path = {};
-			sid_t	 old_guid	   = NULL_SID;
-			sid_t	 new_guid	   = NULL_SID;
-			sid_t	 parent_guid   = NULL_SID;
-			u32		 ref_count	   = 0;
-		};
 
 		frame_vector_t<sid_t> moved_asset_guids	   = {};
 		string_t			  old_full_path		   = {};
@@ -1639,93 +1613,10 @@ namespace sfg
 				continue;
 			}
 
-			frame_vector_t<moved_folder_entry_t> updated_folders = {};
-
-			for (auto it = _manager->_table_folders.begin(); it != _manager->_table_folders.end();)
+			if (!relocate_folder(old_prefix, new_prefix, moved_asset_guids))
 			{
-				if (!it->second.is_engine_asset && is_same_or_descendant_path(it->second.relative_path, old_prefix))
-				{
-					string_t updated_rel = new_prefix;
-					updated_rel += it->second.relative_path.substr(old_prefix.size());
-
-					const sid_t new_guid	= TO_SID(updated_rel);
-					const sid_t parent_guid = compute_parent_folder_guid(updated_rel);
-					updated_folders.push_back({.relative_path = std::move(updated_rel), .guid = new_guid, .parent_guid = parent_guid});
-					it = _manager->_table_folders.erase(it);
-				}
-				else
-					++it;
-			}
-
-			for (moved_folder_entry_t& entry : updated_folders)
-				_manager->_table_folders.emplace(entry.guid, editor_asset_folder_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .is_engine_asset = false});
-
-			frame_vector_t<moved_source_entry_t> updated_sources = {};
-
-			for (auto it = _manager->_table_sources.begin(); it != _manager->_table_sources.end();)
-			{
-				if (!it->second.is_engine_asset && is_strict_descendant_path(it->second.relative_path, old_prefix))
-				{
-					string_t updated_rel = new_prefix;
-					updated_rel += it->second.relative_path.substr(old_prefix.size());
-
-					const sid_t new_guid	= TO_SID(updated_rel);
-					const sid_t parent_guid = compute_parent_folder_guid(updated_rel);
-					updated_sources.push_back({.relative_path = std::move(updated_rel), .old_guid = it->first, .new_guid = new_guid, .parent_guid = parent_guid, .ref_count = it->second.ref_count});
-					it = _manager->_table_sources.erase(it);
-				}
-				else
-					++it;
-			}
-
-			for (moved_source_entry_t& entry : updated_sources)
-				_manager->_table_sources.emplace(entry.new_guid, editor_asset_source_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .ref_count = entry.ref_count, .is_engine_asset = false});
-
-			for (auto& pair : _manager->_table_assets)
-			{
-				editor_asset_t& asset = pair.second;
-
-				if (asset.runtime.is_engine_asset)
-					continue;
-
-				bool file_modified = false;
-
-				if (is_strict_descendant_path(asset.runtime.relative_path, old_prefix))
-				{
-					string_t updated_rel = new_prefix;
-					updated_rel += asset.runtime.relative_path.substr(old_prefix.size());
-
-					asset.runtime.relative_path		 = std::move(updated_rel);
-					asset.runtime.parent_folder_guid = compute_parent_folder_guid(asset.runtime.relative_path);
-
-					if (!contains_sid(moved_asset_guids, asset.guid))
-						moved_asset_guids.push_back(asset.guid);
-				}
-
-				if (asset.source_guid != NULL_SID)
-				{
-					for (const moved_source_entry_t& moved_source : updated_sources)
-					{
-						if (moved_source.old_guid == asset.source_guid)
-						{
-							asset.source_guid = moved_source.new_guid;
-							file_modified	  = true;
-							break;
-						}
-					}
-				}
-
-				if (file_modified)
-				{
-					new_full_path = assets_path;
-					new_full_path += asset.runtime.relative_path;
-
-					if (!editor_asset_io_t::rewrite_ids(asset, new_full_path))
-					{
-						update_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
-						all_moved = false;
-					}
-				}
+				update_failed_issues.record(leaf_name);
+				all_moved = false;
 			}
 		}
 
@@ -1735,7 +1626,7 @@ namespace sfg
 		push_batch_notification(descendant_issues, editor_notification_severity_e::error, "Cannot move folder '%s' into itself or a subfolder.", "Cannot move %u folders into themselves or a subfolder.");
 		push_batch_notification(exists_issues, editor_notification_severity_e::error, "Cannot move folder '%s': destination already exists.", "Cannot move %u folders: destination already exists.");
 		push_batch_notification(move_failed_issues, editor_notification_severity_e::error, "Failed to move folder '%s'.", "Failed to move %u folders.");
-		push_batch_notification(update_failed_issues, editor_notification_severity_e::error, "Failed to update moved asset '%s'.", "Failed to update %u moved assets.");
+		push_batch_notification(update_failed_issues, editor_notification_severity_e::error, "Failed to update source references in moved folder '%s'.", "Failed to update source references in %u moved folders.");
 
 		return all_moved;
 	}
@@ -1797,114 +1688,8 @@ namespace sfg
 			return false;
 		}
 
-		struct renamed_folder_entry_t
-		{
-			string_t relative_path = {};
-			sid_t	 guid		   = NULL_SID;
-			sid_t	 parent_guid   = NULL_SID;
-		};
-
-		struct renamed_source_entry_t
-		{
-			string_t relative_path = {};
-			sid_t	 old_guid	   = NULL_SID;
-			sid_t	 new_guid	   = NULL_SID;
-			sid_t	 parent_guid   = NULL_SID;
-			u32		 ref_count	   = 0;
-		};
-
-		frame_vector_t<renamed_folder_entry_t> updated_folders = {};
-
-		for (auto it = _manager->_table_folders.begin(); it != _manager->_table_folders.end();)
-		{
-			if (!it->second.is_engine_asset && is_same_or_descendant_path(it->second.relative_path, old_prefix))
-			{
-				string_t updated_rel = new_prefix;
-				updated_rel += it->second.relative_path.substr(old_prefix.size());
-
-				const sid_t new_guid	= TO_SID(updated_rel);
-				const sid_t parent_guid = compute_parent_folder_guid(updated_rel);
-				updated_folders.push_back({.relative_path = std::move(updated_rel), .guid = new_guid, .parent_guid = parent_guid});
-				it = _manager->_table_folders.erase(it);
-			}
-			else
-				++it;
-		}
-
-		for (renamed_folder_entry_t& entry : updated_folders)
-			_manager->_table_folders.emplace(entry.guid, editor_asset_folder_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .is_engine_asset = false});
-
-		frame_vector_t<renamed_source_entry_t> updated_sources = {};
-
-		for (auto it = _manager->_table_sources.begin(); it != _manager->_table_sources.end();)
-		{
-			if (!it->second.is_engine_asset && is_strict_descendant_path(it->second.relative_path, old_prefix))
-			{
-				string_t updated_rel = new_prefix;
-				updated_rel += it->second.relative_path.substr(old_prefix.size());
-
-				const sid_t new_guid	= TO_SID(updated_rel);
-				const sid_t parent_guid = compute_parent_folder_guid(updated_rel);
-				updated_sources.push_back({.relative_path = std::move(updated_rel), .old_guid = it->first, .new_guid = new_guid, .parent_guid = parent_guid, .ref_count = it->second.ref_count});
-				it = _manager->_table_sources.erase(it);
-			}
-			else
-				++it;
-		}
-
-		for (renamed_source_entry_t& entry : updated_sources)
-			_manager->_table_sources.emplace(entry.new_guid, editor_asset_source_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .ref_count = entry.ref_count, .is_engine_asset = false});
-
-		frame_vector_t<sid_t> moved_asset_guids	   = {};
-		bool				  all_updated		   = true;
-		batch_issue_t		  update_failed_issues = {};
-
-		for (auto& pair : _manager->_table_assets)
-		{
-			editor_asset_t& asset = pair.second;
-
-			if (asset.runtime.is_engine_asset)
-				continue;
-
-			bool file_modified = false;
-
-			if (is_strict_descendant_path(asset.runtime.relative_path, old_prefix))
-			{
-				string_t updated_rel = new_prefix;
-				updated_rel += asset.runtime.relative_path.substr(old_prefix.size());
-
-				asset.runtime.relative_path		 = std::move(updated_rel);
-				asset.runtime.parent_folder_guid = compute_parent_folder_guid(asset.runtime.relative_path);
-
-				if (!contains_sid(moved_asset_guids, asset.guid))
-					moved_asset_guids.push_back(asset.guid);
-			}
-
-			if (asset.source_guid != NULL_SID)
-			{
-				for (const renamed_source_entry_t& renamed_source : updated_sources)
-				{
-					if (renamed_source.old_guid == asset.source_guid)
-					{
-						asset.source_guid = renamed_source.new_guid;
-						file_modified	  = true;
-						break;
-					}
-				}
-			}
-
-			if (file_modified)
-			{
-				new_full_path = assets_path;
-				new_full_path += asset.runtime.relative_path;
-
-				if (!editor_asset_io_t::rewrite_ids(asset, new_full_path))
-				{
-					update_failed_issues.record(file_system_t::get_filename_from_path(asset.runtime.relative_path));
-					all_updated = false;
-				}
-			}
-		}
+		frame_vector_t<sid_t> moved_asset_guids = {};
+		const bool			  all_updated		= relocate_folder(old_prefix, new_prefix, moved_asset_guids);
 
 		if (out_new_folder_guid != nullptr)
 			*out_new_folder_guid = TO_SID(new_prefix);
@@ -1912,7 +1697,8 @@ namespace sfg
 		if (!moved_asset_guids.empty())
 			on_assets_action(editor_asset_action_e::moved, {.data = moved_asset_guids.data(), .size = moved_asset_guids.size()});
 
-		push_batch_notification(update_failed_issues, editor_notification_severity_e::error, "Failed to update asset '%s' after renaming folder.", "Failed to update %u assets after renaming folder.");
+		if (!all_updated)
+			push_operation_notification(editor_notification_severity_e::error, "Failed to update source references after renaming folder '%s'.", new_name);
 
 		return all_updated;
 	}
@@ -1937,13 +1723,6 @@ namespace sfg
 
 		if (root_paths.empty())
 			return all_duplicated;
-
-		struct duplicated_folder_entry_t
-		{
-			string_t relative_path = {};
-			sid_t	 guid		   = NULL_SID;
-			sid_t	 parent_guid   = NULL_SID;
-		};
 
 		struct duplicated_source_entry_t
 		{
@@ -1975,49 +1754,42 @@ namespace sfg
 			}
 
 			file_system_t::fix_path(duplicated_folder_full);
-			const string_t new_prefix = make_relative_entry_path(assets_path, duplicated_folder_full);
+			const string_t new_prefix = editor_asset_paths::make_relative_entry_path(assets_path, duplicated_folder_full);
 
-			frame_vector_t<duplicated_folder_entry_t> duplicated_folders = {};
+			frame_vector_t<string_t> duplicated_folders = {};
 
 			for (const auto& pair : _manager->_table_folders)
 			{
 				if (!pair.second.is_engine_asset && is_same_or_descendant_path(pair.second.relative_path, old_prefix))
-				{
-					string_t duplicated_rel = new_prefix;
-					duplicated_rel += pair.second.relative_path.substr(old_prefix.size());
-
-					const sid_t new_guid	= TO_SID(duplicated_rel);
-					const sid_t parent_guid = compute_parent_folder_guid(duplicated_rel);
-					duplicated_folders.push_back({.relative_path = std::move(duplicated_rel), .guid = new_guid, .parent_guid = parent_guid});
-				}
+					duplicated_folders.push_back(new_prefix + pair.second.relative_path.substr(old_prefix.size()));
 			}
 
-			for (duplicated_folder_entry_t& entry : duplicated_folders)
-				_manager->_table_folders.emplace(entry.guid, editor_asset_folder_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .is_engine_asset = false});
+			for (string_t& path : duplicated_folders)
+				register_folder(std::move(path));
 
 			frame_vector_t<duplicated_source_entry_t> duplicated_sources = {};
 
 			for (const auto& pair : _manager->_table_sources)
 			{
-				if (!pair.second.is_engine_asset && is_strict_descendant_path(pair.second.relative_path, old_prefix))
+				if (!pair.second.is_engine_asset && editor_asset_paths::is_strict_descendant_path(pair.second.relative_path, old_prefix))
 				{
 					string_t duplicated_rel = new_prefix;
 					duplicated_rel += pair.second.relative_path.substr(old_prefix.size());
 
 					const sid_t new_guid	= TO_SID(duplicated_rel);
-					const sid_t parent_guid = compute_parent_folder_guid(duplicated_rel);
+					const sid_t parent_guid = editor_asset_paths::compute_parent_folder_guid(duplicated_rel);
 					duplicated_sources.push_back({.relative_path = std::move(duplicated_rel), .old_guid = pair.first, .new_guid = new_guid, .parent_guid = parent_guid});
 				}
 			}
 
 			for (duplicated_source_entry_t& entry : duplicated_sources)
-				_manager->_table_sources.emplace(entry.new_guid, editor_asset_source_t{.relative_path = std::move(entry.relative_path), .parent_folder_guid = entry.parent_guid, .ref_count = 0, .is_engine_asset = false});
+				_manager->upsert_source(entry.new_guid, entry.relative_path, entry.parent_guid, false);
 
 			frame_vector_t<editor_asset_t> source_assets = {};
 
 			for (const auto& pair : _manager->_table_assets)
 			{
-				if (!pair.second.runtime.is_engine_asset && is_strict_descendant_path(pair.second.runtime.relative_path, old_prefix))
+				if (!pair.second.runtime.is_engine_asset && editor_asset_paths::is_strict_descendant_path(pair.second.runtime.relative_path, old_prefix))
 					source_assets.push_back(pair.second);
 			}
 
@@ -2030,7 +1802,7 @@ namespace sfg
 				duplicated_asset.guid						 = generate_unique_guid();
 				duplicated_asset.thumbnail_guid				 = generate_unique_guid(duplicated_asset.guid);
 				duplicated_asset.runtime.relative_path		 = std::move(duplicated_rel);
-				duplicated_asset.runtime.parent_folder_guid	 = compute_parent_folder_guid(duplicated_asset.runtime.relative_path);
+				duplicated_asset.runtime.parent_folder_guid	 = editor_asset_paths::compute_parent_folder_guid(duplicated_asset.runtime.relative_path);
 				duplicated_asset.runtime.fingerprint		 = 0;
 				duplicated_asset.runtime.pending_fingerprint = 0;
 				duplicated_asset.runtime.is_engine_asset	 = false;

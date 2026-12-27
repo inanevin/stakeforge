@@ -31,6 +31,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/data/vector.hpp>
 #include <sfg/core/vendor/moodycamel/concurrentqueue.h>
+#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 #include <thread>
 
@@ -41,8 +42,8 @@ namespace sfg
 
 	struct SFG_EDITOR_API editor_asset_import_option_entry_t
 	{
-		string_t options_json		  = {};
-		sid_t	 import_descriptor_id = NULL_SID;
+		nlohmann::json options				= {};
+		sid_t		   import_descriptor_id = NULL_SID;
 	};
 
 	struct SFG_EDITOR_API editor_asset_import_result_t
@@ -83,7 +84,7 @@ namespace sfg
 		// impl
 		// -----------------------------------------------------------------------------
 
-		bool enqueue_import(sid_t target_folder_guid, span_t<const string_t> paths, span_t<const editor_asset_import_option_entry_t> options);
+		bool enqueue_import(sid_t target_folder_guid, span_t<const string_t> paths, vector_t<editor_asset_import_option_entry_t> options);
 		bool enqueue_cook(sid_t asset_guid);
 		bool enqueue_cook(span_t<const sid_t> asset_guids);
 		void flush();
@@ -117,19 +118,19 @@ namespace sfg
 
 		struct import_item_t
 		{
-			editor_asset_import_descriptor_t descriptor	  = {};
-			string_t						 source_path  = {};
-			string_t						 options_json = {};
+			editor_asset_import_descriptor_t descriptor	 = {};
+			string_t						 source_path = {};
 		};
 
 		struct import_request_t
 		{
-			vector_t<import_item_t> items						   = {};
-			string_t				assets_path					   = {};
-			string_t				target_directory			   = {};
-			string_t				default_lit_shader_source_path = {};
-			sid_t					target_folder_guid			   = NULL_SID;
-			request_type_e			type						   = request_type_e::import_files;
+			vector_t<import_item_t>						 items							= {};
+			vector_t<editor_asset_import_option_entry_t> options						= {};
+			string_t									 assets_path					= {};
+			string_t									 target_directory				= {};
+			string_t									 default_lit_shader_source_path = {};
+			sid_t										 target_folder_guid				= NULL_SID;
+			request_type_e								 type							= request_type_e::import_files;
 		};
 
 		enum class worker_event_type_e : u8

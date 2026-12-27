@@ -39,6 +39,8 @@ in GAME-LINKING-EXCEPTION.md.
 #include "core/runtime/resources/prefab.hpp"
 #include "core/vendor/nhlohmann/json.hpp"
 
+#include <algorithm>
+
 namespace sfg
 {
 	namespace
@@ -175,6 +177,9 @@ namespace sfg
 						return false;
 
 					component.owner = it->second;
+
+					if (headers[component.owner].prefab != NULL_RESOURCE_HANDLE)
+						components.pop_back();
 				}
 
 				return true;
@@ -341,7 +346,11 @@ namespace sfg
 
 				for (u32 i = 0; i < entities.size(); ++i)
 				{
-					owner					 = entities[i];
+					owner = entities[i];
+
+					if (!prefab && links.has(owner))
+						continue;
+
 					const entity_guid_t guid = prefab ? i + 1 : world.get_entity_guid(owner);
 
 					for (const ecs_component_table_t* table : tables)
@@ -412,57 +421,16 @@ namespace sfg
 
 		struct hierarchy_compiler_t
 		{
-			struct reference_t
-			{
-				u64	 value = NULL_ENTITY_GUID;
-				bool local = false;
-			};
+			hierarchy_t hierarchy = {};
+			void*		scratch	  = nullptr;
+			size_t		capacity  = 0;
+			size_t		alignment = 0;
+			bool		prefab	  = false;
 
-			hierarchy_t					hierarchy  = {};
-			frame_vector_t<reference_t> references = {};
-			void*						scratch	   = nullptr;
-			size_t						capacity   = 0;
-			size_t						alignment  = 0;
-			bool						prefab	   = false;
-			bool						instance   = false;
-
-			static bool read_reference(void* context, u64& value, bool& local)
-			{
-				auto& compiler = *static_cast<hierarchy_compiler_t*>(context);
-
-				if (local && (!compiler.instance || value < 2 || value > ECS_MAX_ENTITIES))
-					return false;
-
-				if (value == NULL_ENTITY_GUID)
-					return true;
-
-				if (compiler.prefab)
-					return value > 0 && value <= compiler.hierarchy.headers.size();
-
-				if (compiler.instance)
-				{
-					// A world GUID and a child ID can have the same number. Keep the scope while converting the component.
-					compiler.references.push_back({value, local});
-					value = compiler.references.size() - 1;
-				}
-
-				return true;
-			}
-
-			static bool write_reference(void* context, u64& value, bool& local)
+			static bool validate_reference(void* context, u64& value, bool& local)
 			{
 				const auto& compiler = *static_cast<hierarchy_compiler_t*>(context);
-
-				if (!compiler.instance || value == NULL_ENTITY_GUID)
-					return true;
-
-				if (value >= compiler.references.size())
-					return false;
-
-				const reference_t& ref = compiler.references[value];
-				value				   = ref.value;
-				local				   = ref.local;
-				return true;
+				return !local && (!compiler.prefab || value == NULL_ENTITY_GUID || (value > 0 && value <= compiler.hierarchy.headers.size()));
 			}
 
 			bool compile(const nlohmann::json& source, ostream_t& stream)
@@ -476,8 +444,7 @@ namespace sfg
 					stream << header;
 
 				stream << static_cast<u32>(hierarchy.components.size());
-				const reflected_entity_mapper_t reader	 = {this, read_reference};
-				const reflected_entity_mapper_t writer	 = {this, write_reference};
+				const reflected_entity_mapper_t mapper	 = {this, validate_reference};
 				reflection_registry_t&			registry = reflection_registry_t::get();
 
 				for (const component_view_t& record : hierarchy.components)
@@ -491,9 +458,7 @@ namespace sfg
 					}
 
 					const auto& header = hierarchy.headers[record.owner];
-					instance		   = header.prefab != NULL_RESOURCE_HANDLE;
-					references.clear();
-					void* data = nullptr;
+					void*		data   = nullptr;
 
 					if (!desc->flags.is_set(reflected_type_flag_tag_component))
 					{
@@ -510,11 +475,11 @@ namespace sfg
 						data = scratch;
 						desc->default_init_fn(data);
 
-						if (!registry.type_from_json(record.type, data, &reader, *record.json))
+						if (!registry.type_from_json(record.type, data, &mapper, *record.json))
 							return false;
 					}
 
-					if (!write_component(stream, record.type, header.guid, data, writer))
+					if (!write_component(stream, record.type, header.guid, data, mapper))
 						return false;
 				}
 
@@ -548,49 +513,31 @@ namespace sfg
 					resource_manager_t::get().unload_resource(handle);
 			}
 
-			struct references_t
+			static bool resolve_reference(void* context, u64& value, bool& local)
 			{
-				load_t& load;
-				u32		offset = 0;
-				u32		count  = 0;
+				if (local)
+					return false;
 
-				static bool resolve(void* context, u64& value, bool& local)
+				if (value == NULL_ENTITY_GUID)
+					return true;
+
+				const auto& load = *static_cast<load_t*>(context);
+				const auto	it	 = load.hierarchy.indices.find(value);
+
+				if (it != load.hierarchy.indices.end())
 				{
-					const auto&	  refs = *static_cast<references_t*>(context);
-					const load_t& load = refs.load;
-
-					if (value == NULL_ENTITY_GUID)
-						return !local;
-
-					if (local)
-					{
-						if (value < 2 || value > refs.count)
-							return false;
-
-						value = load.world.get_entity_guid(load.created[refs.offset + value - 1]);
-						return true;
-					}
-
-					const auto it = load.hierarchy.indices.find(value);
-
-					if (it != load.hierarchy.indices.end())
-						value = load.world.get_entity_guid(load.created[load.offsets[it->second]]);
-					else
-					{
-						const entity_id_t target = load.world.find_by_guid(value);
-
-						if (target != NULL_ENTITY_ID)
-						{
-							const auto* ref = load.links.find_as_const<component_prefab_reference_t>(target);
-
-							if (ref != nullptr && !ref->is_root)
-								return false;
-						}
-					}
-
+					value = load.world.get_entity_guid(load.created[load.offsets[it->second]]);
 					return true;
 				}
-			};
+
+				const entity_id_t target = load.world.find_by_guid(value);
+
+				if (target == NULL_ENTITY_ID)
+					return true;
+
+				const auto* ref = load.links.find_as_const<component_prefab_reference_t>(target);
+				return ref == nullptr || ref->is_root;
+			}
 
 			ecs_component_table_t* find_table(sid_t type)
 			{
@@ -602,7 +549,7 @@ namespace sfg
 				return tables.emplace(type, world.find_component_table(type)).first->second;
 			}
 
-			bool apply(entity_id_t entity, const component_view_t& record, references_t& refs)
+			bool apply(entity_id_t entity, const component_view_t& record)
 			{
 				reflection_registry_t&	registry = reflection_registry_t::get();
 				const reflected_type_t* desc	 = registry.find_type(record.type);
@@ -619,7 +566,7 @@ namespace sfg
 				if (data == nullptr)
 					return record.size == 0;
 
-				const reflected_entity_mapper_t mapper = {&refs, references_t::resolve};
+				const reflected_entity_mapper_t mapper = {this, resolve_reference};
 				registry.initialize_type(record.type, data);
 
 				if (record.json != nullptr)
@@ -658,7 +605,7 @@ namespace sfg
 				return prefabs.emplace(handle, resources.find_runtime<prefab_runtime_t>(handle)).first->second;
 			}
 
-			entity_id_t spawn(resource_handle_t handle, entity_guid_t guid, const world_cook_entity_header_t* override_root)
+			entity_id_t spawn(resource_handle_t handle, entity_guid_t guid, const world_cook_entity_header_t* override_root, entity_id_t existing_root = NULL_ENTITY_ID)
 			{
 				const prefab_runtime_t* loaded = acquire(handle);
 
@@ -667,12 +614,15 @@ namespace sfg
 
 				const prefab_runtime_t& runtime = *loaded;
 
-				if (runtime.entity_count > world.get_available_entity_count())
+				if (runtime.entity_count > world.get_available_entity_count() + (existing_root != NULL_ENTITY_ID ? 1 : 0))
 					return NULL_ENTITY_ID;
 
 				const u32 start = static_cast<u32>(created.size());
 
-				for (u32 i = 0; i < runtime.entity_count; ++i)
+				if (existing_root != NULL_ENTITY_ID)
+					created.push_back(existing_root);
+
+				for (u32 i = existing_root == NULL_ENTITY_ID ? 0 : 1; i < runtime.entity_count; ++i)
 				{
 					const prefab_entity_t& node = runtime.entities[i];
 					const char*			   name = i == 0 && override_root != nullptr ? override_root->name.c_str() : node.name;
@@ -691,10 +641,6 @@ namespace sfg
 				for (u32 i = 0; i < runtime.component_count; ++i)
 				{
 					const prefab_component_t& component = runtime.components[i];
-
-					// The saved root owns its full component set, including removals.
-					if (override_root != nullptr && component.owner == 0)
-						continue;
 
 					const entity_id_t	   owner = created[start + component.owner];
 					ecs_component_table_t* table = find_table(component.type);
@@ -760,20 +706,8 @@ namespace sfg
 
 				for (const auto& record : hierarchy.components)
 				{
-					const u32	 offset = offsets[record.owner];
-					const u32	 end	= record.owner + 1 < offsets.size() ? offsets[record.owner + 1] : static_cast<u32>(created.size());
-					references_t refs	= {*this, offset, end - offset};
-
-					if (!apply(created[offset], record, refs))
+					if (!apply(created[offsets[record.owner]], record))
 						return NULL_ENTITY_ID;
-				}
-
-				for (u32 i = 0; i < offsets.size(); ++i)
-				{
-					const entity_id_t id = created[offsets[i]];
-
-					if (hierarchy.headers[i].prefab != NULL_RESOURCE_HANDLE && !world.is_entity_enabled(id))
-						world.set_entity_enabled(id, false, true);
 				}
 
 				return created[offsets.front()];
@@ -1185,18 +1119,94 @@ namespace sfg
 		return root;
 	}
 
-	bool world_cooker_t::can_make_prefab_chain(const world_t& world, entity_id_t entity)
+	bool world_cooker_t::reload_prefab_instances(world_t& world, resource_handle_t prefab_handle, bool& changed)
 	{
+		changed									 = false;
+		load_t							load	 = {world};
+		const ecs_component_table_ref_t ref		 = load.links.ref();
+		frame_vector_t<entity_id_t>		roots	 = {};
+		size_t							children = 0;
+
+		for (const ecs_query_row_t& row : ecs_t::inner_join({.data = &ref, .size = 1}))
+		{
+			const auto& link = row.get<component_prefab_reference_t>(0);
+
+			if (link.prefab != prefab_handle)
+				continue;
+
+			if (link.is_root)
+				roots.push_back(row.id);
+			else
+				++children;
+		}
+
+		if (roots.empty())
+			return true;
+
+		const prefab_runtime_t* runtime = load.acquire(prefab_handle);
+
+		if (runtime == nullptr || (runtime->entity_count - 1) * roots.size() > world.get_available_entity_count() + children)
+			return false;
+
+		// Check the entire replacement before releasing any live instance.
+		frame_vector_t<std::pair<u32, sid_t>> components = {};
+		components.reserve(runtime->component_count);
+
+		for (u32 i = 0; i < runtime->component_count; ++i)
+		{
+			const prefab_component_t& component = runtime->components[i];
+			const auto*				  table		= load.find_table(component.type);
+
+			if (table == nullptr || table->get_type_desc().size != component.size)
+				return false;
+
+			components.emplace_back(component.owner, component.type);
+		}
+
+		std::sort(components.begin(), components.end());
+
+		if (std::adjacent_find(components.begin(), components.end()) != components.end())
+			return false;
+
+		for (entity_id_t root : roots)
+			world.reset_prefab_root(root);
+
+		load.created.reserve(runtime->entity_count);
+
+		for (entity_id_t root : roots)
+		{
+			load.created.clear();
+			const entity_id_t result = load.spawn(prefab_handle, NULL_ENTITY_GUID, nullptr, root);
+			SFG_ASSERT(result == root);
+		}
+
+		changed = true;
+		return load.finish();
+	}
+
+	bool world_cooker_t::can_make_prefab_chain(const world_t& world, entity_id_t entity, const char** out_error)
+	{
+		if (out_error != nullptr)
+			*out_error = nullptr;
+
 		hierarchy_writer_t writer = {.world = world, .prefab = true};
 		writer.collect(entity);
 
 		if (writer.entities.empty())
+		{
+			if (out_error != nullptr)
+				*out_error = "The hierarchy has no entities to convert.";
+
 			return false;
+		}
 
 		for (entity_id_t id : writer.entities)
 		{
 			if (writer.links.has(id))
 			{
+				if (out_error != nullptr)
+					*out_error = "Break the existing prefab link before converting this hierarchy.";
+
 				SFG_ERR("break the existing prefab link before converting this hierarchy");
 				return false;
 			}
@@ -1260,6 +1270,9 @@ namespace sfg
 
 				if (references_child(references_child, *type, static_cast<u8*>(row.components[0])))
 				{
+					if (out_error != nullptr)
+						*out_error = "An entity outside this hierarchy references a child of the proposed prefab.";
+
 					SFG_ERR("entity {0} references a child of the proposed prefab", world.get_entity_guid(row.id));
 					return false;
 				}

@@ -20,10 +20,10 @@ in GAME-LINKING-EXCEPTION.md.
 
 */
 
-#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_manager.hpp"
-#include "editor/assets/editor_asset_cooker.hpp"
+#include "editor/assets/editor_asset_io.hpp"
 #include "editor/assets/editor_asset_validator.hpp"
+#include "editor/assets/editor_asset_watcher.hpp"
 #include "editor/editor_directories.hpp"
 #include "editor/editor_file_watch_controller.hpp"
 #include "editor/editor_project.hpp"
@@ -110,16 +110,13 @@ namespace sfg
 
 		sid_t hash_relative_path_with_seed(u64 root_seed, const string_t& relative_path)
 		{
-			char		 buf[2048] = {};
-			const size_t len	   = relative_path.size() < sizeof(buf) - 1 ? relative_path.size() : sizeof(buf) - 1;
-
-			for (size_t i = 0; i < len; ++i)
+			for (const char c : relative_path)
 			{
-				const char c = relative_path[i];
-				buf[i]		 = c == '\\' ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+				const char normalized = c == '\\' ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+				root_seed			  = hashing_t::hash_u64(root_seed, &normalized, 1);
 			}
 
-			return hashing_t::hash_u64(root_seed, buf, len);
+			return root_seed;
 		}
 
 		void make_cache_bin_path(const string_t& cache_path, sid_t guid, string_t& out_path)
@@ -193,12 +190,22 @@ namespace sfg
 		_table_folders.clear();
 		_table_sources.clear();
 		_table_assets.clear();
+		_files_by_path_hash.clear();
+		_assets_by_source.clear();
+		_project_shaders.clear();
+		_deferred_changes.clear();
 		_assets_path_hash_seed = 0;
 	}
 
 	void editor_asset_manager_t::tick()
 	{
 		_importer.tick();
+
+		if (!_deferred_changes.empty() && !_importer.is_importing())
+		{
+			process_file_changes({.data = _deferred_changes.data(), .size = _deferred_changes.size()});
+			_deferred_changes.clear();
+		}
 	}
 
 	void editor_asset_manager_t::cook_pending_custom_shaders()
@@ -268,13 +275,22 @@ namespace sfg
 		if (source_guid == NULL_SID)
 			return;
 
-		auto [it, inserted]			  = _table_sources.try_emplace(source_guid);
+		auto [it, inserted] = _table_sources.try_emplace(source_guid);
+
+		if (!inserted && it->second.is_engine_asset && !is_engine_asset)
+			return;
+
+		if (!inserted && !it->second.is_engine_asset && (is_engine_asset || it->second.relative_path != relative_path))
+			unindex_path(it->second.relative_path);
+
+		const auto links			  = _assets_by_source.find(source_guid);
 		it->second.relative_path	  = relative_path;
 		it->second.parent_folder_guid = parent_folder_guid;
 		it->second.is_engine_asset	  = is_engine_asset;
+		it->second.ref_count		  = links == _assets_by_source.end() ? 0 : static_cast<u32>(links->second.size());
 
-		if (inserted)
-			it->second.ref_count = 0;
+		if (!is_engine_asset)
+			index_path(relative_path, file_type_e::source, source_guid);
 	}
 
 	void editor_asset_manager_t::register_descriptor(editor_asset_descriptor_t descriptor)
@@ -415,6 +431,12 @@ namespace sfg
 		return it != _table_assets.end() ? &it->second : nullptr;
 	}
 
+	const editor_asset_t* editor_asset_manager_t::find_asset_by_path(const string_t& relative_path) const
+	{
+		const file_lookup_t* file = find_file(relative_path);
+		return file != nullptr && file->type == file_type_e::asset ? find_asset(file->guid) : nullptr;
+	}
+
 	const editor_asset_folder_t* editor_asset_manager_t::find_folder(sid_t guid) const
 	{
 		if (guid == NULL_SID)
@@ -499,9 +521,7 @@ namespace sfg
 
 		const sid_t guid = asset.guid;
 
-		if (is_file_source_asset(asset))
-			increment_source_ref(asset.source_guid);
-
+		index_asset(asset);
 		_table_assets.emplace(guid, std::move(asset));
 
 		return true;
@@ -517,9 +537,7 @@ namespace sfg
 		if (asset_it == _table_assets.end())
 			return false;
 
-		if (is_file_source_asset(asset_it->second))
-			decrement_source_ref(asset_it->second.source_guid);
-
+		unindex_asset(asset_it->second);
 		_table_assets.erase(asset_it);
 
 		return true;
@@ -626,16 +644,9 @@ namespace sfg
 
 			if (!source_rel.empty())
 			{
-				const sid_t source_guid		   = TO_SID(source_rel);
-				asset.source_guid			   = source_guid;
-				auto [source_it, source_added] = _table_sources.try_emplace(source_guid);
-
-				source_it->second.relative_path		 = std::move(source_rel);
-				source_it->second.parent_folder_guid = ENGINE_FOLDER_GUID;
-				source_it->second.is_engine_asset	 = true;
-
-				if (source_added)
-					source_it->second.ref_count = 0;
+				const sid_t source_guid = TO_SID(source_rel);
+				asset.source_guid		= source_guid;
+				upsert_source(source_guid, source_rel, ENGINE_FOLDER_GUID, true);
 			}
 
 			if (_table_assets.find(asset.guid) != _table_assets.end())
@@ -657,7 +668,6 @@ namespace sfg
 		_operations.rescan_folders();
 		_operations.rescan_sources();
 		_operations.rescan_assets();
-		_assets_path_hash_seed = compute_assets_root_seed(editor_project_t::get()._runtime.assets_path);
 
 		work_context.set_progress(0.25f, "Upgrading project assets");
 
@@ -680,223 +690,35 @@ namespace sfg
 
 	void editor_asset_manager_t::process_file_changes(span_t<const editor_file_change_t> changes)
 	{
-		if (changes.size == 0)
+		if (changes.size == 0 || editor_project_t::get()._runtime.assets_path.empty())
 			return;
 
-		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
+		editor_asset_watcher_t watcher{*this};
+		watcher.process(changes);
+	}
 
-		if (assets_path.empty())
-			return;
+	void editor_asset_manager_t::remove_missing_asset(sid_t guid)
+	{
+		const sid_t thumbnail = _table_assets.at(guid).thumbnail_guid;
+		remove_asset(guid);
+		delete_cached_asset_files(editor_project_t::get()._runtime.cache_path, guid, thumbnail);
+	}
 
-		if (_assets_path_hash_seed == 0)
-			_assets_path_hash_seed = compute_assets_root_seed(assets_path);
+	const editor_asset_manager_t::file_lookup_t* editor_asset_manager_t::find_file(const string_t& path) const
+	{
+		const auto it = _files_by_path_hash.find(hash_relative_path_with_seed(_assets_path_hash_seed, path));
+		return it == _files_by_path_hash.end() ? nullptr : &it->second;
+	}
 
-		const string_t&		  cache_path	= editor_project_t::get()._runtime.cache_path;
-		frame_vector_t<sid_t> guids_to_cook = {};
-		frame_vector_t<sid_t> deleted_guids = {};
-		bool				  needs_rescan	= false;
-		bool				  full_overflow = false;
+	const string_t& editor_asset_manager_t::indexed_path(file_lookup_t file) const
+	{
+		if (file.type == file_type_e::asset)
+			return _table_assets.at(file.guid).runtime.relative_path;
 
-		const auto push_unique = [](frame_vector_t<sid_t>& list, sid_t guid) {
-			for (const sid_t existing : list)
-			{
-				if (existing == guid)
-					return;
-			}
+		if (file.type == file_type_e::source)
+			return _table_sources.at(file.guid).relative_path;
 
-			list.push_back(guid);
-		};
-
-		const auto check_and_queue_if_stale = [&](const editor_asset_t& asset) {
-			const editor_asset_descriptor_t* descriptor = find_descriptor(asset.descriptor);
-
-			if (descriptor == nullptr || descriptor->cook_fn == nullptr)
-				return;
-
-			string_t source_full_path = {};
-
-			if (descriptor->file_source && !resolve_source_full_path(asset.source_guid, source_full_path))
-				return;
-
-			const u64 expected_fp = editor_asset_cooker_t::compute_cook_fingerprint(*descriptor, source_full_path.c_str(), asset);
-
-			const u64 current = asset.runtime.pending_fingerprint != 0 ? asset.runtime.pending_fingerprint : asset.runtime.fingerprint;
-
-			if (expected_fp != current)
-				push_unique(guids_to_cook, asset.guid);
-		};
-
-		for (size_t i = 0; i < changes.size; ++i)
-		{
-			const editor_file_change_t& change = changes.data[i];
-
-			if (change.root != editor_file_watch_root_e::assets)
-				continue;
-
-			if (change.path_id == NULL_SID)
-			{
-				full_overflow = true;
-				needs_rescan  = true;
-				continue;
-			}
-
-			editor_asset_t* matched_asset = nullptr;
-
-			for (auto& pair : _table_assets)
-			{
-				if (pair.second.runtime.is_engine_asset || pair.second.runtime.relative_path.empty())
-					continue;
-
-				if (hash_relative_path_with_seed(_assets_path_hash_seed, pair.second.runtime.relative_path) == change.path_id)
-				{
-					matched_asset = &pair.second;
-					break;
-				}
-			}
-
-			if (matched_asset != nullptr)
-			{
-				string_t full_path = assets_path;
-				full_path += matched_asset->runtime.relative_path;
-
-				if (!file_system_t::exists(full_path.c_str()))
-				{
-					const sid_t deleted_guid = matched_asset->guid;
-					const sid_t thumb_guid	 = matched_asset->thumbnail_guid;
-					remove_asset(deleted_guid);
-					delete_cached_asset_files(cache_path, deleted_guid, thumb_guid);
-					push_unique(deleted_guids, deleted_guid);
-					continue;
-				}
-
-				editor_asset_t reloaded = {};
-
-				if (!editor_asset_io_t::read_index(full_path, reloaded, matched_asset->runtime.file_hash) || reloaded.guid != matched_asset->guid)
-					continue;
-
-				const bool	was_file_source = is_file_source_asset(*matched_asset);
-				const sid_t old_source		= matched_asset->source_guid;
-
-				reloaded.runtime.relative_path		 = std::move(matched_asset->runtime.relative_path);
-				reloaded.runtime.parent_folder_guid	 = matched_asset->runtime.parent_folder_guid;
-				reloaded.runtime.fingerprint		 = matched_asset->runtime.fingerprint;
-				reloaded.runtime.pending_fingerprint = matched_asset->runtime.pending_fingerprint;
-				*matched_asset						 = std::move(reloaded);
-
-				const bool is_file_source_now = is_file_source_asset(*matched_asset);
-
-				if (was_file_source != is_file_source_now || old_source != matched_asset->source_guid)
-				{
-					if (was_file_source)
-						decrement_source_ref(old_source);
-
-					if (is_file_source_now)
-						increment_source_ref(matched_asset->source_guid);
-				}
-
-				check_and_queue_if_stale(*matched_asset);
-				continue;
-			}
-
-			sid_t matched_source_guid = NULL_SID;
-
-			for (const auto& pair : _table_sources)
-			{
-				if (pair.second.is_engine_asset || pair.second.relative_path.empty())
-					continue;
-
-				if (hash_relative_path_with_seed(_assets_path_hash_seed, pair.second.relative_path) == change.path_id)
-				{
-					matched_source_guid = pair.first;
-					break;
-				}
-			}
-
-			if (matched_source_guid != NULL_SID)
-			{
-				for (const auto& pair : _table_assets)
-				{
-					if (pair.second.source_guid == matched_source_guid)
-						check_and_queue_if_stale(pair.second);
-				}
-
-				continue;
-			}
-
-			const editor_asset_folder_t* matched_folder = nullptr;
-
-			for (const auto& pair : _table_folders)
-			{
-				if (pair.second.is_engine_asset || pair.second.relative_path.empty())
-					continue;
-
-				if (hash_relative_path_with_seed(_assets_path_hash_seed, pair.second.relative_path) == change.path_id)
-				{
-					matched_folder = &pair.second;
-					break;
-				}
-			}
-
-			if (matched_folder != nullptr)
-			{
-				string_t folder_full = assets_path;
-				folder_full += matched_folder->relative_path;
-
-				if (!file_system_t::exists(folder_full.c_str()))
-					needs_rescan = true;
-
-				continue;
-			}
-
-			needs_rescan = true;
-		}
-
-		if (needs_rescan && !_importer.is_importing())
-		{
-			frame_vector_t<sid_t> purged_guids = {};
-			frame_vector_t<sid_t> added_guids  = {};
-
-			_operations.purge_folders();
-			_operations.purge_sources();
-			_operations.purge_assets(&purged_guids);
-			_operations.rescan_folders();
-			_operations.rescan_sources();
-			_operations.rescan_assets(NULL_SID, true, &added_guids);
-
-			for (const sid_t guid : purged_guids)
-				push_unique(deleted_guids, guid);
-
-			for (const sid_t guid : added_guids)
-			{
-				const auto it = _table_assets.find(guid);
-
-				if (it == _table_assets.end())
-					continue;
-
-				if (const editor_asset_descriptor_t* desc = find_descriptor(it->second.descriptor); desc != nullptr && desc->cook_fn != nullptr)
-					it->second.runtime.fingerprint = editor_asset_validator_t::read_cached_fingerprint(cache_path, guid, desc->wire_version);
-
-				check_and_queue_if_stale(it->second);
-			}
-
-			for (const auto& pair : _table_assets)
-			{
-				if (pair.second.runtime.is_engine_asset)
-					continue;
-
-				if (full_overflow || pair.second.descriptor == "shader"_hs)
-					check_and_queue_if_stale(pair.second);
-			}
-
-			if (!added_guids.empty())
-				_operations.notify_assets_action(editor_asset_action_e::created, {.data = added_guids.data(), .size = added_guids.size()});
-		}
-
-		if (!deleted_guids.empty())
-			_operations.notify_assets_action(editor_asset_action_e::deleted, {.data = deleted_guids.data(), .size = deleted_guids.size()});
-
-		if (!guids_to_cook.empty())
-			_importer.enqueue_cook({.data = guids_to_cook.data(), .size = guids_to_cook.size()});
+		return _table_folders.at(file.guid).relative_path;
 	}
 
 	bool editor_asset_manager_t::is_file_source_asset(const editor_asset_t& asset) const
@@ -909,25 +731,71 @@ namespace sfg
 		return desc_it != _table_descriptors.end() && desc_it->second.file_source;
 	}
 
-	void editor_asset_manager_t::increment_source_ref(sid_t source_guid)
+	void editor_asset_manager_t::index_path(const string_t& path, file_type_e type, sid_t guid)
 	{
-		if (source_guid == NULL_SID)
-			return;
+		if (_assets_path_hash_seed == 0)
+			_assets_path_hash_seed = compute_assets_root_seed(editor_project_t::get()._runtime.assets_path);
 
-		const auto source_it = _table_sources.find(source_guid);
-
-		if (source_it != _table_sources.end())
-			++source_it->second.ref_count;
+		_files_by_path_hash[hash_relative_path_with_seed(_assets_path_hash_seed, path)] = {.guid = guid, .type = type};
 	}
 
-	void editor_asset_manager_t::decrement_source_ref(sid_t source_guid)
+	void editor_asset_manager_t::unindex_path(const string_t& path)
 	{
-		if (source_guid == NULL_SID)
+		_files_by_path_hash.erase(hash_relative_path_with_seed(_assets_path_hash_seed, path));
+	}
+
+	void editor_asset_manager_t::index_asset(const editor_asset_t& asset)
+	{
+		if (is_file_source_asset(asset))
+			link_source(asset.source_guid, asset.guid);
+
+		if (asset.runtime.is_engine_asset)
 			return;
 
-		const auto source_it = _table_sources.find(source_guid);
+		index_path(asset.runtime.relative_path, file_type_e::asset, asset.guid);
 
-		if (source_it != _table_sources.end() && source_it->second.ref_count > 0)
-			--source_it->second.ref_count;
+		if (asset.descriptor == "shader"_hs)
+			_project_shaders.push_back(asset.guid);
+	}
+
+	void editor_asset_manager_t::unindex_asset(const editor_asset_t& asset)
+	{
+		if (asset.source_guid != NULL_SID)
+			unlink_source(asset.source_guid, asset.guid);
+
+		if (asset.runtime.is_engine_asset)
+			return;
+
+		unindex_path(asset.runtime.relative_path);
+
+		if (asset.descriptor == "shader"_hs)
+			std::erase(_project_shaders, asset.guid);
+	}
+
+	void editor_asset_manager_t::link_source(sid_t source_guid, sid_t asset_guid)
+	{
+		auto& links = _assets_by_source[source_guid];
+		links.push_back(asset_guid);
+		const auto source = _table_sources.find(source_guid);
+
+		if (source != _table_sources.end())
+			source->second.ref_count = static_cast<u32>(links.size());
+	}
+
+	void editor_asset_manager_t::unlink_source(sid_t source_guid, sid_t asset_guid)
+	{
+		const auto links = _assets_by_source.find(source_guid);
+
+		if (links == _assets_by_source.end())
+			return;
+
+		std::erase(links->second, asset_guid);
+		const auto source = _table_sources.find(source_guid);
+
+		if (source != _table_sources.end())
+			source->second.ref_count = static_cast<u32>(links->second.size());
+
+		if (links->second.empty())
+			_assets_by_source.erase(links);
 	}
 }

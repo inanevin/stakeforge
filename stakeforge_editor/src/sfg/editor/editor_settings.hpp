@@ -32,7 +32,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include <sfg/core/runtime/resources/audio_cook.hpp>
 #include <sfg/core/runtime/resources/cubemap_cook.hpp>
 #include <sfg/core/runtime/resources/texture_cook.hpp>
-#include <sfg/core/vendor/nhlohmann/json_fwd.hpp>
+#include <sfg/core/vendor/nhlohmann/json.hpp>
 
 namespace sfg
 {
@@ -87,7 +87,7 @@ namespace sfg
 		void remove_recent_project(const char* path);
 
 		editor_import_settings_t					  import					   = {};
-		hash_map_t<string_t, string_t>				  import_options			   = {};
+		nlohmann::json								  import_options			   = nlohmann::json::object();
 		hash_map_t<sid_t, editor_panel_window_size_t> panel_window_sizes		   = {};
 		editor_project_cook_options_t				  project_cook				   = {};
 		vector_t<editor_recent_project_t>			  recent_projects			   = {};

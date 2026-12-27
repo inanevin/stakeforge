@@ -142,11 +142,10 @@ namespace sfg
 
 		bool assign_material_to_entity(editor_world_handle_t world_handle, entity_id_t target_entity, const editor_asset_t& asset, u8 material_slot)
 		{
-			editor_world_t&				 editor_world = *editor_world_controller_t::get().get_editor_world(world_handle);
-			world_t&					 world		  = editor_world.get_world();
-			editor_world_edit_context_t& context	  = editor_world.get_edit_context();
+			editor_world_t& editor_world = *editor_world_controller_t::get().get_editor_world(world_handle);
+			world_t&		world		 = editor_world.get_world();
 
-			if (target_entity == NULL_ENTITY_ID || !world.is_alive(target_entity) || !context.is_entity_mutation_allowed(world, target_entity))
+			if (target_entity == NULL_ENTITY_ID || !world.is_alive(target_entity) || world.get_component_table<component_prefab_reference_t>().has(target_entity))
 				return false;
 
 			const shader_type_e shader_type = resolve_material_shader_type(asset);
@@ -576,7 +575,7 @@ namespace sfg
 		editor_world_t* const editor_world = editor_world_controller_t::get().get_editor_world(world_handle);
 		const world_t&		  world		   = editor_world->get_world();
 
-		if (target_entity == NULL_ENTITY_ID || !world.is_alive(target_entity) || !editor_world->get_edit_context().is_entity_mutation_allowed(world, target_entity))
+		if (target_entity == NULL_ENTITY_ID || !world.is_alive(target_entity) || world.get_component_table<component_prefab_reference_t>().has(target_entity))
 			return false;
 
 		if (const component_mesh_renderer_t* mesh_renderer = world.get_component_table<component_mesh_renderer_t>().find_as_const<component_mesh_renderer_t>(target_entity))

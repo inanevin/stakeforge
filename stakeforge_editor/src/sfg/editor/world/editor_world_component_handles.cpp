@@ -270,7 +270,7 @@ namespace sfg
 
 		const entity_id_t entity = selected.data[0];
 
-		if (entity == NULL_ENTITY_ID || !_world->is_alive(entity) || !_context->is_entity_mutation_allowed(*_world, entity))
+		if (entity == NULL_ENTITY_ID || !_world->is_alive(entity) || _world->get_component_table<component_prefab_reference_t>().has(entity))
 			return NULL_ENTITY_ID;
 
 		return entity;

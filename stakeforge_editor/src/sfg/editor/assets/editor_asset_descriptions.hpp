@@ -71,13 +71,13 @@ namespace sfg
 		const char*							   target_directory				  = nullptr;
 		const char*							   source_full_path				  = nullptr;
 		const char*							   default_lit_shader_source_path = nullptr;
-		const string_t*						   options_json					  = nullptr;
+		const nlohmann::json*				   options						  = nullptr;
 		const editor_asset_import_callbacks_t* callbacks					  = nullptr;
 		void*								   user_data					  = nullptr;
 	};
 
 	using editor_asset_import_validate_fn		= bool (*)(const void* options, string_t& out_error_title, string_t& out_error_message, void* user_data);
-	using editor_asset_import_build_embedded_fn = bool (*)(const char* staged_source_full_path, const string_t& options_json, string_t& out_embedded_source, void* user_data);
+	using editor_asset_import_build_embedded_fn = bool (*)(const char* staged_source_full_path, const nlohmann::json& options, nlohmann::json& out_embedded_source, void* user_data);
 	using editor_asset_import_custom_fn			= bool (*)(const editor_asset_import_context_t& context);
 
 	struct SFG_EDITOR_API editor_asset_import_descriptor_t

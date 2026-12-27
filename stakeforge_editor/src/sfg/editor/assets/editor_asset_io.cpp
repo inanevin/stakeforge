@@ -178,6 +178,9 @@ namespace sfg
 				if (!encode(update.options, descriptor.options_codec, doc, "cook_options", payload_changed))
 					return false;
 
+				if (update.patch_payload != nullptr && !update.patch_payload(doc["embedded_source"], doc["cook_options"], payload_changed, update.user_data))
+					return false;
+
 				if (descriptor.patch_metadata != nullptr && update.metadata.data != nullptr && update.metadata.type != NULL_SID && update.metadata.type != descriptor.metadata_codec.type_id)
 					return descriptor.patch_metadata(update.metadata, doc["editor_metadata"], metadata_changed);
 

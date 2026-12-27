@@ -229,9 +229,28 @@ namespace sfg
 		{
 			const sid_t pending_change_id = hashing_t::hash_u64_combine(raw_change.path_id, raw_change.root);
 
+			if (raw_change.previous_path_id != NULL_SID && raw_change.previous_path_id != raw_change.path_id)
+			{
+				const sid_t previous_id = hashing_t::hash_u64_combine(raw_change.previous_path_id, raw_change.root);
+				const auto	previous	= _pending_changes.find(previous_id);
+
+				if (previous != _pending_changes.end())
+				{
+					if (previous->second.change.previous_path_id != NULL_SID)
+						raw_change.previous_path_id = previous->second.change.previous_path_id;
+
+					_pending_changes.erase(previous);
+				}
+			}
+
 			pending_change_t& pending = _pending_changes.try_emplace(pending_change_id).first->second;
-			pending.change			  = raw_change;
-			pending.ready_time_us	  = now_us + EDITOR_FILE_CHANGE_DEBOUNCE_US;
+
+			// A write following a rename still belongs to the original path.
+			if (raw_change.previous_path_id == NULL_SID || raw_change.previous_path_id == raw_change.path_id)
+				raw_change.previous_path_id = pending.change.previous_path_id;
+
+			pending.change		  = std::move(raw_change);
+			pending.ready_time_us = now_us + EDITOR_FILE_CHANGE_DEBOUNCE_US;
 			++raw_change_count;
 		}
 
@@ -243,8 +262,7 @@ namespace sfg
 				continue;
 			}
 
-			const editor_file_change_t& change = it->second.change;
-			_changes.push_back(change);
+			_changes.push_back(std::move(it->second.change));
 			it = _pending_changes.erase(it);
 		}
 	}
@@ -255,6 +273,8 @@ namespace sfg
 #ifdef TRACY_ENABLE
 		tracy::SetThreadName("editor file watch");
 #endif
+
+		sid_t previous_asset_path_id = NULL_SID;
 
 		while (!_stop_requested.load(std::memory_order_acquire))
 		{
@@ -268,6 +288,9 @@ namespace sfg
 
 			const u8									 root_index = static_cast<u8>(completion_key - 1);
 			editor_file_watch_platform_state_t::watch_t& watch		= _platform_state->watches[root_index];
+
+			if (root_index == static_cast<u8>(editor_file_watch_root_e::assets) && (completed == FALSE || bytes_transferred == 0))
+				previous_asset_path_id = NULL_SID;
 
 			if (completed == FALSE)
 			{
@@ -296,25 +319,38 @@ namespace sfg
 					{
 						relative_path[relative_path_size] = '\0';
 
-						for (int i = 0; i < relative_path_size; ++i)
+						const size_t size = static_cast<size_t>(relative_path_size);
+						const auto	 root = static_cast<editor_file_watch_root_e>(root_index);
+
+						for (size_t i = 0; i < size; ++i)
 						{
 							if (relative_path[i] == '\\')
 								relative_path[i] = '/';
-							else
-								relative_path[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(relative_path[i])));
 						}
 
-						const string_view_t path(relative_path, static_cast<size_t>(relative_path_size));
+						editor_file_change_t change = {.root = root};
 
-						if (root_index != static_cast<u8>(editor_file_watch_root_e::assets) || !is_temporary_asset_file(path))
+						if (root == editor_file_watch_root_e::assets)
 						{
-							const bool enqueued = _raw_changes.enqueue(_raw_change_producer,
-																	   {
-																		   .path_id = hashing_t::hash_u64(_root_path_hash_seeds[root_index], relative_path, static_cast<size_t>(relative_path_size)),
-																		   .root	= static_cast<editor_file_watch_root_e>(root_index),
-																	   });
+							change.relative_path.assign(relative_path, size);
 
-							if (!enqueued)
+							if (notification.Action == FILE_ACTION_RENAMED_NEW_NAME)
+								change.previous_path_id = previous_asset_path_id;
+
+							previous_asset_path_id = NULL_SID;
+						}
+
+						for (size_t i = 0; i < size; ++i)
+							relative_path[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(relative_path[i])));
+
+						if (root != editor_file_watch_root_e::assets || !is_temporary_asset_file({relative_path, size}))
+						{
+							change.path_id = hashing_t::hash_u64(_root_path_hash_seeds[root_index], relative_path, size);
+
+							if (root == editor_file_watch_root_e::assets && notification.Action == FILE_ACTION_RENAMED_OLD_NAME)
+								previous_asset_path_id = change.path_id;
+
+							if (!_raw_changes.enqueue(_raw_change_producer, std::move(change)))
 								changes_lost = true;
 						}
 					}
@@ -326,7 +362,10 @@ namespace sfg
 				}
 
 				if (changes_lost)
+				{
 					SFG_ERR("failed to queue one or more file watch notifications for {0}; file changes were lost", _root_paths[root_index]);
+					_raw_changes.enqueue(_raw_change_producer, {.path_id = NULL_SID, .root = static_cast<editor_file_watch_root_e>(root_index)});
+				}
 			}
 
 			if (!request_file_notifications(watch))

@@ -43,7 +43,7 @@ namespace sfg
 		world_cooker_t() = delete;
 
 		/// <summary>Binary wire format version written and expected by packaged worlds and play snapshots.</summary>
-		static constexpr u32 WIRE_VERSION = 9;
+		static constexpr u32 WIRE_VERSION = 10;
 
 		/// <summary>Serializes all serializable entity hierarchies of <paramref name="world"/> to binary <paramref name="out_stream"/>.</summary>
 		static bool world_to_stream(const world_t& world, ostream_t& out_stream);
@@ -83,8 +83,14 @@ namespace sfg
 		/// <returns>Root spawned entity ID, or <see cref="NULL_ENTITY_ID"/> if the prefab could not be spawned.</returns>
 		static entity_id_t spawn_prefab(world_t& world, resource_handle_t prefab_handle, entity_guid_t root_guid = NULL_ENTITY_GUID);
 
+		/// <summary>Rebuilds linked instances from the current prefab while keeping each root, its name, placement and parent.</summary>
+		/// <param name="changed">True if any instance was rebuilt.</param>
+		/// <returns>False if the template is unavailable, invalid or exceeds world capacity.</returns>
+		static bool reload_prefab_instances(world_t& world, resource_handle_t prefab_handle, bool& changed);
+
 		/// <summary>Checks that linking this subtree would leave no outside references to private children.</summary>
-		static bool can_make_prefab_chain(const world_t& world, entity_id_t entity);
+		/// <param name="out_error">Optional static diagnostic for the editor. Null on success.</param>
+		static bool can_make_prefab_chain(const world_t& world, entity_id_t entity, const char** out_error = nullptr);
 
 		/// <summary>Tags <paramref name="entity"/> and its hierarchy as an instance linked to <paramref name="prefab_handle"/>.</summary>
 		static void make_prefab_chain(world_t& world, entity_id_t entity, resource_handle_t prefab_handle);

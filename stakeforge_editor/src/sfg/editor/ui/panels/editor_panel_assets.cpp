@@ -25,6 +25,7 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/assets/editor_asset_manager.hpp"
 #include "editor/assets/thumbnail/editor_asset_thumbnailer.hpp"
 #include "editor/editor_directories.hpp"
+#include "editor/editor_notification_controller.hpp"
 #include "editor/editor_project.hpp"
 #include "editor/editor_settings.hpp"
 #include "editor/editor_surface_controller.hpp"
@@ -51,6 +52,7 @@ in GAME-LINKING-EXCEPTION.md.
 
 #include <sfg/core/common/hashing.hpp>
 #include <sfg/core/data/char_util.hpp>
+#include <sfg/core/data/frame_hash_map.hpp>
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/string_util.hpp>
 #include <sfg/core/input/input_mappings.hpp>
@@ -531,6 +533,7 @@ namespace sfg
 		_selected_source_guids.clear();
 		_payload_asset_guids.clear();
 		_payload_folder_guids.clear();
+		_pending_prefabs.clear();
 		_payload_asset_guid		   = NULL_SID;
 		_payload_folder_guid	   = NULL_SID;
 		_drop_target_folder_guid   = NULL_SID;
@@ -2311,103 +2314,190 @@ namespace sfg
 
 	bool editor_panel_assets_t::create_prefabs_from_entity_payloads(span_t<const editor_entity_payload_t> entities, sid_t target_folder_guid)
 	{
-		if (entities.data == nullptr || entities.size == 0)
+		if (entities.data == nullptr || entities.size == 0 || editor_project_t::get()._runtime.assets_path.empty())
 			return false;
 
-		const string_t& assets_path = editor_project_t::get()._runtime.assets_path;
-
-		if (assets_path.empty())
-			return false;
-
-		const editor_asset_manager_t& manager			= editor_asset_manager_t::get();
-		string_t					  target_folder_rel = {};
+		const auto& manager = editor_asset_manager_t::get();
+		auto&		worlds	= editor_world_controller_t::get();
+		string_t	prefix	= {};
 
 		if (target_folder_guid != NULL_SID)
 		{
-			const editor_asset_folder_t* folder = manager.find_folder(target_folder_guid);
+			const auto* folder = manager.find_folder(target_folder_guid);
 
 			if (folder == nullptr || folder->is_engine_asset)
 				return false;
 
-			target_folder_rel = folder->relative_path;
+			prefix = folder->relative_path + '/';
 		}
 
-		editor_asset_operations_t&			  operations	 = editor_asset_manager_t::get().get_operations();
-		editor_world_controller_t&			  worlds		 = editor_world_controller_t::get();
-		frame_vector_t<editor_world_handle_t> changed_worlds = {};
+		_pending_prefabs.resize(0);
+		_pending_prefabs.reserve(entities.size);
+		_prefab_folder_guid							 = target_folder_guid;
+		frame_hash_map_t<sid_t, bool> conflicts		 = {};
+		size_t						  first_conflict = 0;
 
-		for (size_t i = 0; i < entities.size; ++i)
+		for (const editor_entity_payload_t& payload : entities)
 		{
-			const editor_entity_payload_t& entity_payload = entities.data[i];
-
-			if (!worlds.is_world_valid(entity_payload.world))
+			if (!worlds.is_world_valid(payload.world))
 				continue;
 
-			world_t& world = worlds.get_editor_world(entity_payload.world)->get_world();
+			const world_t& world = worlds.get_editor_world(payload.world)->get_world();
 
-			if (entity_payload.entity == NULL_ENTITY_ID || !world.is_alive(entity_payload.entity))
+			if (payload.entity == NULL_ENTITY_ID || !world.is_alive(payload.entity))
 				continue;
 
-			nlohmann::json prefab_json = {};
+			const char*			  entity_name = world.get_entity_name(payload.entity);
+			const char*			  name		  = entity_name != nullptr && editor_directories_t::is_valid_asset_name(entity_name) ? entity_name : "prefab";
+			const editor_asset_t* existing	  = manager.find_asset_by_path(prefix + name + ".sfg_asset");
+			sid_t				  target	  = NULL_SID;
 
-			if (!world_cooker_t::can_make_prefab_chain(world, entity_payload.entity) || !world_cooker_t::entity_to_prefab_json(world, entity_payload.entity, prefab_json))
-				continue;
-
-			const char* const entity_name = world.get_entity_name(entity_payload.entity);
-			const string_t	  base_name	  = entity_name != nullptr && editor_directories_t::is_valid_asset_name(entity_name) ? entity_name : "prefab";
-			string_t		  unique_name = base_name;
-			u64				  suffix	  = 1;
-
-			while (true)
+			if (existing != nullptr && existing->descriptor == "prefab"_hs && !existing->runtime.is_engine_asset)
 			{
-				string_t candidate_full = assets_path;
+				const char* error = nullptr;
 
-				if (!target_folder_rel.empty())
+				if (!world_cooker_t::can_make_prefab_chain(world, payload.entity, &error))
 				{
-					candidate_full += target_folder_rel;
-					candidate_full += '/';
+					editor_notification_controller_t::get().push_log_notification({.message = error, .severity = editor_notification_severity_e::error});
+					continue;
 				}
 
-				candidate_full += unique_name;
-				candidate_full += ".sfg_asset";
+				if (conflicts.try_emplace(existing->guid, true).second)
+				{
+					target = existing->guid;
 
-				if (!file_system_t::exists(candidate_full.c_str()))
-					break;
-
-				char  suffix_text[32] = {};
-				char* suffix_cur	  = suffix_text;
-				char_util::append_u64(suffix_cur, suffix_text + sizeof(suffix_text), suffix++);
-				unique_name = base_name;
-				unique_name += '_';
-				unique_name += suffix_text;
+					if (conflicts.size() == 1)
+						first_conflict = _pending_prefabs.size();
+				}
 			}
 
-			const editor_asset_create_desc_t desc{
-				.name				= unique_name.c_str(),
-				.source				= editor_asset_value_t::take_json(prefab_json),
-				.parent_folder_guid = target_folder_guid,
-				.descriptor			= "prefab"_hs,
-				.allow_overwrite	= false,
-			};
+			_pending_prefabs.push_back({.name = name, .entity = world.get_entity_guid(payload.entity), .existing = target, .world = payload.world});
+		}
 
-			sid_t created_guid = NULL_SID;
+		if (conflicts.empty())
+			return finish_prefab_drop(false);
 
-			if (!operations.create_asset(desc, &created_guid) || created_guid == NULL_SID)
+		char message[512] = {};
+
+		if (conflicts.size() == 1)
+			std::snprintf(message, sizeof(message), "A prefab named '%s' already exists. Overwrite it or create a numbered copy?", _pending_prefabs[first_conflict].name.c_str());
+		else
+			std::snprintf(message, sizeof(message), "%zu prefabs already exist. Overwrite them or create numbered copies?", conflicts.size());
+
+		const editor_modal_button_desc_t buttons[] = {
+			{.text = "Cancel", .callback = [](void* data) { static_cast<editor_panel_assets_t*>(data)->_pending_prefabs.resize(0); }, .user_data = this},
+			{.text = conflicts.size() == 1 ? "Create Copy" : "Create Copies", .callback = [](void* data) { static_cast<editor_panel_assets_t*>(data)->finish_prefab_drop(false); }, .user_data = this},
+			{.text = "Overwrite", .callback = [](void* data) { static_cast<editor_panel_assets_t*>(data)->finish_prefab_drop(true); }, .user_data = this, .style = editor_widget_button_style_e::accent_subtle},
+		};
+
+		editor_modal_controller_t::find(*_ui)->request_modal({
+			.title		  = conflicts.size() == 1 ? "Overwrite Prefab" : "Overwrite Prefabs",
+			.description  = message,
+			.buttons	  = buttons,
+			.button_count = static_cast<u16>(sizeof(buttons) / sizeof(buttons[0])),
+			.severity	  = editor_modal_severity_e::warning,
+		});
+
+		return true;
+	}
+
+	bool editor_panel_assets_t::finish_prefab_drop(bool overwrite)
+	{
+		auto&	 manager	   = editor_asset_manager_t::get();
+		auto&	 operations	   = manager.get_operations();
+		auto&	 worlds		   = editor_world_controller_t::get();
+		auto&	 notifications = editor_notification_controller_t::get();
+		string_t prefix		   = {};
+
+		if (_prefab_folder_guid != NULL_SID)
+		{
+			const auto* folder = manager.find_folder(_prefab_folder_guid);
+
+			if (folder == nullptr || folder->is_engine_asset)
+			{
+				_pending_prefabs.resize(0);
+				notifications.push_log_notification({.message = "The destination folder is no longer available.", .severity = editor_notification_severity_e::error});
+				return false;
+			}
+
+			prefix = folder->relative_path + '/';
+		}
+
+		const string_t directory = editor_project_t::get()._runtime.assets_path + prefix;
+		bool		   created	 = false;
+
+		for (const pending_prefab_t& pending : _pending_prefabs)
+		{
+			if (!worlds.is_world_valid(pending.world))
 				continue;
 
-			world_cooker_t::make_prefab_chain(world, entity_payload.entity, created_guid);
+			world_t&		  world	 = worlds.get_editor_world(pending.world)->get_world();
+			const entity_id_t entity = world.find_by_guid(pending.entity);
 
-			if (std::find(changed_worlds.begin(), changed_worlds.end(), entity_payload.world) == changed_worlds.end())
-				changed_worlds.push_back(entity_payload.world);
+			if (entity == NULL_ENTITY_ID)
+				continue;
+
+			const char* error = nullptr;
+
+			if (!world_cooker_t::can_make_prefab_chain(world, entity, &error))
+			{
+				notifications.push_log_notification({.message = error, .severity = editor_notification_severity_e::error});
+				continue;
+			}
+
+			sid_t guid = NULL_SID;
+
+			if (overwrite && pending.existing != NULL_SID)
+			{
+				const editor_asset_t* asset = manager.find_asset_by_path(prefix + pending.name + ".sfg_asset");
+
+				if (asset == nullptr || asset->guid != pending.existing || asset->descriptor != "prefab"_hs)
+				{
+					notifications.push_log_notification({.message = "The target prefab changed. Drop the entity again.", .severity = editor_notification_severity_e::error});
+					continue;
+				}
+
+				guid				  = asset->guid;
+				nlohmann::json prefab = {};
+
+				if (!world_cooker_t::entity_to_prefab_json(world, entity, prefab))
+					continue;
+
+				if (!operations.save_asset({.guid = guid, .source = editor_asset_value_t::take_json(prefab)}))
+					continue;
+			}
+			else
+			{
+				string_t name	= pending.name;
+				u32		 suffix = 1;
+
+				while (file_system_t::exists((directory + name + ".sfg_asset").c_str()))
+					name = pending.name + '_' + std::to_string(suffix++);
+
+				if (!editor_asset_creator_t::create_prefab_from_entity(world, entity, _prefab_folder_guid, name.c_str(), false, &guid))
+					continue;
+			}
+
+			world_cooker_t::make_prefab_chain(world, entity, guid);
+			worlds.mark_world_dirty(pending.world);
+			created = true;
 		}
 
-		for (editor_world_handle_t handle : changed_worlds)
-		{
-			world_util_t::sync_resources(worlds.get_editor_world(handle)->get_world());
-			worlds.mark_world_dirty(handle);
-		}
+		_pending_prefabs.resize(0);
 
-		return !changed_worlds.empty();
+		if (!created)
+			return false;
+
+		clear_item_selection();
+		refresh_folder_rows();
+
+		if (editor_panel_t* entities_panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_ENTITIES))
+			static_cast<editor_panel_entities_t*>(entities_panel)->refresh_entities();
+
+		if (editor_panel_t* inspector_panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_INSPECTOR))
+			static_cast<editor_panel_inspector_t*>(inspector_panel)->refresh_from_selection();
+
+		return true;
 	}
 
 	void editor_panel_assets_t::notify_asset_selection_changed()
@@ -3193,8 +3283,8 @@ namespace sfg
 				descriptor_ids.push_back(desc->id);
 		}
 
-		reflection_registry_t&				  registry		= reflection_registry_t::get();
-		const hash_map_t<string_t, string_t>& saved_options = editor_settings_t::get().import_options;
+		reflection_registry_t& registry		 = reflection_registry_t::get();
+		const nlohmann::json&  saved_options = editor_settings_t::get().import_options;
 
 		_pending_import_options.reserve(descriptor_ids.size());
 
@@ -3227,12 +3317,12 @@ namespace sfg
 			{
 				const auto saved_it = saved_options.find(type->name);
 
-				if (saved_it != saved_options.end() && !saved_it->second.empty())
+				if (saved_it != saved_options.end() && !registry.type_from_json(desc->options_type_id, buffer, nullptr, *saved_it))
 				{
-					const nlohmann::json parsed = nlohmann::json::parse(saved_it->second, nullptr, false);
-
-					if (!parsed.is_discarded() && parsed.is_object())
-						registry.type_from_json(desc->options_type_id, buffer, nullptr, parsed);
+					SFG_ERR("failed to restore import options for {0}", type->name);
+					SFG_ALIGNED_FREE(buffer);
+					clear_pending_import();
+					return;
 				}
 			}
 
@@ -3321,39 +3411,39 @@ namespace sfg
 			}
 		}
 
-		reflection_registry_t&							   registry		  = reflection_registry_t::get();
-		hash_map_t<string_t, string_t>&					   saved_options  = editor_settings_t::get().import_options;
-		frame_vector_t<editor_asset_import_option_entry_t> option_entries = {};
+		reflection_registry_t&						 registry		= reflection_registry_t::get();
+		nlohmann::json&								 saved_options	= editor_settings_t::get().import_options;
+		vector_t<editor_asset_import_option_entry_t> option_entries = {};
 		option_entries.reserve(_pending_import_options.size());
 
 		for (const pending_import_option_t& option : _pending_import_options)
 		{
-			if (option.buffer == nullptr || option.options_type_id == 0)
-				continue;
-
 			nlohmann::json serialized = nlohmann::json::object();
 
 			if (!registry.type_to_json(option.options_type_id, option.buffer, nullptr, serialized))
 			{
 				SFG_ERR("failed to serialize import options for descriptor {0}", option.import_descriptor_id);
-				continue;
+				return;
 			}
 
-			string_t dumped = serialized.dump();
-
-			if (const reflected_type_t* type = registry.find_type(option.options_type_id); type != nullptr && type->name != nullptr)
-				saved_options[type->name] = dumped;
-
 			option_entries.push_back({
-				.options_json		  = std::move(dumped),
+				.options			  = std::move(serialized),
 				.import_descriptor_id = option.import_descriptor_id,
 			});
+		}
+
+		for (size_t i = 0; i < option_entries.size(); ++i)
+		{
+			const auto* type = registry.find_type(_pending_import_options[i].options_type_id);
+
+			if (type->name != nullptr)
+				saved_options[type->name] = option_entries[i].options;
 		}
 
 		if (!option_entries.empty())
 			editor_settings_t::get().save();
 
-		asset_manager.get_importer().enqueue_import(_selected_folder_guid, {.data = _pending_import_paths.data(), .size = _pending_import_paths.size()}, {.data = option_entries.data(), .size = option_entries.size()});
+		asset_manager.get_importer().enqueue_import(_selected_folder_guid, {.data = _pending_import_paths.data(), .size = _pending_import_paths.size()}, std::move(option_entries));
 
 		clear_pending_import();
 	}
@@ -3953,9 +4043,8 @@ namespace sfg
 		if (!has_drop_point)
 			return false;
 
-		editor_asset_operations_t& operations	  = editor_asset_manager_t::get().get_operations();
-		bool					   handled		  = false;
-		bool					   prefab_created = false;
+		editor_asset_operations_t& operations = editor_asset_manager_t::get().get_operations();
+		bool					   handled	  = false;
 
 		if (payload.type == editor_payload_type_e::asset)
 		{
@@ -3980,14 +4069,12 @@ namespace sfg
 		else if (payload.type == editor_payload_type_e::entity)
 		{
 			const editor_entity_payload_t& entity = *static_cast<const editor_entity_payload_t*>(payload.user_ptr);
-			prefab_created						  = panel.create_prefabs_from_entity_payloads({.data = &entity, .size = 1}, target_folder);
-			handled								  = prefab_created;
+			return panel.create_prefabs_from_entity_payloads({.data = &entity, .size = 1}, target_folder);
 		}
 		else if (payload.type == editor_payload_type_e::entity_multi)
 		{
 			const vector_t<editor_entity_payload_t>& entities = *static_cast<const vector_t<editor_entity_payload_t>*>(payload.user_ptr);
-			prefab_created									  = panel.create_prefabs_from_entity_payloads({.data = entities.data(), .size = entities.size()}, target_folder);
-			handled											  = prefab_created;
+			return panel.create_prefabs_from_entity_payloads({.data = entities.data(), .size = entities.size()}, target_folder);
 		}
 
 		if (!handled)
@@ -3995,15 +4082,6 @@ namespace sfg
 
 		panel.clear_item_selection();
 		panel.refresh_folder_rows();
-
-		if (prefab_created)
-		{
-			if (editor_panel_t* entities_panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_ENTITIES))
-				static_cast<editor_panel_entities_t*>(entities_panel)->refresh_entities();
-
-			if (editor_panel_t* inspector_panel = editor_surface_controller_t::get().find_panel(EDITOR_PANEL_TYPE_INSPECTOR))
-				static_cast<editor_panel_inspector_t*>(inspector_panel)->refresh_from_selection();
-		}
 
 		return true;
 	}

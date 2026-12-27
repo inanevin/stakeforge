@@ -168,6 +168,7 @@ namespace sfg
 		void destroy_worlds_internal(bool notify_panels);
 		void set_main_world(editor_world_handle_t handle, sid_t asset_guid, const char* name);
 		bool load_main_world_now(sid_t asset_guid, vec2u16_t render_resolution);
+		void reload_prefabs(span_t<const sid_t> prefabs);
 		void notify_main_world_changed();
 		void notify_main_world_dirty_changed();
 		void set_main_world_dirty(bool dirty);

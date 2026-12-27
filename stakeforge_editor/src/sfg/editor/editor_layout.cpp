@@ -63,31 +63,15 @@ namespace sfg
 		if (surface.type == editor_surface_type_e::primary)
 			surface.primary->get_dock_widget().from_json(layout);
 	}
-}
-
-namespace sfg
-{
-	namespace
-	{
-		vec2u16_t vec2u16_from_json(const nlohmann::json& j, const vec2u16_t& fallback)
-		{
-			if (!j.is_array() || j.size() < 2)
-				return fallback;
-
-			return {j.at(0).get<u16>(), j.at(1).get<u16>()};
-		}
-	}
 
 	void to_json(nlohmann::json& j, const editor_layout_window_t& window)
 	{
-		const nlohmann::json dock_layout  = nlohmann::json::parse(window.dock_layout, nullptr, false);
-		const nlohmann::json main_toolbar = nlohmann::json::parse(window.main_toolbar, nullptr, false);
-		j["pos"]						  = nlohmann::json::array_t({window.pos.x, window.pos.y});
-		j["size"]						  = nlohmann::json::array_t({window.size.x, window.size.y});
-		j["is_primary"]					  = window.is_primary;
-		j["maximized"]					  = window.maximized;
-		j["dock_layout"]				  = dock_layout.is_object() ? dock_layout : nlohmann::json::object();
-		j["main_toolbar"]				  = main_toolbar.is_object() ? main_toolbar : nlohmann::json::object();
+		j["pos"]		  = nlohmann::json::array_t({window.pos.x, window.pos.y});
+		j["size"]		  = nlohmann::json::array_t({window.size.x, window.size.y});
+		j["is_primary"]	  = window.is_primary;
+		j["maximized"]	  = window.maximized;
+		j["dock_layout"]  = window.dock_layout;
+		j["main_toolbar"] = window.main_toolbar;
 	}
 
 	void to_json(nlohmann::json& j, const editor_layout_t& layout)
@@ -97,19 +81,25 @@ namespace sfg
 
 	void from_json(const nlohmann::json& j, editor_layout_window_t& window)
 	{
-		const nlohmann::json pos = j.value("pos", nlohmann::json::array_t({64, 64}));
-		if (pos.is_array() && pos.size() >= 2)
-			window.pos = {pos.at(0).get<i16>(), pos.at(1).get<i16>()};
+		window.pos	= {64, 64};
+		window.size = {1920, 1080};
 
-		window.size		  = vec2u16_from_json(j.value("size", nlohmann::json::array()), vec2u16_t{1920, 1080});
-		window.is_primary = j.value("is_primary", false);
-		window.maximized  = j.value("maximized", false);
+		if (j.contains("pos"))
+		{
+			const auto& pos = j.at("pos");
+			window.pos		= {pos.at(0).get<i16>(), pos.at(1).get<i16>()};
+		}
 
-		const nlohmann::json dock_layout = j.value("dock_layout", nlohmann::json::object());
-		window.dock_layout				 = dock_layout.is_object() ? string_t(dock_layout.dump()) : string_t("{}");
+		if (j.contains("size"))
+		{
+			const auto& size = j.at("size");
+			window.size		 = {size.at(0).get<u16>(), size.at(1).get<u16>()};
+		}
 
-		const nlohmann::json main_toolbar = j.value("main_toolbar", nlohmann::json::object());
-		window.main_toolbar				  = main_toolbar.is_object() ? string_t(main_toolbar.dump()) : string_t("{}");
+		window.is_primary	= j.value("is_primary", false);
+		window.maximized	= j.value("maximized", false);
+		window.dock_layout	= j.value("dock_layout", nlohmann::json::object_t{});
+		window.main_toolbar = j.value("main_toolbar", nlohmann::json::object_t{});
 	}
 
 	void from_json(const nlohmann::json& j, editor_layout_t& layout)

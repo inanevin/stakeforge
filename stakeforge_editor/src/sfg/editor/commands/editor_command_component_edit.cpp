@@ -116,6 +116,21 @@ namespace sfg
 			return true;
 		}
 
+		bool can_edit(const world_t& world, span_t<const entity_id_t> entities, sid_t type)
+		{
+			const auto& links = world.get_component_table<component_prefab_reference_t>();
+
+			for (entity_id_t entity : entities)
+			{
+				const auto* link = links.find_as_const<component_prefab_reference_t>(entity);
+
+				if (link != nullptr && (!link->is_root || type != type_id_t<component_transform_t>::value))
+					return false;
+			}
+
+			return true;
+		}
+
 		bool apply_component_streams(editor_command_system_t& system, editor_command_component_edit_payload_t& payload, chunk_handle32_t streams_handle)
 		{
 			world_t&					world	 = editor_world_controller_t::get().get_editor_world(payload.world)->get_world();
@@ -131,6 +146,9 @@ namespace sfg
 
 			const chunk_handle32_t*			streams = system.get_aux_data().get<chunk_handle32_t>(streams_handle);
 			const span_t<const entity_id_t> targets{.data = entities.data(), .size = entities.size()};
+
+			if (!can_edit(world, targets, payload.component_type))
+				return false;
 
 			if (!editor_commands_component_t::apply_streams(world, *table, targets, system.get_aux_data(), {.data = streams, .size = payload.count}, editor_component_stream_mode_e::edit))
 				return false;
@@ -185,6 +203,10 @@ namespace sfg
 
 		editor_world_t&					   editor_world = *editor_world_controller_t::get().get_editor_world(world);
 		const editor_world_edit_context_t& context		= editor_world.get_edit_context();
+
+		if (!can_edit(editor_world.get_world(), entities, component_type))
+			return false;
+
 		world_util_t::sync_resources(editor_world.get_world(), component_type);
 
 		if (component_type == type_id_t<component_transform_t>::value && context.has_property_listener())

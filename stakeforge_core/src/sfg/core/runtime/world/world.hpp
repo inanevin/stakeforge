@@ -80,6 +80,7 @@ namespace sfg
 	{
 		friend class world_component_util_t;
 		friend class world_util_t;
+		friend class world_cooker_t;
 
 	public:
 		world_t();
@@ -601,6 +602,8 @@ namespace sfg
 		}
 
 	private:
+		void release_entity_runtime(entity_id_t id);
+		void reset_prefab_root(entity_id_t id);
 		void update_world_transforms_from_physics();
 		void flush_pressed_keys();
 		void update_key_state(u16 key, u16 scan_code, u8 action);

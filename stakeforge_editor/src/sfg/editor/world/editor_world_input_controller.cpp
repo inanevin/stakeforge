@@ -543,7 +543,7 @@ namespace sfg
 		world_t&					 world	 = _world->get_world();
 		editor_world_edit_context_t& context = _world->get_edit_context();
 
-		if (!context.is_entity_mutation_allowed(world, entity))
+		if (world.get_component_table<component_prefab_reference_t>().has(entity))
 			return;
 
 		editor_property_edit_t edit{.kind = editor_property_kind_e::enabled, .entities = {.data = &entity, .size = 1}, .begin = true};
@@ -562,8 +562,9 @@ namespace sfg
 
 		SFG_ASSERT(context.is_folder_valid(folder));
 
-		const bool target_disabled = !context.get_folder(folder).disabled;
-		const bool target_enabled  = !target_disabled;
+		const auto& links			= world.get_component_table<component_prefab_reference_t>();
+		const bool	target_disabled = !context.get_folder(folder).disabled;
+		const bool	target_enabled	= !target_disabled;
 
 		frame_vector_t<editor_world_folder_handle_t> folder_handles = {};
 		context.collect_folder_tree(folder, folder_handles);
@@ -579,7 +580,7 @@ namespace sfg
 				if (entity == NULL_ENTITY_ID || !world.is_alive(entity))
 					continue;
 
-				if (!context.is_entity_mutation_allowed(world, entity))
+				if (links.has(entity))
 					continue;
 
 				world.set_entity_enabled(entity, target_enabled, true);

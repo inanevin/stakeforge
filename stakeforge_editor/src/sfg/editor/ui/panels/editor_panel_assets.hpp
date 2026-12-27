@@ -34,9 +34,11 @@ in GAME-LINKING-EXCEPTION.md.
 #include "editor/ui/widgets/editor_widgets_dropdown.hpp"
 #include "editor/ui/widgets/editor_widgets_icon_button.hpp"
 #include "editor/ui/widgets/editor_widgets_scrollbar.hpp"
+#include "editor/world/editor_world_handle.hpp"
 #include <sfg/core/data/frame_vector.hpp>
 #include <sfg/core/data/string.hpp>
 #include <sfg/core/data/vector.hpp>
+#include <sfg/core/runtime/world/ecs_defs.hpp>
 
 namespace sfg::ui
 {
@@ -129,6 +131,14 @@ namespace sfg
 			char  title[64]		  = {};
 		};
 
+		struct pending_prefab_t
+		{
+			string_t			  name	   = {};
+			entity_guid_t		  entity   = NULL_ENTITY_GUID;
+			sid_t				  existing = NULL_SID;
+			editor_world_handle_t world	   = {};
+		};
+
 		struct pending_import_option_t
 		{
 			void* buffer			   = nullptr;
@@ -181,6 +191,7 @@ namespace sfg
 		void start_asset_payload(sid_t asset_guid);
 		void update_drop_target_highlight(sid_t target_folder_guid, bool root_highlight);
 		bool create_prefabs_from_entity_payloads(span_t<const editor_entity_payload_t> entities, sid_t target_folder_guid);
+		bool finish_prefab_drop(bool overwrite);
 
 		void apply_pane_split();
 		void open_folder_context_menu(const vec2f_t& pos, bool allow_folder_actions);
@@ -267,6 +278,7 @@ namespace sfg
 		editor_scrollbar_t								  _right_scrollbar				 = {};
 		editor_modal_cook_options_t						  _cook_options_modal			 = {};
 		vector_t<string_t>								  _pending_import_paths			 = {};
+		vector_t<pending_prefab_t>						  _pending_prefabs				 = {};
 		vector_t<pending_import_option_t>				  _pending_import_options		 = {};
 		vector_t<sid_t>									  _asset_type_filter_ids		 = {};
 		vector_t<folder_row_t>							  _folder_rows					 = {};
@@ -300,6 +312,7 @@ namespace sfg
 		sid_t											  _payload_folder_guid			 = NULL_SID;
 		sid_t											  _drop_target_folder_guid		 = NULL_SID;
 		sid_t											  _rename_target_guid			 = NULL_SID;
+		sid_t											  _prefab_folder_guid			 = NULL_SID;
 		sid_t											  _pending_focus_asset_guid		 = NULL_SID;
 		sid_t											  _pending_scroll_asset_guid	 = NULL_SID;
 		size_t											  _visible_folder_row_count		 = 0;

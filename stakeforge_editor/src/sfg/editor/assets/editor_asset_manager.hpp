@@ -23,6 +23,7 @@ in GAME-LINKING-EXCEPTION.md.
 #pragma once
 
 #include "editor/editor_exports.hpp"
+#include "editor/editor_file_watch_controller.hpp"
 
 #include "editor/assets/editor_asset_descriptions.hpp"
 #include "editor/assets/editor_asset_importer.hpp"
@@ -33,7 +34,6 @@ namespace sfg
 {
 	class editor_work_context_t;
 	struct animation_def_t;
-	struct editor_file_change_t;
 	struct mesh_def_t;
 	struct skeleton_def_t;
 
@@ -128,6 +128,7 @@ namespace sfg
 		const editor_asset_import_descriptor_t* find_import_descriptor_by_extension(string_view_t extension) const;
 		void									build_import_extensions_filter(string_t& out_filter) const;
 		const editor_asset_t*					find_asset(sid_t guid) const;
+		const editor_asset_t*					find_asset_by_path(const string_t& relative_path) const;
 		const editor_asset_folder_t*			find_folder(sid_t guid) const;
 		const editor_asset_source_t*			find_source(sid_t guid) const;
 		sid_t									resolve_thumbnail_guid(const editor_asset_t& asset) const;
@@ -137,10 +138,31 @@ namespace sfg
 	private:
 		friend class editor_asset_operations_t;
 		friend class editor_asset_validator_t;
+		friend class editor_asset_watcher_t;
 
-		bool is_file_source_asset(const editor_asset_t& asset) const;
-		void increment_source_ref(sid_t source_guid);
-		void decrement_source_ref(sid_t source_guid);
+		enum class file_type_e : u8
+		{
+			asset,
+			source,
+			folder,
+		};
+
+		struct file_lookup_t
+		{
+			sid_t		guid = NULL_SID;
+			file_type_e type = file_type_e::asset;
+		};
+
+		bool				 is_file_source_asset(const editor_asset_t& asset) const;
+		const file_lookup_t* find_file(const string_t& path) const;
+		const string_t&		 indexed_path(file_lookup_t file) const;
+		void				 remove_missing_asset(sid_t guid);
+		void				 index_path(const string_t& path, file_type_e type, sid_t guid);
+		void				 unindex_path(const string_t& path);
+		void				 index_asset(const editor_asset_t& asset);
+		void				 unindex_asset(const editor_asset_t& asset);
+		void				 link_source(sid_t source_guid, sid_t asset_guid);
+		void				 unlink_source(sid_t source_guid, sid_t asset_guid);
 
 	private:
 		editor_asset_operations_t							_operations;
@@ -150,6 +172,10 @@ namespace sfg
 		hash_map_t<sid_t, editor_asset_folder_t>			_table_folders;
 		hash_map_t<sid_t, editor_asset_source_t>			_table_sources;
 		hash_map_t<sid_t, editor_asset_t>					_table_assets;
+		hash_map_t<sid_t, file_lookup_t>					_files_by_path_hash;
+		hash_map_t<sid_t, vector_t<sid_t>>					_assets_by_source;
+		vector_t<sid_t>										_project_shaders;
+		vector_t<editor_file_change_t>						_deferred_changes;
 		u64													_assets_path_hash_seed = 0;
 	};
 }
